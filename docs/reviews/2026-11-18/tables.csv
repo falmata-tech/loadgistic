@@ -1,0 +1,181 @@
+relation,scan delta,insert delta,update delta,delete delta,CI observation,passing SQL suites mentioning relation name; source cross-reference only
+auth.audit_log_entries,0,2227,0,0,write activity,
+auth.custom_oauth_providers,0,0,0,0,no observed activity,
+auth.flow_state,8,38,2,2,write activity,
+auth.identities,22388,601,27,601,write activity,"cargo-space-photos,cargo-space-photo-filter,provider-publication-owner-scope,provider-authority-recovery,telematics,telematics-account-privacy,driver-preverification,provider-public-account-identity,driver-manual-capacity-location"
+auth.instances,0,0,0,0,no observed activity,
+auth.mfa_amr_claims,19287,420,0,310,write activity,
+auth.mfa_challenges,0,0,0,0,no observed activity,
+auth.mfa_factors,21304,0,0,0,scan activity only,
+auth.oauth_authorizations,601,0,0,0,scan activity only,
+auth.oauth_client_states,0,0,0,0,no observed activity,
+auth.oauth_clients,0,0,0,0,no observed activity,
+auth.oauth_consents,601,0,0,0,scan activity only,
+auth.one_time_tokens,2367,412,0,412,write activity,
+auth.refresh_tokens,459,455,35,345,write activity,
+auth.saml_providers,0,0,0,0,no observed activity,
+auth.saml_relay_states,2,0,0,0,scan activity only,
+auth.schema_migrations,0,0,0,0,no observed activity,
+auth.sessions,20401,420,37,310,write activity,"tracking-device-location,provider-owner-fleets,tracking-route-map,lifecycle-recovery,driver-handover-alerts,native-push-outbox,tracking-owner-delegation,tracking-session-links,phone-location-installations,business-native-push,driver-manual-capacity-location"
+auth.sso_domains,0,0,0,0,no observed activity,
+auth.sso_providers,0,0,0,0,no observed activity,
+auth.users,249170,601,3614,601,write activity,"worldwide-capacity-loads,capacity-sharing-policy,tracking-owner-handover,tracking-owner-retention,tracking-device-location,capacity-launch-matching,capacity-offer-union,capacity-reported-space,cargo-space-photos,cargo-space-photo-filter,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,independent-single-truck,provider-owner-fleets,provider-vehicle-authority,provider-live-publication-limit,provider-publication-owner-scope,provider-authority-recovery,provider-authority-command-denials,provider-authority-search-path,provider-authority-erasure,provider-driving-intent,provider-fleet-erasure,provider-billing-retired,capacity-multiple-options,telematics,telematics-account-privacy,browser-boundaries,account-details,account-security,capacity-viewport,driver-portraits,tracking-route-map,fleet-driver-onboarding,driver-location-bootstrap,driver-preverification,dashboard-activity,admin-service-geometry,lifecycle-recovery,public-provider-paging,public-provider-privacy,chat-read-receipts,driver-handover-alerts,native-push-outbox,tracking-proof-access,truck-document-alternatives,public-provider-map-page-cost,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,featured-team-permission,featured-tiktok-broadcast-state,account-deletion,public-content-safety,content-policy-acceptance,app-review-accounts,play-scope-safeguards,play-review-business-isolation,public-capacity-policy-scope,truck-regular-service-scope,personal-public-identity,staff-active-permission-preservation,review-moderation-restrictions,support-waiting-claim-eligibility,platform-brokerage-retirement,customer-business-workspaces,business-capacity-sharing,tracking-owner-delegation,tracking-session-links,tracking-single-partner,location-radius-choices,tracking-selected-sources,phone-location-installations,business-support-alerts,business-native-push,provider-public-account-identity,business-directory-verification,business-directory-retention,capacity-published-location-source-filter,driver-manual-capacity-location,account-shared-capacity,account-connections,account-directory-status,account-network-visibility,account-capacity-search,account-first-provider-search,account-only-private-capacity"
+auth.webauthn_challenges,601,0,0,0,scan activity only,
+auth.webauthn_credentials,603,0,0,0,scan activity only,
+public.access_email_deliveries,51,0,0,0,scan activity only,"tracking-email-session,account-only-private-capacity"
+public.account_capacity_grants,1661,2,2,2,write activity,"provider-vehicle-authority,account-connections,account-first-provider-search"
+public.account_connections,1550,2,2,2,write activity,account-connections
+public.account_deletion_requests,4355,4,4,4,write activity,"account-deletion,customer-business-workspaces"
+public.account_erasure_files,24,2,2,2,write activity,"provider-authority-erasure,account-deletion,business-directory-verification"
+public.account_public_handles,227,190,21,0,write activity,provider-public-account-identity
+public.app_review_accounts,1678,6,2,6,write activity,"tracking-email-session,app-review-accounts,play-scope-safeguards,play-review-business-isolation"
+public.applications,8816,14,0,14,write activity,"independent-single-truck,provider-driving-intent"
+public.audit_logs,1260,3198,6,2752,write activity,"capacity-reported-space,provider-live-publication-limit,provider-authority-command-denials,provider-authority-erasure,provider-fleet-erasure,telematics,telematics-account-privacy,account-details,account-security,driver-portraits,featured-operation-status,featured-team-permission,featured-tiktok-broadcast-state,content-policy-acceptance,truck-regular-service-scope,staff-active-permission-preservation,review-moderation-restrictions,support-waiting-claim-eligibility,tracking-session-links,featured-provider-rounds,featured-save-eligibility-once"
+public.business_capacity_grants,1597,0,0,0,scan activity only,"capacity-viewport,play-review-business-isolation,truck-regular-service-scope,business-capacity-sharing,account-connections,account-network-visibility,account-first-provider-search"
+public.business_reviews,1306,0,0,0,scan activity only,
+public.business_verification_contexts,650,0,0,0,scan activity only,business-directory-verification
+public.business_workspace_audit,609,12,0,12,write activity,"customer-business-workspaces,tracking-session-links,business-directory-verification"
+public.business_workspace_invitations,8264,2,4,2,write activity,"play-review-business-isolation,customer-business-workspaces"
+public.business_workspace_members,2570,7,0,7,write activity,"play-review-business-isolation,customer-business-workspaces,tracking-session-links,business-support-alerts,business-native-push,account-connections,account-directory-status,account-network-visibility"
+public.business_workspace_selections,6470,7,0,7,write activity,customer-business-workspaces
+public.business_workspaces,6960,5,4,5,write activity,"cargo-space-photos,play-review-business-isolation,customer-business-workspaces,business-capacity-sharing,tracking-owner-delegation,tracking-session-links,business-support-alerts,business-native-push,business-directory-verification,business-directory-retention,account-connections,account-directory-status,account-network-visibility"
+public.capacities,173085,652,220,654,write activity,"worldwide-capacity-loads,capacity-sharing-policy,tracking-owner-handover,tracking-owner-retention,tracking-device-location,capacity-launch-matching,capacity-offer-union,capacity-reported-space,cargo-space-photo-filter,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,independent-single-truck,provider-owner-fleets,provider-vehicle-authority,provider-publication-owner-scope,capacity-search-metadata-cost,capacity-multiple-options,telematics,capacity-viewport,driver-location-bootstrap,dashboard-activity,lifecycle-recovery,public-provider-paging,driver-handover-alerts,profile-search-page-cost,public-provider-map-page-cost,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,public-capacity-policy-scope,truck-regular-service-scope,tracking-selected-sources,capacity-published-location-source-filter,driver-manual-capacity-location,account-first-provider-search"
+public.capacity_access_grants,2269,0,0,0,scan activity only,"independent-single-truck,provider-owner-fleets,play-scope-safeguards,play-review-business-isolation,platform-brokerage-retirement,account-connections,account-only-private-capacity"
+public.cargo_space_photo_requests,1104,0,0,0,scan activity only,cargo-space-photos
+public.cargo_space_photos,3270,1,1,1,write activity,"cargo-space-photos,cargo-space-photo-filter"
+public.company_pages,302636,163,96,158,write activity,"worldwide-capacity-loads,capacity-sharing-policy,capacity-launch-matching,capacity-offer-union,capacity-reported-space,cargo-space-photos,cargo-space-photo-filter,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,provider-vehicle-authority,capacity-multiple-options,telematics,account-details,capacity-viewport,tracking-route-map,public-provider-paging,public-provider-privacy,capacity-ranked-search,public-provider-map-page-cost,public-map-assigned-driver-cost,account-deletion,public-content-safety,public-capacity-policy-scope,truck-regular-service-scope,personal-public-identity,review-moderation-restrictions,business-capacity-sharing,tracking-session-links,provider-public-account-identity,capacity-published-location-source-filter,account-shared-capacity,account-connections,account-directory-status,account-network-visibility,account-capacity-search,account-first-provider-search,account-only-private-capacity"
+public.content_reports,1003,10,18,10,write activity,"public-content-safety,review-moderation-restrictions"
+public.demo_hosted_motion_control,0,0,0,0,no observed activity,driver-manual-capacity-location
+public.demo_motion_fleet_allowlist,0,0,0,0,no observed activity,
+public.demo_motion_gps_reports,0,0,0,0,no observed activity,driver-manual-capacity-location
+public.demo_motion_netlify_window,0,0,0,0,no observed activity,
+public.demo_motion_request_nonces,0,0,0,0,no observed activity,
+public.demo_motion_targets,2439,0,0,0,scan activity only,driver-manual-capacity-location
+public.demo_world_business_share_control,0,0,0,0,no observed activity,
+public.demo_world_business_share_jobs,0,0,0,0,no observed activity,
+public.demo_world_business_share_receipts,982,0,0,0,scan activity only,
+public.demo_world_business_share_target,390,0,0,0,scan activity only,
+public.demo_world_control,0,0,0,0,no observed activity,
+public.demo_world_duty_control,0,0,0,0,no observed activity,
+public.demo_world_duty_jobs,0,0,0,0,no observed activity,
+public.demo_world_duty_receipts,3538,0,0,0,scan activity only,
+public.demo_world_handover_jobs,0,0,0,0,no observed activity,
+public.demo_world_handover_receipts,5169,0,0,0,scan activity only,
+public.demo_world_profile_control,0,0,0,0,no observed activity,
+public.demo_world_profile_jobs,0,0,0,0,no observed activity,
+public.demo_world_profile_receipts,757,0,0,0,scan activity only,
+public.demo_world_profile_target,810,0,0,0,scan activity only,
+public.demo_world_receipts,2285,0,0,0,scan activity only,
+public.demo_world_schedule,0,0,0,0,no observed activity,
+public.demo_world_steps,0,0,0,0,no observed activity,
+public.demo_world_targets,0,0,0,0,no observed activity,
+public.demo_world_team_control,0,0,0,0,no observed activity,
+public.demo_world_team_jobs,0,0,0,0,no observed activity,
+public.demo_world_team_receipts,1203,0,0,0,scan activity only,
+public.demo_world_team_target,1203,0,0,0,scan activity only,
+public.demo_world_tracking_lifecycle_control,0,0,0,0,no observed activity,
+public.demo_world_tracking_live_control,0,0,0,0,no observed activity,
+public.demo_world_tracking_notification_sink,54,0,0,0,scan activity only,
+public.driver_handover_alert_reads,725,0,0,0,scan activity only,driver-handover-alerts
+public.driver_permissions,13854,284,259,284,write activity,"account-details,fleet-driver-onboarding,driver-location-bootstrap,driver-preverification,driver-handover-alerts,truck-regular-service-scope,tracking-session-links,account-connections"
+public.driver_portrait_uploads,54227,13,33,13,write activity,"driver-portraits,account-deletion,content-policy-acceptance,personal-public-identity"
+public.driver_vehicle_assignments,525882,353,17,354,write activity,"capacity-offer-union,cargo-space-photos,cargo-space-photo-filter,capacity-multiple-options,account-security,fleet-driver-onboarding,driver-preverification,truck-document-alternatives,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,location-radius-choices,driver-manual-capacity-location,account-connections,account-directory-status,account-first-provider-search,featured-save-eligibility-once"
+public.drivers,548773,290,44,288,write activity,"provider-owner-fleets,provider-fleet-erasure,capacity-multiple-options,account-details,fleet-driver-onboarding,driver-preverification,personal-fleet-capacity-sharing,truck-regular-service-scope,personal-public-identity,provider-public-account-identity,account-connections,account-first-provider-search"
+public.email_deliveries,226,10,20,10,write activity,"tracking-owner-handover,lifecycle-recovery,play-review-business-isolation,tracking-owner-delegation,tracking-session-links"
+public.featured_account_manual_selections,177,46,0,45,write activity,"featured-provider-rounds,featured-save-eligibility-once"
+public.featured_account_rotation_selections,3755,194,0,26,write activity,"featured-provider-rounds,featured-save-eligibility-once"
+public.featured_account_saved_day_observations,33,24,0,0,write activity,featured-provider-rounds
+public.featured_automation_status,143,0,6,0,write activity,featured-operation-status
+public.featured_provider_days,2258,28,34,9,write activity,"featured-team-permission,featured-broadcast-window,featured-tiktok-broadcast-state,freight-vehicle-catalogue,featured-provider-rounds,featured-evening-window,featured-save-eligibility-once"
+public.featured_provider_slots,4118,214,8,69,write activity,"featured-team-permission,freight-vehicle-catalogue,featured-provider-rounds,featured-save-eligibility-once"
+public.featured_rotation_selections,0,0,0,0,no observed activity,featured-provider-rounds
+public.featured_theme_rotation_selections,0,0,0,0,no observed activity,featured-provider-rounds
+public.fleet_driver_invitations,2985,238,238,238,write activity,"provider-fleet-erasure,fleet-driver-onboarding,driver-preverification"
+public.guest_support_attachments,250,2,0,2,write activity,support-history
+public.guest_support_conversations,1671,6,6,6,write activity,"support-history,support-polling,provider-only-support,staff-active-permission-preservation,support-waiting-claim-eligibility"
+public.guest_support_events,607,0,0,0,scan activity only,"support-history,staff-active-permission-preservation"
+public.guest_support_messages,607,242,0,242,write activity,"support-history,provider-only-support,staff-active-permission-preservation"
+public.location_radius_policy,1158,0,0,0,scan activity only,
+public.native_push_bindings,655,0,0,0,scan activity only,"native-push-outbox,platform-brokerage-retirement,business-native-push"
+public.native_push_installations,0,0,0,0,no observed activity,native-push-outbox
+public.native_push_outbox,0,0,0,0,no observed activity,"driver-handover-alerts,native-push-outbox,platform-brokerage-retirement,business-native-push"
+public.organization_members,1054374,343,0,340,write activity,"worldwide-capacity-loads,tracking-owner-handover,tracking-owner-retention,tracking-device-location,capacity-launch-matching,capacity-offer-union,capacity-reported-space,provider-owner-fleets,provider-vehicle-authority,provider-publication-owner-scope,capacity-multiple-options,telematics,telematics-account-privacy,browser-boundaries,account-details,fleet-driver-onboarding,driver-location-bootstrap,driver-preverification,dashboard-activity,lifecycle-recovery,public-provider-paging,driver-handover-alerts,truck-document-alternatives,freight-vehicle-catalogue,account-deletion,app-review-accounts,truck-regular-service-scope,personal-public-identity,customer-business-workspaces,provider-public-account-identity,driver-manual-capacity-location,account-connections"
+public.organizations,859773,55,12,53,write activity,"worldwide-capacity-loads,capacity-launch-matching,capacity-offer-union,capacity-reported-space,provider-owner-fleets,provider-vehicle-authority,provider-publication-owner-scope,capacity-multiple-options,telematics,telematics-account-privacy,browser-boundaries,account-details,driver-location-bootstrap,driver-preverification,public-provider-paging,capacity-ranked-search,account-deletion,app-review-accounts,truck-regular-service-scope,personal-public-identity,customer-business-workspaces,provider-public-account-identity,driver-manual-capacity-location,account-connections"
+public.partner_relationships,219,0,0,0,scan activity only,
+public.payment_proofs,611,2,0,2,write activity,provider-billing-retired
+public.phone_location_bindings,1402,0,0,0,scan activity only,"phone-location-installations,driver-manual-capacity-location"
+public.phone_location_installations,0,0,0,0,no observed activity,"phone-location-installations,driver-manual-capacity-location"
+public.phone_location_report_receipts,0,0,0,0,no observed activity,driver-manual-capacity-location
+public.place_catalog,1938,0,0,0,scan activity only,"worldwide-capacity-loads,capacity-sharing-policy,tracking-owner-handover,tracking-owner-retention,tracking-device-location,capacity-reported-space,cargo-space-photos,cargo-space-photo-filter,independent-single-truck,provider-owner-fleets,provider-vehicle-authority,provider-publication-owner-scope,telematics,telematics-account-privacy,tracking-route-map,lifecycle-recovery,driver-handover-alerts,tracking-proof-access,tracking-email-session,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,featured-tiktok-broadcast-state,play-review-business-isolation,truck-regular-service-scope,personal-public-identity,review-moderation-restrictions,business-capacity-sharing,tracking-owner-delegation,tracking-session-links,tracking-single-partner,location-radius-choices,tracking-selected-sources,phone-location-installations,provider-public-account-identity,capacity-published-location-source-filter,driver-manual-capacity-location,account-shared-capacity,account-directory-status,account-network-visibility,account-capacity-search,account-first-provider-search"
+public.plans,7682,2,0,2,write activity,"capacity-discovery-reuse,provider-billing-retired"
+public.platform_controls,8460,0,9,0,write activity,"provider-billing-retired,featured-operation-status,featured-team-permission,featured-provider-rounds"
+public.profile_routes,95653,36,0,36,write activity,"capacity-offer-union,admin-service-geometry,truck-regular-service-scope"
+public.profiles,1866843,601,755,601,write activity,"worldwide-capacity-loads,capacity-sharing-policy,tracking-owner-handover,tracking-owner-retention,tracking-device-location,capacity-launch-matching,capacity-offer-union,capacity-reported-space,cargo-space-photos,cargo-space-photo-filter,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,independent-single-truck,provider-owner-fleets,provider-vehicle-authority,provider-live-publication-limit,provider-publication-owner-scope,provider-authority-recovery,provider-authority-command-denials,provider-authority-search-path,provider-authority-erasure,provider-driving-intent,provider-fleet-erasure,provider-billing-retired,capacity-search-metadata-cost,capacity-multiple-options,telematics,telematics-account-privacy,browser-boundaries,account-details,account-security,capacity-viewport,driver-portraits,tracking-route-map,fleet-driver-onboarding,driver-location-bootstrap,driver-preverification,dashboard-activity,admin-service-geometry,lifecycle-recovery,public-provider-paging,public-provider-privacy,support-attachments,support-history,support-polling,chat-read-receipts,driver-handover-alerts,native-push-outbox,tracking-proof-access,tracking-email-session,truck-document-alternatives,capacity-ranked-search,profile-search-page-cost,public-provider-map-page-cost,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,featured-operation-status,featured-team-permission,featured-broadcast-window,featured-tiktok-broadcast-state,provider-only-support,freight-vehicle-catalogue,account-deletion,public-content-safety,content-policy-acceptance,app-review-accounts,play-scope-safeguards,play-review-business-isolation,public-capacity-policy-scope,truck-regular-service-scope,personal-public-identity,staff-active-permission-preservation,review-moderation-restrictions,support-waiting-claim-eligibility,platform-brokerage-retirement,customer-business-workspaces,business-capacity-sharing,tracking-owner-delegation,tracking-session-links,tracking-single-partner,location-radius-choices,tracking-selected-sources,phone-location-installations,business-support-alerts,business-native-push,provider-public-account-identity,business-directory-verification,business-directory-retention,capacity-published-location-source-filter,driver-manual-capacity-location,account-shared-capacity,account-connections,account-directory-status,account-network-visibility,account-capacity-search,account-first-provider-search,account-only-private-capacity,featured-provider-rounds,featured-evening-window,featured-save-eligibility-once"
+public.proof_files,607,0,0,0,scan activity only,
+public.provider_authority_function_backups,0,0,0,0,no observed activity,
+public.provider_fleet_145_function_backup,0,0,0,0,no observed activity,
+public.provider_identity_function_backups,0,0,0,0,no observed activity,
+public.provider_profiles,975940,114,34,113,write activity,"worldwide-capacity-loads,capacity-sharing-policy,capacity-reported-space,cargo-space-photos,cargo-space-photo-filter,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,independent-single-truck,provider-owner-fleets,provider-live-publication-limit,provider-publication-owner-scope,provider-authority-recovery,provider-authority-command-denials,provider-authority-search-path,provider-authority-erasure,provider-driving-intent,provider-fleet-erasure,provider-billing-retired,telematics-account-privacy,account-security,capacity-viewport,tracking-route-map,fleet-driver-onboarding,driver-preverification,lifecycle-recovery,public-provider-paging,public-provider-privacy,tracking-proof-access,tracking-email-session,public-provider-map-page-cost,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,account-deletion,public-content-safety,app-review-accounts,play-scope-safeguards,play-review-business-isolation,public-capacity-policy-scope,truck-regular-service-scope,personal-public-identity,review-moderation-restrictions,business-capacity-sharing,tracking-owner-delegation,tracking-session-links,tracking-single-partner,location-radius-choices,tracking-selected-sources,phone-location-installations,provider-public-account-identity,business-directory-verification,capacity-published-location-source-filter,account-shared-capacity,account-connections,account-directory-status,account-network-visibility,account-capacity-search,account-first-provider-search,account-only-private-capacity"
+public.provider_reviews,93119,12,20,12,write activity,"tracking-email-session,review-moderation-restrictions,tracking-session-links"
+public.provider_shipment_events,1657,149,2,149,write activity,"worldwide-capacity-loads,tracking-owner-handover,tracking-owner-retention,tracking-device-location,lifecycle-recovery,tracking-proof-access,tracking-owner-delegation,tracking-session-links,location-radius-choices,tracking-selected-sources,phone-location-installations"
+public.provider_shipments,10457,54,154,54,write activity,"worldwide-capacity-loads,tracking-owner-handover,tracking-owner-retention,tracking-device-location,independent-single-truck,provider-owner-fleets,telematics-account-privacy,account-security,tracking-route-map,dashboard-activity,lifecycle-recovery,driver-handover-alerts,tracking-proof-access,tracking-email-session,play-review-business-isolation,review-moderation-restrictions,tracking-session-links,location-radius-choices,tracking-selected-sources,phone-location-installations,driver-manual-capacity-location"
+public.provider_signup_intents,709,14,44,12,write activity,"independent-single-truck,provider-driving-intent,provider-public-account-identity"
+public.provider_sponsorships,1362,0,0,0,scan activity only,
+public.provider_tracking_appeals,1486,6,6,6,write activity,tracking-owner-handover
+public.provider_tracking_email_otps,101,0,0,0,scan activity only,"tracking-owner-retention,tracking-email-session"
+public.provider_tracking_recipients,2808,44,10,44,write activity,"tracking-owner-handover,tracking-owner-retention,provider-owner-fleets,tracking-route-map,lifecycle-recovery,tracking-proof-access,tracking-email-session,play-review-business-isolation,tracking-owner-delegation,tracking-session-links,tracking-single-partner,tracking-selected-sources"
+public.provider_tracking_recoveries,684,11,11,11,write activity,"provider-owner-fleets,tracking-route-map,lifecycle-recovery"
+public.provider_vehicle_authority_reviews,188058,21,2,21,write activity,"provider-vehicle-authority,provider-live-publication-limit,provider-authority-command-denials,provider-authority-erasure,public-provider-paging,profile-search-page-cost,public-map-assigned-driver-cost,business-directory-verification"
+public.rate_limit_windows,2855,803,2044,2,write activity,
+public.service_areas,908,0,0,0,scan activity only,
+public.shared_capacity_email_otps,2,0,0,0,scan activity only,account-only-private-capacity
+public.shipment_events,603,0,0,0,scan activity only,
+public.shipment_interests,763,0,0,0,scan activity only,
+public.shipment_party_grants,847,48,15,48,write activity,"tracking-proof-access,tracking-email-session"
+public.shipment_private_points,0,0,0,0,no observed activity,
+public.shipments,1909,0,0,0,scan activity only,"tracking-email-session,tracking-session-links"
+public.spatial_ref_sys,121454,0,0,0,scan activity only,security-boundaries
+public.sponsor_placements,1515,16,24,15,write activity,featured-save-eligibility-once
+public.sponsors,1809,16,0,15,write activity,
+public.subscriptions,10102,2,0,2,write activity,"provider-driving-intent,provider-billing-retired"
+public.support_agent_profiles,11017,33,38,33,write activity,"provider-authority-command-denials,provider-authority-search-path,lifecycle-recovery,support-attachments,support-history,support-polling,chat-read-receipts,native-push-outbox,featured-team-permission,staff-active-permission-preservation,review-moderation-restrictions,support-waiting-claim-eligibility,platform-brokerage-retirement,business-support-alerts,business-native-push,business-directory-verification"
+public.support_attachments,1570,6,10,6,write activity,support-attachments
+public.support_chat_read_cursors,2247,28,10,28,write activity,chat-read-receipts
+public.support_conversations,6466,50,442,50,write activity,"account-security,support-attachments,support-history,support-polling,chat-read-receipts,native-push-outbox,provider-only-support,staff-active-permission-preservation,support-waiting-claim-eligibility,platform-brokerage-retirement,business-support-alerts,business-native-push"
+public.support_events,711,54,0,54,write activity,"staff-active-permission-preservation,support-waiting-claim-eligibility"
+public.support_messages,2765,388,0,388,write activity,"support-attachments,support-history,support-polling,chat-read-receipts,native-push-outbox,staff-active-permission-preservation,business-support-alerts,business-native-push"
+public.telematics_commands,977,0,0,0,scan activity only,"telematics,telematics-account-privacy"
+public.telematics_device_assignments,981,0,0,0,scan activity only,"telematics,telematics-account-privacy"
+public.telematics_devices,212,0,0,0,scan activity only,"telematics,telematics-account-privacy"
+public.telematics_engine_stepups,979,0,0,0,scan activity only,
+public.telematics_gateway_requests,0,0,0,0,no observed activity,
+public.telematics_gateways,0,0,0,0,no observed activity,
+public.telematics_location_sources,2624,6,2,6,write activity,"telematics,telematics-account-privacy,tracking-owner-delegation,location-radius-choices,tracking-selected-sources,phone-location-installations,driver-manual-capacity-location"
+public.telematics_positions,378,0,0,0,scan activity only,"telematics,telematics-account-privacy"
+public.telematics_privacy_jobs,605,0,0,0,scan activity only,telematics-account-privacy
+public.tracking_device_leases,875,0,0,0,scan activity only,"tracking-device-location,driver-manual-capacity-location"
+public.tracking_session_links,893,20,4,20,write activity,tracking-session-links
+public.tracking_sessions,3391,48,40,48,write activity,"tracking-session-links,tracking-single-partner"
+public.tracking_sharing_audit,697,0,0,0,scan activity only,
+public.tracking_sharing_controls,716,0,0,0,scan activity only,"tracking-owner-handover,tracking-proof-access,play-review-business-isolation,tracking-owner-delegation,tracking-session-links,tracking-selected-sources"
+public.tracking_staff_location_grants,702,0,0,0,scan activity only,tracking-session-links
+public.transport_chat_access,0,0,0,0,no observed activity,
+public.transport_chat_messages,607,0,0,0,scan activity only,"chat-read-receipts,platform-brokerage-retirement"
+public.transport_chat_read_cursors,1754,0,0,0,scan activity only,chat-read-receipts
+public.transport_request_events,1198,0,0,0,scan activity only,
+public.transport_service_requests,1206,0,0,0,scan activity only,"chat-read-receipts,platform-brokerage-retirement"
+public.user_policy_acceptances,3332,502,0,499,write activity,"content-policy-acceptance,tracking-session-links"
+public.vehicle_capacity_sharing,140437,295,22,296,write activity,"capacity-sharing-policy,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,capacity-viewport,public-provider-paging,public-provider-map-page-cost,public-map-assigned-driver-cost,personal-fleet-capacity-sharing,account-first-provider-search"
+public.vehicle_driver_locations,2765,41,67,41,write activity,"worldwide-capacity-loads,independent-single-truck,provider-owner-fleets,driver-location-bootstrap,tracking-owner-delegation,phone-location-installations,driver-manual-capacity-location"
+public.vehicles,1360000,378,332,378,write activity,"capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,independent-single-truck,provider-owner-fleets,provider-vehicle-authority,provider-live-publication-limit,provider-authority-command-denials,provider-authority-search-path,provider-authority-erasure,telematics,telematics-account-privacy,browser-boundaries,account-security,fleet-driver-onboarding,driver-location-bootstrap,dashboard-activity,lifecycle-recovery,public-provider-paging,tracking-email-session,truck-document-alternatives,profile-search-page-cost,public-provider-map-page-cost,public-map-assigned-driver-cost,featured-team-permission,freight-vehicle-catalogue,play-scope-safeguards,review-moderation-restrictions,tracking-session-links,business-directory-verification,driver-manual-capacity-location,account-connections,account-first-provider-search,featured-provider-rounds,featured-save-eligibility-once"
+public.verification_requests,797827,44,33,44,write activity,"capacity-launch-matching,capacity-discovery-reuse,capacity-discovery-noop-guards,capacity-discovery-input-projection,independent-single-truck,provider-owner-fleets,provider-vehicle-authority,provider-live-publication-limit,provider-authority-recovery,provider-authority-command-denials,provider-authority-search-path,provider-authority-erasure,capacity-multiple-options,public-provider-paging,truck-document-alternatives,capacity-ranked-search,profile-search-page-cost,public-map-assigned-driver-cost,personal-public-identity,business-directory-verification"
+storage.buckets,623,0,0,0,scan activity only,cargo-space-photos
+storage.buckets_analytics,0,0,0,0,no observed activity,
+storage.buckets_vectors,0,0,0,0,no observed activity,
+storage.iceberg_namespaces,0,0,0,0,no observed activity,
+storage.iceberg_tables,0,0,0,0,no observed activity,
+storage.migrations,0,0,0,0,no observed activity,
+storage.objects,640,312,0,156,write activity,"cargo-space-photos,browser-boundaries"
+storage.s3_multipart_uploads,0,0,0,0,no observed activity,
+storage.s3_multipart_uploads_parts,0,0,0,0,no observed activity,
+storage.vector_indexes,0,0,0,0,no observed activity,

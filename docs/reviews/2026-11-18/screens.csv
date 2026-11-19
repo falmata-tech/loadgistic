@@ -1,0 +1,211 @@
+surface,screen,source,viewport width,persona,local observation,destination template,sample elapsed ms,navigation TTFB ms,horizontal overflow px,uncaught browser errors,CI page response counts
+Next,/[publicHandle],src/app/[publicHandle]/page.tsx,390,guest,HTTP 200,/@[handle],2868,143,0,0,200=70
+Next,/[publicHandle],src/app/[publicHandle]/page.tsx,1440,guest,HTTP 200,/@[handle],1392,24,0,0,200=70
+Next,/about,src/app/about/page.tsx,390,guest,HTTP 200,/about,730,63,0,0,200=42
+Next,/about,src/app/about/page.tsx,1440,guest,HTTP 200,/about,757,23,0,0,200=42
+Next,/admin/applications,src/app/admin/applications/page.tsx,390,admin,HTTP 200,/admin/applications,1231,179,0,0,
+Next,/admin/applications,src/app/admin/applications/page.tsx,1440,admin,HTTP 200,/admin/operations,3141,888,0,0,
+Next,/admin/billing,src/app/admin/billing/page.tsx,390,admin,HTTP 200,/admin,2433,478,0,0,
+Next,/admin/billing,src/app/admin/billing/page.tsx,1440,admin,HTTP 200,/admin,2718,877,0,0,
+Next,/admin/capacity-network,src/app/admin/capacity-network/page.tsx,390,admin,HTTP 200; visible not-found page,/admin/capacity-network,803,205,0,0,200=6
+Next,/admin/capacity-network,src/app/admin/capacity-network/page.tsx,1440,admin,HTTP 200; visible not-found page,/admin/capacity-network,1598,876,0,0,200=6
+Next,/admin/devices,src/app/admin/devices/page.tsx,390,admin,HTTP 200,/admin/devices,1743,490,0,0,200=17
+Next,/admin/devices,src/app/admin/devices/page.tsx,1440,admin,HTTP 200,/admin/devices,758,146,0,0,200=17
+Next,/admin/featured,src/app/admin/featured/page.tsx,390,admin,HTTP 200,/admin/featured,10687,207,0,0,200=138
+Next,/admin/featured,src/app/admin/featured/page.tsx,1440,admin,HTTP 200,/admin/featured,8353,330,0,0,200=138
+Next,/admin/operations/[view]/[id],src/app/admin/operations/[view]/[id]/page.tsx,390,admin,HTTP 200,/admin/operations/trucks/[id],1165,169,0,0,200=118
+Next,/admin/operations/[view]/[id],src/app/admin/operations/[view]/[id]/page.tsx,1440,admin,HTTP 200,/admin/operations/trucks/[id],1490,262,0,0,200=118
+Next,/admin/operations,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1164,260,0,0,200=73
+Next,/admin/operations,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,974,159,0,0,200=73
+Next,/admin,src/app/admin/page.tsx,390,admin,HTTP 200,/admin,1077,200,0,0,200=64
+Next,/admin,src/app/admin/page.tsx,1440,admin,HTTP 200,/admin,1417,372,0,0,200=64
+Next,/admin/privacy,src/app/admin/privacy/page.tsx,390,admin,HTTP 200,/admin/privacy,1286,427,0,0,200=16
+Next,/admin/privacy,src/app/admin/privacy/page.tsx,1440,admin,HTTP 200,/admin/privacy,1128,275,0,0,200=16
+Next,/admin/ratings,src/app/admin/ratings/page.tsx,390,admin,HTTP 200,/admin/reviews,2491,703,0,0,
+Next,/admin/ratings,src/app/admin/ratings/page.tsx,1440,admin,HTTP 200,/admin/reviews,3677,1599,0,0,
+Next,/admin/reviews/content,src/app/admin/reviews/content/page.tsx,390,admin,HTTP 200,/admin/reviews/content,1237,290,0,0,200=44
+Next,/admin/reviews/content,src/app/admin/reviews/content/page.tsx,1440,admin,HTTP 200,/admin/reviews/content,1443,365,0,0,200=44
+Next,/admin/reviews,src/app/admin/reviews/page.tsx,390,admin,HTTP 200,/admin/reviews,1165,314,0,0,200=104
+Next,/admin/reviews,src/app/admin/reviews/page.tsx,1440,admin,HTTP 200,/admin/reviews,1486,369,0,0,200=104
+Next,/admin/settings,src/app/admin/settings/page.tsx,390,admin,HTTP 200,/admin,2014,447,0,0,200=2
+Next,/admin/settings,src/app/admin/settings/page.tsx,1440,admin,HTTP 200,/admin,2501,844,0,0,200=2
+Next,/admin/support,src/app/admin/support/page.tsx,390,admin,HTTP 200,/admin/support,1388,405,0,0,200=56
+Next,/admin/support,src/app/admin/support/page.tsx,1440,admin,HTTP 200,/admin/support,1503,333,0,0,200=56
+Next,/admin/support/transport-requests,src/app/admin/support/transport-requests/page.tsx,390,admin,HTTP 200; visible not-found page,/admin/support/transport-requests,1331,327,0,0,200=6
+Next,/admin/support/transport-requests,src/app/admin/support/transport-requests/page.tsx,1440,admin,HTTP 200; visible not-found page,/admin/support/transport-requests,1487,314,0,0,200=6
+Next,/admin/verifications,src/app/admin/verifications/page.tsx,390,admin,HTTP 200,/admin/reviews,2290,492,0,0,
+Next,/admin/verifications,src/app/admin/verifications/page.tsx,1440,admin,HTTP 200,/admin/reviews,2832,862,0,0,
+Next,/app/business/account,src/app/app/business/account/page.tsx,390,business,HTTP 200,/app/business/account,1960,201,0,0,
+Next,/app/business/account,src/app/app/business/account/page.tsx,1440,business,HTTP 200,/app/business/account,1136,159,0,0,
+Next,/app/business/capacity,src/app/app/business/capacity/page.tsx,390,business,HTTP 200,/,2692,550,0,0,
+Next,/app/business/capacity,src/app/app/business/capacity/page.tsx,1440,business,HTTP 200,/,3893,1421,0,0,
+Next,/app/business/tracking/[id],src/app/app/business/tracking/[id]/page.tsx,390,business,HTTP 200; visible not-found page,/app/business/tracking/[id],1513,436,0,0,
+Next,/app/business/tracking/[id],src/app/app/business/tracking/[id]/page.tsx,1440,business,HTTP 200; visible not-found page,/app/business/tracking/[id],1824,404,0,0,
+Next,/app/business/tracking,src/app/app/business/tracking/page.tsx,390,business,HTTP 200,/app/business/tracking,1339,148,0,0,200=2
+Next,/app/business/tracking,src/app/app/business/tracking/page.tsx,1440,business,HTTP 200,/app/business/tracking,1284,192,0,0,200=2
+Next,/app/capacity/[id],src/app/app/capacity/[id]/page.tsx,390,provider,HTTP 200,/app/home/vehicles,8731,865,0,0,
+Next,/app/capacity/[id],src/app/app/capacity/[id]/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,6583,476,0,0,
+Next,/app/capacity,src/app/app/capacity/page.tsx,390,provider,HTTP 200,/app/capacity,1066,213,0,0,
+Next,/app/capacity,src/app/app/capacity/page.tsx,1440,provider,HTTP 200,/app/home,2581,293,0,0,
+Next,/app/company-page,src/app/app/company-page/page.tsx,390,provider,HTTP 200,/app/company-page,2579,463,0,0,200=8
+Next,/app/company-page,src/app/app/company-page/page.tsx,1440,provider,HTTP 200,/app/company-page,2246,244,0,0,200=8
+Next,/app/fleet/[id],src/app/app/fleet/[id]/page.tsx,390,provider,HTTP 200,/app/fleet/[id],2462,164,0,0,200=212
+Next,/app/fleet/[id],src/app/app/fleet/[id]/page.tsx,1440,provider,HTTP 200,/app/fleet/[id],2799,344,0,0,200=212
+Next,/app/fleet/drivers/new,src/app/app/fleet/drivers/new/page.tsx,390,provider,HTTP 200,/app/fleet/drivers/new,1869,298,0,0,200=4
+Next,/app/fleet/drivers/new,src/app/app/fleet/drivers/new/page.tsx,1440,provider,HTTP 200,/app/fleet/drivers/new,1202,313,0,0,200=4
+Next,/app/fleet/new,src/app/app/fleet/new/page.tsx,390,provider,HTTP 200,/app/fleet/new,1630,435,0,0,200=22
+Next,/app/fleet/new,src/app/app/fleet/new/page.tsx,1440,provider,HTTP 200,/app/fleet/new,1062,173,0,0,200=22
+Next,/app/fleet,src/app/app/fleet/page.tsx,390,provider,HTTP 200,/app/home/vehicles,4423,1112,0,0,200=28
+Next,/app/fleet,src/app/app/fleet/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,4783,1439,0,0,200=28
+Next,/app/home/market,src/app/app/home/market/page.tsx,390,provider,HTTP 200,/app/home/market,4754,247,0,0,200=10
+Next,/app/home/market,src/app/app/home/market/page.tsx,1440,provider,HTTP 200,/app/home/market,4197,528,0,0,200=10
+Next,/app/home,src/app/app/home/page.tsx,390,provider,HTTP 200,/app/home/vehicles,4496,701,0,0,200=159
+Next,/app/home,src/app/app/home/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,5637,1479,0,0,200=159
+Next,/app/home/vehicles,src/app/app/home/vehicles/page.tsx,390,provider,HTTP 200,/app/home/vehicles,2778,321,0,0,200=158
+Next,/app/home/vehicles,src/app/app/home/vehicles/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,3677,1212,0,0,200=158
+Next,/app/loads,src/app/app/loads/page.tsx,390,provider,HTTP 200,/app/home,2274,278,0,0,307=2
+Next,/app/loads,src/app/app/loads/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,5143,1287,0,0,307=2
+Next,/app/loads/pstl/[id],src/app/app/loads/pstl/[id]/page.tsx,390,provider,HTTP 200,/app/home/vehicles,5229,697,0,0,
+Next,/app/loads/pstl/[id],src/app/app/loads/pstl/[id]/page.tsx,1440,provider,HTTP 200,/app/home,1756,203,0,0,
+Next,/app/loads/route/[id],src/app/app/loads/route/[id]/page.tsx,390,provider,HTTP 200,/app/home,1600,271,0,0,
+Next,/app/loads/route/[id],src/app/app/loads/route/[id]/page.tsx,1440,provider,HTTP 200,/app/home,1385,146,0,0,
+Next,/app/menu,src/app/app/menu/page.tsx,390,provider,HTTP 200,/app/more,2949,1180,0,0,200=6
+Next,/app/menu,src/app/app/menu/page.tsx,1440,provider,HTTP 200,/app/more,3103,1205,0,0,200=6
+Next,/app/more,src/app/app/more/page.tsx,390,provider,HTTP 200,/app/more,1395,186,0,0,200=155
+Next,/app/more,src/app/app/more/page.tsx,1440,provider,HTTP 200,/app/more,2019,1054,0,0,200=155
+Next,/app/network,src/app/app/network/page.tsx,390,provider,HTTP 200,/app/network,1615,629,0,0,200=15
+Next,/app/network,src/app/app/network/page.tsx,1440,provider,HTTP 200,/app/network,1349,220,0,0,200=15
+Next,/app,src/app/app/page.tsx,390,provider,HTTP 200,/app/home/vehicles,6387,687,0,0,
+Next,/app,src/app/app/page.tsx,1440,provider,HTTP 200,/app,809,181,0,0,
+Next,/app/provider-shipments/[id],src/app/app/provider-shipments/[id]/page.tsx,390,provider,HTTP 200,/app/provider-shipments/[id],2057,169,0,0,200=94
+Next,/app/provider-shipments/[id],src/app/app/provider-shipments/[id]/page.tsx,1440,provider,HTTP 200,/app/provider-shipments/[id],1672,573,0,0,200=94
+Next,/app/provider-shipments/new,src/app/app/provider-shipments/new/page.tsx,390,provider,HTTP 200,/app/provider-shipments/new,6433,904,0,0,200=16
+Next,/app/provider-shipments/new,src/app/app/provider-shipments/new/page.tsx,1440,provider,HTTP 200,/app/provider-shipments/new,1635,206,0,0,200=16
+Next,/app/provider-shipments,src/app/app/provider-shipments/page.tsx,390,provider,HTTP 200,/app/provider-shipments,4859,1377,0,0,200=14
+Next,/app/provider-shipments,src/app/app/provider-shipments/page.tsx,1440,provider,HTTP 200,/app/provider-shipments,1861,268,0,0,200=14
+Next,/app/providers/[handle],src/app/app/providers/[handle]/page.tsx,390,provider,HTTP 200,/providers/[handle],2436,621,0,0,
+Next,/app/providers/[handle],src/app/app/providers/[handle]/page.tsx,1440,provider,HTTP 200,/providers/[handle],1327,182,0,0,
+Next,/app/providers,src/app/app/providers/page.tsx,390,provider,HTTP 200,/app/home,2750,179,0,0,
+Next,/app/providers,src/app/app/providers/page.tsx,1440,provider,HTTP 200,/app/home,2009,192,0,0,
+Next,/app/shared-capacity,src/app/app/shared-capacity/page.tsx,390,provider,HTTP 200,/app/home,4008,433,0,0,
+Next,/app/shared-capacity,src/app/app/shared-capacity/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,10346,1408,0,0,
+Next,/app/shipments/[id],src/app/app/shipments/[id]/page.tsx,390,provider,HTTP 200,/app/provider-shipments,2100,262,0,0,307=2
+Next,/app/shipments/[id],src/app/app/shipments/[id]/page.tsx,1440,provider,HTTP 200,/app/provider-shipments,1922,231,0,0,307=2
+Next,/app/shipments/new,src/app/app/shipments/new/page.tsx,390,provider,HTTP 200,/app/provider-shipments,2180,827,0,0,
+Next,/app/shipments/new,src/app/app/shipments/new/page.tsx,1440,provider,HTTP 200,/app/provider-shipments,3113,439,0,0,
+Next,/app/shipments,src/app/app/shipments/page.tsx,390,provider,HTTP 200,/app/provider-shipments,1650,233,0,0,
+Next,/app/shipments,src/app/app/shipments/page.tsx,1440,provider,HTTP 200,/app/provider-shipments,2620,726,0,0,
+Next,/app/support,src/app/app/support/page.tsx,390,provider,HTTP 200,/app/support,1400,249,0,0,200=90
+Next,/app/support,src/app/app/support/page.tsx,1440,provider,HTTP 200,/app/support,1298,172,0,0,200=90
+Next,/app/tracking/[sessionId],src/app/app/tracking/[sessionId]/page.tsx,390,business,HTTP 200,/app/tracking/[id],1148,284,0,0,200=26
+Next,/app/tracking/[sessionId],src/app/app/tracking/[sessionId]/page.tsx,1440,business,HTTP 200,/app/tracking/[id],1181,412,0,0,200=26
+Next,/app/tracking,src/app/app/tracking/page.tsx,390,business,HTTP 200,/app/business/tracking,3318,1126,0,0,200=30
+Next,/app/tracking,src/app/app/tracking/page.tsx,1440,business,HTTP 200,/app/business/tracking,3014,1076,0,0,200=30
+Next,/app/verification,src/app/app/verification/page.tsx,390,provider,HTTP 200,/app/verification,2878,175,0,0,200=26
+Next,/app/verification,src/app/app/verification/page.tsx,1440,provider,HTTP 200,/app/verification,3462,504,0,0,200=26
+Next,/apply,src/app/apply/page.tsx,390,provider,HTTP 200,/app/home/vehicles,4780,574,0,0,200=20
+Next,/apply,src/app/apply/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,6776,1385,0,0,200=20
+Next,/brokerage/[id],src/app/brokerage/[id]/page.tsx,390,guest,HTTP 200; visible not-found page,/brokerage/[id],618,34,0,0,
+Next,/brokerage/[id],src/app/brokerage/[id]/page.tsx,1440,guest,HTTP 200; visible not-found page,/brokerage/[id],618,33,0,0,
+Next,/brokerage,src/app/brokerage/page.tsx,390,guest,HTTP 200; visible not-found page,/brokerage,665,31,0,0,200=7
+Next,/brokerage,src/app/brokerage/page.tsx,1440,guest,HTTP 200; visible not-found page,/brokerage,623,23,0,0,200=7
+Next,/capacity,src/app/capacity/page.tsx,390,guest,HTTP 200,/,1151,27,0,0,200=12
+Next,/capacity,src/app/capacity/page.tsx,1440,guest,HTTP 200,/,1591,55,0,0,200=12
+Next,/companies/[handle],src/app/companies/[handle]/page.tsx,390,guest,HTTP 200,/providers/[handle],1041,48,0,0,
+Next,/companies/[handle],src/app/companies/[handle]/page.tsx,1440,guest,HTTP 200,/providers/[handle],1293,36,0,0,
+Next,/companies,src/app/companies/page.tsx,390,guest,HTTP 200,/,1887,43,0,0,
+Next,/companies,src/app/companies/page.tsx,1440,guest,HTTP 200,/,1189,32,0,0,
+Next,/delete-account,src/app/delete-account/page.tsx,390,guest,HTTP 200,/delete-account,675,24,0,0,200=4
+Next,/delete-account,src/app/delete-account/page.tsx,1440,guest,HTTP 200,/delete-account,687,26,0,0,200=4
+Next,/featured,src/app/featured/page.tsx,390,guest,HTTP 200,/featured,955,38,0,0,200=40
+Next,/featured,src/app/featured/page.tsx,1440,guest,HTTP 200,/featured,1016,51,0,0,200=40
+Next,/help,src/app/help/page.tsx,390,guest,HTTP 200,/help,843,17,0,0,200=4
+Next,/help,src/app/help/page.tsx,1440,guest,HTTP 200,/help,736,29,0,0,200=4
+Next,/join-fleet,src/app/join-fleet/page.tsx,390,guest,HTTP 200,/login,1272,43,0,0,
+Next,/join-fleet,src/app/join-fleet/page.tsx,1440,guest,HTTP 200,/login,696,22,0,0,
+Next,/login,src/app/login/page.tsx,390,guest,HTTP 200,/login,675,23,0,0,200=151
+Next,/login,src/app/login/page.tsx,1440,guest,HTTP 200,/login,1013,19,0,0,200=151
+Next,/,src/app/page.tsx,390,guest,HTTP 200,/,1137,21,0,0,200=299
+Next,/,src/app/page.tsx,1440,guest,HTTP 200,/,1555,23,0,0,200=299
+Next,/privacy,src/app/privacy/page.tsx,390,guest,HTTP 200,/privacy,843,25,0,0,200=7
+Next,/privacy,src/app/privacy/page.tsx,1440,guest,HTTP 200,/privacy,855,18,0,0,200=7
+Next,/providers/[handle],src/app/providers/[handle]/page.tsx,390,guest,HTTP 200,/providers/[handle],1215,33,0,0,200=24
+Next,/providers/[handle],src/app/providers/[handle]/page.tsx,1440,guest,HTTP 200,/providers/[handle],768,40,0,0,200=24
+Next,/providers,src/app/providers/page.tsx,390,guest,HTTP 200,/,1063,24,0,0,200=2
+Next,/providers,src/app/providers/page.tsx,1440,guest,HTTP 200,/,933,24,0,0,200=2
+Next,/shared-capacity,src/app/shared-capacity/page.tsx,390,guest,HTTP 200,/login,564,33,0,0,200=10
+Next,/shared-capacity,src/app/shared-capacity/page.tsx,1440,guest,HTTP 200,/login,609,29,0,0,200=10
+Next,/signup,src/app/signup/page.tsx,390,guest,HTTP 200,/signup,752,29,0,0,200=28
+Next,/signup,src/app/signup/page.tsx,1440,guest,HTTP 200,/signup,808,33,0,0,200=28
+Next,/support/[id],src/app/support/[id]/page.tsx,390,support,HTTP 200,/support/[id],1940,218,0,0,200=40
+Next,/support/[id],src/app/support/[id]/page.tsx,1440,support,HTTP 200,/support/[id],1038,113,0,0,200=40
+Next,/support/assisted/[id],src/app/support/assisted/[id]/page.tsx,390,support,HTTP 200; visible not-found page,/support/assisted/[id],1757,429,0,0,200=6
+Next,/support/assisted/[id],src/app/support/assisted/[id]/page.tsx,1440,support,HTTP 200; visible not-found page,/support/assisted/[id],851,228,0,0,200=6
+Next,/support/assisted,src/app/support/assisted/page.tsx,390,support,HTTP 200; visible not-found page,/support/assisted,1012,137,0,0,200=1
+Next,/support/assisted,src/app/support/assisted/page.tsx,1440,support,HTTP 200; visible not-found page,/support/assisted,817,181,0,0,200=1
+Next,/support,src/app/support/page.tsx,390,support,HTTP 200,/support,1016,152,0,0,200=51
+Next,/support,src/app/support/page.tsx,1440,support,HTTP 200,/support,911,122,0,0,200=51
+Next,/terms,src/app/terms/page.tsx,390,guest,HTTP 200,/terms,599,21,0,0,200=4
+Next,/terms,src/app/terms/page.tsx,1440,guest,HTTP 200,/terms,794,32,0,0,200=4
+Next,/track/[id],src/app/track/[id]/page.tsx,390,guest,HTTP 200,/track/[token],952,31,0,0,200=24
+Next,/track/[id],src/app/track/[id]/page.tsx,1440,guest,HTTP 200,/track/[token],903,28,0,0,200=24
+Next,/track,src/app/track/page.tsx,390,guest,HTTP 200,/track,802,28,0,0,200=27
+Next,/track,src/app/track/page.tsx,1440,guest,HTTP 200,/track,1056,46,0,0,200=27
+Next,/workspaces,src/app/workspaces/page.tsx,390,business,HTTP 200,/workspaces,1682,665,0,0,
+Next,/workspaces,src/app/workspaces/page.tsx,1440,business,HTTP 200,/workspaces,795,156,0,0,
+Expo preview,/about,apps/mobile/src/app/(marketplace)/about.tsx,390,guest,rendered,/about,4967,,0,0,
+Expo preview,/arrange-transport,apps/mobile/src/app/(marketplace)/arrange-transport.tsx,390,guest,rendered,/,4294,,0,0,
+Expo preview,/delete-account,apps/mobile/src/app/(marketplace)/delete-account.tsx,390,guest,rendered,/delete-account,3576,,0,0,
+Expo preview,/featured,apps/mobile/src/app/(marketplace)/featured.tsx,390,guest,rendered,/featured,4690,,0,0,
+Expo preview,/,apps/mobile/src/app/(marketplace)/index.tsx,390,guest,rendered,/,4944,,0,0,
+Expo preview,/link-unavailable,apps/mobile/src/app/(marketplace)/link-unavailable.tsx,390,guest,rendered,/link-unavailable,3569,,0,0,
+Expo preview,/privacy,apps/mobile/src/app/(marketplace)/privacy.tsx,390,guest,rendered,/privacy,3714,,0,0,
+Expo preview,/review-access,apps/mobile/src/app/(marketplace)/review-access.tsx,390,guest,rendered,/review-access,3465,,0,0,
+Expo preview,/signup,apps/mobile/src/app/(marketplace)/signup.tsx,390,guest,rendered,/signup,3488,,0,0,
+Expo preview,/transporter,apps/mobile/src/app/(marketplace)/transporter.tsx,390,guest,rendered,/transporter,4611,,0,0,
+Expo preview,/visitor-shipment,apps/mobile/src/app/(marketplace)/visitor-shipment.tsx,390,guest,rendered,/visitor-shipment,4155,,0,0,
+Expo preview,/visitor-tracking,apps/mobile/src/app/(marketplace)/visitor-tracking.tsx,390,guest,rendered,/visitor-tracking,3432,,0,0,
+Expo preview,/account-details,apps/mobile/src/app/(workspace)/account-details.tsx,390,provider,rendered; account refresh HTTP 200,/account-details,6278,,0,0,
+Expo preview,/account-security,apps/mobile/src/app/(workspace)/account-security.tsx,390,provider,rendered; account refresh HTTP 200,/account-security,7805,,0,0,
+Expo preview,/account-settings,apps/mobile/src/app/(workspace)/account-settings.tsx,390,provider,rendered; account refresh HTTP 200,/account-settings,5260,,0,0,
+Expo preview,/account,apps/mobile/src/app/(workspace)/account.tsx,390,provider,rendered; account refresh HTTP 200,/account,6655,,0,0,
+Expo preview,/billing,apps/mobile/src/app/(workspace)/billing.tsx,390,provider,rendered; account refresh HTTP 200,/account-settings,5749,,0,0,
+Expo preview,/business-account,apps/mobile/src/app/(workspace)/business-account.tsx,390,business,rendered; account refresh HTTP 200,/business-account,4777,,0,0,
+Expo preview,/business-capacity,apps/mobile/src/app/(workspace)/business-capacity.tsx,390,business,rendered; account refresh HTTP 200,/,4582,,0,0,
+Expo preview,/business-shipment,apps/mobile/src/app/(workspace)/business-shipment.tsx,390,business,rendered; account refresh HTTP 200,/business-shipment,7814,,0,0,
+Expo preview,/business-tracking,apps/mobile/src/app/(workspace)/business-tracking.tsx,390,business,rendered; account refresh HTTP 200,/business-tracking,4662,,0,0,
+Expo preview,/directory,apps/mobile/src/app/(workspace)/directory.tsx,390,provider,rendered; account refresh HTTP 200,/network,5785,,0,0,
+Expo preview,/documents,apps/mobile/src/app/(workspace)/documents.tsx,390,provider,rendered; account refresh HTTP 200,/documents,6149,,0,0,
+Expo preview,/driver-photo,apps/mobile/src/app/(workspace)/driver-photo.tsx,390,driver,rendered; account refresh HTTP 200,/driver-photo,5607,,0,0,
+Expo preview,/fleet,apps/mobile/src/app/(workspace)/fleet.tsx,390,provider,rendered; account refresh HTTP 200,/account,5893,,0,0,
+Expo preview,/manage-capacity,apps/mobile/src/app/(workspace)/manage-capacity.tsx,390,provider,rendered; account refresh HTTP 200,/manage-capacity,5624,,0,0,
+Expo preview,/network,apps/mobile/src/app/(workspace)/network.tsx,390,provider,rendered; account refresh HTTP 200,/network,4728,,0,0,
+Expo preview,/profile,apps/mobile/src/app/(workspace)/profile.tsx,390,provider,rendered; account refresh HTTP 200,/profile,9970,,0,0,
+Expo preview,/regular-service,apps/mobile/src/app/(workspace)/regular-service.tsx,390,provider,rendered; account refresh HTTP 200,/account,8887,,0,0,
+Expo preview,/shared-capacity,apps/mobile/src/app/(workspace)/shared-capacity.tsx,390,provider,rendered; account refresh HTTP 200,/account,5544,,0,0,
+Expo preview,/shipment-detail,apps/mobile/src/app/(workspace)/shipment-detail.tsx,390,provider,rendered; account refresh HTTP 200,/shipment-detail,14018,,0,0,
+Expo preview,/shipment-manage,apps/mobile/src/app/(workspace)/shipment-manage.tsx,390,provider,rendered; account refresh HTTP 200,/shipment-manage,9760,,0,0,
+Expo preview,/shipments,apps/mobile/src/app/(workspace)/shipments.tsx,390,provider,rendered; account refresh HTTP 200,/shipments,4928,,0,0,
+Expo preview,/support-chat,apps/mobile/src/app/(workspace)/support-chat.tsx,390,chatMember,rendered; account refresh HTTP 200,/support-chat,7523,,0,0,
+Expo preview,/support,apps/mobile/src/app/(workspace)/support.tsx,390,provider,rendered; account refresh HTTP 200,/support,5743,,0,0,
+Expo preview,/workspaces,apps/mobile/src/app/(workspace)/workspaces.tsx,390,business,rendered; account refresh HTTP 200,/workspaces,4987,,0,0,
+Next variant,/shared-capacity (signed in),src/app/shared-capacity/page.tsx,390,provider,HTTP 200,/app/home,1708,146,0,0,200=10
+Next variant,/app/home (assigned driver),src/app/app/home/page.tsx,390,driver,HTTP 200,/app/home,2148,177,0,0,200=159
+Next variant,/app/home (independent driver),src/app/app/home/page.tsx,390,independent,HTTP 200,/app/home,2494,219,0,0,200=159
+Next variant,/admin/operations?view=WORKSPACES,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1047,152,0,0,200=73
+Next variant,/admin/operations?view=USERS,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1047,204,0,0,200=73
+Next variant,/admin/operations?view=TRUCKS,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1163,171,0,0,200=73
+Next variant,/admin/operations?view=DRIVERS,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1929,556,0,0,200=73
+Next variant,/admin/operations?view=TRACKING,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1214,468,0,0,200=73
+Next variant,/admin/operations?view=CAPACITY,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1630,217,0,0,200=73
+Next variant,/admin/operations?view=ROUTES,src/app/admin/operations/page.tsx,390,admin,HTTP 200,/admin/operations,1226,213,0,0,200=73
+Next variant,/shared-capacity (signed in),src/app/shared-capacity/page.tsx,1440,provider,HTTP 200,/app/home/vehicles,6665,1145,0,0,200=10
+Next variant,/app/home (assigned driver),src/app/app/home/page.tsx,1440,driver,HTTP 200,/app/home,2076,131,0,0,200=159
+Next variant,/app/home (independent driver),src/app/app/home/page.tsx,1440,independent,HTTP 200,/app/home,1503,116,0,0,200=159
+Next variant,/admin/operations?view=WORKSPACES,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,1299,350,0,0,200=73
+Next variant,/admin/operations?view=USERS,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,2044,254,0,0,200=73
+Next variant,/admin/operations?view=TRUCKS,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,2353,1099,0,0,200=73
+Next variant,/admin/operations?view=DRIVERS,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,2347,880,0,0,200=73
+Next variant,/admin/operations?view=TRACKING,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,1823,588,0,0,200=73
+Next variant,/admin/operations?view=CAPACITY,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,1315,395,0,0,200=73
+Next variant,/admin/operations?view=ROUTES,src/app/admin/operations/page.tsx,1440,admin,HTTP 200,/admin/operations,2184,342,0,0,200=73

@@ -1,5 +1,7 @@
 # Production workflow review
 
+The [November 18 candidate audit](reviews/2026-11-18/README.md) identifies every web and Expo screen, observed HTTP methods, database activity, measured performance and prioritized UX findings. The November 17 qualification below is the earlier checkpoint.
+
 November 17, 2026 · Local feature branch based on `906a51f1`. Production still serves the earlier version. This review covers the customer-facing web app, Expo routes, fleet operations and platform staff tools. The earlier [mobile workflow matrix](MOBILE_IMPLEMENTATION.md) links each area to the maintained test suites.
 
 ## Tracking by party

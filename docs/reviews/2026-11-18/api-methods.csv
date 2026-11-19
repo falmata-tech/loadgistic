@@ -1,0 +1,289 @@
+API route,method,implementation,CI HTTP responses,local HTTP responses,execution evidence,CI jobs
+/api/capacity/cargo-space-photos/[photoId],DELETE,src/app/api/capacity/cargo-space-photos/[photoId]/route.ts,,,No observed HTTP call,
+/api/shared-capacity/session,DELETE,src/app/api/shared-capacity/session/route.ts,,200=1,Successful or redirect response observed,
+/api/tracking/access,DELETE,src/app/api/tracking/access/route.ts,200=4,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/tracking/session,DELETE,src/app/api/tracking/session/route.ts,,410=1,Retirement or expiry response only,
+/api/tracking/sessions/[sessionId]/links,DELETE,src/app/api/tracking/sessions/[sessionId]/links/route.ts,200=4,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/transport-requests/conversation,DELETE,src/app/api/transport-requests/conversation/route.ts,,410=1,Retirement or expiry response only,
+/api/account-capacity,GET,src/app/api/account-capacity/route.ts,200=2 401=4,200=1,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/account-connections,GET,src/app/api/account-connections/route.ts,200=5 401=2,200=11,Successful or redirect response observed,"audit-shard-2,audit-shard-4,audit-shard-6,audit-shard-8"
+/api/account-directory,GET,src/app/api/account-directory/route.ts,200=12 401=2,200=6,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/account/policy,GET,src/app/api/account/policy/route.ts,200=609 403=7,200=50,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/account/security/callback,GET,src/app/api/account/security/callback/route.ts,303=4,,Successful or redirect response observed,"audit-shard-3,audit-shard-7"
+/api/admin/capacity-network,GET,src/app/api/admin/capacity-network/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-4,audit-shard-8"
+/api/auth/callback,GET,src/app/api/auth/callback/route.ts,303=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/brokerage/[id]/messages,GET,src/app/api/brokerage/[id]/messages/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/brokerage/[id]/read,GET,src/app/api/brokerage/[id]/read/route.ts,,410=1,Retirement or expiry response only,
+/api/brokerage/updates,GET,src/app/api/brokerage/updates/route.ts,410=8,410=1,Retirement or expiry response only,"audit-featured-featured-team-permission,audit-shard-2,audit-shard-4,audit-shard-6,audit-shard-8"
+/api/business-directory,GET,src/app/api/business-directory/route.ts,,403=1,"Denial, retirement or input response only",
+/api/business-workspaces,GET,src/app/api/business-workspaces/route.ts,200=2,200=1,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId],GET,src/app/api/business-workspaces/[workspaceId]/route.ts,200=5,200=1,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/capacity,GET,src/app/api/business-workspaces/[workspaceId]/capacity/route.ts,200=6,200=13,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/capacity/discovery,GET,src/app/api/business-workspaces/[workspaceId]/capacity/discovery/route.ts,200=2,200=2,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/capacity/photos,GET,src/app/api/business-workspaces/[workspaceId]/capacity/photos/route.ts,200=4 403=2,,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/capacity/photos/[photoId],GET,src/app/api/business-workspaces/[workspaceId]/capacity/photos/[photoId]/route.ts,200=4 401=1 404=2,,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/capacity/search,GET,src/app/api/business-workspaces/[workspaceId]/capacity/search/route.ts,,200=3,Successful or redirect response observed,
+/api/business-workspaces/[workspaceId]/documents,GET,src/app/api/business-workspaces/[workspaceId]/documents/route.ts,,200=1,Successful or redirect response observed,
+/api/business-workspaces/[workspaceId]/network-visibility,GET,src/app/api/business-workspaces/[workspaceId]/network-visibility/route.ts,,200=1,Successful or redirect response observed,
+/api/business-workspaces/[workspaceId]/tracking,GET,src/app/api/business-workspaces/[workspaceId]/tracking/route.ts,200=2,200=5,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/tracking/[shipmentId],GET,src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/route.ts,,200=4 403=1,Successful or redirect response observed,
+/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/proof/[eventId],GET,src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/proof/[eventId]/route.ts,,,No observed HTTP call,
+/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/sharing,GET,src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/sharing/route.ts,,,No observed HTTP call,
+/api/business-workspaces/search,GET,src/app/api/business-workspaces/search/route.ts,,200=1,Successful or redirect response observed,
+/api/capacity-search,GET,src/app/api/capacity-search/route.ts,200=41 410=4,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-5,audit-shard-6,audit-shard-7"
+/api/capacity/cargo-space-photos,GET,src/app/api/capacity/cargo-space-photos/route.ts,200=83 401=2 403=1,200=2,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/capacity/cargo-space-photos/[photoId],GET,src/app/api/capacity/cargo-space-photos/[photoId]/route.ts,,,No observed HTTP call,
+/api/capacity/manual-location,GET,src/app/api/capacity/manual-location/route.ts,200=16 404=1,200=1 400=1,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7"
+/api/chat/alerts,GET,src/app/api/chat/alerts/route.ts,200=627 304=148 403=16,200=52 304=52,Successful or redirect response observed,"audit-featured-featured-team-permission,audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/company-page/image,GET,src/app/api/company-page/image/route.ts,200=14 401=2 403=2 404=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/directory/search,GET,src/app/api/directory/search/route.ts,,410=1,Retirement or expiry response only,
+/api/files/load-proof/[id],GET,src/app/api/files/load-proof/[id]/route.ts,,410=1,Retirement or expiry response only,
+/api/files/payment-proof/[id],GET,src/app/api/files/payment-proof/[id]/route.ts,,,No observed HTTP call,
+/api/files/proof/[id],GET,src/app/api/files/proof/[id]/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/files/verification/[id],GET,src/app/api/files/verification/[id]/route.ts,200=14 401=4 404=4,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/fleet/devices,GET,src/app/api/fleet/devices/route.ts,200=3,200=1,Successful or redirect response observed,"audit-shard-1,audit-shard-4,audit-shard-5"
+/api/guest-support/[id]/attachments/[attachmentId],GET,src/app/api/guest-support/[id]/attachments/[attachmentId]/route.ts,200=2 404=8,,Successful or redirect response observed,"audit-shard-3,audit-shard-7"
+/api/guest-support/current,GET,src/app/api/guest-support/current/route.ts,410=4,410=2,Retirement or expiry response only,"audit-shard-1,audit-shard-3,audit-shard-5,audit-shard-7"
+/api/health,GET,src/app/api/health/route.ts,200=11,,Successful or redirect response observed,"audit-featured-featured-operations-review,audit-featured-featured-team-permission,audit-featured-platform-controls,audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/mobile/account,GET,src/app/api/mobile/account/route.ts,200=12,200=1,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/account-capacity,GET,src/app/api/mobile/account-capacity/route.ts,,200=1,Successful or redirect response observed,
+/api/mobile/account-capacity/search,GET,src/app/api/mobile/account-capacity/search/route.ts,,200=1,Successful or redirect response observed,
+/api/mobile/account/policy,GET,src/app/api/mobile/account/policy/route.ts,200=39,200=25 502=1,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/account/portrait,GET,src/app/api/mobile/account/portrait/route.ts,200=6,200=1,Successful or redirect response observed,audit-shard-8
+/api/mobile/account/security,GET,src/app/api/mobile/account/security/route.ts,,200=2,Successful or redirect response observed,
+/api/mobile/billing,GET,src/app/api/mobile/billing/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/billing/[id],GET,src/app/api/mobile/billing/[id]/route.ts,,,No observed HTTP call,
+/api/mobile/brokerage,GET,src/app/api/mobile/brokerage/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/mobile/brokerage/alerts,GET,src/app/api/mobile/brokerage/alerts/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/brokerage/read,GET,src/app/api/mobile/brokerage/read/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/capacity,GET,src/app/api/mobile/capacity/route.ts,200=44 403=4,502=1,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/capacity/manual-location,GET,src/app/api/mobile/capacity/manual-location/route.ts,200=2,200=1 400=1,Successful or redirect response observed,audit-shard-4
+/api/mobile/chat-alerts,GET,src/app/api/mobile/chat-alerts/route.ts,200=51,200=27 502=1,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/dashboard,GET,src/app/api/mobile/dashboard/route.ts,403=4,,"Denial, retirement or input response only","audit-shard-4,audit-shard-8"
+/api/mobile/fleet,GET,src/app/api/mobile/fleet/route.ts,200=25,,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/fleet/devices,GET,src/app/api/mobile/fleet/devices/route.ts,,200=1,Successful or redirect response observed,
+/api/mobile/fleet/publication,GET,src/app/api/mobile/fleet/publication/route.ts,,200=1,Successful or redirect response observed,
+/api/mobile/invitations,GET,src/app/api/mobile/invitations/route.ts,200=1,200=1,Successful or redirect response observed,audit-shard-8
+/api/mobile/location/installation,GET,src/app/api/mobile/location/installation/route.ts,,200=1 403=1,Successful or redirect response observed,
+/api/mobile/network,GET,src/app/api/mobile/network/route.ts,200=4,200=2,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/notifications/handover,GET,src/app/api/mobile/notifications/handover/route.ts,200=50,200=11 502=1,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/onboarding,GET,src/app/api/mobile/onboarding/route.ts,200=2,,Successful or redirect response observed,audit-shard-4
+/api/mobile/places,GET,src/app/api/mobile/places/route.ts,200=8,200=1,Successful or redirect response observed,"audit-shard-2,audit-shard-6,audit-shard-8"
+/api/mobile/profile,GET,src/app/api/mobile/profile/route.ts,200=5,200=1,Successful or redirect response observed,audit-shard-8
+/api/mobile/profile/image,GET,src/app/api/mobile/profile/image/route.ts,200=1,,Successful or redirect response observed,audit-shard-8
+/api/mobile/public/discovery,GET,src/app/api/mobile/public/discovery/route.ts,200=8,,Successful or redirect response observed,"audit-shard-1,audit-shard-5,audit-shard-6"
+/api/mobile/public/featured,GET,src/app/api/mobile/public/featured/route.ts,200=14,200=1,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/mobile/public/providers/[handle],GET,src/app/api/mobile/public/providers/[handle]/route.ts,200=42 404=2,200=2,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/mobile/regular-service,GET,src/app/api/mobile/regular-service/route.ts,200=9,,Successful or redirect response observed,audit-shard-8
+/api/mobile/session,GET,src/app/api/mobile/session/route.ts,403=10,200=1,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/shipments,GET,src/app/api/mobile/shipments/route.ts,,200=1,Successful or redirect response observed,
+/api/mobile/shipments/[id],GET,src/app/api/mobile/shipments/[id]/route.ts,200=2,200=1,Successful or redirect response observed,audit-shard-8
+/api/mobile/shipments/[id]/proof/[eventId],GET,src/app/api/mobile/shipments/[id]/proof/[eventId]/route.ts,,,No observed HTTP call,
+/api/mobile/shipments/[id]/recovery,GET,src/app/api/mobile/shipments/[id]/recovery/route.ts,200=1,200=2,Successful or redirect response observed,audit-shard-8
+/api/mobile/shipments/location-leases,GET,src/app/api/mobile/shipments/location-leases/route.ts,,200=1,Successful or redirect response observed,
+/api/mobile/support,GET,src/app/api/mobile/support/route.ts,403=4,200=2,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/support/[id],GET,src/app/api/mobile/support/[id]/route.ts,,200=10 404=1 502=1,Successful or redirect response observed,
+/api/mobile/support/[id]/attachments/[attachmentId],GET,src/app/api/mobile/support/[id]/attachments/[attachmentId]/route.ts,,,No observed HTTP call,
+/api/mobile/support/[id]/read,GET,src/app/api/mobile/support/[id]/read/route.ts,,200=7,Successful or redirect response observed,
+/api/mobile/verification,GET,src/app/api/mobile/verification/route.ts,200=2,,Successful or redirect response observed,audit-shard-8
+/api/mobile/verification/[id],GET,src/app/api/mobile/verification/[id]/route.ts,200=1 401=1,,Successful or redirect response observed,audit-shard-8
+/api/mobile/visitor/capacity/search,GET,src/app/api/mobile/visitor/capacity/search/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/visitor/capacity/signals,GET,src/app/api/mobile/visitor/capacity/signals/route.ts,410=2,,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/mobile/visitor/tracking/shipments,GET,src/app/api/mobile/visitor/tracking/shipments/route.ts,,,No observed HTTP call,
+/api/mobile/visitor/tracking/shipments/[id],GET,src/app/api/mobile/visitor/tracking/shipments/[id]/route.ts,,,No observed HTTP call,
+/api/mobile/visitor/tracking/shipments/[id]/proof/[eventId],GET,src/app/api/mobile/visitor/tracking/shipments/[id]/proof/[eventId]/route.ts,,,No observed HTTP call,
+/api/mobile/visitor/tracking/shipments/[id]/sharing,GET,src/app/api/mobile/visitor/tracking/shipments/[id]/sharing/route.ts,,,No observed HTTP call,
+/api/notifications/handover,GET,src/app/api/notifications/handover/route.ts,200=655 403=9,200=33,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/places,GET,src/app/api/places/route.ts,200=94,200=1,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/provider-shipments/[id]/proofs/[eventId],GET,src/app/api/provider-shipments/[id]/proofs/[eventId]/route.ts,200=24 404=6,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/public/capacity,GET,src/app/api/public/capacity/route.ts,200=716 400=9,200=52,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/public/driver-portraits/[id],GET,src/app/api/public/driver-portraits/[id]/route.ts,200=41 404=14,,Successful or redirect response observed,"audit-shard-2,audit-shard-6,audit-shard-8"
+/api/public/providers/[handle]/image,GET,src/app/api/public/providers/[handle]/image/route.ts,200=12 404=6,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/shared-capacity,GET,src/app/api/shared-capacity/route.ts,410=14,,Retirement or expiry response only,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-5,audit-shard-6,audit-shard-7"
+/api/support/conversations/[id]/attachments/[attachmentId],GET,src/app/api/support/conversations/[id]/attachments/[attachmentId]/route.ts,200=22 404=8,,Successful or redirect response observed,"audit-shard-3,audit-shard-7"
+/api/support/conversations/[id]/read,GET,src/app/api/support/conversations/[id]/read/route.ts,200=74 304=5,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/support/updates,GET,src/app/api/support/updates/route.ts,200=32 304=2 401=5 403=5 410=2,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/tracking/[id]/refresh,GET,src/app/api/tracking/[id]/refresh/route.ts,410=6,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/tracking/[id]/sharing,GET,src/app/api/tracking/[id]/sharing/route.ts,410=2,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/tracking/session,GET,src/app/api/tracking/session/route.ts,,410=1,Retirement or expiry response only,
+/api/tracking/sessions,GET,src/app/api/tracking/sessions/route.ts,200=61,200=10,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/tracking/sessions/[sessionId],GET,src/app/api/tracking/sessions/[sessionId]/route.ts,200=71 401=12,200=3,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/tracking/sessions/[sessionId]/proof/[eventId],GET,src/app/api/tracking/sessions/[sessionId]/proof/[eventId]/route.ts,200=7 401=2 404=7,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/tracking/sessions/[sessionId]/sharing,GET,src/app/api/tracking/sessions/[sessionId]/sharing/route.ts,,200=2 403=1,Successful or redirect response observed,
+/api/transport-requests/conversation,GET,src/app/api/transport-requests/conversation/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/transport-requests/conversation/read,GET,src/app/api/transport-requests/conversation/read/route.ts,,410=1,Retirement or expiry response only,
+/api/account-connections,PATCH,src/app/api/account-connections/route.ts,,200=2,Successful or redirect response observed,
+/api/account-vehicle-shares,PATCH,src/app/api/account-vehicle-shares/route.ts,,,No observed HTTP call,
+/api/transport-requests/conversation,PATCH,src/app/api/transport-requests/conversation/route.ts,,410=1,Retirement or expiry response only,
+/api/account-connections,POST,src/app/api/account-connections/route.ts,,200=2,Successful or redirect response observed,
+/api/account-vehicle-shares,POST,src/app/api/account-vehicle-shares/route.ts,200=1,200=2,Successful or redirect response observed,audit-shard-8
+/api/account/deletion,POST,src/app/api/account/deletion/route.ts,200=6,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/account/details,POST,src/app/api/account/details/route.ts,200=22 303=2 400=12 401=4 403=2,,Successful or redirect response observed,"audit-shard-1,audit-shard-3,audit-shard-5,audit-shard-7"
+/api/account/driving-mode,POST,src/app/api/account/driving-mode/route.ts,,,No observed HTTP call,
+/api/account/policy,POST,src/app/api/account/policy/route.ts,200=12,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/account/portrait,POST,src/app/api/account/portrait/route.ts,303=20 401=8 403=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/account/security/[step],POST,src/app/api/account/security/[step]/route.ts,200=8 400=2 409=2,,Successful or redirect response observed,"audit-shard-3,audit-shard-7"
+/api/admin/content/[id],POST,src/app/api/admin/content/[id]/route.ts,303=18,,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/admin/featured,POST,src/app/api/admin/featured/route.ts,303=36 403=6,,Successful or redirect response observed,"audit-featured-featured-operations-review,audit-featured-featured-team-permission,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/admin/guest-support/[id]/assignment,POST,src/app/api/admin/guest-support/[id]/assignment/route.ts,,,No observed HTTP call,
+/api/admin/payment-proofs/[id],POST,src/app/api/admin/payment-proofs/[id]/route.ts,403=2 410=2,,"Denial, retirement or input response only","audit-shard-3,audit-shard-7"
+/api/admin/privacy/[id],POST,src/app/api/admin/privacy/[id]/route.ts,303=4,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/admin/ratings/[id],POST,src/app/api/admin/ratings/[id]/route.ts,303=16,,Successful or redirect response observed,"audit-shard-3,audit-shard-7"
+/api/admin/records/[type]/[id],POST,src/app/api/admin/records/[type]/[id]/route.ts,303=28,,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/admin/settings,POST,src/app/api/admin/settings/route.ts,303=14 403=10 410=4,,Successful or redirect response observed,"audit-featured-featured-operations-review,audit-featured-featured-team-permission,audit-featured-platform-controls,audit-shard-2,audit-shard-6"
+/api/admin/support-agents,POST,src/app/api/admin/support-agents/route.ts,303=5 403=4,,Successful or redirect response observed,"audit-featured-featured-team-permission,audit-shard-3,audit-shard-4,audit-shard-8"
+/api/admin/support-agents/[id],POST,src/app/api/admin/support-agents/[id]/route.ts,303=8,,Successful or redirect response observed,"audit-featured-featured-team-permission,audit-shard-4,audit-shard-8"
+/api/admin/telematics/devices,POST,src/app/api/admin/telematics/devices/route.ts,,,No observed HTTP call,
+/api/admin/tracking-appeals/[id],POST,src/app/api/admin/tracking-appeals/[id]/route.ts,303=20,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/admin/transport-requests/[id],POST,src/app/api/admin/transport-requests/[id]/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/admin/verifications/[id],POST,src/app/api/admin/verifications/[id]/route.ts,303=28,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/admin/verifications/[id]/authority,POST,src/app/api/admin/verifications/[id]/authority/route.ts,303=12,,Successful or redirect response observed,"audit-shard-2,audit-shard-4,audit-shard-6,audit-shard-8"
+/api/admin/workspaces/[id]/details,POST,src/app/api/admin/workspaces/[id]/details/route.ts,303=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/admin/workspaces/[id]/sponsor,POST,src/app/api/admin/workspaces/[id]/sponsor/route.ts,,,No observed HTTP call,
+/api/applications,POST,src/app/api/applications/route.ts,303=8,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/applications/email-otp/request,POST,src/app/api/applications/email-otp/request/route.ts,303=32,303=6,Successful or redirect response observed,"audit-featured-featured-team-permission,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/applications/email-otp/verify,POST,src/app/api/applications/email-otp/verify/route.ts,303=36,303=6,Successful or redirect response observed,"audit-featured-featured-team-permission,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/applications/google,POST,src/app/api/applications/google/route.ts,303=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/auth/email-otp/request,POST,src/app/api/auth/email-otp/request/route.ts,,,No observed HTTP call,
+/api/auth/email-otp/verify,POST,src/app/api/auth/email-otp/verify/route.ts,,,No observed HTTP call,
+/api/auth/google,POST,src/app/api/auth/google/route.ts,303=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/auth/login,POST,src/app/api/auth/login/route.ts,,,No observed HTTP call,
+/api/auth/logout,POST,src/app/api/auth/logout/route.ts,303=3,,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7"
+/api/billing/payment-proof,POST,src/app/api/billing/payment-proof/route.ts,,,No observed HTTP call,
+/api/brokerage/[id]/messages,POST,src/app/api/brokerage/[id]/messages/route.ts,,410=1,Retirement or expiry response only,
+/api/brokerage/[id]/read,POST,src/app/api/brokerage/[id]/read/route.ts,,410=1,Retirement or expiry response only,
+/api/business-capacity-shares,POST,src/app/api/business-capacity-shares/route.ts,,,No observed HTTP call,
+/api/business-workspaces,POST,src/app/api/business-workspaces/route.ts,201=1,,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId],POST,src/app/api/business-workspaces/[workspaceId]/route.ts,200=1,,Successful or redirect response observed,audit-shard-4
+/api/business-workspaces/[workspaceId]/capacity/photo-requests,POST,src/app/api/business-workspaces/[workspaceId]/capacity/photo-requests/route.ts,,,No observed HTTP call,
+/api/business-workspaces/[workspaceId]/documents,POST,src/app/api/business-workspaces/[workspaceId]/documents/route.ts,,,No observed HTTP call,
+/api/business-workspaces/[workspaceId]/network-visibility,POST,src/app/api/business-workspaces/[workspaceId]/network-visibility/route.ts,,,No observed HTTP call,
+/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/actions,POST,src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/actions/route.ts,,,No observed HTTP call,
+/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/attach,POST,src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/attach/route.ts,,200=2,Successful or redirect response observed,
+/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/sharing,POST,src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/sharing/route.ts,,,No observed HTTP call,
+/api/business-workspaces/invitations/[invitationId]/accept,POST,src/app/api/business-workspaces/invitations/[invitationId]/accept/route.ts,200=1,,Successful or redirect response observed,audit-shard-4
+/api/capacity,POST,src/app/api/capacity/route.ts,200=28 400=6 401=2,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-5,audit-shard-6"
+/api/capacity-network,POST,src/app/api/capacity-network/route.ts,,,No observed HTTP call,
+/api/capacity/cargo-space-photos,POST,src/app/api/capacity/cargo-space-photos/route.ts,201=1,,Successful or redirect response observed,audit-shard-4
+/api/capacity/corridors,POST,src/app/api/capacity/corridors/route.ts,200=12 401=2,,Successful or redirect response observed,"audit-shard-1,audit-shard-4,audit-shard-5,audit-shard-8"
+/api/capacity/duty,POST,src/app/api/capacity/duty/route.ts,303=6,,Successful or redirect response observed,"audit-shard-2,audit-shard-4,audit-shard-6"
+/api/capacity/location,POST,src/app/api/capacity/location/route.ts,200=31,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-6,audit-shard-7"
+/api/company-page,POST,src/app/api/company-page/route.ts,303=6,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/company-page/image,POST,src/app/api/company-page/image/route.ts,303=8,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/fleet/devices,POST,src/app/api/fleet/devices/route.ts,200=5 400=2 409=1,,Successful or redirect response observed,"audit-shard-1,audit-shard-3,audit-shard-4,audit-shard-5,audit-shard-7"
+/api/fleet/drivers,POST,src/app/api/fleet/drivers/route.ts,303=4,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/fleet/drivers/[id]/contact,POST,src/app/api/fleet/drivers/[id]/contact/route.ts,303=4,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/fleet/drivers/[id]/permissions,POST,src/app/api/fleet/drivers/[id]/permissions/route.ts,303=20,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/fleet/invitations,POST,src/app/api/fleet/invitations/route.ts,,,No observed HTTP call,
+/api/fleet/invitations/accept,POST,src/app/api/fleet/invitations/accept/route.ts,,,No observed HTTP call,
+/api/fleet/vehicles,POST,src/app/api/fleet/vehicles/route.ts,303=14,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-5,audit-shard-6"
+/api/fleet/vehicles/[id]/details,POST,src/app/api/fleet/vehicles/[id]/details/route.ts,303=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/fleet/vehicles/[id]/lifecycle,POST,src/app/api/fleet/vehicles/[id]/lifecycle/route.ts,303=8,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/fleet/vehicles/[id]/publication,POST,src/app/api/fleet/vehicles/[id]/publication/route.ts,303=17,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-4,audit-shard-6"
+/api/fleet/vehicles/[id]/trailer,POST,src/app/api/fleet/vehicles/[id]/trailer/route.ts,,,No observed HTTP call,
+/api/guest-support,POST,src/app/api/guest-support/route.ts,410=4,410=1,Retirement or expiry response only,"audit-shard-1,audit-shard-3,audit-shard-5,audit-shard-7"
+/api/guest-support/[id]/claim,POST,src/app/api/guest-support/[id]/claim/route.ts,,,No observed HTTP call,
+/api/guest-support/[id]/close,POST,src/app/api/guest-support/[id]/close/route.ts,,,No observed HTTP call,
+/api/guest-support/[id]/end,POST,src/app/api/guest-support/[id]/end/route.ts,,410=1,Retirement or expiry response only,
+/api/guest-support/[id]/messages,POST,src/app/api/guest-support/[id]/messages/route.ts,410=4,,Retirement or expiry response only,"audit-shard-1,audit-shard-3,audit-shard-5,audit-shard-7"
+/api/guest-support/access,POST,src/app/api/guest-support/access/route.ts,410=4,410=1,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/internal/demo-motion/command,POST,src/app/api/internal/demo-motion/command/route.ts,,,No observed HTTP call,
+/api/internal/demo-motion/netlify,POST,src/app/api/internal/demo-motion/netlify/route.ts,,,No observed HTTP call,
+/api/internal/demo-world/advance,POST,src/app/api/internal/demo-world/advance/route.ts,,,No observed HTTP call,
+/api/internal/demo-world/capacity/advance,POST,src/app/api/internal/demo-world/capacity/advance/route.ts,,,No observed HTTP call,
+/api/mobile/account,POST,src/app/api/mobile/account/route.ts,200=7,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/account/deletion,POST,src/app/api/mobile/account/deletion/route.ts,,,No observed HTTP call,
+/api/mobile/account/driving-mode,POST,src/app/api/mobile/account/driving-mode/route.ts,200=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/account/policy,POST,src/app/api/mobile/account/policy/route.ts,200=9 400=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/account/portrait,POST,src/app/api/mobile/account/portrait/route.ts,200=4,,Successful or redirect response observed,audit-shard-8
+/api/mobile/account/security,POST,src/app/api/mobile/account/security/route.ts,,,No observed HTTP call,
+/api/mobile/auth/[action],POST,src/app/api/mobile/auth/[action]/route.ts,200=79 403=8,200=50,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/billing,POST,src/app/api/mobile/billing/route.ts,,,No observed HTTP call,
+/api/mobile/brokerage,POST,src/app/api/mobile/brokerage/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/brokerage/read,POST,src/app/api/mobile/brokerage/read/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/brokerage/start,POST,src/app/api/mobile/brokerage/start/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/mobile/capacity,POST,src/app/api/mobile/capacity/route.ts,200=5,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/fleet,POST,src/app/api/mobile/fleet/route.ts,200=15,,Successful or redirect response observed,"audit-shard-4,audit-shard-6,audit-shard-8"
+/api/mobile/fleet/devices,POST,src/app/api/mobile/fleet/devices/route.ts,200=1,,Successful or redirect response observed,audit-shard-4
+/api/mobile/fleet/publication,POST,src/app/api/mobile/fleet/publication/route.ts,200=4 409=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/invitations,POST,src/app/api/mobile/invitations/route.ts,200=1,,Successful or redirect response observed,audit-shard-8
+/api/mobile/location/installation,POST,src/app/api/mobile/location/installation/route.ts,,,No observed HTTP call,
+/api/mobile/network,POST,src/app/api/mobile/network/route.ts,,,No observed HTTP call,
+/api/mobile/notifications/devices,POST,src/app/api/mobile/notifications/devices/route.ts,,,No observed HTTP call,
+/api/mobile/notifications/handover,POST,src/app/api/mobile/notifications/handover/route.ts,,,No observed HTTP call,
+/api/mobile/onboarding,POST,src/app/api/mobile/onboarding/route.ts,200=6 403=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/profile,POST,src/app/api/mobile/profile/route.ts,200=1,,Successful or redirect response observed,audit-shard-8
+/api/mobile/profile/image,POST,src/app/api/mobile/profile/image/route.ts,200=3,,Successful or redirect response observed,audit-shard-8
+/api/mobile/public/content-report,POST,src/app/api/mobile/public/content-report/route.ts,200=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/regular-service,POST,src/app/api/mobile/regular-service/route.ts,200=3,,Successful or redirect response observed,audit-shard-8
+/api/mobile/review-access,POST,src/app/api/mobile/review-access/route.ts,200=8 401=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/mobile/review-access/visitor,POST,src/app/api/mobile/review-access/visitor/route.ts,403=4 410=2,,"Denial, retirement or input response only","audit-shard-4,audit-shard-8"
+/api/mobile/shipments,POST,src/app/api/mobile/shipments/route.ts,400=1 401=1 409=1,,"Denial, retirement or input response only",audit-shard-8
+/api/mobile/shipments/[id],POST,src/app/api/mobile/shipments/[id]/route.ts,,,No observed HTTP call,
+/api/mobile/shipments/[id]/appeal,POST,src/app/api/mobile/shipments/[id]/appeal/route.ts,,,No observed HTTP call,
+/api/mobile/shipments/[id]/recovery,POST,src/app/api/mobile/shipments/[id]/recovery/route.ts,200=1,,Successful or redirect response observed,audit-shard-8
+/api/mobile/shipments/location-leases,POST,src/app/api/mobile/shipments/location-leases/route.ts,,,No observed HTTP call,
+/api/mobile/support,POST,src/app/api/mobile/support/route.ts,,201=1,Successful or redirect response observed,
+/api/mobile/support/[id],POST,src/app/api/mobile/support/[id]/route.ts,,200=2,Successful or redirect response observed,
+/api/mobile/support/[id]/read,POST,src/app/api/mobile/support/[id]/read/route.ts,,200=2,Successful or redirect response observed,
+/api/mobile/tracking-device,POST,src/app/api/mobile/tracking-device/route.ts,,,No observed HTTP call,
+/api/mobile/verification,POST,src/app/api/mobile/verification/route.ts,200=1,,Successful or redirect response observed,audit-shard-8
+/api/mobile/visitor/[scope]/[action],POST,src/app/api/mobile/visitor/[scope]/[action]/route.ts,,410=1,Retirement or expiry response only,
+/api/mobile/visitor/tracking/shipments/[id],POST,src/app/api/mobile/visitor/tracking/shipments/[id]/route.ts,,,No observed HTTP call,
+/api/mobile/visitor/tracking/shipments/[id]/approve,POST,src/app/api/mobile/visitor/tracking/shipments/[id]/approve/route.ts,,,No observed HTTP call,
+/api/mobile/visitor/tracking/shipments/[id]/sharing,POST,src/app/api/mobile/visitor/tracking/shipments/[id]/sharing/route.ts,,,No observed HTTP call,
+/api/network,POST,src/app/api/network/route.ts,410=2,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/notifications/handover,POST,src/app/api/notifications/handover/route.ts,,,No observed HTTP call,
+/api/provider-reviews/[id]/dispute,POST,src/app/api/provider-reviews/[id]/dispute/route.ts,,,No observed HTTP call,
+/api/provider-shipments,POST,src/app/api/provider-shipments/route.ts,201=4 400=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/provider-shipments/[id]/appeal,POST,src/app/api/provider-shipments/[id]/appeal/route.ts,303=6,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/provider-shipments/[id]/location,POST,src/app/api/provider-shipments/[id]/location/route.ts,200=17,,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/provider-shipments/[id]/recipients,POST,src/app/api/provider-shipments/[id]/recipients/route.ts,400=2,,"Denial, retirement or input response only","audit-shard-4,audit-shard-8"
+/api/provider-shipments/[id]/recovery,POST,src/app/api/provider-shipments/[id]/recovery/route.ts,303=16,,Successful or redirect response observed,"audit-shard-2,audit-shard-4,audit-shard-6,audit-shard-8"
+/api/provider-shipments/[id]/status,POST,src/app/api/provider-shipments/[id]/status/route.ts,303=26,,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/shared-capacity/access,POST,src/app/api/shared-capacity/access/route.ts,,410=1,Retirement or expiry response only,
+/api/shared-capacity/otp,POST,src/app/api/shared-capacity/otp/route.ts,410=6,,Retirement or expiry response only,"audit-shard-1,audit-shard-2,audit-shard-5,audit-shard-6"
+/api/shared-capacity/session,POST,src/app/api/shared-capacity/session/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments,POST,src/app/api/shipments/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/shipments/[id]/accept,POST,src/app/api/shipments/[id]/accept/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/business-review,POST,src/app/api/shipments/[id]/business-review/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/interest,POST,src/app/api/shipments/[id]/interest/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/load-proof/request,POST,src/app/api/shipments/[id]/load-proof/request/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/load-proof/share,POST,src/app/api/shipments/[id]/load-proof/share/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/proof,POST,src/app/api/shipments/[id]/proof/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/receiver-contact,POST,src/app/api/shipments/[id]/receiver-contact/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/status,POST,src/app/api/shipments/[id]/status/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/shipments/[id]/tracking-mode,POST,src/app/api/shipments/[id]/tracking-mode/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/tracking-update,POST,src/app/api/shipments/[id]/tracking-update/route.ts,,410=1,Retirement or expiry response only,
+/api/shipments/[id]/vehicle,POST,src/app/api/shipments/[id]/vehicle/route.ts,,410=1,Retirement or expiry response only,
+/api/support/availability,POST,src/app/api/support/availability/route.ts,,,No observed HTTP call,
+/api/support/conversations,POST,src/app/api/support/conversations/route.ts,303=10,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/support/conversations/[id]/claim,POST,src/app/api/support/conversations/[id]/claim/route.ts,303=6,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/support/conversations/[id]/close,POST,src/app/api/support/conversations/[id]/close/route.ts,303=10,,Successful or redirect response observed,"audit-shard-2,audit-shard-6"
+/api/support/conversations/[id]/messages,POST,src/app/api/support/conversations/[id]/messages/route.ts,303=22,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/support/conversations/[id]/read,POST,src/app/api/support/conversations/[id]/read/route.ts,200=38,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-6,audit-shard-7"
+/api/telematics/demo-motion,POST,src/app/api/telematics/demo-motion/route.ts,,,No observed HTTP call,
+/api/telematics/gateway,POST,src/app/api/telematics/gateway/route.ts,,,No observed HTTP call,
+/api/telematics/privacy,POST,src/app/api/telematics/privacy/route.ts,,,No observed HTTP call,
+/api/tracking/[id]/approve,POST,src/app/api/tracking/[id]/approve/route.ts,410=2,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/tracking/[id]/review,POST,src/app/api/tracking/[id]/review/route.ts,,,No observed HTTP call,
+/api/tracking/[id]/sharing,POST,src/app/api/tracking/[id]/sharing/route.ts,410=2,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/tracking/access,POST,src/app/api/tracking/access/route.ts,200=22 401=9,200=1 401=1,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/tracking/otp,POST,src/app/api/tracking/otp/route.ts,410=2,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/tracking/requests,POST,src/app/api/tracking/requests/route.ts,200=24 401=2,,Successful or redirect response observed,"audit-shard-1,audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/tracking/review-unlock,POST,src/app/api/tracking/review-unlock/route.ts,,410=1,Retirement or expiry response only,
+/api/tracking/session,POST,src/app/api/tracking/session/route.ts,410=6,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/tracking/sessions,POST,src/app/api/tracking/sessions/route.ts,201=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/tracking/sessions/[sessionId]/approve,POST,src/app/api/tracking/sessions/[sessionId]/approve/route.ts,200=8 401=2,,Successful or redirect response observed,"audit-shard-3,audit-shard-4,audit-shard-7,audit-shard-8"
+/api/tracking/sessions/[sessionId]/connect,POST,src/app/api/tracking/sessions/[sessionId]/connect/route.ts,,,No observed HTTP call,
+/api/tracking/sessions/[sessionId]/links,POST,src/app/api/tracking/sessions/[sessionId]/links/route.ts,201=20 401=2,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/tracking/sessions/[sessionId]/review,POST,src/app/api/tracking/sessions/[sessionId]/review/route.ts,200=2 401=2 403=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/tracking/sessions/[sessionId]/sharing,POST,src/app/api/tracking/sessions/[sessionId]/sharing/route.ts,401=2,,"Denial, retirement or input response only","audit-shard-4,audit-shard-8"
+/api/tracking/sessions/from-shipment,POST,src/app/api/tracking/sessions/from-shipment/route.ts,200=3,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/tracking/sessions/partner,POST,src/app/api/tracking/sessions/partner/route.ts,200=2,,Successful or redirect response observed,"audit-shard-4,audit-shard-8"
+/api/tracking/unlock,POST,src/app/api/tracking/unlock/route.ts,410=2,,Retirement or expiry response only,"audit-shard-3,audit-shard-7"
+/api/transport-requests,POST,src/app/api/transport-requests/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/transport-requests/conversation,POST,src/app/api/transport-requests/conversation/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/transport-requests/conversation/read,POST,src/app/api/transport-requests/conversation/read/route.ts,410=2,410=1,Retirement or expiry response only,"audit-shard-2,audit-shard-6"
+/api/verifications,POST,src/app/api/verifications/route.ts,303=18,,Successful or redirect response observed,"audit-shard-2,audit-shard-3,audit-shard-4,audit-shard-6,audit-shard-7,audit-shard-8"
+/api/workspaces/provider/start,POST,src/app/api/workspaces/provider/start/route.ts,,,No observed HTTP call,

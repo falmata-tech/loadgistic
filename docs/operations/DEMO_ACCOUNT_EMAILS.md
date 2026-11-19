@@ -82,3 +82,21 @@ a completed production browser login.
 A fresh read-only verification during Tracking preparation on September 23 again
 passed for all 152 live demo identities (aliases, roles, confirmation and active
 state), recorded in `.local/tracking-progress-20260923/live-demo-verification.log`.
+
+## Local review database, November 18, 2026
+
+The local review database contained 159 example accounts. Individual Auth updates
+and readback confirmed 159 distinct requested aliases, with matching confirmed Auth
+and profile addresses. The inventory includes 145 drivers, nine Transport Providers,
+three Shipper-role accounts (including broker examples), one Admin and one Support
+account. Two previously untagged accounts were matched to their test creator and
+saved workspace or provider before updating them. The hosted pilot figures above
+describe September only.
+
+The private sign-in roster is in the candidate worktree at
+`.local/full-review/demo-accounts.private.md`. The private operators and ID-bound
+receipts are in the same directory. A normal Support sign-in through local Mailpit reached the queue and survived a reload.
+A final readback after audit cleanup confirmed all 159 Auth email identities and profiles.
+Future fixture resets require a fresh ID
+inventory. Generated throwaway test users and source fixtures retain their
+non-deliverable addresses.
