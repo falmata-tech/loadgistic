@@ -63,6 +63,21 @@ records in operational logs.
 
 ## Demo planning diversity — November15 owner correction
 
+Given an exact current pilot Capacity record and its synthetic reporter and
+assigned driver match the reviewed plan\
+When the owner repairs its missing example estimate\
+Then the recorded percentage uses the authored fixture value and the signal
+retains its publication and location freshness. A different owner scope,
+actor, driver, current row or publication time refuses the write.
+
+Given the reviewed example still advertises a legacy Planned area\
+When its exact demo data correction runs\
+Then its route uses validated distinct places and the selected source, report,
+audience and other saved facts are preserved. Retire the exact obsolete
+example motorcycle through its normal lifecycle. Preserve the Courier car and
+the motorcycle's history. Verify market readback after rollout and use the
+protected before-state for any field-specific rollback.
+
 Vehicle size must not imply local-only work, a delivery role, or Empty/100%
 capacity. Demo planning examples should mix city, regional and long-distance
 routes and areas across configurations, with actual Empty and Partial records

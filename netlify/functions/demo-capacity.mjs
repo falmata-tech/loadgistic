@@ -8,6 +8,12 @@ import {demoOperatingHoursOpen} from '../../src/lib/demo-operating-hours.mjs';
 const FUNCTION_PATH='/.netlify/functions/demo-capacity';
 const RESPONSE_LIMIT_BYTES=8192;
 const CAPACITY_LIMIT=2;
+const availabilityReasons=new Set([
+  'DEMO_WORLD_GAP_REVIEW_REQUIRED','DEMO_WORLD_BACKLOG_REVIEW_REQUIRED',
+  'DEMO_CATALOG_ACTIVATION_REVIEW_REQUIRED','DEMO_WORLD_RECEIPT_DRIFT',
+  'DEMO_WORLD_CLAIM_UNAVAILABLE','DEMO_WORLD_CLAIM_INVALID',
+  'DEMO_WORLD_STATUS_UNAVAILABLE','DEMO_WORLD_STATUS_INVALID'
+]);
 const knownFailures=new Set(['DEMO_CAPACITY_ORIGIN_INVALID','DEMO_CAPACITY_SECRET_UNAVAILABLE',
   'DEMO_WORLD_ORIGIN_UNAVAILABLE','DEMO_WORLD_SIGNING_SECRET_UNAVAILABLE','DEMO_WORLD_TARGET_INVALID',
   'DEMO_WORLD_SIGNATURE_INPUT_INVALID','DEMO_CAPACITY_ADVANCE_FAILED','DEMO_CAPACITY_RESPONSE_INVALID']);
@@ -83,7 +89,12 @@ export async function runDemoCapacity({invocationUrl,environment=process.env,fet
     },
     signal:AbortSignal.timeout(20_000)
   });
-  if(!response.ok)throw Object.assign(Error('DEMO_CAPACITY_ADVANCE_FAILED'),{httpStatus:response.status});
+  if(!response.ok){
+    const details=response.status===503?await boundedJson(response).catch(()=>null):null;
+    const reason=details?.code==='DEMO_WORLD_UNAVAILABLE'&&availabilityReasons.has(details.reason)
+      ?details.reason:null;
+    throw Object.assign(Error('DEMO_CAPACITY_ADVANCE_FAILED'),{httpStatus:response.status,reason});
+  }
   onPhase('RESPONSE');
   return {enabled:true,...boundedSummary(await boundedJson(response))};
 }
@@ -103,7 +114,9 @@ async function executeCapacity(request,{environment=process.env,fetchImpl=fetch,
       :phase==='REQUEST'&&error?.name==='AbortError'?'REQUEST_ABORTED':'UNCLASSIFIED';
     const httpStatus=code==='DEMO_CAPACITY_ADVANCE_FAILED'&&Number.isSafeInteger(error.httpStatus)
       &&error.httpStatus>=100&&error.httpStatus<=599?error.httpStatus:null;
-    console.error(JSON.stringify({event:'demo-capacity-scheduled',ok:false,error:'ADVANCE_FAILED',phase,code,httpStatus}));
+    const reason=httpStatus===503&&availabilityReasons.has(error?.reason)?error.reason:null;
+    console.error(JSON.stringify({event:'demo-capacity-scheduled',ok:false,error:'ADVANCE_FAILED',phase,code,httpStatus,
+      ...(reason?{reason}:{})}));
     return new Response(null,{status:500});
   }
 }

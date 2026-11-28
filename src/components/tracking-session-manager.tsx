@@ -129,6 +129,7 @@ export function BusinessTrackingSessions(props:SessionListProps){
 export function SessionList({workspaceId,canCreate=false,businesses=[]}:SessionListProps){
  const [sessions,setSessions]:[TrackingSessionView[]|null,(rows:TrackingSessionView[]|null)=>void]=React.useState(null);
  const [selected,setSelected]=React.useState(''),[creating,setCreating]=React.useState(false);
+ const [interactive,setInteractive]=React.useState(false);
  const [error,setError]=React.useState(''),[loading,setLoading]=React.useState(true);
  const [page,setPage]=React.useState(1),[pageCount,setPageCount]=React.useState(1);
  const [draftReference,setDraftReference]=React.useState(''),[reference,setReference]=React.useState('');
@@ -156,6 +157,7 @@ export function SessionList({workspaceId,canCreate=false,businesses=[]}:SessionL
    if(sequence===requestSequence.current)setLoading(false);
   }
  },[workspaceId,page,reference]);
+ React.useEffect(()=>{setInteractive(true);},[]);
  React.useEffect(()=>{void load();return()=>{requestSequence.current++;};},[load]);
  function changePage(next:number){
   requestSequence.current++;setSessions(null);setSelected('');setError('');setLoading(true);setPage(next);
@@ -171,7 +173,7 @@ export function SessionList({workspaceId,canCreate=false,businesses=[]}:SessionL
   {creating&&workspaceId&&canCreate?<CreateTrackingSession workspaceId={workspaceId}
    onCancel={()=>{setCreating(false);void load();}}
    onCreated={session=>{setCreating(false);setSelected(session.id);void load();}}/>:<>
-   {workspaceId&&canCreate?<button className="button" onClick={()=>setCreating(true)}><Text message="Create Tracking session"/></button>:null}
+   {workspaceId&&canCreate?<button type="button" className="button" disabled={!interactive} onClick={()=>setCreating(true)}><Text message="Create Tracking session"/></button>:null}
    {workspaceId?<form className="stack" onSubmit={event=>{event.preventDefault();search(draftReference);}}>
     <label><Text message="Search by your shipment reference"/><input type="search" maxLength={80} value={draftReference} onChange={event=>setDraftReference(event.target.value)}/></label>
     <div className="actions"><button className="button secondary"><Text message="Search"/></button>

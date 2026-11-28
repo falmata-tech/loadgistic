@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {managedDevFixtureUuid as localUuid} from './prepare-managed-dev-review-fixtures.mjs';
-import {pilotUuid} from './production-pilot-policy.mjs';
+import {pilotUuid,PRODUCTION_PILOT_SOURCE} from './production-pilot-policy.mjs';
 import {ensureIndependentVehicleAssignments} from './fixture-market-policy.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,13 +19,16 @@ export function demoSpaceBackfillPlan(document,{pilotPublicRows}={}){
   const knownByVehicle=new Map(partial.map(row=>[id(row.vehicle_id),row]));
   const knownPilotVehicles=new Map(vehicles.map(row=>[pilotId(row.id),row]));
   if(knownByVehicle.size!==partial.length)throw Error('DEMO_SPACE_DUPLICATE_VEHICLE');
-  const candidate=({id:capacityId,vehicleId,seed,vehicle,percent,reportedAt,reporterKey,driverKey})=>{
+  const candidate=({id:capacityId,vehicleId,seed,vehicle,percent,reportedAt,reporterKey,driverKey,expectedUpdatedAt=null})=>{
     if(!uuid.test(capacityId)||!uuid.test(vehicleId)||!validPercent(percent)||
-      !Number.isFinite(Date.parse(reportedAt))||!reporterKey||!driverKey||!vehicle)throw Error('DEMO_SPACE_SEED_INVALID');
+      !Number.isFinite(Date.parse(reportedAt))||!reporterKey||!driverKey||!vehicle||
+      expectedUpdatedAt!==null&&!Number.isFinite(Date.parse(expectedUpdatedAt)))throw Error('DEMO_SPACE_SEED_INVALID');
     if(seed&&seed.vehicle_id!==vehicle.id)throw Error('DEMO_SPACE_SEED_INVALID');
     return {capacity_id:capacityId,vehicle_id:vehicleId,
       organization_id:id(vehicle.organization_id),provider_profile_id:id(vehicle.provider_profile_id),
-      reporter_key:reporterKey,driver_key:driverKey,percent,reported_at:new Date(reportedAt).toISOString()};
+      fixture_source:isPilot?PRODUCTION_PILOT_SOURCE:document.fixture_source,
+      reporter_key:reporterKey,driver_key:driverKey,percent,reported_at:new Date(reportedAt).toISOString(),
+      expected_updated_at:expectedUpdatedAt};
   };
   if(!isPilot)return partial.map(seed=>candidate({
     id:id(seed.id),vehicleId:id(seed.vehicle_id),seed,
@@ -49,6 +52,7 @@ export function demoSpaceBackfillPlan(document,{pilotPublicRows}={}){
     return candidate({id:row.id,vehicleId:row.vehicleId,seed,vehicle,
       percent:seed?.available_percent??pilotOnlyEstimates.get(vehicle.id),
       reportedAt:seed?.available_percent_reported_at??document.captured_at,
+      expectedUpdatedAt:row.updatedAt??null,
       reporterKey:seed?.available_percent_reported_by??driverKey,driverKey});
   });
 }
@@ -65,7 +69,8 @@ lock table public.capacities in share row exclusive mode;
 create temporary table demo_space_plan on commit drop as
   select * from jsonb_to_recordset('${data}'::jsonb) as seed(
     capacity_id uuid, vehicle_id uuid, organization_id uuid, provider_profile_id uuid,
-    reporter_key text, driver_key text, percent integer, reported_at timestamptz
+    fixture_source text, reporter_key text, driver_key text, percent integer,
+    reported_at timestamptz, expected_updated_at timestamptz
   );
 alter table demo_space_plan add primary key (capacity_id), add unique (vehicle_id);
 
@@ -78,14 +83,16 @@ from demo_space_plan seed
 join public.capacities c on c.id=seed.capacity_id and c.vehicle_id=seed.vehicle_id
 join public.vehicles v on v.id=c.vehicle_id and v.active and v.publication_status='LIVE'
 join auth.users reporter on reporter.id=c.updated_by and reporter.deleted_at is null
-  and reporter.raw_app_meta_data->>'fixture_source'='loadgistic'
+  and reporter.raw_app_meta_data->>'fixture_source'=seed.fixture_source
   and reporter.raw_user_meta_data->>'fixture_key'=seed.reporter_key
 join auth.users driver on driver.id=public.capacity_active_driver_id(v.id) and driver.deleted_at is null
-  and driver.raw_app_meta_data->>'fixture_source'='loadgistic'
+  and driver.raw_app_meta_data->>'fixture_source'=seed.fixture_source
   and driver.raw_user_meta_data->>'fixture_key'=seed.driver_key
 join public.profiles reporter_profile on reporter_profile.id=reporter.id and reporter_profile.active
 join public.profiles driver_profile on driver_profile.id=driver.id and driver_profile.active
 where v.organization_id is not distinct from seed.organization_id
+  and seed.fixture_source in ('loadgistic','loadgistic-production-pilot-v1')
+  and (seed.expected_updated_at is null or c.updated_at=seed.expected_updated_at)
   and v.provider_profile_id is not distinct from seed.provider_profile_id
   and c.provider_organization_id is not distinct from v.organization_id
   and c.provider_profile_id is not distinct from v.provider_profile_id

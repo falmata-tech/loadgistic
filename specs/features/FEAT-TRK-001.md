@@ -11,6 +11,15 @@ rollout: Qualify228 and229 locally with permission, state-transition, file, web 
 
 # Guest tracking
 
+Given an eligible broker page is visible while the Tracking workspace is
+hydrating\
+When the create action has no attached handler yet\
+Then it remains visibly disabled in its usual location. Once interactive it
+opens the existing form on the first activation, even while the list is loading.
+The API and saved workspace permissions remain the write boundary. Browser
+review checks eligibility, form activation and existing request outcomes.
+Rollback restores the former client rendering.
+
 ## Broker direct shipments and request decisions
 
 Given a broker managing a workspace session, when they save pickup and delivery

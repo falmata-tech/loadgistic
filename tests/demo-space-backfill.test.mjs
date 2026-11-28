@@ -26,17 +26,21 @@ test('local repair plans only exact authored Partial fixture records and origina
 test('pilot repair uses exact observed record IDs with known fixture vehicles and explicit estimates',()=>{
  const seed=partial.find(row=>row.vehicle_id==='veh-driver-1');
  const observed=[
-  {id:pilotUuid('newer-observed-capacity'),vehicleId:pilotUuid(seed.vehicle_id)},
+  {id:pilotUuid('newer-observed-capacity'),vehicleId:pilotUuid(seed.vehicle_id),updatedAt:'2026-11-01T00:00:00Z'},
   {id:pilotUuid('published-pilot-only'),vehicleId:pilotUuid('veh-public-owner-09')},
  ];
  const [regular,pilotOnly]=demoSpaceBackfillPlan(fixture,{pilotPublicRows:observed});
  assert.equal(regular.capacity_id,observed[0].id);
  assert.equal(regular.percent,seed.available_percent);
+ assert.equal(regular.fixture_source,'loadgistic-production-pilot-v1');
+ assert.equal(regular.expected_updated_at,observed[0].updatedAt);
  assert.equal(pilotOnly.capacity_id,observed[1].id);
  assert.equal(pilotOnly.percent,65);
  assert.equal(pilotOnly.driver_key,'user-public-owner-09');
  const sql=demoSpaceBackfillSql([regular,pilotOnly],{requireAll:true});
  assert.match(sql,/DEMO_SPACE_PILOT_SCOPE_DRIFT/);
+ assert.match(sql,/reporter\.raw_app_meta_data->>'fixture_source'=seed\.fixture_source/);
+ assert.match(sql,/seed\.expected_updated_at is null or c\.updated_at=seed\.expected_updated_at/);
  assert.match(sql,/enable trigger capacity_reported_space_invalidate/);
 });
 

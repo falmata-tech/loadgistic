@@ -80,7 +80,8 @@ test('legacy-purpose signatures and caller-selected targets or percentages canno
 test('fast endpoint refuses an old installed catalog and never reports unverified execution as current',async()=>{
  const response=await handleDemoCapacityAdvance(signed(),{environment,clientFactory:()=>({rpc:async name=>
   name==='demo_world_claim_batch'?{data:[],error:null}:{data:{...health,catalog_version:1},error:null}})});
- assert.equal(response.status,503);assert.deepEqual(await response.json(),{ok:false,code:'DEMO_WORLD_UNAVAILABLE'});
+ assert.equal(response.status,503);assert.deepEqual(await response.json(),{ok:false,code:'DEMO_WORLD_UNAVAILABLE',
+  reason:'DEMO_WORLD_STATUS_INVALID'});
 });
 test('fast and infrequent workers have separate cryptographic authority',()=>{
  const timestamp=String(Date.now()),body='{"limit":5}',fastUrl=origin+DEMO_CAPACITY_ADVANCE_PATH,slowUrl=origin+DEMO_WORLD_ADVANCE_PATH;

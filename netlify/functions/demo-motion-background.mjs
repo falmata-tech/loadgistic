@@ -1,4 +1,4 @@
-import {NETLIFY_MOTION_BACKGROUND,netlifyMotionConfiguration,authenticateNetlifyMotion,netlifyMotionClient,runNetlifyMotionWindow,readNetlifyMotionBody} from '../../src/lib/demo-motion-netlify.mjs';
+import {NETLIFY_MOTION_BACKGROUND,netlifyMotionConfiguration,authenticateNetlifyMotion,netlifyMotionClient,runNetlifyMotionWindow,readNetlifyMotionBody,motionFailureReason} from '../../src/lib/demo-motion-netlify.mjs';
 import {demoOperatingHoursOpen} from '../../src/lib/demo-operating-hours.mjs';
 
 export async function executeNetlifyMotion(request,{environment=process.env,fetchImpl=fetch,now=Date.now,sleep}={}){
@@ -14,6 +14,6 @@ export async function executeNetlifyMotion(request,{environment=process.env,fetc
 }
 export default async function(request){
  try{const result=await executeNetlifyMotion(request);if(result.enabled)console.info(JSON.stringify({event:'demo-motion-window',...result}));}
- catch{console.error(JSON.stringify({event:'demo-motion-window',ok:false,code:'WINDOW_FAILED'}));}
+ catch(error){console.error(JSON.stringify({event:'demo-motion-window',ok:false,code:'WINDOW_FAILED',reason:motionFailureReason(error)}));}
 }
 export const config={background:true};

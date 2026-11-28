@@ -11,6 +11,43 @@ rollout: Implement and negatively test local contracts and exact synthetic targe
 
 # Demo movement and device attribution
 
+## First scheduled Capacity dispatch recovery
+
+Given the enabled catalog is past its two-day dispatch gap, has never
+successfully dispatched and has no jobs or receipts\
+When the owner applies the reviewed recovery to the same catalog and targets\
+Then the activation and catalog start clocks move together to the current time.
+Existing target pauses remain. The next normal scheduled claim chooses current
+work with the ordinary checks and no historical catch-up.
+
+Given work or a receipt exists, a target changed or the digest is wrong\
+When recovery is attempted\
+Then it refuses without changing the catalog, targets or any published records.
+The one-time operation can be reversed by restoring its two captured clock
+fields before the first dispatch. After a job exists use the ordinary stop
+controls and keep history. The operation does not change the daily window.
+
+Given a signed Capacity wake hits an installed gap, backlog, integrity or
+availability check\
+When the wake fails\
+Then its existing 503 and one-attempt behavior remain, with an allowlisted
+diagnostic reason and no raw database or request content.
+
+Given a movement report returns not-due and reaches the worker after the
+returned due time\
+When the second existing attempt still fits the current lease and demo window\
+Then it can send that attempt. Ambiguous failed writes are never retried and
+real-device takeover remains unavailable. Log bounded reasons by phase without
+an actor, vehicle, location or secret. Rollback restores the prior worker and
+leaves lease history, authority and schedules intact.
+
+Given an exact published example account has no cover\
+When the reviewed cover operation applies\
+Then it saves the selected example video only for that still-trusted account
+and preserves existing covers. Mixed-owner and ordinary profiles remain
+outside the plan. An altered scope aborts. Reverse only the reviewed
+unchanged seeded covers from the before-state if needed.
+
 ## Example account identity and contacts — November 24
 
 Given an active individual whose verified Auth app metadata identifies a Loadgistic

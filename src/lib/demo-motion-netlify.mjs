@@ -10,6 +10,18 @@ export const NETLIFY_MOTION_SCHEDULE='/.netlify/functions/demo-motion';
 export const NETLIFY_MOTION_TARGETS=Object.freeze(Object.keys(DEMO_MOTION_COHORT));
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const paths=new Set([NETLIFY_MOTION_PATH,NETLIFY_MOTION_BACKGROUND]);
+const motionCommandFailures=new Set(['DEMO_NETLIFY_WINDOW_DENIED','DEMO_REAL_DEVICE_TAKEOVER',
+ 'DEMO_TARGET_DENIED','DEMO_RUNNER_ALREADY_ACTIVE','DEMO_MOTION_REPORT_DENIED','DEMO_REPORT_DENIED',
+ 'DEMO_MOTION_SCENARIO_UNAVAILABLE','DEMO_NETLIFY_UNAVAILABLE']);
+
+export function motionFailureReason(error){
+ if(motionCommandFailures.has(error?.message)||['DEMO_NETLIFY_RESPONSE_DENIED','DEMO_NETLIFY_COMMAND_DENIED',
+  'DEMO_HOSTED_INPUT_DENIED','DEMO_NETLIFY_INPUT_DENIED','DEMO_NETLIFY_AUTH_DENIED'].includes(error?.message))
+  return error.message;
+ if(error?.name==='TimeoutError')return 'REQUEST_TIMEOUT';
+ if(error?.name==='AbortError')return 'REQUEST_ABORTED';
+ return 'UNCLASSIFIED';
+}
 
 export async function readNetlifyMotionBody(request){
  if(!request.body||Number(request.headers.get('content-length')||0)>512)throw Error('DEMO_HOSTED_INPUT_DENIED');
@@ -65,7 +77,7 @@ async function responseJson(response){
  finally{reader.releaseLock();}
  let result;try{result=JSON.parse(Buffer.concat(parts).toString('utf8'));}catch{throw Error('DEMO_NETLIFY_RESPONSE_DENIED');}
  if(!response.ok||result?.ok!==true){
-  if(result?.code==='DEMO_MOTION_SCENARIO_UNAVAILABLE')throw Error(result.code);
+  if(motionCommandFailures.has(result?.code))throw Error(result.code);
   throw Error('DEMO_NETLIFY_COMMAND_DENIED');
  }
  return result.data;
@@ -106,7 +118,9 @@ export async function runNetlifyMotionWindow({client,runId,now=Date.now,
  const expiry=Date.parse(claim.expiresAt);
  if(!Number.isFinite(expiry)||expiry<=now()||expiry>now()+60_000)throw Error('DEMO_NETLIFY_RESPONSE_DENIED');
  const deadline=Math.min(expiry,started+55_000,operatingEnd),counts={claimed:true,recorded:0,notDue:0,unavailable:0,failed:0};
+ const failures={};
  await Promise.all(targets.map(async target=>{
+  let phase='PREPARE';
   try{
    const prepared=await client({action:'PREPARE',runId,target});
    if(prepared?.ready!==true)throw Error('DEMO_NETLIFY_RESPONSE_DENIED');
@@ -115,16 +129,23 @@ export async function runNetlifyMotionWindow({client,runId,now=Date.now,
     if(signal?.aborted||due>=deadline||now()>=deadline){counts.notDue++;break;}
     if(due>now())await sleep(due-now(),signal);
     if(signal?.aborted||now()>=deadline){counts.notDue++;break;}
+    phase='REPORT';
     const report=await client({action:'REPORT',runId,target});
     if(typeof report?.recorded!=='boolean')throw Error('DEMO_NETLIFY_RESPONSE_DENIED');
     if(report.recorded)counts.recorded++;else counts.notDue++;
     due=dueTime(report.dueAt,now());
-    if(due<=now())throw Error('DEMO_NETLIFY_RESPONSE_DENIED');
+    // An ordinary not-due response may cross its due time on the way back.
+    // The next existing iteration can send then; never retry a failed write.
+    if(report.recorded&&due<=now())throw Error('DEMO_NETLIFY_RESPONSE_DENIED');
    }
   }catch(error){
-   if(error?.message==='DEMO_MOTION_SCENARIO_UNAVAILABLE')counts.unavailable++;
-   else counts.failed++;
+   if(['DEMO_MOTION_SCENARIO_UNAVAILABLE','DEMO_REAL_DEVICE_TAKEOVER'].includes(error?.message))counts.unavailable++;
+   else{
+    counts.failed++;
+    const key=phase+':'+motionFailureReason(error);
+    failures[key]=(failures[key]||0)+1;
+   }
   }
  }));
- return counts;
+ return counts.failed?{...counts,failures}:counts;
 }
