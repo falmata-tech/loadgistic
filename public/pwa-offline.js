@@ -8,9 +8,14 @@ const copy = {
     'Intarneetii irraa addaan cittaniittu',
     'Loadgistic banuuf deebiʼaa wal qunnamaa. Waan tokko olkaaʼattan yoo taʼe, irra deebiʼuu dura galmee isaa ilaalaa.',
     'Irra deebiʼaa yaalaa'
+  ],
+  so: [
+    'Internetka ayaad ka go’an tahay',
+    'Dib ugu xir internetka si aad Loadgistic u furto. Haddii aad hadda wax kaydisay, marka hore hubi inay kaydsan yihiin.',
+    'Mar kale isku day'
   ]
 };
-const locale = document.cookie.match(/(?:^|;\s*)loadgistic_language=(am|om)(?:;|$)/)?.[1];
+const locale = document.cookie.match(/(?:^|;\s*)loadgistic_language=(am|om|so)(?:;|$)/)?.[1];
 const retry = document.querySelector('button');
 if (locale) {
   document.documentElement.lang = locale;

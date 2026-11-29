@@ -200,6 +200,30 @@ test('transport and application failures never retry or expose remote error bodi
   }
 });
 
+test('a signed Capacity wake classifies only known stale-controller refusals',async()=>{
+  for(const [message,reason] of [['DEMO_WORLD_GAP_REVIEW_REQUIRED','DEMO_WORLD_GAP_REVIEW_REQUIRED'],
+    ['private upstream value','DEMO_WORLD_CLAIM_UNAVAILABLE']]){
+    const rpcCalls=[];
+    const {result,logs}=await captureLogs(()=>executeDemoCapacity(request(),{
+      environment,now,fetchImpl:(target,options)=>handleDemoCapacityAdvance(new Request(target,options),{
+        environment,now,clientFactory:()=>({rpc:async(name)=>{
+          rpcCalls.push(name);
+          return {error:{message},data:null};
+        }})
+      })
+    }));
+    assert.equal(result.status,500);
+    assert.deepEqual(rpcCalls,['demo_world_claim_batch']);
+    assert.equal(logs[0].httpStatus,503);
+    assert.equal(logs[0].reason,reason);
+    assert.doesNotMatch(JSON.stringify(logs),/private upstream value/);
+  }
+  const unknown=await captureLogs(()=>executeDemoCapacity(request(),{environment,now,
+    fetchImpl:async()=>Response.json({code:'DEMO_WORLD_UNAVAILABLE',reason:'private upstream value'},{status:503})
+  }));
+  assert.equal(unknown.logs[0].reason,undefined);
+});
+
 test('native Capacity schedule ignores synthetic incoming URL and signs only the configured site/path',async()=>{
   for(const url of ['https://scheduler.invalid/','https://scheduler.invalid/not-a-public-route?synthetic=1',invocationUrl]){
     let calls=0;

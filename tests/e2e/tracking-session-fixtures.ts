@@ -50,6 +50,9 @@ export async function issueTrackingFixtureLink(page:any,sessionId:string,allowLo
 export async function openTrackingFixtureLink(page:any,link:{url:string;code:string},entry:"link"|"id"="link"){
  const url=new URL(link.url);
  if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||!['3100','3101'].includes(url.port))throw Error('LOCAL_TRACKING_LINK_REQUIRED');
+ // Compile the POST-only route before timing the browser's actual unlock.
+ const preflight=await page.request.get(new URL('/api/tracking/access',url).href,{timeout:45000});
+ expect(preflight.status()).toBe(405);
  await page.goto(entry==='id'?'/track':url.pathname,{waitUntil:'domcontentloaded'});
  await expect(page.getByLabel('Email',{exact:true})).toHaveCount(0);
  await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);

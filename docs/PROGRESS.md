@@ -7,6 +7,37 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## November 28 post-release repairs
+
+The verified production backup contained an enabled Capacity catalog with no
+dispatch, jobs or receipts. Its November 17 activation exceeded the two-day
+guard. The offline restore reproduced the exact gap refusal. The reviewed
+recovery changes only the activation and catalog-start clocks. Recovery produced
+three actual Capacity updates and three receipts on the offline clone. Two
+previously paused targets stayed paused. Anonymous and authenticated roles
+still have no permission to call the claim RPC. The Netlify daily window is unchanged.
+
+The worker now reports a bounded reason for Capacity refusals. The GPS/Phone
+runner accepts an ordinary not-due reply that arrives after its due time and
+counts failures by phase. These worker changes need hosted readback. The
+offline restore also qualified the demo-space, legacy route, motorcycle and
+missing-cover operations, separately from the published app and real accounts.
+
+Somali offline navigation and reconnect passed against the local preview at
+1440 and 390 px with the new asset cache. The manifest and service worker have
+explicit static deployment headers. The broker Tracking create button is held
+until its client handler is attached. The first focused browser replay opened
+the form and reached place search, where a cold development request exceeded
+the existing browser deadline. A warm replay created the pending shipment,
+issued the link and requested a vehicle. The guest unlock returned HTTP 200
+after 15.2 seconds, beyond the browser test's 15-second deadline. Provider
+acceptance remains unverified in that replay.
+
+The local results and exact demo SQL are under `.local/flow-audit-20261128`
+in the planned-route-window worktree. Hosted operations and source publication
+require the separately reviewed release. A successful local restore does not
+qualify a natural hosted schedule.
+
 ## November 24 Somali localization
 
 Soomaali is the fourth language in web and Expo. The existing language

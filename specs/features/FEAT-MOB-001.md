@@ -11,6 +11,18 @@ rollout: Review affected actual web, Expo and installed Android tasks under the 
 
 # Native application
 
+## Install and offline recovery
+
+Given a visitor selects Soomaali and uses the PWA offline\
+When a navigation cannot reach the site\
+Then the generic offline screen and retry action use Soomaali. Reconnection
+reopens the original navigation through its ordinary sign-in boundary.
+The new public asset cache version drops superseded offline text. No private
+HTML or API data enters that cache. The manifest uses its standard JSON MIME
+type and the worker revalidates using the static delivery headers. Verify the
+published response headers as well as desktop and phone offline/reconnect.
+Rollback restores the previous static assets and headers.
+
 ## Foreground Capacity freshness — November13 owner direction
 
 Given a public or authorized private Capacity map is focused and foreground\

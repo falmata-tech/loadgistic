@@ -1,4 +1,4 @@
-const CACHE = 'loadgistic-static-v9';
+const CACHE = 'loadgistic-static-v10';
 const OFFLINE = '/pwa-offline.html';
 const STATIC = [OFFLINE, '/pwa-offline.css', '/pwa-offline.js', '/manifest.webmanifest', '/icon.svg', '/favicon-32.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png'];
 

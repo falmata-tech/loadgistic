@@ -76,3 +76,15 @@ test('shipment list waits for the first result, retains saved cards on retry and
  assert.ok(labelled(tree,'p','No Tracking sessions yet.'));assert.equal(find(tree,'SurfaceSkeleton'),undefined);
  h.unmount();
 });
+
+test('the authorized create button waits for hydration and can open while the session list loads',()=>{
+ const h=harness('SessionList'),pending=deferred(),props={workspaceId:id,canCreate:true};
+ h.port.request=()=>pending.promise;
+ assert.equal(labelled(h.render(props),'button','Create Tracking session').props.disabled,true);
+ const create=labelled(h.render(props),'button','Create Tracking session');
+ assert.equal(create.props.disabled,false);
+ create.props.onClick();
+ assert.ok(nodes(h.render(props)).some(node=>node.type?.name==='CreateTrackingSession'));
+ assert.equal(labelled(h.render({...props,canCreate:false}),'button','Create Tracking session'),undefined);
+ h.unmount();
+});

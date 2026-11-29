@@ -14,13 +14,16 @@ import {advanceDemoTeam} from './demo-world-team-advance.js';
 import {advanceDemoDuty} from './demo-world-duty-advance.js';
 
 const MAX_BODY_BYTES=64;
+const capacityClaimRefusals=new Set([
+  'DEMO_WORLD_GAP_REVIEW_REQUIRED','DEMO_WORLD_BACKLOG_REVIEW_REQUIRED',
+  'DEMO_CATALOG_ACTIVATION_REVIEW_REQUIRED','DEMO_WORLD_RECEIPT_DRIFT'
+]);
+const capacityAvailabilityFailures=new Set([...capacityClaimRefusals,
+  'DEMO_WORLD_CLAIM_UNAVAILABLE','DEMO_WORLD_CLAIM_INVALID',
+  'DEMO_WORLD_STATUS_UNAVAILABLE','DEMO_WORLD_STATUS_INVALID'
+]);
 /** @type {() => import('@supabase/supabase-js').SupabaseClient} */
 const unavailableClient=()=>{throw Error('DEMO_WORLD_STORAGE_UNAVAILABLE');};
-
-function rows(result){
-  if(result.error||!Array.isArray(result.data))throw Error('DEMO_WORLD_STORAGE_UNAVAILABLE');
-  return result.data;
-}
 
 function boundedStatus(result){
   const value=result?.data;
@@ -69,9 +72,15 @@ function pauseReason(error){
 export async function advanceDemoCapacity(client,{limit=DEMO_WORLD_BATCH_LIMIT,workerId=randomUUID()}={}){
   if(!Number.isInteger(limit)||limit<1||limit>DEMO_WORLD_BATCH_LIMIT
     ||!/^[-a-f0-9]{36}$/.test(workerId))throw Error('DEMO_WORLD_BATCH_INVALID');
-  const claimed=rows(await client.rpc('demo_world_claim_batch',{
+  const claim=await Promise.resolve(client.rpc('demo_world_claim_batch',{
     worker_id:workerId,batch_size:limit
-  }));
+  })).catch(()=>{throw Error('DEMO_WORLD_CLAIM_UNAVAILABLE');});
+  if(claim.error){
+    const reason=claim.error.message;
+    throw Error(capacityClaimRefusals.has(reason)?reason:'DEMO_WORLD_CLAIM_UNAVAILABLE');
+  }
+  if(!Array.isArray(claim.data))throw Error('DEMO_WORLD_CLAIM_INVALID');
+  const claimed=claim.data;
   if(claimed.length>limit||claimed.some(step=>!Number.isSafeInteger(Number(step.step_id))
     ||Number(step.step_id)<1||!/^\d+$/.test(String(step.step_id))
     ||!/^[-a-f0-9]{36}$/.test(String(step.lease_token||'')))
@@ -104,7 +113,8 @@ export async function advanceDemoCapacity(client,{limit=DEMO_WORLD_BATCH_LIMIT,w
     }
   }
   return {accepted:claimed.length,completed,skipped,failed,paused,
-    ...boundedStatus(await client.rpc('demo_world_status'))};
+    ...boundedStatus(await Promise.resolve(client.rpc('demo_world_status'))
+      .catch(()=>{throw Error('DEMO_WORLD_STATUS_UNAVAILABLE');}))};
 }
 
 /** The legacy fifteen-minute dispatcher keeps infrequent lanes separate. */
@@ -179,8 +189,10 @@ async function handleAdvance(request,{
     const outcome=await (capacityOnly?advanceDemoCapacity:advanceDemoWorld)(clientFactory(),{limit:input.limit});
     if(capacityOnly&&outcome.catalog_version!==2)throw Error('DEMO_WORLD_STATUS_INVALID');
     return Response.json({ok:true,...outcome},{headers:{'Cache-Control':'no-store'}});
-  }catch{
-    return Response.json({ok:false,code:'DEMO_WORLD_UNAVAILABLE'},{status:503,headers:{'Cache-Control':'no-store'}});
+  }catch(error){
+    const reason=capacityOnly&&capacityAvailabilityFailures.has(error?.message)?error.message:null;
+    return Response.json({ok:false,code:'DEMO_WORLD_UNAVAILABLE',...(reason?{reason}:{})},
+      {status:503,headers:{'Cache-Control':'no-store'}});
   }
 }
 

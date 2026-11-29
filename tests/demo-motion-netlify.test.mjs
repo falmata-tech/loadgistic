@@ -197,6 +197,35 @@ test('claim network time cannot reject a valid server expiry or extend the worke
  assert.equal(prepared,10);assert.equal(result.unavailable,10);assert.equal(result.failed,0);
 });
 
+test('a not-due response can cross its due time without dropping the next scheduled report',async()=>{
+ let clock=at,reports=0;
+ const result=await runNetlifyMotionWindow({runId:randomUUID(),now:()=>clock,
+  sleep:async()=>assert.fail('already due'),client:async input=>{
+   if(input.action==='CLAIM')return {claimed:true,expiresAt:new Date(at+55000).toISOString(),targets:['company-truck']};
+   if(input.action==='PREPARE')return {ready:true,dueAt:new Date(at).toISOString()};
+   reports++;
+   if(reports===1){clock+=300;return {recorded:false,dueAt:new Date(at+150).toISOString()};}
+   return {recorded:true,dueAt:new Date(clock+30000).toISOString()};
+  }});
+ assert.equal(reports,2);
+ assert.deepEqual(result,{claimed:true,recorded:1,notDue:1,unavailable:0,failed:0});
+});
+
+test('motion reports typed aggregate failures without retrying or identifying their targets',async()=>{
+ const calls=[];
+ const result=await runNetlifyMotionWindow({runId:randomUUID(),now:()=>at,client:async input=>{
+  calls.push(input.action);
+  if(input.action==='CLAIM')return {claimed:true,expiresAt:new Date(at+55000).toISOString(),targets:['company-truck','personal-truck','fleet-01']};
+  if(input.target==='company-truck')throw Error('DEMO_REAL_DEVICE_TAKEOVER');
+  if(input.target==='personal-truck')throw Error('sensitive upstream text');
+  if(input.action==='PREPARE')return {ready:true,dueAt:new Date(at).toISOString()};
+  throw Error('DEMO_MOTION_REPORT_DENIED');
+ }});
+ assert.deepEqual(result,{claimed:true,recorded:0,notDue:0,unavailable:1,failed:2,
+  failures:{'PREPARE:UNCLASSIFIED':1,'REPORT:DEMO_MOTION_REPORT_DENIED':1}});
+ assert.deepEqual(calls,['CLAIM','PREPARE','PREPARE','PREPARE','REPORT']);
+});
+
 test('background rejects expired signed retries and oversize bodies before any API call',async()=>{
  let calls=0;
  const options={environment,now:()=>at+30001,fetchImpl:async()=>{calls++;throw Error('unexpected');}};
