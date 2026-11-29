@@ -74,7 +74,11 @@ test('broker creates a pending load and shares link/code before a provider conne
  const service=localAuditService(),nonce=randomUUID().slice(0,8),handle=`tracking-link-${nonce}`;
  let ownerId='',workspaceId='',sessionId='',shipmentId='',vehicleId='',provider:any,guestContext:any,providerContext:any;
  const began=Date.now();let lastStage='LOCAL_TARGET';
- const mark=(stage:'LOCAL_TARGET'|'OWNER_SETUP'|'PROVIDER_SETUP'|'BROKER_SIGN_IN'|'BROKER_FORM'|'BROKER_CREATE'|'BROKER_ISSUE_LINK'|'GUEST_PENDING_OPEN'|'PROVIDER_SIGN_IN'|'PROVIDER_OPEN_LINK'|'PROVIDER_CONNECT'|'GUEST_CONNECTED_REFRESH'|'GUEST_RELOAD'|'PROVIDER_STATUS'|'VIEWER_STATUS'|'WORKFLOW_COMPLETE'|'CLEANUP_CONTEXTS'|'CLEANUP_DATABASE'|'CLEANUP_AUTH'|'CLEANUP_COMPLETE')=>{lastStage=stage;console.log('CI_TRACKING_LINK_STAGE '+JSON.stringify({stage,elapsedMs:Date.now()-began}));};
+ const mark=(stage:
+  'LOCAL_TARGET'|'OWNER_SETUP'|'PROVIDER_SETUP'|'BROKER_SIGN_IN'|'BROKER_FORM'|'BROKER_CREATE'|'BROKER_ISSUE_LINK'|'BROKER_SEARCH_TRUCK'
+  |'GUEST_PENDING_OPEN'|'PROVIDER_SIGN_IN'|'PROVIDER_OPEN_LINK'|'PROVIDER_CONNECT'|'GUEST_CONNECTED_REFRESH'|'GUEST_RELOAD'
+  |'PROVIDER_STATUS'|'VIEWER_STATUS'|'WORKFLOW_COMPLETE'|'CLEANUP_CONTEXTS'|'CLEANUP_DATABASE'|'CLEANUP_AUTH'|'CLEANUP_COMPLETE'
+ )=>{lastStage=stage;console.log('CI_TRACKING_LINK_STAGE '+JSON.stringify({stage,elapsedMs:Date.now()-began}));};
  // One afterEach owns the whole cleanup chain. A timed-out body cannot race a
  // second owner-delete hook ahead of its still-running workspace cleanup.
  cleanupOwned=async()=>{
@@ -143,7 +147,14 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(page.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
   await page.getByLabel('Truck number, driver or provider').fill(truckNumber);
   const picker=page.locator('section').filter({has:page.getByRole('heading',{name:'Request a vehicle',exact:true})}).last();
+  mark('BROKER_SEARCH_TRUCK');
+  const lookup=page.waitForResponse((response:PlaywrightResponse)=>{
+   const request=response.request();
+   return new URL(response.url()).pathname==='/api/tracking/requests'&&request.method()==='POST'
+    &&request.postDataJSON()?.action==='SEARCH'&&request.postDataJSON()?.query===truckNumber;
+  });
   await picker.getByRole('button',{name:'Search',exact:true}).click();
+  expect((await lookup).status()).toBe(200);
   await picker.getByRole('button',{name:/^Request tracking/}).click();
   await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
   const options={baseURL:info.project.use.baseURL,viewport:page.viewportSize()!,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch)};
@@ -216,9 +227,12 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(guestTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible();
   await page.bringToFront();
   const details=page.locator('section[aria-busy]').filter({has:page.getByRole('heading',{name:pending.reference,exact:true})});
+  const map=details.getByTestId('tracking-map-workspace');
+  await expect(map.locator('.tracking-map-stage')).toHaveCSS('position','relative');
   await details.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
   const brokerTimeline=details.locator('section').filter({has:page.getByRole('heading',{name:'Shipment progress',exact:true})});
   await expect(brokerTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible();
+  await map.screenshot({path:info.outputPath('broker-connected-map.png')});
   mark('WORKFLOW_COMPLETE');
  }catch(error){console.log('CI_TRACKING_LINK_FAILURE '+JSON.stringify({stage:lastStage,elapsedMs:Date.now()-began}));throw error;}
 });

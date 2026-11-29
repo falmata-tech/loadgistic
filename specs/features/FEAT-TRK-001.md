@@ -53,6 +53,20 @@ Given a newly added fleet driver, initialize Tracking permission on. Preserve ex
 
 Contracts include signed-in target search, selection, incoming requests and acceptance. Record changes with actor and session. Deploy database before clients. Pending untargeted sessions require a broker selection. During rollback keep the credential-only connect path closed.
 
+Given a pending session and a populated truck directory, when the broker searches
+by truck number, driver name or provider name or handle, then the existing
+matches and connection ordering return within the deployed search request limit.
+Inactive assignments, review scope and current private sharing still govern
+eligibility. Exact selection rechecks the same eligibility and current driver.
+Measure the authenticated search and verify the same truck reaches the provider
+inbox and customer view. Migration 246 only replaces the target lookup. Rollback
+restores its previous definition without rewriting pending or connected sessions.
+
+Given the broker opens a connected session inside the workspace list, when they
+refresh after the driver posts an update, then the map controls stay within the
+map and the Refresh Tracking button stays reachable on desktop and phone web.
+The updated shipment progress appears in the same session.
+
 ## November17 owner decision — supersedes anonymous email access
 
 Implementation and release qualification are in progress. Linked base IDs remain
