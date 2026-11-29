@@ -190,6 +190,7 @@ And the people drawer contains its own search input with no automatic initial re
 And searches match only authorized public profile facts (name, handle, published office city and description), never private emails or plates\
 And profile results identify Drivers, independent drivers and transport-company/owner profiles backed by eligible available assigned trucks independently of applied truck-map filters\
 And each result opens its profile or explicitly shows that person's associated trucks on the map\
+And Back to Open capacity on a provider profile opens the unrestricted public market, and See vehicles on the map applies that provider's filter\
 And typing or viewing profile results alone does not apply their text search to the truck map\
 And truck filters affect map trucks independently of the people search\
 And an explicit profile-to-map action combines the selected identity with current truck filters under the existing public/private authorization\

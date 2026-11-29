@@ -2134,7 +2134,7 @@
   "Choose one of the business documents shown.": "Ragaa dhaabbataa mulʼatan keessaa tokko filadhaa.",
   "Choose a file smaller than 4 MB.": "Faayilii 4 MB gadi taʼe filadhaa.",
   "Choose a valid JPG, PNG, WebP or PDF document.": "Ragaa JPG, PNG, WebP yookaan PDF sirrii taʼe filadhaa.",
-  "Could not open these vehicles. Try zooming in.": "Konkolaattota kana banuun hin dandaʼamne. Kaartaa dhiheessaa ilaalaa.",
+  "Could not open these vehicles. Try again.": "Konkolaattota kana banuun hin dandaʼamne. Ammas yaalaa.",
   "Vehicle details": "Odeeffannoo konkolaataa",
   "Vehicle": "Konkolaataa",
   "{count} {status} vehicles. Zoom in.": "Konkolaattota {count}, {status}. Kaartaa guddisaa.",

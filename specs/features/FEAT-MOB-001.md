@@ -1109,7 +1109,8 @@ and the Preferred corridor is muted orange with its separate meaning. Existing d
 parallel-path separation also handles partially shared legs and closed boundaries;
 it cannot change coordinates sent to matching or persistence. Cluster counts and
 truck configuration images replace placeholder-only markers. Cluster taps zoom
-automatically; coincident trucks remain individually selectable at maximum zoom.
+automatically. At maximum zoom, a cluster that remains grouped opens a scrollable
+truck chooser without spreading markers or drawing connector lines.
 All scoped cursor pages load automatically without an arbitrary discovery cap.
 Native marker views must stay clipped to the map while panning/zooming; an offscreen
 cluster cannot paint over the search input, sharing tabs or navigation.

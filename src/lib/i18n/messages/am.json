@@ -2134,7 +2134,7 @@
   "Choose one of the business documents shown.": "ከታዩት የድርጅት ሰነዶች አንዱን ይምረጡ።",
   "Choose a file smaller than 4 MB.": "ከ4 MB ያነሰ ፋይል ይምረጡ።",
   "Choose a valid JPG, PNG, WebP or PDF document.": "ትክክለኛ የJPG፣ PNG፣ WebP ወይም PDF ሰነድ ይምረጡ።",
-  "Could not open these vehicles. Try zooming in.": "እነዚህን ተሽከርካሪዎች መክፈት አልተቻለም። ካርታውን አቅርበው ይሞክሩ።",
+  "Could not open these vehicles. Try again.": "እነዚህን ተሽከርካሪዎች መክፈት አልተቻለም። እንደገና ይሞክሩ።",
   "Vehicle details": "የተሽከርካሪ ዝርዝር",
   "Vehicle": "ተሽከርካሪ",
   "{count} {status} vehicles. Zoom in.": "{count} {status} ተሽከርካሪዎች። ካርታውን ያቅርቡ።",

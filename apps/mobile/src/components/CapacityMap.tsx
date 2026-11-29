@@ -9,14 +9,13 @@ import { mapStyle } from './map-style';
 import {AppIcon} from './app-icon';
 import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../../../src/lib/location-source.js';
 import { memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
-import { BackHandler,Modal,useWindowDimensions,Image,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
+import { FlatList,Modal,useWindowDimensions,Image,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
 import { Map,Camera,GeoJSONSource,Layer,Marker,type CameraRef,type GeoJSONSourceRef,type MapRef,type ViewState } from './map-platform';
 import type { FeatureCollection,LineString } from 'geojson';
 import type { CapacitySignal } from '../api/public-capacity';
 import { markerLocation,signalBounds,signalPaths } from '../map/capacity-geometry';
 import {createVisibleQuery} from '../map/visible-query';
 import {createCapacityCameraIntent,expandCapacityCluster,type CapacityCameraIntent} from '../map/capacity-camera-intent';
-import {capacityMarkerFanLayout} from '../../../../src/lib/capacity-marker-fan.js';
 import { vehicleConfigurationImage } from '../../../../src/lib/vehicle-configurations';
 import { apiOrigin } from '../api/http';
 import {palette} from './ui';
@@ -25,12 +24,12 @@ import {localizedUpdateLabel} from '../../../../src/lib/i18n/update-label.js';
 type VisiblePoint=MapPoint;
 const colors={truck:'#155eef',location:'#7846a7',current:capacityStatusPresentation.EMPTY.color,regular:'#c06620'};
 const EXPO_CAPACITY_CAMERA={...DEFAULT_CAPACITY_CAMERA,zoom:DEFAULT_CAPACITY_CAMERA.zoom-1};
+const MAX_CAPACITY_ZOOM=20;
 const NO_OWN_SIGNALS:string[]=[];
 const ownSourceId=(status:'EMPTY'|'PARTIAL')=>`${capacitySourceIds[status]}-own`;
 const ownLayerIds=(status:'EMPTY'|'PARTIAL')=>[`${ownSourceId(status)}-clusters`,`${ownSourceId(status)}-trucks`];
 type InfoKind=keyof typeof colors;
-type FanMember=VisiblePoint&{offset:[number,number];display:[number,number]};
-type MarkerFan={clusterKey:string;members:FanMember[]};
+type ClusterPicker={label:string;vehicles:CapacitySignal[]};
 function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId}:{items:CapacitySignal[];ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string}) {
  const {t}=useLanguage();
  const host=useRef<View>(null),windowSize=useWindowDimensions();
@@ -40,7 +39,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  useLayoutEffect(()=>{const intent=createCapacityCameraIntent();cameraIntent.current=intent;return()=>{intent.close();cameraIntent.current=null;};},[]);
  const previousView=useRef<typeof latestView.current|null>(null);
  const [info,setInfo]=useState<{id:string;kind:InfoKind;index:number}|null>(null);
- const [fan,setFan]=useState<MarkerFan|null>(null);
+ const [picker,setPicker]=useState<ClusterPicker|null>(null);
  const [legendOpen,setLegendOpen]=useState(false);
  const camera=useRef<CameraRef>(null),emptySource=useRef<GeoJSONSourceRef>(null),partialSource=useRef<GeoJSONSourceRef>(null),ownEmptySource=useRef<GeoJSONSourceRef>(null),ownPartialSource=useRef<GeoJSONSourceRef>(null),map=useRef<MapRef>(null);
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[zoom,setZoom]=useState(5),[visible,setVisible]=useState<VisiblePoint[]>([]);
@@ -60,13 +59,12 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  const data=useMemo(()=>capacityMapData(items.filter(item=>!ownIds.has(item.id))),[items,ownIds]);
  const ownData=useMemo(()=>capacityMapData(items.filter(item=>ownIds.has(item.id))),[items,ownIds]);
  const selectedId=selected?.id;
- const [fanScope,setFanScope]=useState({data,ownData,selectedId});
- if(fanScope.data!==data||fanScope.ownData!==ownData||fanScope.selectedId!==selectedId){
-  setFanScope({data,ownData,selectedId});
-  setFan(null);
+ const [pickerScope,setPickerScope]=useState({data,ownData,selectedId});
+ if(pickerScope.data!==data||pickerScope.ownData!==ownData||pickerScope.selectedId!==selectedId){
+  setPickerScope({data,ownData,selectedId});
+  setPicker(null);
  }
  useLayoutEffect(()=>{cameraIntent.current?.invalidate();},[data,ownData,selectedId]);
- useEffect(()=>{if(!fan||selected)return;const back=BackHandler.addEventListener('hardwareBackPress',()=>{setFan(null);return true;});return()=>back.remove();},[fan,selected]);
  const initialCamera=useMemo(()=>initialCapacityCamera(items.map(item=>{const point=markerLocation(item);return point?{latitude:point[1],longitude:point[0]}:null;}),{zoom:EXPO_CAPACITY_CAMERA.zoom,fallback:EXPO_CAPACITY_CAMERA}),[items]);
  useEffect(()=>{visibleQuery.current?.invalidate();},[data,ownData]);
  const refreshVisible=useCallback(async()=>{
@@ -92,48 +90,60 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  const pathData=useMemo<FeatureCollection<LineString>>(()=>({type:'FeatureCollection',features:paths.map(path=>({type:'Feature',properties:{kind:path.kind,index:paths.indexOf(path)},geometry:{type:'LineString',coordinates:path.points}}))}),[paths]);
  const displayPoints=focusedMarkers(visible,selected?.id,selected?markerLocation(selected):null);
  const offsets=useMemo(()=>capacityMarkerOffsets(visible,zoom),[visible,zoom]);
- const fanOffsets=fan?Object.fromEntries(fan.members.map(member=>[member.key,member.offset])):{};
- const visiblePoints=fan&&!selected?[...displayPoints.filter(point=>point.key!==fan.clusterKey),...fan.members]:displayPoints;
- const fanData:FeatureCollection<LineString>={type:'FeatureCollection',features:fan&&!selected?fan.members.map(member=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[member.coordinate,member.display]}})):[]};
+ const selectVehicle=(item:CapacitySignal)=>{
+  setPicker(null);
+  setInfo(null);
+  onSelect(item);
+ };
+ const clusterLabel=(status:CapacitySignal['status'],count:number,mine?:boolean)=>
+  `${mine?t('Your vehicles')+' · ':''}${t(status==='PARTIAL'?'{count} vehicles with shared space':'{count} empty vehicles',{count})}`;
  const showPoint=async(point:VisiblePoint)=>{
   cameraIntent.current?.gesture();
   if(selected){setInfo({id:selected.id,kind:'truck',index:-1});return;}
-  if(point.cluster===null){const item=items.find(item=>item.id===point.itemId);if(item){setFan(null);setInfo(null);onSelect(item);}return;}
-  if(!point.status)return;
-  const intent=cameraIntent.current;if(!intent)return;
-  const source=(point.mine?(point.status==='EMPTY'?ownEmptySource:ownPartialSource):(point.status==='EMPTY'?emptySource:partialSource)).current,cluster=point.cluster;
-  if(point.count<=4){
-   await expandCapacityCluster(intent,async()=>{
-    const leaves=await source?.getClusterLeaves(cluster,point.count,0),view=map.current;
-    if(!view||!leaves||leaves.length!==point.count)throw Error('Cluster changed');
-    const anchor=await view.project(point.coordinate);
-    const ids=leaves.map(leaf=>leaf.properties?.id).filter((id):id is string=>typeof id==='string');
-    const leafById=new globalThis.Map(leaves.map(leaf=>[leaf.properties?.id,leaf]));
-    const membersWithPoints=await Promise.all(ids.map(async id=>{
-     const item=items.find(candidate=>candidate.id===id),coordinate=item&&markerLocation(item);
-     if(!item||!coordinate||item.status!==point.status||ownIds.has(id)!==Boolean(point.mine))throw Error('Cluster changed');
-     const leaf=leafById.get(id),sourcePoint=leaf?.geometry?.type==='Point'?leaf.geometry.coordinates:null;
-     if(!sourcePoint||sourcePoint.length!==2||Math.abs(Number(sourcePoint[0])-coordinate[0])>1e-6||Math.abs(Number(sourcePoint[1])-coordinate[1])>1e-6)throw Error('Cluster changed');
-     return {id,item,coordinate,actual:await view.project(coordinate)};
-    }));
-    if(latestView.current.zoom<15&&!membersWithPoints.every(member=>Math.hypot(member.actual[0]-anchor[0],member.actual[1]-anchor[1])<=3))return {kind:'zoom' as const,expansion:await source?.getClusterExpansionZoom(cluster)};
-    const layout=capacityMarkerFanLayout(ids,{x:anchor[0],y:anchor[1]},{width:modalFrame.width,height:modalFrame.height,top:topInset,bottom:bottomInset+80},{width:96,height:70,anchorY:.5});
-    if(!layout)throw Error('Group cannot fit');
-    const members=await Promise.all(layout.map(async({id,offset}:{id:string;offset:[number,number]})=>{
-     const member=membersWithPoints.find(row=>row.id===id);if(!member)throw Error('Cluster changed');
-     const display=await view.unproject([anchor[0]+offset[0],anchor[1]+offset[1]]);
-     return {key:`fan:${id}`,coordinate:member.coordinate,cluster:null,count:1,itemId:id,status:member.item.status,mine:Boolean(point.mine),offset:[anchor[0]+offset[0]-member.actual[0],anchor[1]+offset[1]-member.actual[1]] as [number,number],display} as FanMember;
-    }));
-    return {kind:'fan' as const,clusterKey:point.key,members};
-   },value=>{setError('');if(value.kind==='fan')setFan({clusterKey:value.clusterKey,members:value.members});else{const currentZoom=latestView.current.zoom;camera.current?.easeTo({center:point.coordinate,zoom:Math.min(20,Math.max(currentZoom+1,value.expansion??currentZoom+2)),duration:350});}},()=>setError('Could not open these vehicles. Try zooming in.'));
+  if(point.cluster===null){
+   const item=items.find(candidate=>candidate.id===point.itemId);
+   if(item)selectVehicle(item);
    return;
   }
-  await expandCapacityCluster(intent,async()=>source?.getClusterExpansionZoom(cluster),expansion=>{const currentZoom=latestView.current.zoom;camera.current?.easeTo({center:point.coordinate,zoom:Math.min(20,Math.max(currentZoom+1,expansion??currentZoom+2)),duration:350});},()=>setError('Could not open these vehicles. Try zooming in.'));
+  const {status,cluster}=point;
+  const intent=cameraIntent.current;
+  if(!status||!intent)return;
+  const source=(point.mine?(status==='EMPTY'?ownEmptySource:ownPartialSource):(status==='EMPTY'?emptySource:partialSource)).current;
+  const failed=()=>setError(t('Could not open these vehicles. Try again.'));
+  if(latestView.current.zoom<MAX_CAPACITY_ZOOM){
+   await expandCapacityCluster(intent,async()=>source?.getClusterExpansionZoom(cluster),expansion=>{
+    setError('');
+    const currentZoom=latestView.current.zoom;
+    const nextZoom=Math.min(MAX_CAPACITY_ZOOM,currentZoom+2,Math.max(currentZoom+1,expansion??currentZoom+2));
+    camera.current?.easeTo({center:point.coordinate,zoom:nextZoom,duration:350});
+   },failed);
+   return;
+  }
+  await expandCapacityCluster(intent,async()=>{
+   const leaves=await source?.getClusterLeaves(cluster,point.count,0);
+   if(leaves?.length!==point.count)throw Error('Cluster changed');
+   const byId=new globalThis.Map(items.map(item=>[item.id,item]));
+   const vehicles=new globalThis.Map<string,CapacitySignal>();
+   for(const leaf of leaves){
+    const id=leaf.properties?.id;
+    const item=typeof id==='string'?byId.get(id):undefined;
+    const coordinate=item&&markerLocation(item);
+    const sourcePoint=leaf.geometry.type==='Point'?leaf.geometry.coordinates:null;
+    if(!item||item.status!==status||ownIds.has(item.id)!==Boolean(point.mine)||!coordinate||
+      sourcePoint?.length!==2||Math.abs(sourcePoint[0]-coordinate[0])>1e-6||Math.abs(sourcePoint[1]-coordinate[1])>1e-6)throw Error('Cluster changed');
+    vehicles.set(item.id,item);
+   }
+   if(vehicles.size!==point.count)throw Error('Cluster changed');
+   return [...vehicles.values()];
+  },vehicles=>{
+   setError('');
+   setPicker({label:clusterLabel(status,point.count,point.mine),vehicles});
+  },failed);
  };
  const observeView=(view:Pick<ViewState,'center'|'zoom'|'bearing'|'pitch'>,userInteraction:boolean)=>{
   const previous=latestView.current;
   if(view.zoom!==previous.zoom||view.bearing!==previous.bearing||view.pitch!==previous.pitch||view.center[0]!==previous.center[0]||view.center[1]!==previous.center[1]){
-   setFan(null);
+   setPicker(null);
    if(userInteraction)cameraIntent.current?.gesture();else cameraIntent.current?.invalidate();
   }
   latestView.current=view;
@@ -151,31 +161,32 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  const area=regular?regularSignal?.geometry==='RADIUS':selected?.geometry==='RADIUS';
  const routeNames=regular?regularSignal?.points:selected?.currentPoints;
  return <View ref={host} collapsable={false} onLayout={measureModal} onTouchStart={()=>cameraIntent.current?.gesture()} onPointerDown={()=>cameraIntent.current?.gesture()} style={styles.map}>
- <Map ref={map} style={styles.map} mapStyle={mapStyle} attribution onPress={()=>setFan(null)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onDidFinishLoadingMap={()=>{setReady(true);setError('');}} onDidFinishRenderingFrame={()=>void refreshVisible()} onRegionIsChanging={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);visibleQuery.current?.moving();}} onRegionDidChange={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);setZoom(event.nativeEvent.zoom);visibleQuery.current?.settled();}}>
- <Camera ref={camera} initialViewState={{center:[initialCamera.longitude,initialCamera.latitude],zoom:initialCamera.zoom}} maxZoom={20}/>
+ <Map ref={map} style={styles.map} mapStyle={mapStyle} attribution onPress={()=>setPicker(null)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onDidFinishLoadingMap={()=>{setReady(true);setError('');}} onDidFinishRenderingFrame={()=>void refreshVisible()} onRegionIsChanging={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);visibleQuery.current?.moving();}} onRegionDidChange={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);setZoom(event.nativeEvent.zoom);visibleQuery.current?.settled();}}>
+ <Camera ref={camera} initialViewState={{center:[initialCamera.longitude,initialCamera.latitude],zoom:initialCamera.zoom}} maxZoom={MAX_CAPACITY_ZOOM}/>
  <GeoJSONSource id="selected-signals" data={pathData} onPress={event=>{event.stopPropagation();const feature=event.nativeEvent.features[0];const kind=feature?.properties?.kind as InfoKind;if(selected&&kind in colors)setInfo({id:selected.id,kind,index:Number(feature?.properties?.index)||0});}}>
  <Layer id="location-outline" type="line" filter={['==',['get','kind'],'location']} paint={{'line-color':colors.location,'line-width':4,'line-dasharray':[2,2]}}/>
  <Layer id="current-route" type="line" filter={['==',['get','kind'],'current']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':color('current'),'line-width':5}}/>
  <Layer id="regular-route" type="line" filter={['==',['get','kind'],'regular']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':'#c06620','line-width':4,'line-dasharray':[1,2]}}/>
  </GeoJSONSource>
- <GeoJSONSource id="capacity-fan-connectors" data={fanData}><Layer id="capacity-fan-lines" type="line" paint={{'line-color':'#526875','line-width':2,'line-dasharray':[2,2],'line-opacity':.8}}/></GeoJSONSource>
- {capacityStatuses.map(status=><GeoJSONSource key={status} ref={status==='EMPTY'?emptySource:partialSource} id={capacitySourceIds[status]} data={data[status]} cluster clusterRadius={64} clusterMaxZoom={19}>
+ {capacityStatuses.map(status=><GeoJSONSource key={status} ref={status==='EMPTY'?emptySource:partialSource} id={capacitySourceIds[status]} data={data[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
  <Layer id={capacityLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
  <Layer id={capacityLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
- {capacityStatuses.map(status=><GeoJSONSource key={`own-${status}`} ref={status==='EMPTY'?ownEmptySource:ownPartialSource} id={ownSourceId(status)} data={ownData[status]} cluster clusterRadius={64} clusterMaxZoom={19}>
+ {capacityStatuses.map(status=><GeoJSONSource key={`own-${status}`} ref={status==='EMPTY'?ownEmptySource:ownPartialSource} id={ownSourceId(status)} data={ownData[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
  <Layer id={ownLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
  <Layer id={ownLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
-   {visiblePoints.map(point=>{
+   {displayPoints.map(point=>{
     const item=selected||items.find(candidate=>candidate.id===point.itemId);
     if(point.cluster===null&&!item)return null;
     const status=point.status||item!.status;
     const isOwn=point.mine||Boolean(item&&ownIds.has(item.id));
     const pointLabel=point.cluster!==null
-      ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(status==='EMPTY'?'Empty':'Partial')})}`
+      ? (zoom<MAX_CAPACITY_ZOOM
+        ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(status==='EMPTY'?'Empty':'Partial')})}`
+        : clusterLabel(status,point.count,isOwn))
       : `${isOwn?t('Your vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${t(item!.status==='EMPTY'?'Empty':'Partial')}${locationSourceLabel(item!.locationSource)?', '+t(locationSourceLabel(item!.locationSource)):''}${item!.locationIsDemo?', '+t('Demo location'):''}`;
-    return <Marker key={point.key} id={point.key} lngLat={point.coordinate} offset={!selected?(fanOffsets[point.key]||offsets[point.key]||[0,0]):[0,0]} onPress={()=>void showPoint(point)}>
+    return <Marker key={point.key} id={point.key} lngLat={point.coordinate} offset={!selected?(offsets[point.key]||[0,0]):[0,0]} onPress={()=>void showPoint(point)}>
      <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:capacityColors[status]},isOwn&&styles.ownCluster]:styles.markerContents}>
       {point.cluster!==null?<>
        <Text style={[styles.count,{color:'#fff'}]}>{point.count}</Text>
@@ -211,6 +222,30 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  {/* Android resolves overlapping native marker rectangles before React handlers. */}
  {!!selected&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back to map')} onPress={()=>{setInfo(null);onDeselect();}} style={[styles.selectionExit,{position:'absolute',left:12,top:topInset}]}><Text style={{fontSize:28,color:'#155eef'}}>×</Text></Pressable>}
  {!!error&&<Text accessibilityRole="alert" style={[styles.error,{top:topInset+(selected?50:0),right:selected?122:16}]}>{error}</Text>}
+ {picker&&!selected&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setPicker(null)}>
+  <View style={styles.modalBackdrop}>
+   <Pressable accessibilityRole="button" accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={()=>setPicker(null)}/>
+   <View pointerEvents="box-none" style={[styles.modalPosition,modalFrame]}>
+    <View accessibilityViewIsModal style={styles.infoCard}>
+     <View style={styles.infoHeader}>
+      <Text accessibilityRole="header" style={styles.infoTitle}>{picker.label}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={()=>setPicker(null)} style={styles.close}>
+       <Text style={{fontSize:25,color:palette.ink}}>×</Text>
+      </Pressable>
+     </View>
+     <FlatList data={picker.vehicles} keyExtractor={item=>item.id} style={styles.pickerList} renderItem={({item})=>
+      <Pressable accessibilityRole="button" onPress={()=>selectVehicle(item)} style={styles.pickerRow}>
+       <View style={styles.pickerIdentity}>
+        <Text style={styles.infoTitle}>{item.truck}</Text>
+        <Text style={styles.pickerProvider}>{item.provider}</Text>
+       </View>
+       <AppIcon name="next" size={16} color={palette.ink}/>
+      </Pressable>
+     }/>
+    </View>
+   </View>
+  </View>
+ </Modal>}
  {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:color(active.kind)}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView style={{flexGrow:0,flexShrink:1}} contentContainerStyle={{padding:14,gap:12}}>
  {active.kind==='truck'?<><CapacityTruckDetails truck={selected}/>{privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:null}</>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
  {regular&&!area&&<Text style={styles.summary}>{t('Both directions')}</Text>}
@@ -239,6 +274,9 @@ const styles=StyleSheet.create({
  selectionExit:{width:44,height:44,borderRadius:22,borderWidth:2,borderColor:'#155eef',backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
  modalBackdrop:{flex:1,backgroundColor:'rgba(23,44,70,0.22)'},modalPosition:{position:'absolute',alignItems:'center',justifyContent:'center',padding:16},
  infoCard:{width:'100%',maxWidth:430,maxHeight:'100%',borderWidth:1,borderColor:'#cbd5e1',borderRadius:12,backgroundColor:'#fff',overflow:'hidden'},infoHeader:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingLeft:14,borderBottomWidth:1,borderBottomColor:palette.borderSoft},infoHeading:{flex:1,flexDirection:'row',alignItems:'center',gap:8},infoAccent:{width:4,height:18,borderRadius:2},infoTitle:{fontSize:14,lineHeight:20,fontWeight:'700',color:'#0b1d3a',flexShrink:1},infoText:{fontSize:15,lineHeight:22,color:'#526875'},close:{width:44,height:44,alignItems:'center',justifyContent:'center'},profile:{color:'#155eef',fontWeight:'700',minHeight:44,paddingVertical:12},
+ pickerList:{flexGrow:0,flexShrink:1,maxHeight:280},
+ pickerRow:{minHeight:48,paddingHorizontal:14,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:8,borderBottomWidth:1,borderBottomColor:palette.borderSoft},
+ pickerIdentity:{flex:1},pickerProvider:{fontSize:12,lineHeight:17,color:palette.muted},
  map:{flex:1,overflow:'hidden'},error:{position:'absolute',top:62,left:16,right:16,padding:12,backgroundColor:'#fff',color:'#8b2525',borderRadius:12},cluster:{width:58,height:58,borderRadius:29,backgroundColor:'#155eef',alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:'#fff'},ownCluster:{borderColor:'#0b1d3a',borderWidth:4},count:{fontSize:15,fontWeight:'700',color:'#fff'},truck:{width:54,height:54,borderRadius:27,borderWidth:3,backgroundColor:'#fff',alignItems:'center',justifyContent:'center',overflow:'hidden'},selected:{width:70,height:70,borderRadius:35,borderWidth:4},image:{width:'95%',height:'90%'},legend:{position:'absolute',bottom:12,left:12,right:12,alignItems:'center'},legendText:{backgroundColor:'#ffffffee',color:'#334b58',fontSize:11,padding:7,borderRadius:8}});
 
 // Draft typing and opening unrelated controls do not rebuild native map layers.

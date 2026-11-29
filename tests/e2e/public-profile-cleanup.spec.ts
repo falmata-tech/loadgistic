@@ -42,3 +42,27 @@ test('native transporter profile keeps useful detail and scopes its map action a
   await expect(page.locator('.maplibregl-canvas:visible')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('the provider profile back link opens the market without a provider filter',async({page})=>{
+  test.setTimeout(90_000);
+  const response=await page.request.get('/api/public/capacity');
+  expect(response.ok()).toBe(true);
+  const {items}=await response.json();
+  const handle=items.find((row:{provider_handle?:string})=>row.provider_handle)?.provider_handle;
+  expect(handle).toBeTruthy();
+  expect(new Set(items.map((row:{provider_handle:string})=>row.provider_handle)).size).toBeGreaterThan(1);
+  const profile='/@'+encodeURIComponent(handle);
+  await page.goto(profile);
+  const back=page.getByRole('link',{name:'Back to Open capacity',exact:true});
+  const scopedMap=page.getByRole('link',{name:'See vehicles on the map',exact:true});
+  await expect(scopedMap).toHaveAttribute('href','/?provider='+encodeURIComponent(handle));
+  await scopedMap.click();
+  await expect(page).toHaveURL(url=>url.searchParams.get('provider')===handle);
+  await expect(page.locator('input[name=provider]')).toHaveValue(handle);
+  await page.goBack();
+  await expect(back).toHaveAttribute('href','/');
+  await back.click();
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&!url.search);
+  await expect(page.locator('input[name=provider]')).toHaveCount(0);
+  await expect(page.locator('.capacity-map-cluster:visible,.capacity-truck-map-marker:visible').first()).toBeVisible();
+});

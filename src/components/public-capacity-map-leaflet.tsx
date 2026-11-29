@@ -4,11 +4,10 @@
 import {Text,Localized,useTranslation} from '@/components/localization';
 import React from 'react';
 import L from 'leaflet';
-import { Circle, CircleMarker, MapContainer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { Circle, CircleMarker, MapContainer, Marker, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { isTrailerVehicleConfiguration, vehicleConfigurationImage } from '@/lib/vehicle-configurations';
 import { BaseMapTiles } from '@/components/base-map-tiles';
 import { buildCapacityMarkerGroups } from '@/lib/capacity-map-clustering';
-import {capacityMarkerFanLayout} from '@/lib/capacity-marker-fan.js';
 import {OffsetSignalPolyline as OffsetPolyline,type SignalPath} from '@/components/offset-signal-polyline';
 import {areaCamera} from '@/lib/workspace-area-navigation.js';
 import {worldCapacityViewport} from '@/lib/capacity-viewport';
@@ -160,7 +159,7 @@ function Bounds({items,viewer,selectedId,keepItemsInView,restored=false}:{items:
   return null;
 }
 
-function truckMarker(item:Signal,selected=false,zoom=10,visualOffset:[number,number]=[0,0],t:(text:string)=>string=text=>text,isOwn=false,spread=false){
+function truckMarker(item:Signal,selected=false,zoom=10,visualOffset:[number,number]=[0,0],t:(text:string)=>string=text=>text,isOwn=false){
   const partial=item.status==='PARTIAL';
   const statusClass=partial?'partial':'empty';
   const trailerConfiguration=isTrailerVehicleConfiguration(item.cargo_configuration);
@@ -169,7 +168,7 @@ function truckMarker(item:Signal,selected=false,zoom=10,visualOffset:[number,num
   const source=hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)?locationSourceLabel(item.location_source):'';
   const escaped=source?t(source).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!)):'';
   const badge=source?`<span class="${sourceStyles.badge}" style="color:${locationSourceColor(item.location_source)}" title="${escaped}">${locationSourceSvg(item.location_source)}</span>`:'';
-  return L.divIcon({className:`capacity-truck-map-marker vehicle-image-marker ${statusClass}${trailerConfiguration?' trailer-configuration':''}${selected?' selected':''}${isOwn?' own-vehicle':''}${spread?' spread':''}`,html:`<span class="vehicle-marker-image"><span class="vehicle-marker-content"><img src="${image}" alt=""/></span>${badge}${isOwn?'<span class="own-vehicle-mark" aria-hidden="true">★</span>':''}</span>`,iconSize:size,iconAnchor:[size[0]/2-visualOffset[0],size[1]-visualOffset[1]]});
+  return L.divIcon({className:`capacity-truck-map-marker vehicle-image-marker ${statusClass}${trailerConfiguration?' trailer-configuration':''}${selected?' selected':''}${isOwn?' own-vehicle':''}`,html:`<span class="vehicle-marker-image"><span class="vehicle-marker-content"><img src="${image}" alt=""/></span>${badge}${isOwn?'<span class="own-vehicle-mark" aria-hidden="true">★</span>':''}</span>`,iconSize:size,iconAnchor:[size[0]/2-visualOffset[0],size[1]-visualOffset[1]]});
 }
 
 function truckMarkerAccessibleLabel(item:Signal,t:(text:string)=>string=text=>text,isOwn=false){
@@ -208,20 +207,29 @@ function markerActivation(activate:()=>void){
   }};
 }
 
+const MAX_CAPACITY_ZOOM=15;
+
 function CapacityMarkers({items,ownSignalIds,selectedId,onSelect,onDeselect}:{items:Signal[];ownSignalIds:Set<string>;selectedId:string|null;onSelect:(id:string)=>void;onDeselect:()=>void}){
   const {t}=useTranslation();
   const map=useMap();
   const [revision,setRevision]=React.useState(0);
-  const [fan,setFan]=React.useState(null as string|null);
-  useMapEvents({zoomstart:()=>setFan(null),movestart:()=>setFan(null),click:event=>{
-    const target=event.originalEvent?.target;
-    if(target instanceof Element&&target.closest('.capacity-map-cluster,.capacity-truck-map-marker'))return;
-    setFan(null);
-  },zoomend:()=>setRevision((value:number)=>value+1),moveend:()=>setRevision((value:number)=>value+1)});
-  React.useEffect(()=>setFan(null),[selectedId]);
-  React.useEffect(()=>{if(!fan)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setFan(null);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[fan]);
+  const openPicker=React.useRef(null as L.Popup|null);
+  useMapEvents({
+    zoomend:()=>setRevision((value:number)=>value+1),
+    moveend:()=>setRevision((value:number)=>value+1),
+    popupopen:({popup})=>{if(popup.options.className?.startsWith('capacity-cluster-picker'))openPicker.current=popup;},
+    popupclose:({popup})=>{if(openPicker.current===popup)openPicker.current=null;},
+  });
+  React.useEffect(()=>{
+    const dismiss=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'&&openPicker.current)map.closePopup(openPicker.current);
+    };
+    window.addEventListener('keydown',dismiss);
+    return()=>window.removeEventListener('keydown',dismiss);
+  },[map]);
   const selected=items.find(item=>item.id===selectedId);
   const zoom=map.getZoom();
+  const canZoom=zoom<MAX_CAPACITY_ZOOM;
   type MarkerGroup={key:string;status:'EMPTY'|'PARTIAL';memberIds:string[];anchor:{lat:number;lng:number};visualOffset:{x:number;y:number}};
   const clusteredGroups:MarkerGroup[]=React.useMemo(()=>{
     if(selected)return [] as MarkerGroup[];
@@ -233,17 +241,14 @@ function CapacityMarkers({items,ownSignalIds,selectedId,onSelect,onDeselect}:{it
     });
     return [...buildCapacityMarkerGroups(entries.filter(entry=>!ownSignalIds.has(entry.id)),zoom),...buildCapacityMarkerGroups(entries.filter(entry=>ownSignalIds.has(entry.id)),zoom)] as MarkerGroup[];
   },[items,map,ownSignalIds,selected,zoom]) as MarkerGroup[];
-  React.useEffect(()=>{
-    if(fan&&!clusteredGroups.some(group=>group.key===fan))setFan(null);
-  },[clusteredGroups,fan]);
   const groups:MarkerGroup[]=React.useMemo(()=>{
     const renderBounds=map.getBounds().pad(.35);
     return clusteredGroups.filter(group=>renderBounds.contains([group.anchor.lat,group.anchor.lng]));
   },[clusteredGroups,map,revision]) as MarkerGroup[];
   const itemById:Map<string,Signal>=React.useMemo(()=>new Map(items.map(item=>[item.id,item])),[items]) as Map<string,Signal>;
-  const singleMarker=(item:Signal,key:string,position:[number,number],visualOffset:[number,number],spread=false)=>{
+  const singleMarker=(item:Signal,key:string,position:[number,number],visualOffset:[number,number])=>{
     const isOwn=ownSignalIds.has(item.id),accessibleLabel=truckMarkerAccessibleLabel(item,t,isOwn);
-    return <Marker key={key} position={position} icon={truckMarker(item,false,zoom,visualOffset,t,isOwn,spread)} zIndexOffset={isOwn?1000:0} title={accessibleLabel} alt={accessibleLabel} eventHandlers={markerActivation(()=>{setFan(null);onSelect(item.id);})}><Tooltip direction="top" offset={[visualOffset[0],(zoom<=6?-84:-98)+visualOffset[1]]} opacity={1} className={`capacity-marker-tooltip ${item.status==='PARTIAL'?'partial':'empty'}`}>{isOwn?<><Text message="Your vehicle"/><br/></>:null}{t(item.cargo_configuration||'Vehicle')} · {item.status==='PARTIAL'?<Text message="Partial"/>:<Text message="Empty"/>}<br/>{item.provider_name}<br/>{localizedUpdateLabel(item.capacity_updated_label,t)}<br/>{localizedUpdateLabel(item.location_updated_label,t,'location')}{item.location_is_demo===true?<> · <Text message="Demo location"/></>:null}<br/>{item.capacity_confirmation_needed?<Text message="Call to confirm availability"/>:item.availability_geometry==='RADIUS'?<Text message="Area"/>:<Text message="Route"/>}</Tooltip></Marker>;
+    return <Marker key={key} position={position} icon={truckMarker(item,false,zoom,visualOffset,t,isOwn)} zIndexOffset={isOwn?1000:0} title={accessibleLabel} alt={accessibleLabel} eventHandlers={markerActivation(()=>onSelect(item.id))}><Tooltip direction="top" offset={[visualOffset[0],(zoom<=6?-84:-98)+visualOffset[1]]} opacity={1} className={`capacity-marker-tooltip ${item.status==='PARTIAL'?'partial':'empty'}`}>{isOwn?<><Text message="Your vehicle"/><br/></>:null}{t(item.cargo_configuration||'Vehicle')} · {item.status==='PARTIAL'?<Text message="Partial"/>:<Text message="Empty"/>}<br/>{item.provider_name}<br/>{localizedUpdateLabel(item.capacity_updated_label,t)}<br/>{localizedUpdateLabel(item.location_updated_label,t,'location')}{item.location_is_demo===true?<> · <Text message="Demo location"/></>:null}<br/>{item.capacity_confirmation_needed?<Text message="Call to confirm availability"/>:item.availability_geometry==='RADIUS'?<Text message="Area"/>:<Text message="Route"/>}</Tooltip></Marker>;
   };
   if(selected){
     const point=markerPoint(selected);
@@ -255,27 +260,22 @@ function CapacityMarkers({items,ownSignalIds,selectedId,onSelect,onDeselect}:{it
     const groupPoint:[number,number]=[group.anchor.lat,group.anchor.lng];
     const visualOffset:[number,number]=[group.visualOffset.x,group.visualOffset.y];
     if(groupItems.length===1)return singleMarker(groupItems[0],group.key,groupPoint,visualOffset);
-    if(fan===group.key){
-      const anchor=map.latLngToContainerPoint(groupPoint),size=map.getSize();
-      const layout=capacityMarkerFanLayout(groupItems.map(item=>item.id),{x:anchor.x,y:anchor.y},{width:size.x,height:size.y,top:68,bottom:24},{width:88,height:102,anchorY:1});
-      if(layout)return <React.Fragment key={group.key}>{layout.map(({id,offset}:{id:string;offset:[number,number]})=>{
-        const item=itemById.get(id),point=item&&markerPoint(item);if(!item||!point)return null;
-        const actual=map.latLngToContainerPoint(point),display=L.point(anchor.x+offset[0],anchor.y+offset[1]);
-        const shifted:[number,number]=[display.x-actual.x,display.y-actual.y];
-        return <React.Fragment key={id}><Polyline positions={[point,map.containerPointToLatLng(display)]} className="capacity-fan-connector" pathOptions={{color:'#526875',weight:2,dashArray:'3 4',opacity:.8,interactive:false}}/>{singleMarker(item,`fan:${id}`,point,shifted,true)}</React.Fragment>;
-      })}</React.Fragment>;
-    }
     const statusLabel=group.status==='PARTIAL'?'Partial':'Empty';
     const statusClass=group.status==='PARTIAL'?'partial':'empty';
     const isOwn=groupItems.some(item=>ownSignalIds.has(item.id));
     const icon=L.divIcon({className:`capacity-map-cluster ${statusClass}${isOwn?' own-vehicle':''}`,html:`<span>${groupItems.length}</span><small>${String(t(statusLabel)).replace(/[&<>]/g,(char:string)=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;' } as Record<string,string>)[char])}</small>${isOwn?'<b class="own-vehicle-mark" aria-hidden="true">★</b>':''}`,iconSize:[58,58],iconAnchor:[29-visualOffset[0],29-visualOffset[1]]});
     const countLabel=`${isOwn?t('Your vehicles')+' · ':''}${t(group.status==='PARTIAL'?'{count} vehicles with shared space':'{count} empty vehicles',{count:groupItems.length})}`;
-    const anchorPixel=map.latLngToContainerPoint(groupPoint);
-    const colocated=groupItems.every(item=>{const point=markerPoint(item);return point&&map.latLngToContainerPoint(point).distanceTo(anchorPixel)<=3;});
-    const canFan=groupItems.length<=4&&(zoom>=15||colocated);
-    return <Marker key={group.key} position={groupPoint} icon={icon} zIndexOffset={isOwn?1000:0} title={countLabel} eventHandlers={markerActivation(()=>{if(canFan)setFan(group.key);else if(zoom<15)map.setView(groupPoint,Math.min(15,zoom+2),{animate:false});})}>
-      <Tooltip direction="top" offset={visualOffset} className={`capacity-marker-tooltip ${statusClass}`}>{countLabel}{zoom<15&&!canFan?<><br/><Text message="Zoom in to separate nearby vehicles"/></>:null}</Tooltip>
-      {zoom>=15&&!canFan?<Popup className={`capacity-cluster-picker ${statusClass}`} minWidth={Math.min(220,Math.max(160,map.getSize().x-54))} maxWidth={Math.min(280,Math.max(160,map.getSize().x-54))} autoPan autoPanPaddingTopLeft={L.point(12,76)} autoPanPaddingBottomRight={L.point(12,24)}>
+    const eventHandlers=canZoom
+      ? markerActivation(()=>map.setView(groupPoint,Math.min(MAX_CAPACITY_ZOOM,zoom+2),{animate:false}))
+      : {keydown:(event:L.LeafletKeyboardEvent)=>{
+        if(event.originalEvent.key==='Enter'||event.originalEvent.key===' '){
+          L.DomEvent.stop(event.originalEvent);
+          event.target.openPopup();
+        }
+      }};
+    return <Marker key={group.key} position={groupPoint} icon={icon} zIndexOffset={isOwn?1000:0} title={countLabel} eventHandlers={eventHandlers}>
+      <Tooltip direction="top" offset={visualOffset} className={`capacity-marker-tooltip ${statusClass}`}>{countLabel}{canZoom?<><br/><Text message="Zoom in to separate nearby vehicles"/></>:null}</Tooltip>
+      {!canZoom?<Popup className={`capacity-cluster-picker ${statusClass}`} minWidth={Math.min(220,Math.max(160,map.getSize().x-54))} maxWidth={Math.min(280,Math.max(160,map.getSize().x-54))} autoPan autoPanPaddingTopLeft={L.point(12,76)} autoPanPaddingBottomRight={L.point(12,24)}>
         <div className="capacity-cluster-picker-content" role="group" aria-label={countLabel} style={{width:Math.min(194,Math.max(136,map.getSize().x-80))}}>
           <strong>{countLabel}</strong>
           <div style={{maxHeight:Math.min(136,Math.max(88,map.getSize().y-180))}}>{groupItems.map(item=><button key={item.id} type="button" onClick={()=>onSelect(item.id)}><b>{t(item.cargo_configuration||'Vehicle')}</b><small>{item.provider_name}{ownSignalIds.has(item.id)?` · ${t('Your vehicle')}`:''}</small></button>)}</div>
@@ -376,7 +376,7 @@ export function PublicCapacityMapLeaflet({items,ownSignalIds=NO_OWN_SIGNALS,view
   const shortLabel=(info:MapSignalInfo)=>info.accent==='truck'?'Vehicle':info.accent==='location'?'Location':info.accent==='regular'?(info.label==='Preferred corridor'?'Preferred corridor':'Preferred area'):info.label;
   const activeInfo:MapSignalInfo|null=pinnedInfo&&selected&&pinnedInfo.id.startsWith(`${selected.id}:`)?pinnedInfo:null;
   return <Localized as="div" copy={["aria-label"]} className="public-capacity-map" aria-label="Map of available vehicles" onKeyDown={(event:React.KeyboardEvent<HTMLDivElement>)=>{if(event.key==='Escape'&&activeInfo){event.stopPropagation();setPinnedInfo(null);}}}>
-    <MapContainer center={restoredView?[restoredView.lat,restoredView.lng]:[DEFAULT_CAPACITY_CAMERA.latitude,DEFAULT_CAPACITY_CAMERA.longitude]} zoom={restoredView?.zoom||DEFAULT_CAPACITY_CAMERA.zoom} minZoom={2} maxZoom={15} scrollWheelZoom>
+    <MapContainer center={restoredView?[restoredView.lat,restoredView.lng]:[DEFAULT_CAPACITY_CAMERA.latitude,DEFAULT_CAPACITY_CAMERA.longitude]} zoom={restoredView?.zoom||DEFAULT_CAPACITY_CAMERA.zoom} minZoom={2} maxZoom={MAX_CAPACITY_ZOOM} scrollWheelZoom>
       <BaseMapTiles/>
       <ResizeMap/>
       <ProgressiveCapacityLoader onExplore={onExplore}/>
