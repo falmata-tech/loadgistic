@@ -952,7 +952,7 @@ And the old link returns to Account; stale billing writes are rejected before up
 And workspace access depends on current identity/ownership/driver permissions,
 not billing status (FEAT-BIL-001). Historical records remain protected and retained.
 
-Given a transporter owner manages their preferred corridor on mobile
+Given a transporter owner manages their preferred route on mobile
 When adding, replacing or removing its route or service area
 Then the existing single-service limit and atomic replacement apply; real catalog
 cities are required and company drivers cannot change the owner's service even
@@ -1158,7 +1158,7 @@ Invalid filters produce a visible error, never silently broader results.
 
 Given a truck is selected
 Then approximate location is violet, current capacity geometry uses its status colour
-and the Preferred corridor is muted orange with its separate meaning. Existing display-only
+and the Preferred route is muted orange with its separate meaning. Existing display-only
 parallel-path separation also handles partially shared legs and closed boundaries;
 it cannot change coordinates sent to matching or persistence. Cluster counts and
 truck configuration images replace placeholder-only markers. Cluster taps zoom

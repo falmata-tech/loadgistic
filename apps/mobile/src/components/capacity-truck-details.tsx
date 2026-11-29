@@ -7,7 +7,7 @@ import {externalDestination,type PublicBadge} from '../api/public-content';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {capacitySharingLabel} from '../../../../src/lib/capacity-sharing';
-import {capacityLoadLabel} from '../../../../src/lib/capacity-load-preferences';
+import {availableSpacePercent,emptyTruckloadLabel} from '../../../../src/lib/capacity-space-estimate.js';
 import {vehicleConfigurationImage} from '../../../../src/lib/vehicle-configurations';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
 import {AppIcon} from './app-icon';
@@ -15,6 +15,8 @@ import {PublicCardImage} from './public-card';
 import {TruckAuthorityBadges} from './truck-authority';
 import {ErrorText,palette} from './ui';
 import {localizedUpdateLabel} from '../../../../src/lib/i18n/update-label.js';
+import {capacityCoverageLabel} from '../../../../src/lib/capacity-coverage-label.js';
+import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
 
 const documentLabels:Record<string,string>={IDENTITY:'National ID',BUSINESS_LICENSE:'Business License',BUSINESS_ADDRESS:'Business Address',DRIVER_IDENTITY:'Driver license',VEHICLE_OWNERSHIP:'Vehicle ownership',VEHICLE_OPERATING_LICENSE:'Vehicle operating licence',VEHICLE_AUTHORIZATION:'Permission to use vehicle',VEHICLE_AUTHORITY:'Vehicle document',TRUCK_AUTHORIZATION:'Permission to use vehicle'};
 export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
@@ -57,12 +59,21 @@ export function CapacityTruckContact({truck}:{truck:CapacitySignal}){
 
 export function CapacityTruckDetails({truck,privatePhoto}:{truck:CapacitySignal;privatePhoto?:ReactNode}){
  const {t}=useLanguage();
+ const percent=availableSpacePercent(truck.status,truck.availablePercent,truck.availablePercentReportedAt);
+ const load=emptyTruckloadLabel(percent,truck.acceptedLoads);
+ const planned=truck.currentVisible?capacityCoverageLabel('planned',truck.geometry,truck.currentPoints):null;
+ const regular=truck.regular?.[0];
+ const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.points);
  return <>
   <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:58}}/></View><View style={{flex:1,gap:4}}>
-   <View style={styles.statusLine}><Text style={[styles.status,{backgroundColor:capacityStatusPresentation[truck.status].soft,color:capacityStatusPresentation[truck.status].text}]}>{t(truck.status==='EMPTY'?'Empty vehicle':'Partial capacity')}</Text>{!!truck.acceptedLoads&&<Text style={styles.loads}>{t(capacityLoadLabel(truck.acceptedLoads))}</Text>}{truck.status==='PARTIAL'&&!!truck.availablePercentReportedAt&&truck.availablePercent!=null&&<Text style={styles.loads}>{t('Available space: {percent}%',{percent:truck.availablePercent})}</Text>}</View>
+   <View style={styles.statusLine}>
+    <Text style={[styles.status,{backgroundColor:capacityStatusPresentation[truck.status].soft,color:capacityStatusPresentation[truck.status].text}]}>{percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}</Text>
+    {load?<Text style={styles.loads}>{t(load)}</Text>:null}
+   </View>
    <Text style={styles.name}>{truck.truck}</Text><Text style={styles.meta}>{t(truck.configuration)}</Text>
   </View></View>
   {!!truck.sharingMode&&<Text style={styles.tag}>{t(capacitySharingLabel(truck.sharingMode))}</Text>}
+  <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
   <TruckAuthorityBadges authority={truck.authority}/>
   <View style={styles.people}>
    <View style={styles.person}><View style={styles.identity}><AppIcon name="profile" size={19} color={palette.blue}/><View style={{flex:1,gap:3}}><Text style={styles.personLabel}>{t('Transport Provider')}</Text><Text style={styles.personName}>{truck.provider}</Text>{truck.accountIsDemo===true&&<Text style={styles.personLabel}>{t('Demo account')}</Text>}</View></View>{!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle}}} asChild><Pressable accessibilityRole="link" style={styles.profile}><Text style={styles.actionText}>{t('Profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable></Link>}</View>

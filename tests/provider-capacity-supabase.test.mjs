@@ -86,9 +86,9 @@ test('provider Capacity workspace projection keeps only canonical current geomet
   assert.equal(workspace.capacities[0].proof_available,true);
   assert.equal(workspace.capacities[0].expiry_state,'CURRENT');
   assert.equal(workspace.capacities[0].isOwn,true);
-  assert.equal(workspace.corridors[0].geometry,'RADIUS');
-  assert.deepEqual(workspace.corridors[0].route_points,[]);
-  assert.equal(workspace.corridors[0].area_boundary.length,3);
+  assert.equal(workspace.preferredCoverage[0].geometry,'RADIUS');
+  assert.deepEqual(workspace.preferredCoverage[0].route_points,[]);
+  assert.equal(workspace.preferredCoverage[0].area_boundary.length,3);
   assert.deepEqual(workspace.access,{kind:'SELF_MANAGED',can_manage_capacity:true});
 });
 test('space estimates hide legacy Partial50 and expose only a reported value',()=>{
@@ -138,7 +138,7 @@ test('publish command keeps legacy omission, refuses clear and never trusts clie
 test('provider workspace returns each authorized current pair without inheriting legacy or stale routes',()=>{
  const route=(id,vehicle_id,driver_user_id)=>({id,vehicle_id,driver_user_id,geometry:'ROUTE'});
  const workspace=projectSupabaseProviderCapacityWorkspace({vehicles:[{id:'one',assigned_driver:{id:'driver-one'}},{id:'two',assigned_driver:{id:'driver-two'}}],corridors:[route('legacy'),route('first','one','driver-one'),route('old','one','driver-two'),route('second','two','driver-two'),route('foreign','other','driver-one')]});
- assert.deepEqual(workspace.corridors.map(signal=>signal.id),['first','second']);
+ assert.deepEqual(workspace.preferredCoverage.map(signal=>signal.id),['first','second']);
 });
 
 test('historical migration043 repeats its original scope, subscription and permission checks',()=>{

@@ -27,13 +27,13 @@ test('coincident closed areas and routes remain separately tappable through zoom
   for(const mode of ['area','closed-route']){
     routeMode=mode==='closed-route';
     // A distinct renderer identity cannot reuse the initial Leaflet marker's
-    // immutable title. Verify the viewport fixture before selecting its marker.
+    // accessible marker name. Verify the viewport fixture before selecting its marker.
     const loaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity'&&response.request().method()==='GET');
     await page.goto('/',{waitUntil:'domcontentloaded'});
     const response=await loaded;expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({items:[{id:rendererId,provider_name:'Synthetic overlap renderer',availability_geometry:routeMode?'ROUTE':'RADIUS'}],hasMore:false,nextCursor:null});
     await closeCapacityFilters(page);
-    await page.locator('.capacity-truck-map-marker[title*="Synthetic overlap renderer"]').click();
+    await page.locator('.capacity-truck-map-marker[aria-label*="Synthetic overlap renderer"]').click();
     await closeCapacityFilters(page);
     await expect(page.locator('.map-regular-corridor')).toHaveAttribute('aria-label',/Test boundary/);
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:20000});
@@ -70,7 +70,7 @@ test('coincident closed areas and routes remain separately tappable through zoom
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         await expect(pane).not.toHaveAttribute('style',before!);await expect(page.locator('.leaflet-pan-anim')).toHaveCount(0);
       }
-      for(const [selector,label] of [[current,mode==='area'?'Planned area':'Planned route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred corridor'],['.map-location-privacy-circle','approximate location']]){
+      for(const [selector,label] of [[current,mode==='area'?'Planned area':'Planned route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','approximate location']]){
         const signal=page.locator(selector);
         await expect.poll(()=>signal.evaluate(async(element:SVGPathElement)=>{
           const signature=()=>{const m=element.getScreenCTM();return JSON.stringify([element.getAttribute('d'),m?.a,m?.d,m?.e,m?.f]);};

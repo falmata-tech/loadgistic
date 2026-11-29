@@ -178,7 +178,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     await publicPage.goto(`/@portrait-${suffix}`);
     await expect(publicPage.getByRole('heading',{name:kind==='company'?`Portrait Fleet ${suffix}`:driverName,exact:true})).toBeVisible();
     const providerIdentity=publicPage.locator('.provider-profile-image');await expect(providerIdentity).toHaveAttribute('data-identity-kind',kind==='company'?'company':'person');
-    await publicPage.getByRole('button',{name:/Mini Box Truck · Empty vehicle/}).click();
+    await publicPage.getByRole('button',{name:/Mini Box Truck · Available space: 100%/}).click();
     await publicPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
     const vehicleDetails=publicPage.getByRole('dialog',{name:'Vehicle details',exact:true});
     await expect(vehicleDetails.locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);

@@ -36,7 +36,7 @@ convert browser/emulator results into installed-phone proof.
 
 - FEAT-CAP-001 adjacent map-signal inspection: [the focused browser workflow](../tests/e2e/map-shared-segment.spec.ts)
   now measures actual route movement while panning and checks that consecutive
-  Planned route/Preferred corridor inspections leave the camera unchanged,
+  Planned route/Preferred route inspections leave the camera unchanged,
   followed by working background double-click zoom. Six repeated desktop/phone
   browser runs and an installed-Chrome desktop/phone run passed locally on
   November 11; desktop and phone captures are in

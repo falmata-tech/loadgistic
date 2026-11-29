@@ -12,7 +12,7 @@ const filters={originRadiusKm:5,destinationRadiusKm:5,currentAreaRadiusKm:5,near
 test('match reasons distinguish Planned route/area from Preferred coverage without substituting a reported point',()=>{
  const planned=match(truck,filters,a,b);assert.equal(planned.matched,true);assert.match(planned.label,/^Planned route aligns/);
  const preferred=match({...truck,current_route_points:[],recurring_corridors:[{geometry:'ROUTE',route_points:route}]},filters,a,b);
- assert.equal(preferred.matched,true);assert.match(preferred.label,/^Preferred corridor aligns/);
+ assert.equal(preferred.matched,true);assert.match(preferred.label,/^Preferred route aligns/);
  const plannedArea=match({status:'PARTIAL',availability_geometry:'RADIUS',capacity_area_boundary:area},filters,a,b);
  assert.equal(plannedArea.matched,true);assert.match(plannedArea.label,/^Planned area covers both/);
  assert.deepEqual(match({...truck,current_route_points:[],location_lat:a.center_lat,location_lng:a.center_lng},filters,a,b),{matched:false,label:null});
@@ -78,7 +78,7 @@ for(const status of ['EMPTY','PARTIAL'])for(const source of ['current','Preferre
       const result=match(item,filters,null,null,queryPlace);
       assert.equal(result.matched,true);
       assert.equal(result.label,match(item,filters,queryPlace).label);
-      assert.match(result.label,source==='current'?/^Planned route passes within /:/^Preferred corridor passes within /);
+      assert.match(result.label,source==='current'?/^Planned route passes within /:/^Preferred route passes within /);
     });
   }
   test(`Area query excludes ${status} ${source} Route outside the chosen radius`,()=>{

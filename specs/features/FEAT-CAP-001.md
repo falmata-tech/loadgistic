@@ -117,10 +117,15 @@ stress qualification remain pending.
 
 ## October 21 filter and posting hierarchy — presentation-only
 
-### October26 Planned Capacity and Preferred Corridor — presentation locally qualified
+Given a visitor opens the Capacity filter drawer on web or Expo\
+When filters are shown, including after applying a route or location filter\
+Then Vehicle starts open and every other section starts collapsed\
+And opening a section restores the filter values without applying a new search.
+
+### October26 Planned Capacity and Preferred Route — presentation locally qualified
 
 Planned Capacity is the vehicle's current/next-work offer: its Empty/Partial
-status, accepted loads and one Area or ordered Route. Preferred Corridor is the
+status, accepted loads and one Area or ordered Route. Preferred Route is the
 separately saved regular two-way route for the current vehicle/driver pair;
 its Area variant is called Preferred area. Neither is a booking or a reported
 vehicle position. This clarification adds no date scheduler or multi-plan model.
@@ -128,7 +133,7 @@ vehicle position. This clarification adds no date scheduler or multi-plan model.
 Given a provider edits or someone inspects these signals on web/native\
 When their controls, saved facts, map layers or result reasons are shown\
 Then the offer is named Planned capacity, with Planned area or Planned route
-where geometry matters, while the regular signal is Preferred corridor/area\
+where geometry matters, while the regular signal is Preferred route/area\
 And current load status and GPS/phone/manual location retain separate meanings\
 And concise headings, distinct existing styles and clear actions carry the
 explanation rather than adding paragraphs to dialogs.
@@ -236,8 +241,8 @@ Chrome saves/reopens cover Empty/Partial × Area/Route; installed Android Staff
 Area search finds the existing route vehicle and retains its filter on reopen.
 Hosted rollout and final release-APK qualification remain separate pending gates.
 
-The October26 filter presentation supersedes the older four-group order below:
-Vehicle first, Area or route second, Vehicle location third, then More filters.
+Capacity filters place Vehicle first, followed by Area or route and More filters.
+Vehicle location is a collapsed section inside Vehicle, below Available space.
 An Area query matches a current or Preferred route passing within its chosen
 radius, as well as a current or Preferred service area reaching that location.
 Use the same route-point distance rule as a single Route endpoint query; the
@@ -776,9 +781,33 @@ Then the truck summary shows the reported available-space percentage without req
 
 Given a Capacity map displays an individual Partial vehicle with a reported estimate\
 When an authorized visitor sees its marker\
-Then the marker shows the same percentage as the vehicle details and includes its meaning in the accessible name\
+Then the marker, hover preview and vehicle details use the same percentage and the marker includes its meaning in the accessible name\
+And an Empty vehicle displays 100% and may show Full truckload only or Full or partial truckload according to its saved load preference\
+And an individual vehicle below 100% omits the load preference and duplicate Partial badge\
 And a cluster shows its vehicle count without an aggregate percentage\
-And Empty vehicles and Partial vehicles without a report keep their existing markers.
+And a historical unreported estimate stays unknown on all surfaces.
+
+Given a Capacity map is visible\
+When the Map key is open during a viewport refresh\
+Then the progress line stays at the top and the map and legend stay readable.
+
+Given a public capacity or location freshness bucket\
+When its age is shown in a map preview or detail\
+Then Capacity updated and Location updated label the existing freshness buckets separately
+And the same labels apply to public, shared and authorized fleet Capacity summaries.
+
+Given the viewer may see the saved coverage for this vehicle
+When inspecting the map preview or vehicle summary
+Then check indicators identify each complete Planned route or area and Preferred route or area
+And hidden, absent and incomplete coverage does not appear as saved.
+
+The data contract keeps current coverage on the capacity record and Preferred
+coverage scoped to the assigned vehicle and driver. ROUTE is an ordered path.
+The legacy RADIUS value stores a polygon in these coverage fields. The
+approximate GPS or phone radius and its observation time are separate.
+Backend match reasons and messages use Preferred route as well. The application
+workspace uses preferredCoverage for both route and area. Existing RPC keys and
+public/mobile payloads retain their wire contracts for installed clients.
 
 Given a Partial signal predates the required estimate and already contains the historical default of 50\
 Then its numeric storage value is legacy and its report time is absent\
@@ -794,6 +823,18 @@ Given a fleet-managed driver resumes a truck's saved Partial plan\
 When the plan still has a report for that same assigned driver\
 Then the new duty publication retains the saved estimate and original report time\
 And a missing report tells the driver to ask their fleet manager to set the space first.
+
+Given a database contains older synthetic demo fixtures loaded before percentage reports were seeded\
+When the reviewed backfill matches the exact current Partial row, vehicle, synthetic owner scope, publisher and assigned Driver\
+Then it writes only the authored illustrative estimate and report provenance\
+And it preserves the capacity ID, publication time, location, route, sharing and existing reports\
+And a changed identity, real account or superseded publication is ineligible.
+
+The operation defaults to rollback. It reports eligible and applied row counts;
+any unexpected field change aborts the transaction. The pilot candidate requires
+all exact reviewed rows to qualify before it can apply. Record the target, before
+values and readback before any hosted execution. A selective rollback must
+verify the repaired rows still match the recorded after-values.
 
 Demo fixture seeds contain a dated illustrative estimate for every Partial truck.
 The Capacity simulator accepts an exact seeded baseline for its own allowlisted
@@ -818,24 +859,24 @@ And both use green for Empty and amber for Partial\
 And color is reinforced by text and shape rather than being the only meaning\
 And the dashed slate privacy circle remains distinct from every capacity, trip, and recurring signal.
 
-### Scenario: a preferred corridor belongs to one truck and its current driver
+### Scenario: a preferred route belongs to one truck and its current driver
 
 Given an assigned truck has a preferred service area or two-way corridor\
-When an authorized fleet owner or independent driver maintains its preferred corridor\
+When an authorized fleet owner or independent driver maintains its preferred route\
 Then the selected truck and expected current driver are required and rechecked
 inside the command\
 And that truck-and-driver pair may retain exactly zero or one regular-service signal\
 And that signal is either a structured Service area with one center plus three through five surrounding cities or a structured two-way Capacity route with two through five ordered cities\
 And another addition is rejected without changing the saved signal\
-And a preferred corridor asks for no date and never claims that a truck is currently available\
+And a preferred route asks for no date and never claims that a truck is currently available\
 And the selected-truck map card exposes the complete saved signal immediately without a disclosure control or line clamping\
-And a Preferred corridor joins its cities with ↔ while a Preferred area names its center and boundary cities\
+And a Preferred route joins its cities with ↔ while a Preferred area names its center and boundary cities\
 And both state Confirm availability\
 And the selected map uses dotted slate for Preferred coverage, solid cobalt for Planned coverage, and a lightly shaded blue radius for approximate location.
 
-### Scenario: preferred corridor removal updates the selected vehicle
+### Scenario: preferred route removal updates the selected vehicle
 
-Given a vehicle has a saved preferred corridor or area\
+Given a vehicle has a saved preferred route or area\
 When its authorized manager removes that signal successfully\
 Then its saved summary and map stop showing the signal immediately\
 And other vehicles' preferred signals remain unchanged.\
@@ -1061,13 +1102,13 @@ Given a truck has saved capacity facts\
 When its authorized provider opens the editor\
 Then a map-centered summary appears before the full editor\
 And one compact selected-truck control occupies the map's reserved top-left zone without repeating a Capacity title\
-And four focused actions remain in one aligned top-right rail: Capacity, Sharing, Preferred corridor and Location\
-And Capacity groups current availability, coverage and accepted-load preferences in one focused editor, while Sharing, Preferred corridor and Location stay separate\
+And four focused actions remain in one aligned top-right rail: Capacity, Sharing, Preferred route and Location\
+And Capacity groups current availability, coverage and accepted-load preferences in one focused editor, while Sharing, Preferred route and Location stay separate\
 And the complete map key remains visible in the reserved bottom-left zone while one combined approximate-location, accuracy-radius, and refresh dock occupies the bottom-right zone\
-And the Driver map uses the same Empty green, Partial amber, Approximate location slate, and Preferred corridor cyan signal language and readable hover summaries as the public Market\
+And the Driver map uses the same Empty green, Partial amber, Approximate location slate, and Preferred route cyan signal language and readable hover summaries as the public Market\
 And the four zones do not overlap one another, required map attribution, or essential capacity geometry at supported desktop and phone widths\
 And the approximate truck marker and Truck area label remain high contrast above overlapping area polygons and routes\
-And Capacity, Sharing, Preferred corridor, and Location each open only their relevant editor\
+And Capacity, Sharing, Preferred route, and Location each open only their relevant editor\
 And no separate future-or-recurring planning section appears below the capacity console\
 And every edit opens a native modal over the still-mounted map with only that signal's inputs, while regular service retains its own explicit save\
 And focused saves preserve unopened values\
@@ -1081,7 +1122,7 @@ Given an authorized Driver opens Capacity management on a supported phone\
 When published capacity exists\
 Then the map occupies the primary remaining workspace beneath the compact application bars\
 And the current truck selector remains compact in the reserved top-left map zone instead of becoming a page-sized card\
-And a compact top-right rail has four recognizable, accessibly named actions: Capacity, Sharing, Preferred corridor and Location\
+And a compact top-right rail has four recognizable, accessibly named actions: Capacity, Sharing, Preferred route and Location\
 And Capacity opens one editor for availability, coverage and accepted-load preferences; the other three actions open only sharing, regular-service and location controls\
 And the complete map key remains visible at bottom-left while Approximate location radius and Refresh truck location share one bottom-right dock\
 And every floating zone stays aligned, distinct, and clear of the other zones, required attribution, and essential map interaction\
@@ -1093,10 +1134,10 @@ And the page does not repeat a visible Capacity title, detached Updating card, s
 ### Scenario: a focused edit is isolated and reversible
 
 Given an authorized provider is viewing a saved truck on Driver Home or its Fleet detail\
-When Capacity, Sharing, Preferred corridor, or Location is selected\
+When Capacity, Sharing, Preferred route, or Location is selected\
 Then only the selected group's inputs open in a labelled modal with trapped keyboard focus\
 And Capacity contains Empty, Partial, and Off Duty choices, current route or area inputs, accepted load types, and multiple pickup/drop-off preferences\
-And Sharing owns public/private visibility, Preferred corridor owns the separate undated preference, and Location owns the approximate point and privacy radius\
+And Sharing owns public/private visibility, Preferred route owns the separate undated preference, and Location owns the approximate point and privacy radius\
 And each available group has its own compact, labelled floating button, with no duplicate action or Edit all control\
 And a first publication defaults to Private with a concise visible notice; changing Capacity does not silently change Sharing\
 And the underlying map remains mounted at its current pan and zoom\
@@ -1343,7 +1384,7 @@ separation and touchability at successive explicit zoom levels. No new map mode,
 layout or user action is introduced.
 
 
-### Scenario: demo import preserves Preferred corridor vehicle and driver scope
+### Scenario: demo import preserves Preferred route vehicle and driver scope
 
 Given a production-pilot fixture contains truck/driver-bound route preferences\
 When its importer reads the target schema before writing any pilot record\

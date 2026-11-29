@@ -18,7 +18,7 @@ import {createVisibleQuery} from '../map/visible-query';
 import {createCapacityCameraIntent,expandCapacityCluster,type CapacityCameraIntent} from '../map/capacity-camera-intent';
 import {capacityMarkerFanLayout} from '../../../../src/lib/capacity-marker-fan.js';
 import {locationRadiusMinimumZoom} from '../../../../src/lib/map-signal-offset.js';
-import {reportedSpacePercent} from '../../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyTruckloadLabel} from '../../../../src/lib/capacity-space-estimate.js';
 import { vehicleConfigurationImage } from '../../../../src/lib/vehicle-configurations';
 import { apiOrigin } from '../api/http';
 import {palette} from './ui';
@@ -157,9 +157,10 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  const detailFrame=active?.kind==='truck'?capacityDetailFrame(modalFrame,windowSize):modalFrame;
  const measureModal=useCallback(()=>host.current?.measureInWindow((left,top,width,height)=>{if(width&&height)setModalFrame({left,top,width,height});}),[]);
  useEffect(()=>{if(active)measureModal();},[active,measureModal,windowSize.width,windowSize.height]);
- const label=(kind:InfoKind)=>kind==='truck'?'Vehicle details':kind==='location'?'Approximate location':kind==='regular'?(selected?.regular[0]?.geometry==='RADIUS'?'Preferred area':'Preferred corridor'):selected?.geometry==='RADIUS'?'Planned area':'Planned route';
+ const label=(kind:InfoKind)=>kind==='truck'?'Vehicle details':kind==='location'?'Approximate location':kind==='regular'?(selected?.regular[0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):selected?.geometry==='RADIUS'?'Planned area':'Planned route';
  const choices: {kind:InfoKind;index:number}[]=selected?[{kind:'truck',index:-1},...paths.map((path,index)=>({kind:path.kind,index}))]:[];
  const actionLabel=(kind:InfoKind)=>kind==='truck'?'Vehicle and driver':label(kind);
+ const selectedSpace=availableSpacePercent(selected?.status,selected?.availablePercent,selected?.availablePercentReportedAt);
  const regular=active?.kind==='regular';
  const regularSignal=regular?selected?.regular[0]:null;
  const area=regular?regularSignal?.geometry==='RADIUS':selected?.geometry==='RADIUS';
@@ -189,10 +190,11 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
     if(point.cluster===null&&!item)return null;
     const status=point.status||item!.status;
     const isOwn=point.mine||Boolean(item&&ownIds.has(item.id));
-    const percent=point.cluster===null&&item?reportedSpacePercent(item.status,item.availablePercent,item.availablePercentReportedAt):null;
+    const percent=point.cluster===null&&item?availableSpacePercent(item.status,item.availablePercent,item.availablePercentReportedAt):null;
+    const load=emptyTruckloadLabel(percent,item?.acceptedLoads);
     const pointLabel=point.cluster!==null
       ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(status==='EMPTY'?'Empty':'Partial')})}`
-      : `${isOwn?t('Your vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${t(item!.status==='EMPTY'?'Empty':'Partial')}${percent===null?'':', '+t('Available space: {percent}%',{percent})}${locationSourceLabel(item!.locationSource)?', '+t(locationSourceLabel(item!.locationSource)):''}${item!.locationIsDemo?', '+t('Demo location'):''}`;
+      : `${isOwn?t('Your vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${locationSourceLabel(item!.locationSource)?', '+t(locationSourceLabel(item!.locationSource)):''}${item!.locationIsDemo?', '+t('Demo location'):''}`;
     return <Marker key={point.key} id={point.key} lngLat={point.coordinate} offset={!selected?(fanOffsets[point.key]||offsets[point.key]||[0,0]):[0,0]} onPress={()=>void showPoint(point)}>
      <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:capacityColors[status]},isOwn&&styles.ownCluster]:styles.markerContents}>
       {point.cluster!==null?<>
@@ -224,7 +226,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
    <View style={styles.mapKeyItem}><View style={styles.mapKeyArea}/><Text style={styles.mapKeyText}>{t('Planned area')}</Text></View>
    <View style={styles.mapKeyItem}><View style={styles.mapKeyRoute}/><Text style={styles.mapKeyText}>{t('Planned route')}</Text></View>
    <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferredArea}/><Text style={styles.mapKeyText}>{t('Preferred area')}</Text></View>
-   <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferred}/><Text style={styles.mapKeyText}>{t('Preferred corridor')}</Text></View>
+   <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferred}/><Text style={styles.mapKeyText}>{t('Preferred route')}</Text></View>
   </ScrollView>}
  </View>}
  {!!selected&&<ScrollView style={[styles.infoControls,{top:topInset,bottom:bottomInset}]} contentContainerStyle={{gap:6}} showsVerticalScrollIndicator={false}>{choices.map(choice=><Pressable key={`${choice.kind}:${choice.index}`} accessibilityRole="button" accessibilityLabel={t(actionLabel(choice.kind))} accessibilityState={{selected:active?.kind===choice.kind}} onPress={()=>setInfo({id:selectedIdentity!,...choice})} style={[styles.infoControl,{borderLeftColor:colors[choice.kind]},(choice.kind==='truck'||choice.kind==='location')&&styles.neutralControl,active?.kind===choice.kind&&{backgroundColor:palette.blueSoft,borderColor:colors[choice.kind]}]}><Text style={styles.controlLabel}>{t(actionLabel(choice.kind))}</Text>{choice.kind==='truck'?<AppIcon name="truck" size={16} color={palette.ink}/>:choice.kind==='location'?<AppIcon name="location" size={16} color={colors.location}/>:<Text style={{fontSize:18,fontWeight:'700',color:colors[choice.kind]}}>…</Text>}</Pressable>)}</ScrollView>}
@@ -234,7 +236,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:colors[active.kind]}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView style={{flexGrow:0,flexShrink:1}} contentContainerStyle={{padding:14,gap:12}}>
  {active.kind==='truck'?<CapacityTruckDetails truck={selected} privatePhoto={privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:null}/>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
  {regular&&!area&&<Text style={styles.summary}>{t('Both directions')}</Text>}
- {!regular&&<Text style={styles.infoText}>{t(selected.status==='EMPTY'?'Empty vehicle':'Partial capacity')}</Text>}
+ {!regular&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
  {regular&&!area?<Text style={styles.infoText}>{routeNames?.map(point=>point.label).join(' ↔ ')}</Text>:<View style={area?styles.areaPlaces:undefined}>{routeNames?.map((point,index)=>area?<Text key={index} style={styles.areaPlace}>{point.label}</Text>:<View key={index}><View style={styles.stop}><Text style={[styles.stopNumber,{borderColor:colors[active.kind]}]}>{index+1}</Text><Text style={[styles.infoText,{flex:1,fontWeight:'600'}]}>{point.label}</Text></View>{index<(routeNames?.length||0)-1&&<Text style={[styles.direction,{color:colors[active.kind]}]}>↓</Text>}</View>)}</View>}
  <Text style={styles.update}>{regular?t('Confirm availability'):localizedUpdateLabel(selected.capacityAge,t)}</Text>
  </>}

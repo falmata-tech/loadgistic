@@ -58,7 +58,8 @@ export function projectSupabaseProviderCapacityWorkspace(payload){
   });
   const pairByVehicle=new Map(vehicles.map(vehicle=>[vehicle.id,vehicle.assigned_driver?.id]));
   const seenPairs=new Set();
-  const corridors=(Array.isArray(value.corridors)?value.corridors:[]).filter(signal=>{
+  // The workspace RPC uses the original corridors key. Application views use preferred coverage.
+  const preferredCoverage=(Array.isArray(value.corridors)?value.corridors:[]).filter(signal=>{
     if(!signal?.vehicle_id||!signal.driver_user_id||pairByVehicle.get(signal.vehicle_id)!==signal.driver_user_id)return false;
     const key=JSON.stringify([signal.vehicle_id,signal.driver_user_id]);if(seenPairs.has(key))return false;seenPairs.add(key);return true;
   }).map(signal=>{
@@ -69,7 +70,7 @@ export function projectSupabaseProviderCapacityWorkspace(payload){
     };
   });
   const access=value.access&&typeof value.access==='object'?value.access:null;
-  return {vehicles,capacities,corridors,access};
+  return {vehicles,capacities,preferredCoverage,access};
 }
 
 /** Read source choice only for vehicles already authorized by the workspace RPC.

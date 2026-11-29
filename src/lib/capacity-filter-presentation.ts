@@ -27,6 +27,11 @@ export const CAPACITY_FILTER_PRESENTATION={
   },
 } as const;
 
+type CapacityFilterGroup=keyof typeof CAPACITY_FILTER_PRESENTATION.groups;
+export const CAPACITY_FILTER_DEFAULT_SECTIONS:Readonly<Record<CapacityFilterGroup,boolean>>={
+  vehicle:true,availability:false,location:false,more:false,
+};
+
 export type CapacityQueryShape='AREA'|'ROUTE';
 type RouteQuery={origin?:string;originLabel?:string;originPlaceRef?:string;destination?:string;destinationLabel?:string;destinationPlaceRef?:string};
 /** This selects a search shape, never the vehicle offer's geometry or source. */

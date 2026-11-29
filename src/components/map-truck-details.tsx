@@ -3,7 +3,10 @@ import Link from 'next/link';
 import {Building2, CalendarClock, MapPinned, Phone} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {localizedUpdateLabel} from '@/lib/i18n/update-label.js';
-import {capacityLoadPreference,capacityLoadLabel} from '@/lib/capacity-load-preferences';
+import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
+import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
+import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
+import {availableSpacePercent,emptyTruckloadLabel} from '@/lib/capacity-space-estimate.js';
 import {TruckDocumentSummary} from './truck-document-summary';
 import type {VerificationBadge} from './verification-badges';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
@@ -22,7 +25,8 @@ type TruckDetails = {
   contact_phone?: string | null; driver_kind_label?: string; assigned_driver_portrait_url?: string | null;
   capacity_updated_label?: string; location_updated_label?: string;
   capacity_confirmation_needed?: boolean; current_signal_geometry_visible?: boolean;
-  recurring_corridors?: {geometry?: string}[];
+  availability_geometry?:string|null; current_route_points?:unknown[]; capacity_area_boundary?:unknown[];
+  recurring_corridors?: {geometry?:string; route_points?:unknown[]; area_boundary?:unknown[]}[];
   owner_verification_badges?: VerificationBadge[]; driver_verification_badges?: VerificationBadge[];
   truck_verification_badges?: VerificationBadge[];
   authority?:TruckAuthority|null;
@@ -30,18 +34,26 @@ type TruckDetails = {
 
 export function MapTruckDetails({truck,privatePhoto}:{truck:TruckDetails;privatePhoto?:{workspaceId:string;vehicleId:string}}) {
   const {t}=useTranslation();
-  const loadPreference=capacityLoadPreference(truck.status,truck.accepts_full_load,truck.accepts_partial_load);
-  const preferredArea=truck.recurring_corridors?.length?truck.recurring_corridors.every(signal=>signal.geometry==='RADIUS'):false;
+  const percent=availableSpacePercent(truck.status,truck.available_percent,truck.available_percent_reported_at);
+  const loadLabel=emptyTruckloadLabel(percent,capacityLoadPreference(truck.status,truck.accepts_full_load,truck.accepts_partial_load));
+  const visible=truck.current_signal_geometry_visible!==false;
+  const planned=visible?capacityCoverageLabel('planned',truck.availability_geometry,truck.availability_geometry==='ROUTE'?truck.current_route_points:truck.capacity_area_boundary):null;
+  const regular=truck.recurring_corridors?.[0];
+  const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
   return <section className={`map-capacity-sheet truck-inspection ${presentation.summary}`} aria-label={t('{name} vehicle summary',{name:truck.provider_name})}>
     <div className="truck-inspection-hero">
       <div className="truck-inspection-image"><img src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/></div>
       <div className="truck-inspection-identity">
-        <div className="truck-inspection-status-line"><span className={`status ${truck.status==='PARTIAL'?'partial':'empty'}`}><Text message={truck.status==='PARTIAL'?'Partial capacity':'Empty vehicle'}/></span>{loadPreference?<span className="truck-load-preference"><Text message={capacityLoadLabel(loadPreference)}/></span>:null}{truck.status==='PARTIAL'&&truck.available_percent_reported_at&&typeof truck.available_percent==='number'&&Number.isInteger(truck.available_percent)?<span className="truck-load-preference"><Text message="Available space: {percent}%" values={{percent:truck.available_percent}}/></span>:null}</div>
+        <div className="truck-inspection-status-line">
+          <span className={`status ${truck.status==='PARTIAL'?'partial':'empty'}`}>{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>
+          {loadLabel?<span className="truck-load-preference"><Text message={loadLabel}/></span>:null}
+        </div>
         <h3>{truck.vehicle_make} {truck.vehicle_model}</h3>
         {truck.cargo_configuration?<p><Text message={truck.cargo_configuration}/></p>:null}
         <div className="truck-inspection-tags">{truck.sharing_mode?<span><Text message={capacitySharingLabel(truck.sharing_mode)}/></span>:null}</div>
       </div>
     </div>
+    <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
     <TruckAuthorityBadges authority={truck.authority}/>
     <div className="truck-inspection-people">
       <div className="truck-inspection-person transporter">
@@ -58,11 +70,11 @@ export function MapTruckDetails({truck,privatePhoto}:{truck:TruckDetails;private
       </div>
     </div>
     <div className="truck-inspection-updates">
-      <div><CalendarClock aria-hidden="true"/><p><Text message="Planned capacity"/> · {localizedUpdateLabel(truck.capacity_updated_label,t)}</p></div>
+      <div><CalendarClock aria-hidden="true"/><p>{localizedUpdateLabel(truck.capacity_updated_label,t)}</p></div>
       {truck.current_signal_geometry_visible!==false?<div><MapPinned aria-hidden="true"/><p>{localizedUpdateLabel(truck.location_updated_label,t,'location')}</p></div>:null}
       {truck.capacity_confirmation_needed?<p className="truck-inspection-confirm"><Text message="Confirm availability directly."/></p>:null}
     </div>
-    {truck.current_signal_geometry_visible===false?<p className="truck-inspection-private"><strong><Text message={preferredArea?'Preferred area—not current location':'Preferred corridor—not current location'}/></strong></p>:null}
+    {!visible&&preferred?<p className="truck-inspection-private"><Text message="Current vehicle location isn’t shared."/></p>:null}
     {privatePhoto?<BusinessCargoSpacePhoto key={`${privatePhoto.workspaceId}:${privatePhoto.vehicleId}`} workspaceId={privatePhoto.workspaceId} vehicleId={privatePhoto.vehicleId}/>:null}
     <div className="map-truck-documents">
       <TruckDocumentSummary label={truck.provider_organization_id?'Transport Provider documents':'Owner documents'} badges={truck.owner_verification_badges}/>

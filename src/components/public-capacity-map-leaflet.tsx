@@ -15,10 +15,11 @@ import {worldCapacityViewport} from '@/lib/capacity-viewport';
 import {capacityVehicleIdentity} from '@/lib/capacity-map-loading.js';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '@/lib/map-initial-camera.js';
 import {locationSourceLabel,locationSourceSvg,locationSourceColor} from '@/lib/location-source.js';
-import sourceStyles from './location-source-badge.module.css';
 import {localizedUpdateLabel} from '@/lib/i18n/update-label.js';
-import {capacityLoadLabel,capacityLoadPreference} from '@/lib/capacity-load-preferences';
-import {reportedSpacePercent} from '@/lib/capacity-space-estimate.js';
+import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
+import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
+import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
+import {availableSpacePercent,emptyTruckloadLabel} from '@/lib/capacity-space-estimate.js';
 import {capacityMapColors} from '@/lib/capacity-status-presentation';
 import {locationRadiusMinimumZoom} from '@/lib/map-signal-offset';
 import {LocateFixed,Truck} from 'lucide-react';
@@ -185,18 +186,50 @@ function truckMarker(item:Signal,selected=false,zoom=10,visualOffset:[number,num
   const size:[number,number]=selected?[104,120]:zoom<=6?[64,75]:zoom<=8?[72,84]:[88,102];
   const source=hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)?locationSourceLabel(item.location_source):'';
   const escaped=source?t(source).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!)):'';
-  const badge=source?`<span class="${sourceStyles.badge}" style="color:${locationSourceColor(item.location_source)}" title="${escaped}">${locationSourceSvg(item.location_source)}</span>`:'';
-  const percent=reportedSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
+  const badge=source?`<span class="capacity-marker-source" style="color:${locationSourceColor(item.location_source)}" title="${escaped}">${locationSourceSvg(item.location_source)}</span>`:'';
+  const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
   const space=percent===null?'':`<span class="vehicle-marker-space" aria-hidden="true">${percent}%</span>`;
   return L.divIcon({className:`capacity-truck-map-marker vehicle-image-marker ${statusClass}${trailerConfiguration?' trailer-configuration':''}${selected?' selected':''}${isOwn?' own-vehicle':''}${spread?' spread':''}`,html:`<span class="vehicle-marker-image"><span class="vehicle-marker-content"><img src="${image}" alt=""/></span>${badge}${space}${isOwn?'<span class="own-vehicle-mark" aria-hidden="true">★</span>':''}</span>`,iconSize:size,iconAnchor:[size[0]/2-visualOffset[0],size[1]-visualOffset[1]]});
 }
 
 function truckMarkerAccessibleLabel(item:Signal,t:(text:string,values?:{percent:number})=>string=text=>text,isOwn=false){
-  const status=item.status==='PARTIAL'?'Partial capacity':'Empty vehicle';
-  const preference=capacityLoadPreference(item.status,item.accepts_full_load,item.accepts_partial_load);
+  const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
+  const load=emptyTruckloadLabel(percent,capacityLoadPreference(item.status,item.accepts_full_load,item.accepts_partial_load));
   const source=hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)?locationSourceLabel(item.location_source):'';
-  const percent=reportedSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
-  return [isOwn?t('Your vehicle'):'',t(item.cargo_configuration||'Vehicle'),t(status),percent===null?'':t('Available space: {percent}%',{percent}),preference?t(capacityLoadLabel(preference)):'',item.provider_name,source?t(source):'',hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)&&item.location_is_demo===true?t('Demo location'):''].filter(Boolean).join(' · ');
+  return [isOwn?t('Your vehicle'):'',t(item.cargo_configuration||'Vehicle'),percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent}),load?t(load):'',item.provider_name,source?t(source):'',hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)&&item.location_is_demo===true?t('Demo location'):''].filter(Boolean).join(' · ');
+}
+
+function labelTruckMarker(marker:L.Marker|null,label:string){
+  if(!marker)return;
+  const apply=()=>marker.getElement()?.setAttribute('aria-label',label);
+  if(marker.getElement())apply();
+  else marker.once('add',apply);
+}
+
+function TruckMarkerPreview({item,isOwn}:{item:Signal;isOwn:boolean}){
+  const {t}=useTranslation();
+  const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
+  const load=emptyTruckloadLabel(percent,capacityLoadPreference(item.status,item.accepts_full_load,item.accepts_partial_load));
+  const visible=item.current_signal_geometry_visible!==false;
+  const planned=visible?capacityCoverageLabel('planned',item.availability_geometry,item.availability_geometry==='ROUTE'?item.current_route_points:item.capacity_area_boundary):null;
+  const regular=item.recurring_corridors?.[0];
+  const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
+  return <div className="capacity-marker-preview">
+    <div className="capacity-marker-preview-heading">
+      <strong>{t(item.cargo_configuration||'Vehicle')}</strong>
+      <span>{isOwn?<Text message="Your vehicle"/>:item.provider_name}</span>
+    </div>
+    <div className="capacity-marker-preview-space">
+      {percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}
+    </div>
+    {load?<span className="capacity-marker-preview-load"><Text message={load}/></span>:null}
+    <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
+    <div className="capacity-marker-preview-context">
+      <span>{localizedUpdateLabel(item.capacity_updated_label,t)}</span>
+      {visible?<span>{localizedUpdateLabel(item.location_updated_label,t,'location')}{item.location_is_demo===true?<> · <Text message="Demo location"/></>:null}</span>:null}
+      {item.capacity_confirmation_needed?<span className="capacity-marker-preview-confirm"><Text message="Call to confirm availability"/></span>:null}
+    </div>
+  </div>;
 }
 
 function routePointAtFraction(points:PlacePoint[],fraction:number):[number,number]|null{
@@ -263,12 +296,39 @@ function CapacityMarkers({items,ownSignalIds,selectedId,onSelect,onDeselect}:{it
   const itemById:Map<string,Signal>=React.useMemo(()=>new Map(items.map(item=>[item.id,item])),[items]) as Map<string,Signal>;
   const singleMarker=(item:Signal,key:string,position:[number,number],visualOffset:[number,number],spread=false)=>{
     const isOwn=ownSignalIds.has(item.id),accessibleLabel=truckMarkerAccessibleLabel(item,t,isOwn);
-    return <Marker key={key} position={position} icon={truckMarker(item,false,zoom,visualOffset,t,isOwn,spread)} zIndexOffset={isOwn?1000:0} title={accessibleLabel} alt={accessibleLabel} eventHandlers={markerActivation(()=>{setFan(null);onSelect(item.id);})}><Tooltip direction="top" offset={[visualOffset[0],(zoom<=6?-84:-98)+visualOffset[1]]} opacity={1} className={`capacity-marker-tooltip ${item.status==='PARTIAL'?'partial':'empty'}`}>{isOwn?<><Text message="Your vehicle"/><br/></>:null}{t(item.cargo_configuration||'Vehicle')} · {item.status==='PARTIAL'?<Text message="Partial"/>:<Text message="Empty"/>}<br/>{item.provider_name}<br/>{localizedUpdateLabel(item.capacity_updated_label,t)}<br/>{localizedUpdateLabel(item.location_updated_label,t,'location')}{item.location_is_demo===true?<> · <Text message="Demo location"/></>:null}<br/>{item.capacity_confirmation_needed?<Text message="Call to confirm availability"/>:item.availability_geometry==='RADIUS'?<Text message="Area"/>:<Text message="Route"/>}</Tooltip></Marker>;
+    const previewOffset:[number,number]=[visualOffset[0],(zoom<=6?-84:-98)+visualOffset[1]];
+    const events={
+      ...markerActivation(()=>{setFan(null);onSelect(item.id);}),
+      tooltipopen:({tooltip}:L.TooltipEvent)=>{
+        const element=tooltip.getElement(),anchor=tooltip.getLatLng();
+        if(!element||!anchor)return;
+        // The React content can arrive after Leaflet first positions the tooltip.
+        const observer=new ResizeObserver(()=>{
+          const point=map.latLngToContainerPoint(anchor);
+          const size=map.getSize();
+          const {offsetWidth:width,offsetHeight:height}=element;
+          const margin=8;
+          const centerX=Math.max(width/2+margin,Math.min(point.x+previewOffset[0],size.x-width/2-margin));
+          const below=point.y+previewOffset[1]-height<margin;
+          tooltip.options.direction=below?'bottom':'top';
+          const y=below?Math.max(margin,Math.min(point.y+visualOffset[1]+12,size.y-height-margin)):point.y+previewOffset[1];
+          tooltip.options.offset=L.point(centerX-point.x,y-point.y);
+          tooltip.update();
+        });
+        observer.observe(element);
+        tooltip.once('remove',()=>observer.disconnect());
+      },
+    };
+    return <Marker key={key} position={position} icon={truckMarker(item,false,zoom,visualOffset,t,isOwn,spread)} zIndexOffset={isOwn?1000:0} ref={(marker:L.Marker|null)=>labelTruckMarker(marker,accessibleLabel)} eventHandlers={events}>
+      <Tooltip direction="top" offset={previewOffset} opacity={1} className={`capacity-marker-tooltip vehicle-preview ${item.status==='PARTIAL'?'partial':'empty'}`}>
+        <TruckMarkerPreview item={item} isOwn={isOwn}/>
+      </Tooltip>
+    </Marker>;
   };
   if(selected){
     const point=markerPoint(selected);
     const exitIcon=L.divIcon({className:'capacity-truck-exit',html:'<span aria-hidden="true">×</span>',iconSize:[44,44],iconAnchor:[-27,110]});
-    return point?<><Marker position={point} icon={truckMarker(selected,true,10,[0,0],t,ownSignalIds.has(selected.id))} eventHandlers={markerActivation(()=>onSelect(selected.id))} zIndexOffset={2000} title={truckMarkerAccessibleLabel(selected,t,ownSignalIds.has(selected.id))} alt={truckMarkerAccessibleLabel(selected,t,ownSignalIds.has(selected.id))}/><Marker position={point} icon={exitIcon} eventHandlers={markerActivation(onDeselect)} zIndexOffset={2100} title={t('Back to map')} alt={t('Back to map')}/></>:null;
+    return point?<><Marker position={point} icon={truckMarker(selected,true,10,[0,0],t,ownSignalIds.has(selected.id))} eventHandlers={markerActivation(()=>onSelect(selected.id))} zIndexOffset={2000} ref={(marker:L.Marker|null)=>labelTruckMarker(marker,truckMarkerAccessibleLabel(selected,t,ownSignalIds.has(selected.id)))}/><Marker position={point} icon={exitIcon} eventHandlers={markerActivation(onDeselect)} zIndexOffset={2100} title={t('Back to map')} alt={t('Back to map')}/></>:null;
   }
   return <>{groups.map(group=>{
     const groupItems=group.memberIds.map(id=>itemById.get(id)).filter((item):item is Signal=>Boolean(item));
@@ -312,9 +372,10 @@ function SignalDetails({info,selected}:{info:MapSignalInfo;selected:Signal}){
   const area=regular?signal?.geometry==='RADIUS':selected.availability_geometry==='RADIUS';
   const points:PlacePoint[]=regular?(area?signal?.area_boundary:signal?.route_points)||[]:(area?selected.capacity_area_boundary:selected.current_route_points)||[];
   if(info.accent==='location')return <article className="map-signal-details"><strong className="signal-summary"><Text message="Within {distance} km" values={{distance:selected.location_precision_km||20}}/></strong><p><Text message="Approximate, not live"/></p><p>{locationSourceLabel(selected.location_source)?<Text message={locationSourceLabel(selected.location_source)}/>:null}</p><p className="signal-update">{selected.location_is_demo===true?<><Text message="Demo location"/> · </>:null}{localizedUpdateLabel(selected.location_updated_label,t,'location')}</p></article>;
+  const percent=availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at);
   return <article className="map-signal-details">
     {regular&&!area?<strong className="signal-summary"><Text message="Both directions"/></strong>:null}
-    {!regular?<span className="signal-capacity-status"><Text message={selected.status==='PARTIAL'?'Partial capacity':'Empty vehicle'}/></span>:null}
+    {!regular?<span className="signal-capacity-status">{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>:null}
     {area?<ul className="signal-area-places">{points.map((point,index)=><li key={index}>{point.label}</li>)}</ul>:regular?<p className="signal-route-summary">{points.map(point=>point.label).join(' ↔ ')}</p>:<ol className="signal-route-stops">{points.map((point,index)=><li key={index}><span className="signal-stop-number" aria-hidden="true">{index+1}</span><span>{point.label}</span>{index<points.length-1?<span className="signal-route-direction" aria-hidden="true">↓</span>:null}</li>)}</ol>}
     <p className="signal-update">{regular?<Text message="Ask about availability"/>:localizedUpdateLabel(selected.capacity_updated_label,t)}</p>
   </article>;
@@ -367,7 +428,7 @@ export function PublicCapacityMapLeaflet({items,ownSignalIds=NO_OWN_SIGNALS,view
   const locationInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:location`,accent:'location',label:selected.location_is_last_reported?'Last reported approximate location':'Approximate location',title:selected.location_is_last_reported?'Last reported vehicle area':'Where the vehicle may be',primary:t('Within {distance} km · {update}',{distance:selected.location_precision_km||20,update:localizedUpdateLabel(selected.location_updated_label,t,'location')}),detail:t('The transporter chose this location accuracy. This is not an exact or live position.')}:null;
   const radiusInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:area`,accent:availabilityAccent,label:'Planned area',title:'Planned area',primary:t('{center} · {count} boundary cities · {update}',{center:selected.capacity_area_center_label||t('Selected center'),count:selected.capacity_area_boundary?.length||0,update:localizedUpdateLabel(selected.capacity_updated_label,t)}),detail:t('The outlined area shows where this vehicle can serve. Confirm its location, availability and cargo fit.')}:null;
   const routeInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:route`,accent:availabilityAccent,label:'Planned route',title:'Planned route',primary:t('{route} · {update}',{route:(selected.current_route_points||[]).map(point=>point.label).join(' → '),update:localizedUpdateLabel(selected.capacity_updated_label,t)}),detail:t('This route is the vehicle’s last published capacity signal. Confirm pickup, delivery, timing and cargo fit.')}:null;
-  const regularInfos:MapSignalInfo[]=(selected?.recurring_corridors||[]).slice(0,1).map(signal=>signal.geometry==='RADIUS'?{id:`${selectedIdentity}:regular:${signal.id}`,accent:'regular' as const,label:'Preferred area',title:signal.area_center_label||'Preferred area',primary:(signal.area_boundary||[]).map((point:PlacePoint)=>point.label).join(' · '),detail:'Ask about availability.'}:{id:`${selectedIdentity}:regular:${signal.id}`,accent:'regular' as const,label:'Preferred corridor',title:'Preferred corridor',primary:(signal.route_points||[]).map((point:PlacePoint)=>point.label).join(' ↔ '),detail:'Ask about availability.'});
+  const regularInfos:MapSignalInfo[]=(selected?.recurring_corridors||[]).slice(0,1).map(signal=>signal.geometry==='RADIUS'?{id:`${selectedIdentity}:regular:${signal.id}`,accent:'regular' as const,label:'Preferred area',title:signal.area_center_label||'Preferred area',primary:(signal.area_boundary||[]).map((point:PlacePoint)=>point.label).join(' · '),detail:'Ask about availability.'}:{id:`${selectedIdentity}:regular:${signal.id}`,accent:'regular' as const,label:'Preferred route',title:'Preferred route',primary:(signal.route_points||[]).map((point:PlacePoint)=>point.label).join(' ↔ '),detail:'Ask about availability.'});
   const signalEvents=(info:MapSignalInfo)=>({
     click:(event:any)=>{
       L.DomEvent.stopPropagation(event);
@@ -433,6 +494,6 @@ export function PublicCapacityMapLeaflet({items,ownSignalIds=NO_OWN_SIGNALS,view
     </MapInfoModal>:null}
 
 
-    <details className="public-map-legend" open={legendOpen} onToggle={event=>setLegendOpen(event.currentTarget.open)}><summary><Text message="Map key"/></summary><div className="public-map-legend-items">{ownSignalIds.length?<span className="own-vehicle"><Text message="Your vehicle"/></span>:null}<span className="empty-status"><Text message="Empty"/></span><span className="partial-status"><Text message="Partial"/></span><span className="privacy"><Text message="Approximate location"/></span><span className="radius"><Text message="Planned area"/></span><span className="current-route"><Text message="Planned route"/></span><span className="preferred-area"><Text message="Preferred area"/></span><span className="corridor"><Text message="Preferred corridor"/></span></div></details>
+    <details className="public-map-legend" open={legendOpen} onToggle={event=>setLegendOpen(event.currentTarget.open)}><summary><Text message="Map key"/></summary><div className="public-map-legend-items">{ownSignalIds.length?<span className="own-vehicle"><Text message="Your vehicle"/></span>:null}<span className="empty-status"><Text message="Empty"/></span><span className="partial-status"><Text message="Partial"/></span><span className="privacy"><Text message="Approximate location"/></span><span className="radius"><Text message="Planned area"/></span><span className="current-route"><Text message="Planned route"/></span><span className="preferred-area"><Text message="Preferred area"/></span><span className="corridor"><Text message="Preferred route"/></span></div></details>
   </Localized>;
 }

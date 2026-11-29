@@ -203,6 +203,10 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const brokerPage=await browserPage(1280);businessContexts.push(brokerPage.context());await localSupportLogin(brokerPage,owned.ownerId);
   const brokerPanel=await openPrivatePanel(brokerPage,owned.workspaceId,owned.vehicleId);
   await expect(brokerPage.locator('.truck-inspection').getByText('Available space: 65%',{exact:true})).toBeVisible();
+  const summary=brokerPage.locator('.truck-inspection');
+  await expect(summary.locator('.capacity-coverage-indicators')).toHaveText('Planned route');
+  await expect(summary).toContainText('Capacity updated:');
+  await expect(summary).toContainText('Location updated:');
   await expect(brokerPanel.getByText('No photo yet',{exact:true})).toBeVisible({timeout:35000});
   const requestResponse=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photo-requests')&&response.request().method()==='POST');
   await brokerPanel.getByRole('button',{name:'Request photo',exact:true}).click();

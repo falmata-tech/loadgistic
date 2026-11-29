@@ -1,7 +1,11 @@
+import {localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
+import {capacityCoverageLabel} from '../../../../src/lib/capacity-coverage-label.js';
+import {CapacityCoverageIndicators} from '../components/capacity-coverage-indicators';
 import {CAPACITY_SHARING_CHOICES,capacitySharingMode,capacitySharingLabel} from '../../../../src/lib/capacity-sharing';
 import {useLanguage} from '../localization/provider';
 import {locationAreaLabel} from '../localization/location-copy';
-import {CAPACITY_LOAD_CHOICES,capacityLoadExplanation,capacityLoadLabel} from '../../../../src/lib/capacity-load-preferences';
+import {CAPACITY_LOAD_CHOICES,capacityLoadExplanation} from '../../../../src/lib/capacity-load-preferences';
+import {availableSpacePercent,emptyTruckloadLabel} from '../../../../src/lib/capacity-space-estimate.js';
 import {useCapacityLocation} from '../hooks/capacity-location';
 import {currentCapacityLocation,type CapacityTruck as Truck,type CapacityWorkspace as Workspace} from '../api/capacity';
 import {CoveragePreview} from '../components/coverage-preview';
@@ -49,24 +53,28 @@ export default function CapacityManagement({embedded=false,vehicleId,active=true
 type CapacityTask='CAPACITY'|'SHARING'|'ROUTES'|'LOCATION';
 function TruckCapacity({truck:receivedTruck,showIdentity,active,canPublish,canRegular,canManageLocation,editingSection,onEdit,onCancel,onSaved,refresh}:{truck:Truck;showIdentity:boolean;active:boolean;canPublish:boolean;canRegular:boolean;canManageLocation:boolean;editingSection:CapacityTask|null;onEdit:(task:CapacityTask)=>void;onCancel:()=>void;onSaved:()=>void;refresh:()=>Promise<void>}) {
   const truck={...receivedTruck,location:currentCapacityLocation(receivedTruck)};
-  const {t,locale}=useLanguage(),[saving,setSaving]=useState(false);
+  const {t}=useLanguage(),[saving,setSaving]=useState(false);
   const automatic=useCapacityLocation(truck,Boolean(editingSection)||!active,refresh);
   const regular=useMemo(()=>(truck.regularServices||[]).filter(item=>item.vehicleId===truck.id&&item.driverId===truck.driverId).map(item=>({kind:item.geometry,places:item.geometry==='ROUTE'?item.route:item.boundary,partial:false})),[truck.id,truck.driverId,truck.regularServices]);
-  const when=(value:string)=>new Date(value).toLocaleString(locale==='om'?'en-ET':locale);
   const mapLocation=truck.location?.coordinate?{latitude:truck.location.coordinate[1],longitude:truck.location.coordinate[0],radius:truck.location.radius,area:truck.location.area,updatedAt:truck.location.updatedAt,source:truck.publishedLocationSource,...(truck.locationIsDemo?{demo:true as const}:{})}:null;
   const coverage=truck.current&&truck.current.status!=='OFF_DUTY'?{kind:truck.current.availabilityGeometry,places:truck.current.availabilityGeometry==='ROUTE'?truck.current.route:truck.current.boundary,partial:truck.current.status==='PARTIAL'}:undefined;
   const hasMapSignals=Boolean(mapLocation||coverage||regular.length);
-  const regularTitle=regular[0]?.kind==='RADIUS'?'Preferred area':'Preferred corridor';
+  const availableSpace=availableSpacePercent(truck.current?.status,truck.current?.availablePercent,truck.current?.availablePercentReportedAt);
+  const load=emptyTruckloadLabel(availableSpace,truck.current?.acceptedLoads);
+  const availability=!truck.current?t('No planned capacity published yet'):truck.current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
+  const planned=capacityCoverageLabel('planned',coverage?.kind,coverage?.places);
+  const preferred=capacityCoverageLabel('preferred',regular[0]?.kind,regular[0]?.places);
+  const regularTitle=preferred||'Preferred route';
   const taskTitle=editingSection==='CAPACITY'?(canPublish?'Update planned capacity':'Update duty status'):editingSection==='SHARING'?'Sharing settings':editingSection==='ROUTES'?regularTitle:'Vehicle location';
   const close=()=>{if(saving)return;onCancel();void refresh();};
   return <>
     <Card>{showIdentity&&<><Title>{truck.label}</Title><Copy>{truck.plate} · {truck.driver||t('No driver assigned')}</Copy></>}
       <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
-        <View style={{paddingHorizontal:10,paddingVertical:6,borderRadius:8,backgroundColor:truck.current?.status==='PARTIAL'?capacityStatusPresentation.PARTIAL.soft:truck.current?.status==='EMPTY'?capacityStatusPresentation.EMPTY.soft:capacityStatusPresentation.OFF_DUTY.soft}}><Text style={{fontSize:13,fontWeight:'700',color:truck.current?.status==='PARTIAL'?capacityStatusPresentation.PARTIAL.text:truck.current?.status==='EMPTY'?capacityStatusPresentation.EMPTY.text:capacityStatusPresentation.OFF_DUTY.text}}>{t(truck.current?truck.current.status==='EMPTY'?'Empty':truck.current.status==='PARTIAL'?'Partial':'Off Duty':'No planned capacity published yet')}</Text></View>
+        <View style={{paddingHorizontal:10,paddingVertical:6,borderRadius:8,backgroundColor:truck.current?.status==='PARTIAL'?capacityStatusPresentation.PARTIAL.soft:truck.current?.status==='EMPTY'?capacityStatusPresentation.EMPTY.soft:capacityStatusPresentation.OFF_DUTY.soft}}><Text style={{fontSize:13,fontWeight:'700',color:truck.current?.status==='PARTIAL'?capacityStatusPresentation.PARTIAL.text:truck.current?.status==='EMPTY'?capacityStatusPresentation.EMPTY.text:capacityStatusPresentation.OFF_DUTY.text}}>{availability}</Text></View>
         {truck.current&&<Text style={{fontSize:13,fontWeight:'600',color:palette.muted}}>{t(capacitySharingLabel(capacitySharingMode(truck.current.sharingMode,truck.current.visibility)))}</Text>}
-        {truck.current?.status==='EMPTY'&&<Text style={{fontSize:13,fontWeight:'600',color:palette.ink}}>{t(capacityLoadLabel(truck.current.acceptedLoads))}</Text>}
-        {truck.current?.status==='PARTIAL'&&!!truck.current.availablePercentReportedAt&&truck.current.availablePercent!=null&&<Text style={{fontSize:13,fontWeight:'600',color:palette.ink}}>{t('Available space: {percent}%',{percent:truck.current.availablePercent})}</Text>}
+        {load?<Text style={{fontSize:13,fontWeight:'600',color:palette.ink}}>{t(load)}</Text>:null}
       </View>
+      <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
       <View testID="fleet-capacity-map" style={{height:390,position:'relative',borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:palette.border}}>
         <TrackingMap fill regular={regular} vehicleConfiguration={truck.configuration||'Vehicle'} location={mapLocation} coverage={coverage}/>
         {!hasMapSignals&&<View pointerEvents="none" style={{position:'absolute',left:10,right:88,bottom:12,alignItems:'flex-start'}}><View style={{paddingHorizontal:12,paddingVertical:9,borderRadius:11,borderWidth:1,borderColor:palette.border,backgroundColor:'rgba(255,255,255,.96)'}}><Text style={{fontSize:13,fontWeight:'700',color:palette.ink}}>{t('No signal on the map yet')}</Text><Text style={{fontSize:12,lineHeight:18,color:palette.muted}}>{t('Add a location or publish capacity to see it here.')}</Text></View></View>}
@@ -74,13 +82,14 @@ function TruckCapacity({truck:receivedTruck,showIdentity,active,canPublish,canRe
           <View style={{gap:7}}>
             <MapTaskButton label={canPublish?'Planned capacity':'Duty'} hint={canPublish?'Update planned capacity':'Update duty status'} icon="truck" onPress={()=>onEdit('CAPACITY')}/>
             <MapTaskButton label="Sharing" hint="Update sharing settings" icon="network" disabled={!canPublish||!truck.current} onPress={()=>onEdit('SHARING')}/>
-            {canRegular&&Boolean(truck.driverId)&&<MapTaskButton label={regularTitle} hint="Manage preferred corridor or service area" icon="route" onPress={()=>onEdit('ROUTES')}/>}
+            {canRegular&&Boolean(truck.driverId)&&<MapTaskButton label={regularTitle} hint="Update preferred coverage" icon="route" onPress={()=>onEdit('ROUTES')}/>}
             {canManageLocation&&<MapTaskButton label="Location" hint="Set vehicle location" icon="pin" onPress={()=>onEdit('LOCATION')}/>}
           </View>
         </View>
       </View>
-      <Copy>{truck.location?`${locationAreaLabel(truck.location.area,t)} · ${t('{radius} km radius',{radius:truck.location.radius})} · ${t('Location updated {date}',{date:when(truck.location.updatedAt)})}`:t('No driver location shared yet')}</Copy>
-      {truck.current&&<Copy>{t('Planned capacity updated {date}',{date:when(truck.current.updatedAt)})}</Copy>}
+      <Copy>{truck.location?`${locationAreaLabel(truck.location.area,t)} · ${t('{radius} km radius',{radius:truck.location.radius})}`:t('No driver location shared yet')}</Copy>
+      {truck.current?<Copy>{localizedSavedUpdate(truck.current.updatedAt,t)}</Copy>:null}
+      {truck.location?<Copy>{localizedSavedUpdate(truck.location.updatedAt,t,'location')}</Copy>:null}
       {truck.canLocate&&(truck.selectedLocationSource===undefined||truck.selectedLocationSource==='MOBILE')&&truck.current&&truck.current.status!=='OFF_DUTY'&&<Copy message="Approximate location updates every 10 minutes while Capacity is open."/>}
       {automatic.busy&&<Copy message="Updating vehicle location…"/>}<ErrorText message={automatic.error?t(automatic.error):''}/>
     </Card>

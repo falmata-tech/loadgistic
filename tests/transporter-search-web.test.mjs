@@ -210,7 +210,12 @@ test('the profile worker retains its page and result without another request whe
 test('web availability query mode changes only successful form fields and leaves reported location independent',()=>{
  const view=harness('public-capacity-feed');try{
   const props={...feedProps,query:{currentAreaPlaceRef:'area-ref',currentArea:'Addis Ababa',currentAreaRadiusKm:'50',originPlaceRef:'origin-ref',origin:'Adama',destinationPlaceRef:'destination-ref',destination:'Dire Dawa',directionMode:'EITHER',truckCityPlaceRef:'point-ref',truckCity:'Sebeta',locationSource:'GPS'}};
-  let tree=view.render(props);const groups=nodes(tree).filter(node=>node.type==='details'&&node.props['data-filter-section']);assert.deepEqual(groups.map(node=>node.props['data-filter-section']),['vehicle','availability','location','more']);assert.equal(groups[1].props.open,true);assert.equal(groups[2].props.open,true,'active physical location filters stay visible');
+  let tree=view.render(props);
+  const groups=nodes(tree).filter(node=>node.type==='details'&&node.props['data-filter-section']);
+  assert.deepEqual(groups.map(node=>node.props['data-filter-section']),['vehicle','location','availability','more']);
+  assert.deepEqual(groups.map(node=>Boolean(node.props.open)),[true,false,false,false]);
+  assert.ok(nodes(groups[0]).includes(groups[1]),'Vehicle location sits inside Vehicle');
+  assert.equal(find(groups[1],'Place',node=>node.props.placeRefName==='truckCityPlaceRef').props.defaultPlaceRef,'point-ref');
   const mode=value=>find(tree,'button',node=>nodes(node).some(child=>child.type==='Text'&&child.props.message===value));
   assert.equal(mode('Route').props['aria-pressed'],true,'existing route links open their route query');
   let area=find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA'),route=find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE');assert.equal(area.props.disabled,true);assert.equal(route.props.disabled,false);
@@ -220,5 +225,5 @@ test('web availability query mode changes only successful form fields and leaves
  }finally{view.close();}
 });
 test('web starts with an Area query and collapses unused physical vehicle location',()=>{
- const view=harness('public-capacity-feed');try{const tree=view.render({...feedProps,query:{}});assert.equal(find(tree,'button',node=>nodes(node).some(child=>child.type==='Text'&&child.props.message==='Area'))?.props['aria-pressed'],true);assert.equal(find(tree,'details',node=>node.props['data-filter-section']==='location').props.open,false);}finally{view.close();}
+ const view=harness('public-capacity-feed');try{const tree=view.render({...feedProps,query:{}});assert.equal(find(tree,'button',node=>nodes(node).some(child=>child.type==='Text'&&child.props.message==='Area'))?.props['aria-pressed'],true);assert.ok(!find(tree,'details',node=>node.props['data-filter-section']==='location').props.open);}finally{view.close();}
 });

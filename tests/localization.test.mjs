@@ -43,9 +43,11 @@ test('capacity and location freshness labels keep the selected language at all a
     const label=days===0?`${subject} updated today`:days<4?`${subject} updated ${days} ${days===1?'day':'days'} ago`:days<8?`${subject} updated within the past week`:days<31?`${subject} updated within the past month`:`${subject} last updated over a month ago`;
     const translated=localizedUpdateLabel(label,t,kind);
     assert.notEqual(translated,label,`${locale} ${kind} ${days}`);
+    const expectedAge=days===0?'Today':days<4?'{days}d ago':days<8?'Past week':days<31?'Past month':'Over a month';
+    assert.equal(translated,t(`${subject} updated: {age}`,{age:t(expectedAge,{days})}));
     if(days>0&&days<4)assert.ok(translated.includes(String(days)));
    }
-   assert.equal(localizedUpdateLabel(undefined,t,kind),messages[`${kind==='location'?'Location':'Capacity'} update unavailable`]);
+   assert.equal(localizedUpdateLabel(undefined,t,kind),t(kind==='location'?'Location updated: {age}':'Capacity updated: {age}',{age:t('Time unknown')}));
   }
  }
 });
