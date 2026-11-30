@@ -2,23 +2,40 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {contentConsentForActor} from '../src/lib/privacy/content-policy-intent.js';
 const actor='11111111-1111-4111-8111-111111111111';
 const workspace={id:'33333333-3333-4333-8333-333333333333',name:'Review freight',handle:'review-freight',city:'Adama',kind:'BROKER',version:3,actorId:actor,actorRole:'CUSTOMER',membershipRole:'OWNER',membershipRevision:1,permissions:{capacity:true,tracking:true,team:true,owner:true}};
 const directory={workspace,members:[{userId:actor,firstName:'Owner',role:'OWNER',active:true,revision:1,capacity:true,tracking:true,email:'owner@example.test'},{userId:'22222222-2222-4222-8222-222222222222',firstName:'Teammate',role:'STAFF',active:true,revision:1,capacity:true,tracking:false,email:'team@example.test'}],invitations:[]};
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 const message=(node,label)=>nodes(node).some(value=>value.type==='Text'&&value.props.message===label);
-function harness(file,name,props){
+function harness(file,name,props,{respond}={}){
  let cursor=0;const state=[],effects=[],requests=[],destinations=[];
  const element=(type,props)=>({type,props:props||{}});
  const react={useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>state[index]=typeof value==='function'?value(state[index]):value]},useRef(value){const index=cursor++;if(!(index in state))state[index]={current:value};return state[index]},useEffect(effect){effects.push(effect)}};
  const imports={'react/jsx-runtime':{jsx:element,jsxs:element},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'a'},'next/navigation':{useRouter:()=>({push:path=>destinations.push(path),refresh:()=>destinations.push('REFRESH')})},'./localization':{Text:'Text'},'./account-details-form':{AccountDetailsForm:'AccountDetailsForm'},'./business-documents':{BusinessDocuments:'BusinessDocuments'},'./business-workspace.module.css':{__esModule:true,default:{}},'./business-workspace-choice':{businessRequest:async(path,body)=>{requests.push({path,body});return {delivery:'SENT'};}}};
  imports['lucide-react']=new Proxy({},{get:(_,key)=>key});
+ imports['@/lib/privacy/content-policy-intent.js']={contentConsentForActor};
  const compiled=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name]},exports);
  const priorFetch=globalThis.fetch,priorForm=globalThis.FormData;
- globalThis.fetch=async(path,options)=>{requests.push({path,options});return {ok:true,json:async()=>options?.method==='POST'?{id:workspace.id}:directory};};
+ globalThis.fetch=async(path,options)=>{requests.push({path,options});return respond?respond(path,options):{ok:true,json:async()=>options?.method==='POST'?{id:workspace.id}:directory};};
  globalThis.FormData=class{constructor(values){this.values=values}get(key){return this.values[key]??null}};
- return{requests,destinations,render(){cursor=0;effects.length=0;return nodes(exports[name](props));},restore(){globalThis.fetch=priorFetch;globalThis.FormData=priorForm;}};
+ return{requests,destinations,effects,render(){cursor=0;effects.length=0;return nodes(exports[name](props));},restore(){globalThis.fetch=priorFetch;globalThis.FormData=priorForm;}};
 }
+
+test('workspace actions wait for terms confirmation from the current account',async()=>{
+ let deliver;
+ const pending=new Promise(resolve=>{deliver=resolve;});
+ const h=harness('src/components/content-policy-consent.tsx','ContentPolicyConsent',{actorId:actor,children:{type:'workspace-actions',props:{}}},{respond:()=>pending});
+ const actions=tree=>tree.some(node=>node.type==='workspace-actions');
+ try{
+  assert.equal(actions(h.render()),false);
+  h.effects[0]();
+  assert.equal(actions(h.render()),false);
+  deliver({ok:true,json:async()=>({actorId:actor,accepted:true})});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(actions(h.render()),true);
+ }finally{h.restore();}
+});
 test('business Account opens saved records before any edit form and cancel never writes',()=>{
  const h=harness('src/components/business-account.tsx','BusinessAccount',{initial:directory,name:'Owner',email:'owner@example.test'});
  try{let tree=h.render();assert.equal(tree.filter(node=>node.type==='input').length,0);assert.equal(tree.filter(node=>node.type==='select').length,0);
@@ -57,6 +74,16 @@ test('business selection resolves its home on the server for teammates without C
  const h=harness('src/components/business-workspace-choice.tsx','BusinessWorkspaceChoice',{workspaces:[trackingOnly],invitations:[],providerAvailable:false,canCreateProvider:false});
  try{const tree=h.render();tree.find(node=>node.type==='button'&&message(node,'Open')).props.onClick();await new Promise(resolve=>setTimeout(resolve,0));
   assert.deepEqual(JSON.parse(h.requests[0].options.body),{action:'SELECT',workspaceId:workspace.id});assert.equal(h.destinations[0],'/app/home');
+ }finally{h.restore();}
+});
+
+test('new broker opens partner discovery after the workspace is saved',async()=>{
+ const h=harness('src/components/business-workspace-choice.tsx','BusinessWorkspaceChoice',{workspaces:[],invitations:[],providerAvailable:false,canCreateProvider:false,startBusiness:true});
+ try{
+  h.render().find(node=>node.type==='form'&&node.props.onSubmit).props.onSubmit({preventDefault(){},currentTarget:{name:'Trial broker',handle:'trial-broker',kind:'BROKER'}});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(JSON.parse(h.requests[0].options.body),{action:'CREATE',name:'Trial broker',handle:'trial-broker',kind:'BROKER',city:null});
+  assert.equal(h.destinations[0],'/app/network?start=broker');
  }finally{h.restore();}
 });
 

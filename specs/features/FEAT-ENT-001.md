@@ -11,6 +11,20 @@ rollout: Confirm the interface and open commercial decisions, implement additive
 
 # October18 business workspace plan
 
+## First broker connection
+
+Given a verified person opens workspace setup, while current terms acceptance is
+unknown or outstanding, the workspace actions stay unavailable. A failed terms
+read offers a retry. Once the same account's acceptance is confirmed, setup is
+available. The server continues to enforce consent on workspace creation.
+
+When the person creates a broker workspace, the saved selection opens Network
+at Find accounts with a short explanation of the connection and sharing steps.
+The existing Private Network link returns directly to the shared Capacity map.
+Connection acceptance alone does not share a truck. Existing workspace opens
+and non-broker creation keep their home navigation. Rollback restores the prior
+web entry path without changing saved workspaces or grants.
+
 ## Broker and shipper profile presentation
 
 Given a broker or shipper opens their signed-in Account page, the header shows

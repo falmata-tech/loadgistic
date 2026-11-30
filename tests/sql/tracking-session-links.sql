@@ -129,6 +129,14 @@ begin
  perform pg_temp.session_assert(jsonb_array_length(incoming_tracking_requests(provider_actor))=0,'STALE_ASSIGNMENT_INBOX');
  result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','SEARCH','query',(select platform_number from vehicles where id=vehicle)));
  perform pg_temp.session_assert(result->'items'->0->>'vehicleId'=vehicle::text,'REQUEST_SEARCH_WITHOUT_CAPACITY');
+ perform pg_temp.session_assert(exists(select 1 from tracking_request_targets(workspace,'SyNtHeTiC session provider')
+  where vehicle_id=vehicle and driver_id=provider_actor),'REQUEST_SEARCH_PROVIDER_NAME');
+ perform pg_temp.session_assert(exists(select 1 from tracking_request_targets(workspace,(select handle from provider_profiles where id=provider))
+  where vehicle_id=vehicle and driver_id=provider_actor),'REQUEST_SEARCH_PROVIDER_HANDLE');
+ update company_pages set published=false where provider_profile_id=provider;
+ perform pg_temp.session_assert(not exists(select 1 from tracking_request_targets(workspace,null,vehicle)),
+  'REQUEST_SELECT_UNPUBLISHED_TRUCK_WITHOUT_GRANT');
+ update company_pages set published=true where provider_profile_id=provider;
  command:=jsonb_build_object('action','SELECT','vehicleId',vehicle,'driverId',provider_actor,'revision',result->'revision');
  perform pg_temp.session_denied(format('select manage_tracking_request(%L,%L,%L::jsonb)',staff,session_id,command),'FORBIDDEN');
  result:=manage_tracking_request(customer,session_id,command);
