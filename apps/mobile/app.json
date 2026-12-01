@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.loadgistic.app",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1d3a"
@@ -59,6 +59,7 @@
           "microphonePermission": false
         }
       ],
+      "./plugins/with-optional-android-camera.cjs",
       "./plugins/with-notification-consent.cjs",
       [
         "expo-notifications",
