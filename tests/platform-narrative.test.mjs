@@ -8,7 +8,7 @@ const audienceMessages=()=>platformAbout.audiences.flatMap(audience=>[audience.l
 test('brief capacity heading and the fuller About story are localized across web and native',async()=>{
   const catalogs=await loadEffectiveWebCatalogs();
   const messages=[capacityIntroduction.title,capacityIntroduction.webDescription,platformAbout.title,platformAbout.body,...audienceMessages(),...signupBenefits.business,...signupBenefits.provider,'See how Loadgistic works','Plan freight with your transporters','Manage vehicles and share capacity','Work with your transporters','See the capacity your transporters share and follow shipments with your team.'];
-  for(const locale of ['am','om']){
+  for(const locale of ['am','om','so']){
     const catalog=catalogs[locale];
     for(const message of messages)assert.ok(catalog[message]?.trim()&&catalog[message]!==message,`${locale}: ${message}`);
   }
@@ -36,8 +36,9 @@ test('signup benefits match the actual two account jobs across web and native',(
 });
 
 test('the homepage leads with network coordination and About explains each audience’s work',()=>{
-  assert.equal(capacityIntroduction.title,'Work better with transporters to serve your customers');
-  assert.match(capacityIntroduction.webDescription,/Transporters manage their vehicles and drivers.*Their updates show which vehicles have room and where they plan to go.*cost-effective shipments/i);
+  assert.equal(capacityIntroduction.title,'Plan freight with your transporters. Keep your customers informed');
+  assert.match(capacityIntroduction.webDescription,/vehicles have space.*where they’re headed.*transport partners.*Open Market/i);
+  assert.match(platformAbout.body,/a truck with room to spare on a route you need.*manages the vehicle and driver.*decides who sees.*follow the shipment once both sides agree/i);
   assert.deepEqual(platformAbout.audiences.map(audience=>audience.id),['shipping','individual','company']);
   assert.match(platformAbout.audiences[0].facts[2][1],/Open Market.*route.*vehicle type.*Confirm availability/);
   assert.match(platformAbout.audiences[0].facts[0][1],/shares a vehicle with your business.*authorized teammates.*Private Network/);

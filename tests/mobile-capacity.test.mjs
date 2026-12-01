@@ -46,6 +46,16 @@ test('native workspace never exposes proof paths or grants owner device-location
  const json = JSON.stringify(ownDriver); for (const key of ['secret-path', 'location_lat', 'location_lng', '"lat"', '"lng"']) assert.equal(json.includes(key), false);
  assert.equal(projectMobileCapacity({ ...data, access: { can_manage_capacity: false } }, 'driver', 'DRIVER').canPublish, false);
 });
+test('only the assigned driver receives the saved Phone report radius',()=>{
+ const vehicle={id,assigned_driver:{id:'driver'},location_selection:{source:'MOBILE',precisionKm:3}};
+ const radiusFor=(viewer,role)=>projectMobileCapacity({vehicles:[vehicle]},viewer,role).vehicles[0].selectedLocationPrecisionKm;
+ assert.equal(radiusFor('driver','DRIVER'),3);
+ assert.equal(radiusFor('owner','TRANSPORTER'),undefined);
+ vehicle.location_selection.precisionKm=40;
+ assert.equal(radiusFor('driver','DRIVER'),20);
+ vehicle.location_selection.source='GPS';
+ assert.equal(radiusFor('driver','DRIVER'),undefined);
+});
 test('legacy Manual history keeps deliberate Phone recovery without manual write capability',()=>{
  const base={id,assigned_driver:{id:'driver',name:'Driver'},location_selection:{source:'MANUAL',selectedAt:'2026-10-18T12:00:00Z'},driver_location:{lat:9,lng:38,radius:10,updatedAt:'2026-10-18T11:00:00Z'}};
  const capacity={vehicle_id:id,location_lat:9.1,location_lng:38.1,location_precision_km:10,location_updated_at:'2026-10-18T12:00:00Z',location_source:'MANUAL_ADMIN'};

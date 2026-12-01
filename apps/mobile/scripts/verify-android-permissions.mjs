@@ -8,8 +8,9 @@ import {fileURLToPath} from 'node:url';
 
 export const forbiddenPermissions=['SYSTEM_ALERT_WINDOW','READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','RECORD_AUDIO','READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE'].map(name=>'android.permission.'+name);
 export const requiredPermissions=['INTERNET','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_BACKGROUND_LOCATION','FOREGROUND_SERVICE','FOREGROUND_SERVICE_LOCATION','POST_NOTIFICATIONS','CAMERA'].map(name=>'android.permission.'+name);
+export const optionalCameraFeatures=['android.hardware.camera','android.hardware.camera.autofocus'];
 
-/** @param {{packageName:string,debuggable:boolean,permissions:string[]}} manifest */
+/** @param {{packageName:string,debuggable:boolean,permissions:string[],optionalFeatures:string[]}} manifest */
 export function verifyReleasePermissions(manifest){
  assert.equal(manifest.packageName,'com.loadgistic.app','LOADGISTIC_PACKAGE_REQUIRED');
  assert.equal(manifest.debuggable,false,'STANDALONE_RELEASE_REQUIRED');
@@ -19,13 +20,15 @@ export function verifyReleasePermissions(manifest){
  const missing=requiredPermissions.filter(name=>!actual.has(name));
  assert.equal(forbidden.length,0,'UNUSED_RELEASE_PERMISSIONS: '+forbidden.join(', '));
  assert.equal(missing.length,0,'MISSING_RELEASE_PERMISSIONS: '+missing.join(', '));
+ assert.ok(optionalCameraFeatures.every(name=>manifest.optionalFeatures?.includes(name)), 'OPTIONAL_CAMERA_FEATURES_REQUIRED');
  return {package:manifest.packageName,standalone:true,permissionCount:actual.size,forbiddenPermissionCount:0,requiredPermissionCount:requiredPermissions.length};
 }
 
 export function apkManifest(badging){
  const packageName=badging.match(/^package: name='([^']+)'/m)?.[1];
  assert.ok(packageName,'COMPILED_APK_MANIFEST_REQUIRED');
- return {packageName,debuggable:/^application-debuggable(?:\s|$)/m.test(badging),permissions:[...badging.matchAll(/^uses-permission(?:-sdk-\d+)?: name='([^']+)'/gm)].map(match=>match[1])};
+ const optionalFeatures=[...badging.matchAll(/^\s*uses-feature-not-required: name='([^']+)'/gm)].map(match=>match[1]);
+ return {packageName,debuggable:/^application-debuggable(?:\s|$)/m.test(badging),permissions:[...badging.matchAll(/^uses-permission(?:-sdk-\d+)?: name='([^']+)'/gm)].map(match=>match[1]),optionalFeatures};
 }
 
 export async function bundleManifest(xml){
@@ -38,7 +41,8 @@ export async function bundleManifest(xml){
  assert.ok(rows.every(row=>typeof row.$?.['android:name']==='string'),'VALID_MANIFEST_PERMISSIONS_REQUIRED');
  const debug=manifest.application[0].$?.['android:debuggable'];
  assert.ok(debug===undefined||debug==='true'||debug==='false','VALID_DEBUGGABLE_FLAG_REQUIRED');
- return {packageName:manifest.$.package,debuggable:debug==='true',permissions:rows.map(row=>row.$['android:name'])};
+ const optionalFeatures=(manifest['uses-feature']||[]).filter(row=>row.$?.['android:required']==='false').map(row=>row.$['android:name']);
+ return {packageName:manifest.$.package,debuggable:debug==='true',permissions:rows.map(row=>row.$['android:name']),optionalFeatures};
 }
 
 async function main(){

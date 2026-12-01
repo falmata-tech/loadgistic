@@ -1,3 +1,4 @@
+import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {capacityMapColors,capacityStatusPresentation} from '../../src/lib/capacity-status-presentation.js';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
 import {auditOpenTrackingProgress} from './audit-helpers';
@@ -93,7 +94,7 @@ async function findCapacitySignal(page:any,query:Record<string,string>,predicate
 test('public entry makes capacity immediately usable without an account',async({page}:{page:any})=>{
   test.setTimeout(60_000);
   await page.goto('/');
-  await expect(page.getByRole('heading',{name:'Work better with transporters to serve your customers',level:1})).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:capacityIntroduction.title,level:1})).toHaveCount(1);
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.locator('a[href="/featured"]:visible').first()).toHaveAttribute('href','/featured');
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);

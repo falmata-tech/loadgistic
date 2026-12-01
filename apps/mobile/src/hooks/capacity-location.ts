@@ -3,7 +3,7 @@ import {AppState} from 'react-native';
 import {useFocusEffect} from 'expo-router';
 import type {CapacityTruck, CapacityWorkspace} from '../api/capacity';
 import {captureCapacityLocation} from '../location/capture';
-import {foregroundCapacityDue, refreshForegroundCapacity} from '../location/foreground-capacity';
+import {foregroundCapacityDue, phoneCapacityRadius, refreshForegroundCapacity} from '../location/foreground-capacity';
 import {useAccount} from '../session/provider';
 
 export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refresh: () => Promise<void>) {
@@ -12,7 +12,7 @@ export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refr
   const current = useRef({truck, editing, request: account.request, refresh});
   useEffect(() => { current.current = {truck, editing, request: account.request, refresh}; }, [truck, editing, account.request, refresh]);
   // Changing identity/assignment/duty or opening an editor invalidates pending GPS.
-  useEffect(() => { generation.current++; }, [account.session?.user.id, truck.id, truck.canLocate, truck.current?.status, truck.location?.radius, editing]);
+  useEffect(() => { generation.current++; }, [account.session?.user.id, truck.id, truck.canLocate, truck.current?.status, truck.selectedLocationPrecisionKm, truck.location?.radius, editing]);
   const tick = useCallback(async () => {
     const latest = current.current;
     if (!focused.current || AppState.currentState !== 'active' || latest.editing || lock.current || !foregroundCapacityDue(latest.truck, lastAttempt.current)) return;
@@ -52,7 +52,7 @@ export function useCapacityLocation(truck: CapacityTruck, editing: boolean, refr
       const assigned=workspace.vehicles.find(item=>item.id===latest.truck.id);
       if (!assigned?.canLocate || assigned.selectedLocationSource !== 'MOBILE') throw new Error('Phone location is not selected for this vehicle.');
       if (!active()) return;
-      const captured=await captureCapacityLocation(Math.min(20,assigned.location?.radius||10),true,()=>{
+      const captured=await captureCapacityLocation(phoneCapacityRadius(assigned),true,()=>{
         if (!focused.current || current.current.editing || AppState.currentState!=='active') throw new Error('Location sharing paused. Return to this screen and try again.');
         version=generation.current;
       });

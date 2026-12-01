@@ -45,7 +45,10 @@ function nodes(tree,ancestors=[]){
  return[{node:tree,ancestors},...nodes(tree.props.children,[...ancestors,tree])];
 }
 const find=(tree,predicate)=>nodes(tree).find(({node})=>predicate(node))?.node;
-const style=node=>Object.assign({},...[node.props.style].flat().filter(Boolean));
+const style=node=>{
+ const value=typeof node.props.style==='function'?node.props.style({pressed:false}):node.props.style;
+ return Object.assign({},...[value].flat().filter(Boolean));
+};
 const language={useLanguage:()=>({t:message=>message})};
 const ui=Object.fromEntries(['Page','Title','Copy','Card','Button','ErrorText','Field','LoadingSpinner'].map(name=>[name,name]));
 ui.palette={blue:'#155eef',blueSoft:'#eaf1ff',success:'#155eef',successSoft:'#eaf1ff',muted:'#526375',borderSoft:'#e5eaf1',canvas:'#f3f5f7'};
@@ -135,7 +138,8 @@ test('Capacity keeps the map full height with search and vehicle filters after t
  assert.ok(heading,'one brief heading identifies the capacity task');
  assert.equal(heading.node.props.accessibilityRole,'header');
  const intro=heading.ancestors.at(-1);
- assert.equal(nodes(intro).filter(({node})=>node.type==='Text').length,1,'welcome prose does not take space above the mobile map');
+ const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
+ assert.deepEqual(introductionText.map(({node})=>node.props.children),[capacityIntroduction.title],'the introduction shows only the heading and map choices');
  const tabs=nodes(tree).filter(({node})=>node.props.accessibilityRole==='tab');
  assert.equal(tabs.length,2);
  for(const {node} of tabs)assert.ok(style(node).minHeight>=44,'map choices keep a useful touch target');

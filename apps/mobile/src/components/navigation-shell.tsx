@@ -44,10 +44,16 @@ export function NavigationShell({children}:PropsWithChildren){
    <Pressable accessibilityRole="button" accessibilityLabel={t(providerMember?'Home':'Capacity')} onPress={()=>navigate(homeHref)} style={styles.brand}><Image source={require('../../assets/loadgistic-wordmark-on-white.png')} style={styles.wordmarkLogo as ImageStyle}/></Pressable>
    {member&&<ChatUpdatesButton/>}
    <IconButton icon="language" label={t('Language')} onPress={()=>open('language')}/>
-   {signedIn?<IconButton icon="user" label={t('Account')} onPress={()=>navigate(accountHref)}/>:<Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={()=>navigate('/account')} style={styles.signIn}><Text style={styles.signInText}>{t('Sign in')}</Text></Pressable>}
+   {signedIn?<IconButton icon="user" label={t('Account')} onPress={()=>navigate(accountHref)}/>:<Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={()=>navigate('/account')} style={({pressed})=>[styles.signIn,pressed&&styles.pressed]}><Text style={styles.signInText}>{t('Sign in')}</Text></Pressable>}
   </View></SafeAreaView>
   <View style={styles.content}>{children}</View>
-  {!keyboard&&<SafeAreaView edges={['bottom','left','right']} style={styles.bottomSafe}><View style={styles.tabs} accessibilityRole="tablist">{destinations.map(item=><Pressable key={item.href} accessibilityRole="tab" accessibilityLabel={t(item.label)} aria-selected={active===item.href} accessibilityState={{selected:active===item.href}} onPress={()=>navigate(item.href)} style={[styles.tab,active===item.href&&styles.active]}><AppIcon name={item.icon} size={22} color={active===item.href?'#fff':palette.muted}/><Text style={[styles.tabText,active===item.href&&styles.activeText]}>{t(item.label)}</Text></Pressable>)}</View></SafeAreaView>}
+  {!keyboard&&<SafeAreaView edges={['bottom','left','right']} style={styles.bottomSafe}><View style={styles.tabs} accessibilityRole="tablist">{destinations.map(item=>{
+   const selected=active===item.href;
+   return <Pressable key={item.href} accessibilityRole="tab" accessibilityLabel={t(item.label)} aria-selected={selected} accessibilityState={{selected}} onPress={()=>navigate(item.href)}
+    style={({pressed})=>[styles.tab,pressed&&styles.pressed,selected&&styles.selectedTab]}>
+    <AppIcon name={item.icon} size={21} color={selected?palette.blue:palette.muted}/><Text style={[styles.tabText,selected&&styles.selectedTabText]}>{t(item.label)}</Text>
+   </Pressable>;
+  })}</View></SafeAreaView>}
   <Modal visible={menu!==null} transparent animationType="fade" onRequestClose={()=>setMenu(null)}><View style={styles.modal}>
    <Pressable style={StyleSheet.absoluteFill} accessible={false} importantForAccessibility="no" onPress={()=>setMenu(null)}/>
    <SafeAreaView style={styles.sheet} edges={['top','bottom','left','right']}><View style={styles.menuHeading}><Text style={styles.heading}>{t(menu==='language'?'Language':'Menu')}</Text><IconButton icon="close" label={t('Close menu')} onPress={()=>setMenu(null)}/></View>
@@ -71,13 +77,32 @@ export function NavigationShell({children}:PropsWithChildren){
   </View></Modal>
  </View>;
 }
-function IconButton({icon,label,onPress}:{icon:IconName;label:string;onPress:()=>void}){return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.iconButton}><AppIcon name={icon} color={palette.blue}/></Pressable>;}
+function IconButton({icon,label,onPress}:{icon:IconName;label:string;onPress:()=>void}){return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({pressed})=>[styles.iconButton,pressed&&styles.pressed]}><AppIcon name={icon} color={palette.ink}/></Pressable>;}
 function MenuItem({item,active,onPress}:{item:Destination;active:boolean;onPress:()=>void}){const {t}=useLanguage();return <Pressable accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[styles.row,active&&styles.active]}><AppIcon name={item.icon} color={active?'#fff':palette.muted}/><Text style={[styles.rowText,active&&styles.activeText]}>{t(item.label)}</Text><AppIcon name="next" size={18} color={active?'#fff':palette.muted}/></Pressable>;}
 const styles=StyleSheet.create({
- workspaceIdentity:{flex:1,minWidth:0,paddingHorizontal:8,minHeight:48,flexDirection:'row',alignItems:'center',gap:2},workspaceTitle:{fontSize:15,fontWeight:'700',color:palette.ink},roleLabel:{fontSize:11,color:palette.muted},areas:{flexDirection:'row',gap:5,paddingHorizontal:10,paddingBottom:8},area:{flex:1,minHeight:44,flexDirection:'row',gap:7,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'transparent',borderRadius:10,padding:6},areaText:{flexShrink:1,fontSize:13,fontWeight:'600',color:palette.muted,textAlign:'center'},
- root:{flex:1,backgroundColor:'#fff'},content:{flex:1},headerSafe:{backgroundColor:'#fff',borderBottomWidth:1,borderColor:'#cbd5e1'},header:{minHeight:60,paddingHorizontal:10,flexDirection:'row',alignItems:'center',gap:2},brand:{flexGrow:1,flexShrink:1,flexBasis:0,minHeight:48,flexDirection:'row',gap:8,alignItems:'center'},logo:{width:34,height:34},wordmarkLogo:{width:138,height:36,resizeMode:'contain'},iconButton:{minWidth:46,minHeight:48,justifyContent:'center',alignItems:'center'},signIn:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderWidth:1,borderColor:palette.blue,borderRadius:9},signInText:{color:palette.blue,fontSize:13,fontWeight:'800'},
- accountAction:{maxWidth:125,minHeight:46,borderWidth:1,borderColor:palette.border,borderRadius:10,paddingHorizontal:8,paddingVertical:5,flexDirection:'row',gap:6,alignItems:'center'},accountText:{fontSize:12,fontWeight:'700',color:palette.ink,flexShrink:1,textAlign:'center'},
- bottomSafe:{backgroundColor:'#fff',borderTopWidth:1,borderColor:'#cbd5e1'},tabs:{flexDirection:'row',gap:3,padding:5},tab:{flex:1,minHeight:54,paddingVertical:6,paddingHorizontal:2,gap:3,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'transparent',borderRadius:10},tabText:{fontSize:11,fontWeight:'600',color:'#526375',textAlign:'center'},active:{backgroundColor:'#155eef',borderColor:'#155eef'},activeText:{color:'#fff',fontWeight:'800'},
- modal:{flex:1,backgroundColor:'rgba(23,44,70,.16)',alignItems:'flex-end'},sheet:{width:'91%',maxWidth:390,flexGrow:1,flexShrink:1,flexBasis:0,backgroundColor:'#fff'},menuHeading:{flexShrink:0,minHeight:62,flexDirection:'row',paddingHorizontal:18,alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:palette.border},heading:{fontSize:22,fontWeight:'700',color:palette.ink},menuContent:{padding:14,gap:4,paddingBottom:24},workspaceName:{fontSize:19,fontWeight:'700',color:palette.ink,padding:10},section:{fontSize:13,fontWeight:'700',color:palette.muted,marginTop:14,marginBottom:6,paddingHorizontal:10},row:{minHeight:52,borderRadius:10,borderWidth:1,borderColor:'transparent',padding:12,flexDirection:'row',alignItems:'center',gap:12},rowText:{fontSize:16,color:palette.ink,flex:1},legal:{gap:8,marginVertical:14},
+ root:{flex:1,backgroundColor:palette.canvas},content:{flex:1},
+ headerSafe:{backgroundColor:palette.surface,borderBottomWidth:1,borderColor:palette.border},
+ header:{minHeight:56,paddingHorizontal:12,paddingVertical:3,flexDirection:'row',alignItems:'center',gap:4},
+ brand:{flexGrow:1,flexShrink:1,flexBasis:0,minWidth:0,minHeight:48,flexDirection:'row',alignItems:'center'},
+ wordmarkLogo:{width:138,maxWidth:'100%',height:36,resizeMode:'contain'},
+ iconButton:{minWidth:44,minHeight:48,justifyContent:'center',alignItems:'center',borderRadius:8},
+ signIn:{minHeight:44,maxWidth:'45%',paddingHorizontal:12,paddingVertical:6,justifyContent:'center',borderWidth:1,borderColor:palette.controlBorder,borderRadius:8},
+ signInText:{color:palette.ink,fontSize:13,fontWeight:'800',textAlign:'center'},
+ bottomSafe:{backgroundColor:palette.surface,borderTopWidth:1,borderColor:palette.border},
+ tabs:{flexDirection:'row',gap:4,padding:5},
+ tab:{flex:1,minWidth:0,minHeight:50,paddingVertical:5,paddingHorizontal:3,gap:2,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'transparent',borderRadius:8},
+ tabText:{fontSize:11,fontWeight:'700',color:palette.muted,textAlign:'center'},
+ selectedTab:{backgroundColor:palette.blueSoft,borderColor:palette.controlBorder},
+ selectedTabText:{color:palette.blue,fontWeight:'800'},
+ pressed:{backgroundColor:palette.canvas},
+ active:{backgroundColor:palette.blue,borderColor:palette.blue},
+ activeText:{color:palette.surface,fontWeight:'800'},
+ modal:{flex:1,backgroundColor:'rgba(11,29,58,.32)',alignItems:'flex-end'},
+ sheet:{width:'91%',maxWidth:390,flexGrow:1,flexShrink:1,flexBasis:0,backgroundColor:palette.surface},
+ menuHeading:{flexShrink:0,minHeight:62,flexDirection:'row',paddingHorizontal:18,alignItems:'center',justifyContent:'space-between',borderBottomWidth:1,borderColor:palette.border},
+ heading:{fontSize:22,fontWeight:'800',color:palette.ink},
+ menuContent:{padding:14,gap:4,paddingBottom:24},
+ row:{minHeight:52,borderRadius:8,borderWidth:1,borderColor:'transparent',padding:12,flexDirection:'row',alignItems:'center',gap:12},
+ rowText:{fontSize:16,fontWeight:'600',color:palette.ink,flex:1},legal:{gap:8,marginVertical:14},
  divider:{height:1,backgroundColor:palette.border,marginHorizontal:12,marginVertical:8},
 });

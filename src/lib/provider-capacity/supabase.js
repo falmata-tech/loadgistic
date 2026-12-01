@@ -112,7 +112,7 @@ export async function getSupabaseProviderCapacityWorkspace(user){
   }
   const selections=await getAuthorizedVehicleLocationSelections(client,vehicleIds);
   return {...workspace,vehicles:workspace.vehicles.map(vehicle=>({...vehicle,...detailsById.get(vehicle.id),authority:authorities.get(vehicle.id),
-    location_selection:selections.get(vehicle.id)||{source:'MOBILE',selectedAt:'1970-01-01T00:00:00Z',precisionKm:10,revision:'1970-01-01T00:00:00Z'}}))};
+    location_selection:selections.get(vehicle.id)||{source:'MOBILE',selectedAt:'1970-01-01T00:00:00Z',revision:'1970-01-01T00:00:00Z'}}))};
 }
 
 function placeCommands(values){

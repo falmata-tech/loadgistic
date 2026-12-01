@@ -40,7 +40,7 @@ function harness({mode='open',verified=true,initialQuery='',blocked=[],business=
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
  };
- imports['../components/ui']={Title:'Title',Copy:'Copy',palette:{blue:'#155eef',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
+ imports['../components/ui']={Title:'Title',Copy:'Copy',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
  imports['../navigation/destinations']=navigation;
  imports['../map/capacity-refresh']=capacityRefresh;
  const source=ts.transpileModule(readFileSync(new URL('../src/screens/capacity.tsx',import.meta.url),'utf8')+'\nexports.TestCapacity=Capacity;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -68,7 +68,28 @@ test('guest private Capacity entry preserves public history and does not request
 });
 
 test('signed-out Private map ignores an obsolete visitor grant and shows explicit centered sign-in/sign-up actions',async()=>{
- const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true});try{let tree=view.render();await settle();tree=view.render();assert.deepEqual(map(tree).props.items,[]);assert.equal(map(tree).props.selected,null);assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);assert.deepEqual(view.routerCalls,[]);const signIn=find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in'),signUp=find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign up');assert.equal(signIn.props.href,'/account?from=capacity');assert.equal(signUp.props.href,'/signup?from=capacity&setup=business');const style=link=>Object.assign({},...[link.props.style].flat());const primary=style(signIn),secondary=style(signUp);for(const linkStyle of[primary,secondary]){assert.ok(linkStyle.minHeight>=44);assert.equal(linkStyle.alignSelf,'stretch');assert.ok(linkStyle.padding>=12);}assert.equal(primary.backgroundColor,'#155eef');assert.equal(primary.color,'#fff');assert.equal(secondary.backgroundColor,'#fff');assert.equal(secondary.color,'#155eef');assert.ok(secondary.borderWidth>=1);assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)==='Private Network').props['aria-selected'],true);assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Search transporters'),undefined);assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'),undefined);}finally{view.close();}
+ const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true});
+ try{
+  view.render();await settle();
+  const tree=view.render();
+  assert.deepEqual(map(tree).props.items,[]);assert.equal(map(tree).props.selected,null);
+  assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);assert.deepEqual(view.routerCalls,[]);
+  const signIn=find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in');
+  const signUp=find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign up');
+  assert.equal(signIn.props.href,'/account?from=capacity');assert.equal(signUp.props.href,'/signup?from=capacity&setup=business');
+  const style=link=>Object.assign({},...[link.props.style].flat());
+  const primary=style(signIn),secondary=style(signUp);
+  for(const linkStyle of [primary,secondary]){
+   assert.ok(linkStyle.minHeight>=44);assert.equal(linkStyle.alignSelf,'stretch');assert.ok(linkStyle.padding>=12);
+  }
+  assert.notEqual(primary.backgroundColor,secondary.backgroundColor);
+  assert.equal(primary.color,secondary.backgroundColor);
+  assert.ok(secondary.color&&secondary.color!==secondary.backgroundColor);
+  assert.ok(secondary.borderWidth>=1);
+  assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)==='Private Network').props['aria-selected'],true);
+  assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Search transporters'),undefined);
+  assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'),undefined);
+ }finally{view.close();}
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{

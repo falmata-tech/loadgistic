@@ -38,18 +38,28 @@ function LocationForm({truck,selection,onSaved,onBusy,reload}:{truck:CapacityTru
   if(source==='MOBILE'&&!canPhone)return setError(t('This vehicle is no longer assigned to you.'));
   if(source!=='MOBILE')return;
   setBusy(true);onBusy?.(true);setError('');
-  try{
-   // Capture first, so denying phone permission leaves the current saved
-   // capacity source intact. Tracking has its own independently saved source.
-   const fix=await captureCapacityLocation(radius,true);
+  let selectedDuringSave=false,reporting=false;
+  const requireForeground=()=>{
    if(AppState.currentState!=='active')throw new Error(t('Location sharing paused. Return to this screen and try again.'));
-   if(!sourceSaved){await account.request('/api/mobile/fleet/devices',{action:'SOURCE',input:{vehicleId:truck.id,source,expectedRevision:selection.revision,precisionKm:radius}});setSourceSaved(true);}
-   if(fix){
-    try{await account.request('/api/mobile/capacity',{action:'LOCATION',vehicleId:truck.id,...fix});}
-    catch{throw new Error(t('Phone source saved, but the location was not shared. Try again.'));}
-   }
+  };
+  try{
+   // Permission comes first. The report must be observed after the saved source change.
+   const fix=await captureCapacityLocation(radius,true,async()=>{
+    requireForeground();
+    if(!sourceSaved){
+     await account.request('/api/mobile/fleet/devices',{action:'SOURCE',input:{vehicleId:truck.id,source,expectedRevision:selection.revision,precisionKm:radius}});
+     selectedDuringSave=true;
+     setSourceSaved(true);
+    }
+    requireForeground();
+   });
+   requireForeground();
+   reporting=true;
+   await account.request('/api/mobile/capacity',{action:'LOCATION',vehicleId:truck.id,...fix});
    onSaved();
-  }catch(error){setError(error instanceof Error?error.message:t('Could not update location. Try again.'));}
+  }catch(error){
+   setError(selectedDuringSave||reporting?t('Phone source saved, but the location was not shared. Try again.'):error instanceof Error?error.message:t('Could not update location. Try again.'));
+  }
   finally{setBusy(false);onBusy?.(false);}
  }
  return <View style={{gap:14}}>

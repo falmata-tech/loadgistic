@@ -409,7 +409,7 @@ function CapacityFeedState({initial,query,profileMap=false,searchPath='/',apiPat
                 <label><Text message="Depart after"/><input type="datetime-local" name="departAfter" defaultValue={capacityJourneyInput(query.departAfter)}/></label>
                 <label><Text message="Arrive by"/><input type="datetime-local" name="arriveBy" defaultValue={capacityJourneyInput(query.arriveBy)}/></label>
               </div>
-              <p className="meta"><Text message="Times are in Ethiopia (EAT)."/></p>
+              <p className="meta"><Text message="Times use UTC+3."/></p>
             </fieldset>
             <div className="capacity-geography-filter route">
               <label htmlFor="capacity-origin-radius"><span><Text message="Origin range"/></span><select id="capacity-origin-radius" name="originRadiusKm" defaultValue={query.originRadiusKm||String(filterPresentation.routeDistance.defaultKm)}>{filterPresentation.routeDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></label>

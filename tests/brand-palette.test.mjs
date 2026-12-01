@@ -135,9 +135,12 @@ test('blue icon strokes stay legible against both navy gradient stops',()=>{
   }
 });
 
-test('Play artwork uses the same icon geometry and accent as the app',()=>{
+test('Play uses the approved app icon and the same accent in the feature wordmark',()=>{
   const icon=readFileSync('public/icon.svg','utf8');
   const artwork=readFileSync('resources/marketing/google-play/feature-graphic.svg','utf8');
-  const paths=source=>[...source.matchAll(/<path\b[^>]*\bd="([^"]+)"[^>]*\bfill="([^"]+)"/g)].map(match=>[match[1],match[2]]);
-  assert.deepEqual(paths(artwork),paths(icon));
+  const listing=JSON.parse(readFileSync('resources/marketing/google-play/listing-en-US.json','utf8'));
+  assert.equal(listing.icon.source,'public/icon.svg');
+  const accent=artwork.match(/>Load<tspan fill="(#[\da-f]{6})">gistic<\/tspan>/i)?.[1];
+  assert.ok(accent&&icon.includes(`fill="${accent}"`));
+  assert.doesNotMatch(artwork,/<path\b|<image\b/);
 });

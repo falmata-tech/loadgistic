@@ -1,8 +1,9 @@
+import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {test,expect} from './browser-test';
 import type {Browser,Page} from 'playwright-core';
 import {readFileSync} from 'node:fs';
 import {openCapacityFilterDialog} from './capacity-drawer-helper';
-const heading='Work better with transporters to serve your customers';
+const heading=capacityIntroduction.title;
 
 test('introduction stays above a usable map across screen sizes and languages',async({page}:{page:Page},info:{project:{name:string};outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);
@@ -24,12 +25,17 @@ test('introduction stays above a usable map across screen sizes and languages',a
   await expect(trigger).toBeInViewport();
   const dialog=await openCapacityFilterDialog(page);
   await expect(dialog).toHaveAccessibleName('Vehicle filters');
+  if(width===390||width===1280){
+   await openCapacityFilterDialog(page,'availability');
+   await dialog.getByRole('button',{name:'Route',exact:true}).click();
+   await expect(dialog.getByText('Times use UTC+3.',{exact:true})).toBeVisible();
+  }
   await dialog.getByRole('button',{name:'Close filters'}).click();await expect(dialog).toBeHidden();
   await expect(page.locator('.leaflet-control-zoom-in')).toBeInViewport();
   await page.screenshot({path:info.outputPath(`map-controls-${width}.png`)});
  }
  await page.setViewportSize(mobile?{width:390,height:844}:{width:1280,height:800});
- for(const locale of ['am','om']){
+ for(const locale of ['am','om','so']){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   await page.locator('main').evaluate(el=>el.scrollTop=0);
   await page.locator('.language-picker select:visible').selectOption(locale);
@@ -50,8 +56,8 @@ test('server response contains the introduction and search metadata before JavaS
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('.market-introduction h1')).toHaveText(heading);
   await expect(page.locator('.market-introduction p')).toHaveCount(1);
-  await expect(page.locator('.market-introduction p')).toHaveText('Transporters manage their vehicles and drivers. Their updates show which vehicles have room and where they plan to go, so you can plan more cost-effective shipments.');
+  await expect(page.locator('.market-introduction p')).toHaveText(capacityIntroduction.webDescription);
   await expect(page).toHaveTitle('Freight Collaboration and Transport Networks | Loadgistic');
-  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',/which vehicles have room and where they plan to go/);
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',capacityIntroduction.webDescription);
  }finally{await context.close();}
 });

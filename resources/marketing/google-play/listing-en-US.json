@@ -3,15 +3,15 @@
   "locale": "en-US",
   "status": "copy_revision_pending_owner_review",
   "appName": "Loadgistic",
-  "shortDescription": "Work better with transporters to serve your customers.",
-  "fullDescription": "Transporters manage their vehicles and drivers. Their updates show which vehicles have room and where they plan to go, so you can plan more cost-effective shipments.\n\nWORK WITH YOUR PRIVATE NETWORK\nSee the available space and routes your transporters share with your business. Authorized teammates can see available space, routes, and approximate locations on one map.\n\nFIND VEHICLE SPACE\nSearch the Open Market by route, vehicle type, or available space. Open vehicle and provider details, then contact the provider to confirm availability and terms.\n\nMANAGE VEHICLES AND SHARE CAPACITY\nTransport providers can assign drivers, manage preferred routes, and choose which customers see each vehicle. Publish capacity to the Open Market, share it with your Private Network, or do both. Use phone location or ask Loadgistic to help connect compatible GPS.\n\nTRACK AGREED SHIPMENTS\nFollow shipment progress and proof shared with your team. Share an expiring tracking link and a separate code with a customer when appropriate. Permissions control who sees shipment information and location.\n\nAvailable in English, Amharic and Afaan Oromo.\n\nPhone location requires permission. Active shipment tracking may continue when the app is closed. Public Capacity shows approximate vehicle locations. Notifications are optional. Reviewed document badges identify completed checks. Arrange transport and payment directly with the provider.",
+  "shortDescription": "Plan freight with your transporters. Keep your customers informed.",
+  "fullDescription": "See which vehicles have space and where they’re headed. Plan with your transport partners or find more options in the Open Market.\n\nPLAN WITH YOUR TRANSPORTERS\nBrokers and shipping teams can see available space, planned routes, and approximate vehicle locations shared with their business in the Private Network. For spot freight, explore the Open Market by route, vehicle type, or available space. Contact the transporter directly to confirm the details.\n\nSHARE AVAILABLE SPACE\nIndependent drivers can manage availability and routes for a vehicle they own or have permission to operate. Fleet operators can organize vehicles, assign drivers, and choose who sees each vehicle’s capacity. Assigned drivers can update the truck they drive when their fleet gives them access.\n\nKEEP CUSTOMERS INFORMED\nOnce the work is agreed, follow shipment progress and shared delivery proof. Give an authorized customer an expiring tracking link and a separate code.\n\nLocation sharing is optional and requires permission. Public Capacity shows approximate locations. If you choose Phone for an active shipment and allow background location, updates can continue when the app is in the background. Transport providers can also ask Loadgistic to help connect a compatible GPS tracker. Notifications are optional. Arrange transport and payment directly with the provider.\n\nAvailable in English, Amharic, Afaan Oromo, and Somali.",
   "featureGraphic": {
     "source": "resources/marketing/google-play/feature-graphic.svg",
     "export": "feature-graphic-1024x500.png",
     "width": 1024,
     "height": 500,
     "alpha": false,
-    "altText": "Loadgistic beside dispatchers and working freight vehicles at an East African yard.",
+    "altText": "Loadgistic beside dispatchers and working vehicles in a freight yard.",
     "provenance": "Generated East African freight-yard illustration, composed with the current navy-and-cobalt Loadgistic identity. Not customer footage or an app screenshot. Exact prompts are in resources/marketing/prelaunch/regional-artwork-provenance.json.",
     "aiAssistedCreation": true,
     "proposedAiLabel": true,
@@ -19,8 +19,8 @@
     "artworkSource": "resources/marketing/prelaunch/east-africa-yard-wide-cobalt.png",
     "exportScript": "resources/marketing/google-play/export-assets.mjs",
     "sourceRole": "Transparent vector brand overlay; artworkSource is the decorative freight background.",
-    "artDirection": "Credible East African freight-yard operations, dispatchers and working vehicles; navy and cobalt brand identity with natural landscape colors. Capacity networks lead; Tracking is secondary.",
-    "approval": "The prior visual approval applies to the former color treatment; this cobalt recolor awaits owner review."
+    "artDirection": "Working freight-yard operations with dispatchers and vehicles; navy and cobalt brand identity with natural landscape colors. Capacity networks lead; Tracking is secondary.",
+    "approval": "Draft wordmark treatment for the next Play listing update."
   },
   "icon": {
     "source": "public/icon.svg",
@@ -38,7 +38,7 @@
       "title": "See capacity from your transporters",
       "altText": "An authorized private capacity map with signals from the transporters sharing with this synthetic recipient.",
       "status": "awaiting_final_standalone_capture",
-      "draftObservation": "Actual short-screen draft clips the lower entry action at the map edge. Review final standalone scrolling/keyboard clearance before selecting this optional store screenshot; see WEB-MOB-019.",
+      "draftObservation": "Check the sign-in and sign-up actions on compact Android screens before capturing the signed-in Private Network; see WEB-MOB-019.",
       "captureRequirement": "Capture the authorized synthetic shared map after normal reviewer access; never lead with an empty email-entry form or reveal an email/code."
     },
     {
@@ -87,7 +87,7 @@
   },
   "releaseNotes": {
     "status": "draft_for_next_verified_binary",
-    "text": "Updated vehicle capacity maps, provider workspaces, shipment tracking, and GPS location-source controls."
+    "text": "Refreshed the Capacity map and navigation, clarified Open Market and Private Network, and made shipment tracking and sign-in controls easier to read."
   },
   "references": [
     "https://support.google.com/googleplay/android-developer/answer/9866151?hl=en",
