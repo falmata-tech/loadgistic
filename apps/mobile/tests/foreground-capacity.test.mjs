@@ -31,6 +31,16 @@ test('movement pipeline transmits only obscured coordinates and preserves capaci
  }
  assert.notDeepEqual(saves[0],saves[1]);
 });
+test('movement refresh uses the saved Phone radius even with an older report at another radius',async()=>{
+ const selected={...truck,selectedLocationPrecisionKm:3};
+ const saved=[];
+ for(const location of [null,truck.location]){
+  const workspace={vehicles:[{...selected,location}]};
+  await refreshForegroundCapacity({vehicleId:truck.id,lastAttempt:0,now,active:()=>true,read:async()=>workspace,capture:async radius=>capacityLocation(9.03,38.74,10,radius),save:async body=>saved.push(body)});
+ }
+ assert.equal(saved.length,2);
+ assert.ok(saved.every(body=>body.locationPrecisionKm===3));
+});
 test('manual choice stops Capacity phone polling and a later phone choice resumes it',async()=>{
  const reads=[];
  for(const selectedLocationSource of ['MANUAL','MOBILE']){

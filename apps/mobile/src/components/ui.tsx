@@ -1,15 +1,64 @@
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ActivityIndicatorProps,type TextInputProps,type ScrollViewProps } from 'react-native';
-import type { PropsWithChildren } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { useLanguage } from '../localization/provider';
 type AppCopy=PropsWithChildren<{message?:string}>;
 type Label=({label:string;message?:never}|{message:string;label?:never});
-export const palette = { ink: '#0b1d3a', blue: '#155eef', blueSoft: '#eaf1ff', muted: '#526375', border: '#a7b6c9', borderSoft: '#d5deea', canvas: '#eef2f6', success: '#155eef', successSoft: '#eaf1ff' };
+export const palette = {
+  ink: '#0b1d3a',
+  blue: '#155eef',
+  blueSoft: '#eaf1ff',
+  bluePressed: '#1245ac',
+  muted: '#43556b',
+  border: '#a7b6c9',
+  borderSoft: '#d5deea',
+  controlBorder: '#7b8da6',
+  canvas: '#eaf0f6',
+  surface: '#fff',
+  success: '#155eef',
+  successSoft: '#eaf1ff',
+};
 export function LoadingSpinner(props: ActivityIndicatorProps) { const {t}=useLanguage();return <ActivityIndicator {...props} accessibilityLabel={t(props.accessibilityLabel||'Loading…')} color={props.color ?? palette.blue} />; }
 export function Page({ children,embedded=false,...scroll }: PropsWithChildren<{embedded?:boolean}&Pick<ScrollViewProps,'onLayout'|'onScroll'|'scrollEventThrottle'>>) { return embedded?<View style={{gap:16}}>{children}</View>:<ScrollView {...scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView>; }
 export function Title({ children,message }: AppCopy) { const {t}=useLanguage();return <Text accessibilityRole="header" style={styles.title}>{message===undefined?children:t(message)}</Text>; }
 export function Copy({ children,message }: AppCopy) { const {t}=useLanguage();return <Text style={styles.copy}>{message===undefined?children:t(message)}</Text>; }
 export function Card({ children }: PropsWithChildren) { return <View style={styles.card}>{children}</View>; }
-export function Field({ label,message, ...props }: TextInputProps & Label) { const {t}=useLanguage();const text=message===undefined?label:t(message);return <View style={styles.field}><Text style={styles.label}>{text}</Text><TextInput {...props} accessibilityLabel={text} style={[styles.input, props.style]} /></View>; }
-export function Button({ label,message, onPress, busy = false, disabled = false, secondary = false }: Label & { onPress: () => void; busy?: boolean; disabled?: boolean; secondary?: boolean }) { const {t}=useLanguage();const text=message===undefined?label:t(message);return <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{ disabled: busy || disabled, busy }} disabled={busy || disabled} onPress={onPress} style={[styles.button, disabled && { opacity: 0.5 }, secondary && styles.secondary]}>{busy ? <LoadingSpinner color={secondary ? palette.blue : '#fff'} /> : <Text style={[styles.buttonText, secondary && { color: palette.blue }]}>{text}</Text>}</Pressable>; }
+export function Field({label,message,onFocus,onBlur,style,...props}:TextInputProps & Label) {
+  const {t}=useLanguage();
+  const [focused,setFocused]=useState(false);
+  const text=message===undefined?label:t(message);
+  return <View style={styles.field}>
+    <Text style={styles.label}>{text}</Text>
+    <TextInput placeholderTextColor={palette.muted} {...props} accessibilityLabel={text}
+      onFocus={event=>{setFocused(true);onFocus?.(event);}}
+      onBlur={event=>{setFocused(false);onBlur?.(event);}}
+      style={[styles.input,style,focused&&styles.inputFocused]} />
+  </View>;
+}
+export function Button({label,message,onPress,busy=false,disabled=false,secondary=false}:Label & {onPress:()=>void;busy?:boolean;disabled?:boolean;secondary?:boolean}) {
+  const {t}=useLanguage();
+  const text=message===undefined?label:t(message);
+  return <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{disabled:busy||disabled,busy}}
+    disabled={busy||disabled} onPress={onPress}
+    style={({pressed})=>[styles.button,secondary&&styles.secondary,pressed&&(secondary?styles.secondaryPressed:styles.buttonPressed),disabled&&styles.disabled]}>
+    {busy?<LoadingSpinner color={secondary?palette.blue:palette.surface}/>:<Text style={[styles.buttonText,secondary&&styles.secondaryText]}>{text}</Text>}
+  </Pressable>;
+}
 export function ErrorText({ message }: { message: string }) { const {t}=useLanguage();return message ? <Text accessibilityRole="alert" style={styles.error}>{t(message)}</Text> : null; }
-const styles = StyleSheet.create({ page: { padding: 20, gap: 16, paddingBottom: 40, flexGrow: 1, backgroundColor: palette.canvas }, title: { fontSize: 25, lineHeight: 32, fontWeight: '700', color: palette.ink }, copy: { fontSize: 15, lineHeight: 23, color: palette.muted }, card: { borderWidth: 1.5, borderColor: palette.border, padding: 16, borderRadius: 12, gap: 12, backgroundColor: '#fff' }, field: { gap: 7 }, label: { color: palette.ink, fontWeight: '600' }, input: { minHeight: 50, borderWidth: 1.5, borderColor: palette.border, borderRadius: 10, padding: 12, fontSize: 16, color: palette.ink, backgroundColor: '#fff' }, button: { minHeight: 50, padding: 14, backgroundColor: palette.blue, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, secondary: { backgroundColor: '#fff', borderWidth: 1.5, borderColor: palette.border }, buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' }, error: { color: '#9d2525', lineHeight: 22 } });
+const styles = StyleSheet.create({
+  page:{padding:20,gap:16,paddingBottom:40,flexGrow:1,backgroundColor:palette.canvas},
+  title:{fontSize:26,lineHeight:32,fontWeight:'800',color:palette.ink},
+  copy:{fontSize:15,lineHeight:23,color:palette.muted},
+  card:{borderWidth:1,borderColor:palette.border,padding:16,borderRadius:10,gap:12,backgroundColor:palette.surface},
+  field:{gap:6},
+  label:{fontSize:14,color:palette.ink,fontWeight:'700'},
+  input:{minHeight:50,borderWidth:1.5,borderColor:palette.controlBorder,borderRadius:8,padding:12,fontSize:16,color:palette.ink,backgroundColor:palette.surface},
+  inputFocused:{borderColor:palette.blue},
+  button:{minHeight:50,paddingVertical:12,paddingHorizontal:14,backgroundColor:palette.blue,borderWidth:1,borderColor:palette.blue,borderRadius:8,alignItems:'center',justifyContent:'center'},
+  buttonPressed:{backgroundColor:palette.bluePressed,borderColor:palette.bluePressed},
+  secondary:{backgroundColor:palette.surface,borderColor:palette.controlBorder},
+  secondaryPressed:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
+  buttonText:{color:palette.surface,fontSize:16,fontWeight:'700',textAlign:'center'},
+  secondaryText:{color:palette.ink},
+  disabled:{opacity:0.5},
+  error:{color:'#9d2525',lineHeight:22},
+});

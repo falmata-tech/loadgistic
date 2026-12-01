@@ -203,11 +203,30 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
   const privateEmpty=Boolean(business||account)&&!query&&filterCount(filters)===0;
   const networkHref=privateEmpty?(business?'/directory':account?.networkHref):undefined;
   return <View style={styles.screen}>
-    {showModeSwitch&&<><View style={styles.intro}><Text accessibilityRole="header" style={styles.title}>{t(capacityIntroduction.title)}</Text></View>
-    <View style={{ flexDirection: 'row', marginHorizontal: 12, marginBottom: 8, padding: 3, gap: 4, borderWidth: 1, borderColor: palette.border, borderRadius: 9, backgroundColor: '#f3f5f8' }}>{([['open', 'Open Market'], ['private', 'Private Network']] as const).map(([value, label]) => <Pressable key={value} accessibilityRole="tab" aria-selected={mode === value} accessibilityState={{ selected: mode === value }} onPress={() => changeMode(value)} style={{ flex: 1, minHeight: 44, borderWidth: 1, borderColor: mode === value ? '#cbd5e1' : 'transparent', borderRadius: 7, padding: 6, justifyContent: 'center', backgroundColor: mode === value ? '#eaf1ff' : 'transparent' }}><Text style={{ color: mode === value ? palette.blue : palette.muted,fontSize:11, fontWeight: mode === value ? '700' : '600', textAlign: 'center' }}>{t(label)}</Text></Pressable>)}</View></>}
-    <View testID="capacity-map-workspace" style={styles.map}><CapacityMap key={requestKey} items={mode === 'private' && !sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={signedOutPrivate?null:selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
-      {signedOutPrivate&&<View pointerEvents="box-none" style={{position:'absolute',top:0,left:16,right:16,bottom:0,justifyContent:'center',alignItems:'center'}}><View style={{width:'100%',maxWidth:380,padding:20,gap:14,borderRadius:16,borderWidth:1,borderColor:palette.border,backgroundColor:'#fff'}}><Title message="Private Network"/><Copy message="Sign in to see vehicles your transport partners share with you."/><AppLink href="/account?from=capacity" message="Sign in" style={styles.entryLink}/><AppLink href="/signup?from=capacity&setup=business" message="Sign up" style={[styles.entryLink,styles.secondaryEntryLink]}/></View></View>}
-      {canLoad&&!profileMap&&<View onLayout={event=>setControlsHeight(event.nativeEvent.layout.height)} style={{position:'absolute',top:12,left:12,right:12,flexDirection:'row',gap:8}}><Pressable accessibilityRole="button" accessibilityLabel={t('Search transporters')} accessibilityState={{expanded:drawer}} onPress={()=>{if(selected)setSelected(null);if(drawer)closeSearch();else setDrawer(true);}} style={styles.mapButton}><AppIcon name="search" size={19} color={palette.blue}/><Text style={styles.link}>{t('Search')}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Vehicle filters')} onPress={()=>setFiltersOpen(true)} style={styles.mapButton}><AppIcon name="filters" size={19} color={palette.blue}/><Text style={styles.link}>{t('Filter')}{filterCount(peopleSearchFilters(filters))?` (${filterCount(peopleSearchFilters(filters))})`:''}</Text></Pressable></View>}
+    {showModeSwitch&&<View style={styles.intro}>
+      <Text accessibilityRole="header" style={styles.title}>{t(capacityIntroduction.title)}</Text>
+      <View style={styles.modeTabs} accessibilityRole="tablist">
+        {([['open','Open Market'],['private','Private Network']] as const).map(([value,label])=>{
+          const isSelected=mode===value;
+          return <Pressable key={value} accessibilityRole="tab" aria-selected={isSelected} accessibilityState={{selected:isSelected}} onPress={()=>changeMode(value)}
+            style={({pressed})=>[styles.modeTab,(isSelected||pressed)&&styles.modeSelected]}>
+            <Text style={[styles.modeLabel,isSelected&&styles.modeSelectedLabel]}>{t(label)}</Text>
+          </Pressable>;
+        })}
+      </View>
+    </View>}
+    <View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} items={mode === 'private' && !sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={signedOutPrivate?null:selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
+      {signedOutPrivate&&<View pointerEvents="box-none" style={styles.entryPosition}><View style={styles.entry}><Title message="Private Network"/><Copy message="Sign in to see vehicles your transport partners share with you."/><AppLink href="/account?from=capacity" message="Sign in" style={styles.entryLink}/><AppLink href="/signup?from=capacity&setup=business" message="Sign up" style={[styles.entryLink,styles.secondaryEntryLink]}/></View></View>}
+      {canLoad&&!profileMap&&<View onLayout={event=>setControlsHeight(event.nativeEvent.layout.height)} style={styles.mapToolbar}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Search transporters')} aria-expanded={drawer} accessibilityState={{expanded:drawer}} onPress={()=>{if(selected)setSelected(null);if(drawer)closeSearch();else setDrawer(true);}}
+          style={({pressed})=>[styles.mapButton,(drawer||pressed)&&styles.mapButtonActive]}>
+          <AppIcon name="search" size={19} color={palette.blue}/><Text style={styles.link}>{t('Search')}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Vehicle filters')} onPress={()=>setFiltersOpen(true)}
+          style={({pressed})=>[styles.mapButton,pressed&&styles.mapButtonActive]}>
+          <AppIcon name="filters" size={19} color={palette.blue}/><Text style={styles.link}>{t('Filter')}{filterCount(peopleSearchFilters(filters))?` (${filterCount(peopleSearchFilters(filters))})`:''}</Text>
+        </Pressable>
+      </View>}
       {drawer&&canLoad&&<ResultsDrawer top={controlsHeight+20} bottom={bottomInset} onClosing={search.cancel} onClose={closeSearch}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:14}}><View style={styles.search}><View style={styles.inputFrame}><TextInput accessibilityLabel={t('Search transporters')} placeholder={t('Account name, manager or @handle')} placeholderTextColor="#526875" value={input} maxLength={120} onChangeText={search.changeInput} onSubmitEditing={submitSearch} returnKeyType="search" style={styles.input}/><Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={search.clear} style={styles.inputClear}><AppIcon name="close" color="#155eef" size={19}/></Pressable></View><Pressable accessibilityRole="button" accessibilityLabel={t('Search')} accessibilityState={{disabled:!validSearch}} disabled={!validSearch} onPress={submitSearch} style={[styles.button,!validSearch&&{opacity:0.55}]}><AppIcon name="search" color="#fff"/></Pressable></View>{!validSearch?<Text style={styles.copy}>{t(input.trim()?'Enter at least two characters.':'Search by account name, manager, @handle or city.')}</Text>:profileState?<DiscoveryResults result={profileResult} loading={profileState.loading} error={profileState.error} onPage={search.onPage} onRetry={search.retry} onMap={showProfile}/>:<LoadingBar label="Finding transporters"/>}</ScrollView></ResultsDrawer>}
       {loading && <View style={styles.loading}><LoadingBar label="Loading vehicle availability"/></View>}
       {!!error && !drawer && <View style={[styles.notice,{top:controlsHeight+20}]}><Text accessibilityRole="alert">{error}</Text><Pressable accessibilityRole="button" onPress={() => { resetResults(); setRevision(value => value + 1); }} style={styles.clear}><Text style={styles.link}>{t('Try again')}</Text></Pressable></View>}
@@ -218,11 +237,31 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
   </View>;
 }
 const styles = StyleSheet.create({
-  entryLink:{alignSelf:'stretch',minHeight:50,padding:14,borderRadius:10,backgroundColor:palette.blue,color:'#fff',fontSize:16,lineHeight:22,fontWeight:'700',textAlign:'center'},secondaryEntryLink:{backgroundColor:'#fff',color:palette.blue,borderWidth:1.5,borderColor:palette.border},
-  screen: { flex: 1, backgroundColor: '#fff' }, header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 9 }, logo: { width: 36, height: 36 }, brand: { fontSize: 24, fontWeight: '700', color: '#155eef' },
-  intro: { paddingHorizontal: 16, paddingTop:8, paddingBottom: 8 }, title: { fontSize: 18, fontWeight: '700', color: '#0b1d3a', flexShrink: 1 }, copy: { fontSize: 12, lineHeight: 17, color: palette.muted, marginTop: 4 },
-  search: { flexDirection: 'row',gap:8 }, inputFrame:{flex:1,minWidth:0,flexDirection:'row',borderWidth:1,borderColor:'#cbd5e1',borderRadius:12}, input: { flex: 1,minWidth:0,color:'#0b1d3a',fontSize:16,paddingHorizontal:10,minHeight:48 }, inputClear:{minHeight:48,minWidth:44,alignItems:'center',justifyContent:'center'}, button: { minHeight:48,minWidth:48,backgroundColor:'#155eef',borderRadius:12,alignItems:'center',justifyContent:'center' }, buttonText: { color: '#fff', fontWeight: '700' }, clear: { minHeight: 48, minWidth: 48, padding: 10, justifyContent: 'center' }, link: { flexShrink:1, color: '#155eef', fontWeight: '700' },
-  map: { flex: 1 }, mapButton:{flex:1,flexDirection:"row",alignItems:"center",gap:6,minHeight:46,paddingHorizontal:12,paddingVertical:12,backgroundColor:"#fff",borderRadius:12,borderWidth:1,borderColor:"#cbd5e1"}, results:{position:"absolute",top:68,left:12,bottom:12,width:"88%",maxWidth:360,backgroundColor:"#fff",borderRadius:16,borderWidth:1,borderColor:"#cbd5e1",overflow:"hidden"}, loading: { position: 'absolute', top: 0, left: 0, right:0, backgroundColor: '#fff' }, notice: { position: 'absolute', top: 68, left: 16, right: 16, borderRadius: 12, backgroundColor: '#fff', padding: 16 },
-  chatRow:{position:'absolute',left:8,right:8,bottom:40,alignItems:"flex-end"},chat:{minHeight:48,maxWidth:'100%',flexShrink:1,flexDirection:"row",gap:9,alignItems:"center",backgroundColor:"#155eef",paddingVertical:8,paddingHorizontal:14,borderRadius:13},
-  detail: { padding: 18, maxHeight: 230, borderTopWidth: 1, borderColor: palette.borderSoft }, detailHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, age: { color: '#526875', fontSize: 12, marginTop: 6 },
+  screen:{flex:1,backgroundColor:palette.canvas},
+  intro:{marginHorizontal:6,marginTop:6,marginBottom:6,padding:10,gap:8,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface},
+  title:{fontSize:19,lineHeight:23,fontWeight:'800',color:palette.ink},
+  modeTabs:{flexDirection:'row',gap:4,padding:3,borderWidth:1,borderColor:palette.border,borderRadius:8,backgroundColor:palette.canvas},
+  modeTab:{flex:1,minWidth:0,minHeight:44,borderWidth:1,borderColor:'transparent',borderRadius:6,padding:6,justifyContent:'center'},
+  modeSelected:{backgroundColor:palette.blueSoft,borderColor:palette.controlBorder},
+  modeLabel:{color:palette.muted,fontSize:13,lineHeight:18,fontWeight:'700',textAlign:'center'},
+  modeSelectedLabel:{color:palette.blue,fontWeight:'800'},
+  entryPosition:{position:'absolute',top:0,right:12,bottom:0,left:12,justifyContent:'center',alignItems:'center'},
+  entry:{width:'100%',maxWidth:380,padding:16,gap:12,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface,boxShadow:'0 3px 12px rgba(11,29,58,0.16)'},
+  entryLink:{alignSelf:'stretch',minHeight:48,padding:12,borderRadius:8,backgroundColor:palette.blue,color:palette.surface,fontSize:16,lineHeight:22,fontWeight:'700',textAlign:'center'},
+  secondaryEntryLink:{backgroundColor:palette.surface,color:palette.ink,borderWidth:1,borderColor:palette.controlBorder},
+  map:{flex:1},
+  framedMap:{marginHorizontal:6,marginBottom:4,borderWidth:1,borderColor:palette.border,borderRadius:10,overflow:'hidden'},
+  mapToolbar:{position:'absolute',top:8,left:8,right:8,flexDirection:'row',gap:6},
+  mapButton:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,minHeight:44,paddingHorizontal:8,paddingVertical:8,backgroundColor:palette.surface,borderRadius:8,borderWidth:1,borderColor:palette.controlBorder,boxShadow:'0 2px 6px rgba(11,29,58,0.12)'},
+  mapButtonActive:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
+  link:{flexShrink:1,color:palette.blue,fontSize:14,fontWeight:'800'},
+  search:{flexDirection:'row',gap:8},
+  inputFrame:{flex:1,minWidth:0,flexDirection:'row',borderWidth:1.5,borderColor:palette.controlBorder,borderRadius:8},
+  input:{flex:1,minWidth:0,color:palette.ink,fontSize:16,paddingHorizontal:10,minHeight:48},
+  inputClear:{minHeight:48,minWidth:44,alignItems:'center',justifyContent:'center'},
+  button:{minHeight:48,minWidth:48,backgroundColor:palette.blue,borderRadius:8,alignItems:'center',justifyContent:'center'},
+  clear:{minHeight:48,minWidth:48,padding:10,justifyContent:'center'},
+  copy:{fontSize:13,lineHeight:19,color:palette.muted,marginTop:4},
+  loading:{position:'absolute',top:0,left:0,right:0,backgroundColor:palette.surface},
+  notice:{position:'absolute',left:16,right:16,borderRadius:8,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface,padding:16},
 });

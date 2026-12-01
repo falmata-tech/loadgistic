@@ -49,11 +49,13 @@ above phone navigation rather than covering map controls or attribution. Native
 company details remain in About. FEAT-UIX-001 controls the current local candidate;
 the release checkpoint records publication separately.
 
-The homepage leads with “Work better with transporters to serve your customers.”
-Transporters manage their vehicles and drivers. Brokers and shipping teams use
-reported availability and space to plan freight, then follow agreed shipments.
-About and signup explain each role’s work. Use the same message in public
-metadata and marketing drafts.
+The homepage leads with “Plan freight with your transporters. Keep your customers
+informed” and lets visitors choose between the Open Market and their Private
+Network. About uses a truck with room on a route the reader needs to show how
+transporters share available space and routes, and how brokers and shipping teams
+plan freight and follow agreed shipments. Signup explains each role’s work. Use
+location-neutral phrasing in public positioning, examples, metadata and campaign
+copy.
 
 Team invitations use the ordinary signed-in workspace permissions. The pending
 Android invitation-entry repair in FEAT-MOB-001 preserves the invitation

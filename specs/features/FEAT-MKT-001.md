@@ -374,9 +374,11 @@ an internal error. Invalid filters still require explicit correction.
 Given a visitor opens Loadgistic\
 When the public application shell and default Market workspace render\
 Then the selected Capacity navigation identifies the workspace and a shared introduction explains the platform\
-And one visible “Work better with transporters to serve your customers” heading names the page\
-And web shows “Transporters manage their vehicles and drivers. Their updates show which vehicles have room and where they plan to go, so you can plan more cost-effective shipments.” beneath it when vertical space permits; short phone views keep the headline and map choices while preserving usable map space\
-And native keeps the heading alone, with natural Amharic and Afaan Oromo wording rather than literal English sentence structure\
+And one visible “Plan freight with your transporters. Keep your customers informed” heading names the page\
+And the web introduction describes available space, planned routes, transport partners and the Open Market. Short phone views keep the headline and map choices while preserving usable map space\
+And the public introduction and About examples use location-neutral wording\
+And native keeps the heading alone, with localized wording for all supported languages\
+And the native heading and map choices sit together above a framed map, with clear selected states for both map choices and application navigation\
 And the two map choices are “Open Market” and “Private Network”, with natural translations that describe access without implying an exclusive vehicle booking\
 And on a supported desktop or phone viewport the primary Market begins inside the initial workspace view without a website-scale hero delaying it\
 And the Market uses the viewport remaining between its application bars, with compact search, filter, view, and location controls over the Map instead of extending the page vertically\

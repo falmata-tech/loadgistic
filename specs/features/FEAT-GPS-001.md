@@ -37,6 +37,13 @@ and short instruction identify the assigned driver's next action\
 And the current driver can deliberately choose Phone through the existing
 permission, capture, optimistic revision, save and retry flow.
 
+Given an assigned driver changes a vehicle’s location source to Phone in the Android app\
+When Android grants location permission and the source is saved\
+Then the app captures and reports a fresh fix after the source change\
+And automatic and manual movement refreshes use the saved Phone radius even if a prior report used another radius\
+And sending an older fix remains disallowed by the server\
+And permission denial preserves the existing source, while a failed report can be retried without saving the source again.
+
 Changed contracts: LocationSourceProjection and Capacity source filters expose
 only GPS/MOBILE, with null for unselected; current Manual coordinates are not
 public discovery or near/viewport anchors. No new source-write API is needed:

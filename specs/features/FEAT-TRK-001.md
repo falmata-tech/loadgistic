@@ -489,6 +489,21 @@ And the Driver-selected approximate radius, general area, and update time are sa
 And location refreshes are accepted no more frequently than every 10 minutes; a retry after failure still obeys the server cooldown\
 And a fleet owner, unrelated Driver, status-only Tracking session, or invalid workflow state cannot publish a customer-visible location.
 
+### Scenario: Android collects another fix after the reporting cooldown
+
+Given the assigned Driver has an active Phone location lease and grants background location on Android\
+When the Driver leaves the app after a location report\
+Then the location service samples frequently enough to collect another eligible fix after the cooldown\
+And only a fresh obscured fix can be sent, at most once per ten minutes for the shipment.
+
+### Scenario: Capacity and shipment audiences have different Phone radii
+
+Given the truck uses Phone for Capacity and the assigned Driver also has Location and Status Tracking\
+When the two audiences use different radii\
+Then a shipment fix keeps its authorized radius in Tracking and cannot replace the truck's Capacity point\
+And a Capacity point at another radius cannot replace the shipment point\
+And the same already obscured point may still be reused when both audiences use its radius.
+
 ### Scenario: the customer sees location only during travel
 
 Given a customer unlocks a Tracking session that explicitly permits Status and approximate location\

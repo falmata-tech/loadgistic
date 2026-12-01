@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ScrollView,Text,View} from 'react-native';
+import {ScrollView,StyleSheet,Text,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {useTrackingSession} from '../session/tracking-session-provider';
 import {useLanguage} from '../localization/provider';
-import {Button,Copy,ErrorText,Field,LoadingSpinner,palette} from '../components/ui';
+import {Button,Copy,ErrorText,Field,LoadingSpinner,Title,palette} from '../components/ui';
 import {statusLabel} from '../api/tracking';
 import {TrackingWorkspace} from '../components/tracking-workspace';
 import {TrackingMap} from '../components/tracking-map';
@@ -22,7 +22,7 @@ function TrackingLinkAccessView({linkToken,sessionId}:{linkToken?:string;session
  if(matchingLink&&snapshot.sessionId&&!snapshot.foreground)return <TrackingEntrySurface><Copy message="Private access is paused while the app is in the background."/></TrackingEntrySurface>;
  if(matchingLink&&snapshot.sessionId&&snapshot.needsRead)return <TrackingEntrySurface><LoadingSpinner/><Copy message="Checking Tracking access"/><Button secondary message="Refresh updates" onPress={()=>void controller.read(snapshot.sessionId!).catch(()=>setError('Could not refresh Tracking. Please try again.'))}/><ErrorText message={error||snapshot.notice}/></TrackingEntrySurface>;
  return <TrackingEntrySurface>
-  <Text accessibilityRole="header" style={{fontSize:24,fontWeight:'700',color:palette.ink}}>{t('Follow your shipment')}</Text>
+  <Title message="Follow your shipment"/>
   <Copy message={linkToken?'Enter the code you received with this link.':'Enter the tracking ID and code you received.'}/>
   {!!snapshot.notice&&<Copy>{t(snapshot.notice)}</Copy>}
   {!linkToken?<Field message="Tracking ID" value={id} onChangeText={setId} autoCapitalize="none" autoComplete="off" maxLength={2048} editable={!busy}/>:null}
@@ -31,8 +31,19 @@ function TrackingLinkAccessView({linkToken,sessionId}:{linkToken?:string;session
  </TrackingEntrySurface>;
 }
 function TrackingEntrySurface({children}:{children:import('react').ReactNode}){
- return <View style={{flex:1,minHeight:300}}><View style={{position:'absolute',top:0,left:0,right:0,bottom:0}}><Map style={{flex:1}} mapStyle={mapStyle} attribution><Camera initialViewState={{center:[39.5,9],zoom:5}}/></Map></View><ScrollView keyboardShouldPersistTaps="handled" pointerEvents="box-none" style={{flexGrow:0,maxHeight:'100%'}} contentContainerStyle={{padding:18,paddingBottom:40}}><View style={{padding:20,borderRadius:16,backgroundColor:'#fff',gap:14}}>{children}</View></ScrollView></View>;
+ return <View style={styles.entry}>
+  <View style={StyleSheet.absoluteFill}><Map style={styles.map} mapStyle={mapStyle} attribution><Camera initialViewState={{center:[39.5,9],zoom:5}}/></Map></View>
+  <ScrollView keyboardShouldPersistTaps="handled" pointerEvents="box-none" style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+   <View style={styles.form}>{children}</View>
+  </ScrollView>
+ </View>;
 }
+const styles=StyleSheet.create({
+ entry:{flex:1,minHeight:300},map:{flex:1},
+ scroll:{flexGrow:0,maxHeight:'100%'},
+ scrollContent:{padding:14,paddingBottom:40},
+ form:{width:'100%',maxWidth:460,alignSelf:'center',padding:16,gap:12,borderWidth:1,borderColor:palette.controlBorder,borderRadius:10,backgroundColor:palette.surface,boxShadow:'0 4px 14px rgba(11,29,58,0.16)'},
+});
 
 function TrackingGuestView(){
  const {controller,snapshot}=useTrackingSession(),session=snapshot.session,{t}=useLanguage();

@@ -66,14 +66,18 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
         ?approximateLocation(current,true):null;
       const phone=location.updatedAt?approximateLocation(location):null;
       const chosen=selectedCapacityLocation({selection,published,phone});
+      const source=capacityLocationSource(selection);
       const isCurrentDriver=['DRIVER','TRANSPORTER'].includes(role)&&driver.id===actorId;
+      const selectedPrecision=typeof selection.precisionKm==='number'&&[1,3,5,10,20,40].includes(selection.precisionKm)
+        ?Math.min(20,selection.precisionKm):undefined;
       return {
-        selectedLocationSource:capacityLocationSource(selection),
+        selectedLocationSource:source,
+        selectedLocationPrecisionKm:source==='MOBILE'&&isCurrentDriver?selectedPrecision:undefined,
         publishedLocationSource:chosen===phone&&phone?'MOBILE':chosen===published&&published?locationSourceKind(current?.location_source):null,
         locationIsDemo:chosen===phone&&phone?location.location_is_demo===true:chosen===published&&published?current?.location_is_demo===true:false,
         configuration:text(row.cargo_configuration),
         id: text(row.id), label: [row.make, row.model].filter(Boolean).join(' '), plate: text(row.plate),
-        driver: text(driver.name), driverId:text(driver.id), canLocate: capacityLocationSource(selection)==='MOBILE' && isCurrentDriver,
+        driver: text(driver.name), driverId:text(driver.id), canLocate: source==='MOBILE' && isCurrentDriver,
         canSetPhoneLocation:isCurrentDriver,
         regularServices:regularService({preferredCoverage:list(data.preferredCoverage).map(object).filter(signal=>signal.vehicle_id===row.id&&signal.driver_user_id===driver.id)}).slice(0,1),
         dutyConfigured: row.duty_configuration_available === true,

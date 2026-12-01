@@ -7,7 +7,7 @@ import sharp from 'sharp';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const sources = path.join(root, 'resources/marketing/google-play');
-const output = path.join(root, '.local/play-store-20261010');
+const output = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, '.local/play-store-20261010');
 const listing = JSON.parse(await readFile(path.join(sources, 'listing-en-US.json'), 'utf8'));
 assert.equal(listing.package, 'com.loadgistic.app');
 assert.ok(listing.appName.length <= 30 && listing.shortDescription.length <= 80 && listing.fullDescription.length <= 4000);

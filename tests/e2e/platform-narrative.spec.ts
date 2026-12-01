@@ -5,9 +5,9 @@ import {capacityIntroduction,platformAbout} from '../../src/lib/platform-copy.js
 
 test.use({trace:'off'});
 
-test('the network-led Market and About audiences fit and work in three languages',async({page},info)=>{
+test('the network-led Market and About audiences fit and work in four languages',async({page},info)=>{
   test.setTimeout(120000);
-  for(const locale of ['en','am','om']){
+  for(const locale of ['en','am','om','so']){
     const catalog=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
     const translated=(message:string)=>catalog[message]||message;
     await page.goto('/');
@@ -59,7 +59,7 @@ test('About audience tabs work by keyboard and keep policy destinations',async({
   const tabs=page.getByRole('tablist',{name:'About Loadgistic'});
   const first=tabs.getByRole('tab',{name:'Brokers & shippers',exact:true});
   await first.focus();await page.keyboard.press('ArrowRight');
-  await expect(tabs.getByRole('tab',{name:'Drivers & owners',exact:true})).toBeFocused();
+  await expect(tabs.getByRole('tab',{name:'Independent drivers',exact:true})).toBeFocused();
   await expect(page.getByRole('tabpanel').getByRole('heading',{level:2})).toHaveText(platformAbout.audiences[1].heading);
   await page.keyboard.press('End');
   await expect(tabs.getByRole('tab',{name:'Fleet operators',exact:true})).toHaveAttribute('aria-selected','true');
@@ -67,10 +67,10 @@ test('About audience tabs work by keyboard and keep policy destinations',async({
   await expect(page.getByRole('link',{name:'Terms',exact:true}).last()).toHaveAttribute('href','/terms');
 });
 
-test('native About stays audience-led in three supported languages and preserves reviewer login',async({page},info)=>{
+test('native About stays audience-led in four supported languages and preserves reviewer login',async({page},info)=>{
   test.setTimeout(180000);
   await page.setViewportSize({width:320,height:660});
-  const names:Record<string,string>={en:'English',am:'አማርኛ',om:'Afaan Oromo'};
+  const names:Record<string,string>={en:'English',am:'አማርኛ',om:'Afaan Oromo',so:'Soomaali'};
   let previous:Record<string,string>={};
   const translated=(catalog:Record<string,string>,message:string)=>catalog[message]||message;
   await page.goto('http://localhost:8084/account');
@@ -79,7 +79,7 @@ test('native About stays audience-led in three supported languages and preserves
   await expect(page.getByLabel('Review account email',{exact:true})).toBeVisible();
   await expect(page.getByLabel('Review account password',{exact:true})).toBeVisible();
   await page.goto('http://localhost:8084/about');
-  for(const locale of ['en','am','om']){
+  for(const locale of ['en','am','om','so']){
     const catalog=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
     await page.getByRole('button',{name:translated(previous,'Language'),exact:true}).click();
     await page.getByRole('radio',{name:names[locale],exact:true}).click();

@@ -1,6 +1,7 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
+import {Platform} from 'react-native';
 import {obscureCoordinate} from '../../../../src/lib/location-privacy';
 import {apiOrigin} from '../api/http';
 import {backgroundLocationDue,freshBackgroundFix,trackingLeases,type TrackingLease} from './background-state';
@@ -10,10 +11,21 @@ import {locationInstallationIdentity} from './phone-installation';
 import {randomUUID} from 'expo-crypto';
 import {phoneObservation} from './phone-observation';
 export const taskName='loadgistic.shipment-location.v1';
+// Android can deliver a fix just before the upload cooldown ends. Sample more
+// often than the cooldown, without also buffering fixes in the native task.
+const androidSampling={timeInterval:120000,deferredUpdatesInterval:0};
+const defaultSampling={timeInterval:600000,deferredUpdatesInterval:600000};
 const serviceLifecycle=createLocationServiceLifecycle({
  available:TaskManager.isAvailableAsync,
  registered:()=>Location.hasStartedLocationUpdatesAsync(taskName),
- start:copy=>Location.startLocationUpdatesAsync(taskName,{accuracy:Location.Accuracy.Balanced,timeInterval:600000,distanceInterval:0,deferredUpdatesInterval:600000,pausesUpdatesAutomatically:false,showsBackgroundLocationIndicator:true,foregroundService:{notificationTitle:copy.title,notificationBody:copy.body,notificationColor:'#155eef',killServiceOnDestroy:false}}),
+ start:copy=>Location.startLocationUpdatesAsync(taskName,{
+  ...(Platform.OS==='android'?androidSampling:defaultSampling),
+  accuracy:Location.Accuracy.Balanced,
+  distanceInterval:0,
+  pausesUpdatesAutomatically:false,
+  showsBackgroundLocationIndicator:true,
+  foregroundService:{notificationTitle:copy.title,notificationBody:copy.body,notificationColor:'#155eef',killServiceOnDestroy:false},
+ }),
  stop:()=>Location.stopLocationUpdatesAsync(taskName),
 });
 const leaseKey='loadgistic.shipment.location.leases.v1';

@@ -3,15 +3,15 @@
   "website": "https://loadgistic.com",
   "state": "prepared_not_published",
   "androidStatus": "Closed-test preparation; public Google Play launch not yet approved",
-  "creativeDirection": "Brokers and shipping teams keep a network of transporters’ reported space, routes and approximate locations in one view. Grounded East African freight-yard artwork; minimal text; tracking secondary.",
+  "creativeDirection": "Brokers and shipping teams keep a network of transporters’ reported space, routes and approximate locations in one view. Artwork showing a working freight yard; minimal text; tracking secondary.",
   "formats": [
     {
       "id": "reel",
       "width": 1080,
       "height": 1920,
       "headline": [
-        "Work better with",
-        "your transporters."
+        "Plan freight together.",
+        "Keep customers informed."
       ],
       "status": "Web live · Android soon"
     },
@@ -20,8 +20,8 @@
       "width": 1080,
       "height": 1350,
       "headline": [
-        "Work better with",
-        "your transporters."
+        "Plan freight together.",
+        "Keep customers informed."
       ],
       "status": "Web live · Android soon"
     },
@@ -30,31 +30,31 @@
       "width": 1080,
       "height": 1080,
       "headline": [
-        "Work better with",
-        "your transporters."
+        "Plan freight together.",
+        "Keep customers informed."
       ],
       "status": "Web live · Android soon"
     }
   ],
   "captions": {
     "en": {
-      "teaser": "Work better with transporters to serve your customers. See which vehicles are available as your transporters post updates. Once the job is agreed, follow the shipment and keep your customers informed. loadgistic.com",
+      "teaser": "Plan freight with your transporters. Keep your customers informed. See which vehicles have space and where they’re headed. Plan with your transport partners or find more options in the Open Market. Follow each shipment once the job is agreed. loadgistic.com",
       "private-network": "See the available space your transporters share with your team. Check their latest updates in your Private Network before you call to confirm the job. loadgistic.com",
       "transporter": "Manage your vehicles and drivers, and share available space with the brokers and shipping teams you work with. Choose who can see it. Once work is agreed, give customers private tracking. loadgistic.com",
       "public-discovery": "Your usual transporter cannot take this shipment? Explore public capacity by route, vehicle type and available space. Check when the signal was updated, then call the provider to confirm the work. loadgistic.com",
       "tracking": "The job is agreed. Keep everyone in the picture. Give the people involved private shipment updates, approximate location and loading and unloading photos—without making the shipment public. loadgistic.com"
     },
     "am": {
-      "teaser": "ከአጓጓዦችዎ ጋር በመሥራት ደንበኞችዎን በተሻለ ያገልግሉ። አጓጓዦችዎ የሚያሳዩትን የመጫኛ ቦታ ይዩ። ከስምምነት በኋላ ጭነቱን ይከታተሉ፣ ለደንበኞችዎም መረጃ ይስጡ። loadgistic.com"
+      "teaser": "ከአጓጓዦችዎ ጋር ጭነት ያቅዱ። ለደንበኞችዎ መረጃ ይስጡ። አጓጓዦችዎ የሚያሳዩትን የመጫኛ ቦታ ይዩ። ከስምምነት በኋላ ጭነቱን ይከታተሉ፣ ለደንበኞችዎም መረጃ ይስጡ። loadgistic.com"
     },
     "om": {
-      "teaser": "Maamiltoota keessan caalaatti tajaajiluuf geejjibdoota keessan waliin hojjedhaa. Bakka feʼumsaa isaan qoodan ilaalaa. Erga walii galtanii booda feʼumsa hordofaa, maamiltoota keessaniifis odeeffannoo kennaa. loadgistic.com"
+      "teaser": "Geejjibdoota keessan waliin feʼumsa karoorfadhaa. Maamiltoota keessaniif odeeffannoo kennaa. Bakka feʼumsaa isaan qoodan ilaalaa. Erga walii galtanii booda feʼumsa hordofaa, maamiltoota keessaniifis odeeffannoo kennaa. loadgistic.com"
     },
     "so": {
-      "teaser": "La shaqee gaadiidleyda si aad si fiican ugu adeegto macaamiishaada. Eeg booska xamuulka ay kula wadaagaan. Marka aad heshiis gaartaan, la soco xamuulka oo wargeli macaamiishaada. loadgistic.com"
+      "teaser": "Rarka la qorshee gaadiidleydaada. Macaamiishaada la socodsii. Eeg booska xamuulka ay kula wadaagaan. Marka aad heshiis gaartaan, la soco xamuulka oo wargeli macaamiishaada. loadgistic.com"
     },
     "ti": {
-      "teaser": "ዓማዊልኩም ብዝበለጸ ንምግልጋል ምስ ኣጓዓዝትኹም ስርሑ። ዘካፍልዎ ናይ ጽዕነት ቦታ ርኣዩ። ምስ ተሰማማዕኩም፣ ጽዕነትኩም ተኸታተሉ፣ ንዓማዊልኩም ድማ ሓበሬታ ሃቡ። loadgistic.com"
+      "teaser": "ምስ ኣጓዓዝትኹም ጽዕነት ኣውጥኑ። ንዓማዊልኩም ሓበሬታ ሃቡ። ዘካፍልዎ ናይ ጽዕነት ቦታ ርኣዩ። ምስ ተሰማማዕኩም፣ ጽዕነትኩም ተኸታተሉ፣ ንዓማዊልኩም ድማ ሓበሬታ ሃቡ። loadgistic.com"
     }
   },
   "hashtags": [
@@ -62,7 +62,7 @@
     "#FreightTransport",
     "#TransportCapacity"
   ],
-  "profileBio": "Work better with transporters to serve your customers. loadgistic.com",
+  "profileBio": "Plan freight with your transporters. Keep your customers informed. loadgistic.com",
   "schedule": [
     {
       "day": 1,
@@ -118,6 +118,6 @@
     "https://support.google.com/googleplay/android-developer/answer/14151465?hl=en"
   ],
   "suggestedPostingTime": "10:00 AM Africa/Addis_Ababa (EAT); adjust after actual audience analytics",
-  "coreMessage": "Work better with transporters to serve your customers.",
+  "coreMessage": "Plan freight with your transporters. Keep your customers informed.",
   "claimBoundary": "Recipients see only vehicle signals shared with their verified email or permitted business team. Availability is reported, not guaranteed; public browsing is not a booking or payment service."
 }

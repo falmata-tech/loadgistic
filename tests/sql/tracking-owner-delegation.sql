@@ -20,6 +20,7 @@ declare provider_actor uuid:=gen_random_uuid();customer uuid:=gen_random_uuid();
  owner_digest text:=encode(gen_random_bytes(32),'hex');viewer_digest text:=encode(gen_random_bytes(32),'hex');staff_digest text:=encode(gen_random_bytes(32),'hex');
  result jsonb;viewed jsonb;command jsonb;revision integer:=0;business_version bigint;verified timestamptz:=clock_timestamp();source_revision text;
  installation uuid:=gen_random_uuid();session_id uuid:=gen_random_uuid();secret text:=encode(gen_random_bytes(32),'hex');binding jsonb;stamp timestamptz;
+ proof jsonb;capacity_point jsonb;
 begin
  foreach uid in array array[provider_actor,customer,staff,administrator,foreign_actor] loop
   insert into auth.users(id,email,email_confirmed_at,last_sign_in_at,raw_user_meta_data) values(uid,'synthetic-tracking-'||uid||'@example.test',clock_timestamp(),clock_timestamp(),'{}');
@@ -110,9 +111,40 @@ begin
   'phone_installation',jsonb_build_object('installation_id',installation,'secret_digest',secret,'binding_id',binding->>'bindingId','revision',binding->>'revision','report_id',gen_random_uuid(),'observed_at',stamp)));
  perform pg_temp.tracking_assert(exists(select 1 from vehicle_driver_locations l where l.vehicle_id=vehicle and l.latitude=9.13 and l.longitude=38.84 and l.precision_km=10
   and l.phone_binding_id=(binding->>'bindingId')::uuid and l.observed_at=stamp and l.demo_epoch is null),'TRACKING_PHONE_CAPACITY_POINT_INCOHERENT');
+
+ -- A narrower shipment fix may be recorded for its own audience, but cannot
+ -- replace the wider Capacity point. A later, narrower Capacity fix must not
+ -- win the recipient's latest-point query either.
+ select s.revision::text into source_revision from telematics_location_sources s where s.vehicle_id=vehicle;
+ perform select_telematics_location_source(provider_actor,jsonb_build_object('vehicleId',vehicle,'source','MOBILE','precisionKm',20,'expectedRevision',source_revision));
+ proof:=jsonb_build_object('installation_id',installation,'secret_digest',secret,'binding_id',binding->>'bindingId','revision',binding->>'revision');
+ perform refresh_provider_capacity_location(provider_actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.19,'approximate_lng',38.89,'location_precision_km',20,
+  'phone_installation',proof||jsonb_build_object('observed_at',clock_timestamp(),'report_id',gen_random_uuid())));
+ select to_jsonb(l) into strict capacity_point from vehicle_driver_locations l where l.vehicle_id=vehicle;
+ update provider_shipment_events set created_at=clock_timestamp()-interval '11 minutes',location_observed_at=clock_timestamp()-interval '11 minutes'
+  where shipment_id=shipment and event_type='LOCATION' and location_source='DEVICE_OBSCURED';
+ result:=update_provider_tracking_location(provider_actor,shipment,jsonb_build_object('area','Synthetic shipment point','lat',9.22,'lng',38.91,'precision_km',10,'source','DEVICE_OBSCURED',
+  'phone_installation',proof||jsonb_build_object('observed_at',clock_timestamp(),'report_id',gen_random_uuid())));
+ perform pg_temp.tracking_assert(result->>'recorded'='true','MISMATCHED_CAPACITY_RADIUS_BLOCKED_SHIPMENT_REPORT');
+ perform pg_temp.tracking_assert((select to_jsonb(l)=capacity_point from vehicle_driver_locations l where l.vehicle_id=vehicle),'NARROW_SHIPMENT_POINT_REPLACED_WIDER_CAPACITY_POINT');
+ select s.revision::text into source_revision from telematics_location_sources s where s.vehicle_id=vehicle;
+ perform select_telematics_location_source(provider_actor,jsonb_build_object('vehicleId',vehicle,'source','MOBILE','precisionKm',3,'expectedRevision',source_revision));
+ perform refresh_provider_capacity_location(provider_actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.23,'approximate_lng',38.92,'location_precision_km',3,
+  'phone_installation',proof||jsonb_build_object('observed_at',clock_timestamp(),'report_id',gen_random_uuid())));
+ viewed:=provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location';
+ perform pg_temp.tracking_assert(viewed->>'location_precision_km'='10' and (viewed->>'location_lat')::numeric=9.22,
+  'NARROW_CAPACITY_POINT_REPLACED_SHIPMENT_RECIPIENT_POINT');
+ -- Older trucks can have a Capacity report without a separate source row.
+ -- Its saved radius is the only evidence of what the Capacity driver chose.
+ delete from telematics_location_sources where vehicle_id=vehicle;
+ select to_jsonb(l) into strict capacity_point from vehicle_driver_locations l where l.vehicle_id=vehicle;
+ perform apply_registered_tracking_phone_point(provider_actor,vehicle,(binding->>'bindingId')::uuid,clock_timestamp(),
+  jsonb_build_object('lat',9.25,'lng',38.95,'precision_km',10));
+ perform pg_temp.tracking_assert((select to_jsonb(l)=capacity_point from vehicle_driver_locations l where l.vehicle_id=vehicle),
+  'LEGACY_CAPACITY_REPORT_RADIUS_REPLACED');
  perform pg_temp.tracking_assert(not has_function_privilege('anon','tracking_owner_sharing_command(uuid,text,timestamptz,jsonb,uuid)','EXECUTE')
   and not has_function_privilege('authenticated','business_tracking_detail(uuid,uuid,uuid)','EXECUTE')
   and not has_function_privilege('service_role','apply_registered_tracking_phone_point(uuid,uuid,uuid,timestamptz,jsonb)','EXECUTE'),'TRACKING_INTERNAL_RPC_EXPOSED');
- raise notice 'PASS: registered owner, retired email-sharing denial, retained viewer privacy/revocation, account team/location, membership revision and real phone coherence';
+ raise notice 'PASS: registered owner, retired email-sharing denial, retained viewer privacy/revocation, account team/location, membership revision and audience-specific phone radius';
 end $test$;
 rollback;
