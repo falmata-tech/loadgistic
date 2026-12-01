@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.loadgistic.app",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1d3a"
