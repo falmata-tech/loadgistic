@@ -42,6 +42,7 @@ test('document RPC binds every subject/request to the requested workspace and st
 function httpHarness(){
  let verified=true,canManage=true,limit=true,uploadError='',command={verificationType:'IDENTITY',documentName:'National ID'},subjects=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];const calls=[];
  const http=load('src/lib/business-workspaces/http.ts',{
+  '../identity/chosen-username':{hasChosenPersonalUsername:async()=>{throw Error('UNEXPECTED_USERNAME_LOOKUP');}},
   '@supabase/supabase-js':{createClient:()=>client},'../supabase/server':{createSupabaseServerClient:async()=>client},'../supabase/config':{getSupabasePublicConfig:()=>({url:'http://localhost',publishableKey:'synthetic-public-key'})},
   '../rate-limit.js':{checkRateLimit:async()=>({allowed:limit})},'../origin.js':{mutationOriginAllowed:headers=>headers.get('origin')!=='https://foreign.test'},'../privacy/content-policy.js':{contentPolicyAccepted:async()=>true},'../privacy/review-access.js':{reviewAccountAllowed:async()=>true},'./domain.js':workspaceDomain,'./application':{businessWorkspaceService:()=>({})},'./supabase':{supabaseBusinessWorkspacePort:()=>({})},'./invitation-email':{deliverBusinessInvitation:async()=>{throw Error('NO_MAIL');}}
  });

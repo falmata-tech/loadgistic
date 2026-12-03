@@ -1,3 +1,4 @@
+import {createAuditUser} from './local-scenario-user.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -18,7 +19,7 @@ async function context(){const c=await browser.newContext({viewport:{width:390,h
 async function shot(name){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:new URL('.local/contact-names-'+name+'.png',root).pathname,fullPage:true});}
 async function grant(){return checked(await db.from('capacity_access_grants').select('id,recipient_name,revoked_at').eq('vehicle_id',vehicleId).eq('recipient_email',email).is('revoked_at',null).single());}
 try{
- user=checked(await db.auth.admin.createUser({email:'contact-ui-'+suffix+'@example.test',email_confirm:true})).user;
+ user=checked(await createAuditUser(db,{email:'contact-ui-'+suffix+'@example.test',email_confirm:true})).user;
  checked(await db.from('profiles').update({role:'DRIVER',active:true,full_name:'Synthetic contact driver'}).eq('id',user.id));
  const providerId=randomUUID();checked(await db.from('provider_profiles').insert({id:providerId,user_id:user.id,business_name:'Contact preview',handle:'contact-'+suffix,public_visibility:'PRIVATE'}));
  checked(await db.from('company_pages').insert({provider_profile_id:providerId,published:false}));

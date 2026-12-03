@@ -1,6 +1,6 @@
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
-import {localAuditService,checked,auditProvider,auditFleetProvider,acceptAuditContentPolicy} from './audit-helpers';
+import {createAuditUser,localAuditService,checked,auditProvider,auditFleetProvider,acceptAuditContentPolicy} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {randomUUID} from 'node:crypto';
 import {inferProviderRegion} from '../../src/lib/provider-regions.js';
@@ -86,7 +86,7 @@ test('Company driver Account keeps personal documents without an owner editor or
  const service=localAuditService(),owner=await auditFleetProvider(service,'grouped-driver');
  let memberId='',signOut:(()=>Promise<unknown>)|undefined;
  try{
-  memberId=checked(await service.auth.admin.createUser({email:`grouped-driver-${randomUUID()}@loadgistic.local`,email_confirm:true})).user.id;
+  memberId=checked(await createAuditUser(service,{email:`grouped-driver-${randomUUID()}@loadgistic.local`,email_confirm:true})).user.id;
   checked(await service.from('profiles').update({role:'DRIVER',active:true,full_name:'Synthetic company driver'}).eq('id',memberId));
   checked(await service.from('organization_members').insert({user_id:memberId,organization_id:owner.organization_id,membership_role:'DRIVER'}));
   checked(await service.from('drivers').insert({user_id:memberId,organization_id:owner.organization_id,name:'Synthetic company driver'}));

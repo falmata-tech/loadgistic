@@ -101,3 +101,18 @@ test('one bounded Tracking token reaches code entry while code-in-URL and foreig
  assert.equal(normalize(`/visitor-tracking?linkToken=${token}`),`/visitor-tracking?linkToken=${token}`);
  for(const path of [`/track/${token}?code=ABCD-EF23`,`/track/${token}#code=ABCD-EF23`,`/track/${token}/extra`,`/visitor-tracking?linkToken=${token}&code=ABCD-EF23`,`https://foreign.test/track/${token}`,`/track/${'a'.repeat(42)}`])assert.equal(normalize(path),'/link-unavailable');
 });
+
+test('external vehicle profiles preserve canonical, historical, and report links within the same transporter',()=>{
+ const report='bc737f08-fdaa-cd2e-7bed-788f50828159';
+ for(const [query,normalized] of [['vehicle=LG-TRK-F0103','vehicle=LG-VEH-F0103'],['vehicle=LG-VEH-F0103','vehicle=LG-VEH-F0103'],['truck='+report,'truck='+report]]){
+  for(const base of ['https://loadgistic.com/@sheger','loadgistic://transporter?handle=sheger']){
+   const join=base.includes('?')?'&':'?';assert.equal(normalize(base+join+query+'&example=1&origin=capacity'),'/transporter?handle=sheger&'+normalized+'&example=1&origin=capacity');
+  }
+ }
+ for(const query of ['token=private','origin=https://evil.test','example=yes','vehicle=LG-VEH-','vehicle=LG-VEH-F0103&truck='+report,'handle=other','vehicle=LG-VEH-F0103&vehicle=LG-VEH-F0104'])assert.equal(normalize('/@sheger?'+query),'/link-unavailable');
+});
+
+test('web vehicle-section anchors select a vehicle; other fragments keep their usual rejection',()=>{
+ assert.equal(normalize('https://loadgistic.com/@sheger?vehicle=LG-VEH-F0103&example=1#vehicle'),'/transporter?handle=sheger&vehicle=LG-VEH-F0103&example=1');
+ for(const url of ['/@sheger#vehicle','/account#vehicle','/@sheger?vehicle=LG-VEH-F0103#other','/track#vehicle'])assert.equal(normalize(url),'/link-unavailable');
+});

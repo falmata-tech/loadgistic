@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {directoryCalloutLayout} from '../src/lib/directory-callout-layout.js';
+
+const group=(key,x,y,count=1)=>({key,point:[x,y],count});
+const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+test('nearby transporters receive separate reachable artwork or a shared local chooser',()=>{
+ const records=Array.from({length:12},(_,i)=>group('truck-'+i,154+i%4,138+Math.floor(i/4),i===0?4:1));
+ const controls=[{left:6,top:6,right:256,bottom:52}];
+ const result=directoryCalloutLayout(records,[320,290],controls);
+ assert.deepEqual([...result.pins.flatMap(p=>p.keys),...result.unplaced].sort(),records.map(r=>r.key).sort());
+ assert.ok(result.pins.length>0&&result.pins.length<records.length);
+ assert.deepEqual(result.unplaced,[]);
+ for(const [i,pin] of result.pins.entries()){
+  assert.ok(Math.hypot(...pin.offset)<=53,'a short pin stays beside its real point');
+  assert.ok(!controls.some(control=>intersects(control,pin.box)));
+  assert.ok(!result.pins.slice(i+1).some(other=>intersects(other.box,pin.box)));
+ }
+ assert.deepEqual(directoryCalloutLayout([...records].reverse(),[320,290],controls),result);
+});
+test('a short map retains a separate list for blocked locations, including when no pin fits',()=>{
+ const near=group('near',50,22),far=group('far',345,65);
+ const controls=[{left:0,top:0,right:180,bottom:108}];
+ assert.deepEqual(directoryCalloutLayout([near],[370,108],controls),{pins:[],unplaced:['near']});
+ const withFreeCity=directoryCalloutLayout([near,far],[370,108],controls);
+ assert.deepEqual(withFreeCity.pins.map(p=>p.keys),[['far']]);
+ assert.deepEqual(withFreeCity.unplaced,['near']);
+});
+test('panning away never brings an out-of-view city into a local chooser',()=>{
+ const result=directoryCalloutLayout([group('offscreen',-10,90),group('visible',140,130)],[320,290]);
+ assert.deepEqual(result.pins.map(p=>p.keys),[['visible']]);assert.deepEqual(result.unplaced,[]);
+});
+
+test('co-located fleets and drivers keep independent hit areas, counts and overflow even when dense',()=>{
+ for(const counts of [[1,1],[4,1],[1,3],[4,3]]){
+  const records=['company','truck'].map((kind,index)=>({...group(kind,156,145,counts[index]),kind}));
+  const layout=directoryCalloutLayout(records,[320,290]);
+  assert.equal(layout.pins.length,2);
+  assert.deepEqual(layout.unplaced,[]);
+  assert.ok(!intersects(layout.pins[0].box,layout.pins[1].box));
+  assert.ok(layout.pins.every(pin=>pin.keys.length===1));
+ }
+ const records=Array.from({length:18},(_,i)=>({...group('m'+i,140+i%3,130+Math.floor(i/3)),kind:i%2?'company':'truck'}));
+ const result=directoryCalloutLayout(records,[300,280]);
+ const kinds=new Map(records.map(r=>[r.key,r.kind]));
+ assert.deepEqual([...result.pins.flatMap(p=>p.keys),...result.unplaced].sort(),records.map(r=>r.key).sort());
+ assert.ok(result.pins.every(pin=>pin.keys.every(key=>kinds.get(key)===pin.kind)));
+});

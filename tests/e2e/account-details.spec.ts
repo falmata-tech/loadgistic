@@ -5,7 +5,7 @@ import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {acceptAuditContentPolicy} from './audit-helpers';
+import {createAuditUser,acceptAuditContentPolicy} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 
 function localService(){
@@ -52,7 +52,7 @@ test('providers and Company drivers save private account phones even with limite
   try{
     for(const kind of ['owner','company','independent']){
       const email=`account-${kind}-${suffix}@loadgistic.local`;
-      const created=await service.auth.admin.createUser({email,password:'Loadgistic123!',email_confirm:true});
+      const created=await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true});
       expect(created.error).toBeNull();const id=created.data.user!.id;identities.push({id,email,kind});
       expect((await service.from('profiles').update({role:kind==='owner'?'TRANSPORTER':'DRIVER',active:true,drives_truck:kind!=='owner',full_name:`Account ${kind}`,phone:'+251900000010'}).eq('id',id)).error).toBeNull();
     }
@@ -139,4 +139,44 @@ test('providers and Company drivers save private account phones even with limite
     if(orgId)expect((await service.from('organizations').delete().eq('id',orgId)).error).toBeNull();
     for(const id of ids)expect((await service.auth.admin.deleteUser(id)).error).toBeNull();
   }
+});
+
+test('a verified new member chooses a private username before opening a business workspace',async({page,browser})=>{
+ test.setTimeout(120000);
+ const db=localService(),suffix=randomUUID().slice(0,12),username='member-test-'+suffix;
+ const result=await db.auth.admin.createUser({email:'username-'+suffix+'@example.test',email_confirm:true});
+ expect(result.error).toBeNull();
+ const id=result.data.user!.id;
+ const guest=await browser.newContext({baseURL:'http://127.0.0.1:3100'});
+ try{
+  await localSupportLogin(page,id);
+  await page.goto('/workspaces?start=business',{waitUntil:'domcontentloaded'});
+  await expect(page.getByRole('heading',{name:'Choose your username'})).toBeVisible();
+  // The default role on a pristine confirmed Auth actor varies across installation
+  // history. Accept policy on this synthetic account so the username gate is the
+  // only outstanding prerequisite for the mutation.
+  const accepted=await db.rpc('accept_content_policy',{actor_user_id:id,policy_version:'2026-10-09'});expect(accepted.error).toBeNull();
+  const before=await page.request.post('/api/business-workspaces',{headers:{origin:'http://127.0.0.1:3100'},data:{action:'SELECT',workspaceId:null}});
+  expect(before.status()).toBe(403);expect((await before.json()).error.code).toBe('USERNAME_REQUIRED');
+  const invitation=await page.request.post('/api/business-workspaces/invitations/'+randomUUID()+'/accept',{headers:{origin:'http://127.0.0.1:3100'},data:{}});
+  expect(invitation.status()).toBe(403);expect((await invitation.json()).error.code).toBe('USERNAME_REQUIRED');
+  const field=page.getByLabel('Username',{exact:true});
+  await field.fill('sheger-freight-network-01');
+  await page.getByRole('button',{name:'Save username'}).click();
+  await expect(page.locator('form.auth-primary-form').getByRole('alert')).toHaveText('That username is unavailable. Choose another.');
+  await field.fill('@'+username.toUpperCase());
+  await expect(field).toHaveValue(username);
+  await page.getByRole('button',{name:'Save username'}).click();
+  await expect(page).toHaveURL(url=>url.pathname==='/workspaces'&&url.searchParams.get('start')==='business',{timeout:30000});
+  await expect(page.getByRole('heading',{name:'Your workspaces'})).toBeVisible();
+  const saved=await db.rpc('user_username_state',{actor_user_id:id});
+  expect(saved.error).toBeNull();expect(saved.data).toEqual({username,username_chosen:true});
+  const privateProfile=await guest.request.get('/@'+username);
+  expect(privateProfile.status()).toBe(404);
+ }finally{
+  await guest.close();
+  expect((await db.from('audit_logs').delete().eq('actor_user_id',id)).error).toBeNull();
+  const removed=await db.auth.admin.deleteUser(id);
+  expect(removed.error).toBeNull();
+ }
 });

@@ -63,6 +63,20 @@ vehicle numbers. In a private schedule the trip owns departure, space and
 route evidence. Show the facts needed to compare trips together. Opening one
 trip should reveal just that trip and provide a predictable return.
 
+When a marker represents several vehicles, use the capacity map's count marker.
+Show each vehicle's actual configuration only on its own marker or chooser row.
+Keep independent drivers and fleet organizations in separate groups through zoom,
+filtering and compact-screen overflow. Give each operator type a distinct treatment
+and a visible role cue that survives grayscale. Check the count, the shape, the chooser
+contents and the transition back to a single vehicle on web and native.
+
+For marker changes, inspect the existing Capacity pin first. Keep its vehicle
+face, status ring and short attached triangular point. Turn the point toward
+the mapped location and move the face just far enough to clear the place name.
+Check the tip where it meets the rim, a crowded city, and a pin near the edge
+of a phone screen. A directory result should use the same artwork in its map
+marker and chooser row.
+
 Exercise the journey with a one-truck fleet, two similarly named vehicles and
 a private truck with both a current and a future estimate. Record what each
 click opened, what Back restored and where any ambiguity remained. A simulated

@@ -1,23 +1,14 @@
 'use client';
 
+import {profileVehicleNumber} from '@/lib/vehicle-number.js';
 import {ProfileOriginLink} from './profile-origin-navigation';
-import {capacitySharingLabel} from '@/lib/capacity-sharing';
-import {Building2, CalendarClock, MapPinned, Phone} from 'lucide-react';
+import {Phone} from 'lucide-react';
 import {Text,useTranslation} from './localization';
-import {localizedUpdateLabel,localizedSavedUpdate} from '@/lib/i18n/update-label.js';
-import {PartialLoadWarning} from './partial-load-warning';
-import {capacityMatchMessages} from '@/lib/capacity-offer-decision.js';
-import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
-import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
-import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
-import {availableSpacePercent,emptyShipmentPreferenceLabel} from '@/lib/capacity-space-estimate.js';
 import {TruckDocumentSummary} from './truck-document-summary';
 import type {VerificationBadge} from './verification-badges';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
 import {PublicIdentityImage} from './public-identity-image';
 import {TruckAuthorityBadges,type TruckAuthority} from './truck-authority';
-import {ExampleCargoPhoto} from './example-cargo-photo';
-import {BusinessCargoSpacePhoto} from './cargo-space-photo-panel';
 
 export type TruckDetails = {
   id?:string;vehicle_id?:string;platform_number?:string;
@@ -38,80 +29,34 @@ export type TruckDetails = {
   authority?:TruckAuthority|null;
 };
 
-export function MapTruckDetails({truck,compact=false,privatePhoto,examplePhoto=false,examplesDisclosed=false}:{compact?:boolean;examplePhoto?:boolean;truck:TruckDetails;privatePhoto?:{workspaceId:string;vehicleId:string};examplesDisclosed?:boolean}) {
+export function MapTruckDetails({truck,onProfile=false,examplePhoto=false,examplesDisclosed=false}:{truck:TruckDetails;onProfile?:boolean;examplePhoto?:boolean;examplesDisclosed?:boolean}){
   const {t}=useTranslation();
-  const percent=availableSpacePercent(truck.status,truck.available_percent,truck.available_percent_reported_at);
-  const loadLabel=emptyShipmentPreferenceLabel(percent,capacityLoadPreference(truck.status,truck.accepts_full_load,truck.accepts_partial_load));
-  const visible=truck.current_signal_geometry_visible!==false;
   const example=truck.account_is_demo===true;
-  const driverPhone=example?null:truck.assigned_driver_phone;
-  const providerPhone=example?null:truck.contact_phone;
-  const hasLocation=Number.isFinite(truck.location_lat)&&Number.isFinite(truck.location_lng);
-  const planned=visible?capacityCoverageLabel('planned',truck.availability_geometry,truck.availability_geometry==='ROUTE'?truck.current_route_points:truck.capacity_area_boundary):null;
-  const regular=truck.recurring_corridors?.[0];
-  const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
-  const summaryLabel=t('{name} vehicle summary',{name:truck.provider_name});
-  if(compact)return <section className="map-capacity-sheet truck-inspection" aria-label={summaryLabel}>
+  const number=profileVehicleNumber(truck.platform_number);
+  const vehicleQuery=new URLSearchParams(number?{vehicle:number}:{truck:truck.id||''});
+  if(examplePhoto&&example)vehicleQuery.set('example','1');
+  const phone=example?null:truck.assigned_driver_phone||truck.contact_phone;
+  return <section className="map-capacity-sheet truck-inspection" aria-label={t('{name} vehicle summary',{name:truck.provider_name})}>
     <header className="truck-inspection-hero">
       <div className="truck-inspection-image"><img src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/></div>
       <div className="truck-inspection-identity"><h3>{[truck.vehicle_make,truck.vehicle_model].filter(Boolean).join(' ')}</h3>
-       <small>{[truck.platform_number,truck.cargo_configuration?t(truck.cargo_configuration):''].filter(Boolean).join(' · ')}</small>
-       <span>{[truck.assigned_driver_first_name,truck.provider_name].filter(Boolean).join(' · ')}</span>
+        <small>{[number,truck.cargo_configuration&&t(truck.cargo_configuration)].filter(Boolean).join(' · ')}</small>
+        <span>{truck.provider_name} · @{truck.provider_handle}</span>
+        {example&&!examplesDisclosed?<small><Text message="Example vehicle"/></small>:null}
       </div>
     </header>
-    {privatePhoto?<BusinessCargoSpacePhoto key={privatePhoto.workspaceId+privatePhoto.vehicleId} {...privatePhoto}/>:null}
-    <div className="truck-inspection-person-actions"><ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+'?truck='+encodeURIComponent(truck.id||'')+(examplePhoto?'&example=1':'')+'#vehicle'}><Text message="View truck profile"/></ProfileOriginLink>
-    {driverPhone||providerPhone?<a className="button secondary small" href={'tel:'+(driverPhone||providerPhone)}><Text message={driverPhone?'Call driver':'Call'}/></a>:null}</div>
-  </section>;
-  return <section className="map-capacity-sheet truck-inspection" aria-label={example&&examplesDisclosed?`${summaryLabel} · ${t('Example vehicle')}`:summaryLabel}>
-    <div className="truck-inspection-hero">
-      <div className="truck-inspection-image"><img src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/></div>
-      <div className="truck-inspection-identity">
-        <h3>{truck.vehicle_make} {truck.vehicle_model}</h3>
-        {example&&!examplesDisclosed?<small className="meta"><Text message="Example vehicle"/></small>:null}
-        <div className="truck-inspection-tags">
-          {truck.cargo_configuration?<span><Text message={truck.cargo_configuration}/></span>:null}
-          {truck.sharing_mode?<span><Text message={capacitySharingLabel(truck.sharing_mode)}/></span>:null}
-        </div>
-        <div className="truck-inspection-status-line">
-          <span className={`status ${truck.status==='FULL'?'full':truck.status==='PARTIAL'?'partial':'empty'}`}>{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>
-          {loadLabel?<span className="truck-load-preference"><Text message={loadLabel}/></span>:null}
-        </div>
-      </div>
+    <div className="truck-inspection-person driver">
+      <PublicIdentityImage path={truck.assigned_driver_portrait_url} kind="person" label={truck.assigned_driver_first_name||''} size="small" className="truck-inspection-avatar"/>
+      <div><small><Text message={truck.driver_kind_label||'Driver'}/></small><strong>{truck.assigned_driver_first_name||<Text message="Driver not named"/>}</strong></div>
     </div>
-    {truck.status==='PARTIAL'&&percent!==null?<p className="meta">{localizedSavedUpdate(truck.available_percent_reported_at,t,'space')} · <Text message="Estimated space"/></p>:null}
-    <div className="truck-inspection-updates">
-      <div><CalendarClock aria-hidden="true"/><p>{localizedUpdateLabel(truck.capacity_updated_label,t)}</p></div>
-      {visible?<div><MapPinned aria-hidden="true"/><p>{hasLocation?<>{truck.location_is_last_reported?<><Text message="Last reported area"/> · </>:null}{localizedUpdateLabel(truck.location_updated_label,t,'location')}</>:<Text message="Location unavailable"/>}</p></div>:null}
-      {truck.capacity_confirmation_needed?<p className="truck-inspection-confirm"><Text message={example?'Availability needs confirmation':'Confirm availability directly.'}/></p>:null}
-    </div>
-    <div className="truck-inspection-flags">
-      {truck.status==='PARTIAL'?<PartialLoadWarning value={truck.partial_load_owners} example={truck.account_is_demo===true}/>:null}
-      {capacityMatchMessages(truck.geographic_match_sources).map(message=><small className="meta" key={message}><Text message={message}/></small>)}
-      <TruckAuthorityBadges authority={truck.authority}/>
-      <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
-    </div>
-    {(truck.accepts_multi_pick||truck.accepts_multi_drop)?<p className="meta"><Text message={truck.accepts_multi_pick&&truck.accepts_multi_drop?'Accepts multiple pickups and drops':truck.accepts_multi_pick?'Accepts multiple pickups':'Accepts multiple drops'}/></p>:null}
-    <div className="truck-inspection-people">
-      <div className="truck-inspection-person transporter">
-        <Building2 aria-hidden="true"/>
-        <div><small><Text message="Transport Provider"/></small><strong>{truck.provider_name}</strong></div>
-        <div className="truck-inspection-person-actions"><a className="truck-inspection-action profile" href={`/@${truck.provider_handle}`}><Text message="Profile"/><span aria-hidden="true">↗</span></a>{!driverPhone&&providerPhone?<a className="truck-inspection-action call" href={`tel:${providerPhone}`}><Phone aria-hidden="true"/><Text message="Call"/></a>:null}</div>
-      </div>
-      <div className="truck-inspection-person driver">
-        <PublicIdentityImage path={truck.assigned_driver_portrait_url} kind="person" label={truck.assigned_driver_first_name||''} size="small" className="truck-inspection-avatar"/>
-        <div><small><Text message={truck.driver_kind_label||'Driver'}/></small><strong>{truck.assigned_driver_first_name||<Text message="Driver not named"/>}</strong>
-          {driverPhone?<span className="truck-inspection-phone">{driverPhone}</span>:!example?<span className="truck-inspection-phone"><Text message="Phone not published"/></span>:null}
-        </div>
-        {driverPhone?<a className="truck-inspection-action call" href={`tel:${driverPhone}`}><Phone aria-hidden="true"/><Text message="Call driver"/></a>:null}
-      </div>
-    </div>
-    {!visible&&preferred?<p className="truck-inspection-private"><Text message="Current vehicle location isn’t shared."/></p>:null}
-    {example&&examplePhoto?<ExampleCargoPhoto key={truck.provider_handle+truck.vehicle_make+truck.vehicle_model}/>:null}
-    {privatePhoto?<BusinessCargoSpacePhoto key={`${privatePhoto.workspaceId}:${privatePhoto.vehicleId}`} workspaceId={privatePhoto.workspaceId} vehicleId={privatePhoto.vehicleId}/>:null}
+    <TruckAuthorityBadges authority={truck.authority}/>
     <div className="map-truck-documents">
       <TruckDocumentSummary label="Driver documents" badges={truck.driver_verification_badges}/>
       <TruckDocumentSummary label="Vehicle documents" badges={truck.truck_verification_badges}/>
+    </div>
+    <div className="truck-inspection-person-actions">
+      {!onProfile?<ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+'?'+vehicleQuery+'#vehicle'}><Text message="View truck profile"/></ProfileOriginLink>:null}
+      {example&&examplePhoto?<a className="button secondary small" href="/signup?audience=BUSINESS"><Text message="Contact transporter"/></a>:phone?<a className="button secondary small" href={'tel:'+phone}><Phone size={16} aria-hidden="true"/><Text message={truck.assigned_driver_phone?'Call driver':'Call'}/></a>:null}
     </div>
   </section>;
 }

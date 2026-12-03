@@ -1,3 +1,4 @@
+import {routeBadgePoint} from '../../../../src/lib/capacity-route-style.js';
 import { offsetSignalPath,signalLaneZoom,signalLaneLimit } from '../../../../src/lib/map-signal-offset.js';
 import type { CapacitySignal, SignalPoint } from '../api/public-capacity.ts';
 export type LngLat=[number,number];
@@ -48,6 +49,10 @@ export function signalPaths(item:CapacitySignal,zoom:number):CapacityPath[] {
   paths.push({key:'regular:'+regular.geometry+':'+JSON.stringify(points),kind:'regular',routeIndex,points:pixels.map(p=>unproject(p,laneZoom))});
  }
  return paths;
+}
+export function plannedRouteBadge(points:LngLat[],index:number,zoom:number):LngLat|null {
+ const point=routeBadgePoint(points.map(p=>{const {x,y}=project(p,zoom);return [x,y];}),index);
+ return point?unproject({x:point[0],y:point[1]},zoom):null;
 }
 export function signalBounds(items:CapacitySignal[]):[number,number,number,number]|null {
  const points=items.flatMap(item=>[...(markerLocation(item)?[markerLocation(item)!]:[]),...(item.currentVisible&&item.geometry==='ROUTE'?coordinates(item.currentPoints):[]),...(item.currentVisible?item.plannedLegs||[]:[]).flatMap(leg=>coordinates(leg.points)),...item.regular.flatMap(row=>coordinates(row.points)),...locationRing(item)]);

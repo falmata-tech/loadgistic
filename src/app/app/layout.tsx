@@ -9,7 +9,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const capabilities=providerWorkspaceCapabilities(user);
   const safeUser = {
     id: user.id,
-    name: user.name,
+    name: user.name, username:user.username,username_chosen:user.username_chosen,
     exampleAccount:user.exampleAccount,
     role: user.role,
     active: user.active,

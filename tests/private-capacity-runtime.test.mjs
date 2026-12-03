@@ -25,7 +25,7 @@ test('account capacity and network routes use the dedicated managed port',()=>{
 });
 
 test('the public Capacity page uses the business workspace for Shared with you',()=>{
-  const source=fs.readFileSync(path.join(root,'src/app/page.tsx'),'utf8');
+  const source=fs.readFileSync(path.join(root,'src/app/(market)/page.tsx'),'utf8');
   assert.doesNotMatch(source,/lib\/repository\.js|lib\/private-capacity\.js/);
   assert.match(source,/listBusinessCapacity/);
   assert.match(source,/if\(privateView&&user&&user\.role!=='CUSTOMER'\)redirect\('\/'\)/);

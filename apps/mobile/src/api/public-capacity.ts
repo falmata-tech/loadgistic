@@ -1,3 +1,4 @@
+import {canonicalVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import { discoveryParams, type TruckFilters } from './discovery.ts';
 import { capacityLoadPreference, type CapacityLoadPreference } from '../../../../src/lib/capacity-load-preferences.js';
 import {publicTruckAuthority} from '../../../../src/lib/public-truck-authority.js';
@@ -9,7 +10,7 @@ export type SignalPoint = {latitude:number;longitude:number;label:string};
 export type RegularSignal = {geometry:'ROUTE'|'RADIUS';points:SignalPoint[]};
 export type CapacitySignal = {
   authority?:TruckAuthority; id: string; vehicleId:string; provider: string; handle: string; driver: string;portrait:string;
-  truck: string; status: 'EMPTY' | 'PARTIAL' | 'FULL'; accountIsDemo?:boolean;
+  truck: string; platformNumber?:string; status: 'EMPTY' | 'PARTIAL' | 'FULL'; accountIsDemo?:boolean;
   driverPhone:string;providerPhone:string;driverKind:string;ownerDocumentsLabel:'Owner documents'|'Transport Provider documents';
   ownerBadges:PublicBadge[];driverBadges:PublicBadge[];truckBadges:PublicBadge[];
   acceptedLoads: CapacityLoadPreference | null; sharingMode: string;
@@ -77,6 +78,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       providerPhone:row.account_is_demo===true?'':publicPhone(row.contact_phone),driverKind:text(row.driver_kind_label)||'Driver',
       ownerDocumentsLabel:row.provider_organization_id?'Transport Provider documents':'Owner documents',
       ownerBadges:documentBadges(row.owner_verification_badges),driverBadges:documentBadges(row.driver_verification_badges),truckBadges:documentBadges(row.truck_verification_badges),
+      platformNumber:/^LG-(TRK|VEH)-[A-Z0-9]+(-[A-Z0-9]+)*$/i.test(text(row.platform_number))?canonicalVehicleNumber(row.platform_number):'',
       truck: [text(row.vehicle_make), text(row.vehicle_model)].filter(Boolean).join(' '),
       status: row.status,accountIsDemo:row.account_is_demo===true, sharingMode: text(row.sharing_mode), acceptedLoads: capacityLoadPreference(row.status, row.accepts_full_load, row.accepts_partial_load),
       availablePercent:row.available_percent_reported_at&&typeof row.available_percent==='number'&&Number.isInteger(row.available_percent)&&row.available_percent>=1&&row.available_percent<=99?row.available_percent:null,

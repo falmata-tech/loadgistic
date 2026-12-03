@@ -30,12 +30,12 @@ function harness(name){
   '@/lib/capacity-map-loading.js':{capacityVehicleIdentity,currentCapacitySelection,loadCapacityMapWindow:()=>{throw Error('Unexpected map fetch');},reconcileCapacityMapWindow:()=>{throw Error('Unexpected map reconciliation');}},
   '@/lib/location-privacy.js':{BUSINESS_SEARCH_PRIVACY_KM:20,obscureCoordinate:()=>{throw Error('Unexpected location');},isValidCoordinate:()=>true},
   './capacity-configuration-picker':{CapacityConfigurationPicker:'Configuration'},'./capacity-multi-options':{CapacityMultiOptions:'Options'},'./ethiopia-place-input':{EthiopiaPlaceInput:'Place'},
-  './public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckDetails:'Details'},'./loading-state':{LoadingIndicator:'Loading'},
+  './date-picker':{DatePicker:'DatePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckDetails:'Details'},'./loading-state':{LoadingIndicator:'Loading'},
   './capacity-search-results':{CapacitySearchResults:'Results',CapacityDocumentFilters:'Documents'},'./invite-transporter':{InviteTransporter:'InviteTransporter'}
  };
  const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
- const browser={setTimeout:clock.setTimeout,setInterval:()=>0,clearInterval(){},isSecureContext:true};
+ const browser={addEventListener(){},removeEventListener(){},setTimeout:clock.setTimeout,setInterval:()=>0,clearInterval(){},isSecureContext:true};
  const document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
  const exports={};new Function('require','exports','window','document',compiled)(key=>{assert.ok(key in imports,'Unexpected dependency '+key);return imports[key];},exports,browser,document);
  let props,tree,childKey,hasChild=false;

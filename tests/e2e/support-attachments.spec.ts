@@ -6,7 +6,7 @@ import {readFileSync,mkdirSync} from 'node:fs';
 import path from 'node:path';
 import {removePrivateUpload} from '../../src/lib/private-storage.js';
 import {cleanupSupportAttachments} from '../../src/lib/support-attachments.js';
-import {auditIdentity} from './audit-helpers';
+import {createAuditUser,auditIdentity} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 const sessions:(()=>Promise<unknown>)[]=[];
 test.afterEach(async()=>{for(const close of sessions.splice(0))await close();});
@@ -45,7 +45,7 @@ test('member and staff attach private files, retain old downloads and lose acces
   const pdf=Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n');
   const directory=path.resolve('artifacts/support-attachments-2026-09-14');mkdirSync(directory,{recursive:true});
   try{
-    const created=await service.auth.admin.createUser({email,password:'Loadgistic123!',email_confirm:true});expect(created.error).toBeNull();member=created.data.user!.id;
+    const created=await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true});expect(created.error).toBeNull();member=created.data.user!.id;
     expect((await service.from('profiles').update({role:'DRIVER',active:true,full_name:'Attachment Test Driver'}).eq('id',member)).error).toBeNull();
     expect((await service.from('provider_profiles').insert({user_id:member,business_name:'Attachment Test Provider',handle:`attachment-${suffix}`})).error).toBeNull();
     const agent=await auditIdentity(service,'support@loadgistic.local');

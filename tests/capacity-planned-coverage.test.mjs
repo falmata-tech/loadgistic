@@ -1,3 +1,4 @@
+import {capacityLeafletPaint} from '../src/lib/capacity-route-style.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
 import test from 'node:test';
@@ -18,8 +19,8 @@ const preferred={id:'preferred',vehicle_id:'vehicle',driver_user_id:'driver',geo
 function load(file,extra={}){
  const node=(type,props)=>({type,props:props||{}}),react={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:initial=>({current:initial}),useMemo:fn=>fn(),useEffect(){},useTransition:()=>[false,()=>{}]};
  const icons=new Proxy({},{get:(_value,key)=>key});
- const ports={'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
-  './map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
+ const ports={'./date-picker':{DateTimePicker:'DateTimePicker'},'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
+  './capacity-route-key':{CapacityRouteKey:'CapacityRouteKey'},'@/lib/capacity-route-style.js':{capacityLeafletPaint},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
   'next/image':{__esModule:true,default:'Image'},'next/link':{__esModule:true,default:'Link'},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':icons,
   '@/components/localization':{Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',useTranslation:()=>({t:message=>message})},
   '@/components/base-map-tiles':{BaseMapTiles:'Tiles'},'@/lib/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors},'@/components/offset-signal-polyline':{OffsetSignalPolyline:'OffsetPolyline'},
@@ -37,7 +38,7 @@ test('saved Planned/Preferred coverage renders without inventing a reported vehi
  const all=nodes(tree);assert.equal(all.filter(node=>node.type==='OffsetPolyline').length,2);
  assert.equal(all.filter(node=>node.type==='Circle'||node.type==='MapPointMarker').length,0,'No GPS/phone/manual point or uncertainty circle is fabricated');
  assert.deepEqual(all.find(node=>node.type==='MapContainer').props.center,[9,38]);
- assert.equal(all.some(node=>node.props.message==='Planned route'),true);
+ assert.equal(all.some(node=>node.props.message==='Current route'),true);
  assert.equal(all.some(node=>node.props.message==='Preferred route'),true);
  assert.equal(tree.props['aria-label'],'Capacity coverage');
 });
@@ -86,9 +87,11 @@ test('capacity display uses a percentage when the space is known and load prefer
 });
 
 test('coverage labels require saved route stops or area boundaries in the correct scope',()=>{
+ assert.equal(capacityCoverageLabel('current','ROUTE',route),'Current route');
  assert.equal(capacityCoverageLabel('planned','ROUTE',route),'Planned route');
  assert.equal(capacityCoverageLabel('preferred','ROUTE',route),'Preferred route');
  const boundary=[...route,point(10,38,'C')];
+ assert.equal(capacityCoverageLabel('current','RADIUS',boundary),null);
  assert.equal(capacityCoverageLabel('planned','RADIUS',boundary),null);
  assert.equal(capacityCoverageLabel('preferred','RADIUS',boundary),'Preferred area');
  assert.equal(capacityCoverageLabel('planned','RADIUS',route),null);

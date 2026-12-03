@@ -9,10 +9,10 @@ export const capacityStatusPresentation = Object.freeze({
 export const capacityMapColors = Object.freeze({
   selection: '#6c809d',
   location: '#526276',
-  preferred: '#456da5',
+  preferred: '#73549a',
   planned: '#155eef',
   selectedLocation: '#2f70da',
-  selectedPreferred: '#647b98',
+  selectedPreferred: '#73549a',
 });
 
 export function capacityMarkerLabel(status){

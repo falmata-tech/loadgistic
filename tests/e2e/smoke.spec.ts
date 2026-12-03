@@ -555,13 +555,14 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(legend.locator('.empty-status')).toHaveText('Empty');
   await expect(legend.locator('.partial-status')).toHaveText('Partial');
   await expect(legend.locator('.radius')).toHaveCount(0);
-  await expect(legend.locator('.current-route')).toHaveText('Planned route');
-  const legendColors=await legend.evaluate((key:HTMLElement)=>Object.fromEntries(['empty-status','partial-status','privacy','current-route','corridor'].map(className=>{const style=getComputedStyle(key.querySelector(`.${className}`)!,'::before');return [className,{background:style.backgroundColor,border:style.borderColor,borderTop:style.borderTopColor}];})));
+  await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route 1','Planned route 2','Preferred route']);
+  const legendColors=await legend.evaluate((key:HTMLElement)=>Object.fromEntries(['empty-status','partial-status','privacy'].map(className=>{const style=getComputedStyle(key.querySelector(`.${className}`)!,'::before');return [className,{background:style.backgroundColor,border:style.borderColor,borderTop:style.borderTopColor}];})));
   expect(legendColors['empty-status'].background).toBe('rgb(21, 94, 239)');
   expect(legendColors['partial-status'].background).toBe('rgb(35, 54, 88)');
   expect(legendColors.privacy.border).toContain('rgb(47, 112, 218)');
-  expect(legendColors['current-route'].borderTop).toBe('rgb(21, 94, 239)');
-  expect(legendColors.corridor.borderTop).toBe('rgb(100, 123, 152)');
+  const routeKeys=legend.locator('.capacity-route-key svg path');
+  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual(['#155eef','#087b75','#155766','#73549a']);
+  expect(new Set(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).size).toBe(4);
   const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
     (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2&&item.location_lat!=null);
   expect(partialTruck).toBeTruthy();
@@ -609,7 +610,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(await summaryZoom()).toBe(initialZoom);
   const truckSummaryTargets=await page.locator('.map-capacity-sheet').locator('button,a').evaluateAll((elements:any[])=>elements.map(element=>{const box=element.getBoundingClientRect();return {width:box.width,height:box.height};}));
   for(const target of truckSummaryTargets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
-  await expect(page.locator('.map-info-bubble.location')).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Vehicle and driver'}).getByRole('button',{name:'Approximate location',exact:true})).toBeVisible();
   const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
   await expect(partialAvailabilitySignal).toBeVisible();
   await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
@@ -646,9 +647,9 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await page.locator('.map-info-bubble.truck').click();
   await expect(page.locator('.map-capacity-sheet')).toBeVisible();
   await expect(page.locator('.public-map-legend .radius')).toHaveCount(0);
-  await expect(page.locator('.public-map-legend .current-route')).toHaveText('Planned route');
+  await expect(page.locator('.public-map-legend .capacity-route-key').first()).toHaveText('Current route');
   await expect(page.locator('.public-map-legend .preferred-area')).toHaveText('Preferred area');
-  await expect(page.locator('.public-map-legend .corridor')).toHaveText('Preferred route');
+  await expect(page.locator('.public-map-legend .capacity-route-key').last()).toHaveText('Preferred route');
   await expect(page.locator('.public-map-legend')).not.toContainText('Next trip');
   await page.screenshot({path:path.join(captures,`${info.project.name}-selected-truck.png`),scale:'css'});
   const closeCard=page.getByRole('button',{name:'Close map signal details'});
@@ -1156,7 +1157,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   const availabilityText=await availabilityControl.getAttribute('aria-label');
   const emptyAvailability=Boolean(availabilityText?.includes('Available space: 100%'));
   const expectedCapacityColor=capacityStatusPresentation[emptyAvailability?'EMPTY':'PARTIAL'].color;
-  await expect(summary.locator(`path[stroke="${expectedCapacityColor}"]`).first()).toBeVisible();
+  await expect(summary.locator('.capacity-setting-current-route')).toHaveAttribute('stroke',capacityMapColors.planned);
   await expect(summary.locator('.capacity-setting-truck-marker-halo')).toHaveAttribute('stroke',expectedCapacityColor);
   await expect(summary.locator(`path[stroke="${capacityMapColors.location}"]`).first()).toBeVisible();
   await expect(summary.locator('.capacity-map-key')).toContainText(emptyAvailability?'Empty vehicle marker':'Partial vehicle marker');

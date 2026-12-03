@@ -41,7 +41,7 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
   const location=selectedCapacityLocation({selection:truck.location_selection,published:publishedLocation,phone:truck.driver_location,captured});
   const regular=preferredCoverage.filter(signal=>signal.vehicle_id===truck.id&&signal.driver_user_id===truck.assigned_driver?.id);
   const preferredSignal=regular[0];
-  const planned=available?capacityCoverageLabel('planned',latest.availability_geometry,latest.current_route_points):null;
+  const planned=available?capacityCoverageLabel('current',latest.availability_geometry,latest.current_route_points):null;
   const preferred=capacityCoverageLabel('preferred',preferredSignal?.geometry,preferredSignal?.geometry==='ROUTE'?preferredSignal.route_points:preferredSignal?.area_boundary);
   const reportedSource=captured?'Driver’s phone':locationSourceLabel(latest?.location_source)||(!latest&&phoneSelected&&truck.driver_location?'Driver’s phone':'');
   return <section className="capacity-console capacity-summary-console restricted-duty-panel" data-testid="capacity-summary">

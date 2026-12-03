@@ -2,14 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import * as seo from '../src/lib/seo.js';
 
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 function view(path,extra={}){
  const states=[],refs=[],effects=[];let si=0,ri=0;
- const react={useState(value){const n=si++;if(!(n in states))states[n]=value;return[states[n],value=>{states[n]=typeof value==='function'?value(states[n]):value;}];},useRef(value){const n=ri++;return refs[n]||(refs[n]={current:value});}};
+ const react={cache:callback=>callback,useState(value){const n=si++;if(!(n in states))states[n]=value;return[states[n],value=>{states[n]=typeof value==='function'?value(states[n]):value;}];},useRef(value){const n=ri++;return refs[n]||(refs[n]={current:value});}};
  react.useEffect=callback=>effects.push(callback);
- const element=(type,props,key)=>typeof type==='function'?type(props||{}):({type,props:props||{},...(key===undefined?{}:{key})}),ports={react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx:element,jsxs:element},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/seo.js':seo,'./public-handle-input':{PublicHandleInput:props=>view('src/components/public-handle-input.tsx').render('PublicHandleInput',props)},'@/components/localization':{Localized:'Localized',Text:'Text'},'./public-identity-image.module.css':{default:{image:'identity-image',company:'company',person:'person',small:'small',normal:'normal',large:'large'}},...extra};
+ const element=(type,props,key)=>typeof type==='function'?type(props||{}):({type,props:props||{},...(key===undefined?{}:{key})}),ports={'@/lib/vehicle-number.js':vehicleNumbers,react:{__esModule:true,default:react,...react},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/seo.js':seo,'./public-handle-input':{PublicHandleInput:props=>view('src/components/public-handle-input.tsx').render('PublicHandleInput',props)},'@/components/localization':{Localized:'Localized',Text:'Text'},'./public-identity-image.module.css':{default:{image:'identity-image',company:'company',person:'person',small:'small',normal:'normal',large:'large'}},...extra};
  ports['./localization']={useTranslation:()=>({t:message=>message})};
  const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const exports={};new Function('require','exports',code)(key=>{assert.ok(key in ports,'Unexpected import '+key);return ports[key];},exports);
@@ -84,7 +85,7 @@ test('web signup separates chosen public identity from private manager details a
  const fields=()=>new Map(nodes(tree).filter(node=>node.type==='input').map(node=>[node.props.name,node.props]));
  assert.equal(fields().get('applicationType').value,'TRANSPORT_PROVIDER');assert.equal(fields().get('accountName').required,true);assert.equal(fields().get('accountName').autoComplete,'nickname');assert.equal(fields().get('handle').required,true);assert.equal(fields().get('handle').autoComplete,'username');assert.equal(fields().has('businessName'),false);assert.equal(fields().has('managerName'),false);
  assert.equal(fields().get('drivesTruck').type,'checkbox');assert.equal(fields().get('drivesTruck').disabled,true);
- assert.equal(fields().get('handle').pattern,'[a-z0-9][a-z0-9_-]{1,63}');assert.equal(fields().get('lastName').required,undefined);
+ assert.equal(fields().get('handle').pattern,String.raw`[a-z0-9][a-z0-9_\-]{1,63}`);assert.equal(fields().get('lastName').required,undefined);
  assert.equal(nodes(tree).some(node=>node.type==='input'&&node.props.type==='radio'),false,'Company and personal accounts are not competing provider categories');
  runtime.hydrate();tree=runtime.render('ProviderSignupDetailsForm',{});assert.equal(fields().get('drivesTruck').disabled,false);
  for(const key of ['firstName','lastName','phone'])assert.ok(fields().has(key));const form=nodes(tree).find(node=>node.type==='form');assert.equal(form.props.action,'/api/applications');assert.equal(form.props.method,'post');
@@ -118,5 +119,5 @@ test('signup waits for handlers before role selection or submission while name d
 });
 
 test('web handles normalize a pasted @name and case without changing canonical validation',()=>{
- const tree=view('src/components/public-handle-input.tsx').render('PublicHandleInput',{name:'handle',required:true}),input={value:'@Blue-ROAD'};tree.props.onInput({currentTarget:input});assert.equal(input.value,'blue-road');assert.equal(tree.props.minLength,2);assert.equal(tree.props.maxLength,64);assert.equal(tree.props.pattern,'[a-z0-9][a-z0-9_-]{1,63}');
+ const tree=view('src/components/public-handle-input.tsx').render('PublicHandleInput',{name:'handle',required:true}),input={value:'@Blue-ROAD'};tree.props.onInput({currentTarget:input});assert.equal(input.value,'blue-road');assert.equal(tree.props.minLength,2);assert.equal(tree.props.maxLength,64);assert.equal(tree.props.pattern,String.raw`[a-z0-9][a-z0-9_\-]{1,63}`);
 });

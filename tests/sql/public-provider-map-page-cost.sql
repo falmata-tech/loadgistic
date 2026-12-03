@@ -18,7 +18,7 @@ begin
   perform public.accept_content_policy(actor,'2026-10-09');
   insert into public.vehicles(id,provider_profile_id,platform_number,label,category,make,model,
    cargo_configuration,plate,use_basis,active)
-   values(vehicle,provider,'LG-MAP-178-'||n,'Synthetic map vehicle','Cargo van','Synthetic',
+   values(vehicle,provider,'LG-VEH-MAP-178-'||n,'Synthetic map vehicle','Cargo van','Synthetic',
     'Map','Cargo van','MAP-178-'||n,'OWNED',true);
   perform public.update_fleet_driver_access(actor,jsonb_build_object('driver_user_id',actor,
    'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
@@ -42,7 +42,7 @@ declare all_ids jsonb;selected_handle text;first_row jsonb;query jsonb;old_rows 
  cursor_time timestamptz;cursor_id uuid;
 begin
  select jsonb_agg(id) into strict all_ids from public.vehicles
-  where platform_number like 'LG-MAP-178-%';
+  where platform_number like 'LG-VEH-MAP-178-%';
  if jsonb_array_length(all_ids)<>2 then raise exception 'MAP_COST_FIXTURE_MISSING';end if;
  if (select count(*) from public.public_capacity_page_pre_perf178(
   jsonb_build_object('vehicle_ids',all_ids),null,null,14))<>2
@@ -97,4 +97,4 @@ end $test$;
 rollback;
 select case when count(*)=0 then 'MAP_COST_FIXTURE_ROLLED_BACK'
  else 'MAP_COST_FIXTURE_REMAINS' end from public.vehicles
-where platform_number like 'LG-MAP-178-%';
+where platform_number like 'LG-VEH-MAP-178-%';

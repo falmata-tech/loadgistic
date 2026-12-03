@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,7 +12,7 @@ function runtime(data,request=async()=>{}){
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});}};
  class ApiError extends Error{constructor(status){super('Request needs reloading.');this.status=status;}}
  const hosts=Object.fromEntries(['Page','Title','Copy','Card','Field','Button','ErrorText','ActivityIndicator','Redirect','DatePicker','PlacePicker','Choices','ConfirmationButton','WorkspaceAction','WorkspaceTaskHeader','WorkspaceFact'].map(name=>[name,name]));
- const ports={React,...hooks,...hosts,ApiError,router:{back(){backs++;}},useLocalSearchParams:()=>({id:'shipment'}),useLanguage:()=>({t:text=>text}),useAccount:()=>({session:{user:{id:'provider'}},request}),useAccountQuery:()=>({data,error:'',loading:false,reload:async()=>{}})};
+ const ports={React,formatWeekdayDate,...hooks,...hosts,ApiError,router:{back(){backs++;}},useLocalSearchParams:()=>({id:'shipment'}),useLanguage:()=>({t:text=>text}),useAccount:()=>({session:{user:{id:'provider'}},request}),useAccountQuery:()=>({data,error:'',loading:false,reload:async()=>{}})};
  const parsed=ts.createSourceFile('shipment-manage.tsx',readFileSync(new URL('../src/screens/shipment-manage.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((item,index)=>resolve(item,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
@@ -40,7 +41,7 @@ test('later provider correction preserves the locked delivery date while retaini
  const view=runtime({...fixture,status:'LOADING',actions:['CORRECT']});
  let tree=view.render();find(tree,'WorkspaceAction').props.onPress();tree=view.render();
  assert.equal(find(tree,'DatePicker',node=>node.props.message==='Expected delivery'),undefined);
- assert.equal(find(tree,'WorkspaceFact',node=>node.props.message==='Expected delivery')?.props.value,fixture.deliveryDate);
+ assert.equal(find(tree,'WorkspaceFact',node=>node.props.message==='Expected delivery')?.props.value,formatWeekdayDate(fixture.deliveryDate,'en'));
  assert.ok(find(tree,'WorkspaceFact',node=>node.props.message==='Route'));
  assert.equal(find(tree,'DatePicker',node=>node.props.message==='Expected pickup')?.props.disabled,false);
  assert.ok(find(tree,'Field',node=>node.props.message==='Cargo'));

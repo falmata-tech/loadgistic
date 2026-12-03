@@ -1,3 +1,4 @@
+import {DisplayDate} from '@/components/display-date';
 
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
@@ -46,10 +47,10 @@ export default async function SupportInboxPage({searchParams}:{searchParams:Prom
       {result.items.map((item:any)=><article key={item.id}>
         {item.status==='WAITING'?<div className="support-conversation-main">
           <span className="support-avatar">{item.customer_name.split(' ').slice(0,2).map((part:string)=>part[0]).join('')}</span>
-          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · {new Date(item.last_message_at).toLocaleString()}</small></span>
+          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · <DisplayDate value={item.last_message_at} time/></small></span>
         </div>:<Link className="support-conversation-main" href={teamConversationHref('support',item.id,returnTo)}>
           <span className="support-avatar">{item.customer_name.split(' ').slice(0,2).map((part:string)=>part[0]).join('')}</span>
-          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · {new Date(item.last_message_at).toLocaleString()}</small></span>
+          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · <DisplayDate value={item.last_message_at} time/></small></span>
         </Link>}
         <StatusPill status={item.status}/>
         {item.status==='WAITING'?(item.can_claim===true?<form action={`/api/support/conversations/${item.id}/claim`} method="post"><input type="hidden" name="returnTo" value={returnTo}/><button className="button small"><UserCheck aria-hidden="true"/><Text message="Claim"/></button></form>:null):<Link className="button secondary small" href={teamConversationHref('support',item.id,returnTo)}><Inbox aria-hidden="true"/><Text message="Open"/></Link>}

@@ -1,3 +1,4 @@
+import {canonicalVehicleNumber} from '../src/lib/vehicle-number.js';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {pilotUuid} from './production-pilot-policy.mjs';
@@ -34,7 +35,7 @@ function localUuid(key){
 }
 function entry(suffix,number,expected,next){
  const key='veh-public-'+suffix;
- return {key,platform_number:'LG-TRK-'+number,vehicle_ids:[localUuid(key),pilotUuid(key)],expected,next};
+ return {key,platform_number:'LG-VEH-'+number,vehicle_ids:[localUuid(key),pilotUuid(key)],expected,next};
 }
 const hostedSmall=[
  ['fleet-01-2','F0102','Toyota','Vitz',van,'Toyota','Hiace'],
@@ -71,7 +72,7 @@ export function freightExampleReplacement(vehicle){
  const binding=vehicle.vehicle_id??localUuid(vehicle.key);
  const plans=FREIGHT_EXAMPLE_REPLACEMENTS.filter(row=>row.key===vehicle.key&&row.vehicle_ids.includes(binding));
  const matches=state=>Object.entries(state).every(([key,value])=>JSON.stringify(vehicle[key])===JSON.stringify(value));
- const plan=plans.find(row=>row.platform_number===vehicle.platform_number&&(matches(row.expected)||matches(row.next)));
+ const plan=plans.find(row=>row.platform_number===canonicalVehicleNumber(vehicle.platform_number)&&(matches(row.expected)||matches(row.next)));
  if(!plan){
    const retired=[car,motorcycle,container,equipment];
    if(plans.length||retired.includes(vehicle.cargo_configuration)||vehicle.supported_trailer_configurations?.some(value=>retired.includes(value)))

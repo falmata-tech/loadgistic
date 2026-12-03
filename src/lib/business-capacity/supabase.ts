@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {canonicalVehicleNumber} from '../vehicle-number.js';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {listSupabaseBusinessCapacity} from '../repository/supabase.js';
 import {BusinessWorkspaceError,businessId} from '../business-workspaces/domain.js';
@@ -45,7 +46,7 @@ export function businessCapacitySearchPort(client:BusinessRpcPort=createSupabase
  return {async search(actorId:string,workspaceId:string,text:string,page=1){
   businessId(actorId);businessId(workspaceId);
   if(typeof text!=='string'||text.trim().length>120||!Number.isSafeInteger(page)||page<1||page>10000)throw new BusinessWorkspaceError('INVALID_BUSINESS_INPUT');
-  const {data,error}=await client.rpc('business_capacity_search',{actor_user_id:actorId,target_workspace_id:workspaceId,search_text:text.trim(),requested_page:page});
+  const {data,error}=await client.rpc('business_capacity_search',{actor_user_id:actorId,target_workspace_id:workspaceId,search_text:canonicalVehicleNumber(text),requested_page:page});
   if(error)throw new BusinessWorkspaceError(error.message.includes('BUSINESS_FORBIDDEN')?'BUSINESS_FORBIDDEN':'BUSINESS_UNAVAILABLE');
   const result=searchResult.safeParse(data);if(!result.success)throw new BusinessWorkspaceError('BUSINESS_UNAVAILABLE');
   return {...result.data,items:result.data.items.map(item=>({...item,accountName:item.account_name||item.owner,managerName:item.manager_name||'',kind:item.kind==='OWNER_OPERATOR'?'SELF_MANAGED_DRIVER' as const:item.kind}))};

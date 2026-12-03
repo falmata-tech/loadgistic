@@ -4,6 +4,7 @@
 import {Text,FeedbackText,useTranslation} from '@/components/localization';
 import {CAPACITY_LOAD_CHOICES,capacityLoadExplanation} from '@/lib/capacity-load-preferences';
 import {TripPlanEditor} from './trip-plan';
+import {DateTimePicker} from './date-picker';
 import React from 'react';
 import Link from 'next/link';
 import { Boxes, MapPin, Plus, PowerOff, RefreshCw, Route, Save, Trash2, Truck, Users } from 'lucide-react';
@@ -116,8 +117,8 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
           <fieldset className="capacity-journey-fields">
             <legend><Text message="Journey times (optional)"/></legend>
             <div className="capacity-journey-inputs">
-            <label><Text message="Journey departure"/><input type="datetime-local" name="journeyStartAt" defaultValue={capacityJourneyInput(current?.journey_start_at)}/></label>
-            <label><Text message="Journey arrival"/><input type="datetime-local" name="journeyEndAt" defaultValue={capacityJourneyInput(current?.journey_end_at)}/></label>
+            <DateTimePicker label="Journey departure" name="journeyStartAt" defaultValue={capacityJourneyInput(current?.journey_start_at)}/>
+            <DateTimePicker label="Journey arrival" name="journeyEndAt" defaultValue={capacityJourneyInput(current?.journey_end_at)}/>
             </div>
             <p className="meta"><Text message="Times are in Ethiopia (EAT)."/></p>
           </fieldset>

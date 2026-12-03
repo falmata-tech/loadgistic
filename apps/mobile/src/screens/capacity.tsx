@@ -172,7 +172,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
   if(brokerId){
     try{laneFilters=savedLaneFilters({...filters,origin:filters.originLabel,destination:filters.destinationLabel,currentArea:filters.currentAreaLabel});}catch{/* Invalid drafts cannot be saved. */}
   }
-  const examplesDisclosed=signedOutPrivate&&items.length>0&&items.every(item=>item.accountIsDemo===true);
+  const examplesDisclosed=signedOutPrivate;
   // Reconcile the selected vehicle against each refreshed result. Applying a
   // filter should keep its details when it still matches, and remove them when
   // it no longer appears in the returned vehicles.
@@ -240,7 +240,6 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
           style={({pressed})=>[styles.mapButton,pressed&&styles.mapButtonActive]}>
           <AppIcon name="filters" size={19} color={palette.blue}/><Text style={styles.link}>{t('Filter')}{filterCount(peopleSearchFilters(filters))?` (${filterCount(peopleSearchFilters(filters))})`:''}</Text>
         </Pressable></View>
-        {examplesDisclosed&&<Text style={styles.exampleNotice}>{t('Example vehicles')}</Text>}
       </View>}
       {drawer&&canLoad&&<ResultsDrawer top={controlsHeight+20} bottom={bottomInset} onClosing={search.cancel} onClose={closeSearch}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:14}}><View style={styles.search}><View style={styles.inputFrame}><TextInput accessibilityLabel={t('Search transporters')} placeholder={t('Account name, manager or @handle')} placeholderTextColor="#526875" value={input} maxLength={120} onChangeText={search.changeInput} onSubmitEditing={submitSearch} returnKeyType="search" style={styles.input}/><Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={search.clear} style={styles.inputClear}><AppIcon name="close" color="#155eef" size={19}/></Pressable></View><Pressable accessibilityRole="button" accessibilityLabel={t('Search')} accessibilityState={{disabled:!validSearch}} disabled={!validSearch} onPress={submitSearch} style={[styles.button,!validSearch&&{opacity:0.55}]}><AppIcon name="search" color="#fff"/></Pressable></View>{!validSearch?<Text style={styles.copy}>{t(input.trim()?'Enter at least two characters.':'Search by account name, manager, @handle or city.')}</Text>:profileState?<DiscoveryResults result={profileResult} loading={profileState.loading} error={profileState.error} onPage={search.onPage} onRetry={search.retry} onMap={showProfile}/>:<LoadingBar label="Finding transporters"/>}</ScrollView></ResultsDrawer>}
       {loading && <View style={styles.loading}><LoadingBar label="Loading vehicle availability"/></View>}
@@ -254,7 +253,6 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
 const styles = StyleSheet.create({
   screen:{flex:1,backgroundColor:palette.canvas},
   intro:{marginHorizontal:6,marginTop:6,marginBottom:6,padding:10,gap:8,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface},
-  exampleNotice:{alignSelf:'flex-start',paddingHorizontal:6,paddingVertical:2,borderRadius:6,color:palette.muted,backgroundColor:palette.surface,fontSize:12,lineHeight:16},
   title:{fontSize:19,lineHeight:23,fontWeight:'800',color:palette.ink},
   modeTabs:{flexDirection:'row',gap:4,padding:3,borderWidth:1,borderColor:palette.border,borderRadius:8,backgroundColor:palette.canvas},
   modeTab:{flex:1,minWidth:0,minHeight:44,borderWidth:1,borderColor:'transparent',borderRadius:6,padding:6,justifyContent:'center'},

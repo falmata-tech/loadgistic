@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import {capacityCoverageLabel} from '../../../src/lib/capacity-coverage-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ function fixture(extra={}){return parseCapacityPage({items:[{id:'public-signal',
 function components({expanded=null,locale='en'}={}){
  const messages=locale==='en'?{}:{...JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),...nativeMessages[locale],...gpsMessages[locale]},calls=[],changes=[],translated=[];
  const t=(message,values={})=>{translated.push(message);return translateMessage(messages,message,values);};
- const dependencies={React,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
+ const dependencies={React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
  const path='../src/components/capacity-truck-details.tsx',source=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node))),compiled=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
  new Function(...Object.keys(dependencies),'exports',compiled)(...Object.values(dependencies),exports);return {...exports,calls,changes,translated,t};
 }
@@ -107,7 +108,7 @@ test('document groups count only current reviews, expand public dates and disclo
  const c=components({expanded:'driver'}),truck=fixture({owner_verification_badges:[{type:'BUSINESS_LICENSE',verified:true}],driver_verification_badges:[{type:'DRIVER_IDENTITY',verified:true,reviewedAt:'2026-10-22',storage_path:'private-file'},{type:'DRIVER_IDENTITY',verified:true,expired:true,expiresOn:'2020-01-01'}]}),tree=c.CapacityDocumentGroups({truck}),all=nodes(tree),buttons=all.filter(node=>node.type==='Pressable');
  assert.deepEqual(buttons.map(button=>button.props.accessibilityLabel),['Driver documents','Vehicle documents']);for(const button of buttons)assert.ok(style(button).minHeight>=44);
  assert.ok(!text(tree).includes('Business License'));
- assert.equal(buttons[0].props['aria-expanded'],true);assert.ok(text(tree).includes('1 of 2 reviewed'));assert.ok(text(tree).includes('Expired'));assert.ok(text(tree).includes('2020-01-01'));assert.ok(text(tree).includes('Reviewed 2026-10-22.'));
+ assert.equal(buttons[0].props['aria-expanded'],true);assert.ok(text(tree).includes('1 of 2 reviewed'));assert.ok(text(tree).includes('Expired'));assert.ok(text(tree).includes(formatWeekdayDate('2020-01-01','en')));assert.ok(text(tree).includes('Reviewed '+formatWeekdayDate('2026-10-22','en')+'.'));
  assert.ok(!JSON.stringify(tree).includes('private-file'));assert.equal(all.filter(node=>node.type==='Link').length,0);buttons[0].props.onPress();assert.deepEqual(c.changes,[null]);
  const empty=components({expanded:'driver'}).CapacityDocumentGroups({truck:fixture()});assert.ok(text(empty).includes('No current reviewed evidence.'));assert.ok(!text(empty).includes('Loadgistic reviewed'));
 });
@@ -123,4 +124,15 @@ test('truck-only modal sizing keeps its map center and leaves sixteen-pixel view
   const host={left:0,top,width,height:mapHeight},frame=capacityDetailFrame(host,{width,height});assert.equal(frame.top+frame.height/2,top+mapHeight/2);assert.ok(frame.left>=0&&frame.left+frame.width<=width);assert.ok(frame.top>=0&&frame.top+frame.height<=height);assert.ok(frame.height>=mapHeight,'authorized details may use viewport room beyond the map');
   const content={top:frame.top+16,bottom:frame.top+frame.height-16};assert.ok(content.top>=16&&content.bottom<=height-16);
  }
+});
+
+test('sample vehicle identity uses its published number and handle, while contact opens business signup',()=>{
+ const truck=fixture({account_is_demo:true,vehicle_make:'Isuzu',vehicle_model:'NPR',platform_number:'LG-TRK-007',provider_handle:'north-freight'});
+ const c=components(),details=c.CapacityTruckDetails({truck,compact:true,examplesDisclosed:true}),body=text(details);
+ assert.match(body,/LG-VEH-007 · @north-freight/);assert.doesNotMatch(body,/Example vehicle|Example network/);
+ const contact=c.CapacityTruckContact({truck,profile:true,example:true,onOpenProfile:()=>{}});
+ const links=nodes(contact).filter(n=>n.type==='Link');
+ assert.ok(links.some(link=>link.props.href==='/signup?from=capacity&setup=business'));
+ assert.ok(links.some(link=>link.props.href.params?.handle==='north-freight'&&link.props.href.params.example==='1'));
+ assert.deepEqual(c.calls,[]);
 });

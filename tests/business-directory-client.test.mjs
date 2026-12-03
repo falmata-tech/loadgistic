@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as contract from '../src/lib/business-directory/client-contract.js';
+import {todayDate} from '../src/lib/date-calendar.js';
 
 const workspaceId='10000000-0000-4000-8000-000000000001',requestId='20000000-0000-4000-8000-000000000001';
 const badges=()=>contract.businessDocumentTypes.map(type=>({type,verified:false,expired:false,reviewedAt:null,expiresOn:null}));
@@ -32,7 +33,7 @@ const settle=async()=>{for(let n=0;n<12;n++)await Promise.resolve();};
 function runtime(path,ports={}){
  const states=[],refs=[],effects=[],effectSlots=[];let si=0,ri=0,ei=0;
  const react={useState(initial){const index=si++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return[states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useRef(initial){const index=ri++;return refs[index]||(refs[index]={current:initial});},useEffect(callback,deps){const index=ei++,old=effectSlots[index];if(!old||!deps||deps.some((item,n)=>item!==old.deps?.[n])){effects.push(()=>{old?.cleanup?.();effectSlots[index]={deps,cleanup:callback()};});}}};
- const element=(type,props)=>({type,props:props||{}}),known={react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx:element,jsxs:element},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/business-directory/client-contract.js':contract,'../../../../src/lib/business-directory/client-contract.js':contract,'./business-directory':{BusinessDocumentBadges:'BusinessDocumentBadges'},'./date-picker':{DatePicker:'DatePicker'},'./localization':{Text:'Text',Localized:'Localized'},'./business-directory.module.css':{default:{}},...ports};
+ const element=(type,props)=>({type,props:props||{}}),known={react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx:element,jsxs:element},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/business-directory/client-contract.js':contract,'../../../../src/lib/business-directory/client-contract.js':contract,'./business-directory':{BusinessDocumentBadges:'BusinessDocumentBadges'},'./date-picker':{DatePicker:'DatePicker'},'@/lib/date-calendar':{todayDate},'./localization':{Text:'Text',Localized:'Localized'},'./business-directory.module.css':{default:{}},...ports};
  const source=readFileSync(path,'utf8'),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in known,'Unexpected import '+name);return known[name];},exports);
  return{render(name,props={}){si=ri=ei=0;return exports[name](props);},renderComponent(component,props={}){si=ri=ei=0;return component(props);},flush(){while(effects.length)effects.shift()();}};

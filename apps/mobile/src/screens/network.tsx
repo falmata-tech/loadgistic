@@ -3,6 +3,7 @@ import {AccountVehicleSharing,type AccountVehicleGrant} from '../components/acco
 import type {AccountConnection} from '../../../../src/lib/account-directory';
 import {AccountDirectoryNative} from '../components/account-directory';
 import {WorkspaceTabs,WorkspaceTaskPane} from '../components/workspace-task';
+import {canonicalVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {capacitySharingLabel} from '../../../../src/lib/capacity-sharing';
 import {useLanguage} from '../localization/provider';
 import { ProfileSetup } from '../components/profile-setup';
@@ -26,7 +27,8 @@ function ProviderNetwork(){
   if(query.loading)return <Page><LoadingSpinner/></Page>;
   if(query.data&&!query.data.vehicles.length)return <Page><Title message="Network"/><Copy message="Ask your fleet owner to assign a vehicle before sharing capacity."/></Page>;
  }
- const matches=(query.data?.vehicles||[]).filter(vehicle=>`${vehicle.label} ${vehicle.driver}`.toLowerCase().includes(vehicleSearch.trim().toLowerCase()));
+ const search=canonicalVehicleNumber(vehicleSearch).toLowerCase();
+ const matches=(query.data?.vehicles||[]).filter(vehicle=>`${vehicle.label} ${vehicle.driver}`.toLowerCase().includes(search));
  const selected=matches.find(vehicle=>vehicle.id===selectedVehicleId)||matches[0];
  function openView(next:string){
   setView(next);

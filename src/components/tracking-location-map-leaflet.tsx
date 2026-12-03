@@ -1,4 +1,5 @@
 "use client";
+import {DisplayDate} from '@/components/display-date';
 import {capacityMapColors} from '@/lib/capacity-status-presentation';
 
 
@@ -51,6 +52,6 @@ export default function TrackingLocationMapLeaflet({route,location,truck,onTruck
     {location&&!truck&&publishedSource?<MapPointMarker position={[location.coordinate[1],location.coordinate[0]]} radius={6} className="tracking-reported-center" label={markerLabel} fill={capacityMapColors.location} weight={2}>
       <Tooltip direction="top"><Text message="Reported vehicle area"/><br/><Text message={publishedSource}/></Tooltip>
     </MapPointMarker>:null}
-    {location&&truck?<MapCalloutMarker position={[location.coordinate[1],location.coordinate[0]]} size={[64,64]} className={`tracking-truck-marker ${markerStyles.marker}`} html={trackingMarkerContent(truck.configuration,location.source,t)} label={markerLabel} onClick={onTruckClick}><Tooltip direction="top"><Text message="Reported vehicle area"/>{publishedSource?<><br/><Text message={publishedSource}/></>:null}{location.demo===true?<><br/><Text message="Demo location"/></>:null}{location.updatedAt?<><br/>{new Date(location.updatedAt).toLocaleString()}</>:null}</Tooltip></MapCalloutMarker>:null}
+    {location&&truck?<MapCalloutMarker position={[location.coordinate[1],location.coordinate[0]]} size={[64,64]} className={`tracking-truck-marker ${markerStyles.marker}`} html={trackingMarkerContent(truck.configuration,location.source,t)} label={markerLabel} onClick={onTruckClick}><Tooltip direction="top"><Text message="Reported vehicle area"/>{publishedSource?<><br/><Text message={publishedSource}/></>:null}{location.demo===true?<><br/><Text message="Demo location"/></>:null}{location.updatedAt?<><br/><DisplayDate value={location.updatedAt} time/></>:null}</Tooltip></MapCalloutMarker>:null}
   </MapContainer></div>;
 }

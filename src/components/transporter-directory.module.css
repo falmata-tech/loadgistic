@@ -1,6 +1,6 @@
-.workspace{width:100%;height:100%;min-height:0;overflow:hidden;border:1px solid #c6d2df;border-radius:12px;background:#ecf1f5;color:#10253b;container-type:inline-size}
+.workspace{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden;border:1px solid #c6d2df;border-radius:12px;background:#ecf1f5;color:#10253b;container-type:inline-size}
 .embedded{height:clamp(300px,55dvh,500px)}
-.stage{display:flex;height:100%;min-height:inherit}
+.stage{display:flex;flex:1;min-height:0}
 .canvas{position:relative;isolation:isolate;flex:1;min-width:0;min-height:0}
 .map{position:absolute;inset:0;height:100%;width:100%}
 .tools{position:absolute;z-index:500;top:12px;left:12px;right:8px;display:flex;gap:6px;pointer-events:none}
@@ -16,7 +16,11 @@
 .artMain{position:relative;display:block;width:83%;height:83%;overflow:hidden;border:2px solid #245582;border-radius:50%;background:#fff;box-shadow:0 1px 3px #17314926}
 .artFace .artMain svg,.artFace .artMain img,.map .artFace .artMain img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:90%;height:90%;object-fit:contain}
 .driverBadge{position:absolute;left:0;bottom:0;width:42%;height:42%}.driverBadge svg{display:block;width:100%;height:100%}
-.artCount{position:absolute;right:0;top:0;display:grid;place-items:center;min-width:21px;height:21px;padding:0 3px;border:2px solid white;border-radius:12px;background:#193e65;color:white;font:700 11px/16px system-ui}
+.clusterFace{width:83%;height:83%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;background:var(--cluster-fill);border:2px solid #fff;outline:2px solid var(--cluster-ring);color:#fff;line-height:1;font-family:system-ui}
+.vehicleCluster{border-radius:50%}.fleetCluster{border-radius:12px}
+.clusterFace b{font-size:19px;font-weight:780;line-height:21px;font-variant-numeric:tabular-nums}
+.clusterFace small{display:block;max-width:100%;font-size:9px;line-height:11px;font-weight:700}
+.clusterFace small svg{display:block;width:20px;height:11px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .rowArt{display:inline-block;width:36px;height:36px;flex:none}.rowArt .artMain{border-width:1px}
 .panel{display:flex;flex:0 0 clamp(300px,33%,375px);flex-direction:column;min-height:0;min-width:0;overflow:hidden;border-left:1px solid #b6c7d9;background:white;color:#142943;font-size:14px;line-height:1.35}
 .head,.cardHead,.cardActions{display:flex;flex-shrink:0;align-items:center;gap:10px;padding:12px 15px}
@@ -48,7 +52,7 @@
 .metrics>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px;padding-inline:9px}
 .metrics>div:first-child{padding-inline-start:0;border-right:1px solid #dbe5ee}.metrics dt{align-items:flex-start;gap:4px;color:#4a6177;font-size:12px;line-height:1.22}.metrics dd{margin:0;font-weight:750;font-size:19px;color:#183653;line-height:1}
 .fleetHeading{justify-content:space-between;margin:12px 0 1px}.fleetHeading h3{margin:0;font-size:14px}.fleetHeading span{font-size:12px;color:#4b667e}
-.vehicleText{min-width:0;flex:1;display:grid;gap:2px}.vehicleText strong{color:#193652;font-size:14px;overflow-wrap:anywhere}.vehicleText small{color:#50667a;font-size:12px;overflow-wrap:anywhere}.reviewedIcon{color:#174c92}
+.profileHandle{display:block;color:#365775;font-size:12px;line-height:1.25;overflow-wrap:anywhere}.vehicleText{min-width:0;flex:1;display:grid;gap:2px}.vehicleText strong{color:#193652;font-size:14px;overflow-wrap:anywhere}.vehicleText small{color:#50667a;font-size:12px;overflow-wrap:anywhere}.reviewedIcon{color:#174c92}
 .back{background:transparent;border:0;padding:4px 0 7px;color:#1659a4;font-size:13px;font-weight:650;min-height:34px}
 .cardActions{border-top:1px solid #d6e2ed;gap:7px;padding:10px 13px}
 .cardActions a{display:flex;flex:1;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:6px 8px;border-radius:7px;text-align:center;text-decoration:none;font-size:13px;font-weight:700;line-height:1.2}
@@ -67,3 +71,5 @@
 .detailDialog .expanded{width:100%;height:min(610px,82dvh);max-height:82dvh;border:0}
 .detailDialog .expand{display:grid}
 @container(max-width:670px){.expand{display:grid;place-items:center;flex:none;width:33px;height:40px;border:0;border-radius:6px;background:transparent;color:#405c79;cursor:pointer}}
+
+.exampleNotice{flex:none;background:#f3f6fa;border-top:1px solid #c4d1df;color:#52677b;font-size:12px;line-height:1.25;padding:4px 10px}.overflowList{flex:none;min-height:44px;border:0;border-top:1px solid #b6c7d9;padding:5px 12px;background:#fff;color:#164d8c;text-align:start;cursor:pointer;font:700 13px/1.2 system-ui}

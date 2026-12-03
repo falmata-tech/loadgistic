@@ -1,3 +1,4 @@
+import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 // This runs before Router's query parser. Do not log incoming URLs: they may
 // contain credentials even when rejected. No network or session mutation here.
 const unavailable = '/link-unavailable';
@@ -17,9 +18,9 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     decodeURIComponent(path);
     const relative = path.startsWith('/') && !path.startsWith('//');
     const url = new URL(path, 'https://loadgistic.com');
-    if (url.username || url.password || url.hash) return unavailable;
+    if (url.username || url.password || url.hash && url.hash!=='#vehicle') return unavailable;
     if (development && url.protocol === 'exp+loadgistic:' && url.hostname === 'expo-development-client') {
-      if (url.port || (url.pathname && url.pathname !== '/') || [...url.searchParams.keys()].join() !== 'url') return unavailable;
+      if (url.hash || url.port || (url.pathname && url.pathname !== '/') || [...url.searchParams.keys()].join() !== 'url') return unavailable;
       const metro = new URL(url.searchParams.get('url') || '');
       return metro.protocol === 'http:' && ['127.0.0.1', 'localhost', '10.0.2.2'].includes(metro.hostname)
         && /^808[1-9]$/.test(metro.port) && !metro.username && !metro.password && !metro.search && !metro.hash
@@ -38,6 +39,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     if (route === '/track') route = '/visitor-tracking';
     const sharedAlias=route==='/shared-capacity';
     const profileAlias=route.match(/^\/@([a-zA-Z0-9][a-zA-Z0-9_-]{1,63})$/);
+    if(url.hash&&(!(route==='/transporter'||profileAlias)||!url.searchParams.has('vehicle')&&!url.searchParams.has('truck')))return unavailable;
     const entries = [...url.searchParams.entries()];
     if (entries.some(([key, value]) => /[\u0000-\u001f\u007f]/.test(key + value))) return unavailable;
     const params = new URLSearchParams();
@@ -47,12 +49,20 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     }else if(sharedAlias){
       if(entries.length)return unavailable;
       route='/';params.set('view','private');
-    }else if(profileAlias){
-      if(entries.length)return unavailable;
-      route='/transporter';params.set('handle',profileAlias[1]);
-    }else if (route === '/transporter') {
-      if (entries.length !== 1 || entries[0][0] !== 'handle' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(entries[0][1])) return unavailable;
-      params.set('handle', entries[0][1]);
+    }else if(profileAlias||route==='/transporter'){
+      if(new Set(entries.map(([key])=>key)).size!==entries.length)return unavailable;
+      const handle=profileAlias?.[1]||url.searchParams.get('handle')||'';
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(handle)||profileAlias&&url.searchParams.has('handle'))return unavailable;
+      if(url.searchParams.has('truck')&&url.searchParams.has('vehicle'))return unavailable;
+      route='/transporter';params.set('handle',handle);
+      for(const [key,value] of entries){
+        if(key==='handle'&&!profileAlias)continue;
+        if(key==='truck'&&uuid.test(value))params.set(key,value);
+        else if(key==='vehicle'&&profileVehicleNumber(value))params.set(key,profileVehicleNumber(value));
+        else if(key==='example'&&value==='1')params.set(key,value);
+        else if(key==='origin'&&['directory','capacity','tracking'].includes(value))params.set(key,value);
+        else return unavailable;
+      }
     } else if (recordRoutes.has(route)) {
       if (entries.length !== 1 || entries[0][0] !== 'id' || !uuid.test(entries[0][1])) return unavailable;
       params.set('id', entries[0][1]);

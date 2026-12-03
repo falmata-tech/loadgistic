@@ -8,6 +8,6 @@ export const dynamic='force-dynamic';
 export const metadata={title:'Your workspaces | Loadgistic',robots:{index:false,follow:false}};
 export default async function WorkspaceChoicePage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const query=await searchParams;
- const user=await workspaceChoiceIdentity();
+ const user=await workspaceChoiceIdentity(query.start==='business'?'/workspaces?start=business':'/workspaces');
  return <><PublicHeader/><main className="page container" style={{maxWidth:950,paddingBottom:100}}><header className="page-header"><div><h1 className="page-title"><Text message="Your workspaces"/></h1><p className="page-subtitle"><Text message="Choose where you want to work."/></p></div></header><ContentPolicyConsent actorId={user.id}><BusinessWorkspaceChoice workspaces={user.business_workspaces||[]} invitations={user.business_invitations||[]} providerAvailable={Boolean(user.provider_workspace_available)} canCreateProvider={await managedProviderSignupEligible(user.id)} startBusiness={query.start==='business'}/></ContentPolicyConsent></main></>;
 }

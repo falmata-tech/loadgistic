@@ -6,7 +6,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {auditFleetProvider,auditFleetDriver,auditDeleteVehicles,auditOpenTrackingProgress,checked,localAuditService} from './audit-helpers';
+import {createAuditUser,auditFleetProvider,auditFleetDriver,auditDeleteVehicles,auditOpenTrackingProgress,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity,refreshProviderCapacityLocation} from '../../src/lib/provider-capacity.js';
@@ -36,7 +36,7 @@ function fixture(db:SupabaseClient,info:TestInfo){
  }
  async function makeOwner(){owner=await auditFleetProvider(db,'operations-connected');publication=localFleetPublication(db,owner);identities.push(owner.id);remember();return owner;}
  async function staff(operations:boolean){
-  const id=checked(await db.auth.admin.createUser({email:`operations-controls-${randomUUID()}@example.test`,email_confirm:true})).user.id;identities.push(id);remember();
+  const id=checked(await createAuditUser(db,{email:`operations-controls-${randomUUID()}@example.test`,email_confirm:true})).user.id;identities.push(id);remember();
   checked(await db.from('profiles').update({role:'SUPPORT',active:true,full_name:'Synthetic Operations reviewer'}).eq('id',id));
   checked(await db.from('support_agent_profiles').insert({user_id:id,active:true,available:false,can_manage_customers:false,can_manage_trust:false,can_manage_billing:false,can_manage_support:false,can_manage_brokerage:false,can_manage_featured:false,can_manage_operations:operations}));return id;
  }

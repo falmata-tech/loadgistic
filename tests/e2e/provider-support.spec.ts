@@ -2,11 +2,11 @@ import {test,expect as baseExpect} from './browser-test';
 const expect=baseExpect.configure({timeout:30000});
 import type {Page,Browser} from 'playwright-core';
 import {randomUUID} from 'node:crypto';
-import {localAuditService,checked} from './audit-helpers';
+import {createAuditUser,localAuditService,checked} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 
 test('transport companies, owner-operators and company drivers retain dashboard conversations',async({page,browser}:{page:Page;browser:Browser},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(180000);page.setDefaultTimeout(20_000);const service=localAuditService(),id=checked(await service.auth.admin.createUser({email:`provider-support-${randomUUID()}@example.test`,email_confirm:true})).user.id;
+ test.setTimeout(180000);page.setDefaultTimeout(20_000);const service=localAuditService(),id=checked(await createAuditUser(service,{email:`provider-support-${randomUUID()}@example.test`,email_confirm:true})).user.id;
  const admin=checked(await service.from('profiles').select('id').eq('role','ADMIN').eq('active',true).limit(1).single());
  const staff=await browser.newContext({baseURL:process.env.PLAYWRIGHT_BASE_URL||'http://127.0.0.1:3100',viewport:page.viewportSize()!}),staffPage=await staff.newPage();staffPage.setDefaultTimeout(20_000);
  const signouts:(()=>Promise<unknown>)[]=[];let chat='',organization='';

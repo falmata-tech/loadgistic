@@ -32,6 +32,7 @@ begin
     if not exists(select 1 from public.business_workspace_selections s where s.actor_user_id=actor and s.workspace_id=workspace) then
       perform public.business_workspace_select(actor,workspace);
     end if;
+    perform public.seed_example_user_username(actor);
     insert into example_workspaces values(k,actor,workspace);
   end loop;
 end $workspaces$;
@@ -93,7 +94,7 @@ begin
 
   for history_kind in select value from jsonb_array_elements_text(e->'history') loop
     reference_key:='Example '||v.platform_number||' '||history_kind;
-    select id into session_id from public.tracking_sessions where workspace_id=viewer.workspace and broker_reference=reference_key and created_by=viewer.actor;
+    select id into session_id from public.tracking_sessions where workspace_id=viewer.workspace and broker_reference in(reference_key,replace(reference_key,'LG-VEH-','LG-TRK-')) and created_by=viewer.actor;
     if session_id is null then
       select jsonb_agg(jsonb_build_object('placeRef',value) order by ord) into stops from jsonb_array_elements_text(e->'current') with ordinality x(value,ord);
       tracking:=public.create_tracking_session(viewer.actor,jsonb_build_object('workspaceId',viewer.workspace,'route',stops,'brokerReference',reference_key,

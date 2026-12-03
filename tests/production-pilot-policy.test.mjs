@@ -1,3 +1,4 @@
+import {seedAuthoredFixtureUsernames,requireFixtureUsernameSchema} from '../scripts/fixture-usernames.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -80,4 +81,19 @@ test('the pilot importer produces a verification reference the private reader ca
     if(previousUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=previousUrl;
     if(previousKey===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=previousKey;
   }
+});
+
+test('current fixture imports can replay authored personal names and exclude ordinary controls and invalid bindings before writes',async()=>{
+ const a='11111111-1111-4111-8111-111111111111',b='22222222-2222-4222-8222-222222222222';
+ const rows=[{id:'user-driver'},{id:'user-public-fleet-01'}],bindings=new Map([[rows[0].id,a],[rows[1].id,b]]),names=new Map([[a,'long-standing-owner']]),writes=[];
+ const client={rpc:async(name,{actor_user_id})=>{
+  if(name==='seed_example_user_username'){writes.push(actor_user_id);if(!names.has(actor_user_id))names.set(actor_user_id,'demo-fleet-owner');return {data:names.get(actor_user_id)};}
+  assert.equal(name,'user_username_state');return {data:{username:names.get(actor_user_id),username_chosen:true}};
+ }};
+ for(let replay=0;replay<2;replay++)await seedAuthoredFixtureUsernames(client,rows,bindings);
+ assert.deepEqual([...names],[[a,'long-standing-owner'],[b,'demo-fleet-owner']]);assert.deepEqual(writes,[a,b,a,b]);
+ for(const bad of [[...rows,{id:'normal-control'}],[...rows,rows[0]],[{id:'user-public-owner-03'}]])await assert.rejects(seedAuthoredFixtureUsernames(client,bad,bindings),/BINDINGS_INVALID/);
+ assert.deepEqual(writes,[a,b,a,b]);
+ for(const schema of [{},{paths:{'/rpc/seed_example_user_username':{post:{}}}},{paths:{'/rpc/user_username_state':{post:{}}}}])assert.throws(()=>requireFixtureUsernameSchema(schema),/MIGRATION_REQUIRED/);
+ requireFixtureUsernameSchema({paths:{'/rpc/seed_example_user_username':{post:{}},'/rpc/user_username_state':{post:{}}}});
 });

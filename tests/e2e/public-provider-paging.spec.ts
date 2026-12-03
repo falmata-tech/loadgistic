@@ -1,4 +1,4 @@
-import {auditDeleteVehicles} from './audit-helpers';
+import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {test,expect} from './browser-test';
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
@@ -40,7 +40,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
   const checkpoint=(next:string)=>{stage=next;evidence();};manifest();evidence();
   const captures=path.resolve('artifacts/public-fleet-paging-2026-09-14');mkdirSync(captures,{recursive:true});
   try{
-    checkpoint('CREATE_OWNER');actor=checked(await service.auth.admin.createUser({email:`paging-${suffix}@loadgistic.local`,email_confirm:true})).user.id;manifest();
+    checkpoint('CREATE_OWNER');actor=checked(await createAuditUser(service,{email:`paging-${suffix}@loadgistic.local`,email_confirm:true})).user.id;manifest();
     checked(await service.from('profiles').update({active:true,role:kind==='single'?'DRIVER':'TRANSPORTER',drives_truck:kind==='single',full_name:`Paging${suffix} PRIVATE-LAST-NAME`,phone:'PRIVATE-ACCOUNT-PHONE'}).eq('id',actor));
     checkpoint('CREATE_PROVIDER_SCOPE');
     if(kind==='single'){provider=checked(await service.from('provider_profiles').insert({user_id:actor,business_name:`Paging ${suffix}`,handle,city:'Addis Ababa',public_visibility:'PUBLIC'}).select('id').single()).id;manifest();}
@@ -52,7 +52,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     checked(await service.rpc('accept_content_policy',{actor_user_id:actor,policy_version:'2026-10-09'}));
     const region=checked(await service.from('company_pages').select('base_region_code').not('base_region_code','is',null).limit(1).single()).base_region_code;
     checked(await service.from('company_pages').insert({...scope,published:true,directory_listed:true,base_region_code:region,contact_phone:'+251911111111',show_contact_phone:true,contact_email:'hidden-business@example.invalid',show_contact_email:false,contact_whatsapp:'PRIVATE-WHATSAPP',show_contact_whatsapp:false,contact_website:'https://private-website.invalid',show_contact_website:false}));
-    checkpoint('CREATE_TRUCKS');vehicles=checked(await service.from('vehicles').insert(Array.from({length:count+1},(_,index)=>({...scope,platform_number:`PG-${suffix}-${String(index+1).padStart(3,'0')}`,label:'Synthetic paging truck',category:'TRUCK',make:'Test',model:'Paging',cargo_configuration:'Heavy rigid',plate:`PRIVATE-PLATE-${suffix}`,active:index<count,use_basis:'OWNED'}))).select('id,platform_number,active').order('platform_number'));manifest();
+    checkpoint('CREATE_TRUCKS');vehicles=checked(await service.from('vehicles').insert(Array.from({length:count+1},(_,index)=>({...scope,platform_number:`LG-VEH-PG-${suffix}-${String(index+1).padStart(3,'0')}`,label:'Synthetic paging truck',category:'TRUCK',make:'Test',model:'Paging',cargo_configuration:'Heavy rigid',plate:`PRIVATE-PLATE-${suffix}`,active:index<count,use_basis:'OWNED'}))).select('id,platform_number,active').order('platform_number'));manifest();
     const activeVehicles=vehicles.filter(vehicle=>vehicle.active);expect(activeVehicles).toHaveLength(count);
     // Deliberately reviewed fictional evidence qualifies only this owned test
     // workspace. A generic Approved upload must not unlock the other trucks.
@@ -76,7 +76,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     checkpoint('ASSIGN_OWN_DRIVERS');if(org){
       for(const vehicle of activeVehicles){
         const email=`paging-driver-${randomUUID()}@example.test`;
-        const driver=checked(await service.auth.admin.createUser({email,email_confirm:true})).user.id;driverIds.push(driver);manifest();
+        const driver=checked(await createAuditUser(service,{email,email_confirm:true})).user.id;driverIds.push(driver);manifest();
         const invitation=checked(await service.rpc('fleet_invite_driver',{actor_user_id:actor,command:{email,name:'Paging driver',phone:'+251900000001'}}));invitationIds.push(invitation);manifest();
         checked(await service.rpc('fleet_accept_invitation',{actor_user_id:driver,invitation_id:invitation}));
         checked(await service.rpc('accept_content_policy',{actor_user_id:driver,policy_version:'2026-10-09'}));

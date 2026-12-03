@@ -2,6 +2,7 @@ import {useRef,useState} from 'react';
 import {StyleSheet,Text,View} from 'react-native';
 import {AppIcon} from './app-icon';
 import {MAX_UPCOMING_ROUTES,tripPlanPath,tripLegInput,startTripCommand,validSpaceEstimate,type TripPlan} from '../../../../src/lib/trip-plan';
+import {capacityTripSummary} from '../../../../src/lib/capacity-trip-summary.js';
 import {capacityJourneyInput} from '../../../../src/lib/capacity-journey.js';
 import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
@@ -12,7 +13,7 @@ import {Switch} from './branded-switch';
 import {Button,Card,Copy,ErrorText,Field,LoadingSpinner,palette,Title} from './ui';
 
 export function TripPlanEditor({vehicle,open,onOpenChange,onBusy,onUpdate,onStart}:{vehicle:string;open:boolean;onOpenChange:(open:boolean)=>void;onBusy?:(busy:boolean)=>void;onUpdate?:()=>void;onStart:()=>void}){
- const {request}=useAccount(),{t}=useLanguage();
+ const {request}=useAccount(),{t,locale}=useLanguage();
  const [plan,setPlan]=useState<TripPlan|null>(null),[index,setIndex]=useState<number|null>(null);
  const [points,setPoints]=useState<Place[]>([]),[starts,setStarts]=useState(''),[ends,setEnds]=useState(''),[inquiries,setInquiries]=useState(false);
  const [reserved,setReserved]=useState(''),[starting,setStarting]=useState(''),[free,setFree]=useState(''),[loadType,setLoadType]=useState('');
@@ -51,7 +52,7 @@ export function TripPlanEditor({vehicle,open,onOpenChange,onBusy,onUpdate,onStar
   {plan.legs.map((leg,i)=><View key={leg.route_id||i} style={styles.route}>
    <View style={styles.labelRow}><AppIcon name="route" size={16}/><Text style={styles.label}>{t('Planned route')}</Text></View>
    <Text style={styles.routeName}>{leg.route_points.map(p=>p.label).join(' → ')}</Text>
-   <View style={styles.labelRow}><AppIcon name="calendar" size={15}/><Text style={styles.meta}>{leg.starts&&leg.ends?capacityJourneyInput(leg.starts).replace('T',' ')+' – '+capacityJourneyInput(leg.ends).replace('T',' ')+' EAT':t('Dates not provided')}</Text></View>
+   <View style={styles.labelRow}><AppIcon name="calendar" size={15}/><Text style={styles.meta}>{capacityTripSummary({current:false,number:i+1,points:leg.route_points,starts:leg.starts,ends:leg.ends,space:leg.reserved,locale,t}).when}</Text></View>
    <View style={styles.estimate}>
     <Text style={styles.label}>{leg.reserved==null?t('Reservation estimate not reported'):t('About {reserved}% reserved · {free}% available',{reserved:leg.reserved,free:100-leg.reserved})}</Text>
     {leg.reserved!=null&&<View style={styles.track}><View style={[styles.available,{width:`${100-leg.reserved}%`}]}/></View>}

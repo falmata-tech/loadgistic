@@ -40,7 +40,7 @@ begin
   for i in 1..106 loop
     vehicle:=gen_random_uuid();
     insert into vehicles(id,organization_id,platform_number,label,category,make,model,cargo_configuration,active,plate,use_basis)
-      values(vehicle,org,'PAGING-'||lpad(i::text,3,'0'),'Paging test','TRUCK','Test','Paging','Heavy rigid',i<>106,'PRIVATE-PLATE','OWNED');
+      values(vehicle,org,'LG-VEH-PAGING-'||lpad(i::text,3,'0'),'Paging test','TRUCK','Test','Paging','Heavy rigid',i<>106,'PRIVATE-PLATE','OWNED');
     if i=1 then
       qualifying_vehicle:=vehicle;
       perform pg_temp.paging_review_fixture(company_owner,vehicle,admin_id,'OWNERSHIP');
@@ -99,7 +99,7 @@ begin
   -- Keep exact ownership/use-permission precedence on a single Live truck.
   evidence_vehicle:=gen_random_uuid();last_vehicle:=evidence_vehicle;
   insert into vehicles(id,provider_profile_id,platform_number,label,category,make,model,cargo_configuration,plate,use_basis)
-   values(evidence_vehicle,provider,'PAGING-INDEPENDENT','Single paging driver','TRUCK','Test','Single','Heavy rigid','PRIVATE-SINGLE','OWNED');
+   values(evidence_vehicle,provider,'LG-VEH-PAGING-INDEPENDENT','Single paging driver','TRUCK','Test','Single','Heavy rigid','PRIVATE-SINGLE','OWNED');
   perform update_fleet_driver_access(actor,jsonb_build_object('driver_user_id',actor,'vehicle_id',evidence_vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
   perform set_provider_vehicle_publication(actor,evidence_vehicle,'LIVE');
   source_id:=submit_managed_verification(actor,jsonb_build_object('subject_type','VEHICLE','subject_id',evidence_vehicle,

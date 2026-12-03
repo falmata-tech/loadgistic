@@ -45,7 +45,7 @@ begin
   perform public.accept_content_policy(actor,'2026-10-09');
   insert into public.vehicles(id,provider_profile_id,platform_number,label,category,make,model,
    cargo_configuration,plate,use_basis,active)
-   values(vehicle,provider,'LG-MAP179-'||n,'Synthetic vehicle',
+   values(vehicle,provider,'LG-VEH-MAP179-'||n,'Synthetic vehicle',
     case when n%2=0 then 'Cargo van' else 'Pickup truck' end,'Synthetic','Driver cost',
     case when n%2=0 then 'Cargo van' else 'Pickup truck' end,'MAP179-'||n,'OWNED',true);
   perform public.update_fleet_driver_access(actor,jsonb_build_object('driver_user_id',actor,
@@ -189,4 +189,4 @@ begin
 end $parity$;
 rollback;
 select case when count(*)=0 then 'MAP179_FIXTURES_ROLLED_BACK'
- else 'MAP179_FIXTURES_REMAIN' end from public.vehicles where platform_number like 'LG-MAP179-%';
+ else 'MAP179_FIXTURES_REMAIN' end from public.vehicles where platform_number like 'LG-VEH-MAP179-%';

@@ -339,8 +339,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerWeb.locator('.truck-inspection')).toBeVisible();
   await expect(ownerWeb.locator('.truck-inspection')).not.toContainText('Other tracked loads on this truck have verified shipment owners.');
   await ownerWeb.getByRole('button',{name:'Close map signal details'}).click();
-  await ownerWeb.getByRole('button',{name:'Trip schedule',exact:true}).click();
-  await ownerWeb.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();
+  await ownerWeb.getByRole('button',{name:'Current route',exact:true}).click();
   await expect(ownerWeb.getByRole('dialog',{name:'Current route'}).getByText('Other tracked loads on this truck have verified shipment owners.')).toBeVisible();
   await expect(ownerWeb.getByText('Confirm availability directly.',{exact:true})).toBeVisible();
   await ownerWeb.getByRole('button',{name:'Close map signal details'}).click();
@@ -395,8 +394,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerExpo.getByTestId('business-cargo-space-photo').getByRole('heading',{name:'General vehicle photo'})).toBeVisible();
   await expect(ownerExpo.getByText('Other tracked loads on this truck have verified shipment owners.')).toHaveCount(0);
   await ownerExpo.getByRole('button',{name:'Close map signal details'}).last().click();
-  await ownerExpo.getByRole('button',{name:'Trip schedule',exact:true}).click();
-  await ownerExpo.getByTestId('trip-schedule-list').getByRole('button',{name:/Current route/}).click();
+  await ownerExpo.getByRole('button',{name:/^Current route/}).click();
   await expect(ownerExpo.getByText('Other tracked loads on this truck have verified shipment owners.')).toBeVisible();
   await expect(ownerExpo.getByText('Confirm availability directly.',{exact:true})).toBeVisible();
   await ownerExpo.getByRole('button',{name:'Close map signal details'}).last().click();
@@ -546,12 +544,22 @@ test('a private broker sees current space and the reserved estimate on the match
   const marker=page.locator('.capacity-truck-map-marker').first();
   await expect(marker).toHaveAccessibleName(/Available space: 40%/);await marker.click();
   await expectGeographicCallout(page.locator('.capacity-truck-map-marker.selected'));
-  const panel=page.getByRole('group',{name:'Map details'}),schedule=panel.getByRole('button',{name:'Trip schedule',exact:true});
+  await page.screenshot({path:info.outputPath('private-capacity-pin.png'),scale:'css'});
+  const panel=page.getByRole('group',{name:'Map details'}),schedule=panel.getByRole('button',{name:'Planned routes',exact:true});
   await expect(schedule).toBeVisible();
+  expect(await panel.getByRole('button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')))).toEqual(['Vehicle and driver','Current route','Planned routes','Preferred routes']);
   await expect(panel.getByText('Matches filters',{exact:true})).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   const currentPath=page.locator('.map-current-route').first(),reversePath=page.locator('.map-planned-leg').first();
   expect(await currentPath.getAttribute('d')).not.toEqual(await reversePath.getAttribute('d'));
+  const legLines=page.locator('.map-planned-leg');
+  await expect(currentPath).toHaveAttribute('stroke','#155eef');
+  await expect(legLines.nth(0)).toHaveAttribute('stroke','#087b75');
+  await expect(legLines.nth(1)).toHaveAttribute('stroke','#155766');
+  await expect(page.locator('.map-regular-corridor').first()).toHaveAttribute('stroke','#73549a');
+  expect(await legLines.nth(0).getAttribute('stroke-dasharray')).not.toEqual(await legLines.nth(1).getAttribute('stroke-dasharray'));
+  await expect(page.locator('.capacity-route-index')).toHaveText(['1','2']);
+
   const dialog=page.locator('dialog.capacity-info-card[open]');
   const close=async()=>dialog.getByRole('button',{name:'Close map signal details',exact:true}).click();
   await panel.getByRole('button',{name:'Vehicle and driver'}).click();
@@ -559,7 +567,8 @@ test('a private broker sees current space and the reserved estimate on the match
   await expect(dialog).not.toContainText('Available space: 40%');
   const savedMap=new URL(page.url());
   const detailLink=dialog.getByRole('link',{name:'View truck profile',exact:true});
-  await expect(detailLink).toHaveAttribute('href',`/@${item.provider_handle}?truck=${item.id}#vehicle`);
+  const profileHref=(id:string)=>`/@${item.provider_handle}?${item.platform_number?'vehicle='+item.platform_number.replace(/^LG-TRK-/,'LG-VEH-'):'truck='+id}#vehicle`;
+  await expect(detailLink).toHaveAttribute('href',profileHref(item.id));
   await detailLink.click();
   const backToNetwork=page.locator('.provider-site-back').getByRole('link',{name:'Your Private Network',exact:true});
   await expect(backToNetwork).toBeVisible({timeout:45_000});
@@ -573,24 +582,25 @@ test('a private broker sees current space and the reserved estimate on the match
   await backToNetwork.click();
   await expect(page).toHaveURL((url:URL)=>url.pathname===savedMap.pathname&&url.searchParams.get('status')==='FULL'&&url.searchParams.get('routeScope')==='PLANNED');
   await expect(dialog).toHaveAccessibleName('Vehicle and driver',{timeout:45_000});
-  await expect(dialog.getByRole('link',{name:'View truck profile',exact:true})).toHaveAttribute('href',`/@${item.provider_handle}?truck=${newReport.id}#vehicle`);
+  await expect(dialog.getByRole('link',{name:'View truck profile',exact:true})).toHaveAttribute('href',profileHref(newReport.id));
   await close();
   await schedule.click();
-  const itinerary=dialog.getByRole('navigation',{name:'Trip schedule'});
-  await expect(itinerary.getByRole('button')).toHaveCount(3);
-  const currentTrip=itinerary.getByRole('button',{name:/Current route/});
+  const itinerary=dialog.getByRole('navigation',{name:'Planned routes'});
+  await expect(itinerary.getByRole('button')).toHaveCount(2);
+  const currentTrip=panel.getByRole('button',{name:'Current route',exact:true});
   const firstTrip=itinerary.getByRole('button',{name:/Scheduled trip 1/});
   const secondTrip=itinerary.getByRole('button',{name:/Scheduled trip 2/});
-  await expect(currentTrip).toContainText('40%');await expect(currentTrip).not.toContainText('Matches filters');
   await expect(firstTrip).toContainText('100% reserved · 0% available');await expect(firstTrip).toContainText('Matches filters');
   await expect(secondTrip).toContainText('EAT');await expect(secondTrip).toContainText('Reserved space not reported');await expect(secondTrip).not.toContainText('Matches filters');
   await page.screenshot({path:info.outputPath('matched-route-selection.png')});
+  await close();
+  await expect(currentTrip).toContainText('40%');await expect(currentTrip).not.toContainText('Matches filters');
   await currentTrip.click();
   await expect(dialog).toHaveAccessibleName('Current route');
   await expect(dialog).toContainText('Available space: 40%');
   expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.current_route_points.map((p:{label:string})=>p.label));
-  const back=dialog.getByRole('button',{name:'Trip schedule',exact:true});
-  await back.click();await firstTrip.click();
+  await close();await schedule.click();await firstTrip.click();
+  const back=dialog.getByRole('button',{name:'Planned routes',exact:true});
   await expect(dialog).toHaveAccessibleName('Scheduled trip 1');
   await expect(dialog).toContainText('Fully reserved');await expect(dialog).toContainText('Estimate updated');
   expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[0].route_points.map((p:{label:string})=>p.label));
@@ -600,15 +610,15 @@ test('a private broker sees current space and the reserved estimate on the match
   await back.click();await secondTrip.click();await expect(dialog).toHaveAccessibleName('Scheduled trip 2');await expect(dialog).toContainText('Reserved space not reported');
   expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[1].route_points.map((p:{label:string})=>p.label));
   await close();
-  await panel.getByRole('button',{name:'Preferred route',exact:true}).click();
+  await panel.getByRole('button',{name:'Preferred routes',exact:true}).click();
   await expect(dialog).toContainText('Both directions');await expect(dialog).not.toContainText(/%|reserved|available space/i);await close();
 
   if(info.project.name==='mobile-chromium'){
    for(const locale of ['am','om','so']){
     const messages=JSON.parse(readFileSync('src/lib/i18n/messages/'+locale+'.json','utf8'));
     await page.locator('header select').first().selectOption(locale);
-    await panel.getByRole('button',{name:messages['Trip schedule'],exact:true}).click();
-    const localized=dialog.getByRole('navigation',{name:messages['Trip schedule']});
+    await page.getByRole('group',{name:messages['Map details']}).getByRole('button',{name:messages['Planned routes'],exact:true}).click();
+    const localized=dialog.getByRole('navigation',{name:messages['Planned routes']});
     const matched=localized.getByRole('button').filter({hasText:messages['Matches filters']});
     await expect(matched).toHaveCount(1);await matched.click();
     await expect(dialog).toContainText(messages['Fully reserved']);
@@ -628,9 +638,9 @@ test('a private broker sees current space and the reserved estimate on the match
    await page.getByRole('button',{name:'Show vehicles',exact:true}).click();
    const nativeTruck=page.getByRole('button',{name:/Isuzu Route tester.*Available space: 40%/});
    await expect(nativeTruck).toBeVisible();await nativeTruck.click();
-   await page.getByRole('button',{name:'Trip schedule',exact:true}).click();
-   const nativeSchedule=page.getByTestId('trip-schedule-list');
-   await expect(nativeSchedule.getByRole('button')).toHaveCount(3);
+   await page.getByRole('button',{name:'Planned routes',exact:true}).click();
+   const nativeSchedule=page.getByTestId('planned-routes-list');
+   await expect(nativeSchedule.getByRole('button')).toHaveCount(2);
    await expect(page.getByTestId('business-cargo-space-photo')).toHaveCount(0);
    await nativeSchedule.getByRole('button',{name:/Scheduled trip 1.*Matches filters/}).click();
    const reserved=page.getByText('Fully reserved',{exact:true});

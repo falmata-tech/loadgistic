@@ -85,6 +85,20 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 
 ## Example data and visual review
 
+- Keep independent drivers and fleet operators in separate directory marker
+  groups, including dense maps and compact-screen fallback lists. One provider
+  of a given type keeps its own marker. Grouped vehicles use the capacity map's
+  numbered cluster style, with configuration artwork on individual vehicles.
+- Use one vehicle inspection order on every capacity map, including provider
+  profiles. Show Vehicle and driver, Current route, Planned routes and Preferred
+  routes. Place reported location under the vehicle. A fleet driver's identity
+  belongs to their assigned vehicle inside the eligible capacity view.
+- Disclose the example private network once per page. Allow visitors to browse
+  vehicles, routes and existing photos. Contact, add-to-network and fresh-photo
+  actions enter business signup. Keep source and permission checks on the server.
+  Render vehicle details inside their profile section and verify that a direct
+  vehicle link lands below the sticky header on desktop and phone.
+
 - When a change affects a marketplace field, filter, marker, profile, permission or
   workflow, update its example data in the same change. Refresh the existing
   operator-owned accounts. Every change to this experience and every release must

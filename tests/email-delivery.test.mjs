@@ -239,6 +239,8 @@ test('completion email escapes customer-visible data and excludes private event 
     }
   });
   assert.match(message.text,/Status timeline/);
+  assert.match(message.text,/Tue, Aug 25, 2026,? 08:00 UTC/);
+  assert.match(message.html,/Tue, Aug 25, 2026,? 08:00 UTC/);
   assert.doesNotMatch(message.text,/LG-1111-2222-3333-4444/);
   assert.doesNotMatch(message.text,/review-code/);
   assert.match(message.text,/Sign in to your Loadgistic account/);

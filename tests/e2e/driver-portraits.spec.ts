@@ -1,4 +1,4 @@
-import {auditDeleteVehicles} from './audit-helpers';
+import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {test,expect} from './browser-test';
 import nextEnv from '@next/env';
@@ -53,7 +53,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
   const dir=path.resolve('artifacts/driver-portraits-2026-09-14');mkdirSync(dir,{recursive:true});
   async function identity(role:string,name:string){
     const email=`portrait-${role.toLowerCase()}-${suffix}@loadgistic.local`;
-    const result=checked(await service.auth.admin.createUser({email,password:'Loadgistic123!',email_confirm:true}));
+    const result=checked(await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true}));
     const id=result.user.id;ids.push(id);
     checked(await service.from('profiles').update({active:true,role,full_name:role==='DRIVER'?`${name} PrivateSurname`:name,phone:'+251900000021'}).eq('id',id));return {id,email};
   }

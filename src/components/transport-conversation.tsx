@@ -1,6 +1,7 @@
 "use client";
 import React from 'react';
 import {Send,MessageCircle,RefreshCw,Phone} from 'lucide-react';
+import {DisplayDate} from './display-date';
 import {Text,useTranslation} from './localization';
 import type {TransportChatSnapshot,TransportChatMessage} from '@/lib/transport-chat-contract';
 import {TransportRequestFollowUp} from './transport-request-follow-up';
@@ -9,7 +10,7 @@ import {ChatReadReceipts,ChatMessageSeen,ChatTeamJoined} from './chat-read-recei
 
 type Props={endpoint:string;staff?:boolean;canReopen?:boolean;active?:boolean;initial?:TransportChatSnapshot;onNewRequest?:()=>void};
 export function TransportConversation({endpoint,staff=false,canReopen=false,active=true,initial,onNewRequest}:Props){
- const {t,locale}=useTranslation();const surface=React.useRef(null as HTMLElement|null);
+ const {t}=useTranslation();const surface=React.useRef(null as HTMLElement|null);
  React.useEffect(()=>{
   const hide=()=>{if(surface.current)surface.current.style.visibility='hidden';};
   const restore=(event:PageTransitionEvent)=>{if(event.persisted)window.location.reload();};
@@ -88,7 +89,7 @@ export function TransportConversation({endpoint,staff=false,canReopen=false,acti
   <div className="transport-chat-messages" ref={scroll} onScroll={()=>{const el=scroll.current;if(el)stick.current=el.scrollHeight-el.scrollTop-el.clientHeight<60;}} role="log" aria-label={t('Conversation messages')} aria-live="polite" aria-relevant="additions">
    {older?<button className="text-button" onClick={history} disabled={loadingOlder}><Text message={loadingOlder?'Loading…':'Earlier messages'}/></button>:null}
    {!messages.length&&canMessage?<div className="transport-chat-empty"><MessageCircle aria-hidden="true"/><strong><Text message={staff?"Start the conversation":"What are you moving?"}/></strong><p><Text message={staff?"Introduce yourself and help the customer arrange their transport.":"Tell us about your goods and when you need pickup. We’ll help you work out the next step."}/></p></div>:null}
-   {messages.map((message:TransportChatMessage)=><article key={message.id} className={`transport-chat-message ${message.sender_kind==='BROKER'?'from-broker':'from-customer'}`} data-message-id={message.id} data-chat-sequence={message.sequence}><strong>{message.sender_kind==='BROKER'?(message.sender_name||t('Transport team')):t(staff?'Customer':'You')}</strong><p>{message.body}</p><time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})}</time>{(staff?message.sender_kind==='BROKER':message.sender_kind==='VISITOR')?<ChatMessageSeen sequence={message.sequence}/>:null}</article>)}
+   {messages.map((message:TransportChatMessage)=><article key={message.id} className={`transport-chat-message ${message.sender_kind==='BROKER'?'from-broker':'from-customer'}`} data-message-id={message.id} data-chat-sequence={message.sequence}><strong>{message.sender_kind==='BROKER'?(message.sender_name||t('Transport team')):t(staff?'Customer':'You')}</strong><p>{message.body}</p><time dateTime={message.created_at}><DisplayDate value={message.created_at} time/></time>{(staff?message.sender_kind==='BROKER':message.sender_kind==='VISITOR')?<ChatMessageSeen sequence={message.sequence}/>:null}</article>)}
   </div>
   {sendError?<p className="form-error" role="alert">{t(sendError)}</p>:null}
   {canMessage?<form className="transport-chat-composer" onSubmit={send}><label><Text message="Message"/><textarea value={draft} onChange={event=>setDraft(event.target.value)} maxLength={2000} rows={2} placeholder={t(staff?"Write a reply…":"Your goods, pickup time, or a question…")} required disabled={sending||ending}/></label><button className="button" disabled={sending||ending||!draft.trim()}><Send aria-hidden="true"/><Text message={sending?'Sending…':'Send message'}/></button></form>:onNewRequest?<button className="button secondary" onClick={onNewRequest}><Text message="Start a new chat"/></button>:null}

@@ -1,3 +1,4 @@
+import {DisplayDate} from '@/components/display-date';
 
 import {Text} from '@/components/localization';
 import Image from 'next/image';
@@ -36,7 +37,6 @@ function stopPolicy(truck:MarketTruck){
   if(truck.accepts_multi_drop)options.push('Multi Drop');
   return options.join(' + ');
 }
-function travelDay(value?:string|null){return value?new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${value}T12:00:00Z`)):null;}
 
 export function ProviderTruckMarketBoard({filters,result}:{filters:Filters;result:BoardResult}){
   const activeFilters=[
@@ -72,7 +72,7 @@ export function ProviderTruckMarketBoard({filters,result}:{filters:Filters;resul
       {truck.freshness==='UPDATE_NEEDED'?<div className="alert warning stale-capacity-alert"><CalendarClock aria-hidden="true"/><Text message="Old update. Treat this only as a market signal."/></div>:null}
       <div className="market-signal-grid">
         <div><small><MapPin aria-hidden="true"/><Text message="Current area"/></small><strong>{truck.movement_scope!=='INTERCITY'&&truck.local_place_label?`${truck.local_place_label} · ${truck.local_radius_km} km radius`:truck.location_area||truck.origin||'Area not updated'}</strong><span>{truck.location_updated_at?`Location ${relativeTime(truck.location_updated_at)}`:<Text message="Location time unavailable"/>}</span></div>
-        <div><small><Route aria-hidden="true"/>{truck.status==='PARTIAL'?<Text message="Live partial route"/>:<Text message="Planned empty route"/>}</small>{truck.status==='PARTIAL'?<><strong>{truck.current_route_origin||'Not recorded'} → {truck.current_route_destination||'Not recorded'}</strong><span><Text message="Live now · refreshed "/>{relativeTime(truck.updated_at)}</span></>:truck.origin&&truck.destination?<><strong>{truck.origin} → {truck.destination}</strong><span>{travelDay(truck.travel_date)||'Travel day not selected'}</span></>:<><strong><Text message="Willing to go anywhere"/></strong><span>{truck.movement_scope==='LOCAL'?<Text message="Within the selected Local area"/>:<Text message="No specific route selected"/>}</span></>}</div>
+        <div><small><Route aria-hidden="true"/>{truck.status==='PARTIAL'?<Text message="Live partial route"/>:<Text message="Planned empty route"/>}</small>{truck.status==='PARTIAL'?<><strong>{truck.current_route_origin||'Not recorded'} → {truck.current_route_destination||'Not recorded'}</strong><span><Text message="Live now · refreshed "/>{relativeTime(truck.updated_at)}</span></>:truck.origin&&truck.destination?<><strong>{truck.origin} → {truck.destination}</strong><span>{truck.travel_date?<DisplayDate value={truck.travel_date} weekday="long" year={false}/>:<Text message="Travel day not selected"/>}</span></>:<><strong><Text message="Willing to go anywhere"/></strong><span>{truck.movement_scope==='LOCAL'?<Text message="Within the selected Local area"/>:<Text message="No specific route selected"/>}</span></>}</div>
         <div><small><Boxes aria-hidden="true"/><Text message="Stops"/></small><strong>{stopPolicy(truck)||<Text message="No additional stops"/>}</strong></div>
         <div><small><Camera aria-hidden="true"/><Text message="Proof signal"/></small><strong>{truck.proof_available?<Text message="Photo recorded"/>:<Text message="No photo"/>}</strong><span>{truck.proof_recorded_at?relativeTime(truck.proof_recorded_at):<Text message="Not recorded"/>}</span></div>
       </div>

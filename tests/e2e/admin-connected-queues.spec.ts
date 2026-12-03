@@ -1,7 +1,7 @@
 import {test,expect as baseExpect} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {localAuditService,auditFleetProvider,checked} from './audit-helpers';
+import {createAuditUser,localAuditService,auditFleetProvider,checked} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -33,7 +33,7 @@ async function settledLocalLogin(page:any,id:string){
 test.use({trace:'off',screenshot:'off'});
 async function identity(db:SupabaseClient,ids:string[],role:'ADMIN'|'SUPPORT'|'DRIVER',permissions:Record<string,boolean>={}){
  const email=`admin-queue-${randomUUID()}@example.test`;
- const id=checked(await db.auth.admin.createUser({email,email_confirm:true})).user.id;ids.push(id);
+ const id=checked(await createAuditUser(db,{email,email_confirm:true})).user.id;ids.push(id);
  checked(await db.from('profiles').update({role,active:true,full_name:`Synthetic ${role.toLowerCase()} reviewer`}).eq('id',id));
  if(role==='SUPPORT')checked(await db.from('support_agent_profiles').insert({user_id:id,active:true,available:false,can_manage_support:false,...permissions}));
  return id;

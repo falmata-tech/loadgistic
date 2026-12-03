@@ -1,3 +1,5 @@
+import {capacityRouteStyle,capacityLeafletPaint} from '../src/lib/capacity-route-style.js';
+import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import {capacityTripSummary} from '../src/lib/capacity-trip-summary.js';
 import {capacitySetupSteps,nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {capacityMatchMessages} from '../src/lib/capacity-offer-decision.js';
@@ -39,7 +41,7 @@ test('preferred route denials name the saved preference and its recovery action'
 const corridor=(vehicle_id=vehicleA,driver_user_id=driverA)=>({id:vehicle_id,vehicle_id,driver_user_id,geometry:'ROUTE',route_points:[point('Adama'),point('Addis Ababa')],area_boundary:[]});
 const vehicle=(id=vehicleA,driverId=driverA)=>({id,label:id,make:'Local',model:'Truck',cargoConfiguration:'Cargo van',plate:'LOCAL',driver:driverId?{id:driverId,name:'Assigned driver'}:null,driverLocation:{lat:9,lng:38.7,radius:20,area:'Adama',updatedAt:'2026-10-13'},current:{status:'EMPTY',availability_geometry:'ROUTE',current_route_points:[point('Adama'),point('Addis Ababa')]}});
 const hosts=Object.fromEntries(['Text','Localized','Image','Link','Boxes','Gauge','MapPinned','RefreshCw','Repeat2','Route','Save','Shield','Truck','CircleDotDashed','MapPin','Plus','Trash2','CapacityLocationMap','CapacityMarketPlanning','CapacityEditDialog','CapacitySignalEditor','ProviderCargoSpacePhoto','EthiopiaPlaceInput','SubjectDocuments','PageHeader','Flash','AlignLeft','Building2','Eye','ExternalLink','ImageIcon','Mail','MessageCircle','MessageSquare','Phone','Upload'].map(name=>[name,name]));
-const common={ProfileOriginLink:'a',MapPointMarker:'MapPointMarker',leafletCalloutIcon:props=>({options:{iconAnchor:props.placement.anchor}}),leafletMarkerPlacement:()=>({anchor:[0,0],offset:[0,0],edge:[0,0]}),BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',ExampleCargoPhoto:'ExampleCargoPhoto',CalendarClock:'CalendarClock',ArrowLeft:'ArrowLeft',ChevronRight:'ChevronRight',capacityMarkerLabel,capacityClusterLabel,routeReportTime,plannedSpaceSummary,ownerMapRoutes:()=>[],TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,capacityMatchMessages,capacityJourneyInput,capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,LocateFixed:'LocateFixed',locationRadiusMinimumZoom,capacityVehicleIdentity,PublicIdentityImage:'PublicIdentityImage',WorkspaceTaskDialog:'WorkspaceTaskDialog',PublicHandleInput:'PublicHandleInput',styles:new Proxy({},{get:(_target,key)=>key}),useTranslation:()=>({t:value=>value}),useRouter:()=>({refresh(){}}),capacitySharingLabel:value=>value,capacitySharingMode:()=> 'PUBLIC',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,vehicleConfigurationImage:()=>'/truck.jpg',capacityPrivacyRadii:()=>[20],relativeTime:()=> 'Today',capacityLoadPreference:()=> 'FTL',capacityLoadLabel:value=>value,readDriverLocation:async()=>{},saveDriverLocation:async()=>{}};
+const common={capacityRouteStyle,capacityLeafletPaint,CapacityRouteKey:'CapacityRouteKey',ProfileOriginLink:'a',MapPointMarker:'MapPointMarker',leafletCalloutIcon:props=>({options:{iconAnchor:props.placement.anchor}}),leafletMarkerPlacement:()=>({anchor:[0,0],offset:[0,0],edge:[0,0]}),BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',ExampleCargoPhoto:'ExampleCargoPhoto',CalendarClock:'CalendarClock',ArrowLeft:'ArrowLeft',ChevronRight:'ChevronRight',capacityMarkerLabel,capacityClusterLabel,routeReportTime,plannedSpaceSummary,ownerMapRoutes:()=>[],TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,capacityMatchMessages,capacityJourneyInput,capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,LocateFixed:'LocateFixed',locationRadiusMinimumZoom,capacityVehicleIdentity,PublicIdentityImage:'PublicIdentityImage',WorkspaceTaskDialog:'WorkspaceTaskDialog',PublicHandleInput:'PublicHandleInput',styles:new Proxy({},{get:(_target,key)=>key}),useTranslation:()=>({t:value=>value}),useRouter:()=>({refresh(){}}),capacitySharingLabel:value=>value,capacitySharingMode:()=> 'PUBLIC',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,vehicleConfigurationImage:()=>'/truck.jpg',capacityPrivacyRadii:()=>[20],relativeTime:()=> 'Today',capacityLoadPreference:()=> 'FTL',capacityLoadLabel:value=>value,readDriverLocation:async()=>{},saveDriverLocation:async()=>{}};
 
 test('web selected truck regular map and editor ignore provider-wide and other-pair routes',()=>{
  const view=renderer(),component=view.compile('../src/components/capacity-form.tsx',common).CapacityForm,props={vehicles:[vehicle(),vehicle(vehicleB,driverB)],preferredCoverage:[{...corridor(),vehicle_id:undefined,driver_user_id:undefined,id:'legacy'},corridor(vehicleA,driverB),corridor(),corridor(vehicleB,driverB)],canManagePreferredCoverage:true,renderedAt:1};
@@ -82,7 +84,7 @@ const messageButton=(tree,message)=>find(tree,'button',node=>nodes(node.props.ch
 const hiddenValue=(tree,name)=>find(tree,'input',node=>node.props.name===name).props.value;
 function currentEditor(current,section='CAPACITY'){
  const view=renderer(),submitted=[];
- const component=view.compile('../src/components/capacity-signal-editor.tsx',{...common,PowerOff:'PowerOff',Users:'Users',FeedbackText:'FeedbackText',nextCapacityPrivacyRadius:()=>10,CAPACITY_SHARING_CHOICES:[],CAPACITY_LOAD_CHOICES:[],capacityLoadExplanation:value=>value,submitCapacityForm:async form=>submitted.push(form)}).CapacitySignalEditor;
+ const component=view.compile('../src/components/capacity-signal-editor.tsx',{...common,DateTimePicker:'DateTimePicker',PowerOff:'PowerOff',Users:'Users',FeedbackText:'FeedbackText',nextCapacityPrivacyRadius:()=>10,CAPACITY_SHARING_CHOICES:[],CAPACITY_LOAD_CHOICES:[],capacityLoadExplanation:value=>value,submitCapacityForm:async form=>submitted.push(form)}).CapacitySignalEditor;
  const props={section,vehicleId:vehicleA,hasAssignedDriver:true,current,location:{lat:9,lng:38.7,radius:10,area:'Saved reported point',updatedAt:'2026-10-26'},allowDeviceLocation:false,onBusyChange(){},onSaved(){},onCancel(){}};
  return {render:(next={})=>view.render(component,{...props,...next}),submitted};
 }
@@ -105,8 +107,8 @@ test('web publishing offers Planned route and keeps it across status choices',()
  assert.equal(hiddenValue(tree,'status'),'PARTIAL');
  assert.equal(hiddenValue(tree,'availabilityGeometry'),'ROUTE');
  assert.equal(nodes(tree).filter(node=>node.type==='EthiopiaPlaceInput').length,2);
- assert.ok(find(tree,'input',node=>node.props.name==='journeyStartAt'));
- assert.ok(find(tree,'input',node=>node.props.name==='journeyEndAt'));
+ assert.ok(find(tree,'DateTimePicker',node=>node.props.name==='journeyStartAt'));
+ assert.ok(find(tree,'DateTimePicker',node=>node.props.name==='journeyEndAt'));
 });
 
 test('web legacy area requires route cities while a saved route reopens with both times and the existing location',async()=>{
@@ -116,8 +118,8 @@ test('web legacy area requires route cities while a saved route reopens with bot
  const current={...areaCapacity('EMPTY'),availability_geometry:'ROUTE',current_route_points:[point('Addis Ababa'),point('Adama')],
   journey_start_at:'2027-02-03T04:30:00Z',journey_end_at:'2027-02-03T08:00:00Z'};
  const editor=currentEditor(current),tree=editor.render();
- assert.equal(find(tree,'input',node=>node.props.name==='journeyStartAt').props.defaultValue,'2027-02-03T07:30');
- assert.equal(find(tree,'input',node=>node.props.name==='journeyEndAt').props.defaultValue,'2027-02-03T11:00');
+ assert.equal(find(tree,'DateTimePicker',node=>node.props.name==='journeyStartAt').props.defaultValue,'2027-02-03T07:30');
+ assert.equal(find(tree,'DateTimePicker',node=>node.props.name==='journeyEndAt').props.defaultValue,'2027-02-03T11:00');
  assert.equal(hiddenValue(tree,'locationSource'),'PRESERVE_DRIVER');
  assert.equal(hiddenValue(tree,'approximateLat'),'');
  const form={existingRenderedForm:true};await find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:form});assert.deepEqual(editor.submitted,[form]);
@@ -158,7 +160,7 @@ test('provider map preserves Preferred area and Planned route lanes and ignores 
  let tree=view.render(component,props),area=find(tree,'OffsetSignalPolyline',node=>node.props.pathOptions.className==='capacity-setting-current-area');
  assert.equal(area,undefined);
  // A legacy Planned area must not become a current layer.
- const preferred=find(tree,'OffsetSignalPolyline',node=>node.props.pathOptions.className==='capacity-setting-corridor-area');assert.equal(preferred.props.offset,12);assert.equal(preferred.props.pathOptions.dashArray,'6 7');assert.ok(find(preferred,'Text',node=>node.props.message==='Preferred area'));assert.equal(find(preferred,'ol'),undefined);
+ const preferred=find(tree,'OffsetSignalPolyline',node=>node.props.pathOptions.className==='capacity-setting-corridor-area');assert.equal(preferred.props.offset,12);assert.equal(preferred.props.pathOptions.dashArray,capacityLeafletPaint('regular').dashArray);assert.ok(find(preferred,'Text',node=>node.props.message==='Preferred area'));assert.equal(find(preferred,'ol'),undefined);
  assert.deepEqual(find(tree,'Circle').props.center,[40.015,-105.27],'valid reported point stays independent of the Ethiopian offer towns');
  tree=view.render(component,{...props,areaBoundary:[],routePoints:route,regularSignals:[]});const path=find(tree,'OffsetSignalPolyline',node=>node.props.pathOptions.className==='capacity-setting-current-route');assert.deepEqual(path.props.positions,route.map(city=>[city.lat,city.lng]));assert.equal(path.props.offset,-6);assert.equal(nodes(find(path,'ol')).filter(node=>node.type==='li').length,2);assert.ok(find(path,'span',node=>node.props['aria-hidden']==='true'&&node.props.children.includes('↓')));
 });
@@ -183,12 +185,8 @@ test('public map names planned and preferred coverage separately while retaining
   const item={id:'planned-preferred',vehicle_id:vehicleA,current_route_id:driverA,provider_name:'Synthetic provider',status:'EMPTY',availability_geometry:plannedGeometry,current_signal_geometry_visible:true,location_lat:null,location_lng:null,capacity_area_boundary:boundary,current_route_points:route,recurring_corridors:[{id:'regular',geometry:preferredGeometry,route_points:route,area_boundary:boundary}]},original=structuredClone(item);
   const props={items:[item],viewer:null,selectedId:item.id,workspaceId:driverB,onSelect(){},onDeselect(){}},planned=plannedGeometry==='ROUTE'?'Current route':'Planned area',preferred=preferredGeometry==='ROUTE'?'Preferred route':'Preferred area';let tree=view.render(component,props);
   for(const label of [planned,preferred]){
-   const action=find(tree,'button',node=>node.props['aria-label']===(label===planned?'Trip schedule':label));assert.ok(action,label);action.props.onClick();tree=view.render(component,props);
-   if(label===planned){
-    const schedule=find(tree,'nav',n=>n.props['aria-label']==='Trip schedule');
-    const row=find(schedule,'button',n=>n.props['data-trip']?.includes(':route:'));
-    assert.ok(row,'one current trip appears in the schedule');row.props.onClick();tree=view.render(component,props);
-   }
+   const menuLabel=label==='Preferred route'?'Preferred routes':label;
+   const action=find(tree,'button',node=>node.props['aria-label']===menuLabel);assert.ok(action,label);action.props.onClick();tree=view.render(component,props);
    const dialog=find(tree,'dialog'),heading=find(dialog,'h3',node=>node.props.children.includes(label));assert.ok(heading);assert.equal(dialog.props['aria-labelledby'],heading.props.id);
    if(label==='Current route'){
     assert.equal(nodes(find(dialog,'ol')).filter(node=>node.type==='li').length,2);
@@ -200,19 +198,21 @@ test('public map names planned and preferred coverage separately while retaining
   assert.equal(find(tree,'Circle'),undefined);assert.equal(find(tree,'button',node=>node.props['aria-label']==='Location'),undefined);
   assert.deepEqual(item,original,'presentation cannot rewrite a saved offer or reported position');
   const hidden=view.render(component,{...props,items:[{...item,current_signal_geometry_visible:false}]});
-  assert.equal(find(hidden,'button',node=>node.props['aria-label']==='Trip schedule'),undefined,'hidden planned geometry remains hidden');assert.ok(find(hidden,'button',node=>node.props['aria-label']===preferred));
+  assert.equal(find(hidden,'button',node=>node.props['aria-label']==='Current route'),undefined,'hidden planned geometry remains hidden');assert.ok(find(hidden,'button',node=>node.props['aria-label']===(preferred==='Preferred route'?'Preferred routes':preferred)));
   if(preferredGeometry==='ROUTE'){
    const first={route_id:vehicleA,route_points:route,reserved:100,inquiries:false},second={route_id:vehicleB,route_points:[...route].reverse(),reserved:null,inquiries:true};
    const refresh=legs=>view.render(component,{...props,items:[{...item,planned_legs:legs}]});
-   find(refresh([first,second]),'button',node=>node.props['aria-label']==='Trip schedule').props.onClick();
-   const list=find(refresh([first,second]),'nav',node=>node.props['aria-label']==='Trip schedule');
+   find(refresh([first,second]),'button',node=>node.props['aria-label']==='Planned routes').props.onClick();
+   const list=find(refresh([first,second]),'nav',node=>node.props['aria-label']==='Planned routes');
+   assert.deepEqual(nodes(list).filter(n=>n.type==='button').length,2);
+   assert.deepEqual(nodes(refresh([first,second])).filter(n=>n.type==='button'&&String(n.props.className).startsWith('map-info-bubble')).map(n=>n.props['aria-label']),['Vehicle and driver','Current route','Planned routes','Preferred routes']);
    const firstTrip=find(list,'button',node=>node.props['data-trip']?.endsWith(':leg:'+vehicleA));assert.ok(firstTrip);
    firstTrip.props.onClick();
    const report=find(refresh([second,first]),'dialog');
    assert.ok(find(report,'strong',node=>node.props.children.includes('Fully reserved')),'a reorder preserves the route under inspection');
    assert.equal(find(report,'BusinessCargoSpacePhoto').props.routeId,vehicleA,'photo proof follows the same route ID after reordering');
    const fallback=find(refresh([second]),'dialog');
-   assert.ok(find(fallback,'nav',node=>node.props['aria-label']==='Trip schedule'),'a removed leg returns to available trips');
+   assert.ok(find(fallback,'nav',node=>node.props['aria-label']==='Planned routes'),'a removed leg returns to available trips');
    assert.equal(find(fallback,'strong',node=>node.props.children.includes('Fully reserved')),undefined,'the removed estimate is gone');
    assert.equal(find(fallback,'BusinessCargoSpacePhoto'),undefined,'no replacement proof can open without selecting a trip');
    const empty=view.render(component,{...props,items:[{...item,current_route_points:[],planned_legs:[]}]});
@@ -221,11 +221,11 @@ test('public map names planned and preferred coverage separately while retaining
  }
 });
 
-test('vehicle detail labels the existing planned timestamp separately from reported location',()=>{
- const hasText=(value,text)=>Array.isArray(value)?value.some(child=>hasText(child,text)):typeof value==='string'?value===text:hasText(value?.props?.children??[],text);
- const view=renderer(),component=view.compile('../src/components/map-truck-details.tsx',{...common,CalendarClock:'CalendarClock',presentation:{summary:'summary'},identity:{mapPerson:'map-person'},TruckAuthorityBadges:'TruckAuthorityBadges',TruckDocumentSummary:'TruckDocumentSummary',localizedUpdateLabel:value=>value}).MapTruckDetails;
- const truck={provider_name:'Synthetic provider',provider_handle:'synthetic-provider',status:'PARTIAL',capacity_updated_label:'Saved offer age',location_updated_label:'Reported position age',location_lat:9,location_lng:38,current_signal_geometry_visible:true};
- let tree=view.render(component,{truck});assert.ok(find(tree,'p',node=>node.props.children.includes('Saved offer age')));assert.ok(find(tree,'p',node=>hasText(node.props.children,'Reported position age')));
- tree=view.render(component,{truck:{...truck,current_signal_geometry_visible:false}});assert.equal(find(tree,'p',node=>hasText(node.props.children,'Reported position age')),undefined);assert.equal(find(tree,'CoverageIndicators').props.planned,null);
- tree=view.render(component,{truck:{...truck,current_signal_geometry_visible:false,recurring_corridors:[{geometry:'RADIUS',area_boundary:[{},{},{}]}]}});assert.equal(find(tree,'CoverageIndicators').props.preferred,'Preferred area');assert.ok(find(tree,'Text',node=>node.props.message==='Current vehicle location isn’t shared.'));assert.equal(find(tree,'p',node=>hasText(node.props.children,'Reported position age')),undefined);
+test('the assigned driver is identified on the vehicle while the profile URL belongs to the transporter',()=>{
+ const view=renderer(),component=view.compile('../src/components/map-truck-details.tsx',{...common,profileVehicleNumber,TruckAuthorityBadges:'TruckAuthorityBadges',TruckDocumentSummary:'TruckDocumentSummary'}).MapTruckDetails;
+ const truck={id:'signal',platform_number:'LG-VEH-0001',provider_name:'Fleet A',provider_handle:'fleet-a',assigned_driver_first_name:'Hana',status:'PARTIAL'};
+ const tree=view.render(component,{truck});
+ assert.ok(find(tree,'strong',node=>node.props.children.includes('Hana')));
+ assert.deepEqual(nodes(tree).filter(node=>node.type==='a').map(node=>node.props.href),['/@fleet-a?vehicle=LG-VEH-0001#vehicle']);
+ assert.equal(find(tree,'CoverageIndicators'),undefined);
 });

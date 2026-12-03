@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import * as usernames from '../src/lib/account-username.js';
 import * as authFlow from '../src/lib/auth-flow.js';
 import {signupAudience,signupEntry} from '../src/lib/signup-audience.js';
 import {managedBusinessContext} from '../src/lib/identity/business-context.js';
 
 function compile(path,ports){
+ ports['@/lib/account-username.js']=usernames;
  const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in ports,'unreviewed port: '+name);return ports[name];},exports);return exports;
 }

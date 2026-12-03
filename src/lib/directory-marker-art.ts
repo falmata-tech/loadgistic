@@ -12,9 +12,21 @@ export function directoryEntryArt(provider:DirectoryProvider,vehicle?:DirectoryT
 }
 export function directoryMarkerArt(group:DirectoryArtSubject[]){
  const kind=directoryGroupKind(group);
- const truck=group.find(marker=>marker.truck)?.truck;
- return {garage:kind!=='truck',driver:kind!=='company',image:kind==='truck'&&truck?vehicleConfigurationImage(truck.configuration):null};
+ const vehicleCluster=kind==='truck'&&group.length>1;
+ const truck=group.length===1?group[0].truck:undefined;
+ return {vehicleCluster,garage:kind==='company',driver:kind==='truck'&&!vehicleCluster,image:kind==='truck'&&truck?vehicleConfigurationImage(truck.configuration):null};
 }
+export function directoryClusterStyle(company:boolean,insideFleet=false){
+ return company?{fill:'#233658',ring:'#16304e',text:'#fff',round:false,label:'Fleets'}
+  :{fill:'#126967',ring:'#0c5554',text:'#fff',round:true,label:insideFleet?'Vehicles':'Drivers'};
+}
+// When a translation cannot fit at a legible size, show a compact role symbol.
+// The complete translated role and count stay in the marker's accessible name.
+export const directoryClusterRoleSvg={
+ Fleets:'<svg viewBox="0 0 24 14"><path d="M2 12V5l10-4 10 4v7M6 12V6h12v6M8 9h8" /></svg>',
+ Drivers:'<svg viewBox="0 0 24 14"><circle cx="12" cy="7" r="5.6"/><path d="m7 5 5 3 5-3m-5 3v4"/></svg>',
+ Vehicles:'<svg viewBox="0 0 24 14"><path d="M2 3h12v7H2zm12 3h4l3 3v1h-7"/><circle cx="6" cy="11" r="1.5"/><circle cx="17" cy="11" r="1.5"/></svg>',
+};
 export function directoryMarkerNumber(number?:string){
- return number&&/^[A-Z0-9-]{1,40}$/i.test(number)?number.replace(/^LG-TRK-/i,''):'';
+ return number&&/^[A-Z0-9-]{1,40}$/i.test(number)?number.replace(/^LG-(?:TRK|VEH)-/i,''):'';
 }

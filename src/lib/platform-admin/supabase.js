@@ -121,15 +121,29 @@ function pageFromRows(rows,page,pageSize){
   return {items,total,page,pageSize,pageCount:Math.max(1,Math.ceil(total/pageSize))};
 }
 
+async function findAdminUsername(client,actorId,username){
+  if(!/^@[a-z0-9][a-z0-9_-]{1,63}$/i.test(username))return {data:[],error:null};
+  const names=await client.rpc('admin_user_username_lookup',{actor_user_id:actorId,requested_user_ids:null,requested_username:username});
+  if(names.error||!Array.isArray(names.data))throw managedError('SUPABASE_ADMIN_OPERATIONS_FAILED',names.error);
+  if(!names.data.length)return {data:[],error:null};
+  const person=names.data[0];
+  if(names.data.length!==1||typeof person.user_id!=='string'||'@'+person.username!==username.toLowerCase())throw Error('SUPABASE_ADMIN_OPERATIONS_FAILED');
+  const result=await client.rpc('managed_admin_operation_record',{actor_user_id:actorId,requested_view:'USERS',record_id:person.user_id,requested_kind:''});
+  if(result.error)return result;
+  return {data:result.data?.id===person.user_id?[{payload:{...result.data,username:person.username},total_count:1}]:[],error:null};
+}
+
 export async function getAdminOperations(user,query='',options={}){
   const view=String(options.view||'WORKSPACES').toUpperCase();
   const requestedSize=Number(options.pageSize);const requestedPage=Number(options.page);
   const pageSize=Number.isSafeInteger(requestedSize)&&requestedSize>0?Math.min(50,requestedSize):20;
   let page=Number.isSafeInteger(requestedPage)&&requestedPage>0&&requestedPage<=1_000_000?requestedPage:1;const search=String(query||'').trim().slice(0,80);
   const client=createSupabaseAdminClient();
+  const exactUsername=view==='USERS'&&search.startsWith('@');
+  if(exactUsername)page=1;
   const [countsResult,pageResult]=await Promise.all([
     client.rpc('managed_admin_operation_counts',{actor_user_id:user.id}),
-    client.rpc('managed_admin_operations_page',{actor_user_id:user.id,requested_view:view,search_text:search,
+    exactUsername?findAdminUsername(client,user.id,search):client.rpc('managed_admin_operations_page',{actor_user_id:user.id,requested_view:view,search_text:search,
       requested_offset:(page-1)*pageSize,requested_limit:pageSize})
   ]);
   if(countsResult.error||pageResult.error)throw managedError('SUPABASE_ADMIN_OPERATIONS_FAILED',countsResult.error||pageResult.error);

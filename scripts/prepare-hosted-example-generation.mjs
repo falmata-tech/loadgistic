@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 import {hostedExampleInventory,hostedExampleSnapshot} from './prepare-hosted-example-network.mjs';
+import {canonicalVehicleNumber} from '../src/lib/vehicle-number.js';
 import {freightExampleReplacement,freightExampleReplacementSql} from './freight-vehicle-catalog.mjs';
 import {buildExampleNetworkGeneration} from './example-network-generation.mjs';
 
@@ -105,14 +106,17 @@ export function planHostedGeneration(rows,asOf,releaseId){
  const targets=new Map(generated.vehicles.map(v=>[v.vehicle,v]));
  const entries=rows.map(row=>{
   const scenario=targets.get(row.key);
+  // The read-only pre-migration receipts keep their original values. Bind the
+  // expected post-293 number to the same UUID, including previously unnumbered review vehicles.
+  const catalog={...row.catalog,platform_number:canonicalVehicleNumber(row.catalog.platform_number)||'LG-VEH-'+row.vehicle_id.replaceAll('-','').toUpperCase()};
   const active=row.active&&row.publication_status==='LIVE';
   if(active)requireValue(scenario&&Array.isArray(scenario.plans)&&scenario.plans.length<=2&&(row.status==='OFF_DUTY'?scenario.current===null:scenario.current?.status===row.status),'EXAMPLE_SCENARIO_MISSING '+row.key);
-  const replacement=row.audience==='STANDARD'&&active?freightExampleReplacement({key:row.key,vehicle_id:row.vehicle_id,...row.catalog}):null;
+  const replacement=row.audience==='STANDARD'&&active?freightExampleReplacement({key:row.key,vehicle_id:row.vehicle_id,...catalog}):null;
   const catalogChange=replacement&&Object.entries(replacement.expected).every(([k,v])=>JSON.stringify(row.catalog[k])===JSON.stringify(v))
    ?{key:row.key,vehicle_id:row.vehicle_id,organization_id:row.organization_id,provider_profile_id:row.profile_id,
-     platform_number:row.catalog.platform_number,controller_id:row.owner_id,...replacement}:null;
+     platform_number:catalog.platform_number,controller_id:row.owner_id,...replacement}:null;
   const entry={...scenario,vehicle:row.key,preview:scenario?.preview===true&&active&&row.audience==='STANDARD'&&['BOTH','PUBLIC'].includes(row.sharing_mode),
-   audience:row.audience,active:row.active,publication_status:row.publication_status,skip:!active,catalog:row.catalog,catalogChange,status:row.status,ids:{vehicle:row.vehicle_id,owner:row.owner_id,driver:row.driver_id,
+   audience:row.audience,active:row.active,publication_status:row.publication_status,skip:!active,catalog,catalogChange,status:row.status,ids:{vehicle:row.vehicle_id,owner:row.owner_id,driver:row.driver_id,
     organization:row.organization_id,profile:row.profile_id,report:row.report_id},assignment_id:row.assignment_id,
    actor_keys:{owner:row.owner_key,driver:row.driver_key,reporter:row.reporter_key},reporter_id:row.reporter_id,
    observed_at:row.updated_at,sharing_mode:row.sharing_mode,available_percent:row.available_percent,precision:row.location_precision_km,
@@ -174,7 +178,7 @@ function checkedBefore(plan,receipt){
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-const requiredSchema=291;
+const requiredSchema=294;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,

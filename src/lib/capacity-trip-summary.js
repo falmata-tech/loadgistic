@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from './date-calendar.js';
 // The current trip reports available space. Future trips report estimated reservations.
 export function capacityTripSummary({current,number,points,starts,ends,space,locale,t}){
  const labels=points.map(point=>point.label||'');
@@ -5,12 +6,11 @@ export function capacityTripSummary({current,number,points,starts,ends,space,loc
  const sharedRegion=parts.every(place=>place.length>1&&place.slice(1).join(',')===parts[0].slice(1).join(','));
  const endpoints=labels.length>1?[0,labels.length-1].map(index=>sharedRegion?parts[index][0]:labels[index]).join(' → '):'';
  const timeZone='Africa/Addis_Ababa';
- const clock=new Intl.DateTimeFormat(locale,{timeZone,month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
- const format=value=>value&&Number.isFinite(Date.parse(value))?clock.format(new Date(value)):'';
+ const format=value=>formatWeekdayDate(value,locale,{time:true,timeZone,year:false});
  const start=format(starts),end=format(ends);
  let when=t('Dates not provided');
  if(start&&end){
-  const calendarDate=new Intl.DateTimeFormat(locale,{timeZone,year:'numeric',month:'numeric',day:'numeric'});
+  const calendarDate=new Intl.DateTimeFormat(locale,{calendar:'gregory',timeZone,year:'numeric',month:'numeric',day:'numeric'});
   const sameDay=calendarDate.format(new Date(starts))===calendarDate.format(new Date(ends));
   const arrival=sameDay?new Intl.DateTimeFormat(locale,{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ends)):end;
   when=t('{start} → {end} EAT',{start,end:arrival});

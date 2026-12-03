@@ -80,12 +80,17 @@ test('blue location feedback stays by controls and the small map key opens withi
 
 test('modal scroll leaves camera still and map zoom resumes after dismissal',async({page}:{page:any},info:any)=>{
  test.setTimeout(90000);mkdirSync(captures,{recursive:true});
+ const browserErrors:string[]=[];
+ page.on('pageerror',(error:Error)=>browserErrors.push(error.message.slice(0,1200)));
+ page.on('console',(entry:{type:()=>string;text:()=>string})=>{
+  if(entry.type()==='error'&&/hydrat|does not match|cannot (be a|contain)/i.test(entry.text()))browserErrors.push(entry.text().slice(0,1200));
+ });
  const data=await(await page.request.get('/api/public/capacity?exampleLocations=1&routeScope=CURRENT')).json();
  const truck=data.items.find((t:any)=>t.current_signal_geometry_visible!==false&&t.location_lat!=null);expect(truck).toBeTruthy();
  await page.goto(`/?truck=${encodeURIComponent(truck.id)}`);
  const circle=page.locator('.map-location-privacy-circle'),radius=page.locator('.map-location-radius'),panel=page.locator('.capacity-info-card');
- const location=page.locator('.map-info-bubble.location');
- await expect(location).toContainText('Approximate location');
+ const vehicle=page.getByRole('button',{name:'Vehicle and driver',exact:true}),location=panel.getByRole('button',{name:'Approximate location',exact:true});
+ await expect(vehicle).toBeVisible();
  const map=page.locator('.leaflet-proxy'),zoom=()=>map.evaluate((el:HTMLElement)=>el.style.transform);
  const changeZoom=async(direction:'in'|'out')=>{
   const before=await zoom();
@@ -93,19 +98,27 @@ test('modal scroll leaves camera still and map zoom resumes after dismissal',asy
   await expect.poll(zoom).not.toBe(before);
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
  };
+ // The initial camera frames every future trip as well as the current vehicle.
+ // Keep the tested point in view as a person would, before zooming at map centre.
+ const pin=page.locator('.capacity-truck-map-marker.selected');
+ await expect(pin).toBeVisible();
+ const pan=await pin.evaluate((element:HTMLElement)=>{
+  const map=element.closest('.leaflet-container')!.getBoundingClientRect(),pin=element.getBoundingClientRect(),style=getComputedStyle(element);
+  return {x:map.left+map.width*.5,y:map.top+map.height*.5,dx:map.left+map.width/2-pin.left+parseFloat(style.marginLeft),dy:map.top+map.height/2-pin.top+parseFloat(style.marginTop)};
+ });
+ await page.mouse.move(pan.x,pan.y);await page.mouse.down();await page.mouse.move(pan.x+pan.dx,pan.y+pan.dy,{steps:12});await page.waitForTimeout(180);await page.mouse.up();
  for(let attempt=0;attempt<8&&!await radius.count();attempt++)await changeZoom('in');
  await expect(radius).toHaveAttribute('stroke-width','2');
  await expect(radius).toHaveAttribute('fill-opacity','0.09');
  await expect(radius).not.toHaveClass(/leaflet-interactive/);
  await expectGeographicCallout(page.locator('.capacity-truck-map-marker.selected'),radius);
  await page.screenshot({path:info.outputPath('radius-close.png'),scale:'css'});
- await expect(location).toBeVisible();await location.focus();await expect(panel).toHaveCount(0);
- await page.keyboard.press('Enter');await expect(panel).toBeVisible();
+ await vehicle.click();await expect(location).toBeVisible();await location.focus();
+ await page.keyboard.press('Enter');await expect(panel).toHaveAccessibleName('Approximate location');
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const before=await zoom();const box=await panel.boundingBox();await page.mouse.move(box.x+30,box.y+55);await page.mouse.wheel(0,180);await page.waitForTimeout(400);expect(await zoom()).toBe(before);
- await panel.getByRole('button',{name:'Close map signal details'}).click();await expect(panel).toHaveCount(0);await expect(location).toBeVisible();
+ await panel.getByRole('button',{name:'Close map signal details'}).click();await expect(panel).toHaveCount(0);await expect(vehicle).toBeVisible();
  await page.locator('.leaflet-control-zoom-in').click();await expect.poll(zoom).not.toBe(before);
- const vehicle=page.getByRole('button',{name:'Vehicle and driver',exact:true});
  await vehicle.click();await expect(panel).toHaveClass(/truck/);
  await page.screenshot({path:path.join(captures,`${info.project.name}-signal-detail.png`),scale:'css'});
  await panel.getByRole('button',{name:'Close map signal details'}).click();
@@ -114,7 +127,8 @@ test('modal scroll leaves camera still and map zoom resumes after dismissal',asy
  await expect(circle).toHaveCount(0);
  await expect(vehicle).toBeVisible();
  await page.screenshot({path:info.outputPath('radius-wide.png'),scale:'css'});
- await location.click();
+ await vehicle.click();await location.click();
  await expect(panel).toContainText(`Within ${Number(truck.location_precision_km)||20} km`);
  await expect(panel).toContainText('Approximate, not live');
+ expect(browserErrors).toEqual([]);
 });

@@ -69,7 +69,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
   const load=emptyShipmentPreferenceLabel(availableSpace,truck.current?.acceptedLoads);
   const capacityTone=capacityStatusPresentation[truck.current?.status as keyof typeof capacityStatusPresentation]??capacityStatusPresentation.OFF_DUTY;
   const availability=!truck.current?t('No planned capacity published yet'):truck.current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
-  const planned=capacityCoverageLabel('planned',coverage?.kind,coverage?.places);
+  const planned=capacityCoverageLabel('current',coverage?.kind,coverage?.places);
   const preferred=capacityCoverageLabel('preferred',regular[0]?.kind,regular[0]?.places);
   const regularTitle=preferred||'Preferred route';
   const taskTitle=editingSection==='CAPACITY'?(canPublish?'Update planned capacity':'Update duty status'):editingSection==='SHARING'?'Sharing settings':editingSection==='ROUTES'?regularTitle:'Vehicle location';

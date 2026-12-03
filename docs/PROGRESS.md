@@ -1,18 +1,54 @@
 # Current work and release status
 
-Updated 2026-12-02. Start with the [product brief](PRODUCT_MASTER_PROMPT.md),
+Updated 2026-12-03. Start with the [product brief](PRODUCT_MASTER_PROMPT.md),
 [feature/test index](../specs/TRACEABILITY.md) and [local setup](LOCAL_SETUP.md).
 The [preserved November 11 checklist](PROGRESS_HISTORY_20261112.md) retains the
 original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 3 directory grouping and vehicle inspection
+
+All Transporters groups fleets and independent drivers separately, including
+when they share a city or their pins compete for space. Local directory readback
+returned 30 providers and 143 vehicles. One position contained two fleets and two
+independent drivers, while another contained one of each.
+
+The private map and scoped provider vehicle map use the same inspection controls.
+Vehicle and driver contains the assigned driver, reviewed documents and contact
+options. Current route shows the reported space on the trip in progress. Planned
+routes show dated future estimates. Preferred routes show usual service. The
+reported location opens from the vehicle or its privacy ring. On a signed-out
+example, the existing trip photo opens and a new photo request enters signup.
+
+## December 3 vehicle and account identities
+
+Vehicle numbers use `LG-VEH-` and retain the original suffix. Both forms resolve
+to the same vehicle in Tracking and search. The public provider vehicle profile
+has a stable vehicle-number link and retains existing report links. The example
+preview declares its purpose once and routes requests to business signup.
+Desktop Chrome and a 320-pixel phone viewport opened Sheger Freight Network’s
+Hino 500 Box through both links, inspected its photo and returned from signup.
+
+Migration 292 assigns unique private account usernames. New members choose a
+username after verifying their identity. An individual’s private account and
+a fleet’s published handle have independent visibility. Migration 293 assigns
+missing vehicle numbers and preserves assignment, grant and report identifiers.
+Local readback found 148 distinct vehicle numbers and all 143 managed active
+example vehicles received new dated capacity reports and two upcoming trips.
+
+Read-only preflight of production ledger 247 counted 362 profiles and 146
+vehicles, one retired. Two vehicles need a number. The conversion found zero
+malformed numbers or collisions. The complete number and identity baseline was
+encrypted and recovered locally. Production approval for the earlier candidate
+covered migrations through 281. This larger receipt belongs to a new release.
+
 ## December 2 broker map navigation
 
 The local All Transporters directory counts providers first. Opening a fleet
 keeps the company in view while its vehicle numbers distinguish similarly named
 trucks. The directory readback found 143 distinct vehicles across 30 providers.
-The private map now has a single Trip schedule entry. The schedule compares
+The December 2 iteration used a single Trip schedule entry. It compared
 current availability with two dated future reservations. Each trip opens its
 own details and photo. Vehicle and driver contains identity and contact actions.
 

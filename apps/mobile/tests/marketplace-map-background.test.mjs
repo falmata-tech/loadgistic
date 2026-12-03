@@ -1,3 +1,4 @@
+import {formatDeviceDate} from '../src/localization/device-date.ts';
 import {savedLaneFilters} from '../../../src/lib/broker-saved-lanes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +25,7 @@ function renderer(){
  function compile(path,dependencies,extra=''){
   const source=readFileSync(new URL(path,import.meta.url),'utf8');
   const compiled=ts.transpileModule(`${source}\n${extra}`,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const imports={react:hooks,'react/jsx-runtime':{jsx:node,jsxs:node},...dependencies},exports={};
+  const imports={'../localization/device-date':{formatDeviceDate},react:hooks,'react/jsx-runtime':{jsx:node,jsxs:node},...dependencies},exports={};
   new Function('require','exports',compiled)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports);
   return exports;
  }

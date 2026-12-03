@@ -1,3 +1,4 @@
+import {formatDeviceDate} from '../src/localization/device-date.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,7 +14,7 @@ function workspace(status='CREATED',presentation,location=null){
  const node=(type,props)=>({type,props:props||{}});
  const react={useState:initial=>{const index=cursor++;if(!(index in states))states[index]=initial;return[states[index],next=>{states[index]=typeof next==='function'?next(states[index]):next;}];},useRef:value=>({current:value}),useCallback:fn=>fn,useEffect:fn=>{fn();}};
  const native={AppState:{addEventListener:(_event,fn)=>{background=fn;return{remove(){}};}},StyleSheet:{create:value=>value,absoluteFill:{}},Image:'Image',Modal:'Modal',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View'};
- const dependencies={react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',useFocusEffect:fn=>{blur=fn();}},'../localization/provider':{useLanguage:()=>({t:text=>text})},'./tracking-map':{TrackingMap:'TrackingMap'},'./truck-authority':{TruckAuthorityBadges:'TruckAuthorityBadges'},'./app-icon':{AppIcon:'AppIcon'},'../api/tracking':{statusLabel:value=>value,currentTrackingLocation},'../../../../src/lib/tracking-progress.js':{TRACKING_JOURNEY,trackingNextStatuses,trackingProgress},'../../../../src/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/truck.svg'},'../api/http':{apiOrigin:'http://127.0.0.1'},'../session/chat-visibility':{blockChatReading(){}}};
+ const dependencies={'../localization/device-date':{formatDeviceDate},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',useFocusEffect:fn=>{blur=fn();}},'../localization/provider':{useLanguage:()=>({t:text=>text})},'./tracking-map':{TrackingMap:'TrackingMap'},'./truck-authority':{TruckAuthorityBadges:'TruckAuthorityBadges'},'./app-icon':{AppIcon:'AppIcon'},'../api/tracking':{statusLabel:value=>value,currentTrackingLocation},'../../../../src/lib/tracking-progress.js':{TRACKING_JOURNEY,trackingNextStatuses,trackingProgress},'../../../../src/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/truck.svg'},'../api/http':{apiOrigin:'http://127.0.0.1'},'../session/chat-visibility':{blockChatReading(){}}};
  dependencies['./ui']={palette:{blue:'#155eef',border:'#d7dfeb',borderSoft:'#e5eaf1',canvas:'#f3f5f7',ink:'#0b1d3a',muted:'#526375'}};
  dependencies['../../../../src/lib/demo-tracking-identity.js']={isDemoTrackingShipment:()=>false};
  dependencies['./tracking-demo-label']={TrackingDemoLabel:'TrackingDemoLabel'};

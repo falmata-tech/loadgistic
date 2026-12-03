@@ -1,3 +1,5 @@
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
+import {formatDeviceDate} from '../localization/device-date';
 import {useLanguage} from '../localization/provider';
 import {locationAreaLabel} from '../localization/location-copy';
 import { AppLink } from '../components/app-link';
@@ -30,7 +32,7 @@ export default function ShipmentDetail() {
 }
 function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload: () => Promise<void> }) {
  const data={...receivedData,location:currentTrackingLocation(receivedData.location)};
- const {t}=useLanguage();
+ const {t,locale}=useLanguage();
  const proof = useFileSelection();
  const account = useAccount(), [selected, setSelected] = useState(''), [note, setNote] = useState(''),[appealReason,setAppealReason]=useState('');
  const [showUpdate,setShowUpdate]=useState(false);
@@ -90,17 +92,17 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
    {feedbackAt === 'STATUS' && feedback}
    <Button secondary message="Close" onPress={()=>{setShowUpdate(false);setSelected('');setNote('');proof.setFile(null);setError('');}}/>
   </Card>}
-  {locationMode && <Card><Title message={"Approximate location"}/><Copy>{data.location ? `${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:new Date(data.location.updatedAt).toLocaleString()})}` : t('No location shared yet.')}</Copy>
+  {locationMode && <Card><Title message={"Approximate location"}/><Copy>{data.location ? `${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}` : t('No location shared yet.')}</Copy>
    {data.canLocate && data.nextStatuses.length > 0 && <><Copy message={"Location privacy"}/><Choices value={radius} options={privacyRadii.filter(value=>value<=10).map(value => ({ id: String(value), label: `${value} km radius` }))} onChange={setRadius} disabled={busy} /><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={() => { void save('LOCATION'); }} /></>}
    {feedbackAt === 'LOCATION' && feedback}
   </Card>}
   <PartialLoadWarning value={data.partialLoadOwners}/>
-  <Card><Title message="Shipment details"/><Copy>{data.cargo}</Copy>{!!data.pickupDate&&<Copy>{t('Pickup: {date}',{date:data.pickupDate})}</Copy>}{!!data.deliveryDate&&<Copy>{t('Delivery: {date}',{date:data.deliveryDate})}</Copy>}</Card>
+  <Card><Title message="Shipment details"/><Copy>{data.cargo}</Copy>{!!data.pickupDate&&<Copy>{t('Pickup: {date}',{date:formatWeekdayDate(data.pickupDate,locale)})}</Copy>}{!!data.deliveryDate&&<Copy>{t('Delivery: {date}',{date:formatWeekdayDate(data.deliveryDate,locale)})}</Copy>}</Card>
   {data.canAddPartner?<TrackingPartnerForm shipmentId={data.id} reload={reload}/>:<Card><Title message="Shipment owner"/><Copy message="The shipment owner manages who can follow this shipment."/>
    {data.recipients.filter(person=>person.owner).map(person=><View key={person.id}><Copy>{person.email}</Copy></View>)}
    {data.deliveries.some(item=>item.status!=='SENT')&&<Copy message="The shipment owner's email is still awaiting delivery."/>}
   </Card>}
   {data.canRecover && <AppLink href={{ pathname: '/shipment-manage', params: { id: data.id } }} style={{ paddingVertical: 14, color: palette.blue }} message="Manage shipment"/>}
-  <TrackingShipmentLinks shipmentId={data.id}/><Card><Title message={"Update history"}/>{data.events.map(event => <View key={event.id} style={{ gap: 4, paddingVertical: 8 }}><Copy>{t(statusLabel(event.status))} · {new Date(event.createdAt).toLocaleString()}</Copy>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="event"/>}{!!event.note && <Copy>{event.note}</Copy>}{event.hasProof && <PrivateFile label={t(isDemoTrackingShipment(data.id)?demoTrackingLabel('proof'):'View photo proof')} load={() => account.request(`/api/mobile/shipments/${data.id}/proof/${event.id}`)} />}</View>)}</Card>
+  <TrackingShipmentLinks shipmentId={data.id}/><Card><Title message={"Update history"}/>{data.events.map(event => <View key={event.id} style={{ gap: 4, paddingVertical: 8 }}><Copy>{t(statusLabel(event.status))} · {formatDeviceDate(event.createdAt,locale)}</Copy>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="event"/>}{!!event.note && <Copy>{event.note}</Copy>}{event.hasProof && <PrivateFile label={t(isDemoTrackingShipment(data.id)?demoTrackingLabel('proof'):'View photo proof')} load={() => account.request(`/api/mobile/shipments/${data.id}/proof/${event.id}`)} />}</View>)}</Card>
  </TrackingWorkspace>;
 }

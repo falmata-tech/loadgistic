@@ -7,7 +7,7 @@ import * as filters from '../src/lib/capacity-filter-values.js';
 import * as privatePhotoFilters from '../src/lib/business-capacity/photo-filter.js';
 function page({admin=false,actor=null,authError=null,capacityError=null,workspaceGranted=true}={}){
  const calls=[],authCalls=[],accessCalls=[];
- const source=readFileSync(new URL(admin?'../src/app/admin/capacity-network/page.tsx':'../src/app/page.tsx',import.meta.url),'utf8');
+ const source=readFileSync(new URL(admin?'../src/app/admin/capacity-network/page.tsx':'../src/app/(market)/page.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const node=(type,props)=>({type,props:props||{}}),imports={
   'react/jsx-runtime':{jsx:node,jsxs:node},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/flash':{Flash:'Flash'},

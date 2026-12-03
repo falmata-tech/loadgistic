@@ -153,8 +153,13 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const picker=page.locator('.capacity-cluster-picker:visible');
  const cluster=page.locator('.capacity-map-cluster').filter({has:page.locator('span').filter({hasText:/^5$/})});
+ const pane=page.locator('.public-map-canvas .leaflet-map-pane');
+ let compactCamera:string|undefined;
  for(let attempt=0;attempt<8&&await picker.count()===0;attempt+=1){
   await expect(cluster).toBeVisible();
+  const atMaxZoom=await page.locator('.leaflet-control-zoom-in').getAttribute('aria-disabled')==='true';
+  const mapHeight=(await page.locator('.public-map-canvas').boundingBox())!.height;
+  if(atMaxZoom&&mapHeight<260)compactCamera=await pane.evaluate((el:HTMLElement)=>el.style.transform);
   await cluster.click();
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
@@ -179,6 +184,7 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  expect(bounds!.y).toBeGreaterThanOrEqual(filterBounds!.y+filterBounds!.height-1);
  expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(mapBounds!.y+mapBounds!.height-15);
  await page.screenshot({path:info.outputPath(`large-group-${viewport.width}.png`),scale:'css'});
+ if(compactCamera!==undefined)expect(await pane.evaluate((el:HTMLElement)=>el.style.transform)).toBe(compactCamera);
  await options.last().click();
  await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });

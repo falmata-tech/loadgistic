@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import ts from 'typescript';
+import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import * as domain from '../src/lib/business-workspaces/domain.js';
 const require=createRequire(import.meta.url);
 const actor='16100000-0000-4000-8000-000000000001',vehicle='16100000-0000-4000-8000-000000000002',workspace='16100000-0000-4000-8000-000000000003',grant='16100000-0000-4000-8000-000000000004';
-function load(ports){const exports={};new Function('require','exports',ts.transpileModule(readFileSync('src/lib/business-capacity/supabase.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>{if(name in ports)return ports[name];throw Error(`UNEXPECTED_IMPORT:${name}`);},exports);return exports;}
+function load(ports){ports['../vehicle-number.js']=vehicleNumbers;const exports={};new Function('require','exports',ts.transpileModule(readFileSync('src/lib/business-capacity/supabase.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>{if(name in ports)return ports[name];throw Error(`UNEXPECTED_IMPORT:${name}`);},exports);return exports;}
 function adapter(client,feed=()=>{throw Error('UNEXPECTED_FEED');}){return load({'zod':require('zod'),'../supabase-adapter.js':{createSupabaseAdminClient:()=>{throw Error('NO_IMPLICIT_DATABASE');}},'../repository/supabase.js':{listSupabaseBusinessCapacity:feed},'../business-workspaces/domain.js':domain});}
 test('explicit business sharing binds actor, truck and selected business and rejects client authority',async()=>{
  const calls=[];let data={id:grant,vehicleId:vehicle,workspaceId:workspace,revision:1,created:true};

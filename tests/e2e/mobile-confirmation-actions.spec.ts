@@ -5,7 +5,7 @@ import type {Page} from 'playwright-core';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
-import {auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
+import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {addFleetDriver,inviteFleetDriver} from '../../src/lib/fleet-driver-management';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
@@ -107,7 +107,7 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   stage='SETUP_ASSIGNMENT';evidence();await updateFleetDriverAccess(actor,actor.id,{vehicleId:owned.vehicleId,canManageCapacity:true,canManageTracking:true});
   stage='SETUP_PUBLICATION';evidence();await setProviderVehiclePublication(actor,owned.vehicleId,'LIVE');
   stage='SETUP_GRANT';evidence();
-  owned.brokerId=checked(await db.auth.admin.createUser({email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
+  owned.brokerId=checked(await createAuditUser(db,{email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic'}).eq('id',owned.brokerId));
   owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'SHIPPER'}})).id;manifest();
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',actor.organization_id));

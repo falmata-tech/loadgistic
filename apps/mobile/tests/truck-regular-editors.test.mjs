@@ -1,3 +1,4 @@
+import {capacityRouteStyle} from '../../../src/lib/capacity-route-style.js';
 import {routeReportTime} from '../../../src/lib/capacity-space-estimate.js';
 import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import {capacitySetupSteps,nextCapacitySetup} from '../../../src/lib/capacity-setup.js';
@@ -13,7 +14,7 @@ import {currentCapacityLocation} from '../src/api/capacity.ts';
 import {workspaceCapabilities} from '../src/navigation/destinations.ts';
 import {currentDrivingTruck} from '../src/navigation/current-driving-pair.ts';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '../../../src/lib/map-initial-camera.js';
-import {markerLocation,signalBounds,signalPaths} from '../src/map/capacity-geometry.ts';
+import {markerLocation,signalBounds,signalPaths,plannedRouteBadge} from '../src/map/capacity-geometry.ts';
 import {focusedMarkers} from '../src/map/focused-markers.ts';
 import {capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,capacityMarkerOffsets} from '../src/map/capacity-clusters.ts';
 import {capacityDetailFrame} from '../src/map/capacity-detail-frame.ts';
@@ -280,7 +281,7 @@ test('native failed Preferred area save retains Area wording and the same scoped
 function publicMap(locale='en',overrides={}){
  const view=renderer();
  const catalog=locale==='en'?{}:JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),translated=[],t=(message,values)=>{translated.push(message);return translateMessage(catalog,message,values);};
- const component=view.compile('../src/components/CapacityMap.tsx',{...common,routeReportTime,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,locationSourceKind,locationSourceLabel,locationSourceColor,useLanguage:()=>({t,locale}),memo:value=>value,useLayoutEffect(){},useWindowDimensions:()=>({width:390,height:844}),GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',MapCalloutLeaders:'MapCalloutLeaders',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}}),CapacityTruckContact:'CapacityTruckContact',CapacityTruckDetails:'CapacityTruckDetails',DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,markerLocation,signalBounds,signalPaths,locationRadiusMinimumZoom,focusedMarkers,capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,capacityMarkerOffsets,capacityDetailFrame,capacityStatusPresentation,apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).default;
+ const component=view.compile('../src/components/CapacityMap.tsx',{...common,CapacityRouteKey:'CapacityRouteKey',routeReportTime,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,locationSourceKind,locationSourceLabel,locationSourceColor,useLanguage:()=>({t,locale}),memo:value=>value,useLayoutEffect(){},useWindowDimensions:()=>({width:390,height:844}),GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}}),CapacityTruckContact:'CapacityTruckContact',CapacityTruckDetails:'CapacityTruckDetails',DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,focusedMarkers,capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,capacityMarkerOffsets,capacityDetailFrame,capacityStatusPresentation,apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).default;
  const item={id:'partial-area',status:'PARTIAL',geometry:'RADIUS',currentVisible:true,latitude:null,longitude:null,precisionKm:10,currentPoints:[{latitude:9.2,longitude:38.7,label:'Sululta'},{latitude:8.8,longitude:39,label:'Bishoftu'},{latitude:8.9,longitude:38.6,label:'Sebeta'}],regular:[],capacityAge:'Capacity updated earlier',locationAge:'Not reported yet',configuration:'Pickup truck',...overrides};
  return{item,t,translated,render:selected=>view.render(component,{items:[item],selected,onSelect(){},onDeselect(){}})};
 }
@@ -291,8 +292,8 @@ const renderedStrings=tree=>nodes(tree).filter(node=>node.type==='Text').flatMap
 for(const locale of ['am','om'])for(const entry of freshnessCases){
  test(`native map freshness labels localize ${locale} ${entry.name}`,()=>{
   const h=publicMap(locale,{geometry:'ROUTE',latitude:9,longitude:38,capacityAge:entry.capacity,locationAge:entry.location}),expectedCapacity=h.t('Capacity updated: {age}',{age:h.t(entry.ageKey,{days:2})}),expectedLocation=h.t('Location updated: {age}',{age:h.t(entry.ageKey,{days:1})});
-  let tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Trip schedule')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel?.startsWith(h.t('Current route'))).props.onPress();tree=h.render(h.item);const capacity=renderedStrings(tree);
-  find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Close map signal details')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Approximate location')).props.onPress();tree=h.render(h.item);const location=renderedStrings(tree);
+  let tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel?.startsWith(h.t('Current route'))).props.onPress();tree=h.render(h.item);const capacity=renderedStrings(tree);
+  find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Close map signal details')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Vehicle and driver')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Approximate location')).props.onPress();tree=h.render(h.item);const location=renderedStrings(tree);
   assert.deepEqual([capacity.includes(expectedCapacity),location.includes(expectedLocation)],[true,true]);assert.ok(!h.translated.includes('Sululta'),'catalog place labels remain records');
  });
  test(`native vehicle freshness labels localize ${locale} ${entry.name} without translating records`,()=>{
@@ -312,7 +313,8 @@ test('native selected legacy Planned area hides its layer without inventing a lo
 });
 test('native overview exposes a compact expandable map key for the same status and geometry vocabulary',()=>{
  const h=publicMap();let tree=h.render(null);const action=find(tree,'Pressable',node=>node.props.accessibilityLabel==='Map key');assert.ok(action);assert.equal(action.props.accessibilityState.expanded,false);action.props.onPress();tree=h.render(null);assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Map key').props.accessibilityState.expanded,true);
- const text=nodes(tree).filter(node=>node.type==='Text').flatMap(node=>node.props.children||[]);for(const label of ['Empty','Partial','Planned route','Preferred area','Preferred route','Approximate location'])assert.ok(text.includes(label),label);
+ const text=nodes(tree).filter(node=>node.type==='Text').flatMap(node=>node.props.children||[]);for(const label of ['Empty','Partial','Preferred area','Approximate location'])assert.ok(text.includes(label),label);
+ const routeKeys=nodes(tree).filter(node=>node.type==='CapacityRouteKey');assert.deepEqual(routeKeys.map(n=>[n.props.kind,n.props.index??0]),[['current',0],['leg',0],['leg',1],['regular',0]]);
  tree=h.render(h.item);assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Map key'),undefined,'selected signal controls take over without duplicating the overview key');
 });
 

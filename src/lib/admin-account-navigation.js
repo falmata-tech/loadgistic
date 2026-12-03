@@ -1,5 +1,5 @@
 const id='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
-const accountPath=new RegExp(`^/admin/operations/users/${id}$`,'i');
+const accountPath=new RegExp(`^/admin/operations/users/(?:${id}|@[a-z0-9][a-z0-9_-]{1,63})$`,'i');
 /** Presentation return only. The destination independently repeats Customers authority. */
 export function adminAccountReturnPath(value){
  if(typeof value!=='string'||!value.startsWith('/')||value.startsWith('//')||value.includes('\\'))return null;

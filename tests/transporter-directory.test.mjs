@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directorySelectedTruck,directoryVehicleRows,directoryMarkers,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
+import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directoryResultDetail,directorySelectedTruck,directoryVehicleRows,directoryMarkers,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
 const stop=(label,x)=>({label,point:[x,0]});
 const route=[stop('A',0),stop('B',1),stop('C',10)];
 const box={id:'box',name:'Box',number:'1',configuration:'Box',licence:false,ownership:false,permission:false,routes:[route]};
@@ -27,8 +27,15 @@ test('companies stay at their base with one truck; an independent truck keeps it
  assert.equal(directorySelectedTruck(company,independent.trucks[0].id),undefined);
  assert.deepEqual(directoryMarkers([company],company,independent.trucks[0]),[]);
  assert.deepEqual(ownerPin.point,[5,0]);assert.equal(ownerPin.company,false);assert.equal(directorySelectedTruck(independent,''),independent.trucks[0]);
- assert.equal(directoryMarkerLabel(companyPin),'Fleet · @fleet');assert.equal(directoryMarkerLabel(ownerPin),'Owner · Box · 2');
- assert.deepEqual([[companyPin],[ownerPin],[companyPin,ownerPin],[ownerPin,companyPin]].map(directoryGroupKind),['company','truck','mixed','mixed']);
+ assert.equal(directoryMarkerLabel(companyPin),'Fleet · @fleet');assert.equal(directoryMarkerLabel(ownerPin),'Owner · @owner · Box · 2');
+ const sameCity={...ownerPin,point:companyPin.point};
+ for(const [fleets,drivers] of [[1,1],[2,1],[1,2],[2,2]]){
+  const members=[...Array.from({length:fleets},(_,i)=>({...companyPin,key:'fleet'+i})),...Array.from({length:drivers},(_,i)=>({...sameCity,key:'driver'+i}))];
+  const groups=directoryGroups(members);
+  assert.deepEqual(groups.map(directoryGroupKind),['company','truck']);
+  assert.deepEqual(groups.map(g=>g.length),[fleets,drivers]);
+  assert.ok(groups.every(g=>g.every(m=>m.company===g[0].company)));
+ }
  assert.equal(directoryMarkers([{...independent,trucks:[]}])[0].company,false);
  const personalFleet={...fleet,company:false};
  const [filtered]=filterDirectory([personalFleet],{...emptyDirectoryFilters,operator:'Fleet operator',equipment:'Box'},'');
@@ -39,7 +46,7 @@ test('overlapping fleet trucks with identical makes have distinct identities wit
  const company={...fleet,trucks:[box,{...box,id:'second',number:'2'}]};
  const root=directoryMarkers([company]);assert.equal(root.length,1);assert.equal(root[0].provider,company);
  const [cluster]=directoryGroups(directoryMarkers([company],company));
- assert.deepEqual(cluster.map(directoryMarkerLabel),['Fleet · Box · 1','Fleet · Box · 2']);
+ assert.deepEqual(cluster.map(directoryMarkerLabel),['Fleet · @fleet · Box · 1','Fleet · @fleet · Box · 2']);
  assert.deepEqual(cluster.map(marker=>marker.key),['box','second']);assert.ok(cluster.every(marker=>marker.provider===company));
 });
 test('directory walks every bounded page and refuses a stuck cursor',async()=>{
@@ -57,4 +64,14 @@ test('the card prioritizes published service and reviewed trucks without changin
  assert.deepEqual(directoryCorridorLabels(within),['Adama','Awash']);
  assert.deepEqual(directoryCorridorLabels(across),across.map(s=>s.label));
  assert.deepEqual(directoryCorridorLabels([stop('Depot',0),stop('Port',1)]),['Depot','Port']);
+});
+
+test('account results keep the public handle and vehicle number searchable in either format',()=>{
+ const driver={...fleet,company:false,handle:'freight-driver',trucks:[{...box,number:'LG-VEH-O05'}]};
+ const old={...driver,trucks:[{...box,number:'LG-TRK-O05'}]};
+ for(const p of [driver,old])for(const term of ['@freight-driver','lg-trk-o05','LG-VEH-O05']){
+  assert.deepEqual(filterDirectory([p],emptyDirectoryFilters,term),[p]);
+ }
+ assert.equal(directoryResultDetail(driver,'Independent driver'),'@freight-driver · LG-VEH-O05 · Independent driver');
+ assert.equal(directoryResultDetail(fleet,'Fleet operator'),'@fleet · Fleet operator');
 });

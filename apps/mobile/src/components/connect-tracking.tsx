@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useCallback,useState} from 'react';
 import {View} from 'react-native';
 import {useTrackingRequests,type SendTrackingRequest} from '../../../../src/lib/tracking-sessions/request-workflow';
@@ -8,7 +9,7 @@ import {PartialLoadWarning} from './partial-load-warning';
 import {useLanguage} from '../localization/provider';
 
 export function TrackingRequests({sessionId}:{sessionId?:string}){
- const account=useAccount(),{t}=useLanguage(),request=account.request;
+ const account=useAccount(),{t,locale}=useLanguage(),request=account.request;
  const send=useCallback<SendTrackingRequest>(async command=>{
   const response=await request('/api/tracking/requests',command) as {ok:boolean;data:unknown};
   if(!response.ok)throw Error();
@@ -24,7 +25,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    {w.target?.status==='EXPIRED'&&<Copy message="This tracking request has expired."/>}
    {!!w.target?.selected&&<Button secondary message="Withdraw tracking request" disabled={w.busy} onPress={()=>void w.withdraw()}/>}
    {w.target?.status!=='EXPIRED'?<>
-   <Field message="Truck number, driver or provider" value={w.query} editable={!w.busy} onChangeText={w.setQuery} maxLength={100}/>
+   <Field message="Vehicle number, driver or provider" value={w.query} editable={!w.busy} onChangeText={w.setQuery} maxLength={100}/>
    <Button secondary message="Search" disabled={w.busy||w.query.trim().length<2} onPress={()=>void w.search()}/>
    {w.target?.items.map(row=><View key={row.vehicleId}><Copy>{row.label}{row.connected?' · '+t('In your network'):''}</Copy>
     <PartialLoadWarning value={row.partialLoadOwners}/>
@@ -35,7 +36,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    {!w.busy&&!w.error&&!w.incoming.length&&<Copy message="No pending tracking requests."/>}
    {w.incoming.map(row=><View key={row.id} style={{gap:10}}>
     <Copy>{row.broker} · {row.reference}</Copy><Copy>{row.cargo} · {row.vehicle}</Copy><Copy>{row.route.map(p=>p.label).join(' → ')}</Copy>
-    <Copy>{[row.pickupDate,row.deliveryDate].filter(Boolean).join(' → ')}</Copy>
+    <Copy>{[row.pickupDate,row.deliveryDate].map(value=>formatWeekdayDate(value,locale)).filter(Boolean).join(' → ')}</Copy>
     <PartialLoadWarning value={row.partialLoadOwners}/>
     <Button secondary message={locationId===row.id?'Status and approximate location':'Status only'} disabled={w.busy} onPress={()=>setLocationId(locationId===row.id?'':row.id)}/>
     <Button message="Accept tracking request" disabled={w.busy} onPress={()=>void w.accept(row,locationId===row.id?'LOCATION_AND_STATUS':'STATUS_ONLY')}/>

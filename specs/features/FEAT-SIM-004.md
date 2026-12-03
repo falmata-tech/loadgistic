@@ -43,7 +43,7 @@ catch-up Off Duty/Restore demonstration verified. Both local controls are off
 again. Natural scheduled dispatch and hosted installation remain pending.
 This is one narrow lifecycle scenario under FEAT-SIM-001, not a complete
 marketplace simulator. It uses the checked-in synthetic fleet-01 vehicle 5,
-`LG-TRK-F0105`, owned by fixture `user-public-fleet-01` and assigned to fixture
+`LG-VEH-F0105`, owned by fixture `user-public-fleet-01` and assigned to fixture
 `user-public-fleet-driver-005`. A read-only local audit on October 22 found it
 Live, Empty, public-only and unshared, with no saved future Featured slot, active
 shipment, GPS or phone binding, demo-motion target, or existing Capacity cycle.

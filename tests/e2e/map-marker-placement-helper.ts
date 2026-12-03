@@ -1,32 +1,34 @@
 import type {Locator} from 'playwright-core';
 import {expect} from './browser-test';
 
-// Leaflet's artwork margins describe the point where it placed the saved
-// coordinate. Measure the rendered SVG tip against it in viewport pixels.
 export async function expectGeographicCallout(marker:Locator,area?:Locator){
  const bounds=await marker.evaluate(element=>{
-  const svg=element.querySelector<SVGSVGElement>('.map-marker-leader');
-  const stem=svg?.querySelector<SVGPathElement>('.leader-stem'),tip=svg?.querySelector<SVGPathElement>('.leader-tip');
-  if(!svg||!stem||!tip||!stem.getScreenCTM()||!tip.getScreenCTM())throw Error('The visible geographic marker needs a leader and tip.');
+  const svg=element.querySelector<SVGSVGElement>('.map-pin-tip'),triangle=svg?.querySelector('polygon');
+  const transform=triangle?.getScreenCTM();
+  if(!svg||!triangle||!transform||triangle.points.length!==3)throw Error('The marker must have one attached triangular tip.');
   const box=element.getBoundingClientRect(),style=getComputedStyle(element);
   const anchor={x:box.left-parseFloat(style.marginLeft),y:box.top-parseFloat(style.marginTop)};
-  const pathEnd=stem.getPointAtLength(stem.getTotalLength()).matrixTransform(stem.getScreenCTM()!);
-  const point=new DOMPoint(0,0).matrixTransform(tip.getScreenCTM()!);
-  return {point:{x:point.x,y:point.y},error:Math.hypot(point.x-anchor.x,point.y-anchor.y),
-   endError:Math.hypot(point.x-pathEnd.x,point.y-pathEnd.y),
-   gap:Math.max(box.left-point.x,point.x-box.right,box.top-point.y,point.y-box.bottom),
-   noninteractive:getComputedStyle(svg).pointerEvents==='none'&&getComputedStyle(tip).pointerEvents==='none',
-   hiddenFromReader:svg.getAttribute('aria-hidden')==='true',
-   painted:getComputedStyle(stem).stroke!=='none'&&getComputedStyle(tip).fill!=='none'};
+  const points=Array.from(triangle.points,p=>p.matrixTransform(transform));
+  const base={x:(points[0].x+points[2].x)/2,y:(points[0].y+points[2].y)/2},tip=points[1];
+  const center={x:box.left+box.width/2,y:box.top+box.height/2};
+  const ux=anchor.x-center.x,uy=anchor.y-center.y;
+  const dx=tip.x-base.x,dy=tip.y-base.y;
+  return {anchor,triangleOnly:svg.children.length===1,length:Math.hypot(dx,dy),
+   aligned:(ux*dx+uy*dy)/(Math.hypot(ux,uy)*Math.hypot(dx,dy)),
+   attached:base.x>=box.left&&base.x<=box.right&&base.y>=box.top&&base.y<=box.bottom,
+   clear:anchor.x<box.left||anchor.x>box.right||anchor.y<box.top||anchor.y>box.bottom,
+   noninteractive:getComputedStyle(svg).pointerEvents==='none'&&getComputedStyle(triangle).pointerEvents==='none',
+   hiddenFromReader:svg.getAttribute('aria-hidden')==='true',painted:getComputedStyle(triangle).fill!=='none'};
  });
- expect(bounds.error,'arrow tip stays at Leaflet’s actual projected coordinate').toBeLessThanOrEqual(3);
- expect(bounds.endError,'leader and arrow tip agree').toBeLessThanOrEqual(1);
- expect(bounds.gap,'artwork leaves the location label area clear').toBeGreaterThanOrEqual(15);
- expect(bounds.noninteractive,'the decoration must not take taps from a route or another marker').toBe(true);
+ expect(bounds.triangleOnly).toBe(true);expect(bounds.attached).toBe(true);
+ expect(bounds.length,'the tab must stay on the rim').toBeGreaterThan(2);
+ expect(bounds.length).toBeLessThanOrEqual(16);
+ expect(bounds.aligned,'tip faces the unchanged map location').toBeGreaterThan(.995);
+ expect(bounds.clear).toBe(true);expect(bounds.noninteractive).toBe(true);
  expect(bounds.hiddenFromReader).toBe(true);expect(bounds.painted).toBe(true);
  if(area){
   const region=await area.boundingBox();expect(region).toBeTruthy();
-  expect(Math.hypot(bounds.point.x-(region!.x+region!.width/2),bounds.point.y-(region!.y+region!.height/2)),
-   'the reported-area center and marker still describe the same obscured position').toBeLessThanOrEqual(4);
+  expect(Math.hypot(bounds.anchor.x-(region!.x+region!.width/2),bounds.anchor.y-(region!.y+region!.height/2)),
+   'the reported-area center and marker represent the same obscured position').toBeLessThanOrEqual(4);
  }
 }

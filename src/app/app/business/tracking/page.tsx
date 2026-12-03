@@ -1,3 +1,4 @@
+import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {ArrowRight,ClipboardCheck,Package,Route} from 'lucide-react';
 import {PageHeader} from '@/components/page-header';
@@ -17,7 +18,7 @@ export default async function BusinessTrackingPage({searchParams}:{searchParams:
  return <div className="page tracking-detail-page"><PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>} subtitle={workspace.name}/>
   <Link className="text-link" href="/app/tracking?view=personal"><Text message="Shipments shared with my account"/></Link>
   <BusinessTrackingSessions workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team}/>
-  {result.shipments.length?<section className={styles.accountCard}><div className="list">{result.shipments.map(shipment=><Link href={`/app/business/tracking/${encodeURIComponent(shipment.id)}`} className="list-row" key={shipment.id}><div><strong>{shipment.code}</strong>{isDemoTrackingShipment(shipment.id)?<DemoTrackingLabel/>:null}<p>{shipment.cargo}</p><div className={styles.scope}><Route aria-hidden="true"/><span>{shipment.origin} → {shipment.destination}</span></div><small className="meta"><Text message="Updated"/> {new Date(shipment.updatedAt).toLocaleString()}</small></div><StatusPill status={shipment.status}/><ArrowRight aria-hidden="true"/></Link>)}</div></section>:<section className={styles.empty}><Package aria-hidden="true"/><h2><Text message="No shipments shared yet"/></h2><p><Text message="When a shipment owner shares tracking with your workspace, it will appear here."/></p></section>}
+  {result.shipments.length?<section className={styles.accountCard}><div className="list">{result.shipments.map(shipment=><Link href={`/app/business/tracking/${encodeURIComponent(shipment.id)}`} className="list-row" key={shipment.id}><div><strong>{shipment.code}</strong>{isDemoTrackingShipment(shipment.id)?<DemoTrackingLabel/>:null}<p>{shipment.cargo}</p><div className={styles.scope}><Route aria-hidden="true"/><span>{shipment.origin} → {shipment.destination}</span></div><small className="meta"><Text message="Updated"/> <DisplayDate value={shipment.updatedAt} time/></small></div><StatusPill status={shipment.status}/><ArrowRight aria-hidden="true"/></Link>)}</div></section>:<section className={styles.empty}><Package aria-hidden="true"/><h2><Text message="No shipments shared yet"/></h2><p><Text message="When a shipment owner shares tracking with your workspace, it will appear here."/></p></section>}
   {result.pageCount>1?<Pagination path="/app/business/tracking" query={{}} page={result.page} pageCount={result.pageCount} total={result.total}/>:null}
  </div>;
 }

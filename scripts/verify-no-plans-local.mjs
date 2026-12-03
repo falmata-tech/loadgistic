@@ -1,3 +1,4 @@
+import {createAuditUser} from './local-scenario-user.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -21,7 +22,7 @@ async function shot(page,name){await cleanCopy(page);await page.screenshot({path
 try{
  for(const model of process.argv.includes('--admin-only')?[]:['TRANSPORT_COMPANY','OWNER_OPERATOR','SELF_MANAGED_DRIVER']){
   stage=model;
-  const email=`no-plans-${randomUUID()}@example.test`,user=checked(await db.auth.admin.createUser({email,email_confirm:true,user_metadata:{full_name:'No-plan test provider'}})).user;users.push(user.id);const login=await session(email);
+  const email=`no-plans-${randomUUID()}@example.test`,user=checked(await createAuditUser(db,{email,email_confirm:true,user_metadata:{full_name:'No-plan test provider'}})).user;users.push(user.id);const login=await session(email);
   assert.equal((await call('onboarding',login.access_token,{name:'No-plan test provider',businessName:'No-plan transport',phone:'+251900000086',applicationType:model})).status,200);
   const projected=checked(await db.from('profiles').select('role,active').eq('id',user.id).single());assert.equal(projected.active,true);
   const membership=checked(await db.from('organization_members').select('organization_id').eq('user_id',user.id));organizations.push(...membership.map(x=>x.organization_id));

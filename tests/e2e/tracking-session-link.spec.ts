@@ -145,7 +145,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.getByRole('button',{name:'Create Tracking link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;
   await expect(page.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);await expect(page.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
   await expect(page.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
-  await page.getByLabel('Truck number, driver or provider').fill(truckNumber);
+  await page.getByLabel('Vehicle number, driver or provider').fill(truckNumber);
   const picker=page.locator('section').filter({has:page.getByRole('heading',{name:'Request a vehicle',exact:true})}).last();
   mark('BROKER_SEARCH_TRUCK');
   const lookup=page.waitForResponse((response:PlaywrightResponse)=>{

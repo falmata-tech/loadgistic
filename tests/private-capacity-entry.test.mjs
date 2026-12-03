@@ -15,7 +15,7 @@ function load(file,ports){
 }
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
- const module=load('src/app/page.tsx',{
+ const module=load('src/app/(market)/page.tsx',{
   TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
   getCurrentUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,
   capacityIntroduction:{title:'Capacity',webDescription:'Capacity overview'},redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},

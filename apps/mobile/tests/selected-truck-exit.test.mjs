@@ -1,9 +1,10 @@
+import {capacityRouteStyle} from '../../../src/lib/capacity-route-style.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {focusedMarkers} from '../src/map/focused-markers.ts';
-import {markerLocation,signalBounds,signalPaths} from '../src/map/capacity-geometry.ts';
+import {markerLocation,signalBounds,signalPaths,plannedRouteBadge} from '../src/map/capacity-geometry.ts';
 import {capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets} from '../src/map/capacity-clusters.ts';
 import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../../src/lib/location-source.js';
 import {capacityDetailFrame} from '../src/map/capacity-detail-frame.ts';
@@ -48,8 +49,8 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
   capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets,
   createCapacityCameraIntent,expandCapacityCluster,
   mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
-  StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',MapCalloutLeaders:'MapCalloutLeaders',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}}),
-  markerLocation,signalBounds,signalPaths,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
+  StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}}),
+  CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
   vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.png',apiOrigin:'https://loadgistic.example',useLanguage:()=>({locale:'en',t:(value,params={})=>value.replace(/\{(\w+)\}/g,(_,key)=>String(params[key]))})};
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
  const Component=parameters.exports.default;
@@ -118,7 +119,13 @@ test('the thin public radius clears at wide zoom while its location action stays
  zoomTo(3);
  assert.deepEqual(fill().props.data.features,[]);
  assert.deepEqual(layers().find(node=>node.props.id==='selected-signals').props.data.features,[]);
- assert.ok(layers().some(node=>node.props.accessibilityLabel==='Approximate location'));
+ assert.equal(layers().some(node=>node.props.accessibilityLabel==='Approximate location'),false);
+ layers().find(node=>node.props.accessibilityLabel==='Vehicle and driver').props.onPress();f.render();
+ layers().find(node=>node.props.accessibilityLabel==='Approximate location').props.onPress();f.render();
+ assert.ok(layers().some(node=>node.text?.some(value=>typeof value==='string'&&value.includes('Within '))));
+ layers().find(node=>node.type==='Modal').props.onRequestClose();f.render();
+ assert.ok(layers().some(node=>node.props.testID==='vehicle-overview-content'));
+ layers().find(node=>node.type==='Modal').props.onRequestClose();f.render();
  zoomTo(8);
  assert.deepEqual(fill().props.data.features[0].geometry,initial,'zooming restores the same saved radius');
 });
@@ -181,7 +188,7 @@ test('truck details keep their selected public record and fixed contact outside 
  assert.equal(nodes(f.tree).filter(({node})=>node.type==='Modal').length,0);assert.equal(f.selected,f.item,'closing details preserves selection');
 });
 
-test('trip schedule starts unselected, opens only the requested route and preserves identity through refresh and Back',()=>{
+test('the selected vehicle separates current and upcoming routes, preserves each photo and restores the matching parent',()=>{
  const f=fixture(true,undefined,undefined,{privatePhotoWorkspaceId:'example-workspace'});
  const stops=['A','B','C'].map((label,i)=>({label,latitude:9+i,longitude:38+i}));
  const first={routeId:'route-one',points:stops.slice(0,2),reserved:100,inquiries:false};
@@ -191,27 +198,30 @@ test('trip schedule starts unselected, opens only the requested route and preser
  const all=()=>nodes(f.tree).map(({node})=>node);
  const press=label=>{const n=all().find(node=>node.type==='Pressable'&&label.test(node.props.accessibilityLabel||''));assert.ok(n,String(label));n.props.onPress();f.render();};
  const photo=()=>all().find(node=>node.type==='BusinessCargoSpacePhoto');
- const schedule=()=>all().find(node=>node.props.testID==='trip-schedule-list');
+ const schedule=()=>all().find(node=>node.props.testID==='planned-routes-list');
  const hardwareBack=()=>{all().find(node=>node.type==='Modal').props.onRequestClose();f.render();};
  update([first,second]);
- assert.equal(all().filter(node=>node.props.accessibilityLabel?.startsWith('Trip schedule')).length,1);
- assert.equal(all().some(node=>node.props.accessibilityLabel?.startsWith('Planned route 1')),false);
+ const rootButtons=all().filter(node=>node.type==='Pressable').map(node=>node.props.accessibilityLabel);
+ assert.ok(rootButtons.indexOf('Vehicle and driver')<rootButtons.indexOf('Current route'));
+ assert.ok(rootButtons.indexOf('Current route')<rootButtons.indexOf('Planned routes'));
+ assert.equal(rootButtons.includes('Approximate location'),false);
  press(/^Vehicle and driver$/);
  const general=all().find(node=>node.type==='CapacityTruckDetails').props.privatePhoto;
  assert.equal(general.type,'BusinessCargoSpacePhoto');assert.equal(general.props.routeId,undefined);
  assert.equal(schedule(),undefined);hardwareBack();
- press(/^Trip schedule/);assert.ok(schedule());assert.equal(photo(),undefined);
- const rows=nodes(schedule()).map(({node})=>node).filter(node=>node.type==='Pressable');
- assert.equal(rows.length,3);assert.ok(rows.every(node=>!node.props.accessibilityState?.selected));
- assert.match(rows[1].props.accessibilityLabel,/A → B.*Matches filters/);assert.doesNotMatch(rows[2].props.accessibilityLabel,/Matches filters/);
  press(/^Current route/);assert.equal(schedule(),undefined);assert.equal(photo().props.routeId,'current-id');
- assert.ok(all().some(node=>node.type==='PartialLoadWarning'));press(/^Back$/);assert.ok(schedule());
+ assert.ok(all().some(node=>node.type==='PartialLoadWarning'));hardwareBack();
+ press(/^Planned routes$/);assert.ok(schedule());assert.equal(photo(),undefined);
+ const rows=nodes(schedule()).map(({node})=>node).filter(node=>node.type==='Pressable');
+ assert.equal(rows.length,2);assert.match(rows[0].props.accessibilityLabel,/A → B.*Matches filters/);assert.doesNotMatch(rows[1].props.accessibilityLabel,/Matches filters/);
  press(/^Scheduled trip 1/);assert.equal(photo().props.routeId,first.routeId);
  assert.ok(all().some(node=>node.text?.includes('Fully reserved')));assert.ok(!all().some(node=>node.type==='PartialLoadWarning'));
  update([second,first]);assert.equal(photo().props.routeId,first.routeId);
- update([second]);assert.ok(schedule());assert.equal(photo(),undefined);
- press(/^Scheduled trip 1/);assert.equal(photo().props.routeId,second.routeId);hardwareBack();assert.ok(schedule());
- hardwareBack();assert.ok(!all().some(node=>node.type==='Modal'));assert.equal(f.selected.vehicleId,item.vehicleId);
+ hardwareBack();assert.ok(schedule());press(/^Scheduled trip 2/);assert.equal(photo().props.routeId,first.routeId);
+ update([second]);assert.equal(schedule(),undefined);assert.equal(photo(),undefined);
+ press(/^Planned routes$/);assert.equal(photo().props.routeId,second.routeId);hardwareBack();
+ assert.ok(!all().some(node=>node.type==='Modal'));assert.equal(f.selected.vehicleId,item.vehicleId);
+
 });
 
 test('demonstration photo belongs only to the current trip and never issues an authorized read',()=>{
@@ -220,7 +230,7 @@ test('demonstration photo belongs only to the current trip and never issues an a
  const find=type=>nodes(f.tree).find(({node})=>node.type===type)?.node;
  const press=label=>{nodes(f.tree).find(({node})=>node.type==='Pressable'&&label.test(node.props.accessibilityLabel||'')).node.props.onPress();f.render();};
  press(/^Vehicle and driver$/);assert.equal(find('CapacityTruckDetails').props.privatePhoto,null);
- press(/^Close map signal details$/);press(/^Trip schedule/);assert.equal(find('ExampleCargoPhoto'),undefined);
+ press(/^Close map signal details$/);assert.equal(find('ExampleCargoPhoto'),undefined);
  press(/^Current route/);assert.ok(find('ExampleCargoPhoto'));assert.equal(find('BusinessCargoSpacePhoto'),undefined);
- press(/^Back$/);press(/^Scheduled trip 1/);assert.equal(find('ExampleCargoPhoto'),undefined);assert.equal(find('BusinessCargoSpacePhoto'),undefined);
+ press(/^Close map signal details$/);press(/^Planned routes$/);assert.equal(find('ExampleCargoPhoto'),undefined);assert.equal(find('BusinessCargoSpacePhoto'),undefined);
 });

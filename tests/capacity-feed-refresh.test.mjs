@@ -52,12 +52,12 @@ function transport(){
  })};
 }
 
-function web({apiPath='/api/public/capacity',initialItems=[row('old')],query={}}={}){
+function web({apiPath='/api/public/capacity',initialItems=[row('old')],query={},profileDeparture=null}={}){
  const runtime=hooks(),time=clock(),http=transport(),listeners=new Set(),blocked=[];
  const document={visibilityState:'visible',addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');listeners.add(fn);},removeEventListener:(_name,fn)=>listeners.delete(fn)};
  const Component=componentPrefix('src/components/public-capacity-feed.tsx','CapacityFeedState',source=>source.startsWith('function useMyLocation'),
   '{items,selectedId,loading,error,loadWindow,explore,selectTruck}',
-  {React:runtime.react,useTranslation:()=>({t:message=>message}),window:time,document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,requestAnimationFrame:fn=>fn()});
+  {React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
  let props={apiPath,initial:{items:initialItems},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},visibility(value){document.visibilityState=value;for(const listener of listeners)listener();},close:()=>runtime.close()};
 }
@@ -72,6 +72,15 @@ test('web polls every15s without aborting long cursor loads and preserves filter
   h.time.advance(15000);assert.equal(h.http.requests.length,3);
   const params=new URL(h.http.requests[2].url,'https://local.test').searchParams;
   assert.equal(params.get('status'),'PARTIAL');assert.equal(params.get('viewport'),'1.0000,2.0000,3.0000,4.0000');assert.equal(params.has('cursor'),false);
+ }finally{h.close();}
+});
+
+test('returning from a private profile respects a revoked map grant',async()=>{
+ const h=web({apiPath:'/api/account-capacity',initialItems:[],profileDeparture:{recordId:'old',vehicleId:'vehicle-a'}});
+ try{
+  const state=h.render();assert.equal(state.selectedId,'old');assert.deepEqual(state.items,[]);
+  state.loadWindow();h.http.requests[0].reply({},403);await settle();
+  const denied=h.render();assert.equal(denied.selectedId,null);assert.deepEqual(denied.items,[]);
  }finally{h.close();}
 });
 

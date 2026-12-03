@@ -19,7 +19,7 @@ function inventory(){
   return {...common,key:raw.key,vehicle_id:raw.vehicle,organization_id:raw.organization,profile_id:raw.profile,owner_key:raw.owner,owner_id:id(raw.owner),
    driver_key:raw.driver,driver_id:id(raw.driver),assignment_id:id('assignment/'+raw.key),report_id:id('report/'+raw.key),reporter_key:raw.driver,reporter_id:id(raw.driver),
    audience:'STANDARD',sharing_mode:'BOTH',report_visibility:'OPEN',review_binding:null,
-   catalog:{...(freight?.expected??ordinary),platform_number:freight?.platform_number??('LG-TEST-'+raw.key)}};
+   catalog:{...(freight?.expected??ordinary),platform_number:freight?.platform_number??('LG-VEH-TEST-'+raw.key.toUpperCase())}};
  });
  return [...regular,...privateReceipt.rows[0].trucks.map(t=>{
   const key=t.organization_id?'review-fleet':'review-independent';
@@ -31,7 +31,7 @@ function inventory(){
  })];
 }
 const planOf=rows=>planHostedGeneration(rows,anchor,release);
-function beforeOf(rows){return {rows:rows.map(row=>({...row,baseline:false,generation_key:release,anchor,report_digest:'a'.repeat(64),protected_digest:'b'.repeat(64),trip:null,preview:null,report:{current_route_points_json:[]}}))};}
+function beforeOf(rows){return {rows:rows.map(row=>({...row,catalog:{...row.catalog,platform_number:row.catalog.platform_number?.replace(/^LG-TRK-/,'LG-VEH-')||'LG-VEH-'+row.vehicle_id.replaceAll('-','').toUpperCase()},baseline:false,generation_key:release,anchor,report_digest:'a'.repeat(64),protected_digest:'b'.repeat(64),trip:null,preview:null,report:{current_route_points_json:[]}}))};}
 test('recurring plan binds all 143 standard and two different privately isolated reviewer fixtures',()=>{
  const rows=inventory(),[sample,hidden,parked,draft]=rows;
  hidden.sharing_mode='PRIVATE';hidden.report_visibility='PRIVATE';
@@ -43,6 +43,7 @@ test('recurring plan binds all 143 standard and two different privately isolated
  assert.equal(entries.find(e=>e.vehicle===parked.key).skip,true);
  assert.equal(entries.find(e=>e.vehicle===draft.key).skip,true);
  assert.deepEqual(entries.filter(e=>e.audience==='PRIVATE_REVIEW').map(e=>[e.preview,e.plans.length,e.catalogChange]),[[false,2,null],[false,2,null]]);
+ assert.ok(entries.filter(e=>e.audience==='PRIVATE_REVIEW').every(e=>e.catalog.platform_number==='LG-VEH-'+e.ids.vehicle.replaceAll('-','').toUpperCase()));
  assert.ok(entries.filter(e=>e.catalogChange).every(e=>e.catalogChange.controller_id===e.ids.owner&&e.catalogChange.vehicle_id===e.ids.vehicle));
  assert.ok(captureHostedGeneration(planOf(rows)).startsWith('begin read only;'));
  assert.doesNotThrow(()=>hostedGenerationSql(planOf(rows),beforeOf(rows)));
@@ -72,4 +73,16 @@ test('baseline receipts cannot authorize writes and recovery requires exact orig
  assert.ok(restore.includes("delete from public.capacities c where c.id=w.generated and c.vehicle_id=w.vehicle_id"));
  assert.ok(restore.includes('HOSTED_EXAMPLE_GENERATION_REVERTED'));
  assert.doesNotMatch(dry,/insert into (?:auth\.users|public\.(?:cargo_space_photos|provider_shipments|user_policy_acceptances|business_capacity_grants))/i);
+});
+
+test('old audited vehicle numbers match the same bound vehicle after the prefix migration',()=>{
+ const rows=inventory(),row=rows.find(r=>FREIGHT_EXAMPLE_REPLACEMENTS.some(e=>e.key===r.key&&e.vehicle_ids.includes(r.vehicle_id)));
+ row.catalog.platform_number=row.catalog.platform_number.replace('LG-VEH-','LG-TRK-');
+ const plan=planOf(rows);
+ assert.equal(plan.entries.find(e=>e.vehicle===row.key).catalogChange.platform_number,row.catalog.platform_number.replace('LG-TRK-','LG-VEH-'));
+ const before=beforeOf(rows);
+ assert.doesNotThrow(()=>hostedGenerationSql(plan,before));
+ const changed=before.rows.find(r=>r.key===row.key);
+ changed.catalog.platform_number+='X';
+ assert.throws(()=>hostedGenerationSql(plan,before),/BEFORE_RECEIPT_SCOPE_CHANGED/);
 });

@@ -10,7 +10,28 @@ export function dateOnly(value) {
   const date=new Date(`${value}T12:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value ? date : null;
 }
-export function todayDate(now=new Date()) {
+/** Date-only values are civil Gregorian dates. Zoned instants first take the
+ * weekday of their displayed time zone, including across midnight. */
+export function formatWeekdayDate(value,locale='en',options={}) {
+  const civil=typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date=civil?dateOnly(value):value instanceof Date?value:typeof value==='string'&&value?new Date(value):null;
+  if(!date||!Number.isFinite(date.getTime()))return '';
+  const timeZone=civil?'UTC':options.timeZone||'Africa/Addis_Ababa';
+  const weekday=formatter(locale,{timeZone,weekday:options.weekday||'short'}).format(date);
+  const fields={timeZone,month:options.month||'short',day:'numeric'};
+  if(options.year!==false)fields.year='numeric';
+  if(options.time&&!civil){
+    Object.assign(fields,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    if(options.seconds)fields.second='2-digit';
+  }
+  return weekday+', '+formatter(locale,fields).format(date);
+}
+export function todayDate(now=new Date(),timeZone) {
+  if(timeZone){
+    const parts=formatter('en',{timeZone,numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+    const civil=Object.fromEntries(parts.map(({type,value})=>[type,value]));
+    return [civil.year.padStart(4,'0'),civil.month,civil.day].join('-');
+  }
   return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
 }
 export function shiftDate(value, days) {
@@ -54,11 +75,10 @@ export function ethiopianDate(value,locale='en') {
 export function calendarDay(value,locale='en') {
   const date=dateOnly(value);if(!date)throw Error('INVALID_DATE');
   return {weekday:formatter(locale,{weekday:'short'}).format(date),day:formatter(locale,{day:'numeric'}).format(date),
-    label:formatter(locale,{weekday:'long',year:'numeric',month:'long',day:'numeric'}).format(date),ethiopian:ethiopianDate(value,locale)};
+    label:formatWeekdayDate(value,locale,{weekday:'long',month:'long'}),ethiopian:ethiopianDate(value,locale)};
 }
 export function calendarPeriod(value,view,locale='en') {
   const dates=calendarDates(value,view);
   if(view==='month')return formatter(locale,{month:'long',year:'numeric'}).format(dateOnly(value));
-  const format=formatter(locale,{month:'short',day:'numeric',year:'numeric'});
-  return `${format.format(dateOnly(dates[0]))} – ${format.format(dateOnly(dates[6]))}`;
+  return `${formatWeekdayDate(dates[0],locale)} – ${formatWeekdayDate(dates[6],locale)}`;
 }

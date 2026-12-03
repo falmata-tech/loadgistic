@@ -1,4 +1,5 @@
 'use client';
+import {DisplayDate} from '@/components/display-date';
 import {trackingStatusLabels} from './tracking-progress-panel';
 import React from 'react';
 import {trackingSessionViewSchema,type TrackingSessionAccess,type TrackingSessionView} from '@/lib/tracking-sessions/contracts';
@@ -50,7 +51,7 @@ export function TrackingSessionGuest({initial,sessionId:resumeId,expiresAt:resum
    <h2>{session.reference}</h2><p>{session.cargoSummary}</p>{tracking?<p className="tracking-mode-banner"><Text message={tracking.trackingMode==='LOCATION_AND_STATUS'?'Location and status updates':'Status updates'}/>{tracking.location?<><span aria-hidden="true"> · </span><Text message={locationSourceLabel(tracking.location.source)}/></>:null}</p>:null}
    {session.state==='PENDING_PROVIDER'?<p className="permission-note"><Text message="Waiting for a Transport Provider to connect. No vehicle location is shared yet."/></p>:session.state==='CANCELLED'?<p role="status"><Text message="Tracking cancelled"/></p>:null}
    <TrackingLocationMap showProgress={Boolean(tracking)} shipment={{status:tracking?.status||'CREATED',trackingMode:tracking?.trackingMode||'STATUS_ONLY',route:session.route,location:tracking?.location||null,truck:null,recordedStatuses:tracking?.events.map(event=>event.status)||[]}}/>
-   {tracking?<section className="stack"><h3><Text message="Shipment progress"/></h3>{tracking.events.map(event=><div key={event.id}><strong>{t(trackingStatusLabels[event.status]||'Tracking update')}</strong><p>{new Date(event.createdAt).toLocaleString()}</p>{event.note?<p>{event.note}</p>:null}</div>)}</section>:null}
+   {tracking?<section className="stack"><h3><Text message="Shipment progress"/></h3>{tracking.events.map(event=><div key={event.id}><strong>{t(trackingStatusLabels[event.status]||'Tracking update')}</strong><p><DisplayDate value={event.createdAt} time/></p>{event.note?<p>{event.note}</p>:null}</div>)}</section>:null}
   </>}
  </section>;
 }

@@ -77,3 +77,23 @@ test('selection preserves availability and all on-duty markers keep one vehicle 
   assert.match(css,/\.public-map-legend \.current-route::before\{border-top:3px solid var\(--capacity-planned\)/);
   assert.match(css,/\.public-map-legend \.corridor::before\{border-top:3px dotted var\(--capacity-selected-preferred\)/);
 });
+
+test('the four route appearances remain recognizable without color and the two trip numbers stay apart',async()=>{
+ const {capacityRouteStyle,capacityLeafletPaint,routeBadgePoint}=await import('../src/lib/capacity-route-style.js');
+ const kinds=[['current',0],['leg',0],['leg',1],['regular',0]],styles=kinds.map(args=>capacityRouteStyle(...args));
+ assert.equal(new Set(styles.map(s=>s.dash.join(','))).size,4);
+ assert.equal(new Set(styles.map(s=>s.color)).size,4);
+ assert.deepEqual(styles.map(s=>s.number),[0,1,2,0]);
+ assert.equal(capacityRouteStyle('leg',2).number,3);assert.equal(capacityRouteStyle('leg',3).number,4);
+ for(const [i,s] of styles.entries()){
+  assert.ok(contrast('#fffFFF',s.color)>=4.5,'number or control color reads against white');
+  const normal=capacityLeafletPaint(...kinds[i]),matched=capacityLeafletPaint(...kinds[i],true);
+  assert.equal(normal.color,s.color);assert.equal(matched.weight,s.width+2);
+  if(s.dash.length)assert.deepEqual(normal.dashArray.split(' ').map(Number),s.dash.map(n=>n*s.width));
+ }
+ const road=[[0,0],[0,0],[40,0],[100,0]],reverse=[...road].reverse();
+ assert.deepEqual(routeBadgePoint(road,0).map(Math.round),[28,0]);
+ assert.deepEqual(routeBadgePoint(road,1).map(Math.round),[54,0]);
+ assert.deepEqual(routeBadgePoint(reverse,1).map(Math.round),[46,0]);
+ assert.equal(routeBadgePoint([[0,0],[0,0]],1),null);
+});

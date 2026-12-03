@@ -4,35 +4,46 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {markerCallout} from '../../../src/lib/map-marker-callout.js';
 
-function fixture(){
+function fixture(props={}){
  const source=readFileSync(new URL('../src/components/marker-callout.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- let state=null,effectCleanups=[],viewport=null;
+ let state=null,cleanup,releaseProjection,projects=0;
  const jsx=(type,props)=>({type,props});
- const react={createContext:()=>({Provider:'Provider'}),useContext:()=>viewport,useCallback:fn=>fn,useMemo:fn=>fn(),useState:(initial)=>[state??initial,value=>{state=typeof value==='function'?value(state):value;}],
-  useEffect:fn=>effectCleanups.push(fn()),useSyncExternalStore:(_subscribe,get)=>get()};
- const imports={'react/jsx-runtime':{jsx,jsxs:jsx},react,'react-native':{View:'View'},'./map-platform':{Marker:'Marker',GeoJSONSource:'GeoJSONSource',Layer:'Layer'},'../../../../src/lib/map-marker-callout.js':{markerCallout}};
+ const viewport={mapRef:{current:{project:async()=>{projects++;return [160,30];}}},size:[320,400],camera:'1'};
+ const react={createContext:()=>({Provider:'Provider'}),useContext:()=>viewport,useState:initial=>[state??initial,value=>{state=typeof value==='function'?value(state):value;}],
+  useEffect:fn=>{cleanup=fn();}};
+ const imports={'react/jsx-runtime':{jsx,jsxs:jsx},react,'react-native':{View:'View'},'react-native-svg':{__esModule:true,default:'Svg',Polygon:'Polygon'},'./map-platform':{Marker:'Marker'},'../../../../src/lib/map-marker-callout.js':{markerCallout}};
  const exports={};new Function('require','exports',compiled)(key=>imports[key],exports);
- const lines=new Map(),removed=[];
- let screen=[160,30],releaseProjection;
- const map={project:async()=>screen,unproject:async p=>p.map(v=>v/10)};
- viewport={mapRef:{current:map},size:[320,400],camera:'1',leaders:{set:(id,feature)=>lines.set(id,feature),remove:id=>{lines.delete(id);removed.push(id);}}};
- const props={id:'actual-observation',lngLat:[16,3],size:[54,54],children:jsx('truck',{}),onPress:()=>{}};
- return {props,lines,removed,render:()=>exports.MarkerCallout(props),screen:p=>{screen=p;},defer:()=>{map.project=()=>new Promise(resolve=>{releaseProjection=resolve;});},resolve:()=>releaseProjection(screen),cleanup:()=>{for(const fn of effectCleanups.splice(0))fn?.();}};
+ const options={id:'report',lngLat:[16,3],size:[54,54],children:jsx('truck',{}),onPress:()=>{},...props};
+ return {options,render:()=>exports.MarkerCallout(options),projects:()=>projects,state:()=>state,cleanup:()=>cleanup?.(),
+  defer:()=>{viewport.mapRef.current.project=()=>new Promise(resolve=>{releaseProjection=resolve;});},resolve:()=>releaseProjection([160,30])};
 }
 const settled=()=>new Promise(resolve=>setImmediate(resolve));
+function inspect(marker){
+ const box=marker.props.children, [svg,art]=box.props.children;
+ assert.equal(svg.type,'Svg');assert.equal(svg.props.pointerEvents,'none');assert.equal(svg.props.children.type,'Polygon');
+ const points=svg.props.children.props.points.split(' ').map(p=>p.split(',').map(Number));assert.equal(points.length,3);
+ return {box:box.props.style,art:art.props.style,points,color:svg.props.children.props.fill};
+}
 
-test('artwork stays reachable near the top edge and the decorative arrow ends on the true report outside the hit rectangle',async()=>{
- const f=fixture();const initial=f.render();
- assert.equal(initial.type,'Marker');assert.equal(initial.props.onPress,f.props.onPress);assert.deepEqual(initial.props.lngLat,[16,3]);
- await settled();const artwork=f.render();assert.deepEqual(artwork.props.offset,[0,50]);assert.equal(artwork.props.children.props.style.height,54);
- const feature=f.lines.get(f.props.id);assert.equal(feature.geometry.type,'MultiLineString');
- const [stem,head]=feature.geometry.coordinates;assert.deepEqual(stem.at(-1),f.props.lngLat);assert.deepEqual(head[1],f.props.lngLat);
- assert.ok(stem[0][1]>f.props.lngLat[1],'top-edge marker moves below without moving the recorded point');
- f.cleanup();await settled();assert.equal(f.lines.size,0);
+test('a single status-coloured triangle touches the native truck rim while the geographic anchor stays exact',async()=>{
+ const f=fixture({color:'#118040'});f.render();await settled();const marker=f.render(),{box,art,points,color}=inspect(marker);
+ assert.equal(marker.type,'Marker');assert.equal(marker.props.onPress,f.options.onPress);assert.deepEqual(marker.props.lngLat,[16,3]);
+ const actual=points.map(([x,y])=>[x-art.left,y-art.top]),{tip,offset}=markerCallout({size:[54,54],point:[160,30],viewport:[320,400]});
+ assert.deepEqual(actual,[tip.wingA,tip.end,tip.wingB]);assert.equal(color,'#118040');
+ assert.ok(tip.end[1]<0&&tip.end[1]>=-12,'top-edge artwork moves below its point and the tip points upwards');
+ assert.ok(actual[0][1]>=0&&actual[2][1]>=0,'both ends of the triangle base are attached to the face');
+ assert.ok(box.height<=66&&box.width<=66,'hit area includes only the paint near the rim');
+ assert.deepEqual([marker.props.offset[0]+art.left+27-box.width/2,marker.props.offset[1]+art.top+27-box.height/2],offset);
 });
 
-test('unmounting while native projection is pending cannot resurrect a stale marker leader',async()=>{
- const f=fixture();f.defer();f.render();f.cleanup();f.resolve();await settled();
- assert.equal(f.lines.size,0);assert.deepEqual(f.removed,[f.props.id]);
+test('an explicitly arranged distant badge keeps the same short rim tip and performs no native coordinate reads',()=>{
+ const f=fixture({size:[60,60],faceSize:[50,50],offset:[125,-112]});const marker=f.render(),{box,art,points}=inspect(marker);
+ const actual=points.map(([x,y])=>[x-art.left,y-art.top]),{tip}=markerCallout({size:[60,60],faceSize:[50,50],offset:[125,-112]});
+ assert.deepEqual(actual,[tip.wingA,tip.end,tip.wingB]);assert.deepEqual(marker.props.lngLat,[16,3]);assert.equal(f.projects(),0);
+ assert.ok(box.width<=72&&box.height<=72);assert.ok(Math.hypot(tip.end[0]-30,tip.end[1]-30)<40);
+});
+
+test('unmounting during native projection cannot publish stale marker state',async()=>{
+ const f=fixture();f.defer();f.render();f.cleanup();f.resolve();await settled();assert.equal(f.state(),null);
 });

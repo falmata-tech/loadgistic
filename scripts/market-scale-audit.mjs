@@ -74,10 +74,10 @@ ${selected.map(name=>{
  ${name==='profile'?'set local jit=default;':''}`;
 }).join('\n')}
 select 'LOADGISTIC_SCALE_PLAN=assigned-driver';
-explain (analyze,buffers,format text) select count(public.capacity_active_driver_id(id)) from public.vehicles where platform_number like 'LG-SCALE-%';
+explain (analyze,buffers,format text) select count(public.capacity_active_driver_id(id)) from public.vehicles where platform_number like 'LG-VEH-SCALE-%';
 select 'LOADGISTIC_SCALE_PLAN=planned-route-validation';
 explain (analyze,buffers,format text) select count(*) from public.capacities c join public.vehicles v on v.id=c.vehicle_id
-where v.platform_number like 'LG-SCALE-%' and public.usable_planned_route(c.availability_geometry,c.current_route_points_json);
+where v.platform_number like 'LG-VEH-SCALE-%' and public.usable_planned_route(c.availability_geometry,c.current_route_points_json);
 select 'LOADGISTIC_SCALE_PLAN=example-listing-policy';
 explain (analyze,buffers,format text) select count(*) from public.example_market_vehicle_ids();
 `:'';
@@ -117,7 +117,7 @@ insert into public.vehicles(
 select
   md5('loadgistic-scale-vehicle-'||series)::uuid,owner.organization_id,
   'Scale truck '||series,'Cargo van','Scale','Local','Cargo van',
-  'SCALE-'||lpad(series::text,5,'0'),true,'LG-SCALE-'||lpad(series::text,5,'0'),'LIVE'
+  'SCALE-'||lpad(series::text,5,'0'),true,'LG-VEH-SCALE-'||lpad(series::text,5,'0'),'LIVE'
 from generate_series(1,:scale_count) series cross join scale_owner owner;
 
 insert into public.vehicle_capacity_sharing(vehicle_id,mode)
@@ -216,7 +216,7 @@ begin
   started_at:=clock_timestamp();
   select count(*),coalesce(sum(octet_length(payload::text)),0),
     bool_and(payload->>'provider_handle'=(select provider_handle from scale_owner)),
-    bool_or(payload->>'platform_number' like 'LG-SCALE-%')
+    bool_or(payload->>'platform_number' like 'LG-VEH-SCALE-%')
     into map_rows,map_bytes,map_provider_match,map_fixture_match
   from public.public_capacity_page(
     jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true),null,null,14);
@@ -224,7 +224,7 @@ begin
 
   started_at:=clock_timestamp();
   select count(*),bool_and(payload->>'provider_handle'=(select provider_handle from scale_owner)),
-    bool_or(payload->>'platform_number' like 'LG-SCALE-%')
+    bool_or(payload->>'platform_number' like 'LG-VEH-SCALE-%')
     into route_rows,route_provider_match,route_fixture_match
   from public.public_capacity_page(
     '{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.75,"destination_lng":38.99,"origin_radius_km":10,"destination_radius_km":10}'::jsonb
@@ -387,7 +387,7 @@ select count(*) from public.capacities where map_envelope && public.capacity_vie
 rollback;
 
 select 'LOADGISTIC_SCALE_REMAINING='||count(*)
-from public.vehicles where platform_number like 'LG-SCALE-%';
+from public.vehicles where platform_number like 'LG-VEH-SCALE-%';
 select 'LOADGISTIC_SCALE_DRIVERS_REMAINING='||count(*)
 from auth.users where email like 'scale-driver-%@example.invalid';
 

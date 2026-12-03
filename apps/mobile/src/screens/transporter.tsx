@@ -1,3 +1,5 @@
+import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useEffect,useState} from 'react';
 import {coverPlayerTimeoutMs,coverPosterPath} from '../../../../src/lib/provider-cover-video.js';
 import {apiOrigin} from '../api/http';
@@ -11,6 +13,7 @@ import type { PublicProvider } from '../api/public-content';
 import { Page, Copy, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
 import { PublicBadges,ExternalButton } from '../components/public-details';
 import {PublicCard,PublicCardHeading,PublicCardImage} from '../components/public-card';
+import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
 import {CoverVideoPlayer} from '../components/cover-video-player';
 
@@ -47,15 +50,22 @@ function CoverVideo({videoId,poster}:{videoId:string;poster:string}){
  </View>;
 }
 
-export default function TransporterScreen(){const {handle,truck,example,origin}=useLocalSearchParams<{handle:string;truck?:string;example?:string;origin?:string}>();return <Profile origin={origin==='directory'||origin==='capacity'||origin==='tracking'?origin:null} truck={typeof truck==='string'&&/^[0-9a-f-]{36}$/i.test(truck)?truck:''} example={example==='1'} key={String(handle)} handle={typeof handle==='string'?handle:''}/>;}
-function Profile({handle,truck,example,origin}:{handle:string;truck:string;example:boolean;origin:'directory'|'capacity'|'tracking'|null}){
- const {t}=useLanguage();
+export default function TransporterScreen(){
+ const {handle,truck,vehicle,example,origin}=useLocalSearchParams<{handle:string;truck?:string;vehicle?:string;example?:string;origin?:string}>();
+ const report=typeof truck==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(truck)?truck:'';
+ return <Profile origin={origin==='directory'||origin==='capacity'||origin==='tracking'?origin:null} truck={vehicle?'':report} vehicle={vehicle?profileVehicleNumber(vehicle):''} vehicleRequested={Boolean(vehicle||report)} example={example==='1'} key={String(handle)} handle={typeof handle==='string'?handle:''}/>;
+}
+function Profile({handle,truck,vehicle,vehicleRequested,example,origin}:{handle:string;truck:string;vehicle:string;vehicleRequested:boolean;example:boolean;origin:'directory'|'capacity'|'tracking'|null}){
+ const {t,locale}=useLanguage();
  const {height,width}=useWindowDimensions();
+ const account=useAccount();
  const query=usePublicQuery<PublicProvider>(`/api/mobile/public/providers/${encodeURIComponent(handle)}?view=map`),provider=query.data;
+ const preview=!account.busy&&!account.session&&provider?.exampleAccount===true;
  const poster=provider?.youtubeId?coverPosterPath(provider.youtubeId):null;
  return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'All Transporters',capacity:'Your Private Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}<ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
  {provider&&<ContentSafety handle={provider.handle}>
- {!!truck&&<ProfileVehicle handle={provider.handle} id={truck} example={example}/>}
+ {preview&&<Copy message="Explore example trucks. Create your network to see the vehicles your partners share."/>}
+ {vehicleRequested&&<ProfileVehicle handle={provider.handle} id={truck} vehicle={vehicle} example={example&&preview}/>}
  <PublicCard>
   <View style={[styles.hero,poster&&width>=760?styles.heroWide:undefined]}>
    <View style={styles.main}>
@@ -66,13 +76,13 @@ function Profile({handle,truck,example,origin}:{handle:string;truck:string;examp
       <Text accessibilityRole="header" style={styles.title}>{provider.accountName||provider.name}</Text>
       <Text style={styles.caption}>@{provider.handle}</Text>
       {provider.directoryHistory&&<><Text>{t('Connected brokers')} · {provider.directoryHistory.brokers}</Text><Text>{t('Deliveries completed on Loadgistic')} · {provider.directoryHistory.deliveries}</Text></>}
-      {provider.exampleAccount===true&&<Text style={styles.caption}>{t('Example account')}</Text>}
+      {provider.exampleAccount===true&&!preview&&<Text style={styles.caption}>{t('Example account')}</Text>}
      </View>
     </View>
     {!!provider.headline&&<Text style={styles.introduction}>{provider.headline}</Text>}
     {!!provider.city&&<Text style={styles.caption}>{provider.city}</Text>}
     {!!provider.managerName&&<Text style={styles.caption}>{t('Account manager')} · {provider.managerName}</Text>}
-    {(provider.contacts.phone||provider.contacts.whatsapp||provider.contacts.email||provider.contacts.website)?<View style={styles.contacts}>
+    {preview?<View style={styles.contacts}><View style={styles.contact}><Button secondary message="Contact" onPress={()=>router.push('/signup?from=capacity&setup=business')}/></View><View style={styles.contact}><Button secondary message="Add to your network" onPress={()=>router.push('/signup?from=capacity&setup=business')}/></View></View>:!provider.exampleAccount&&(provider.contacts.phone||provider.contacts.whatsapp||provider.contacts.email||provider.contacts.website)?<View style={styles.contacts}>
      {!!provider.contacts.phone&&<View style={styles.contact}><ExternalButton label={t('Call transporter')} url={`tel:${provider.contacts.phone}`}/></View>}
      {!!provider.contacts.whatsapp&&<View style={styles.contact}><ExternalButton label={t('WhatsApp')} url={`https://wa.me/${provider.contacts.whatsapp.replace(/\D/g,'')}`}/></View>}
      {!!provider.contacts.email&&<View style={styles.contact}><ExternalButton label={t('Email transporter')} url={`mailto:${provider.contacts.email}`}/></View>}
@@ -92,11 +102,11 @@ function Profile({handle,truck,example,origin}:{handle:string;truck:string;examp
   {provider.reviewCount>0&&<Text style={styles.rating}>{t('{rating} / 5 · {count} reviews',{rating:provider.averageRating??'—',count:provider.reviewCount})}</Text>}
   {!provider.reviews.length&&<Copy message="No verified shipment reviews yet."/>}
   {provider.reviews.map((review,index)=><View key={index} style={styles.review}>
-   <Text style={styles.caption}>{review.rating} / 5 · {review.createdAt.slice(0,10)}{review.disputed?' · '+t('Under dispute'):''}</Text>
+   <Text style={styles.caption}>{review.rating} / 5 · {formatWeekdayDate(review.createdAt,locale,{timeZone:'UTC'})}{review.disputed?' · '+t('Under dispute'):''}</Text>
    <Copy>{review.note}</Copy>{!!review.id&&<ContentSafety handle={handle} reviewId={review.id}/>}
   </View>)}
  </PublicCard>
- <View testID="profile-fleet-map" style={[styles.map,{height:Math.max(360,Math.min(690,height*.62))}]}><ProviderFleetMap handle={provider.handle}/></View>
+ {!vehicleRequested&&<View testID="profile-fleet-map" style={[styles.map,{height:Math.max(360,Math.min(690,height*.62))}]}><ProviderFleetMap handle={provider.handle}/></View>}
  </ContentSafety>}
  </View></Page>;
 }

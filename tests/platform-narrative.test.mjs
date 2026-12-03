@@ -12,7 +12,7 @@ test('brief capacity heading and the fuller About story are localized across web
     const catalog=catalogs[locale];
     for(const message of messages)assert.ok(catalog[message]?.trim()&&catalog[message]!==message,`${locale}: ${message}`);
   }
-  for(const file of ['src/app/page.tsx','apps/mobile/src/screens/capacity.tsx']){
+  for(const file of ['src/app/(market)/page.tsx','apps/mobile/src/screens/capacity.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     assert.match(source,/capacityIntroduction\.title/);assert.doesNotMatch(source,/capacityIntroduction\.body/);
     assert.match(source,/All Transporters/);assert.match(source,/Your Private Network/);

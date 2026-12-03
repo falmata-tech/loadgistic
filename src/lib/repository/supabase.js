@@ -114,6 +114,7 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
   const client=createSupabaseAdminClient();
   filters=await currentCapacityLinkFilters(client,filters);
   const pageSize=Math.max(12,Math.min(16,Number(options.pageSize)||14));
+  if(filters.vehicleNumberMissing)return {items:[],hasMore:false,nextCursor:null,pageSize};
   const cursor=decodePublicCursor(options.cursor);
   const resolved=await resolveCapacityFilterPlaces(client,filters);
   if(resolved.filterError)return {items:[],hasMore:false,nextCursor:null,pageSize:pageSize,filterError:resolved.filterError};
@@ -288,6 +289,7 @@ async function listSupabasePrivateCapacityProjection(audience,emailDigest,actorU
     cursor_updated_at:cursor?.updatedAt||null,cursor_id:cursor?.id||null,requested_page_size:pageSize,query
   });
   if(error)throw managedCapacityError('SUPABASE_PRIVATE_CAPACITY_PROJECTION_FAILED',error);
+  if(filters.vehicleNumberMissing)return {items:[],hasMore:false,nextCursor:null,pageSize};
   const rows=(data||[]).map(row=>row.payload||row);
   const selected=rows.slice(0,pageSize);
   const ownerEvidence=await capacityOwnerEvidence(client,selected);
@@ -359,18 +361,20 @@ function seededTransporterPortraitUrl(filename){
   return /^[a-z0-9-]+\.png$/.test(value)?`/marketing/transporters/${value}`:null;
 }
 
-async function findPublicProviderOwner(client,handle,resolveAlias=true){
+async function findPublicProviderOwner(client,handle){
   const normalized=String(handle||'').trim().toLowerCase();
-  if(!normalized)return null;
-  const [organizationResult,profileResult]=await Promise.all([
-    client.from('organizations').select('id,name,handle,city,type').eq('handle',normalized).eq('type','TRANSPORT_COMPANY').eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle(),
-    client.from('provider_profiles').select('id,user_id,handle').eq('handle',normalized).eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle()
-  ]);
-  if(organizationResult.error||profileResult.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:organizationResult.error||profileResult.error});
-  if(organizationResult.data)return {kind:'ORGANIZATION',id:organizationResult.data.id,organization:organizationResult.data,profile:null};
-  if(profileResult.data)return {kind:'PROVIDER_PROFILE',id:profileResult.data.id,organization:null,profile:profileResult.data};
-  if(resolveAlias){const result=await client.rpc('resolve_public_provider_handle',{requested_handle:normalized});if(result.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED');if(result.data?.handle&&result.data.handle!==normalized)return findPublicProviderOwner(client,result.data.handle,false);}
-  return null;
+  if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(normalized))return null;
+  const result=await client.rpc('resolve_public_provider_handle',{requested_handle:normalized});
+  if(result.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:result.error});
+  const owner=result.data;
+  if(!owner||!['ORGANIZATION','PROVIDER_PROFILE'].includes(owner.kind))return null;
+  const company=owner.kind==='ORGANIZATION';
+  const query=company?client.from('organizations').select('id,name,handle,city,type').eq('type','TRANSPORT_COMPANY')
+    :client.from('provider_profiles').select('id,user_id,handle');
+  const {data,error}=await query.eq('id',owner.id).eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle();
+  if(error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:error});
+  if(!data||data.handle!==owner.handle)return null;
+  return {kind:owner.kind,id:owner.id,organization:company?data:null,profile:company?null:data};
 }
 
 export async function getSupabasePublicProviderProfileImage(handle){

@@ -3,6 +3,7 @@
 
 import {Text,Localized,useTranslation} from '@/components/localization';
 import {InviteTransporter} from './invite-transporter';
+import {DateTimePicker} from './date-picker';
 import Link from 'next/link';
 import Form from 'next/form';
 import {
@@ -84,13 +85,12 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   const {blocked}=useBlockedProviders(),blockKey=JSON.stringify(blocked);
   const [allItems,setItems]=React.useState(initial.items);
   const items=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)),[allItems,blockKey]);
-  const examplesDisclosed=!profileMap&&apiPath==='/api/public/capacity'&&items.length>0&&
-    items.every((item:{account_is_demo?:boolean})=>item.account_is_demo===true);
+  const examplesDisclosed=preview;
   const [loading,setLoading]=React.useState(profileMap);
   const [error,setError]=React.useState(initial.filterError||initial.loadError||'');
   const [selectedId,setSelectedId]:[string|null,(value:string|null)=>void]=React.useState(
     initial.items.some((item:any)=>item.id===query.truck)?query.truck
-      :query.truck&&!initial.filterError&&initial.items.length===1?initial.items[0].id:null);
+      :(query.truck||profileMap&&query.vehicle)&&!initial.filterError&&initial.items.length===1?initial.items[0].id:null);
   const [viewer,setViewer]:[Point|null,(value:Point|null)=>void]=React.useState(null);
   const parsedNearLat=Number(query.nearLat);
   const parsedNearLng=Number(query.nearLng);
@@ -129,13 +129,19 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   const swipeOpened=React.useRef(false);
   React.useEffect(()=>{
     setControlsReady(true);
-    const returned=returnedFromProfile('capacity');
-    if(returned?.recordId){
-      selectedRef.current=returned.recordId;
+    function restore(){
+      if(profileMap)return;
+      const returned=returnedFromProfile('capacity');
+      if(!returned?.recordId)return;
+      const current=currentCapacitySelection({id:returned.recordId,vehicle_id:returned.vehicleId},initial.items);
+      selectedRef.current=current?.id||returned.recordId;
       selectedVehicle.current=returned.vehicleId||null;
-      setSelectedId(returned.recordId);
+      setSelectedId(selectedRef.current);
       setProfileReturn(returned);
     }
+    restore();
+    window.addEventListener('pageshow',restore);
+    return ()=>window.removeEventListener('pageshow',restore);
   },[]);
   function closeDrawer(){search.pause();requestAnimationFrame(()=>drawerTrigger.current?.focus());}
   function openDrawer(){setDrawerOpen(true);requestAnimationFrame(()=>drawer.current?.focus());}
@@ -273,10 +279,11 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
       }
       if(!pendingRequest.current)void loadWindow();
     };
+    if(profileMap)refresh();
     const timer=window.setInterval(refresh,15000);
     document.addEventListener('visibilitychange',refresh);
     return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);generation.current+=1;pendingRequest.current?.abort();pendingRequest.current=null;selectionLookup.current=null;};
-  },[loadWindow,initial.filterError]);
+  },[loadWindow,initial.filterError,profileMap]);
   function explore(bounds:number[]){
     const key=bounds.map(value=>value.toFixed(4)).join(',');
     if(key===viewport.current||viewport.current&&Boolean(query.provider||query.truck))return;
@@ -368,10 +375,17 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   </div></form>;
 
   const mapSurface=<section id="capacity-map-view" className="public-map-shell">
-        <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>setSelectedId(null)} onExplore={explore} truckDetails={selected?<MapTruckDetails compact={Boolean(businessWorkspaceId||preview)} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={businessWorkspaceId&&selected.vehicle_id?{workspaceId:businessWorkspaceId,vehicleId:selected.vehicle_id}:undefined}/>:null}/></div>
+        <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>{if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');else setSelectedId(null);}} onExplore={profileMap?undefined:explore} truckDetails={selected?<MapTruckDetails onProfile={profileMap} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed}/>:null}/></div>
         {feedback}
       </section>;
-  if(profileMap)return <div className="provider-map-workbench capacity-drawer-workbench">{mapSurface}</div>;
+  if(profileMap)return <>
+    {selected?<div className="vehicle-profile-inspection">
+      <div className="truck-inspection-identity"><h3>{[selected.vehicle_make,selected.vehicle_model].filter(Boolean).join(' ')}</h3>
+        <small>{[selected.platform_number,selected.cargo_configuration&&t(selected.cargo_configuration),selected.assigned_driver_first_name].filter(Boolean).join(' · ')}</small>
+      </div>
+    </div>:null}
+    <div className="provider-map-workbench">{mapSurface}</div>
+  </>;
   return <div className="market-workbench market-map-view capacity-drawer-workbench">
     <Form action={searchPath} prefetch={false} scroll={false} className="capacity-discovery-form" onSubmit={closeFilters}>
     {query.view==='private'?<input type="hidden" name="view" value="private"/>:null}
@@ -425,8 +439,8 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
             <fieldset className="capacity-route-filter">
               <legend><Text message="Journey times (optional)"/></legend>
               <div className="capacity-journey-inputs">
-                <label><Text message="Depart after"/><input type="datetime-local" name="departAfter" defaultValue={capacityJourneyInput(query.departAfter)}/></label>
-                <label><Text message="Arrive by"/><input type="datetime-local" name="arriveBy" defaultValue={capacityJourneyInput(query.arriveBy)}/></label>
+                <DateTimePicker label="Depart after" name="departAfter" defaultValue={capacityJourneyInput(query.departAfter)}/>
+                <DateTimePicker label="Arrive by" name="arriveBy" defaultValue={capacityJourneyInput(query.arriveBy)}/>
               </div>
               <p className="meta"><Text message="Times use UTC+3."/></p>
             </fieldset>
@@ -478,7 +492,6 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
     <div className="capacity-drawer-handle capacity-map-controls">
       <Localized as="button" copy={["aria-label","title"]} ref={drawerTrigger} onPointerDown={(event:React.PointerEvent<HTMLButtonElement>)=>{swipeStart.current={x:event.clientX,y:event.clientY};swipeOpened.current=false;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerUp={(event:React.PointerEvent<HTMLButtonElement>)=>finishSwipe(event,false)} onPointerCancel={()=>{swipeStart.current=null;swipeOpened.current=false;}} type="button" disabled={!controlsReady} aria-expanded={drawerOpen} aria-controls="capacity-filter-drawer" aria-label="Search transporters" title="Search transporters" onClick={()=>{if(swipeOpened.current){swipeOpened.current=false;return;}if(drawerOpen)closeDrawer();else if(selected)closeTruck();else openDrawer();}}><Search aria-hidden="true"/><Text message="Search"/></Localized>
       <Localized as="button" copy={["aria-label","title"]} type="button" className="capacity-filter-trigger" disabled={!controlsReady} aria-haspopup="dialog" aria-label="Vehicle filters" title="Vehicle filters" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Filter"/>{activeFilterCount?<span>{activeFilterCount}</span>:null}</Localized>
-      {examplesDisclosed?<div className="capacity-example-row"><span className="capacity-example-notice"><Text message="Example vehicles"/></span></div>:null}
     </div>
       {mapSurface}
     </div>;

@@ -109,7 +109,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const setup=nextCapacitySetup(setupFacts);
   const awaitingReview=review?.vehicleId===selectedId;
   const availabilityDisplay=!current?t('Not set'):current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
-  const planned=onDuty?capacityCoverageLabel('planned',current?.availability_geometry,current?.current_route_points):null;
+  const planned=onDuty?capacityCoverageLabel('current',current?.availability_geometry,current?.current_route_points):null;
   const regular=regularSignals[0];
   const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
   const regularArea=preferred==='Preferred area';

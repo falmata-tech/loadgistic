@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useRef,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {useLanguage} from '../localization/provider';
@@ -16,14 +17,14 @@ export function ProviderTruckSummary({summary}:{summary?:ProviderAuthoritySummar
  return <View style={{gap:10}}><Text style={styles.title}>{t(summary.total===1?'{count} vehicle':'{count} vehicles',{count:summary.total})}</Text><View style={styles.badges}>{rows.filter(row=>row.count>0).map(row=><View key={row.message} style={[styles.badge,{backgroundColor:row.verified?'#eaf1ff':'#fff',borderColor:row.verified?'#155eef':'#aab7c8'}]}>{row.verified&&<AppIcon name="check" size={14} color="#174c92"/>}<Text style={[styles.label,{color:row.verified?'#174c92':'#344054'}]}>{t(row.message,{count:row.count})}</Text></View>)}</View></View>;
 }
 export function TruckAuthorityBadges({authority}:{authority?:TruckAuthority|null}){
- const {t}=useLanguage(),[expanded,setExpanded]=useState('');
+ const {t,locale}=useLanguage(),[expanded,setExpanded]=useState('');
  const facts:{key:string;label:string;icon:IconName;fact?:Fact}[]=[
   {key:'ownership',label:'Ownership verified',icon:'key',fact:authority?.ownership},
   {key:'permission',label:'Permission to use verified',icon:'shield',fact:authority?.permission},
   {key:'licence',label:authority?.operatingLicence?.holderBasis==='FINANCED'?'Financed · licence reviewed':'Operating licence reviewed',icon:'documents',fact:authority?.operatingLicence}
  ];
  const reviewed=facts.filter(item=>item.fact?.verified===true);
- return <View style={styles.badges}>{reviewed.length?reviewed.map(item=><View key={item.key} style={{maxWidth:'100%'}}><Pressable accessibilityRole="button" accessibilityLabel={t(item.label)} accessibilityState={{expanded:expanded===item.key}} onPress={()=>setExpanded(expanded===item.key?'':item.key)} style={[styles.badge,{backgroundColor:'#eaf1ff',borderColor:'#155eef'}]}><AppIcon name={item.icon} size={16} color="#174c92"/><AppIcon name="check" size={13} color="#174c92"/><Text style={[styles.label,{color:'#174c92'}]}>{t(item.label)}</Text></Pressable>{expanded===item.key&&<View style={styles.details}>{!!item.fact?.reviewedAt&&<Copy>{t('Reviewed ')+item.fact.reviewedAt.slice(0,10)}</Copy>}{!!item.fact?.expiresOn&&<Copy>{t('Expires ')+item.fact.expiresOn}</Copy>}</View>}</View>):<View style={[styles.badge,{backgroundColor:'#fff',borderColor:'#aab7c8'}]}><AppIcon name="document" size={16} color="#344054"/><Text style={[styles.label,{color:'#344054'}]}>{t('Vehicle authority not verified')}</Text></View>}</View>;
+ return <View style={styles.badges}>{reviewed.length?reviewed.map(item=><View key={item.key} style={{maxWidth:'100%'}}><Pressable accessibilityRole="button" accessibilityLabel={t(item.label)} accessibilityState={{expanded:expanded===item.key}} onPress={()=>setExpanded(expanded===item.key?'':item.key)} style={[styles.badge,{backgroundColor:'#eaf1ff',borderColor:'#155eef'}]}><AppIcon name={item.icon} size={16} color="#174c92"/><AppIcon name="check" size={13} color="#174c92"/><Text style={[styles.label,{color:'#174c92'}]}>{t(item.label)}</Text></Pressable>{expanded===item.key&&<View style={styles.details}>{!!item.fact?.reviewedAt&&<Copy>{t('Reviewed {date}.',{date:formatWeekdayDate(item.fact.reviewedAt,locale,{timeZone:'UTC'})})}</Copy>}{!!item.fact?.expiresOn&&<Copy>{t('Expires {date}.',{date:formatWeekdayDate(item.fact.expiresOn,locale)})}</Copy>}</View>}</View>):<View style={[styles.badge,{backgroundColor:'#fff',borderColor:'#aab7c8'}]}><AppIcon name="document" size={16} color="#344054"/><Text style={[styles.label,{color:'#344054'}]}>{t('Vehicle authority not verified')}</Text></View>}</View>;
 }
 export function ProviderPublicationNotice({publication}:{publication:ProviderPublication}){
  const {t}=useLanguage();

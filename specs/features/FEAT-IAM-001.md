@@ -805,3 +805,10 @@ Opening Account must exercise its embedded profile and security controls rather
 than fail because an artificial fixture skipped a required signup record.
 `tests/e2e/account-security.spec.ts` still verifies both-inbox confirmation,
 active-work blockers, forged-target denial and retained-history deactivation.
+
+
+### Personal usernames for every role
+
+A verified person chooses one unique @username before completing onboarding in the browser or Android app. A transporter or business workspace can have its own public handle. A personal username alone grants no directory listing, contact visibility, Tracking authority or workspace access. The person’s existing private UUID keeps their assignments and memberships attached through rollout.
+
+Given an existing member has no chosen username, their private account receives a provisional identifier. When they next open protected work they can choose their own name. Approved example and reviewer accounts have chosen names. Case variations compete for one name and a retry by the same actor returns their saved result. The namespace reserves prior entity aliases and erased personal names. Customer-authorized staff can use a personal @username to find an account and open its protected account page. Existing UUID bookmarks resolve there after authorization.

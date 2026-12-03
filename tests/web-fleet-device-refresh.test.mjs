@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {formatWeekdayDate} from '../src/lib/date-calendar.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
@@ -15,7 +16,7 @@ function harness(fetcher){
  const file=readFileSync('src/components/fleet-devices.tsx','utf8'),parsed=ts.createSourceFile('fleet-devices.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))))+'\nexport {useFleetDevices,SourceForm,SourceSummary,DeviceRow};';
  const exports={},code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
- const ports={React,window:{setInterval:fn=>{timers.add(fn);return fn;},clearInterval:fn=>timers.delete(fn)},document,fetch:fetcher,parseFleetDeviceWorkspace,nextCapacityPrivacyRadius,isDemoAdminSpare,gpsDeviceDisplayLabel,useTranslation:()=>({t:value=>value,locale:'en'}),Text:'Text',Link:'Link',ManualTruckLocation:'ManualTruckLocation',Satellite:'Satellite',Smartphone:'Smartphone',Pencil:'Pencil',RefreshCw:'RefreshCw',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Truck:'Truck',CapacityEditDialog:'CapacityEditDialog',styles:new Proxy({},{get:(_target,key)=>String(key)}),telematicsAlarmLabel,commandStateLabel,exports};
+ const ports={React,formatWeekdayDate,window:{setInterval:fn=>{timers.add(fn);return fn;},clearInterval:fn=>timers.delete(fn)},document,fetch:fetcher,parseFleetDeviceWorkspace,nextCapacityPrivacyRadius,isDemoAdminSpare,gpsDeviceDisplayLabel,useTranslation:()=>({t:value=>value,locale:'en'}),Text:'Text',Link:'Link',ManualTruckLocation:'ManualTruckLocation',Satellite:'Satellite',Smartphone:'Smartphone',Pencil:'Pencil',RefreshCw:'RefreshCw',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Truck:'Truck',CapacityEditDialog:'CapacityEditDialog',styles:new Proxy({},{get:(_target,key)=>String(key)}),telematicsAlarmLabel,commandStateLabel,exports};
  new Function(...Object.keys(ports),code)(...Object.values(ports));
  return {document,host,render(name='useFleetDevices',props){cursor=0;const value=exports[name](props);if(value?.host)value.host.current=host;while(effects.length)effects.shift()();return value;},tick(){for(const fn of timers)fn();},close(){for(const slot of slots)slot?.cleanup?.();}};
 }
@@ -102,9 +103,9 @@ const reportFact=(tree,label)=>{const row=control(tree,'div',props=>props.childr
 test('web GPS report shows zero heading/speed/battery and distinct location/receipt times without inventing ignition',()=>{
  const h=harness(async()=>response(workspace(1))),device=reportDevice(),tree=h.render('DeviceRow',reportProps(device));
  assert.equal(reportFact(tree,'Heading'),'0°');assert.equal(reportFact(tree,'Speed'),'0 km/h');assert.equal(reportFact(tree,'Battery'),'0%');
- assert.equal(reportFact(tree,'Location time'),new Date(device.position.observedAt).toLocaleString('en'));
- assert.equal(reportFact(tree,'Received at'),new Date(device.position.receivedAt).toLocaleString('en'));
- assert.equal(reportFact(tree,'Last report'),new Date(device.lastSeenAt).toLocaleString('en'));
+ assert.equal(reportFact(tree,'Location time'),formatWeekdayDate(device.position.observedAt,'en',{time:true,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
+ assert.equal(reportFact(tree,'Received at'),formatWeekdayDate(device.position.receivedAt,'en',{time:true,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
+ assert.equal(reportFact(tree,'Last report'),formatWeekdayDate(device.lastSeenAt,'en',{time:true,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone}));
  assert.equal(reportFact(tree,'Ignition'),undefined);h.close();
 });
 

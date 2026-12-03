@@ -67,7 +67,7 @@ begin
  update support_agent_profiles set can_manage_operations=false where user_id=staff;
  perform pg_temp.expect_lifecycle_denied(format('select admin_tracking_location(%L,%L)',staff,shipment),'FORBIDDEN');
  if tracking_recovery_context(staff,shipment) is not null then raise exception 'UNAUTHORIZED_RECOVERY_CONTEXT';end if;
- command:=jsonb_build_object('action','REASSIGN','vehicle_id',(select platform_number from vehicles where id=b),'revision',(tracking_recovery_context(owner_id,shipment)->>'revision'),'reason','Change the operating truck');
+ command:=jsonb_build_object('action','REASSIGN','vehicle_id',(select replace(platform_number,'LG-VEH-','LG-TRK-') from vehicles where id=b),'revision',(tracking_recovery_context(owner_id,shipment)->>'revision'),'reason','Change the operating truck');
  perform recover_provider_tracking(admin_id,shipment,command);
  if admin_tracking_location(admin_id,shipment) is not null or provider_guest_tracking_for_recipient(shipment,repeat('1',64))->'current_location'<>'null'::jsonb then raise exception 'STALE_LOCATION_VISIBLE';end if;
  if (select count(*) from provider_shipment_events where shipment_id=shipment and location_source='DEVICE_OBSCURED')<>1 then raise exception 'LOCATION_HISTORY_DELETED';end if;

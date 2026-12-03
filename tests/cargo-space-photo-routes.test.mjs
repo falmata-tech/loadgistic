@@ -40,6 +40,7 @@ function harness({multipartReader=readMobileMultipart}={}){
  const calls=[];
  const client={auth:{getUser:async()=>({data:{user},error:authError})}};
  const businessHttp=load('src/lib/business-workspaces/http.ts',{
+  '../identity/chosen-username':{hasChosenPersonalUsername:async()=>{throw Error('UNEXPECTED_USERNAME_LOOKUP');}},
   '@supabase/supabase-js':{createClient:(_url,_key,options)=>{
    calls.push(['bearer',options.global.headers.Authorization]);
    return options.global.headers.Authorization==='Bearer invalid-token'

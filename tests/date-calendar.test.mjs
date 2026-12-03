@@ -1,6 +1,22 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {dateOnly,todayDate,shiftDate,calendarDates,shiftCalendar,dateAllowed,ethiopianDate,calendarDay} from '../src/lib/date-calendar.js';
+import {dateOnly,todayDate,shiftDate,calendarDates,shiftCalendar,dateAllowed,ethiopianDate,calendarDay,calendarPeriod,formatWeekdayDate} from '../src/lib/date-calendar.js';
+test('weekday leads Gregorian dates in every app language and civil dates never move',()=>{
+ const day='2026-12-03',midnight='2026-12-02T21:05:00Z';
+ for(const locale of ['en','am','om','so','am-u-ca-ethiopic']){
+  const expected=new Intl.DateTimeFormat(locale,{calendar:'gregory',timeZone:'UTC',weekday:'short'}).format(new Date(day+'T12:00:00Z'));
+  for(const timeZone of ['Africa/Addis_Ababa','America/Chicago','Pacific/Kiritimati']){
+   assert.ok(formatWeekdayDate(day,locale,{timeZone}).startsWith(expected+', '));
+  }
+  assert.ok(formatWeekdayDate(midnight,locale,{time:true}).startsWith(expected+', '));
+ }
+ assert.match(formatWeekdayDate(midnight,'en',{time:true}),/^Thu,.*00:05/);
+ assert.match(formatWeekdayDate(midnight,'en',{time:true,timeZone:'America/Chicago'}),/^Wed,.*15:05/);
+ assert.equal(todayDate(new Date(midnight),'Africa/Addis_Ababa'),day);
+ assert.equal(todayDate(new Date(midnight),'UTC'),'2026-12-02');
+ assert.match(calendarPeriod(day,'week','en'),/^Mon,.* – Sun,/);
+ assert.equal(formatWeekdayDate('2026-02-30'),'');assert.equal(formatWeekdayDate(null),'');
+});
 test('date-only validation rejects rollover and preserves ISO authority',()=>{
  for(const value of ['2026-02-29','2026-13-01','2026-00-01','2026-01-32','2026-1-01','abc',null])assert.equal(dateOnly(value),null);
  assert.equal(dateOnly('2024-02-29').toISOString(),'2024-02-29T12:00:00.000Z');

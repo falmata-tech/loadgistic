@@ -1,9 +1,10 @@
 'use client';
+import {formatWeekdayDate} from '@/lib/date-calendar.js';
 import React from 'react';
 import Link from 'next/link';
 import {browserRequest} from '@/lib/browser-request';
 import {useTrackingRequests,type SendTrackingRequest} from '@/lib/tracking-sessions/request-workflow';
-import {Text} from './localization';
+import {Text,useTranslation} from './localization';
 import {PartialLoadWarning} from './partial-load-warning';
 import {requestStatusMessages} from '@/lib/tracking-sessions/requests';
 
@@ -16,6 +17,7 @@ const send:SendTrackingRequest=async(command)=>{
 };
 
 export function TrackingRequests({sessionId}:{sessionId?:string}){
+ const {locale}=useTranslation();
  const w=useTrackingRequests(send,sessionId);
  const message=w.target?.status?requestStatusMessages[w.target.status]:'';
  const [locationId,setLocationId]=React.useState('');
@@ -28,7 +30,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    {w.target?.selected?<button type="button" className="button secondary" disabled={w.busy} onClick={()=>void w.withdraw()}><Text message="Withdraw tracking request"/></button>:null}
    {w.target?.status!=='EXPIRED'?<>
    <form className="stack" onSubmit={e=>{e.preventDefault();void w.search();}}>
-    <label><Text message="Truck number, driver or provider"/><input value={w.query} disabled={w.busy} onChange={e=>w.setQuery(e.target.value)} minLength={2} maxLength={100} required/></label>
+    <label><Text message="Vehicle number, driver or provider"/><input value={w.query} disabled={w.busy} onChange={e=>w.setQuery(e.target.value)} minLength={2} maxLength={100} required/></label>
     <button className="button secondary" disabled={w.busy||w.query.trim().length<2}><Text message="Search"/></button>
    </form>
    {w.target?.items.map(row=><div className="stack" key={row.vehicleId}><PartialLoadWarning value={row.partialLoadOwners}/><button type="button" className="button secondary" disabled={w.busy} onClick={()=>void w.select(row)}>
@@ -40,7 +42,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    {!w.busy&&!w.error&&!w.incoming.length?<p><Text message="No pending tracking requests."/></p>:null}
    {w.incoming.map(row=><article className="stack" key={row.id}>
     <strong>{row.broker} · {row.reference}</strong><p>{row.cargo} · {row.vehicle}</p>
-    <p>{row.route.map(p=>p.label).join(' → ')}</p><p>{[row.pickupDate,row.deliveryDate].filter(Boolean).join(' → ')}</p>
+    <p>{row.route.map(p=>p.label).join(' → ')}</p><p>{[row.pickupDate,row.deliveryDate].filter(Boolean).map(day=>formatWeekdayDate(day,locale)).join(' → ')}</p>
     <PartialLoadWarning value={row.partialLoadOwners}/>
     <label><input type="checkbox" checked={locationId===row.id} onChange={e=>setLocationId(e.target.checked?row.id:'')}/> <Text message="Status and approximate location"/></label>
     <button className="button" type="button" disabled={w.busy} onClick={()=>void w.accept(row,locationId===row.id?'LOCATION_AND_STATUS':'STATUS_ONLY')}><Text message="Accept tracking request"/></button>

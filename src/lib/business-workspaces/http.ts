@@ -1,3 +1,4 @@
+import {hasChosenPersonalUsername} from '../identity/chosen-username';
 import {createClient} from '@supabase/supabase-js';
 import {createSupabaseServerClient} from '../supabase/server';
 import {getSupabasePublicConfig} from '../supabase/config';
@@ -23,13 +24,13 @@ export function businessFailure(error:unknown):Response {
  }
  return businessJson({error:{code:'BUSINESS_UNAVAILABLE',message:'This workspace is temporarily unavailable. Please try again.'}},503);
 }
-const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
+const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',USERNAME_REQUIRED:'Choose your username to continue.',INVALID_ORIGIN:'Use this app to save changes.',
  INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That handle is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a shipper or broker workspace.',
  BUSINESS_REVISION_CONFLICT:'This workspace changed. Refresh before saving.',BUSINESS_HANDLE_UNAVAILABLE:'That workspace handle is already in use.',
  BUSINESS_OWNER_HANDOVER_REQUIRED:'Transfer ownership or archive the workspace before leaving.',BUSINESS_INVITATION_UNAVAILABLE:'This invitation is no longer available.',
  RATE_LIMITED:'Please wait before trying again.',POLICY_REQUIRED:'Read and accept the current terms before continuing.'};
 
-export async function businessActorIdentity(request:Request):Promise<{id:string;email:string}>{
+export async function businessActorIdentity(request:Request,requireChosenUsername=false):Promise<{id:string;email:string}>{
  const authorization=request.headers.get('authorization');let client;
  if(authorization!==null){
   const match=authorization.match(/^Bearer ([^\s]+)$/i);if(!match)throw new BusinessHttpError(401,'SIGN_IN_REQUIRED');
@@ -43,10 +44,11 @@ export async function businessActorIdentity(request:Request):Promise<{id:string;
  if(!['GET','HEAD'].includes(request.method)){
   if(!mutationOriginAllowed(request.headers,request.url))throw new BusinessHttpError(403,'INVALID_ORIGIN');
   if(!await contentPolicyAccepted(data.user.id))throw new BusinessHttpError(403,'POLICY_REQUIRED');
+  if(requireChosenUsername&&!await hasChosenPersonalUsername(client,data.user.id))throw new BusinessHttpError(403,'USERNAME_REQUIRED');
  }
  return {id:data.user.id,email:data.user.email.trim().toLowerCase()};
 }
-export async function businessActor(request:Request):Promise<string>{return (await businessActorIdentity(request)).id;}
+export async function businessActor(request:Request,requireChosenUsername=false):Promise<string>{return (await businessActorIdentity(request,requireChosenUsername)).id;}
 export async function businessLimit(actorId:string,scope:string,limit=30):Promise<void>{
  if(!(await checkRateLimit(`business-workspace:${scope}:${actorId}`,limit,60_000)).allowed)throw new BusinessHttpError(429,'RATE_LIMITED');
 }

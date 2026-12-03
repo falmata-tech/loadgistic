@@ -1,3 +1,4 @@
+import {writeFileSync} from 'node:fs';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityMapColors} from '../../src/lib/capacity-status-presentation.js';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
@@ -30,6 +31,7 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     const city=async(name:string)=>checked(await service.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
     const expectedDeliveryDate=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
     shipmentId=(await createProviderShipment(actor,{vehicleId,originPlaceRef:await city('addis ababa'),passingPlaceRef:await city('adama'),destinationPlaceRef:await city('dire dawa'),expectedDeliveryDate,cargoSummary:'Synthetic route map',customerEmail:`route-map-${actor.suffix}@example.test`,trackingMode:'LOCATION_AND_STATUS'})).id;
+    writeFileSync(info.outputPath('tracking-route-fixture.json'),JSON.stringify({providerId:actor.id,suffix:actor.suffix,vehicleId,shipmentId}),{mode:0o600});
     await auditLogin(page,actor.email);await page.goto(`/app/provider-shipments/${shipmentId}`,{waitUntil:'domcontentloaded'});
     const map=page.getByTestId('tracking-map-workspace');
     await expect(map).toBeVisible();await expect(map.locator('[data-route-stop]')).toHaveCount(3);

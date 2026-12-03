@@ -1,3 +1,5 @@
+import {createAuditUser} from '../../scripts/local-scenario-user.mjs';
+export {createAuditUser};
 import {expect} from '@playwright/test';
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
@@ -49,7 +51,7 @@ export async function auditLogin(page:any,email:string,requestedDestination?:str
 }
 export async function auditProvider(service:any,prefix:string,{contentPolicyAccepted=true}={}){
  const suffix=randomUUID().slice(0,8);const email=`${prefix}-${suffix}@loadgistic.local`;
- const auth=checked(await service.auth.admin.createUser({email,password:'Loadgistic123!',email_confirm:true}));const id=auth.user.id;
+ const auth=checked(await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true}));const id=auth.user.id;
  try{
   checked(await service.from('profiles').update({active:true,role:'DRIVER',full_name:`Audit Driver ${suffix}`}).eq('id',id));
   const base=checked(await service.from('provider_profiles').select('city,city_place_ref').not('city_place_ref','is',null).limit(1).single());
@@ -76,7 +78,7 @@ export async function auditAssignAndPublishSelfDrivenVehicle(service:any,actor:{
 
 export async function auditFleetProvider(service:any,prefix:string){
  const suffix=randomUUID().slice(0,8),email=`${prefix}-${suffix}@loadgistic.local`;
- const id=checked(await service.auth.admin.createUser({email,email_confirm:true})).user.id;
+ const id=checked(await createAuditUser(service,{email,email_confirm:true})).user.id;
  checked(await service.from('profiles').update({role:'TRANSPORTER',active:true,full_name:`Audit fleet ${suffix}`}).eq('id',id));
  const organization=checked(await service.from('organizations').insert({name:`Audit fleet ${suffix}`,handle:`${prefix}-${suffix}`,type:'TRANSPORT_COMPANY'}).select('id').single());
  checked(await service.from('organization_members').insert({organization_id:organization.id,user_id:id,membership_role:'OWNER'}));
@@ -114,7 +116,7 @@ export async function auditTrackingOwnerLogin(page:any,email:string,shipmentId?:
 }
 
 export async function auditFleetDriver(service:any,owner:any,vehicleId:string){
- const id=checked(await service.auth.admin.createUser({email:`fleet-audit-${randomUUID()}@example.test`,email_confirm:true})).user.id;
+ const id=checked(await createAuditUser(service,{email:`fleet-audit-${randomUUID()}@example.test`,email_confirm:true})).user.id;
  checked(await service.from('profiles').update({role:'DRIVER',active:true,full_name:'Audit company driver'}).eq('id',id));
  checked(await service.from('organization_members').insert({organization_id:owner.organization_id,user_id:id,membership_role:'DRIVER'}));
  checked(await service.from('drivers').insert({organization_id:owner.organization_id,user_id:id,name:'Audit company driver'}));

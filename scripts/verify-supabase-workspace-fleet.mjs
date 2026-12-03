@@ -33,7 +33,7 @@ async function identity(label){
 }
 async function truck(actor,plate,basis='OWNED',extra={}){
  const created=await createSupabaseProviderVehicle(actor,{make:'Synthetic',model:'Fleet verifier',plate,cargoConfiguration:'Cargo van',useBasis:basis,...extra});
- ensure(created?.id&&String(created.platform_number).startsWith('LG-TRK-'),'FLEET_VERIFY_TRUCK_RESPONSE');
+ ensure(created?.id&&String(created.platform_number).startsWith('LG-VEH-'),'FLEET_VERIFY_TRUCK_RESPONSE');
  vehicles.push(created.id);record();
  const stored=await checked(service.from('vehicles').select('organization_id,provider_profile_id,active,publication_status,use_basis').eq('id',created.id).single(),'FLEET_VERIFY_TRUCK_READ');
  ensure(stored.active&&stored.publication_status==='DRAFT'&&stored.use_basis===basis,'FLEET_VERIFY_PRIVATE_DRAFT');

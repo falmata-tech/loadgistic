@@ -1,3 +1,4 @@
+import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {Activity,Clock3,MapPinned,Radio,Truck} from 'lucide-react';
 import {requireUser} from '@/lib/auth';
@@ -9,7 +10,6 @@ type Capacity = {scenario:string;paused:boolean;reason:string|null;lastUpdate:st
 type Location = {source:'GPS'|'MOBILE';state:'OFF'|'RUNNING'|'REAL';reason:string;lastUpdate:string|null;nextDue:string|null};
 type DemoStatus = {capacityEnabled:boolean;catalogVersion:number;lastDispatch:string|null;capacity:Capacity[];location:Location[]};
 
-const timeFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Addis_Ababa',dateStyle:'medium',timeStyle:'medium'});
 const reasons:Record<string,string>={
  AUTHORITY_CHANGED:'Account or driver access changed',
  STATE_DRIFT:'The saved state changed',
@@ -19,7 +19,7 @@ const reasons:Record<string,string>={
 };
 
 function Time({value}:{value:string|null}){
- return value?<time dateTime={value}>{timeFormat.format(new Date(value))} EAT</time>:<Text message="None recorded"/>;
+ return value?<time dateTime={value}><DisplayDate value={value} time seconds timeZone="Africa/Addis_Ababa"/> EAT</time>:<Text message="None recorded"/>;
 }
 
 function ScenarioName({scenario}:{scenario:string}){

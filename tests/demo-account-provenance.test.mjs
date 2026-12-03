@@ -1,3 +1,4 @@
+import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,6 +13,7 @@ import {localizedSavedUpdate,localizedUpdateLabel} from '../src/lib/i18n/update-
 
 const t=(message,values={})=>message.replace(/\{([^}]+)\}/g,(_,key)=>String(values[key]??''));
 const dependencies={
+ '@/lib/vehicle-number.js':vehicleNumbers,
  './profile-origin-navigation':{ProfileOriginLink:({href,children})=>jsxRuntime.jsx('a',{href,children})},
  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'./capacity-coverage-indicators':{CapacityCoverageIndicators:()=>null},
  'react/jsx-runtime':jsxRuntime,'next/link':{__esModule:true,default:'a'},
@@ -38,11 +40,12 @@ const base={provider_name:'Public provider',provider_handle:'public-provider',st
 test('web details label example vehicles and suppress their contact actions',()=>{
  const contacts={assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'};
  const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
- assert.match(html,/>Example vehicle</);assert.match(html,/>Profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
+ assert.match(html,/>Example vehicle</);assert.match(html,/>View truck profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
  assert.doesNotMatch(html,/tel:|1202555010[01]/);
  const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
  assert.doesNotMatch(disclosed,/>Example vehicle</);
- assert.match(disclosed,/vehicle summary · Example vehicle/);
+ assert.match(disclosed,/aria-label="Public provider vehicle summary"/);
+ assert.doesNotMatch(disclosed,/Example vehicle/);
  assert.doesNotMatch(disclosed,/tel:/);
  for(const account_is_demo of [false,undefined,null,'true',1]){
   const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
@@ -51,15 +54,10 @@ test('web details label example vehicles and suppress their contact actions',()=
  }
 });
 
-test('web details distinguish capacity freshness, last reported area, and missing location',()=>{
- const read=truck=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...truck}}));
- const old=read({capacity_confirmation_needed:true,location_is_last_reported:true,location_lat:9,location_lng:38});
- assert.match(old,/Confirm availability directly/);
- assert.match(old,/Last reported area/);
- const fresh=read({capacity_confirmation_needed:false,location_is_last_reported:false,location_lat:9,location_lng:38});
- assert.doesNotMatch(fresh,/Confirm availability directly|Last reported area|Location unavailable/);
- assert.match(read({location_lat:null,location_lng:null}),/Location unavailable/);
- assert.doesNotMatch(read({current_signal_geometry_visible:false}),/Location unavailable/);
+test('identity details point to the provider and keep route estimates and proof in the route inspector',()=>{
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true}}));
+ assert.match(html,/href="\/@public-provider\?truck=signal#vehicle"/);
+ assert.doesNotMatch(html,/\/\@Assigned|Available space|Current route|Current trip photo|Last reported area/);
 });
 
 test('only the two trusted fixture namespaces identify an example account',async()=>{

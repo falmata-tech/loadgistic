@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {test,expect as baseExpect} from './browser-test';
-import {auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
+import {createAuditUser,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 
 test.use({trace:'off',screenshot:'off',video:'off',actionTimeout:20_000,navigationTimeout:30_000});
@@ -18,7 +18,7 @@ test('Expo owner changes the current truck A to B and keeps the persisted editor
  page.on('request',request=>{if(new URL(request.url()).pathname==='/api/mobile/auth/refresh')refreshes++;});
  await page.route('**/api/mobile/fleet*',async route=>{if(holdReload&&route.request().method()==='GET'&&new URL(route.request().url()).pathname==='/api/mobile/fleet'){reloadObserved=true;await delayedReload;}await route.continue();});
  try{
-  ownerId=checked(await service.auth.admin.createUser({email,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
+  ownerId=checked(await createAuditUser(service,{email,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
   checked(await service.from('profiles').update({active:true,role:'DRIVER',drives_truck:true,full_name:ownerName,first_name:'Synthetic',last_name:'Private assignment family'}).eq('id',ownerId));
   providerId=checked(await service.from('provider_profiles').insert({user_id:ownerId,business_name:'Synthetic assignment provider',handle:`native-assignment-${nonce}`}).select('id').single()).id;evidence();
   checked(await service.from('company_pages').insert({provider_profile_id:providerId,published:false}));checked(await service.rpc('accept_content_policy',{actor_user_id:ownerId,policy_version:'2026-10-09'}));

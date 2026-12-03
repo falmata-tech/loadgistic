@@ -1,3 +1,4 @@
+import {seedAuthoredFixtureUsernames} from './fixture-usernames.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -163,7 +164,7 @@ function buildFeaturedFixtureTables(){
 Object.assign(fixtureTables,buildFeaturedFixtureTables());
 const supabase=createClient(url,serviceRoleKey,{auth:{autoRefreshToken:false,persistSession:false}});
 
-const definitions=await readFixtureSchema(url,serviceRoleKey);
+const definitions=await readFixtureSchema(url,serviceRoleKey,{requireUsernames:true});
 if(!definitions.provider_vehicle_authority_reviews||!definitions.vehicles?.properties?.publication_status
   ||!definitions.profiles?.properties?.drives_truck)throw new Error('LOCAL_AUTHORITY_FIXTURE_SCHEMA_REQUIRED');
 
@@ -448,5 +449,8 @@ const {error:storageError}=await supabase.storage.from('verification').upload(
   {contentType:'image/jpeg',upsert:true}
 );
 if(storageError)throw new Error(`FIXTURE_STORAGE_FAILED:${storageError.message}`);
+
+// Public provider/workspace handles have already been imported.
+await seedAuthoredFixtureUsernames(supabase,sourceUsers,userIds);
 
 process.stdout.write(`Supabase fixtures imported: ${sourceUsers.length} users\n`);

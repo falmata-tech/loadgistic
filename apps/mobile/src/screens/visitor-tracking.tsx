@@ -1,3 +1,4 @@
+import {formatDeviceDate} from '../localization/device-date';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ScrollView,StyleSheet,Text,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
@@ -46,7 +47,7 @@ const styles=StyleSheet.create({
 });
 
 function TrackingGuestView(){
- const {controller,snapshot}=useTrackingSession(),session=snapshot.session,{t}=useLanguage();
+ const {controller,snapshot}=useTrackingSession(),session=snapshot.session,{t,locale}=useLanguage();
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),failures=useRef(0);
  const refresh=useCallback(async()=>{if(busy||!session)return;setBusy(true);setError('');try{await controller.read(session.id);failures.current=0;}catch{failures.current=Math.min(2,failures.current+1);setError('Could not refresh Tracking. Please try again.');}finally{setBusy(false);}},[busy,session,controller]);
  useEffect(()=>{if(!session)return;const active=session.state==='PENDING_PROVIDER'||!['COMPLETED','CANCELLED'].includes(session.tracking?.status||'');if(!trackingRefreshAllowed({active,visible:snapshot.foreground,expiresAt:snapshot.expiresAt,now:Date.now()}))return;const timer=setTimeout(()=>{if(trackingRefreshAllowed({active,visible:snapshot.foreground,expiresAt:snapshot.expiresAt,now:Date.now()}))void refresh();},trackingRefreshDelay(failures.current));return()=>clearTimeout(timer);},[session,busy,error,snapshot.foreground,snapshot.expiresAt,refresh]);
@@ -54,6 +55,6 @@ function TrackingGuestView(){
  if(session.state==='PENDING_PROVIDER')return <View style={{flex:1,minHeight:300}}><TrackingMap fill route={session.route}/><View style={{position:'absolute',left:12,right:12,bottom:16,padding:14,borderRadius:12,backgroundColor:'#fff',gap:9}}><Copy>{session.reference}</Copy><Copy message="Waiting for a Transport Provider to connect. No vehicle location is shared yet."/><Copy>{session.cargoSummary}</Copy><ErrorText message={error}/><Button secondary message="Refresh updates" busy={busy} onPress={()=>void refresh()}/><Button secondary message="Close Tracking" onPress={()=>void controller.clear()}/></View></View>;
  const tracking=session.state==='CONNECTED'?session.tracking:null,location=tracking?.location;
  return <TrackingWorkspace code={session.reference} status={tracking?.status||'CREATED'} route={session.route} location={location?{latitude:location.coordinate[1],longitude:location.coordinate[0],radius:location.radiusKm,area:location.label,updatedAt:location.updatedAt,source:location.source,...location.demo?{demo:true as const}:{}}:null} truck={null} recordedStatuses={tracking?.events.map(event=>event.status)}>
-  <Copy>{session.cargoSummary}</Copy><ErrorText message={error}/><Button secondary message="Refresh updates" busy={busy} onPress={()=>void refresh()}/><Button secondary message="Close Tracking" onPress={()=>void controller.clear()}/>{tracking?.events.map(event=><View key={event.id} style={{gap:4,paddingVertical:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text><Copy>{new Date(event.createdAt).toLocaleString()}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}</View>)}
+  <Copy>{session.cargoSummary}</Copy><ErrorText message={error}/><Button secondary message="Refresh updates" busy={busy} onPress={()=>void refresh()}/><Button secondary message="Close Tracking" onPress={()=>void controller.clear()}/>{tracking?.events.map(event=><View key={event.id} style={{gap:4,paddingVertical:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text><Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}</View>)}
  </TrackingWorkspace>;
 }

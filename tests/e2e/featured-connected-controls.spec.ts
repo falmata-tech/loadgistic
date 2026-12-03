@@ -2,7 +2,7 @@ import {test,expect as baseExpect} from './browser-test';
 import {randomUUID,randomInt} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {localAuditService,checked} from './audit-helpers';
+import {createAuditUser,localAuditService,checked} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {getDailyFeaturedProviders} from '../../src/lib/public-featured.js';
 const expect=baseExpect.configure({timeout:20000});
@@ -18,7 +18,7 @@ test('Featured staff save and publish an isolated manual day and manage its spon
  const controls=checked(await db.from('platform_controls').select('*').eq('singleton',true).single());
  expect(checked(await db.from('featured_provider_days').select('id').eq('feature_date',date))).toHaveLength(0);
  try{
-  const id=checked(await db.auth.admin.createUser({email:`featured-controls-${randomUUID()}@example.test`,email_confirm:true})).user.id;ids.push(id);
+  const id=checked(await createAuditUser(db,{email:`featured-controls-${randomUUID()}@example.test`,email_confirm:true})).user.id;ids.push(id);
   checked(await db.from('profiles').update({role:'SUPPORT',active:true,full_name:'Synthetic Featured staff'}).eq('id',id));
   checked(await db.from('support_agent_profiles').insert({user_id:id,active:true,available:false,can_manage_support:false,can_manage_featured:true}));
   phase('UNAUTHENTICATED_DENIAL');

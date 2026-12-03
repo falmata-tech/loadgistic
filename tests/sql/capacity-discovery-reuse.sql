@@ -31,7 +31,7 @@ begin
   perform public.accept_content_policy(actor,'2026-10-09');
   insert into public.vehicles(id,provider_profile_id,platform_number,label,category,make,model,
     cargo_configuration,plate,use_basis,active)
-   values(vehicle,provider,'LG-REUSE214-'||n,'Reuse214 truck '||n,'Cargo van','Synthetic',
+   values(vehicle,provider,'LG-VEH-REUSE214-'||n,'Reuse214 truck '||n,'Cargo van','Synthetic',
     'Reuse214','Cargo van','REUSE214-'||left(vehicle::text,8),'OWNED',true);
   perform public.update_fleet_driver_access(actor,jsonb_build_object('driver_user_id',actor,
    'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
@@ -240,4 +240,4 @@ begin
 end $authority$;
 rollback;
 select case when count(*)=0 then 'DISCOVERY214_FIXTURE_ROLLED_BACK'
- else 'DISCOVERY214_FIXTURE_REMAINS' end from public.vehicles where platform_number like 'LG-REUSE214-%';
+ else 'DISCOVERY214_FIXTURE_REMAINS' end from public.vehicles where platform_number like 'LG-VEH-REUSE214-%';

@@ -1,3 +1,5 @@
+import {usernameOnboardingUrl} from './account-username.js';
+import {managedWorkspaceDestination} from './auth-flow.js';
 import {parseTrackingSession,trackingSessionSubject,trackingSessionSeconds} from './tracking-session.js';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -24,6 +26,7 @@ export async function getCurrentUser(options:{allowLimited?:boolean}={}) {
 export async function requireUser(allowedRoles?: string[],options:{allowLimited?:boolean}={}) {
   const user = await getCurrentUser({allowLimited:true});
   if (!user) redirect('/login?error=Please+log+in');
+  if(user.username_chosen===false)redirect(usernameOnboardingUrl(managedWorkspaceDestination(user.role,user.selected_business_workspace)));
   if (allowedRoles && !allowedRoles.includes(user.role)) redirect('/app/home?error=You+do+not+have+access+to+that+page');
   if (!options.allowLimited) {
     const access=getManagedWorkspaceAccess(user);

@@ -1,7 +1,37 @@
 import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
+import {openCapacityFilterDialog} from './capacity-drawer-helper';
+import {calendarDay} from '../../src/lib/date-calendar';
 
 const languages=[['am','ስለ Loadgistic'],['om','Waa’ee Loadgistic'],['so','Ku saabsan Loadgistic'],['en','About Loadgistic']] as const;
+
+test('journey time selection shows the Gregorian weekday while picking and submits the same date and clock',async({page},info)=>{
+ const initial='2028-02-29',chosen='2028-03-01';
+ await page.goto('/?view=private&geometry=ROUTE&departAfter='+initial+'T09%3A15',{waitUntil:'domcontentloaded'});
+ const filter=await openCapacityFilterDialog(page,'availability');
+ await filter.getByRole('button',{name:'Route',exact:true}).click();
+ const field=filter.getByRole('group',{name:'Depart after',exact:true});
+ const date=field.locator('.date-picker-trigger'),clock=field.getByLabel('Time',{exact:true});
+ await expect(date).toHaveText(calendarDay(initial,'en').label);await expect(clock).toHaveValue('09:15');
+ await date.click();
+ const picker=page.getByRole('dialog',{name:'Choose date',exact:true});
+ await expect(picker.locator('.date-picker-selection')).toHaveText(/^Tuesday.*2028/);
+ const day=picker.getByRole('button',{name:new RegExp('^'+calendarDay(chosen,'en').label)});
+ await expect(day.locator('small')).toHaveText(calendarDay(chosen,'en').weekday);
+ await page.screenshot({path:info.outputPath('weekday-first-date-picker.png'),scale:'css'});
+ await day.click();await expect(picker).toBeHidden();
+ await expect(date).toHaveText(/^Wednesday.*2028/);await expect(date).toHaveAccessibleDescription(calendarDay(chosen,'en').label);
+ await clock.fill('00:05');await expect(field.locator('input[name=departAfter]')).toHaveValue(chosen+'T00:05');
+ await filter.getByRole('button',{name:'Show vehicles',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.get('departAfter')===chosen+'T00:05');
+ await openCapacityFilterDialog(page,'availability');
+ await expect(date).toHaveText(calendarDay(chosen,'en').label);await expect(clock).toHaveValue('00:05');
+ await field.locator('.date-picker-trigger').click();await picker.getByRole('button',{name:'Clear date',exact:true}).click();
+ await expect(clock).toHaveValue('');await expect(field.locator('input[name=departAfter]')).toHaveValue('');
+ await clock.fill('08:30');
+ expect(await field.locator('.date-picker-validation').evaluate((input:HTMLInputElement)=>input.checkValidity())).toBe(false);
+ await expect(picker).toBeVisible();
+});
 
 test('language changes preserve form content and persist across public navigation',async({page}:{page:import('playwright-core').Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);const errors:string[]=[];page.on('pageerror',(error:Error)=>errors.push(error.message));
@@ -77,7 +107,9 @@ test('profile headings and filter distances translate without rewriting transpor
   await expect(dialog).toBeVisible();
   await dialog.locator('[data-filter-section="availability"] summary').click();
   await dialog.getByRole('button',{name:t('Route'),exact:true}).click();
-  await expect(dialog.locator('input[name=departAfter]')).toBeVisible();
+  const departure=dialog.getByRole('group',{name:t('Depart after'),exact:true});
+  await expect(departure.getByRole('button',{name:t('Choose date'),exact:true})).toBeVisible();
+  await expect(departure.getByLabel(t('Time'),{exact:true})).toBeVisible();
   await expect(dialog.locator('select[name=originRadiusKm]')).toBeVisible();
   const option=page.locator('select[name=originRadiusKm] option[value="50"]');
   await expect(option).toHaveText(t('Within {distance} km').replace('{distance}','50'));

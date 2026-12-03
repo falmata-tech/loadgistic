@@ -1,3 +1,5 @@
+import {formatWeekdayDate} from './date-calendar.js';
+
 function text(value){return String(value??'').trim();}
 function escapeHtml(value){return text(value).replace(/[&<>"']/g,character=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
@@ -23,7 +25,10 @@ function trackingMessage(payload){
     ?'Open the link and verify this email with one six-digit code. From Tracking, you can share route and status updates with others. They will not see the vehicle’s current location.'
     :'Sign in to your Loadgistic account to view your delivery record and leave a review.';
   const timeline=!started&&Array.isArray(shipment.events)
-    ?shipment.events.map(event=>`${statusLabel(event.status)} · ${text(event.created_at)}${event.note?` · ${text(event.note)}`:''}`)
+    ?shipment.events.map(event=>{
+      const stamp=formatWeekdayDate(event.created_at,'en',{time:true,timeZone:'UTC'});
+      return [statusLabel(event.status),stamp&&stamp+' UTC',text(event.note)].filter(Boolean).join(' · ');
+    })
     :[];
   const lines=[intro,line('Tracking reference',shipment.code),line('From',shipment.origin),line('To',shipment.destination),line('Cargo',shipment.cargoSummary)];
   if(timeline.length)lines.push('Status timeline:',...timeline.map(item=>`- ${item}`));

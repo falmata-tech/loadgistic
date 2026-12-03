@@ -10,9 +10,9 @@ export type TruckFilters = {
  currentAreaPlaceRef?:string; currentAreaLabel?:string; currentAreaRadiusKm?:string;
  originPlaceRef?:string; originLabel?:string; originRadiusKm?:string;
  destinationPlaceRef?:string; destinationLabel?:string; destinationRadiusKm?:string;
- nearLat?:string; nearLng?:string; nearRadiusKm?:string; provider?:string; truck?:string;
+ nearLat?:string; nearLng?:string; nearRadiusKm?:string; provider?:string; truck?:string; vehicle?:string;
 };
-const keys=['routeScope','blocked','status','loadType','vehicleCategory','minAvailablePercent','stopOption','freshness','locationSource','directionMode','departAfter','arriveBy','ownerDocs','driverDocs','truckDocs','truckCityPlaceRef','truckLocationRadiusKm','currentAreaPlaceRef','currentAreaRadiusKm','originPlaceRef','originRadiusKm','destinationPlaceRef','destinationRadiusKm','nearLat','nearLng','nearRadiusKm','provider','truck'] as const;
+const keys=['routeScope','blocked','status','loadType','vehicleCategory','minAvailablePercent','stopOption','freshness','locationSource','directionMode','departAfter','arriveBy','ownerDocs','driverDocs','truckDocs','truckCityPlaceRef','truckLocationRadiusKm','currentAreaPlaceRef','currentAreaRadiusKm','originPlaceRef','originRadiusKm','destinationPlaceRef','destinationRadiusKm','nearLat','nearLng','nearRadiusKm','provider','truck','vehicle'] as const;
 export function discoveryParams(query:string,filters:TruckFilters={},page?:number) {
  const params=new URLSearchParams(); if(query.trim())params.set('q',query.trim());
  for(const key of keys) if(filters[key])params.set(key,key in CAPACITY_FILTER_CHOICES?capacityFilterValue(key as CapacityFilterKey,filters[key]):filters[key]!);

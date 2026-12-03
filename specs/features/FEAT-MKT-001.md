@@ -19,12 +19,22 @@ each vehicle's number distinguish similar vehicles. An independent driver
 appears under their own transporter identity. Returning to discovery preserves
 the search and filters.
 
-Directory vehicle markers and shared-city chooser rows use configuration-specific
+Individual directory vehicle markers and shared-city chooser rows use configuration-specific
 vehicle artwork with a driver-at-the-wheel badge. Fleet operators use a garage
-symbol. A mixed group identifies multiple providers, and each row displays the
-symbol for that particular result. A small leader connects each displaced pin to
-its original published coordinate. A city label, corridor midpoint and private
+symbol. Independent drivers and fleets form separate groups at every zoom. A single
+result keeps its own marker. When both types share a city, each has its own
+selectable marker and list of results. Multiple vehicles use the capacity map’s
+numbered cluster style. Independent-driver and fleet-operator counts have distinct
+visual styles and an accessible operator label. Inside a fleet, the count refers
+to vehicles. Individual rows retain their configuration artwork. A short triangular tip joins the marker rim and faces
+its original published coordinate. Position the artwork just clear of the city name. A city label, corridor midpoint and private
 reported position retain their distinct geographic meanings across zoom levels.
+When nearby pins cannot fit, an area chooser identifies the transporters or vehicles
+in that area. Zooming can separate their published locations. A list keeps visible
+locations reachable when controls leave too little room for a tap target.
+Public transporter results display the opted-in profile’s @handle. A vehicle also
+shows its unique Loadgistic vehicle number. Search accepts both the current
+`LG-VEH-` prefix and older `LG-TRK-` references to the same vehicle.
 
 The visible Back control and system Back return a selected fleet vehicle to its
 fleet and the fleet to its originating directory view. A transporter profile
@@ -32,15 +42,22 @@ opened from private Tracking returns to that record without carrying its access
 parameters onto the public profile. Direct profile visitors can open the public
 directory.
 
-A broker checking a selected vehicle's trips opens **Trip schedule**. The
-overview presents the current report and up to two scheduled trips without
-preselecting a row. Each row identifies its endpoints, departure window when
-reported, filter match and current availability or estimated future reservation.
-Selecting a row or its route line opens that trip's stops, timing, evidence
-and space. Returning shows the schedule. Vehicle and driver holds identity,
-contact, profile and any authorized general vehicle photo. The current trip's
-photo and warnings belong to its detail. Preferred corridors describe where
-the provider works and carry no trip estimate.
+A selected vehicle has the same controls in the private map, signed-out preview
+and provider vehicle profile. Show Vehicle and driver first, Current route second,
+Planned routes third and Preferred routes last. Only show sections with published
+data. Approximate location opens from Vehicle and driver or the shared radius.
+A fleet driver appears on their assigned vehicle. Their fleet owns the public
+profile and contact link. An independently published provider can have their own
+profile.
+
+Current route opens the present trip's stops, dates, reported available space
+and photo. Planned routes compares up to two upcoming trips by date and estimated
+reserved space. One future trip opens directly. If the selected report disappears,
+clear its estimate and evidence. A preferred corridor describes the provider's
+usual service and carries no estimate. The map, legend, controls and details
+use the same route colors and line patterns. The public directory offers only
+its published discovery information. Opening real current details from a profile
+requires a workspace vehicle grant and goes through the same scoped feed.
 
 ## Directory discovery and private map preview — December 2
 
@@ -65,14 +82,14 @@ position using the visible controls or system Back. A profile opened from the
 directory returns to the same selected transporter or vehicle. The directory uses
 the Capacity vehicle illustration with a driver-and-wheel badge and a garage
 with trucks for fleet operators. Each chooser row identifies its own transporter
-or fleet vehicle. A leader links the artwork to the published city or corridor.
+or fleet vehicle. The attached tip faces the published city or corridor.
 The base city is the labeled fallback. No GPS or phone fix, planned journey,
 load state, available space, customer or cargo photo enters this directory.
 Withdrawing the listing removes the entire account from the next read.
 
 Given the owner saves multiple ordered corridors for the whole fleet or selected vehicles, a new fleet vehicle inherits the fleet-wide corridors. A vehicle keeps its own scoped corridors across driver reassignment. Existing driver-pair preferences retain their assignment checks. Each matching private vehicle exposes all its preferred corridors independently of its planned trip.
 
-When people compare transporters, the directory can filter by operator type, base, equipment, two cities on one preferred route and current reviewed evidence on that same truck. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. An operator-managed example has one label on its selected profile card. The server verifies ownership before setting that flag. A selected directory card keeps the map, transporter identity and profile/network actions accessible while the visitor scrolls fleet vehicles, reviewed vehicle evidence and bidirectional preferred corridors. On compact screens the card can expand for a longer route or vehicle list and return to the same selection. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
+When people compare transporters, the directory can filter by operator type, base, equipment, two cities on one preferred route and current reviewed evidence on that same truck. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. A selected directory card keeps the map, transporter identity and profile/network actions accessible while the visitor scrolls fleet vehicles, reviewed vehicle evidence and bidirectional preferred corridors. On compact screens the card can expand for a longer route or vehicle list and return to the same selection. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
 
 Given a visitor wants a relationship, their network action opens business signup.
 An eligible signed-in business can request the selected transporter through its
@@ -872,3 +889,8 @@ results are authorized afresh; a bookmark cannot grant access. Test narrow/deskt
 layout and actual switch-return before owner visual approval and full release.
 
 October13 regression lesson: NR-35 in `docs/SECURITY_REGRESSION_REGISTER.md`; local evidence and hosted/visual gates are tracked separately in `docs/PROGRESS.md`.
+
+
+### Signed-out preview and vehicle profiles
+
+The private-network preview has one page-level disclosure. Visitors inspect the vehicle and route, open an available photo, and use business signup to contact, request a photo or add a transporter. The preview never records a request. Shared-load verification comes from the recorded classification. Missing evidence shows an unconfirmed state. The provider profile renders vehicle details in the document flow. Its vehicle number identifies the truck across new capacity reports and its former report link remains usable within the same visibility scope.

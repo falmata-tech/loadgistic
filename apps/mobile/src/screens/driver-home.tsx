@@ -60,7 +60,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,loadError}
  const availableSpace=availableSpacePercent(current?.status,current?.availablePercent,current?.availablePercentReportedAt);
  const load=emptyShipmentPreferenceLabel(availableSpace,current?.acceptedLoads);
  const status=!current?t('No planned capacity published yet'):current.status==='OFF_DUTY'?t('Off Duty'):availableSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:availableSpace});
- const planned=current?.status!=='OFF_DUTY'?capacityCoverageLabel('planned',current?.availabilityGeometry,current?.route):null;
+ const planned=current?.status!=='OFF_DUTY'?capacityCoverageLabel('current',current?.availabilityGeometry,current?.route):null;
  const preferred=capacityCoverageLabel('preferred',regular[0]?.kind,regular[0]?.places);
  const regularTitle=preferred||'Preferred route';
  const sourceKind=locationSourceKind(truck.publishedLocationSource),reportedSource=sourceKind==='GPS'||sourceKind==='MOBILE'||sourceKind==='EXAMPLE'?sourceKind:null;

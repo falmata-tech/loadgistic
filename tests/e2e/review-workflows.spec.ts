@@ -1,5 +1,5 @@
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
-import {auditDeleteVehicles} from './audit-helpers';
+import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
 import {test,expect} from './browser-test';
 import {randomUUID} from 'node:crypto';
@@ -263,7 +263,7 @@ test('independent content holds survive rating decisions and revoked Trust canno
     reportIds.push(id);return id;
   }
   try{
-    providerUserId=checked(await service.auth.admin.createUser({email:`moderation-provider-${suffix}@example.test`,email_confirm:true})).user.id;
+    providerUserId=checked(await createAuditUser(service,{email:`moderation-provider-${suffix}@example.test`,email_confirm:true})).user.id;
     checked(await service.from('profiles').update({role:'DRIVER',active:true,full_name:'Synthetic moderation provider'}).eq('id',providerUserId));
     providerId=checked(await service.from('provider_profiles').insert({user_id:providerUserId,business_name:'Synthetic moderation provider',handle,public_visibility:'PUBLIC'}).select('id').single()).id;
     checked(await service.from('company_pages').insert({provider_profile_id:providerId,published:true}));
@@ -274,7 +274,7 @@ test('independent content holds survive rating decisions and revoked Trust canno
       checked(await service.from('provider_shipments').insert({id,code:`MU-${id.slice(0,12)}`,provider_profile_id:providerId,assigned_vehicle_id:truckId,assigned_driver_user_id:providerUserId,origin:places[0].name,origin_place_ref:places[0].id,origin_lat:places[0].latitude,origin_lng:places[0].longitude,destination:places[1].name,destination_place_ref:places[1].id,destination_lat:places[1].latitude,destination_lng:places[1].longitude,cargo_summary:'Synthetic completed moderation fixture',shipper_email:`moderation-owner-${suffix}@example.test`,receiver_email:`moderation-owner-${suffix}@example.test`,operational_status:'COMPLETED',completed_at:new Date().toISOString(),created_by:providerUserId}));
       checked(await service.from('provider_reviews').insert({id:reviewIds[i],shipment_id:id,provider_profile_id:providerId,rating:i===2?5:2,note:[noteA,noteB,controlNote][i],status:'PUBLISHED',...(i<2?{dispute_status:'PENDING',dispute_reason:'Synthetic pending rating dispute.'}:{})}));
     }
-    trustId=checked(await service.auth.admin.createUser({email:`moderation-trust-${suffix}@example.test`,email_confirm:true})).user.id;
+    trustId=checked(await createAuditUser(service,{email:`moderation-trust-${suffix}@example.test`,email_confirm:true})).user.id;
     checked(await service.from('profiles').update({role:'SUPPORT',active:true,full_name:'Synthetic Trust reviewer'}).eq('id',trustId));
     // Exact paused staff fixture; no provisioning/availability command may route
     // another local conversation while preparing a moderation test.

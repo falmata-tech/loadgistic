@@ -2,6 +2,14 @@ import {z} from 'zod';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {getAdminOperationRecord,hasPlatformPermission} from './supabase.js';
 
+type StaffUsername={user_id:string;username:string;username_chosen:boolean};
+export async function adminUsernames(actorId:string,selection:{ids:string[]}|{username:string}):Promise<StaffUsername[]>{
+ if('ids' in selection&&selection.ids.length===0)return [];
+ const {data,error}=await createSupabaseAdminClient().rpc('admin_user_username_lookup',{actor_user_id:actorId,
+  requested_user_ids:'ids' in selection?[...new Set(selection.ids)]:null,requested_username:'username' in selection?selection.username:null});
+ if(error)throw Error('ADMIN_USERNAME_LOOKUP_UNAVAILABLE',{cause:error});
+ return z.array(z.object({user_id:z.string().uuid(),username:z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/),username_chosen:z.boolean()})).parse(data);
+}
 export type AdminAccountActor={id:string;role:string;can_manage_customers?:boolean;can_manage_operations?:boolean;can_manage_trust?:boolean;can_manage_support?:boolean};
 type Permission='CUSTOMERS'|'OPERATIONS'|'TRUST'|'SUPPORT';
 type ProviderKind='ORGANIZATION'|'PROVIDER_PROFILE';

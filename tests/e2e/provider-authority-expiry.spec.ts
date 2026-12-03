@@ -2,7 +2,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import type {Page} from 'playwright-core';
 import {test,expect as baseExpect} from './browser-test';
-import {auditFleetProvider,auditDeleteVehicles,checked as checkedResult,localAuditService} from './audit-helpers';
+import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked as checkedResult,localAuditService} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {calendarDay} from '../../src/lib/date-calendar';
@@ -89,7 +89,7 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
   await checkpoint('WEB_LICENCE_UPLOAD');await page.getByLabel('Document name',{exact:true}).fill(`Financed licence ${nonce}`);await page.locator('input[name="file"]').setInputFiles({name:'synthetic-financed-licence.png',mimeType:'image/png',buffer:bytes});await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   const licence=await storedRequest(owner.id,truck,`Financed licence ${nonce}`);expect(licence).toMatchObject({subject_type:'VEHICLE',subject_id:truck,related_vehicle_id:truck,verification_type:'VEHICLE_OPERATING_LICENSE',expires_on:expiry,status:'PENDING'});
   await checkpoint('WEB_LICENCE_PENDING');await expect(page.locator('.request-history-row').filter({hasText:`Financed licence ${nonce}`}).locator('.status.pending')).toBeVisible();await page.screenshot({path:info.outputPath('provider-licence-pending.png'),fullPage:true});
-  await checkpoint('CREATE_TRUST_IDENTITY');trustId=checked(await service.auth.admin.createUser({email:`expiry-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
+  await checkpoint('CREATE_TRUST_IDENTITY');trustId=checked(await createAuditUser(service,{email:`expiry-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
   await checkpoint('TRUST_PROFILE_UPDATE');checked(await service.from('profiles').update({active:true,role:'SUPPORT',full_name:'Synthetic expiry reviewer'}).eq('id',trustId));
   await checkpoint('TRUST_PERMISSION_UPDATE');checked(await service.from('support_agent_profiles').insert({user_id:trustId,active:true,available:false,can_manage_support:false,can_manage_brokerage:false,can_manage_customers:false,can_manage_operations:false,can_manage_featured:false,can_manage_billing:false,can_manage_trust:true}));
   await checkpoint('TRUST_LOGIN');await webLogin(staff,`expiry-trust-${nonce}@loadgistic.local`,'/admin/reviews');

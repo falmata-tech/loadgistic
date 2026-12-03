@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {createProviderShipment} from '../../src/lib/provider-tracking.js';
-import {checked,localAuditService} from './audit-helpers';
+import {createAuditUser,checked,localAuditService} from './audit-helpers';
 import {expect} from './browser-test';
 
 // This is fixture setup, never an application fallback or a hosted seed path.
@@ -18,7 +18,7 @@ export async function registeredTrackingOwner(service:any,emailValue:string){
   if(!['SHIPPER','RECEIVER'].includes(existing.role)||existing.active!==true||!user.email_confirmed_at||user.email?.trim().toLowerCase()!==email)throw Error('REGISTERED_CUSTOMER_FIXTURE_REQUIRED');
   return{id:existing.id,email,created:false};
  }
- const marker='tracking-owner-'+randomUUID(),id=checked(await service.auth.admin.createUser({email,email_confirm:true,
+ const marker='tracking-owner-'+randomUUID(),id=checked(await createAuditUser(service,{email,email_confirm:true,
   app_metadata:{fixture_source:'loadgistic',fixture_key:marker,is_demo:true}})).user.id;
  createdOwners.set(email,id);
  // The database retains SHIPPER/RECEIVER; CUSTOMER is a selected business

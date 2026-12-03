@@ -5,6 +5,7 @@ import {Text} from './localization';
 import {WorkspaceTaskDialog} from './workspace-task-dialog';
 import {CapacityBusinessShare,RemoveBusinessCapacityShare} from './capacity-business-share';
 import {CapacityAccountShare,RemoveAccountCapacityShare,type AccountVehicleGrant} from './capacity-account-share';
+import {canonicalVehicleNumber} from '@/lib/vehicle-number.js';
 import {capacitySharingLabel} from '@/lib/capacity-sharing';
 import type {AccountConnection} from '@/lib/account-directory';
 import styles from './vehicle-sharing-board.module.css';
@@ -13,7 +14,8 @@ type BusinessGrant={id:string;name:string;handle:string;city:string|null;revisio
 export type SharingVehicle={id:string;platform_number:string;make:string;model:string;cargo_configuration:string;driver_name:string|null;sharing_mode:string;business_grants?:BusinessGrant[];account_grants?:AccountVehicleGrant[]};
 export function VehicleSharingBoard({vehicles,connections}:{vehicles:SharingVehicle[];connections:AccountConnection[]}){
  const [selectedId,setSelectedId]=React.useState(vehicles[0]?.id||''),[query,setQuery]=React.useState('');
- const matches=vehicles.filter(vehicle=>`${vehicle.platform_number} ${vehicle.make} ${vehicle.model} ${vehicle.driver_name||''}`.toLowerCase().includes(query.trim().toLowerCase()));
+ const search=canonicalVehicleNumber(query).toLowerCase();
+ const matches=vehicles.filter(vehicle=>`${canonicalVehicleNumber(vehicle.platform_number)} ${vehicle.make} ${vehicle.model} ${vehicle.driver_name||''}`.toLowerCase().includes(search));
  const selected=matches.find(vehicle=>vehicle.id===selectedId)||matches[0];
  const businessGrants=selected?.business_grants?.filter(grant=>!grant.revoked_at)||[];
  const accountGrants=selected?.account_grants?.filter(grant=>grant.effective)||[];

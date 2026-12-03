@@ -2,7 +2,7 @@ import {test,expect} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
-import {localAuditService,checked,auditProvider,auditDeleteVehicles} from './audit-helpers';
+import {createAuditUser,localAuditService,checked,auditProvider,auditDeleteVehicles} from './audit-helpers';
 import {updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {localSupportLogin} from './provider-support-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
@@ -10,7 +10,7 @@ import {openNativeTrackingLink} from './native-tracking-fixtures';
 
 // Local synthetic identities only. Never record credentials, sessions or inboxes.
 test.use({trace:'off',screenshot:'off'});
-async function admin(service:any){const email=`play-admin-${randomUUID()}@example.test`;const id=checked(await service.auth.admin.createUser({email,email_confirm:true})).user.id;checked(await service.from('profiles').update({role:'ADMIN',active:true,full_name:'Synthetic privacy administrator'}).eq('id',id));return {id,email};}
+async function admin(service:any){const email=`play-admin-${randomUUID()}@example.test`;const id=checked(await createAuditUser(service,{email,email_confirm:true})).user.id;checked(await service.from('profiles').update({role:'ADMIN',active:true,full_name:'Synthetic privacy administrator'}).eq('id',id));return {id,email};}
 async function remove(service:any,actor:any){
  const requests=checked(await service.from('account_deletion_requests').select('id').eq('subject_user_id',actor.id));
  for(const r of requests)checked(await service.from('account_erasure_files').delete().eq('request_id',r.id));

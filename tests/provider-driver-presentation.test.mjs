@@ -50,6 +50,7 @@ test('public profile trucks without current capacity use actual employee/owner d
  for(const kind of ['ORGANIZATION','PROVIDER_PROFILE']){
   const company=kind==='ORGANIZATION',assigned=company?ownerId:driverId,documents=[{...reviewed('IDENTITY'),subject_type:kind,subject_id:providerId},{...reviewed('DRIVER_IDENTITY'),subject_type:'DRIVER',subject_id:assigned},{...reviewed('VEHICLE_OWNERSHIP'),subject_type:'VEHICLE',subject_id:vehicleId}];
   await withResponses(call=>{
+   if(call.path==='/rest/v1/rpc/resolve_public_provider_handle'){assert.equal(call.body.requested_handle,'provider');return {kind,id:providerId,handle:'provider'};}
    if(call.path==='/rest/v1/organizations')return company?[{id:providerId,name:'Business',handle:'provider',type:'TRANSPORT_COMPANY'}]:[];
    if(call.path==='/rest/v1/provider_profiles')return company?[]:[{id:providerId,user_id:ownerId,handle:'provider'}];
    if(call.path==='/rest/v1/provider_reviews')return [];
@@ -71,4 +72,11 @@ test('public profile trucks without current capacity use actual employee/owner d
    assert.equal(calls.filter(call=>call.path==='/rest/v1/rpc/public_person_identities').length,1,'Existing bounded identity batch remains the only identity read');assert.equal(calls.some(call=>call.path==='/rest/v1/profiles'||call.path==='/rest/v1/drivers'),false);
   });
  }
+});
+
+
+test('an unpublished or fleet-only personal identity stops before any public profile records are read',async()=>{
+ await withResponses(call=>{
+  assert.equal(call.path,'/rest/v1/rpc/resolve_public_provider_handle');assert.equal(call.body.requested_handle,'employee');return null;
+ },async calls=>{assert.equal(await getSupabasePublicProvider('employee'),null);assert.equal(calls.length,1);});
 });

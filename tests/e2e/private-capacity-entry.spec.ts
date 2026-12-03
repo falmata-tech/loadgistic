@@ -47,13 +47,16 @@ test('discover a transporter, inspect its fleet and try the private workspace be
   expect(Object.keys(leg).sort()).toEqual(['ends','geometry','inquiries','reserved','route_id','route_points','space_updated_at','starts'].sort());
  }
  expect(sample.current_route_id??null).toBeNull();
- await page.goto('/?view=private&truck='+sample.id,{waitUntil:'domcontentloaded'});await entry.locator('.map-info-bubble.truck').click({timeout:35000});
+ await page.goto('/?view=private&truck='+sample.id,{waitUntil:'domcontentloaded'});
+ await entry.getByRole('button',{name:'Current route',exact:true}).click({timeout:35000});
  await expect(page.getByText('Current trip photo',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'View example photo'}).click();const image=page.getByRole('img',{name:'Example cargo space'});
+ await page.getByRole('button',{name:'View photo'}).click();const image=page.getByRole('img',{name:'Cargo space'});
  await expect(image).toBeVisible();await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
- await page.getByRole('button',{name:'Try requesting a new photo'}).click();await expect(page.getByText(/Example request recorded/)).toBeVisible();
+ await expect(page.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ await page.getByRole('button',{name:'Close map signal details'}).click();
+ await entry.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
  const truckProfile=page.getByRole('link',{name:'View truck profile'});await expect(truckProfile).toBeVisible();
- await truckProfile.click();await expect(page.locator('#vehicle h2')).toHaveText('Vehicle details',{timeout:30000});await expect(page.locator('#vehicle .truck-inspection')).toBeVisible();
+ await truckProfile.click();await expect(page.locator('#vehicle h2')).toHaveText('Vehicle details',{timeout:30000});await expect(page.locator('#vehicle .vehicle-profile-inspection')).toBeVisible();
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  const signup=entry.getByRole('link',{name:'Create a business account'});await expect(signup).toBeVisible();
  await page.screenshot({path:info.outputPath('private-preview.png')});await signup.click();
@@ -86,8 +89,9 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
  }
 });
 
-test('a shared city identifies every fleet and independent driver in its chooser',async({page},info)=>{
+test('a shared city identifies fleet operators and independent drivers on separate pins',async({page},info)=>{
  test.setTimeout(120_000);
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
  const rows=await readDirectory('',async path=>{
   const response=await page.request.get(path);
   expect(response.ok()).toBe(true);
@@ -95,6 +99,7 @@ test('a shared city identifies every fleet and independent driver in its chooser
  });
  await page.goto('/',{waitUntil:'domcontentloaded'});
  const directory=page.getByTestId('transporter-directory');
+ await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible({timeout:45000});
  for(const operator of ['','Fleet operator','Independent driver']){
   if(operator){
    await directory.getByRole('button',{name:/^Filter/}).click();
@@ -102,14 +107,35 @@ test('a shared city identifies every fleet and independent driver in its chooser
    await directory.getByRole('button',{name:/^Show results/}).click();
   }
   const matches=filterDirectory(rows,{...emptyDirectoryFilters,operator},'');
-  const group=directoryGroups(directoryMarkers(matches)).find(members=>members.length>1&&(operator||members.some(m=>m.company)&&members.some(m=>!m.company)));
+  const groups=directoryGroups(directoryMarkers(matches));
+  const group=groups.find(members=>members.length>1&&(operator||groups.some(g=>g[0].company!==members[0].company&&g[0].point.join(',')===members[0].point.join(','))));
   expect(group,'seeded directory has colocated transporters for this filter').toBeDefined();
-  const marker=directory.getByTitle(group!.map(directoryMarkerLabel).join(' / '),{exact:true});
+  // Nearby city groups can share a short pin at overview zoom. Every actual
+  // member of the original city stays together and is individually selectable.
+  const marker=directory.getByTitle(directoryMarkerLabel(group![0]),{exact:false});
+  if(!operator){
+   const other=groups.find(g=>g[0].company!==group![0].company&&g[0].point.join(',')===group![0].point.join(','))!;
+   const counterpart=directory.getByTitle(directoryMarkerLabel(other[0]),{exact:false});
+   await expect(counterpart).toBeVisible();
+   const one=await marker.boundingBox(),two=await counterpart.boundingBox();
+   expect(one&&two&&(one.x+one.width<=two.x||two.x+two.width<=one.x||one.y+one.height<=two.y||two.y+two.height<=one.y)).toBe(true);
+  }
+  await expect(marker).toHaveCount(1);
+  const names=(await marker.getAttribute('title'))!.replace(/^.*? — /,'').split(' / ');
+  const displayed=directoryMarkers(matches).filter(m=>names.includes(directoryMarkerLabel(m)));
+  expect(displayed.length).toBe(names.length);
+  expect(displayed.every(m=>m.company===group![0].company)).toBe(true);
+  if(!group![0].company){
+   await expect(marker.locator('img')).toHaveCount(0);
+   await expect(marker.locator('b')).toHaveText(String(names.length));
+  }
   await marker.click({timeout:40000});
   const panel=directory.getByRole('region',{name:'Transporter details'});
-  for(const member of group!){
+  for(const member of displayed){
    const row=panel.getByRole('button',{name:directoryMarkerLabel(member),exact:true});
    await expect(row).toBeVisible();
+   await expect(row).toContainText('@'+member.provider.handle);
+   if(member.truck)await expect(row).toContainText(member.truck.number);
    await expect(row).toContainText(member.provider.name);
    await expect(row).toContainText(member.company?'Fleet operator':'Independent driver');
    const artwork=row.locator('[aria-hidden="true"]').first();
@@ -122,7 +148,56 @@ test('a shared city identifies every fleet and independent driver in its chooser
    }
    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  if(!operator)await page.screenshot({path:info.outputPath('shared-city-transporters.png')});
+  await page.screenshot({path:info.outputPath(operator==='Fleet operator'?'shared-city-fleets.png':operator?'shared-city-drivers.png':'shared-city-transporters.png'),scale:'css'});
+  const chosen=displayed[0];
+  await panel.getByRole('button',{name:directoryMarkerLabel(chosen),exact:true}).click();
+  await expect(directory.getByTestId('directory-provider-card')).toBeVisible();
+  await page.goBack();
+  await expect(panel.getByRole('button',{name:directoryMarkerLabel(chosen),exact:true})).toBeVisible();
   await panel.getByRole('button',{name:'Close',exact:true}).click();
+ }
+});
+
+test('one or several transporters of each type keep their own selectable city pin',async({page},info)=>{
+ test.setTimeout(150_000);
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
+ // A read-only projection with coincident public city points exercises exact
+ // operator counts independent of where this week's example corridors fall.
+ const rows=await readDirectory('',async path=>(await page.request.get(path)).json());
+ const fleets=rows.filter(p=>p.company).slice(0,2),owners=rows.filter(p=>!p.company&&p.trucks.length===1).slice(0,2);
+ expect(fleets.length).toBe(2);expect(owners.length).toBe(2);
+ const city=(fleets[0].base||[38.7,9]) as [number,number];
+ let projected:DirectoryProvider[]=[];
+ await page.route('**/api/public/transporter-directory*',r=>r.fulfill({json:{items:projected,next:null}}));
+ for(const [nf,nd] of [[1,1],[2,1],[1,2],[2,2]]){
+  projected=[...fleets.slice(0,nf),...owners.slice(0,nd)].map(p=>({...p,base:city,trucks:p.trucks.map(truck=>({...truck,routes:[]}))}));
+  await page.goto('/',{waitUntil:'domcontentloaded'});
+  const directory=page.getByTestId('transporter-directory'),markers=directory.locator('.leaflet-marker-icon');
+  await expect(markers).toHaveCount(2,{timeout:45000});
+  if(nf===2&&nd===2){
+   await expect.poll(()=>directory.locator('.leaflet-tile-loaded').evaluateAll(tiles=>tiles.filter(tile=>(tile as HTMLImageElement).naturalWidth>1).length),{timeout:30000}).toBeGreaterThan(1);
+   await page.screenshot({path:info.outputPath('separate-city-pins.png'),scale:'css'});
+  }
+  for(const group of directoryGroups(directoryMarkers(projected))){
+   const pin=directory.getByTitle(directoryMarkerLabel(group[0]),{exact:false});
+   const count=pin.locator('b');
+   if(group.length>1){
+    await expect(count).toHaveText(String(group.length));
+    await expect(pin.locator('small')).toHaveText(group[0].company?'Fleets':'Drivers');
+   }else await expect(count).toHaveCount(0);
+   if(!group[0].company)await expect(pin.locator('img')).toHaveCount(group.length===1?1:0);
+   await pin.click();
+   const card=directory.getByTestId('directory-provider-card');
+   if(group.length>1){
+    const choices=directory.getByRole('region',{name:'Transporter details'});
+    await expect(choices.locator('strong').first()).toHaveText(group[0].company?'Fleet operators':'Independent drivers');
+    for(const m of group)await expect(choices.getByRole('button',{name:directoryMarkerLabel(m),exact:true})).toBeVisible();
+    await choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true}).click();
+    await expect(card).toBeVisible();await card.getByRole('button',{name:'Close',exact:true}).click();
+    await expect(choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true})).toBeVisible();
+    await choices.getByRole('button',{name:'Close',exact:true}).click();
+   }else{await expect(card).toBeVisible();await card.getByRole('button',{name:'Close',exact:true}).click();}
+   await expect(markers).toHaveCount(2,{timeout:45000});
+  }
  }
 });

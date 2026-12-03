@@ -1,6 +1,7 @@
 "use client";
 
 
+import {DisplayDate} from '@/components/display-date';
 import React from 'react';
 import {Text,useTranslation} from '@/components/localization';
 import dynamic from 'next/dynamic';
@@ -37,7 +38,7 @@ export function TrackingLocationMap({shipment,children,showProgress=true}:{shipm
       {showProgress?<TrackingProgressPanel status={shipment.status} recordedStatuses={shipment.recordedStatuses}>{children}</TrackingProgressPanel>:null}
     </div>
     <div className="tracking-map-caption">
-      {location?<p className="tracking-reported-area" data-location-radius-km={location.radiusKm}><LocateFixed aria-hidden="true"/><span><strong><Text message="Reported approximate area"/> · {location.label}</strong><small><Text message="Within {radius} km" values={{radius:location.radiusKm}}/>{location.demo===true?<> · <Text message="Demo location"/></>:null}{locationSourceLabel(location.source)?<> · <Text message={locationSourceLabel(location.source)}/></>:null}{location.updatedAt?<> · <Text message="Updated"/> {new Date(location.updatedAt).toLocaleString()}</>:null}</small></span></p>:<p><Text message={shipment.trackingMode==='LOCATION_AND_STATUS'&&!['COMPLETED','CANCELLED'].includes(shipment.status)?'Waiting for the Driver’s approximate location':'Saved shipment route'}/></p>}
+      {location?<p className="tracking-reported-area" data-location-radius-km={location.radiusKm}><LocateFixed aria-hidden="true"/><span><strong><Text message="Reported approximate area"/> · {location.label}</strong><small><Text message="Within {radius} km" values={{radius:location.radiusKm}}/>{location.demo===true?<> · <Text message="Demo location"/></>:null}{locationSourceLabel(location.source)?<> · <Text message={locationSourceLabel(location.source)}/></>:null}{location.updatedAt?<> · <Text message="Updated"/> <DisplayDate value={location.updatedAt} time/></>:null}</small></span></p>:<p><Text message={shipment.trackingMode==='LOCATION_AND_STATUS'&&!['COMPLETED','CANCELLED'].includes(shipment.status)?'Waiting for the Driver’s approximate location':'Saved shipment route'}/></p>}
       <p><Text message={location?"Vehicle circle shows an approximate location, not exact GPS.":"The line connects the saved pickup, passing-through and delivery cities."}/></p>
     </div>
     {truckOpen&&truck?<TrackingDetailDialog title="Vehicle and driver" closeLabel="Close vehicle details" onClose={()=>setTruckOpen(false)}><TrackingTruckSummary truck={truck}/></TrackingDetailDialog>:null}

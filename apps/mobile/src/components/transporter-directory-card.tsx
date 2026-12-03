@@ -1,12 +1,32 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Link} from 'expo-router';
+import {Link,useFocusEffect} from 'expo-router';
+import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
+import {loadBusinessCapacity} from '../api/business-workspaces';
+import {useAccount} from '../session/provider';
 import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
 import {DirectoryMarkerArt} from './directory-marker-art';
 import {directoryEntryArt} from '../../../../src/lib/directory-marker-art';
 import {useLanguage} from '../localization/provider';
 import {AppIcon,type IconName} from './app-icon';
+
+export function DirectoryVehicleLink({provider,number,onOpen}:{provider:DirectoryProvider;number:string;onOpen:()=>void}){
+ const {t}=useLanguage(),account=useAccount(),workspace=account.session?.user.selectedBusinessWorkspace;
+ const workspaceId=workspace?.permissions.capacity?workspace.id:'',vehicle=profileVehicleNumber(number);
+ const example=!account.busy&&!account.session&&provider.example;
+ const scope=workspaceId&&vehicle?[account.session?.user.id,workspaceId,workspace?.membershipRevision,provider.handle,vehicle].join('|'):'';
+ const [verified,setVerified]=useState('');
+ useFocusEffect(useCallback(()=>{
+  const controller=new AbortController();
+  if(scope)void loadBusinessCapacity(workspaceId,controller.signal,rows=>{
+   if(!controller.signal.aborted)setVerified(rows.some(row=>row.handle===provider.handle&&row.platformNumber===vehicle)?scope:'');
+  },account.request,{provider:provider.handle,vehicle}).catch(()=>{if(!controller.signal.aborted)setVerified('');});
+  return ()=>{controller.abort();setVerified('');};
+ },[scope,workspaceId,account.request,provider.handle,vehicle]));
+ if(!vehicle||(!example&&(!scope||verified!==scope)))return null;
+ return <Link href={{pathname:'/transporter',params:{handle:provider.handle,vehicle,origin:'directory',...(example?{example:'1'}:{})}}} onPress={onOpen} asChild><Pressable accessibilityRole="link" accessibilityLabel={t('Vehicle details')} style={s.back}><Text style={s.backText}>{t('Vehicle details')}</Text><AppIcon name="next" size={16} color="#1659a4"/></Pressable></Link>;
+}
 
 export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose,wide,onProfile,initialScroll,onScroll}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void;wide:boolean;onProfile:()=>void;initialScroll:number;onScroll:(p:{scroll:number})=>void}){
  const {t,locale}=useLanguage(),insets=useSafeAreaInsets();
@@ -23,7 +43,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
  }
  const card=<View style={[s.panel,expanded?s.expanded:wide?s.wide:s.phone]} testID="directory-provider-card">
   <View style={s.head}><DirectoryMarkerArt group={[directoryEntryArt(provider)]} compact/>
-   <View style={s.identity}><Text style={s.kind}>{t(fleet?'Fleet operator':'Independent driver')}{provider.example===true?' · '+t('Example profile'):''}</Text><Text accessibilityRole="header" style={s.name}>{provider.name}</Text></View>
+   <View style={s.identity}><Text style={s.kind}>{t(fleet?'Fleet operator':'Independent driver')}</Text><Text accessibilityRole="header" style={s.name}>{provider.name}</Text><Text style={s.meta}>@{provider.handle}</Text></View>
    {(!wide||expanded)&&<Pressable accessibilityRole="button" accessibilityLabel={t(expanded?'Collapse details':'Expand details')} onPress={()=>setExpanded(!expanded)} style={s.dismiss}>{icon(expanded?'chevronDown':'chevronUp',20)}</Pressable>}
    {Boolean(!handle||truck&&fleet)&&<Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={close} style={s.dismiss}>{icon('close',19)}</Pressable>}
   </View>
@@ -32,6 +52,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    {truck&&<View>
     {fleet&&<Pressable accessibilityRole="button" style={s.back} onPress={()=>choose('')}>{icon('back',15)}<Text style={s.backText}>{t('Fleet vehicles')}</Text></Pressable>}
     <View style={s.vehicleHead}>{icon('truck',18)}<Text style={s.vehicleName}>{truck.name}</Text><Text style={s.meta}>{truck.number}</Text></View>
+    {!!handle&&<DirectoryVehicleLink provider={provider} number={truck.number} onOpen={onProfile}/>}
     {!!truck.configuration&&<Text style={s.meta}>{t(truck.configuration)}</Text>}
     {directoryFacts(truck).map(f=><View key={f} style={s.proof}>{icon('shield',14,'#174c92')}<Text style={s.proofText}>{t(f)}</Text></View>)}
     <View style={s.routeHeading}>{icon('route',16)}<Text style={s.sectionTitle}>{t('Preferred route')}</Text></View>
@@ -48,7 +69,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    </View>}
   </ScrollView>
   {actions&&<View style={s.actions}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
-   {(business||!signedIn)&&link(business?'/directory?q='+encodeURIComponent(provider.handle):'/signup?setup=business','Add to your network',true)}</View>}
+   {(business||!signedIn)&&link(business?(provider.example?'/directory':'/directory?q='+encodeURIComponent(provider.handle)):'/signup?setup=business',business&&provider.example?'Your Private Network':'Add to your network',true)}</View>}
  </View>;
  return expanded?<Modal transparent animationType="slide" visible onRequestClose={()=>setExpanded(false)}>
   <View style={[s.backdrop,{paddingTop:insets.top+24,paddingBottom:insets.bottom}]}><Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onPress={()=>setExpanded(false)}/>{card}</View>

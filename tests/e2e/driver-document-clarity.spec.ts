@@ -45,7 +45,7 @@ test('selected public truck separates Driver and truck review categories',async(
   await page.goto(`/?truck=${encodeURIComponent(truck.id)}`);
   await page.locator('.map-info-bubble.truck').click();
   await page.locator('.map-capacity-sheet').getByRole('link',{name:'View truck profile',exact:true}).click();
-  const sheet=page.locator('#vehicle .map-capacity-sheet');
+  const sheet=page.locator('#vehicle .vehicle-profile-inspection');
   await expect(sheet.locator('.truck-inspection-person.driver')).toContainText(truck.assigned_driver_first_name);
   for(const [label,key] of [['Driver documents','driver_verification_badges'],['Vehicle documents','truck_verification_badges']]){
     const badges=truck[key]||[];

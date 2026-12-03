@@ -10,10 +10,10 @@ begin
  for b in select value from jsonb_array_elements(bindings) order by value->>'vehicle_id' loop
   select value into strict spec from jsonb_array_elements(manifest) where value->>'key'=b->>'key' and (value->'vehicle_ids')?(b->>'vehicle_id');
   if spec->'expected' is distinct from b->'expected' or spec->'next' is distinct from b->'next'
-   or spec->>'platform_number' is distinct from b->>'platform_number' or not ((spec->'vehicle_ids') ? (b->>'vehicle_id'))
+   or public.canonical_vehicle_number(spec->>'platform_number') is distinct from public.canonical_vehicle_number(b->>'platform_number') or not ((spec->'vehicle_ids') ? (b->>'vehicle_id'))
    then raise exception 'EXAMPLE_FREIGHT_BINDING_CHANGED';end if;
   select * into strict vehicle from public.vehicles v where v.id=(b->>'vehicle_id')::uuid
-   and v.platform_number=b->>'platform_number' and v.organization_id is not distinct from (b->>'organization_id')::uuid
+   and v.platform_number=public.canonical_vehicle_number(b->>'platform_number') and v.organization_id is not distinct from (b->>'organization_id')::uuid
    and v.provider_profile_id is not distinct from (b->>'provider_profile_id')::uuid and v.active for update;
   if not public.capacity_example_account(vehicle.organization_id,vehicle.provider_profile_id)
    or not exists(select 1 from public.profiles p join auth.users a on a.id=p.id

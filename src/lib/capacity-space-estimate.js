@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from './date-calendar.js';
 import {capacityLoadLabel} from './capacity-load-preferences.js';
 
 /**
@@ -34,5 +35,5 @@ export function plannedSpaceSummary(reserved,t){
 
 export function routeReportTime(timestamp,locale){
  if(typeof timestamp!=='string'||!Number.isFinite(Date.parse(timestamp)))return '';
- return new Intl.DateTimeFormat(locale,{timeZone:'Africa/Addis_Ababa',year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(timestamp));
+ return formatWeekdayDate(timestamp,locale,{time:true});
 }

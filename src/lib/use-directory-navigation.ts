@@ -2,7 +2,7 @@ import React from 'react';
 import {emptyDirectoryFilters,type DirectoryFilters,type Point} from './transporter-directory';
 
 export type DirectoryCamera={center:Point;zoom:number};
-type View={chosen:string;truckId:string;query:string;list:boolean;filters:DirectoryFilters;camera:DirectoryCamera|null;scroll:number};
+type View={clusterKeys?:string[];chosen:string;truckId:string;query:string;list:boolean;filters:DirectoryFilters;camera:DirectoryCamera|null;scroll:number};
 type Entry={scope:string;view:View;parents:View[]};
 const nativeProfileReturns=new Map<string,Entry>();
 function browserHistory(){
@@ -37,12 +37,19 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   const next={...store.entry.view,...patch};
   store.entry={...store.entry,view:next};saveEntry(store.entry);setView(next);
  }
- function select(chosen:string,truckId=''){
+ function pushView(patch:Partial<View>){
   const prev=store.entry,from=prev.view;
-  if(from.chosen===chosen&&from.truckId===truckId)return;
   saveEntry(prev);
-  const next={...prev,parents:[...prev.parents,from],view:{...from,chosen,truckId,list:false,camera:null,scroll:0}};
+  const next={...prev,parents:[...prev.parents,from],view:{...from,...patch}};
   saveEntry(next,true);restore(next);
+ }
+ function select(chosen:string,truckId=''){
+  const view=store.entry.view;
+  if(view.chosen===chosen&&view.truckId===truckId&&!view.clusterKeys?.length)return;
+  pushView({chosen,truckId,list:false,camera:null,clusterKeys:[],scroll:0});
+ }
+ function openGroup(clusterKeys:string[]){
+  if(clusterKeys.length)pushView({clusterKeys,list:false,scroll:0});
  }
  function back(all=false){
   const prev=store.entry,depth=prev.parents.length;
@@ -64,5 +71,5 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   if(browserHistory())saveEntry(store.entry);
   else nativeProfileReturns.set(scope,store.entry);
  }
- return {view,restored,update,select,back,remember,checkpoint,resume};
+ return {view,restored,update,select,openGroup,back,remember,checkpoint,resume};
 }

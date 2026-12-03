@@ -20,7 +20,7 @@ type Updates={unreadCount:number;open:()=>void};
 const Context=createContext<Updates>({unreadCount:0,open:()=>{}});
 const empty:ChatAlertSnapshot={unreadCount:0,waitingCount:0,items:[]};
 export function ChatAlertProvider({children}:PropsWithChildren){
- const account=useAccount(),{t,locale}=useLanguage(),memberSession=account.session?.state==='ACTIVE'?account.session:null,memberId=memberSession?.user.id,request=account.request;
+ const account=useAccount(),{t,locale}=useLanguage(),memberSession=account.session?.state==='ACTIVE'&&account.session.user.usernameChosen!==false?account.session:null,memberId=memberSession?.user.id,request=account.request;
  const allowHandoverAlerts=!!memberSession&&['DRIVER','TRANSPORTER'].includes(memberSession.user.platformRole||memberSession.user.role);
  const identity=memberId||'';
  const [memberState,setMemberState]=useState({identity:'',feed:empty}),[toastState,setToastState]=useState<{identity:string;value:ChatAlertEvent|null}>({identity:'',value:null}),[offlineState,setOfflineState]=useState({identity:'',value:false}),[open,setOpen]=useState(false);

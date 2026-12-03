@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {expect as baseExpect,test} from './browser-test';
 import {expectBalancedProviderHomeTabs,expectFleetPhoneRows} from './provider-home-tabs-helper';
-import {auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
+import {createAuditUser,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
 
@@ -137,11 +137,11 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   expect(checked(await service.from('vehicles').select('publication_status').eq('id',first).single()).publication_status).toBe('LIVE');await expect(page.getByLabel('Vehicle verification',{exact:true}).getByText('Vehicle authority not verified',{exact:true})).toBeVisible();
   await openOwnTruck(second);await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeDisabled();await expect(page.getByText('Publish more vehicles',{exact:true}).first()).toBeVisible();
   await checkpoint('DOCUMENT_SUBMISSION');const request=await submitProof(first,`Ownership ${nonce}`);await seePending(first,`Ownership ${nonce}`);await page.screenshot({path:info.outputPath('provider-document-waiting.png'),fullPage:true});
-  owned.outsiderId=checked(await service.auth.admin.createUser({email:`provider-outsider-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;manifest();checked(await service.from('profiles').update({role:'DRIVER',active:true,full_name:'Synthetic unrelated provider',drives_truck:false}).eq('id',owned.outsiderId));
+  owned.outsiderId=checked(await createAuditUser(service,{email:`provider-outsider-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;manifest();checked(await service.from('profiles').update({role:'DRIVER',active:true,full_name:'Synthetic unrelated provider',drives_truck:false}).eq('id',owned.outsiderId));
   owned.outsiderProviderId=checked(await service.from('provider_profiles').insert({user_id:owned.outsiderId,business_name:'Synthetic unrelated provider',handle:`provider-outsider-${nonce}`}).select('id').single()).id;manifest();await localSupportLogin(outsider,owned.outsiderId);
   for(const actor of [employee,outsider]){await deniedReview(actor,`/api/admin/verifications/${request.id}`,{status:'APPROVED',note:'Unauthorized synthetic attempt',returnTo:'/admin/reviews?tab=documents'});expect((await actor.request.get(`/api/files/verification/${request.id}`)).status()).toBe(404);}
   expect(checked(await service.from('verification_requests').select('status,reviewed_by').eq('id',request.id).single())).toMatchObject({status:'PENDING',reviewed_by:null});
-  await checkpoint('CREATE_TRUST_IDENTITY');owned.trustId=checked(await service.auth.admin.createUser({email:`provider-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;manifest();
+  await checkpoint('CREATE_TRUST_IDENTITY');owned.trustId=checked(await createAuditUser(service,{email:`provider-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;manifest();
   await checkpoint('TRUST_PERMISSION_UPDATE');checked(await service.from('profiles').update({role:'SUPPORT',active:true,full_name:'Synthetic Trust reviewer'}).eq('id',owned.trustId));
   checked(await service.from('support_agent_profiles').insert({user_id:owned.trustId,active:true,available:false,can_manage_support:false,can_manage_brokerage:false,can_manage_customers:false,can_manage_operations:false,can_manage_trust:true,can_manage_featured:false,can_manage_billing:false}));
   await checkpoint('TRUST_LOGIN');await localSupportLogin(staff,owned.trustId);

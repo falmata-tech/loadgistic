@@ -1,6 +1,8 @@
 export type CalendarView='week'|'month';
+export type WeekdayDateOptions={time?:boolean;seconds?:boolean;timeZone?:string;weekday?:'short'|'long';month?:'short'|'long'|'numeric';year?:boolean};
+export function formatWeekdayDate(value:unknown,locale?:string,options?:WeekdayDateOptions):string;
 export function dateOnly(value:unknown):Date|null;
-export function todayDate(now?:Date):string;
+export function todayDate(now?:Date,timeZone?:string):string;
 export function shiftDate(value:string,days:number):string;
 export function calendarDates(value:string,view?:CalendarView):string[];
 export function shiftCalendar(value:string,view:CalendarView,direction:number):string;

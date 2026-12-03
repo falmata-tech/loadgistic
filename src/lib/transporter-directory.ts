@@ -1,3 +1,5 @@
+import {canonicalVehicleNumber} from './vehicle-number.js';
+
 export type Point=[number,number];
 export type DirectoryTruck={id:string;name:string;number:string;configuration:string;ownership:boolean;licence:boolean;permission:boolean;routes:{label:string;point:Point}[][]};
 export type DirectoryProvider={handle:string;name:string;example?:boolean;history:{brokers:number;deliveries:number};company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
@@ -49,13 +51,22 @@ export function directorySelectedTruck(provider:DirectoryProvider|undefined,id:s
 
 export function directoryMarkerLabel(marker:DirectoryMarker){
  if(!marker.truck)return marker.provider.name+' · @'+marker.provider.handle;
- return [marker.provider.name,marker.truck.name,marker.truck.number].filter(Boolean).join(' · ');
+ return [marker.provider.name,'@'+marker.provider.handle,marker.truck.name,marker.truck.number].filter(Boolean).join(' · ');
+}
+
+export function directoryResultDetail(provider:DirectoryProvider,role:string,truck=directorySelectedTruck(provider,'')){
+ return ['@'+provider.handle,truck?.number,role].filter(Boolean).join(' · ');
 }
 
 export function directoryGroupKind(group:Pick<DirectoryMarker,'company'>[]){
- const company=group[0]?.company;
- if(group.some(marker=>marker.company!==company))return 'mixed';
- return company?'company':'truck';
+ return group[0]?.company?'company':'truck';
+}
+
+export function directoryGroupLabel(group:DirectoryMarker[],insideFleet:boolean){
+ const area=directoryAreaGroup(group);
+ if(insideFleet)return area?'Vehicles in this area':'Fleet vehicles';
+ if(directoryGroupKind(group)==='company')return area?'Fleet operators in this area':'Fleet operators';
+ return area?'Independent drivers in this area':'Independent drivers';
 }
 
 export function directoryMarkers(providers:DirectoryProvider[],fleet?:DirectoryProvider,selectedTruck?:DirectoryTruck){
@@ -74,10 +85,15 @@ export function directoryMarkers(providers:DirectoryProvider[],fleet?:DirectoryP
  return items;
 }
 
+export function directoryAreaGroup(markers:DirectoryMarker[]){
+ const point=markers[0]?.point;
+ return Boolean(point&&markers.some(m=>m.point[0]!==point[0]||m.point[1]!==point[1]));
+}
+
 export function directoryGroups(markers:DirectoryMarker[]){
  const groups=new Map<string,DirectoryMarker[]>();
  for(const item of markers){
-  const key=item.point.join(',');
+  const key=(item.company?'company:':'truck:')+item.point.join(',');
   const group=groups.get(key);
   if(group)group.push(item);else groups.set(key,[item]);
  }
@@ -85,8 +101,8 @@ export function directoryGroups(markers:DirectoryMarker[]){
 }
 
 export function directoryMatches(provider:DirectoryProvider,query:string){
- const value=query.trim().toLowerCase().replace(/^@/,'');
- return !value||[provider.name,provider.handle,provider.city,...provider.trucks.flatMap(truck=>[truck.configuration,...truck.routes.flat().map(stop=>stop.label)])].some(field=>field?.toLowerCase().includes(value));
+ const value=canonicalVehicleNumber(query.trim().replace(/^@/,'')).toLowerCase();
+ return !value||[provider.name,provider.handle,provider.city,...provider.trucks.flatMap(truck=>[truck.name,canonicalVehicleNumber(truck.number),truck.configuration,...truck.routes.flat().map(stop=>stop.label)])].some(field=>field?.toLowerCase().includes(value));
 }
 export function directoryFacts(truck:DirectoryTruck){
  return [truck.ownership?'Verified ownership':'',truck.permission?'Verified permission to operate':'',truck.licence?'Verified operating licence':''].filter(Boolean);

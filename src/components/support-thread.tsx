@@ -1,3 +1,4 @@
+import {DisplayDate} from '@/components/display-date';
 
 import {supportCategoryName} from '@/lib/support-policy.js';
 import {Localized,Text} from '@/components/localization';
@@ -34,7 +35,7 @@ export function SupportThread({ conversation, user, canClose=false,returnTo }:{
           <div className="support-message-sender">{fromCustomer?<UserRound aria-hidden="true"/>:<Headphones aria-hidden="true"/>}<strong>{mine?<Text message="You"/>:fromCustomer?conversation.customer_name:<Text message="Loadgistic Support"/>}</strong></div>
           <p>{message.body}</p>
           {message.attachment_id?<a className="support-attachment" href={`/api/support/conversations/${conversation.id}/attachments/${message.attachment_id}`}><Paperclip aria-hidden="true"/>{message.attachment_name}</a>:null}
-          <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleString()}</time>
+          <time dateTime={message.created_at}><DisplayDate value={message.created_at} time/></time>
           {mine?<ChatMessageSeen sequence={message.sequence}/>:null}
         </article>;
       })}

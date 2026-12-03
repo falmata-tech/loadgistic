@@ -1,3 +1,4 @@
+import {formatDeviceDate} from '../src/localization/device-date.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -14,7 +15,7 @@ function screen(){
  const file=readFileSync(new URL('../src/screens/visitor-tracking.tsx',import.meta.url),'utf8'),parsed=ts.createSourceFile('visitor-tracking.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))))+'\nexport {TrackingGuestView};',code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
  const hosts=Object.fromEntries(['ScrollView','Text','View','Button','Copy','ErrorText','Field','LoadingSpinner','Title','TrackingWorkspace','TrackingMap','Map','Camera'].map(name=>[name,name]));
  const StyleSheet={create:styles=>styles,absoluteFill:{position:'absolute',top:0,right:0,bottom:0,left:0}};
- const ports={React,...hooks,...hosts,...refreshPolicy,StyleSheet,useTrackingSession:()=>({controller,snapshot:controller.snapshot()}),useLanguage:()=>({t:value=>value}),useLocalSearchParams:()=>({}),palette:{ink:'#0b1d3a'},mapStyle:{},statusLabel:value=>value,Date:class extends Date{static now(){return now;}},setTimeout:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearTimeout:timer=>timer.cleared=true},exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
+ const ports={React,formatDeviceDate,...hooks,...hosts,...refreshPolicy,StyleSheet,useTrackingSession:()=>({controller,snapshot:controller.snapshot()}),useLanguage:()=>({t:value=>value}),useLocalSearchParams:()=>({}),palette:{ink:'#0b1d3a'},mapStyle:{},statusLabel:value=>value,Date:class extends Date{static now(){return now;}},setTimeout:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearTimeout:timer=>timer.cleared=true},exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  return{calls,port,controller,timers,render(name='TrackingLinkAccess',props={}){slots=stores.get(name)||[];stores.set(name,slots);cursor=0;let tree=exports[name](props);if(tree?.type?.name==='TrackingLinkAccessView')tree=tree.type(tree.props);queued.splice(0).forEach(fn=>fn());return tree;},state:value=>state=value};
 }
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];

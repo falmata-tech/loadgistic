@@ -1,3 +1,4 @@
+import {createAuditUser} from './audit-helpers';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
@@ -57,7 +58,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
  let ownerContext:Awaited<ReturnType<typeof browser.newContext>>|undefined,staffContext:Awaited<ReturnType<typeof browser.newContext>>|undefined;
  let primaryFailure:unknown=null;
  async function makeReviewer(email:string,label:string){
-  const userId=requireCreatedUserId(checked(await service.auth.admin.createUser({email,password,email_confirm:true,app_metadata:{loadgistic_review:true}}),'CREATE_REVIEW_USER'));
+  const userId=requireCreatedUserId(checked(await createAuditUser(service,{email,password,email_confirm:true,app_metadata:{loadgistic_review:true}}),'CREATE_REVIEW_USER'));
   created.users.push(userId);
   checked(await service.from('profiles').update({role:'DRIVER',active:true,full_name:label,first_name:label}).eq('id',userId),'REVIEW_PROFILE');
   const profileId=requireId(checked(await service.from('provider_profiles').insert({user_id:userId,business_name:label,

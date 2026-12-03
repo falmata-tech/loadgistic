@@ -1,3 +1,4 @@
+import {usernameOnboardingUrl} from '@/lib/account-username.js';
 
 import {ContentPolicyConsent} from '@/components/content-policy-consent';
 import {Text} from '@/components/localization';
@@ -23,6 +24,7 @@ export default async function ApplyPage({
   let identityProved=false;
   let activeDestination='';
   let identityId='';
+  let username='',needsUsername=false;
   if(handoff){
     try{
       const client=await createSupabaseServerClient();
@@ -30,13 +32,16 @@ export default async function ApplyPage({
       const projection=!error&&data.user?await getManagedCurrentUser(client,data.user):null;
       const eligible=Boolean(data.user&&await managedProviderSignupEligible(data.user.id));
       if(projection?.active&&!eligible)activeDestination=managedWorkspaceDestination(projection.role);
-      if(projection&&data.user)identityId=data.user.id;
+      if(projection&&data.user){
+        identityId=data.user.id;username=projection.username||'';needsUsername=projection.username_chosen===false;
+      }
       const authenticatedEmail=String(data.user?.email||'').trim().toLowerCase();
       identityProved=Boolean(data.user&&projection&&eligible
         &&(!handoff.email||authenticatedEmail===handoff.email)
         );
     }catch{}
   }
+  if(needsUsername&&identityProved)redirect(usernameOnboardingUrl('/apply'));
   if(activeDestination)redirect(activeDestination);
   if(!identityProved){
     redirect(handoff?.email?'/login?step=code':'/login');
@@ -57,7 +62,7 @@ export default async function ApplyPage({
       footerNote={<Text message="Creating an account does not mark any Driver, vehicle, or document as reviewed."/>}
       feedback={<Flash error={query.error} success={query.success}/>}
     >
-      <ProviderSignupDetailsForm/>
+      <ProviderSignupDetailsForm username={username}/>
       <ContentPolicyConsent actorId={identityId}/>
     </PublicAuthShell>
   </>;

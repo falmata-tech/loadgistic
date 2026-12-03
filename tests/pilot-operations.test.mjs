@@ -43,6 +43,6 @@ test('example truck artwork cannot override a real private load-owner assessment
  for(const state of ['VERIFIED','UNVERIFIED','UNCONFIRMED']){
   assert.equal(partialLoadOwnerMessage(state,true),partialLoadOwnerMessage(state,false));
  }
- assert.match(partialLoadOwnerMessage(null,true),/^Example scenario/);
+ assert.equal(partialLoadOwnerMessage(null,true),partialLoadOwnerMessage('UNCONFIRMED'));
  assert.equal(partialLoadOwnerMessage(null,false),'');
 });
