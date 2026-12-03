@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {coverPlayerTimeoutMs,coverPosterPath} from '../../../../src/lib/provider-cover-video.js';
 import {apiOrigin} from '../api/http';
+import {ProfileVehicle} from '../components/profile-vehicle';
 import {ProviderFleetMap} from './capacity';
 import {ContentSafety} from '../components/content-safety';
 import { useLocalSearchParams } from 'expo-router';
@@ -46,14 +47,15 @@ function CoverVideo({videoId,poster}:{videoId:string;poster:string}){
  </View>;
 }
 
-export default function TransporterScreen(){const {handle}=useLocalSearchParams<{handle:string}>();return <Profile key={String(handle)} handle={typeof handle==='string'?handle:''}/>;}
-function Profile({handle}:{handle:string}){
+export default function TransporterScreen(){const {handle,truck,example}=useLocalSearchParams<{handle:string;truck?:string;example?:string}>();return <Profile truck={typeof truck==='string'&&/^[0-9a-f-]{36}$/i.test(truck)?truck:''} example={example==='1'} key={String(handle)} handle={typeof handle==='string'?handle:''}/>;}
+function Profile({handle,truck,example}:{handle:string;truck:string;example:boolean}){
  const {t}=useLanguage();
  const {height,width}=useWindowDimensions();
  const query=usePublicQuery<PublicProvider>(`/api/mobile/public/providers/${encodeURIComponent(handle)}?view=map`),provider=query.data;
  const poster=provider?.youtubeId?coverPosterPath(provider.youtubeId):null;
  return <Page><View style={styles.workspace}><ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
  {provider&&<ContentSafety handle={provider.handle}>
+ {!!truck&&<ProfileVehicle handle={provider.handle} id={truck} example={example}/>}
  <PublicCard>
   <View style={[styles.hero,poster&&width>=760?styles.heroWide:undefined]}>
    <View style={styles.main}>
@@ -63,6 +65,7 @@ function Profile({handle}:{handle:string}){
       <Text style={styles.kind}>{t('Transport Provider')}</Text>
       <Text accessibilityRole="header" style={styles.title}>{provider.accountName||provider.name}</Text>
       <Text style={styles.caption}>@{provider.handle}</Text>
+      {provider.directoryHistory&&<><Text>{t('Connected brokers')} · {provider.directoryHistory.brokers}</Text><Text>{t('Deliveries completed on Loadgistic')} · {provider.directoryHistory.deliveries}</Text></>}
       {provider.exampleAccount===true&&<Text style={styles.caption}>{t('Example account')}</Text>}
      </View>
     </View>

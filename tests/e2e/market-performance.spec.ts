@@ -16,7 +16,7 @@ test('low-end phone automatically loads viewport pages and settles after panning
     if(url.searchParams.has('overview'))overviewRequests+=1;
     viewports.push(url.searchParams.get('viewport')||'');
   });
-  await page.goto('/');
+  await page.goto('/?view=private');
   try{await expect(page.locator('.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible({timeout:20000});}
   catch{throw new Error('MAP_STARTUP_DIAGNOSTIC '+JSON.stringify({requests:viewports.length,responses,failedRequests}));}
   // Initial server-rendered markers precede the debounced viewport fetch.

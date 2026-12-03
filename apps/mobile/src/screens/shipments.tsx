@@ -44,12 +44,13 @@ function CreateTracking({ workspace, onClose }: { workspace: TrackingWorkspace; 
  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [uncertain, setUncertain] = useState(false);
  async function create() {
   if (lock.current || uncertain) return;
-  if (!vehicleId || !origin.placeRef || !passing.placeRef || !destination.placeRef || cargo.trim().length < 3) { setError('Choose a vehicle, three cities and cargo.'); return; }
-  if(new Set([origin.placeRef,passing.placeRef,destination.placeRef]).size!==3){setError('Choose three distinct cities.');return;}
+  if (!vehicleId || !origin.placeRef || !destination.placeRef || cargo.trim().length < 3) { setError('Choose a vehicle, pickup and delivery cities, and cargo.'); return; }
+  const stops=[origin.placeRef,passing.placeRef,destination.placeRef].filter(Boolean);
+  if(new Set(stops).size!==stops.length){setError('Choose distinct cities for the route.');return;}
   if(!dateOnly(delivery)){setError('Choose an expected delivery date.');return;}
   lock.current = true; setBusy(true); setError('');
   try {
-   const result = await account.request('/api/mobile/shipments', { vehicleId, originPlaceRef: origin.placeRef, passingPlaceRef:passing.placeRef,destinationPlaceRef: destination.placeRef, cargoSummary: cargo.trim(), customerEmail: email.trim(), expectedPickupDate: pickup.trim(), expectedDeliveryDate: delivery.trim(), trackingMode: location ? 'LOCATION_AND_STATUS' : 'STATUS_ONLY' }) as { id: string };
+   const result = await account.request('/api/mobile/shipments', { vehicleId, originPlaceRef: origin.placeRef, ...(passing.placeRef?{passingPlaceRef:passing.placeRef}:{}), destinationPlaceRef: destination.placeRef, cargoSummary: cargo.trim(), customerEmail: email.trim(), expectedPickupDate: pickup.trim(), expectedDeliveryDate: delivery.trim(), trackingMode: location ? 'LOCATION_AND_STATUS' : 'STATUS_ONLY' }) as { id: string };
    onClose(); router.push({ pathname: '/shipment-detail', params: { id: result.id } });
   } catch (error) {
    if (error instanceof ApiError && (error.status === 0 || error.status >= 500)) { setUncertain(true); setError('We could not confirm the result. Check your shipments before starting again; this shipment may already be saved.'); }
@@ -57,7 +58,10 @@ function CreateTracking({ workspace, onClose }: { workspace: TrackingWorkspace; 
   } finally { lock.current = false; setBusy(false); }
  }
  return <Card><Title message={"New shipment"}/>{workspace.vehicles.length ? <><Copy message={"Vehicle and assigned driver"}/>{!workspaceCapabilities(account.session).canManageFleet?<Copy>{workspace.vehicles[0]?.label}</Copy>:<Choices value={vehicleId} options={workspace.vehicles} onChange={setVehicle} disabled={busy} />}
-  <PlacePicker label="Pickup city" value={origin} onChange={setOrigin} disabled={busy} /><PlacePicker label="Passing through city" value={passing} onChange={setPassing} disabled={busy}/><PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} />
+  <PlacePicker label="Pickup city" value={origin} onChange={setOrigin} disabled={busy} />
+  <PlacePicker label="Passing through city (optional)" value={passing} onChange={setPassing} disabled={busy}/>
+  {passing.placeRef?<Button secondary message="Remove passing-through city" disabled={busy} onPress={()=>setPassing(emptyPlace())}/>:null}
+  <PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} />
   <Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!busy} />
   <Copy message="Choose one shipper or broker now, or add their account later."/><Field message="Shipper or broker account email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!busy} />
   <DatePicker message="Expected pickup" value={pickup} onChange={setPickup} disabled={busy} /><DatePicker message="Expected delivery" value={delivery} onChange={setDelivery} required disabled={busy} />

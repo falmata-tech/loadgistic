@@ -4,9 +4,13 @@ export {cargoPhotoApiPathAllowed};
 const collection='/api/capacity/cargo-space-photos';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function cargoPhotoCollectionPath(vehicleId:string){
+function routeScope(routeId?:string){
+ if(routeId!==undefined&&!uuid.test(routeId))throw new Error('Invalid route');
+ return routeId?{routeId}:{};
+}
+export function cargoPhotoCollectionPath(vehicleId:string,routeId?:string){
  if(!uuid.test(vehicleId))throw new Error('Invalid vehicle');
- return `${collection}?vehicleId=${vehicleId}`;
+ return collection+'?'+new URLSearchParams({vehicleId,...routeScope(routeId)} as Record<string,string>).toString();
 }
 
 export function cargoPhotoReadPath(contentPath:string){
@@ -18,7 +22,7 @@ export function cargoPhotoRemovePath(contentPath:string){
  return contentPath;
 }
 
-export function cargoPhotoUploadCommand(vehicleId:string,source:'CAMERA'|'UPLOAD',capturedAt?:string){
+export function cargoPhotoUploadCommand(vehicleId:string,source:'CAMERA'|'UPLOAD',capturedAt?:string,routeId?:string){
  if(!uuid.test(vehicleId))throw new Error('Invalid vehicle');
- return {vehicleId,source,...source==='CAMERA'&&capturedAt?{cameraCapturedAt:new Date(capturedAt).toISOString()}:{} };
+ return {vehicleId,source,...routeScope(routeId),...source==='CAMERA'&&capturedAt?{cameraCapturedAt:new Date(capturedAt).toISOString()}:{} };
 }

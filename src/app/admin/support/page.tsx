@@ -34,6 +34,7 @@ export default async function AdminSupportPage({searchParams}:{searchParams:Prom
   return <div className={"page support-page admin-support-page "+styles.workspace}>
     <PageHeader icon={Headphones} title={<Text message={tab==='team'?'Platform team':'Support'}/>}/>
     <Flash error={query.error} success={query.success}/>
+    <div><Link href="/admin/attention" className="button secondary small"><Text message="Needs attention"/></Link></div>
     <Localized as="nav" copy={["aria-label"]} className="admin-view-tabs" aria-label="Support workspace">
       <Link href={returnTo} className={tab==='chats'?'active':''} aria-current={tab==='chats'?'page':undefined}><Inbox aria-hidden="true"/><Text message="Chats"/></Link>
       <Link href="/admin/support?tab=team" className={tab==='team'?'active':''} aria-current={tab==='team'?'page':undefined}><ShieldCheck aria-hidden="true"/><Text message="Team"/></Link>

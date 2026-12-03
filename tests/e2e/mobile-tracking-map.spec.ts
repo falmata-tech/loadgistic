@@ -15,11 +15,16 @@ type PreviewInfo={project:{name:string};outputPath:(name:string)=>string};
 async function fixture(prefix:string,mode='STATUS_ONLY'){
  const service=localAuditService(),actor=await auditProvider(service,prefix);
  let vehicle='',shipment='',proof:any;
+ const additionalShipments:string[]=[];
  const email=`${prefix}-${actor.suffix}@example.test`;
  const cleanup=async()=>{
   if(proof)checked(await service.storage.from('shipment-proof').remove([proof.path.replace('supabase://shipment-proof/','')]));
   checked(await service.from('access_email_deliveries').delete().eq('recipient_email',email));
-  if(shipment){checked(await service.from('access_email_deliveries').delete().eq('entity_id',shipment));checked(await service.from('audit_logs').delete().eq('entity_id',shipment));checked(await service.from('provider_shipments').delete().eq('id',shipment));}
+  for(const id of [...additionalShipments,...(shipment?[shipment]:[])]){
+   checked(await service.from('access_email_deliveries').delete().eq('entity_id',id));
+   checked(await service.from('audit_logs').delete().eq('entity_id',id));
+   checked(await service.from('provider_shipments').delete().eq('id',id));
+  }
   if(vehicle){checked(await service.from('audit_logs').delete().eq('entity_id',vehicle));checked(await auditDeleteVehicles(service,'id',vehicle));}
   checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));checked(await service.auth.admin.deleteUser(actor.id));
  };
@@ -32,7 +37,7 @@ async function fixture(prefix:string,mode='STATUS_ONLY'){
   const city=async(name:string)=>checked(await service.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
   const routeRefs={originPlaceRef:await city('addis ababa'),passingPlaceRef:await city('adama'),destinationPlaceRef:await city('dire dawa')};
   shipment=(await createProviderShipment(actor,{vehicleId:vehicle,...routeRefs,expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),cargoSummary:'Synthetic native Tracking map',customerEmail:email,trackingMode:mode})).id;
-  return{service,actor,email,vehicle,routeRefs,shipment,async attachProof(){proof=await auditProof(service,shipment);return proof;}};
+  return{service,actor,email,vehicle,routeRefs,shipment,additionalShipments,async attachProof(){proof=await auditProof(service,shipment);return proof;}};
  }
 }
 async function providerLogin(page:Page,email:string){
@@ -56,10 +61,14 @@ test('Expo provider Tracking separates current status, route map, update, and ve
   const legacy={vehicleId:data.vehicle,originPlaceRef:data.routeRefs.originPlaceRef,destinationPlaceRef:data.routeRefs.destinationPlaceRef,cargoSummary:'Synthetic older client route',customerEmail:data.email,expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),trackingMode:'STATUS_ONLY'};
   const unauthorized=await page.request.post(preview+'/api/mobile/shipments',{data:legacy});expect(unauthorized.status()).toBe(401);
   expect(Boolean(authorization)).toBe(true);
-  const oldCreate=await page.request.post(preview+'/api/mobile/shipments',{headers:{Authorization:authorization},data:legacy});expect(oldCreate.status()).toBe(409);
-  const rejection=await oldCreate.json();expect(rejection.error.code).toBe('UPDATE_REQUIRED');expect(rejection.error.message).toContain('loadgistic.com');
+  const direct=await page.request.post(preview+'/api/mobile/shipments',{headers:{Authorization:authorization},data:legacy});
+  expect(direct.status()).toBe(201);
+  const directId=(await direct.json()).id;data.additionalShipments.push(directId);
+  expect(checked(await data.service.from('provider_shipments').select('origin_place_ref,passing_place_ref,destination_place_ref').eq('id',directId).single())).toEqual({
+   origin_place_ref:data.routeRefs.originPlaceRef,passing_place_ref:null,destination_place_ref:data.routeRefs.destinationPlaceRef
+  });
   const invalidRoute=await page.request.post(preview+'/api/mobile/shipments',{headers:{Authorization:authorization},data:{...legacy,passingPlaceRef:legacy.originPlaceRef}});expect(invalidRoute.status()).toBe(400);expect((await invalidRoute.json()).error.code).toBe('INVALID_INPUT');
-  expect(checked(await data.service.from('provider_shipments').select('id').eq('provider_profile_id',data.actor.provider_profile_id))).toHaveLength(1);
+  expect(checked(await data.service.from('provider_shipments').select('id').eq('provider_profile_id',data.actor.provider_profile_id))).toHaveLength(2);
   const loaded=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/mobile/shipments/${data.shipment}`&&response.request().method()==='GET');
   await page.goto(`${preview}/shipment-detail?id=${data.shipment}`,{waitUntil:'domcontentloaded'});expect((await loaded).status()).toBe(200);
   const provider=page.getByTestId('tracking-provider-workspace');await expect(provider).toBeVisible();

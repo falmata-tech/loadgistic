@@ -28,7 +28,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search);
  const homeTabs=page.getByRole('navigation',{name:'Home views'});
  await expect(homeTabs.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
- await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Analyze the Market']);
+ await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Example Network']);
  await expect(header.locator('summary[aria-label="Account"]')).toBeVisible();
  const accountNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(accountNavigation.getByRole('link',{name:'Home'})).toHaveCount(1);

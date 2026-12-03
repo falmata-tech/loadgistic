@@ -9,6 +9,7 @@ import { Page, Title, Copy, Field, Button, ErrorText, palette, LoadingSpinner } 
 import {AppIcon} from '../components/app-icon';
 import {TrackingWorkspace} from '../components/tracking-workspace';
 import {TrackingSharing} from '../components/tracking-sharing';
+import {PartialLoadWarning} from '../components/partial-load-warning';
 import {BusinessTrackingSessions} from '../components/tracking-session-manager';
 import {PrivateFile} from '../components/private-file';
 import {Choices} from '../components/choices';
@@ -56,7 +57,7 @@ function Shipment({workspaceId,shipmentId}:{workspaceId:string;shipmentId:string
  useForegroundRefresh(query.refresh,Boolean(data&& !['COMPLETED','CANCELLED'].includes(data.status)));
  if(!data)return <Page><ErrorText message={query.error||invalid}/>{query.loading?<LoadingSpinner/>:<Button secondary message="Refresh updates" onPress={()=>{void query.reload();}}/>}</Page>;
  return <TrackingWorkspace shipmentId={shipmentId} code={data.code} status={data.status} route={data.route} location={data.location} truck={data.publicTruck} canViewLocation={data.canViewLocation} recordedStatuses={data.events.map(event=>event.status)}>
-  <ErrorText message={query.error}/><Copy>{data.cargo}</Copy><Button secondary message="Refresh updates" busy={query.refreshing} onPress={()=>{void query.reload();}}/>
+  <ErrorText message={query.error}/><Copy>{data.cargo}</Copy><PartialLoadWarning value={data.partialLoadOwners}/><Button secondary message="Refresh updates" busy={query.refreshing} onPress={()=>{void query.reload();}}/>
   {data.events.map(event=><View key={event.id} style={{gap:4,paddingVertical:9,borderBottomWidth:1,borderColor:palette.border}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text>{isDemoTrackingShipment(shipmentId)&&<TrackingDemoLabel kind="event"/>}<Copy>{new Date(event.createdAt).toLocaleString()}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}{data.isOwner&&event.hasProof?<PrivateFile label={t(isDemoTrackingShipment(shipmentId)?demoTrackingLabel('proof'):'View photo proof')} load={()=>account.request(`${path}/proof/${event.id}?format=base64`)}/>:null}</View>)}
   {data.isOwner&&<TrackingSharing shipmentId={shipmentId} workspaceId={workspaceId}/>}
   {data.isOwner&&data.canApprove?<View style={{gap:9,paddingVertical:14}}><Title message="Approve unloading"/><Copy message="Check the unloading photo and confirm the shipment has arrived. Your approval completes this shipment."/><ErrorText message={error}/><Button message="Approve unloading" busy={busy} onPress={()=>void act({action:'APPROVE'})}/></View>:null}

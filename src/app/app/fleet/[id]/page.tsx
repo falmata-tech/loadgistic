@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {ArrowLeft,FileCheck2,Gauge,MapPin,RefreshCw,Truck,UserRound} from 'lucide-react';
 import {requireUser} from '@/lib/auth';
+import {readCapacityReviews} from '@/lib/capacity-reviews';
 import {getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
 import {PageHeader} from '@/components/page-header';
 import {Flash} from '@/components/flash';
@@ -24,14 +25,14 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
  const user=await requireUser();
  if(!canManageProviderVehicles(user))redirect('/app/home');
  const [{id},query]=await Promise.all([params,searchParams]);
- const workspace=await getProviderCapacityWorkspace(user);
+ const [workspace,reviews]=await Promise.all([getProviderCapacityWorkspace(user),readCapacityReviews(user.id)]);
  const vehicle:any=workspace.vehicles.find((item:any)=>item.id===id);
  if(!vehicle)notFound();
  const view=['details','documents','location'].includes(query.view||'')?query.view:'signals';
  const verification=view==='documents'?await getVerificationCenter(user):null;
  const publication=view==='details'||view==='signals'?await getProviderPublication(user):null;
  const current:any=workspace.capacities.find((item:any)=>item.vehicle_id===id);
- const option={id:String(vehicle.id),label:String(vehicle.label),make:String(vehicle.make||''),model:String(vehicle.model||''),cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''),plate:String(vehicle.plate||''),platformNumber:String(vehicle.platform_number||''),driver:vehicle.assigned_driver||null,driverLocation:vehicle.driver_location||null,locationSelection:vehicle.location_selection,current:current?JSON.parse(JSON.stringify(current)):null};
+ const option={id:String(vehicle.id),label:String(vehicle.label),make:String(vehicle.make||''),model:String(vehicle.model||''),cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''),plate:String(vehicle.plate||''),platformNumber:String(vehicle.platform_number||''),driver:vehicle.assigned_driver||null,driverLocation:vehicle.driver_location||null,locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true,current:current?JSON.parse(JSON.stringify(current)):null};
  const selfAssigned=vehicle.assigned_driver?.id===user.id;
  const path='/app/fleet/'+id;
  return <div className={'page fleet-truck-detail-page '+styles.page}>
@@ -46,7 +47,7 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
   </Localized>
   {view==='signals'?<>
    {publication?<ProviderPublicationNotice publication={publication}/>:null}
-   <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={path} canManagePreferredCoverage canUploadPhoto={selfAssigned&&user.role==='DRIVER'} canRemovePhoto renderedAt={Date.now()}/></section>
+   <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={path} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
   </>:null}
   {view==='details'?<>
    <section className={styles.surface}><div className={styles.sectionHeading}><h2><Text message="Vehicle details"/></h2><TruckDetailsEditor vehicle={vehicle}/></div>

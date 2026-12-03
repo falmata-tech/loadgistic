@@ -12,9 +12,9 @@ type ViewKind='FIND'|'CONNECTIONS';
 const kindLabels:Record<DirectoryAccount['kind'],string>={ORGANIZATION:'Transport Provider',PROVIDER_PROFILE:'Transport Provider',BUSINESS:'Shipper / broker',DRIVER:'Fleet driver'};
 const statusLabels:Record<NonNullable<DirectoryAccount['statusBadge']>,string>={TRANSPORT_PROVIDER:'Transport Provider',FLEET_PROVIDER:'Fleet provider',OWNER_OPERATED:'Owner-operated',LICENSED_OPERATOR:'Licence holder',SELF_MANAGED:'Self-managed',ACCOUNT_MANAGED:'Account-managed',FLEET_DRIVER:'Fleet driver'};
 function errorMessage(problem:unknown){return problem instanceof Error?problem.message:'Could not load connections. Try again.';}
-export function AccountDirectoryNative({view,onShareVehicles}:{view:ViewKind;onShareVehicles?:()=>void}){
+export function AccountDirectoryNative({view,onShareVehicles,initialQuery=''}:{initialQuery?:string;view:ViewKind;onShareVehicles?:()=>void}){
  const account=useAccount(),{t}=useLanguage(),request=account.request;
- const [query,setQuery]=useState(''),[page,setPage]=useState(1),[result,setResult]=useState<AccountDirectoryPage|null>(null),
+ const [query,setQuery]=useState(initialQuery),[page,setPage]=useState(1),[result,setResult]=useState<AccountDirectoryPage|null>(null),
   [connections,setConnections]=useState<AccountConnection[]>([]),[error,setError]=useState(''),[notice,setNotice]=useState(''),
   [busy,setBusy]=useState(false),[saving,setSaving]=useState(false),[version,setVersion]=useState(0),[historyOpen,setHistoryOpen]=useState(false);
  const actionLock=useRef(false);
@@ -58,7 +58,7 @@ export function AccountDirectoryNative({view,onShareVehicles}:{view:ViewKind;onS
    {active.map(item=><Card key={item.id}><View style={styles.head}><AppIcon name={item.account.kind==='BUSINESS'?'users':'truck'} size={23} color={palette.blue}/><View style={styles.identity}><Text style={styles.kind}>{t(item.status==='ACCEPTED'?'Connected':item.direction==='INCOMING'?'Incoming request':'Request sent')}</Text><Text style={styles.name}>{item.account.name}</Text>{!!item.account.handle&&<Text style={styles.handle}>@{item.account.handle}</Text>}</View></View>
     {item.canManage&&item.status==='PENDING'&&item.direction==='INCOMING'&&<><Button message="Accept" disabled={saving} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'ACCEPT'});}}/><Button secondary message="Decline" disabled={saving} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'DECLINE'});}}/></>}
     {item.canManage&&item.status==='PENDING'&&item.direction==='OUTGOING'&&<Button secondary message="Cancel request" disabled={saving} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'CANCEL'});}}/>}
-    {item.status==='ACCEPTED'&&account.session?.user.role==='CUSTOMER'&&<ActionLink href="/?view=private" message="Private Network" icon="map"/>}
+    {item.status==='ACCEPTED'&&account.session?.user.selectedBusinessWorkspace?.permissions.capacity&&item.account.handle&&['ORGANIZATION','PROVIDER_PROFILE'].includes(item.account.kind)?<ActionLink href={{pathname:'/',params:{view:'private',provider:item.account.handle}}} message="Shared vehicles" icon="map"/>:null}
     {item.status==='ACCEPTED'&&onShareVehicles&&<Button secondary message="Share vehicles" onPress={onShareVehicles}/>}
     {item.status==='ACCEPTED'&&item.canManage&&<ConfirmationButton message="Disconnect" disabled={saving} title="Disconnect?" detail="Vehicle access shared through this connection will stop." cancel="Keep connection" confirm="Disconnect" onConfirm={()=>{void save({action:'DECIDE',id:item.id,decision:'REVOKE'});}}/>}
    </Card>)}

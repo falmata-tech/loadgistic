@@ -28,3 +28,10 @@ test('malformed rendered features cannot fabricate counts, IDs or locations',()=
  assert.equal(renderedCapacityPoints([cluster],'EMPTY')[0].cluster,0);
  for(const bad of [{...cluster,properties:{cluster:true,cluster_id:-1,point_count:2}},{...cluster,properties:{cluster:true,cluster_id:1,point_count:NaN}},{...cluster,geometry:{type:'Point',coordinates:[NaN,0]}},{...cluster,geometry:{type:'Point',coordinates:[181,0]}}])assert.deepEqual(renderedCapacityPoints([bad],'EMPTY'),[]);
 });
+
+test('a full private truck has its own marker source even when the colocated trucks have room',()=>{
+ const items=parseCapacityPage({hasMore:false,items:['EMPTY','PARTIAL','FULL','OFF_DUTY'].map(status=>row(status,status,true,true))},true).items;
+ const data=capacityMapData(items);
+ for(const status of ['EMPTY','PARTIAL','FULL'])assert.deepEqual(data[status].features.map(feature=>feature.properties.id),[status]);
+ assert.deepEqual(items.map(item=>item.status),['EMPTY','PARTIAL','FULL']);
+});

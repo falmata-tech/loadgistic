@@ -1,4 +1,5 @@
 
+import {PartialLoadWarning} from '@/components/partial-load-warning';
 import {displayStatus} from '@/lib/ui';
 import {trackingNextStatuses} from '@/lib/tracking-progress.js';
 import {Text,Localized} from '@/components/localization';
@@ -42,6 +43,8 @@ export default async function ProviderShipmentPage({params,searchParams}:{params
     <div className={styles.providerMap}><TrackingLocationMap shipment={mapShipment} showProgress={false}/></div>
     <Localized as="section" copy={['aria-label']} className={styles.updateSection} aria-label="Tracking update">
       {shipment.operational_status==='UNLOADING'?<section className="card"><h2><Text message="Waiting for shipment owner approval"/></h2><p><Text message="The shipment owner can approve unloading from their tracking page. If approval is delayed or disputed, ask our team to review."/></p>{selfAssigned?<form action={`/api/provider-shipments/${id}/appeal`} method="post" className="stack"><label><Text message="Explain the approval problem"/><textarea name="reason" minLength={5} maxLength={1000} required/></label><button className="button secondary"><Text message="Ask the team to review"/></button></form>:null}{shipment.appeals?.map((appeal:any)=><p key={appeal.id}>{appeal.reason} · <Text message={appeal.status}/>{appeal.resolution_note?` · ${appeal.resolution_note}`:''}</p>)}</section>:null}
+      {mapShipment.route.length>2?<p className="meta"><Text message="Loading and unloading proof apply to the whole shipment."/></p>:null}
+      <PartialLoadWarning value={shipment.partial_load_owners}/>
       <ProviderTrackingControls key={shipment.id} trackingId={shipment.id} trackingMode={shipment.tracking_mode} operationalStatus={shipment.operational_status} nextStatuses={next} recordedStatuses={shipment.events.map((event:{status:string})=>event.status)} allowDeviceLocation={selfAssigned} defaultPrecisionKm={Number(shipment.latest_location?.location_precision_km)||undefined} focused/>
     </Localized>
     <Localized as="section" copy={['aria-label']} className={`provider-shipment-summary ${styles.summary}`} aria-label="Shipment details">

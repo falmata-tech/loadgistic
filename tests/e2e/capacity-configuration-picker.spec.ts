@@ -5,7 +5,7 @@ import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
 
 test('configuration pictures support selection, keyboard navigation, apply and clear',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);
- await page.goto('/');const dialog=await openCapacityFilterDialog(page),picker=dialog.locator('.capacity-configuration-picker');
+ await page.goto('/?view=private');const dialog=await openCapacityFilterDialog(page),picker=dialog.locator('.capacity-configuration-picker');
  const summary=picker.locator('summary');await expect(summary).toContainText('All vehicle types');await summary.click();
  await expect(picker.getByRole('checkbox')).toHaveCount(VEHICLE_CONFIGURATIONS.length);
  for(const config of VEHICLE_CONFIGURATIONS){

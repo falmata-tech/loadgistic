@@ -7,14 +7,16 @@ import {externalDestination,type PublicBadge} from '../api/public-content';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {capacitySharingLabel} from '../../../../src/lib/capacity-sharing';
-import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import {vehicleConfigurationImage} from '../../../../src/lib/vehicle-configurations';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
 import {AppIcon} from './app-icon';
 import {PublicCardImage} from './public-card';
 import {TruckAuthorityBadges} from './truck-authority';
 import {ErrorText,palette} from './ui';
-import {localizedUpdateLabel} from '../../../../src/lib/i18n/update-label.js';
+import {localizedUpdateLabel,localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
+import {PartialLoadWarning} from './partial-load-warning';
+import {capacityMatchMessages} from '../../../../src/lib/capacity-offer-decision.js';
 import {capacityCoverageLabel} from '../../../../src/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
 
@@ -46,14 +48,14 @@ export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
 }
 
 /** Keep the two main actions reachable while the evidence is expanded. */
-export function CapacityTruckContact({truck}:{truck:CapacitySignal}){
+export function CapacityTruckContact({truck,profile=false,example=false}:{truck:CapacitySignal;profile?:boolean;example?:boolean}){
  const {t}=useLanguage(),[error,setError]=useState('');
- const destination=externalDestination(`tel:${truck.driverPhone||truck.providerPhone}`);
+ const destination=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone||truck.providerPhone}`);
  if(!destination&&!truck.handle)return null;
  return <View style={styles.contact}>
   <View style={styles.contactRow}>
-   {!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle}}} asChild>
-    <Pressable accessibilityRole="link" style={styles.profile}><Text style={styles.actionText}>{t('Profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
+   {!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,...(profile?{truck:truck.id,...(example?{example:'1'}:{})}:{})}}} asChild>
+    <Pressable accessibilityRole="link" style={styles.profile}><Text style={styles.actionText}>{t(profile?'View truck profile':'Profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
    </Link>}
    {!!destination&&<Pressable accessibilityRole="button" onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={styles.call}>
     <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(truck.driverPhone?'Call driver':'Call')}</Text>
@@ -62,16 +64,29 @@ export function CapacityTruckContact({truck}:{truck:CapacitySignal}){
  </View>;
 }
 
-export function CapacityTruckDetails({truck,privatePhoto}:{truck:CapacitySignal;privatePhoto?:ReactNode}){
- const {t}=useLanguage();
+export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesDisclosed=false}:{compact?:boolean;truck:CapacitySignal;privatePhoto?:ReactNode;examplesDisclosed?:boolean}){
+ const {t,locale}=useLanguage();
  const percent=availableSpacePercent(truck.status,truck.availablePercent,truck.availablePercentReportedAt);
  const load=emptyShipmentPreferenceLabel(percent,truck.acceptedLoads);
+ const currentReportTime=compact&&percent!==null&&truck.status==='PARTIAL'?routeReportTime(truck.availablePercentReportedAt,locale):'';
  const planned=truck.currentVisible?capacityCoverageLabel('planned',truck.geometry,truck.currentPoints):null;
  const regular=truck.regular?.[0];
  const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.points);
+ if(compact)return <View style={{gap:9}}>
+  <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:48}}/></View>
+   <View style={styles.identity}><Text style={styles.name}>{truck.truck}</Text><Text style={styles.meta}>{t(truck.configuration)}</Text><Text style={styles.personName}>{[truck.driver,truck.provider].filter(Boolean).join(' · ')}</Text></View>
+  </View>
+  {planned==='Planned route'&&truck.currentPoints.every(point=>point.label)&&<View style={styles.compactRoute}><AppIcon name="route" size={18} color={palette.blue}/><View style={styles.identity}><Text style={styles.meta}>{t('Current route')}</Text><Text style={styles.personName}>{truck.currentPoints.map(point=>point.label).join(' → ')}</Text></View></View>}
+  <View style={{gap:5}}><Text style={styles.personName}>{percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}</Text>
+   {percent!==null&&<View style={styles.meter}><View style={[styles.fill,{width:`${percent}%`}]}/></View>}
+   <Text style={styles.meta}>{currentReportTime?t('Estimate updated {time} EAT',{time:currentReportTime}):localizedUpdateLabel(truck.capacityAge,t)}</Text></View>
+  {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t('Confirm availability directly.')}</Text>}
+  {truck.status==='PARTIAL'&&<PartialLoadWarning value={truck.partialLoadOwners} example={truck.accountIsDemo===true}/>}
+  {privatePhoto}</View>;
  return <>
   <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:50}}/></View><View style={styles.identity}>
    <Text style={styles.name}>{truck.truck}</Text>
+   {truck.accountIsDemo&&!examplesDisclosed&&<Text style={styles.meta}>{t('Example vehicle')}</Text>}
    <View style={styles.vehicleTags}>
     <Text style={styles.meta}>{t(truck.configuration)}</Text>
     {!!truck.sharingMode&&<Text style={styles.meta}>{t(capacitySharingLabel(truck.sharingMode))}</Text>}
@@ -81,35 +96,42 @@ export function CapacityTruckDetails({truck,privatePhoto}:{truck:CapacitySignal;
     {load?<Text style={styles.loads}>{t(load)}</Text>:null}
    </View>
   </View></View>
+  {truck.status==='PARTIAL'&&percent!==null&&<Text style={styles.meta}>{localizedSavedUpdate(truck.availablePercentReportedAt,t,'space')} · {t('Estimated space')}</Text>}
+  <View style={styles.updates}>
+   <View style={styles.update}><AppIcon name="truck" size={15}/><Text style={[styles.meta,styles.identity]}>{localizedUpdateLabel(truck.capacityAge,t)}</Text></View>
+   {truck.currentVisible&&<View style={styles.update}><AppIcon name="location" size={15} color="#1a73e8"/><Text style={[styles.meta,styles.identity]}>{truck.latitude!==null&&truck.longitude!==null
+    ? [truck.locationIsLastReported?t('Last reported area'):'',localizedUpdateLabel(truck.locationAge,t,'location')].filter(Boolean).join(' · ')
+    : t('Location unavailable')}</Text></View>}
+  </View>
+  {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t(truck.accountIsDemo?'Availability needs confirmation':'Confirm availability directly.')}</Text>}
   <View style={styles.flags}><TruckAuthorityBadges authority={truck.authority}/><CapacityCoverageIndicators planned={planned} preferred={preferred}/></View>
+  {truck.status==='PARTIAL'?<PartialLoadWarning value={truck.partialLoadOwners} example={truck.accountIsDemo===true}/>:null}
+  {capacityMatchMessages(truck.matchSources).map(message=><Text style={styles.meta} key={message}>{t(message)}</Text>)}
+  {(truck.acceptsMultiPick||truck.acceptsMultiDrop)&&<Text style={styles.meta}>{t(truck.acceptsMultiPick&&truck.acceptsMultiDrop?'Accepts multiple pickups and drops':truck.acceptsMultiPick?'Accepts multiple pickups':'Accepts multiple drops')}</Text>}
   <View style={styles.people}>
    <View style={styles.person}>
     <AppIcon name="profile" size={18} color={palette.blue}/>
     <View style={styles.identity}>
      <Text style={styles.personLabel}>{t('Transport Provider')}</Text><Text style={styles.personName}>{truck.provider}</Text>
-     {truck.accountIsDemo===true&&<Text style={styles.personLabel}>{t('Example account')}</Text>}
-     {!truck.driverPhone&&!!truck.providerPhone&&<Text selectable style={styles.meta}>{truck.providerPhone}</Text>}
+     {!truck.accountIsDemo&&!truck.driverPhone&&!!truck.providerPhone&&<Text selectable style={styles.meta}>{truck.providerPhone}</Text>}
     </View>
    </View>
    <View style={styles.person}>
     <PublicCardImage path={truck.portrait} label={truck.driver} portrait compact identity="person"/>
     <View style={styles.identity}>
      <Text style={styles.personLabel}>{t(truck.driverKind)}</Text><Text style={styles.personName}>{truck.driver}</Text>
-     <Text selectable={!!truck.driverPhone} style={styles.meta}>{truck.driverPhone||t('Phone not published')}</Text>
+     {!truck.accountIsDemo&&<Text selectable={!!truck.driverPhone} style={styles.meta}>{truck.driverPhone||t('Phone not published')}</Text>}
     </View>
    </View>
   </View>
-  <View style={styles.updates}>
-   <View style={styles.update}><AppIcon name="truck" size={15}/><Text style={[styles.meta,styles.identity]}>{localizedUpdateLabel(truck.capacityAge,t)}</Text></View>
-   {truck.currentVisible&&<View style={styles.update}><AppIcon name="location" size={15} color="#1a73e8"/><Text style={[styles.meta,styles.identity]}>{localizedUpdateLabel(truck.locationAge,t,'location')}</Text></View>}
-  </View>
-  <Text style={styles.confirm}>{t('Confirm availability directly.')}</Text>
   {privatePhoto}
   <CapacityDocumentGroups truck={truck}/>
  </>;
 }
 
 const styles=StyleSheet.create({
+ compactRoute:{flexDirection:'row',gap:7,padding:9,borderRadius:8,backgroundColor:palette.blueSoft},
+ meter:{height:5,borderRadius:4,backgroundColor:palette.borderSoft,overflow:'hidden'},fill:{height:5,backgroundColor:'#174c92'},
  hero:{flexDirection:'row',alignItems:'center',gap:10},
  illustration:{width:64,height:56,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,backgroundColor:palette.canvas,justifyContent:'center'},
  name:{fontSize:17,lineHeight:21,fontWeight:'700',color:palette.ink},
@@ -126,7 +148,7 @@ const styles=StyleSheet.create({
  meta:{fontSize:12,lineHeight:16,color:palette.muted},
  updates:{flexDirection:'row',gap:6},
  update:{flex:1,minWidth:0,flexDirection:'row',gap:4,alignItems:'flex-start'},
- confirm:{fontSize:12,lineHeight:16,color:palette.muted},
+ confirm:{fontSize:12,lineHeight:16,color:'#745200'},
  documents:{gap:6},
  documentSummaries:{flexDirection:'row',gap:6},
  documentSummary:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',minHeight:46,borderWidth:1,borderColor:palette.border,borderRadius:8,padding:6,gap:4,backgroundColor:palette.blueSoft},

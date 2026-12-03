@@ -15,21 +15,22 @@ import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../
 import {capacityMapColors,capacityStatusPresentation} from '../theme/capacity-status-presentation';
 export type MapCoverage={kind:string;places:Place[];partial:boolean};
 const cameraFailureMessage='The map view could not update. Shipment progress remains available.';
-export function TrackingMap({location=null,route=[],truck=null,onTruckPress,coverage,regular=[],fill=false,vehicleConfiguration}:{
+export function TrackingMap({location=null,route=[],truck=null,onTruckPress,coverage,regular=[],additionalRoutes=[],fill=false,vehicleConfiguration}:{
  location?:TrackingArea|null;route?:TrackingRoutePoint[];truck?:TrackingPublicTruck|null;onTruckPress?:()=>void;
- coverage?:MapCoverage;regular?:MapCoverage[];fill?:boolean;vehicleConfiguration?:string;
+ additionalRoutes?:{kind:string;places:Place[]}[];coverage?:MapCoverage;regular?:MapCoverage[];fill?:boolean;vehicleConfiguration?:string;
 }){
  const {t}=useLanguage(),[error,setError]=useState('');
  const geometry=useMemo(()=>location?trackingAreaGeometry(location):null,[location]);
  const planned=useMemo(()=>route.length>=2?coverageGeometry('ROUTE',route):null,[route]);
  const current=useMemo(()=>coverage?coverageGeometry(coverage.kind,coverage.places):null,[coverage]);
  const regularShapes=useMemo(()=>regular.map(item=>coverageGeometry(item.kind,item.places)).filter(item=>item!==null),[regular]);
+ const extras=useMemo(()=>additionalRoutes.flatMap(r=>{const geometry=coverageGeometry('ROUTE',r.places);return geometry?[{kind:r.kind,shape:canonicalRouteGeometry(geometry)}]:[];}),[additionalRoutes]);
  const currentDisplay=useMemo(()=>current?canonicalRouteGeometry(current):null,[current]);
  const regularDisplay=useMemo(()=>regularShapes.map(canonicalRouteGeometry),[regularShapes]);
  const frame=useMemo<[number,number,number,number]>(()=>{
-  const bounds=[geometry,planned,current,...regularShapes].filter(shape=>shape!==null).map(shape=>coverageBounds(shape));
+  const bounds=[geometry,planned,current,...regularShapes,...extras.map(r=>r.shape)].filter(shape=>shape!==null).map(shape=>coverageBounds(shape));
   return bounds.length?[Math.min(...bounds.map(b=>b[0])),Math.min(...bounds.map(b=>b[1])),Math.max(...bounds.map(b=>b[2])),Math.max(...bounds.map(b=>b[3]))]:[32,3,49,15];
- },[geometry,planned,current,regularShapes]);
+ },[geometry,planned,current,regularShapes,extras]);
  const camera=useRef<CameraRef|null>(null),mapLoaded=useRef(false),mapReady=useRef(false),latestFrame=useRef(frame),fitRequest=useRef(0);
  const pendingFit=useRef<{frame:typeof frame;request:number;attempt:number}|null>(null);
  const routeCoordinates=planned?JSON.stringify(route.map(point=>point.coordinate)):'';
@@ -79,6 +80,7 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,cove
    </Marker>}
    {(truck||vehicleConfiguration)&&location&&geometry&&<Marker id="tracking-reported-truck" lngLat={[location.longitude,location.latitude]} onPress={onTruckPress}><View accessible accessibilityRole={onTruckPress?'button':'image'} accessibilityLabel={`${t(onTruckPress?'Vehicle details':'Vehicle')}${sourceLabel?', '+t(sourceLabel):''}${location.demo?', '+t('Demo location'):''}`} style={{position:'relative',width:58,height:58,alignItems:'center',justifyContent:'center'}}><View style={{width:54,height:54,borderRadius:27,borderWidth:3,borderColor:capacityMapColors.location,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck?.configuration||vehicleConfiguration||'')}} resizeMode="contain" style={{width:44,height:40}}/></View>{source&&<View pointerEvents="none" testID="tracking-location-source" style={{position:'absolute',top:0,left:0,width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:locationSourceColor(source),backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><AppIcon name={source==='GPS'?'gps':'phone'} size={13} color={locationSourceColor(source)}/></View>}</View></Marker>}
    {current&&currentDisplay&&<GeoJSONSource id="saved-capacity" data={currentDisplay}>{current.geometry.type==='Polygon'&&<Layer id="saved-capacity-fill" type="fill" paint={{'fill-color':color,'fill-opacity':.1}}/>}<Layer id="saved-capacity-outline" type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':color,'line-width':4,...(current.geometry.type==='LineString'&&regularShapes.some(shape=>shape.geometry.type==='LineString')?{'line-offset':-6}:{})}}/></GeoJSONSource>}
+   {extras.map((r,i)=><GeoJSONSource key={'extra-'+i} id={'vehicle-itinerary-'+i} data={r.shape}><Layer id={'vehicle-itinerary-line-'+i} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':r.kind==='leg'?'#087b75':capacityMapColors.preferred,'line-width':4,'line-dasharray':r.kind==='leg'?[3,1]:[1,2],'line-offset':i%2?-8:6}}/></GeoJSONSource>)}
    {regularShapes.map((shape,index)=><GeoJSONSource key={index} id={`home-regular-${index}`} data={regularDisplay[index]}><Layer id={`home-regular-line-${index}`} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityMapColors.preferred,'line-width':3,'line-dasharray':[2,2],...(shape.geometry.type==='LineString'&&current?.geometry.type==='LineString'?{'line-offset':6}:{})}}/></GeoJSONSource>)}
   </Map>
  </View>{!fill&&<><Copy message="Location is approximate, not exact."/>{current&&<Copy message="Coverage preview · not driving directions"/>}</>}{fill&&route.length>0?!!error&&<View style={{position:'absolute',left:10,right:10,bottom:88,maxWidth:440,padding:10,borderRadius:10,backgroundColor:'#fff'}}><ErrorText message={error}/></View>:<ErrorText message={error}/>}</View>;

@@ -9,7 +9,7 @@ test('Account shows saved facts, explicit editing, isolated tasks and reversible
  page.setDefaultTimeout(30000);
  const service=localAuditService(),actor=await auditFleetProvider(service,'account-read');
  let logout:(()=>Promise<unknown>)|undefined;
- const receipt={stage:'ACCOUNT',widths:[] as number[],domainWrites:0,pageErrors:0,shellPreserved:false,cancelRestored:false,profileReadFirst:false,securityReadFirst:false,networkReadFirst:false,networkSearchRestored:false};
+ const receipt={stage:'ACCOUNT',widths:[] as number[],domainWrites:0,pageErrors:0,shellPreserved:false,cancelRestored:false,profileReadFirst:false,securityReadFirst:false,networkReadFirst:false,networkViewRestored:false};
  page.on('pageerror',()=>receipt.pageErrors++);
  page.on('request',request=>{if(request.method()==='POST'&&['/api/account','/api/company-page','/api/account-connections','/api/account-capacity-grants'].some(path=>new URL(request.url()).pathname.startsWith(path)))receipt.domainWrites++;});
  async function capture(name:string){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);const file=info.outputPath(name);await page.screenshot({path:file,fullPage:true});chmodSync(file,0o600);}
@@ -26,8 +26,16 @@ test('Account shows saved facts, explicit editing, isolated tasks and reversible
   }
   receipt.stage='NAVIGATION';await page.evaluate(()=>{(window as unknown as {savedShell:Element|null}).savedShell=document.querySelector('.unified-app-frame');});
   await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'Network',exact:true}).click();await expect(page).toHaveURL(/\/app\/network/);await expect(page.locator('.unified-app-frame')).toBeVisible({timeout:30000});receipt.shellPreserved=await page.evaluate(()=>(window as unknown as {savedShell:Element|null}).savedShell===document.querySelector('.unified-app-frame'));expect(receipt.shellPreserved).toBe(true);
-  receipt.stage='NETWORK_READ';const views=page.getByRole('tablist',{name:'Network views'});await expect(views.getByRole('tab',{name:'Find accounts'})).toHaveAttribute('aria-selected','true');await expect(views.getByRole('tab',{name:'Connections'})).toBeVisible();await expect(views.getByRole('tab',{name:'Vehicle sharing'})).toBeVisible();await expect(page.getByLabel('Share with an email')).toHaveCount(0);receipt.networkReadFirst=true;await capture('network-saved-390.png');
-  receipt.stage='NETWORK_SEARCH_RESET';const search=page.getByLabel('Find transport accounts');await search.fill('Unsaved search');await capture('network-search-390.png');await page.getByRole('button',{name:'Clear search'}).click();await expect(search).toHaveValue('');await views.getByRole('tab',{name:'Connections'}).click();await expect(views.getByRole('tab',{name:'Connections'})).toHaveAttribute('aria-selected','true');await views.getByRole('tab',{name:'Find accounts'}).click();await expect(search).toHaveValue('');receipt.networkSearchRestored=true;
+  receipt.stage='NETWORK_READ';const views=page.getByRole('tablist',{name:'Network views'});
+  await expect(views.getByRole('tab',{name:'Find transporters'})).toHaveCount(0);
+  await expect(views.getByRole('tab',{name:'Connections'})).toHaveAttribute('aria-selected','true');
+  await expect(views.getByRole('tab',{name:'Vehicle sharing'})).toBeVisible();
+  await expect(page.getByLabel('Share with an email')).toHaveCount(0);
+  receipt.networkReadFirst=true;await capture('network-saved-390.png');
+  receipt.stage='NETWORK_SWITCH';await views.getByRole('tab',{name:'Vehicle sharing'}).click();
+  await expect(views.getByRole('tab',{name:'Vehicle sharing'})).toHaveAttribute('aria-selected','true');
+  await views.getByRole('tab',{name:'Connections'}).click();
+  await expect(views.getByRole('tab',{name:'Connections'})).toHaveAttribute('aria-selected','true');receipt.networkViewRestored=true;
   expect(receipt.domainWrites).toBe(0);expect(receipt.pageErrors).toBe(0);receipt.stage='PASS';
  }catch(error){Object.assign(receipt,{failure:{name:error instanceof Error?error.name:'unknown',line:error instanceof Error?error.stack?.match(/account-read-first\.spec\.ts:(\d+)/)?.[1]:null}});const file=info.outputPath('failure.png');await page.screenshot({path:file,fullPage:true}).then(()=>chmodSync(file,0o600)).catch(()=>{});throw error;}finally{
   await logout?.();

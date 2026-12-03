@@ -7,7 +7,7 @@ import {offsetSignalPath,signalLaneDisplay} from '@/lib/map-signal-offset';
 
 export type SignalPath={positions:[number,number][];closed:boolean;offset:number};
 
-export function OffsetSignalPolyline({positions,offset,closed=false,avoid,eventHandlers,pathOptions,children}:{positions:[number,number][];offset:number;closed?:boolean;avoid?:SignalPath;eventHandlers?:L.LeafletEventHandlerFnMap;pathOptions:L.PathOptions;children?:React.ReactNode}){
+export function OffsetSignalPolyline({positions,offset,closed=false,avoid,eventHandlers,pathOptions,children}:{positions:[number,number][];offset:number;closed?:boolean;avoid?:SignalPath|SignalPath[];eventHandlers?:L.LeafletEventHandlerFnMap;pathOptions:L.PathOptions;children?:React.ReactNode}){
   const map=useMap();
   const [revision,setRevision]=React.useState(0);
   useMapEvents({zoomend:()=>setRevision((value:number)=>value+1),resize:()=>setRevision((value:number)=>value+1)});
@@ -18,10 +18,14 @@ export function OffsetSignalPolyline({positions,offset,closed=false,avoid,eventH
     const display=signalLaneDisplay(map.getZoom(),offset,loop,256);
     const {zoom,limit}=display;
     const pixels=positions.map(position=>map.project(position,zoom));
-    const avoided=avoid?signalLaneDisplay(map.getZoom(),avoid.offset,avoid.closed,256):null;
-    const reference=avoid&&avoided?offsetSignalPath(avoid.positions.map(position=>map.project(position,zoom)),avoided.offset,avoid.closed,[],avoided.limit):[];
-    if(avoid?.closed&&reference.length)reference.push({...reference[0]});
-    return offsetSignalPath(pixels,loop?Math.sign(display.offset)*12:display.offset,loop,reference.length?[reference]:[],limit).map(pixel=>{
+    const references: {x:number;y:number}[][]=[];
+    for(const path of Array.isArray(avoid)?avoid:avoid?[avoid]:[]){
+      const lane=signalLaneDisplay(map.getZoom(),path.offset,path.closed,256);
+      const reference=offsetSignalPath(path.positions.map(position=>map.project(position,zoom)),lane.offset,path.closed,references,lane.limit);
+      if(path.closed&&reference.length)reference.push({...reference[0]});
+      references.push(reference);
+    }
+    return offsetSignalPath(pixels,loop?Math.sign(display.offset)*12:display.offset,loop,references,limit).map(pixel=>{
       const latLng=map.unproject(L.point(pixel.x,pixel.y),zoom);
       return [latLng.lat,latLng.lng] as [number,number];
     });

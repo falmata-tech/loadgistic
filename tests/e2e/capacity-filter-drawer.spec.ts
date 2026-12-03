@@ -163,7 +163,7 @@ test('private Capacity entry has no email-code drawer',async({page}:{page:any})=
 });
 
 test('Area and Route query drafts stay editable but only the applied shape reaches the map',async({page})=>{
- await page.goto('/');const dialog=await openCapacityFilterDialog(page,'availability');
+ await page.goto('/?view=private');const dialog=await openCapacityFilterDialog(page,'availability');
  await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveAttribute('aria-pressed','true');
  await dialog.getByRole('combobox',{name:'Area',exact:true}).fill('Addis Ababa');
  const choices=dialog.locator('#capacity-area-city-results');await expect(choices).toBeVisible();

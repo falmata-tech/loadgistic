@@ -41,7 +41,7 @@ async function mobileLogin(page:Page,email:string,checkpoint:(stage:string)=>voi
  await page.getByRole('button',{name:'Sign in',exact:true}).last().click();const verification=await verified;requireValue(verification.status()===200,'MOBILE_OTP_VERIFY_FAILED');
  const identity=await verification.json() as {user:{drivesTruck:boolean;canManageFleet:boolean}};
  requireValue(typeof identity.user?.drivesTruck==='boolean'&&typeof identity.user?.canManageFleet==='boolean','MOBILE_CAPABILITIES_REQUIRED');
- const home=identity.user.drivesTruck?{tab:'capacity',label:'My capacity'}:identity.user.canManageFleet?{tab:'vehicles',label:'Manage vehicles'}:{tab:'market',label:'Analyze the Market'};
+ const home=identity.user.drivesTruck?{tab:'capacity',label:'My capacity'}:identity.user.canManageFleet?{tab:'vehicles',label:'Manage vehicles'}:{tab:'market',label:'Example Network'};
  await expect(page).toHaveURL('http://localhost:8084/account?tab='+home.tab);
  await expect(page.getByRole('tab',{name:home.label,exact:true})).toHaveAttribute('aria-selected','true');
 }

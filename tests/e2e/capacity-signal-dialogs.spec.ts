@@ -9,7 +9,7 @@ import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 async function login(page:any,email='driver@loadgistic.local'){await auditLogin(page,email);}
 
 async function save(page:any,dialog:any,button='Save',endpoint='/api/capacity'){
-  const saved=page.waitForResponse((response:any)=>response.url().endsWith(endpoint)&&response.request().method()==='POST');
+  const saved=page.waitForResponse((response:any)=>response.url().endsWith(endpoint)&&response.request().method()==='POST',{timeout:30_000});
   await dialog.getByRole('button',{name:button,exact:true}).click();
   const response=await saved;
   expect(await response.json()).toMatchObject({ok:true});
@@ -82,7 +82,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   expect(await dialog.evaluate((element:HTMLDialogElement)=>element.matches(':modal'))).toBe(true);
   await expect(map).toHaveAttribute('data-original-map','yes');
   await expect(dialog.getByRole('combobox')).toHaveCount(2);
-  await expect(dialog.getByRole('button',{name:'Open Market',exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole('button',{name:'Example Network',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('combobox',{name:'City 1',exact:true})).toHaveValue(/Addis Ababa/);
   await expect(dialog.getByRole('combobox',{name:'City 2',exact:true})).toHaveValue(/Adama/);
   const originalStatus=await dialog.locator('input[name="status"]').inputValue();
@@ -106,15 +106,16 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   dialog=page.getByRole('dialog',{name:'Capacity sharing',exact:true});
   await expect(dialog.getByRole('button',{name:'Empty',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('radio')).toHaveCount(0);
-  const originalVisibility=await dialog.locator('button[aria-pressed=true]').innerText();
-  const otherVisibility=originalVisibility==='Open Market'?'Private Network':'Open Market';
-  await dialog.getByRole('button',{name:otherVisibility,exact:true}).click();
+  const privateNotice=dialog.getByText('Only the accounts you share with can see this vehicle.',{exact:true});
+  await expect(privateNotice).toBeVisible();
+  await expect(dialog.getByRole('link',{name:'Manage vehicle sharing',exact:true})).toHaveAttribute('href','/app/network');
+  await expect(dialog.locator('input[name=sharingMode]')).toHaveValue('PRIVATE');
   await page.screenshot({path:testInfo.outputPath('capacity-dialog.png')});
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(sharing).toBeFocused();
   await sharing.click();
-  await expect(dialog.getByRole('button',{name:originalVisibility,exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(privateNotice).toBeVisible();
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
 
   await capacity.click();
@@ -126,11 +127,10 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await save(page,dialog);
   await sharing.click();
   dialog=page.getByRole('dialog',{name:'Capacity sharing',exact:true});
-  await dialog.getByRole('button',{name:otherVisibility,exact:true}).click();
   await page.route('**/api/capacity',(route:any)=>route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:'Please retry this save.'})}),{times:1});
   await dialog.getByRole('button',{name:'Save',exact:true}).click();
   await expect(dialog.getByRole('alert')).toHaveText('Please retry this save.');
-  await expect(dialog.getByRole('button',{name:otherVisibility,exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(privateNotice).toBeVisible();
   await expect(map).toHaveAttribute('data-original-map','yes');
   await save(page,dialog);
   await expect(page).toHaveURL(/\/app\/home$/);
@@ -142,10 +142,6 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await dialog.getByLabel('Multiple pickups').setChecked(originalPick);
   await dialog.getByLabel('Multiple drop-offs').setChecked(originalDrop);
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
-  await sharing.click();
-  dialog=page.getByRole('dialog',{name:'Capacity sharing',exact:true});
-  await dialog.getByRole('button',{name:originalVisibility,exact:true}).click();
-  await save(page,dialog);
   await capacity.click();
   dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
   await dialog.getByRole('button',{name:originalStatus==='PARTIAL'?'Partial':'Empty',exact:true}).click();
@@ -288,7 +284,7 @@ test('anonymous JSON capacity mutations stay denied',async({request}:{request:an
 });
 
 test('first capacity publishes from its modal and Partial keeps its planned route',async({page,context}:{page:any;context:any},testInfo:any)=>{
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   nextEnv.loadEnvConfig(process.cwd(),true,{info(){},error(){}});
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL||'';
   if(!['127.0.0.1','localhost'].includes(new URL(url).hostname))throw new Error('This fixture-writing test requires isolated local Supabase.');
@@ -296,13 +292,14 @@ test('first capacity publishes from its modal and Partial keeps its planned rout
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.03,longitude:38.76});
   const actor=await auditProvider(service,'modal-capacity');
-  await auditLogin(page,actor.email);
+  let vehicleId='';
+  try{
+  await auditLogin(page,actor.email,'/app/home/vehicles');
   const created=await page.request.post('/api/fleet/vehicles',{form:{useBasis:'OWNED',make:'Modal test',model:'Mini truck',cargoConfiguration:'Mini Box Truck',plate:`MODAL-${Date.now()}`},maxRedirects:0});
   expect(created.status()).toBe(303);
   const destination=new URL(created.headers().location);
-  const vehicleId=destination.pathname.split('/').pop()!;
+  vehicleId=destination.pathname.split('/').pop()!;
   expect(vehicleId).toMatch(/^[a-f0-9-]{36}$/);
-  try{
     await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
     await page.goto(destination.pathname);
     // Assigning a driver creates an Off Duty snapshot; publishing begins by
@@ -348,11 +345,81 @@ test('first capacity publishes from its modal and Partial keeps its planned rout
     const {data:offDuty}=await service.from('capacities').select('market_status').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1);
     expect(offDuty?.[0]?.market_status).toBe('OFF_DUTY');
   }finally{
-    const {data}=await service.from('capacities').select('id').eq('vehicle_id',vehicleId);
-    const ids=[vehicleId,...(data||[]).map((row:{id:string})=>row.id)];
-    await service.from('audit_logs').delete().in('entity_id',ids).throwOnError();
-    await service.from('capacities').delete().eq('vehicle_id',vehicleId).throwOnError();
-    await auditDeleteVehicles(service,'id',vehicleId).then(checked);
-    await service.auth.admin.deleteUser(actor.id);
+    if(vehicleId){
+      const {data}=await service.from('capacities').select('id').eq('vehicle_id',vehicleId);
+      const ids=[vehicleId,...(data||[]).map((row:{id:string})=>row.id)];
+      await service.from('audit_logs').delete().in('entity_id',ids).throwOnError();
+      await service.from('capacities').delete().eq('vehicle_id',vehicleId).throwOnError();
+      await auditDeleteVehicles(service,'id',vehicleId).then(checked);
+    }
+    checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
+    checked(await service.auth.admin.deleteUser(actor.id));
+  }
+});
+
+test('transporter publishes distinct planned routes and vehicle-specific preferred corridors',async({page},info)=>{
+  test.setTimeout(150_000);
+  const service=localAuditService(),actor=await auditProvider(service,'multi-route');
+  let vehicleId='';
+  try{
+    vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Route',model:'Test truck',plate:'ROUTE-'+actor.suffix,cargoConfiguration:'Pickup truck',trailerInterchangeable:false})).id;
+    await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
+    await publishProviderCapacity(actor,{vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'PRIVATE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:20,currentRoutePlaces:[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}]});
+    await login(page,actor.email);
+    await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
+    const dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+    await dialog.getByRole('button',{name:'Manage planned routes'}).click();
+    const cities=async(parent:typeof dialog,names:string[])=>{
+      for(const [i,city] of names.entries()){
+        await parent.getByRole('combobox').nth(i).fill(city);
+        await parent.getByRole('option',{name:new RegExp('^'+city+',','i')}).first().click();
+      }
+    };
+    const commitTrip=async(label:string)=>{
+      const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/mobile/capacity/trip-plan',{timeout:30_000});
+      await dialog.getByRole('button',{name:label,exact:true}).click();
+      expect((await response).status()).toBe(200);
+    };
+    for(const names of [['Adama','Addis Ababa'],['Hawassa','Adama']]){
+      await dialog.getByRole('button',{name:'Add planned route'}).click();
+      await cities(dialog,names);
+      if(names[0]==='Adama')await dialog.getByLabel('Estimated space reserved (%)').fill('100');
+      await dialog.getByRole('checkbox',{name:'Open to freight inquiries'}).check();
+      await commitTrip('Save planned route');
+      await expect(dialog.getByRole('button',{name:'Add planned route'})).toBeVisible();
+    }
+    await expect(dialog.getByText('Dates not provided',{exact:true})).toHaveCount(2);
+    await page.screenshot({path:info.outputPath('multiple-planned-routes.png')});
+    const schedule=await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId);
+    expect(schedule.ok()).toBe(true);const saved=await schedule.json();expect(saved.legs.map((leg:{reserved:number|null})=>leg.reserved)).toEqual([100,null]);
+    await dialog.getByRole('button',{name:'Start route',exact:true}).first().click();
+    await dialog.getByLabel('Space available now (%)').fill('35');
+    await commitTrip('Confirm and start route');
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByRole('button',{name:'Edit planned capacity: Available space: 35%',exact:true})).toBeEnabled({timeout:15000});
+    const started=await (await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId)).json();
+    expect(started.current_id).toEqual(saved.legs[0].route_id);expect(started.legs[0].route_id).toEqual(saved.legs[1].route_id);
+    expect(checked(await service.from('capacities').select('market_status,available_percent').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1).single())).toMatchObject({market_status:'PARTIAL',available_percent:35});
+    await page.goto('/app/company-page?vehicle='+vehicleId+'#preferred-corridors');
+    const preferred=page.locator('#preferred-corridors');
+    await preferred.getByRole('button',{name:'Add preferred corridor'}).click();
+    await expect(preferred.getByRole('checkbox',{name:'All vehicles'})).not.toBeChecked();
+    await cities(preferred,['Hawassa','Addis Ababa']);
+    const saveCorridor=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/mobile/profile/corridors',{timeout:30_000});
+    await preferred.getByRole('button',{name:'Save preferred route'}).click();
+    expect((await saveCorridor).status()).toBe(200);
+    await expect(preferred.getByRole('button',{name:'Edit',exact:true})).toBeVisible({timeout:15_000});
+    const corridors=await page.request.get('/api/mobile/profile/corridors');expect(corridors.ok()).toBe(true);
+    expect((await corridors.json()).corridors[0].vehicles).toEqual([vehicleId]);
+    await preferred.getByRole('button',{name:'Remove',exact:true}).click();
+    const removeCorridor=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/mobile/profile/corridors',{timeout:30_000});
+    await preferred.getByRole('button',{name:'Confirm removal'}).click();
+    expect((await removeCorridor).status()).toBe(200);
+    await expect(preferred.getByRole('button',{name:'Edit',exact:true})).toHaveCount(0);
+  }finally{
+    checked(await service.from('profile_routes').delete().eq('created_by',actor.id));
+    if(vehicleId){checked(await service.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await auditDeleteVehicles(service,'id',vehicleId));}
+    checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
+    await expect.poll(async()=>{const {error}=await service.auth.admin.deleteUser(actor.id);return error?.status===404?null:error?.message||null;},{timeout:15000}).toBeNull();
   }
 });

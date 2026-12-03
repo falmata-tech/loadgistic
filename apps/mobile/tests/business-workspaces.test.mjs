@@ -22,6 +22,13 @@ test('native transport and local proxy share bounded authenticated business path
  }
  for(const path of ['https://foreign.test/api/business-workspaces','//foreign.test/api/business-workspaces','/api/admin/accounts','/api/business-workspaces/not-a-uuid','/api/business-workspaces/../../admin','/api/business-workspaces/%2e%2e/admin','/api/business-workspaces#tracking','/api/business-workspaces\\admin'])assert.equal(businessApiPathAllowed(path),false,path);
  assert.equal(businessApiArrayResponse('/api/business-workspaces/search?q=x'),true);assert.equal(businessApiArrayResponse(`/api/business-workspaces/${workspace}/capacity`),false);
+ const lanes=`/api/business-workspaces/${workspace}/saved-lanes`;
+ assert.equal(businessApiArrayResponse(lanes),true);
+ assert.equal(allowedPath(lanes),true);
+ for(const denied of [lanes+'?actor=other',lanes+'/'+foreign]){
+  assert.equal(businessApiPathAllowed(denied),false);
+  assert.equal(allowedPath(denied),false);
+ }
 });
 test('native broker photo paths stay within one authenticated workspace and bounded query',()=>{
  const collection=`/api/business-workspaces/${workspace}/capacity/photos`;
@@ -83,4 +90,16 @@ test('business capacity reads every authorized page, binds workspace/filter and 
  assert.deepEqual(pages,[['a'],['a','b']]);assert.ok(calls.every(path=>path.startsWith(`/api/business-workspaces/${workspace}/capacity?`)));assert.ok(calls.every(path=>new URL(path,'http://local.test').searchParams.get('vehicleCategory')===vehicleCategory));assert.match(calls[1],/cursor=next/);
  const controller=new AbortController();let published=false;
  await loadBusinessCapacity(workspace,controller.signal,()=>{published=true;},async()=>{controller.abort();return {items:[row('secret')],hasMore:false,nextCursor:null};});assert.equal(published,false);
+});
+
+test('a broker’s planned fully reserved filter survives every page without changing physical load status',async()=>{
+ const calls=[],published=[],signal=new AbortController().signal;
+ const row={id:'truck',assigned_driver_first_name:'Driver',status:'FULL',availability_geometry:'ROUTE',
+  current_route_points:[{lat:9,lng:38,label:'A'},{lat:10,lng:39,label:'B'}]};
+ await loadBusinessCapacity(workspace,signal,items=>published.push(items),async path=>{
+  calls.push(new URL(path,'http://local.test'));
+  return calls.length===1?{items:[],hasMore:true,nextCursor:'next'}:{items:[row],hasMore:false,nextCursor:null};
+ },{routeScope:'PLANNED',status:'FULL'});
+ assert.equal(calls.length,2);assert.equal(published.at(-1)[0].status,'FULL');
+ for(const path of calls){assert.equal(path.searchParams.get('routeScope'),'PLANNED');assert.equal(path.searchParams.get('status'),'FULL');}
 });

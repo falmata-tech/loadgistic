@@ -1,5 +1,6 @@
 import {capacityJourneyInput} from '../../../../src/lib/capacity-journey.js';
 import {CapacityTruckContact,CapacityTruckDetails} from './capacity-truck-details';
+import {ExampleCargoPhoto} from './example-cargo-photo';
 import {BusinessCargoSpacePhoto} from './business-cargo-space-photo';
 import {capacityDetailFrame} from '../map/capacity-detail-frame';
 import {useLanguage} from '../localization/provider';
@@ -18,36 +19,38 @@ import { markerLocation,signalBounds,signalPaths } from '../map/capacity-geometr
 import {createVisibleQuery} from '../map/visible-query';
 import {createCapacityCameraIntent,expandCapacityCluster,type CapacityCameraIntent} from '../map/capacity-camera-intent';
 import {locationRadiusMinimumZoom} from '../../../../src/lib/map-signal-offset.js';
-import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import { vehicleConfigurationImage } from '../../../../src/lib/vehicle-configurations';
 import { apiOrigin } from '../api/http';
 import {palette} from './ui';
-import {capacityMapColors,capacityStatusPresentation} from '../theme/capacity-status-presentation';
+import {capacityMapColors,capacityStatusPresentation,capacityMarkerLabel,capacityClusterLabel} from '../theme/capacity-status-presentation';
 import {localizedUpdateLabel} from '../../../../src/lib/i18n/update-label.js';
 type VisiblePoint=MapPoint;
-const colors={truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,current:capacityMapColors.planned,regular:capacityMapColors.selectedPreferred};
+const colors={truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,current:capacityMapColors.planned,leg:'#087b75',regular:capacityMapColors.selectedPreferred};
 const EXPO_CAPACITY_CAMERA={...DEFAULT_CAPACITY_CAMERA,zoom:DEFAULT_CAPACITY_CAMERA.zoom-1};
 const INFO_CONTROL_WIDTH=116;
 const INFO_CONTROL_RIGHT=8;
 const INFO_CONTROL_CLEARANCE=INFO_CONTROL_WIDTH+INFO_CONTROL_RIGHT+8;
 const MAX_CAPACITY_ZOOM=20;
 const NO_OWN_SIGNALS:string[]=[];
-const ownSourceId=(status:'EMPTY'|'PARTIAL')=>`${capacitySourceIds[status]}-own`;
-const ownLayerIds=(status:'EMPTY'|'PARTIAL')=>[`${ownSourceId(status)}-clusters`,`${ownSourceId(status)}-trucks`];
+const ownSourceId=(status:CapacitySignal['status'])=>`${capacitySourceIds[status]}-own`;
+const ownLayerIds=(status:CapacitySignal['status'])=>[`${ownSourceId(status)}-clusters`,`${ownSourceId(status)}-trucks`];
 type InfoKind=keyof typeof colors;
 type ClusterPicker={label:string;vehicles:CapacitySignal[]};
-function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId}:{items:CapacitySignal[];ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string}) {
- const {t}=useLanguage();
+function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId,examplePhoto=false}:{examplePhoto?:boolean;items:CapacitySignal[];examplesDisclosed?:boolean;ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string}) {
+ const {t,locale}=useLanguage();
  const host=useRef<View>(null),windowSize=useWindowDimensions();
  const [modalFrame,setModalFrame]=useState({left:0,top:0,width:windowSize.width,height:windowSize.height});
  const latestView=useRef<Pick<ViewState,'center'|'zoom'|'bearing'|'pitch'>>({center:[39.5,9],zoom:5,bearing:0,pitch:0});
  const cameraIntent=useRef<CapacityCameraIntent|null>(null);
  useLayoutEffect(()=>{const intent=createCapacityCameraIntent();cameraIntent.current=intent;return()=>{intent.close();cameraIntent.current=null;};},[]);
  const previousView=useRef<typeof latestView.current|null>(null);
- const [info,setInfo]=useState<{id:string;kind:InfoKind;index:number}|null>(null);
+ const [info,setInfo]=useState<{id:string;kind:InfoKind;key:string}|null>(null);
  const [picker,setPicker]=useState<ClusterPicker|null>(null);
  const [legendOpen,setLegendOpen]=useState(false);
- const camera=useRef<CameraRef>(null),emptySource=useRef<GeoJSONSourceRef>(null),partialSource=useRef<GeoJSONSourceRef>(null),ownEmptySource=useRef<GeoJSONSourceRef>(null),ownPartialSource=useRef<GeoJSONSourceRef>(null),map=useRef<MapRef>(null);
+ const camera=useRef<CameraRef>(null),emptySource=useRef<GeoJSONSourceRef>(null),partialSource=useRef<GeoJSONSourceRef>(null),ownEmptySource=useRef<GeoJSONSourceRef>(null),ownPartialSource=useRef<GeoJSONSourceRef>(null),fullSource=useRef<GeoJSONSourceRef>(null),ownFullSource=useRef<GeoJSONSourceRef>(null),map=useRef<MapRef>(null);
+ const sources={EMPTY:emptySource,PARTIAL:partialSource,FULL:fullSource};
+ const ownSources={EMPTY:ownEmptySource,PARTIAL:ownPartialSource,FULL:ownFullSource};
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[zoom,setZoom]=useState(5),[visible,setVisible]=useState<VisiblePoint[]>([]);
  const fitted=useRef(false),signature=useRef('');
  const visibleQuery=useRef<ReturnType<typeof createVisibleQuery<VisiblePoint[]>>|null>(null);
@@ -99,11 +102,15 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
  const radiusData=useMemo<FeatureCollection<Polygon>>(()=>({
   type:'FeatureCollection',features:radius?[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[radius.points]}}]:[]
  }),[radius]);
+ const pathMatches=useCallback((path:typeof paths[number])=>{
+  const id=path.kind==='current'?'current':path.kind==='leg'?selected?.plannedLegs?.[path.routeIndex??0]?.routeId:undefined;
+  return Boolean(id&&selected?.matchedRoutes?.includes(id));
+ },[selected]);
  const pathData=useMemo<FeatureCollection<LineString>>(()=>({
-  type:'FeatureCollection',features:paths.flatMap((path,index)=>path.kind==='location'&&!radius?[]:[
-   {type:'Feature',properties:{kind:path.kind,index},geometry:{type:'LineString',coordinates:path.points}}
+  type:'FeatureCollection',features:paths.flatMap(path=>path.kind==='location'&&!radius?[]:[
+   {type:'Feature',properties:{kind:path.kind,key:path.key,matched:pathMatches(path)},geometry:{type:'LineString',coordinates:path.points}}
   ])
- }),[paths,radius]);
+ }),[paths,radius,pathMatches]);
  const displayPoints=focusedMarkers(visible,selected?.id,selected?markerLocation(selected):null);
  const offsets=useMemo(()=>capacityMarkerOffsets(visible,zoom),[visible,zoom]);
  const selectVehicle=(item:CapacitySignal)=>{
@@ -112,10 +119,10 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
   onSelect(item);
  };
  const clusterLabel=(status:CapacitySignal['status'],count:number,mine?:boolean)=>
-  `${mine?t('Your vehicles')+' · ':''}${t(status==='PARTIAL'?'{count} partly loaded vehicles':'{count} empty vehicles',{count})}`;
+  `${mine?t('Your vehicles')+' · ':''}${t(capacityClusterLabel(status),{count})}`;
  const showPoint=async(point:VisiblePoint)=>{
   cameraIntent.current?.gesture();
-  if(selected){setInfo({id:selectedIdentity!,kind:'truck',index:-1});return;}
+  if(selected){setInfo({id:selectedIdentity!,kind:'truck',key:'truck'});return;}
   if(point.cluster===null){
    const item=items.find(candidate=>candidate.id===point.itemId);
    if(item)selectVehicle(item);
@@ -124,7 +131,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
   const {status,cluster}=point;
   const intent=cameraIntent.current;
   if(!status||!intent)return;
-  const source=(point.mine?(status==='EMPTY'?ownEmptySource:ownPartialSource):(status==='EMPTY'?emptySource:partialSource)).current;
+  const source=(point.mine?ownSources:sources)[status].current;
   const failed=()=>setError(t('Could not open these vehicles. Try again.'));
   if(latestView.current.zoom<MAX_CAPACITY_ZOOM){
    await expandCapacityCluster(intent,async()=>source?.getClusterExpansionZoom(cluster),expansion=>{
@@ -164,34 +171,49 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
   }
   latestView.current=view;
  };
- const active=info?.id===selectedIdentity?info:null;
+ const activePathIndex=info?paths.findIndex(path=>path.key===info.key):-1;
+ const active=info?.id===selectedIdentity&&info&&(info.kind==='truck'||activePathIndex>=0)?{...info,index:activePathIndex}:null;
  const detailFrame=active?.kind==='truck'?capacityDetailFrame(modalFrame,windowSize):modalFrame;
  const measureModal=useCallback(()=>host.current?.measureInWindow((left,top,width,height)=>{if(width&&height)setModalFrame({left,top,width,height});}),[]);
- useEffect(()=>{if(active)measureModal();},[active,measureModal,windowSize.width,windowSize.height]);
- const label=(kind:InfoKind)=>kind==='truck'?'Vehicle details':kind==='location'?'Approximate location':kind==='regular'?(selected?.regular[0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):'Planned route';
- const choices: {kind:InfoKind;index:number}[]=selected?[{kind:'truck',index:-1},...paths.map((path,index)=>({kind:path.kind,index}))]:[];
- const actionLabel=(kind:InfoKind)=>kind==='truck'?'Vehicle and driver':label(kind);
+ const activeKey=active?.key;
+ useEffect(()=>{if(activeKey)measureModal();},[activeKey,measureModal,windowSize.width,windowSize.height]);
+ const label=(kind:InfoKind,index=active?.index??-1)=>kind==='truck'?'Vehicle details':kind==='location'?(selected?.locationIsLastReported?'Last reported area':'Approximate location'):kind==='leg'?'Planned route':kind==='regular'?(selected?.regular[paths[index]?.routeIndex??0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):(privatePhotoWorkspaceId||selected?.currentRouteId||selected?.plannedLegs?.length||selected?.matchedRoutes?.length?'Current route':'Planned route');
+ const choices: {kind:InfoKind;index:number;key:string}[]=selected?[{kind:'truck',index:-1,key:'truck'},...paths.map((path,index)=>({kind:path.kind,index,key:path.key}))]:[];
+ const actionLabel=(kind:InfoKind,index:number)=>{
+  const title=t(kind==='truck'?'Vehicle and driver':label(kind,index));
+  const routeIndex=paths[index]?.routeIndex??0;
+  if(kind==='leg'||(kind==='regular'&&(selected?.regular.length||0)>1)){
+   const points=kind==='leg'?selected?.plannedLegs?.[routeIndex]?.points:selected?.regular[routeIndex]?.points;
+   return title+' '+(routeIndex+1)+(points?.length?' · '+points[0].label.split(',')[0]+(kind==='leg'?' → ':' ↔ ')+points.at(-1)?.label.split(',')[0]:'');
+  }
+  return title;
+ };
  const selectedSpace=availableSpacePercent(selected?.status,selected?.availablePercent,selected?.availablePercentReportedAt);
+ const choiceMatches=(index:number)=>Boolean(paths[index]&&pathMatches(paths[index]));
  const regular=active?.kind==='regular';
- const regularSignal=regular?selected?.regular[0]:null;
+ const regularSignal=regular?selected?.regular[paths[active.index]?.routeIndex??0]:null;
  const area=regular?regularSignal?.geometry==='RADIUS':false;
- const routeNames=regular?regularSignal?.points:selected?.currentPoints;
+ const leg=active?.kind==='leg'?selected?.plannedLegs?.[paths[active.index]?.routeIndex??0]:null;
+ const reportedAt=leg?routeReportTime(leg.spaceUpdatedAt,locale):'';
+ const photoRouteId=active?.kind==='leg'?leg?.routeId:active?.kind==='current'?selected?.currentRouteId:undefined;
+ const routeNames=leg?leg.points:regular?regularSignal?.points:selected?.currentPoints;
  return <View ref={host} collapsable={false} onLayout={measureModal} onTouchStart={()=>cameraIntent.current?.gesture()} onPointerDown={()=>cameraIntent.current?.gesture()} style={styles.map}>
  <Map ref={map} style={styles.map} mapStyle={mapStyle} attribution onPress={()=>setPicker(null)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onDidFinishLoadingMap={()=>{setReady(true);setError('');}} onDidFinishRenderingFrame={()=>void refreshVisible()} onRegionIsChanging={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);visibleQuery.current?.moving();}} onRegionDidChange={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);setZoom(event.nativeEvent.zoom);visibleQuery.current?.settled();}}>
  <Camera ref={camera} initialViewState={{center:[initialCamera.longitude,initialCamera.latitude],zoom:initialCamera.zoom}} maxZoom={MAX_CAPACITY_ZOOM}/>
  <GeoJSONSource id="location-radius-fill" data={radiusData}>
   <Layer id="location-radius-shade" type="fill" paint={{'fill-color':colors.location,'fill-opacity':.09,'fill-antialias':false}}/>
  </GeoJSONSource>
- <GeoJSONSource id="selected-signals" data={pathData} onPress={event=>{event.stopPropagation();const feature=event.nativeEvent.features[0];const kind=feature?.properties?.kind as InfoKind;if(selected&&kind in colors)setInfo({id:selectedIdentity!,kind,index:Number(feature?.properties?.index)||0});}}>
+ <GeoJSONSource id="selected-signals" data={pathData} onPress={event=>{event.stopPropagation();const feature=event.nativeEvent.features[0];const path=paths.find(candidate=>candidate.key===feature?.properties?.key);if(selected&&path)setInfo({id:selectedIdentity!,kind:path.kind,key:path.key});}}>
  <Layer id="location-outline" type="line" filter={['==',['get','kind'],'location']} paint={{'line-color':colors.location,'line-width':2,'line-opacity':.8}}/>
- <Layer id="current-route" type="line" filter={['==',['get','kind'],'current']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':colors.current,'line-width':5}}/>
+ <Layer id="current-route" type="line" filter={['==',['get','kind'],'current']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':colors.current,'line-width':['case',['get','matched'],8,5]}}/>
+ <Layer id="onward-route" type="line" filter={['==',['get','kind'],'leg']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':colors.leg,'line-width':['case',['get','matched'],7,4],'line-dasharray':[3,1]}}/>
  <Layer id="regular-route" type="line" filter={['==',['get','kind'],'regular']} layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':colors.regular,'line-width':4,'line-dasharray':[1,2]}}/>
  </GeoJSONSource>
- {capacityStatuses.map(status=><GeoJSONSource key={status} ref={status==='EMPTY'?emptySource:partialSource} id={capacitySourceIds[status]} data={data[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
+ {capacityStatuses.map(status=><GeoJSONSource key={status} ref={sources[status]} id={capacitySourceIds[status]} data={data[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
  <Layer id={capacityLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
  <Layer id={capacityLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
- {capacityStatuses.map(status=><GeoJSONSource key={`own-${status}`} ref={status==='EMPTY'?ownEmptySource:ownPartialSource} id={ownSourceId(status)} data={ownData[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
+ {capacityStatuses.map(status=><GeoJSONSource key={`own-${status}`} ref={ownSources[status]} id={ownSourceId(status)} data={ownData[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
  <Layer id={ownLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
  <Layer id={ownLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
@@ -204,14 +226,14 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
     const load=emptyShipmentPreferenceLabel(percent,item?.acceptedLoads);
     const pointLabel=point.cluster!==null
       ? (zoom<MAX_CAPACITY_ZOOM
-        ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(status==='EMPTY'?'Empty':'Partial')})}`
+        ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(capacityMarkerLabel(status))})}`
         : clusterLabel(status,point.count,isOwn))
-      : `${isOwn?t('Your vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${locationSourceLabel(item!.locationSource)?', '+t(locationSourceLabel(item!.locationSource)):''}${item!.locationIsDemo?', '+t('Demo location'):''}`;
+      : `${isOwn?t('Your vehicle')+', ':''}${item!.accountIsDemo&&!examplesDisclosed?t('Example vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${item!.matchedRoutes?.length||item!.plannedLegs?.length?t('Current route')+', ':''}${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${locationSourceLabel(item!.locationSource)?', '+t(locationSourceLabel(item!.locationSource)):''}${item!.locationIsDemo?', '+t('Demo location'):''}`;
     return <Marker key={point.key} id={point.key} lngLat={point.coordinate} offset={!selected?(offsets[point.key]||[0,0]):[0,0]} onPress={()=>void showPoint(point)}>
      <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:capacityColors[status]},isOwn&&styles.ownCluster]:styles.markerContents}>
       {point.cluster!==null?<>
        <Text style={[styles.count,{color:'#fff'}]}>{point.count}</Text>
-       <Text style={[styles.clusterStatus,{color:'#fff'}]}>{t(status==='EMPTY'?'Empty':'Partial')}</Text>
+       <Text style={[styles.clusterStatus,{color:'#fff'}]}>{t(capacityMarkerLabel(status))}</Text>
        {isOwn&&<View pointerEvents="none" style={styles.ownBadge}><Text style={styles.ownBadgeText}>★</Text></View>}
       </>:<View style={[styles.truckWrap,isOwn&&styles.ownTruckWrap]}>
        {selectedId===item!.id&&<View pointerEvents="none" style={styles.selectedOutline}/>}
@@ -234,13 +256,14 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
    {ownSignalIds.length>0&&<View style={styles.mapKeyItem}><Text style={{width:16,textAlign:'center',color:palette.ink}}>★</Text><Text style={styles.mapKeyText}>{t('Your vehicle')}</Text></View>}
    <View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.EMPTY.color}]}/><Text style={styles.mapKeyText}>{t('Empty')}</Text></View>
    <View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.PARTIAL.color}]}/><Text style={styles.mapKeyText}>{t('Partial')}</Text></View>
+   {(Boolean(privatePhotoWorkspaceId)||items.some(item=>item.status==='FULL'))&&<View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.FULL.color}]}/><Text style={styles.mapKeyText}>{t('Full')}</Text></View>}
    <View style={styles.mapKeyItem}><View style={styles.mapKeyLocation}/><Text style={styles.mapKeyText}>{t('Approximate location')}</Text></View>
    <View style={styles.mapKeyItem}><View style={styles.mapKeyRoute}/><Text style={styles.mapKeyText}>{t('Planned route')}</Text></View>
    <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferredArea}/><Text style={styles.mapKeyText}>{t('Preferred area')}</Text></View>
    <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferred}/><Text style={styles.mapKeyText}>{t('Preferred route')}</Text></View>
   </ScrollView>}
  </View>}
- {!!selected&&<ScrollView style={[styles.infoControls,{top:topInset,bottom:bottomInset}]} contentContainerStyle={{gap:6}} showsVerticalScrollIndicator={false}>{choices.map(choice=><Pressable key={`${choice.kind}:${choice.index}`} accessibilityRole="button" accessibilityLabel={t(actionLabel(choice.kind))} accessibilityState={{selected:active?.kind===choice.kind}} onPress={()=>setInfo({id:selectedIdentity!,...choice})} style={[styles.infoControl,{borderLeftColor:colors[choice.kind]},(choice.kind==='truck'||choice.kind==='location')&&styles.neutralControl,active?.kind===choice.kind&&{backgroundColor:palette.blueSoft,borderColor:colors[choice.kind]}]}><Text style={styles.controlLabel}>{t(actionLabel(choice.kind))}</Text>{choice.kind==='truck'?<AppIcon name="truck" size={16} color={palette.ink}/>:choice.kind==='location'?<AppIcon name="location" size={16} color={colors.location}/>:<Text style={{fontSize:18,fontWeight:'700',color:colors[choice.kind]}}>…</Text>}</Pressable>)}</ScrollView>}
+ {!!selected&&<ScrollView style={[styles.infoControls,{top:topInset,bottom:bottomInset}]} contentContainerStyle={{gap:6}} showsVerticalScrollIndicator={false}>{choices.map(choice=><Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={[actionLabel(choice.kind,choice.index),choiceMatches(choice.index)&&t('Matches filters')].filter(Boolean).join(' · ')} accessibilityState={{selected:active?.kind===choice.kind&&active.index===choice.index}} onPress={()=>setInfo({id:selectedIdentity!,...choice})} style={[styles.infoControl,{borderLeftColor:colors[choice.kind]},(choice.kind==='truck'||choice.kind==='location')&&styles.neutralControl,active?.kind===choice.kind&&active.index===choice.index&&{backgroundColor:palette.blueSoft,borderColor:colors[choice.kind]}]}><View style={{flexShrink:1}}><Text style={styles.controlLabel}>{actionLabel(choice.kind,choice.index)}</Text>{choiceMatches(choice.index)&&<Text style={styles.matchLabel}>{t('Matches filters')}</Text>}</View>{choice.kind==='truck'?<AppIcon name="truck" size={16} color={palette.ink}/>:choice.kind==='location'?<AppIcon name="location" size={16} color={colors.location}/>:<Text style={{fontSize:18,fontWeight:'700',color:colors[choice.kind]}}>…</Text>}</Pressable>)}</ScrollView>}
  {/* Android resolves overlapping native marker rectangles before React handlers. */}
  {!!selected&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back to map')} onPress={()=>{setInfo(null);onDeselect();}} style={[styles.selectionExit,{position:'absolute',left:12,top:topInset}]}><Text style={{fontSize:28,color:'#155eef'}}>×</Text></Pressable>}
  {!!error&&<Text accessibilityRole="alert" style={[styles.error,{top:topInset+(selected?50:0),right:selected?INFO_CONTROL_CLEARANCE:16}]}>{error}</Text>}
@@ -259,7 +282,7 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
       <Pressable accessibilityRole="button" onPress={()=>selectVehicle(item)} style={styles.pickerRow}>
        <View style={styles.pickerIdentity}>
         <Text style={styles.infoTitle}>{item.truck}</Text>
-        <Text style={styles.pickerProvider}>{item.provider}</Text>
+        <Text style={styles.pickerProvider}>{item.provider}{item.accountIsDemo&&!examplesDisclosed?` · ${t('Example vehicle')}`:''}</Text>
        </View>
        <AppIcon name="next" size={16} color={palette.ink}/>
       </Pressable>
@@ -268,20 +291,24 @@ function CapacityMap({items,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,sele
    </View>
   </View>
  </Modal>}
- {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:colors[active.kind]}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView testID={active.kind==='truck'?'vehicle-overview-content':undefined} style={{flexGrow:0,flexShrink:1}} contentContainerStyle={active.kind==='truck'?{padding:10,gap:7}:{padding:14,gap:12}}>
- {active.kind==='truck'?<CapacityTruckDetails truck={selected} privatePhoto={privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:null}/>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
+ {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal accessibilityLabel={active.kind==='truck'&&selected.accountIsDemo&&examplesDisclosed?t('Example vehicle'):undefined} style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:colors[active.kind]}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView testID={active.kind==='truck'?'vehicle-overview-content':undefined} style={{flexGrow:0,flexShrink:1}} contentContainerStyle={active.kind==='truck'?{padding:10,gap:7}:{padding:14,gap:12}}>
+ {active.kind==='truck'?<CapacityTruckDetails compact={Boolean(privatePhotoWorkspaceId||examplePhoto)} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:examplePhoto&&selected.accountIsDemo?<ExampleCargoPhoto key={selected.id}/>:null}/>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
  {regular&&!area&&<Text style={styles.summary}>{t('Both directions')}</Text>}
  {active?.kind==='current'&&selected?.journeyStartAt?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(selected.journeyStartAt).replace('T',' ')})}</Text>:null}
  {active?.kind==='current'&&selected?.journeyEndAt?<Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(selected.journeyEndAt).replace('T',' ')})}</Text>:null}
- {!regular&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
+ {leg&&<><Text style={styles.summary}>{plannedSpaceSummary(leg.reserved,t)}</Text>{Boolean(reportedAt)&&<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>}<Text style={styles.infoText}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>{leg.starts&&leg.ends?<><Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(leg.starts).replace('T',' ')})}</Text><Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(leg.ends).replace('T',' ')})}</Text></>:<Text style={styles.infoText}>{t('Dates not provided')}</Text>}</>}
+ {!leg&&!regular&&!selected.journeyStartAt&&!selected.journeyEndAt&&<Text style={styles.infoText}>{t('Dates not provided')}</Text>}
+ {!leg&&!regular&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
  {regular&&!area?<Text style={styles.infoText}>{routeNames?.map(point=>point.label).join(' ↔ ')}</Text>:<View style={area?styles.areaPlaces:undefined}>{routeNames?.map((point,index)=>area?<Text key={index} style={styles.areaPlace}>{point.label}</Text>:<View key={index}><View style={styles.stop}><Text style={[styles.stopNumber,{borderColor:colors[active.kind]}]}>{index+1}</Text><Text style={[styles.infoText,{flex:1,fontWeight:'600'}]}>{point.label}</Text></View>{index<(routeNames?.length||0)-1&&<Text style={[styles.direction,{color:colors[active.kind]}]}>↓</Text>}</View>)}</View>}
- <Text style={styles.update}>{regular?t('Confirm availability'):localizedUpdateLabel(selected.capacityAge,t)}</Text>
+ {privatePhotoWorkspaceId&&selected.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId}/>:null}
+ {!regular&&!leg&&<Text style={styles.update}>{localizedUpdateLabel(selected.capacityAge,t)}</Text>}
  </>}
 
- </ScrollView>{active.kind==='truck'&&<CapacityTruckContact truck={selected}/>}</View></View></View></Modal>}
+ </ScrollView>{active.kind==='truck'&&<CapacityTruckContact profile={Boolean(privatePhotoWorkspaceId||examplePhoto)} example={examplePhoto} truck={selected}/>}</View></View></View></Modal>}
  </View>;
 }
 const styles=StyleSheet.create({
+ matchLabel:{fontSize:11,fontWeight:'700',color:'#05605b',marginTop:3},
  mapKey:{position:'absolute',left:12,maxWidth:230,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:'#fff',overflow:'hidden'},
  mapKeyToggle:{minHeight:44,paddingHorizontal:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},mapKeyTitle:{fontSize:12,fontWeight:'700',color:palette.ink},
  mapKeyItems:{gap:8,paddingHorizontal:10,paddingBottom:10},mapKeyItem:{flexDirection:'row',alignItems:'center',gap:8},mapKeyText:{fontSize:11,lineHeight:16,color:palette.ink,flexShrink:1},

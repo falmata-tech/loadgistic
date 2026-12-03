@@ -22,6 +22,7 @@ import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {AdminRecordDocuments} from '@/components/admin-record-documents';
 import {getAdminAccountOverview,getAdminRecordDocuments} from '@/lib/platform-admin/account';
 import {adminAccountReturnPath,adminOperationListReturnPath} from '@/lib/admin-account-navigation.js';
+import {AdminBrokerWork} from '@/components/admin-broker-work';
 import {AdminAccountOverviewView} from '@/components/admin-account-overview';
 
 const views:Record<string,{label:string;permission:keyof typeof PLATFORM_PERMISSIONS;icon:any}>={
@@ -60,7 +61,7 @@ function factsFor(record:any){
   if(record.view==='TRUCKS')return [['Owner',record.owner_name],['Cargo configuration',record.cargo_configuration],['Plate',record.plate],['Assigned Driver',record.driver_name],['Capacity',displayStatus(record.capacity_status)],['Visibility',record.capacity_visibility==='PRIVATE_NETWORK'?'Private capacity':displayStatus(record.capacity_visibility)],['Reported area',record.location_area],['Capacity updated',date(record.capacity_updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='DRIVERS')return [['Email',record.email],['Phone',record.phone],['Fleet transporter',record.owner_name],['Assigned vehicle',record.platform_number],['Capacity updates',record.can_manage_capacity?'Allowed':'Not allowed'],['Tracking updates',record.can_manage_tracking?'Allowed':'Not allowed']];
   if(record.view==='TRACKING')return [['Cargo',record.cargo_summary],['Route',`${record.origin} → ${record.destination}`],['Transporter',record.provider_name],['Vehicle',record.platform_number],['Driver',record.driver_name],['Tracking mode',displayStatus(record.tracking_mode)],['Expected pickup',record.expected_pickup_date],['Expected delivery',record.expected_delivery_date],['Updated',date(record.updated_at)]];
-  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Private Network':record.visibility==='PUBLIC_MARKET'?'Open Market':displayStatus(record.visibility)],['Planned coverage',record.availability_geometry==='ROUTE'?'Planned route':null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
+  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Private Network':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Planned coverage',record.availability_geometry==='ROUTE'?'Planned route':null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='ROUTES')return [['Transporter',record.owner_name],['Type',record.geometry==='RADIUS'?'Preferred area':'Preferred route'],['Geometry',record.geometry==='RADIUS'?'Area':'Route'],['Service',record.geometry==='RADIUS'?`Area around ${record.origin}`:`${record.origin} → ${record.destination}`],['Added',date(record.created_at)]];
   return [];
 }
@@ -87,7 +88,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     const listReturn=adminOperationListReturnPath(query.returnTo,'USERS');
     const returnTo=listReturn||`/admin/operations/users/${account.account.id}`;
     const accountActions=RecordActions({record:{...account.account,view:'USERS'},returnTo,actorId:user.id,actorIsAdmin:account.actorIsAdmin});
-    return <div className={"page admin-operation-record-page "+styles.workspace}><Flash error={query.error} success={query.success}/><AdminAccountOverviewView data={account} actions={accountActions} backHref={listReturn||'/admin/operations?view=USERS'}/></div>;
+    return <div className={"page admin-operation-record-page "+styles.workspace}><Flash error={query.error} success={query.success}/><AdminAccountOverviewView data={account} actions={accountActions} backHref={listReturn||'/admin/operations?view=USERS'}/>{account.account.role==='CUSTOMER'&&hasPlatformPermission(user,'OPERATIONS')?<AdminBrokerWork actorId={user.id} customerId={id}/>:null}</div>;
   }
   const record:any=await getAdminOperationRecord(user,view,id,query.kind||'');
   if(!record)notFound();

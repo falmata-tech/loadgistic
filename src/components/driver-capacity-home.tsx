@@ -6,6 +6,7 @@ import {Text,FeedbackText,Localized,useTranslation} from '@/components/localizat
 import React from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
+import {ownerMapRoutes} from '@/lib/trip-plan';
 import { CapacityForm } from './capacity-form';
 import {ProviderCargoSpacePhoto} from './cargo-space-photo-panel';
 import {CapacityEditDialog} from './capacity-edit-dialog';
@@ -45,7 +46,7 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
   const reportedSource=captured?'Driver’s phone':locationSourceLabel(latest?.location_source)||(!latest&&phoneSelected&&truck.driver_location?'Driver’s phone':'');
   return <section className="capacity-console capacity-summary-console restricted-duty-panel" data-testid="capacity-summary">
    <section className="capacity-saved-summary driver-map-summary" data-testid="restricted-driver-map">
-    <div className="capacity-summary-layout">{location||regular.length||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap center={location} radiusKm={location?.radius||0} availabilityStatus={available?latest.status:'OFF_DUTY'} routePoints={available&&latest.availability_geometry==='ROUTE'?latest.current_route_points||[]:[]} regularSignals={regular}/>:<PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/>}</div>
+    <div className="capacity-summary-layout">{location||regular.length||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap additionalRoutes={ownerMapRoutes(latest)} center={location} radiusKm={location?.radius||0} availabilityStatus={available?latest.status:'OFF_DUTY'} routePoints={available&&latest.availability_geometry==='ROUTE'?latest.current_route_points||[]:[]} regularSignals={regular}/>:<PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/>}</div>
     <header className="capacity-summary-map-header"><div className="card" style={{padding:12,margin:0}}><strong>{truck.make} · {truck.model}</strong><div className="meta">{truck.platform_number} · {truck.cargo_configuration||truck.category}</div>{available?<div className="capacity-space-summary">{availableSpace===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent:availableSpace}}/>}</div>:<StatusPill status="OFF_DUTY"/>}<small className="meta"><Text message="Fleet-managed capacity"/>{available&&load?<> · <Text message={load}/></>:null}</small>
       <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
       {latest?<div className="meta">{localizedSavedUpdate(latest.updated_at,t,'capacity',renderedAt)}</div>:null}
@@ -63,17 +64,17 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
   </section>;
 }
 
-export function DriverCapacityHome({ vehicles, capacities, preferredCoverage, access, ownsFleet=false, canUploadPhoto, query, renderedAt }: { vehicles: any[]; capacities: any[]; preferredCoverage:any[]; access:any; ownsFleet?:boolean; canUploadPhoto:boolean; query: Record<string,string|undefined>; renderedAt:number }) {
+export function DriverCapacityHome({ review,vehicles, capacities, preferredCoverage, access, ownsFleet=false, canUploadPhoto, query, renderedAt }: { review?:import('@/lib/capacity-reviews').CapacityReview;vehicles: any[]; capacities: any[]; preferredCoverage:any[]; access:any; ownsFleet?:boolean; canUploadPhoto:boolean; query: Record<string,string|undefined>; renderedAt:number }) {
   const latestByVehicle = new Map<string,any>();
   for (const capacity of capacities) if (!latestByVehicle.has(capacity.vehicle_id)) latestByVehicle.set(capacity.vehicle_id,capacity);
-  const vehicleOptions = vehicles.map(vehicle => ({ id:String(vehicle.id), label:String(vehicle.label), make:String(vehicle.make||''), model:String(vehicle.model||''), cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''), plate:String(vehicle.plate||''), platformNumber:String(vehicle.platform_number||''), driver:vehicle.assigned_driver||null, driverLocation:vehicle.driver_location||null, locationSelection:vehicle.location_selection, current:latestByVehicle.get(vehicle.id) || null }));
+  const vehicleOptions = vehicles.map(vehicle => ({ id:String(vehicle.id), label:String(vehicle.label), make:String(vehicle.make||''), model:String(vehicle.model||''), cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''), plate:String(vehicle.plate||''), platformNumber:String(vehicle.platform_number||''), driver:vehicle.assigned_driver||null, driverLocation:vehicle.driver_location||null, locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true, current:latestByVehicle.get(vehicle.id) || null }));
   const restricted=access?.kind==='COMPANY'&&!access.can_manage_capacity;
   if(!vehicles.length)return <div className="page capacity-home-page"><section className="capacity-saved-summary driver-map-summary" style={{position:'relative'}}><PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/><section className="driver-empty-fleet" style={{position:'absolute',bottom:20,left:16,right:16,zIndex:450}}><Truck aria-hidden="true"/><div><h1><Text message="No vehicle assigned"/></h1><p><Text message={ownsFleet?'Choose the vehicle you drive under Manage vehicles.':'Ask your fleet owner to assign your vehicle.'}/></p></div>{ownsFleet?<Link className="button success" href="/app/home/vehicles?view=drivers"><Truck aria-hidden="true"/><Text message="Manage vehicles"/></Link>:null}</section></section></div>;
   return <div className="page capacity-home-page">
     <h1 className="sr-only"><Text message="Capacity management"/></h1>
     {query.error?<div className="alert error capacity-home-error" role="alert"><FeedbackText message={query.error} fallback="Could not load this page. Please try again."/></div>:null}
     <Localized as="section" copy={["aria-label"]} className="driver-home-section driver-capacity-workspace" aria-label="Capacity management">
-    {restricted?<RestrictedAvailability vehicles={vehicles} latestByVehicle={latestByVehicle} preferredCoverage={preferredCoverage} canUploadPhoto={canUploadPhoto} renderedAt={renderedAt}/>:<CapacityForm vehicles={vehicleOptions} lockVehicleSelection preferredCoverage={preferredCoverage} returnTo="/app/home" canManagePreferredCoverage={ownsFleet||access?.kind==='SELF_MANAGED'} canUploadPhoto={canUploadPhoto} canRemovePhoto={ownsFleet||access?.kind==='SELF_MANAGED'} renderedAt={renderedAt}/>}
+    {restricted?<RestrictedAvailability vehicles={vehicles} latestByVehicle={latestByVehicle} preferredCoverage={preferredCoverage} canUploadPhoto={canUploadPhoto} renderedAt={renderedAt}/>:<CapacityForm ownsVehicle={ownsFleet} review={review} vehicles={vehicleOptions} lockVehicleSelection preferredCoverage={preferredCoverage} returnTo="/app/home" canManagePreferredCoverage={ownsFleet||access?.kind==='SELF_MANAGED'} canUploadPhoto={canUploadPhoto} canRemovePhoto={ownsFleet||access?.kind==='SELF_MANAGED'} renderedAt={renderedAt}/>}
     </Localized>
   </div>;
 }

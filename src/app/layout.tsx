@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase:new URL(PUBLIC_SITE_ORIGIN),
   robots:searchRobots(),
   title: { default: 'Loadgistic', template: '%s | Loadgistic' },
-  description: 'Plan freight with the transporters you work with. See their latest capacity, find other options in the Open Market, and follow agreed shipments.',
+  description: 'Build a private network with your transporters, see the capacity they share, and follow agreed shipments.',
   manifest: '/manifest.webmanifest',
   applicationName: 'Loadgistic',
   icons: {

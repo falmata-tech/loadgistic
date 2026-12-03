@@ -187,3 +187,22 @@ test('native Area/Route query drafts survive switching while Apply prunes only t
  assert.equal(applied[0].departAfter,'2027-02-03T04:30:00.000Z');assert.equal(applied[0].arriveBy,'2027-02-03T08:00:00.000Z');
  mode('Area').props.onPress();assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Area').props.value.placeRef,'second-area');find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();assert.equal(applied[1].currentAreaPlaceRef,'second-area');assert.equal(applied[1].currentAreaRadiusKm,'25');for(const key of ['originPlaceRef','originLabel','originRadiusKm','destinationPlaceRef','destinationLabel','directionMode'])assert.equal(applied[1][key],undefined,key);assert.equal(applied[1].stopOption,'MULTI_PICK','stop preferences remain independent of query shape');assert.equal(applied[1].status,'PARTIAL');assert.equal(applied[1].truckCityPlaceRef,'point-ref');assert.equal(initial.currentAreaPlaceRef,'area-ref');
 });
+
+test('private filters distinguish current loads from future reservations, including an unreported estimate',()=>{
+ const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}});
+ const applied=[];
+ const render=(privateRoutes=true)=>screen.render('DiscoveryFilters',{initial:{},configurations:[],privateRoutes,onApply:value=>applied.push(value),onClose(){}});
+ const group=(tree,label)=>nodes(tree).find(node=>typeof node.type==='function'&&node.props.label===label);
+ const choose=(label,choice)=>{const options=group(render(),label);find(options.type(options.props),node=>node.props.accessibilityLabel===choice).props.onPress();};
+ assert.equal(group(render(false),'Space on'),undefined);
+ assert.ok(group(render(),'Vehicle availability').props.choices.some(([value,label])=>value==='FULL'&&label==='Full'));
+ choose('Space on','Planned routes');
+ const status=group(render(),'Vehicle availability');
+ assert.deepEqual(status.props.choices,[['','Any status'],['EMPTY','No space reserved'],['PARTIAL','Partly reserved'],['FULL','Fully reserved']]);
+ choose('Vehicle availability','Fully reserved');
+ find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
+ assert.deepEqual(applied,[{routeScope:'PLANNED',status:'FULL'}]);
+ choose('Vehicle availability','Any status');
+ find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
+ assert.equal(applied[1].routeScope,'PLANNED');assert.equal(applied[1].status,'');
+});

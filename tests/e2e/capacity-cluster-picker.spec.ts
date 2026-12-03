@@ -5,7 +5,7 @@ import type {Response} from 'playwright-core';
 
 test('public entry keeps ordinary vehicle markers round with compact location badges',async({page},info)=>{
  test.setTimeout(90_000);
- await page.goto('/',{waitUntil:'domcontentloaded',timeout:45_000});
+ await page.goto('/?view=private',{waitUntil:'domcontentloaded',timeout:45_000});
  await expect(page.locator('.capacity-map-cluster').first()).toBeVisible({timeout:30_000});
  const readMarkers=()=>page.evaluate(()=>{
   return [...document.querySelectorAll<HTMLElement>('.capacity-truck-map-marker:not(.selected) .vehicle-marker-image')].flatMap(frame=>{
@@ -79,7 +79,7 @@ test('two colocated vehicles zoom in before offering a picker with ordinary truc
   }));
   return syntheticGate.then(()=>route.fulfill({json:{items:vehicles,hasMore:false,nextCursor:null}}));
  });
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  await closeCapacityFilters(page);
  // The server initially renders real demo vehicles. Wait until the synthetic
  // viewport response replaces that marker before exercising cluster taps.
@@ -143,7 +143,7 @@ test('a larger colocated group keeps a bounded, selectable fallback on phone and
   const vehicles=ids.map((id,index)=>({...original,id,provider_name:`Synthetic fleet ${index+1}`,location_lat:anchor!.lat,location_lng:anchor!.lng,current_signal_geometry_visible:true}));
   return route.fulfill({json:{items:vehicles,hasMore:false,nextCursor:null}});
  });
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  await closeCapacityFilters(page);
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const picker=page.locator('.capacity-cluster-picker:visible');

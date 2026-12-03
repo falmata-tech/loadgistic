@@ -4,10 +4,10 @@ import {markerLocation, separateMarkers, type LngLat} from './capacity-geometry.
 import type {MapPoint} from './focused-markers.ts';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation.ts';
 
-export type CapacityStatus = 'EMPTY' | 'PARTIAL';
-export const capacityStatuses: CapacityStatus[] = ['EMPTY', 'PARTIAL'];
-export const capacityColors = {EMPTY: capacityStatusPresentation.EMPTY.color, PARTIAL: capacityStatusPresentation.PARTIAL.color};
-export const capacitySourceIds = {EMPTY: 'capacity-empty', PARTIAL: 'capacity-partial'};
+export type CapacityStatus = 'EMPTY' | 'PARTIAL' | 'FULL';
+export const capacityStatuses: CapacityStatus[] = ['EMPTY', 'PARTIAL', 'FULL'];
+export const capacityColors = {EMPTY: capacityStatusPresentation.EMPTY.color, PARTIAL: capacityStatusPresentation.PARTIAL.color,FULL:capacityStatusPresentation.FULL.color};
+export const capacitySourceIds = {EMPTY: 'capacity-empty', PARTIAL: 'capacity-partial',FULL:'capacity-full'};
 export const capacityLayerIds = (status: CapacityStatus) => [
   `${capacitySourceIds[status]}-clusters`, `${capacitySourceIds[status]}-trucks`,
 ];
@@ -17,6 +17,7 @@ export function capacityMapData(items: CapacitySignal[]): Record<CapacityStatus,
   const result: Record<CapacityStatus, FeatureCollection<Point>> = {
     EMPTY: {type: 'FeatureCollection', features: []},
     PARTIAL: {type: 'FeatureCollection', features: []},
+    FULL: {type:'FeatureCollection', features: []},
   };
   for (const item of items) {
     const coordinate = markerLocation(item);

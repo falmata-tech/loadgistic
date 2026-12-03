@@ -7,10 +7,10 @@ import {markerLocation,signalBounds,signalPaths} from '../src/map/capacity-geome
 import {capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets} from '../src/map/capacity-clusters.ts';
 import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../../src/lib/location-source.js';
 import {capacityDetailFrame} from '../src/map/capacity-detail-frame.ts';
-import {capacityMapColors,capacityStatusPresentation} from '../src/theme/capacity-status-presentation.ts';
+import {capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel} from '../src/theme/capacity-status-presentation.ts';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '../../../src/lib/map-initial-camera.js';
 import {locationRadiusMinimumZoom} from '../../../src/lib/map-signal-offset.js';
-import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
 import {createCapacityCameraIntent,expandCapacityCluster} from '../src/map/capacity-camera-intent.ts';
 
 // Execute the real component/handlers with its native host and hooks substituted.
@@ -44,9 +44,9 @@ function fixture(currentVisible=true,topInset,bottomInset){
  const parameters={...hooks,useLayoutEffect:hooks.useEffect,React,exports:{},capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,locationSourceKind,locationSourceLabel,locationSourceColor,focusedMarkers,
   capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets,
   createCapacityCameraIntent,expandCapacityCluster,
-  mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
+  mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
   StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',
-  markerLocation,signalBounds,signalPaths,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
+  markerLocation,signalBounds,signalPaths,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
   vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.png',apiOrigin:'https://loadgistic.example',useLanguage:()=>({t:value=>value})};
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
  const Component=parameters.exports.default;
@@ -176,4 +176,19 @@ test('truck details keep their selected public record and fixed contact outside 
  assert.equal(all.filter(({node})=>node.type==='NativeMap').length,1,'opening details keeps the same map mounted');
  const close=all.filter(({node})=>node.props.accessibilityLabel==='Close map signal details').at(-1).node;close.props.onPress();f.render();
  assert.equal(nodes(f.tree).filter(({node})=>node.type==='Modal').length,0);assert.equal(f.selected,f.item,'closing details preserves selection');
+});
+
+test('an open planned route stays on its reported space after refresh and closes when the route disappears',()=>{
+ const f=fixture(),stops=['A','B','C'].map((label,i)=>({label,latitude:9+i,longitude:38+i}));
+ const first={routeId:'route-one',points:stops.slice(0,2),reserved:100,inquiries:false};
+ const second={routeId:'route-two',points:stops.slice(1),reserved:null,inquiries:true};
+ const update=plannedLegs=>{f.setSelected({...f.item,plannedLegs});f.render();};
+ const visibleText=()=>nodes(f.tree).flatMap(({node})=>node.text||[]);
+ update([first,second]);
+ const open=nodes(f.tree).find(({node})=>node.type==='Pressable'&&node.props.accessibilityLabel?.startsWith('Planned route 1'));
+ open.node.props.onPress();f.render();
+ assert.ok(visibleText().includes('Fully reserved'));
+ update([second,first]);
+ assert.ok(visibleText().includes('Fully reserved'));assert.ok(!visibleText().includes('Reserved space not reported'));
+ update([second]);assert.equal(nodes(f.tree).some(({node})=>node.type==='Modal'),false);
 });

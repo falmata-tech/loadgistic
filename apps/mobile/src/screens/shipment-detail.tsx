@@ -13,6 +13,7 @@ import { useAccountQuery } from '../hooks/account-query';
 import { currentTrackingLocation, statusLabel, type TrackingDetail } from '../api/tracking';
 import { captureCapacityLocation } from '../location/capture';
 import { privacyRadii } from '../location/privacy';
+import {PartialLoadWarning} from '../components/partial-load-warning';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
 import { Choices } from '../components/choices';
 import {TrackingWorkspace} from '../components/tracking-workspace';
@@ -77,6 +78,7 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
   {data.nextStatuses.length>0&&!showUpdate&&<Button secondary message="Tracking update" onPress={()=>setShowUpdate(true)}/>}
   {feedbackAt==='STATUS'&&!showUpdate&&!!message&&<Copy>{t(message)}</Copy>}
   {showUpdate&&data.nextStatuses.length>0&&<Card><Title message={"Tracking update"}/>
+   {data.route.length>2&&<Copy message="Loading and unloading proof apply to the whole shipment."/>}
    {TRACKING_JOURNEY.filter(status=>data.nextStatuses.includes(status)).map(status => {
     return <Pressable key={status} accessibilityRole="radio" accessibilityLabel={t(statusLabel(status))} accessibilityState={{ checked: selected === status, disabled: busy }} disabled={busy} onPress={() => { setSelected(status); proof.setFile(null); setError(''); }} style={{ padding: 14, minHeight: 60, borderWidth: 1, borderRadius: 12, borderColor: selected === status ? palette.blue : palette.border, backgroundColor: selected === status ? '#eaf1ff' : '#fff' }}><Text style={{ color: palette.ink, fontSize: 16, fontWeight: '600' }}>{selected === status ? '● ' : ''}{t(statusLabel(status))}</Text></Pressable>;
    })}
@@ -92,6 +94,7 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
    {data.canLocate && data.nextStatuses.length > 0 && <><Copy message={"Location privacy"}/><Choices value={radius} options={privacyRadii.filter(value=>value<=10).map(value => ({ id: String(value), label: `${value} km radius` }))} onChange={setRadius} disabled={busy} /><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={() => { void save('LOCATION'); }} /></>}
    {feedbackAt === 'LOCATION' && feedback}
   </Card>}
+  <PartialLoadWarning value={data.partialLoadOwners}/>
   <Card><Title message="Shipment details"/><Copy>{data.cargo}</Copy>{!!data.pickupDate&&<Copy>{t('Pickup: {date}',{date:data.pickupDate})}</Copy>}{!!data.deliveryDate&&<Copy>{t('Delivery: {date}',{date:data.deliveryDate})}</Copy>}</Card>
   {data.canAddPartner?<TrackingPartnerForm shipmentId={data.id} reload={reload}/>:<Card><Title message="Shipment owner"/><Copy message="The shipment owner manages who can follow this shipment."/>
    {data.recipients.filter(person=>person.owner).map(person=><View key={person.id}><Copy>{person.email}</Copy></View>)}

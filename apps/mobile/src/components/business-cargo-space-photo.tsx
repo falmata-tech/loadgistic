@@ -1,3 +1,4 @@
+import {routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import {randomUUID} from 'expo-crypto';
 import {useEffect,useRef,useState} from 'react';
 import {Text,View} from 'react-native';
@@ -13,9 +14,9 @@ type Photo={id:string;vehicleId:string;receivedAt:string;contentPath:string};
 type BusinessPhotoState={photo:Photo|null;request:{id:string;status:string;requestedAt:string}|null};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function BusinessCargoSpacePhoto({workspaceId,vehicleId}:{workspaceId:string;vehicleId:string}){
+export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspaceId:string;vehicleId:string;routeId?:string}){
  const {t,locale}=useLanguage(),account=useAccount();
- const collection=`/api/business-workspaces/${workspaceId}/capacity/photos?vehicleId=${vehicleId}`;
+ const collection=`/api/business-workspaces/${workspaceId}/capacity/photos?vehicleId=${vehicleId}${routeId?'&routeId='+encodeURIComponent(routeId):''}`;
  const query=useAccountQuery<BusinessPhotoState>(collection);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[localPending,setLocalPending]=useState(false);
  const key=useRef<string|null>(null),requested=useRef<{id:string;requestedAt:string}|null>(null),lock=useRef(false);
@@ -34,7 +35,7 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId}:{workspaceId:str
   lock.current=true;setBusy(true);setError('');
   if(!key.current)key.current=randomUUID();
   try{
-   const reply=await account.request(`/api/business-workspaces/${workspaceId}/capacity/photo-requests`,{vehicleId,idempotencyKey:key.current}) as {id:string;requestedAt:string;status:string};
+   const reply=await account.request(`/api/business-workspaces/${workspaceId}/capacity/photo-requests`,{vehicleId,routeId,idempotencyKey:key.current}) as {id:string;requestedAt:string;status:string};
    requested.current={id:reply.id,requestedAt:reply.requestedAt};setLocalPending(reply.status==='PENDING');
    if(reply.status!=='PENDING'){key.current=null;requested.current=null;}
    await query.reload();
@@ -47,9 +48,9 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId}:{workspaceId:str
   return account.request(`${photo.contentPath}?format=base64`);
  }
 
- const received=photo?.receivedAt?new Date(photo.receivedAt).toLocaleString(locale==='om'?'en-ET':locale):'';
+ const received=photo?.receivedAt?routeReportTime(photo.receivedAt,locale)+' EAT':'';
  return <Card><View testID="business-cargo-space-photo" style={{gap:10}}>
-  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><AppIcon name="camera" size={18} color={palette.blue}/><Text accessibilityRole="header" style={{fontSize:16,fontWeight:'700',color:palette.ink}}>{t('Cargo space photo')}</Text></View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><AppIcon name="camera" size={18} color={palette.blue}/><Text accessibilityRole="header" style={{fontSize:16,fontWeight:'700',color:palette.ink}}>{t(routeId?'Route photo':'Cargo space photo')}</Text></View>
   {query.loading&&<LoadingSpinner accessibilityLabel={t('Loading photo')}/>}
   <ErrorText message={query.error?t(query.error):''}/>
   {!!query.error&&<Button secondary message="Refresh" onPress={()=>{void query.reload();}}/>}

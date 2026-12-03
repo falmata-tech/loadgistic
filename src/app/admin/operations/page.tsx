@@ -53,15 +53,16 @@ export default async function AdminOperationsPage({searchParams}:{searchParams:P
 
   return <div className={"page admin-operations "+styles.workspace}>
     <PageHeader title={<Text message={view==='USERS'?'Accounts':view==='WORKSPACES'?'Workspaces':'Platform Records'}/>}/>
+    {hasPlatformPermission(user,'OPERATIONS')?<Link href="/admin/attention" className="button secondary small"><Text message="Needs attention"/></Link>:null}
     {user.role==='ADMIN'&&view==='TRUCKS'?<Link href="/admin/devices" className="button secondary small"><Text message="GPS devices"/></Link>:null}
     <Flash error={query.error} success={query.success}/>
     {user.role==='ADMIN'&&view==='USERS'?<Link href="/admin/privacy" className="button secondary"><Text message="Account deletion requests"/></Link>:null}
     <section className={"stats compact-admin-stats "+styles.compactCounts}>
-      <div className="stat"><span className="meta"><Text message="Workspaces"/></span><strong>{data.counts.workspaces}</strong></div>
+      <div className="stat"><span className="meta"><Text message="Provider workspaces"/></span><strong>{data.counts.workspaces}</strong></div>
       <div className="stat"><span className="meta"><Text message="Users"/></span><strong>{data.counts.users}</strong></div>
       <div className="stat"><span className="meta"><Text message="Vehicles"/></span><strong>{data.counts.trucks}</strong></div>
       <div className="stat"><span className="meta"><Text message="Tracking"/></span><strong>{data.counts.tracking}</strong></div>
-      <div className="stat"><span className="meta"><Text message="Planned capacity"/></span><strong>{data.counts.board_capacity}</strong></div>
+      <div className="stat"><span className="meta"><Text message="Empty or Partial vehicles"/></span><strong>{data.counts.board_capacity}</strong></div>
     </section>
     <Localized as="nav" copy={["aria-label"]} className="admin-view-tabs" aria-label="Platform record type">
       {allowedViews.filter(item=>item.id!=='WORKSPACES').map(item=>{const Icon=item.icon;return <Link key={item.id} className={view===item.id?'active':''} href={`/admin/operations?view=${item.id}${query.q?`&q=${encodeURIComponent(query.q)}`:''}`}><Icon aria-hidden="true"/>{item.label}</Link>;})}

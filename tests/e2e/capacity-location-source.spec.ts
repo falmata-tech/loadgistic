@@ -3,7 +3,7 @@ import {locationSourceKind} from '../../src/lib/location-source.js';
 
 test('capacity map combines location sources with load status and clears them on desktop and phone',async({page},info)=>{
   test.setTimeout(90_000);
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   const trigger=page.locator('.capacity-map-controls .capacity-filter-trigger');
   await expect(trigger).toBeEnabled();
   await trigger.click();

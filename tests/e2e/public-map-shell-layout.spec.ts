@@ -68,7 +68,7 @@ async function verifyShell(page:any,testInfo:any,surface:string){
 
 test('map and search reserve navigation space at every shell breakpoint',async({page}:{page:any},testInfo:any)=>{
   test.setTimeout(120_000);
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   await verifyShell(page,testInfo,'open');
 });
 

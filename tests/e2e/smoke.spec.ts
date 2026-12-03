@@ -893,8 +893,8 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await page.getByRole('combobox',{name:'Vehicle',exact:true}).selectOption(vehicleId);
   await page.getByLabel('Cargo summary').fill('Workshop machine parts');
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
-  await choosePlace(page,'Passing through city','Dire',/Dire Dawa, Ethiopia/i);
-  await expect(page.locator('input[name="passingPlaceRef"]')).toHaveValue(/\S+/);
+  await expect(page.getByRole('combobox',{name:'Passing through city (optional)',exact:true})).not.toHaveAttribute('required','');
+  await expect(page.locator('input[name="passingPlaceRef"]')).toHaveValue('');
   await choosePlace(page,'Destination','Adama',/Adama, Ethiopia/i);
   ownerEmail=`owner-${provider.suffix}@example.test`;await registeredTrackingOwner(service,ownerEmail);
   trackingPartyEmail=`dispatch-${provider.suffix}@example.test`;
@@ -905,6 +905,7 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await page.getByRole('button',{name:'Start Tracking'}).click();
   const created=await createResponse;expect(created.status()).toBe(201);
   shipmentId=(await created.json()).id;
+  expect(checked(await service.from('provider_shipments').select('passing_place_ref').eq('id',shipmentId).single()).passing_place_ref).toBeNull();
   await expect(page.getByText('Tracking started')).toBeVisible({timeout:10_000});
   await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Copy code',exact:true})).toHaveCount(0);
@@ -940,7 +941,7 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await test.step('tracking: link guest has restricted per-load detail without an email identity',async()=>{
    await page.context().clearCookies();const shared=await openTrackingFixtureLink(page,sharedLink);
    expect(shared.tracking.shipmentId).toBe(shipmentId);expect(shared.tracking.location).toBeNull();
-   await expect(page.locator('[data-route-stop]')).toHaveCount(3);
+   await expect(page.locator('[data-route-stop]')).toHaveCount(2);
    for(const name of['Open proof','Team access','Create Tracking link','Approve unloading','Publish review'])await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0);
    expect(checked(await service.from('profiles').select('id').eq('email',trackingPartyEmail))).toHaveLength(0);
    expect(checked(await service.from('access_email_deliveries').select('id').eq('recipient_email',trackingPartyEmail))).toHaveLength(0);
@@ -979,7 +980,7 @@ test('assigned Driver shares only an approximate location during travel',async({
   const pair=await selectFixtureDrivingVehicle(page,'driver@loadgistic.local');
   await page.getByLabel('Cargo summary').fill('Workshop steel inputs');
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
-  await choosePlace(page,'Passing through city','Dire',/Dire Dawa, Ethiopia/i);
+  await choosePlace(page,'Passing through city (optional)','Dire',/Dire Dawa, Ethiopia/i);
   await choosePlace(page,'Destination','Adama',/Adama, Ethiopia/i);
   const ownerEmail=`location.owner.${Date.now()}@example.test`;await registeredTrackingOwner(pair.service,ownerEmail);
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
@@ -1184,7 +1185,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Approximate current location'})).toHaveCount(0);
   await page.goto('/app/home/market');
   await expect(page).toHaveURL(/\/app\/home\/market$/);
-  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Analyze the Market'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Example Network'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
   await expect(page.locator('.public-capacity-map')).toBeVisible();

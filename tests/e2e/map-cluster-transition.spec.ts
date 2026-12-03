@@ -39,7 +39,7 @@ test('map automatically loads all viewport pages and a cluster zoom needs one ac
   page.on('response',async(response:any)=>{const u=new URL(response.url());if(u.pathname==='/api/public/capacity'&&response.ok()){
     try{const data=await response.json();responses.push({viewport:u.searchParams.get('viewport'),hasMore:data.hasMore});}catch{}
   }});
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   await expect.poll(()=>responses.length,{timeout:30000}).toBeGreaterThan(0);
   await settled(page);
   await expect.poll(()=>responses.at(-1)?.hasMore).toBe(false);
@@ -78,7 +78,7 @@ test('map automatically loads all viewport pages and a cluster zoom needs one ac
 
 test('loading failure retains existing markers and retry automatically completes the window',async({page}:{page:any})=>{
   test.setTimeout(60000);
-  await page.goto('/');await page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/public/capacity');await settled(page);
+  await page.goto('/?view=private');await page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/public/capacity');await settled(page);
   let fail=true;
   await page.route('**/api/public/capacity?**',async(route:any)=>{
     if(!fail)return route.continue();

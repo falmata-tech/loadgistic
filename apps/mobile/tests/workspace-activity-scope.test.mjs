@@ -63,7 +63,7 @@ for(const state of ['ONBOARDING','JOIN_FLEET']){
 }
 test('ACTIVE starts existing member alerts and location lease read; leaving ACTIVE cancels member work',async()=>{
  const chat=runtime('../src/session/chat-alert-provider.tsx',{state:'ONBOARDING'});await chat.render();chat.account.session={...chat.account.session,state:'ACTIVE'};await chat.render();
- assert.deepEqual(chat.requests,['/api/mobile/chat-alerts','/api/mobile/notifications/handover']);assert.equal(chat.pushInputs.at(-1).session,chat.account.session);
+ assert.deepEqual(chat.requests,['/api/mobile/chat-alerts','/api/mobile/notifications/handover?capacityReview=1&visibility=1&foreground=1']);assert.equal(chat.pushInputs.at(-1).session,chat.account.session);
  chat.account.session={...chat.account.session,state:'JOIN_FLEET'};await chat.render();await chat.tick(5000);assert.equal(chat.requests.length,2);assert.equal(chat.pushInputs.at(-1).session,null);chat.unmount();
  const background=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE'});await background.render();await background.tick(0);assert.deepEqual(background.requests,['/api/mobile/shipments/location-leases']);assert.equal(background.backgroundStops(),1);
  background.account.session={...background.account.session,state:'ONBOARDING'};await background.render();await background.tick(60000);assert.equal(background.requests.length,1);background.unmount();

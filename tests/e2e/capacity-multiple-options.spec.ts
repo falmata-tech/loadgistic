@@ -8,7 +8,7 @@ const configurations=['Cargo van','Mini Box Truck'];
 const selection=(page:Page,key:string)=>page.locator(`.capacity-filter-dialog input[type="hidden"][name="${key}"]`);
 
 test('five current multi-option filter groups remain draft until apply and clear back to the map',async({page},info)=>{
- test.setTimeout(90_000);await page.goto('/');await expect(page.locator('.leaflet-container')).toBeVisible();
+ test.setTimeout(90_000);await page.goto('/?view=private');await expect(page.locator('.leaflet-container')).toBeVisible();
  const before=page.url(),dialog=await openCapacityFilterDialog(page,'availability');
  await chooseTruckConfiguration(dialog,configurations);
  await expect(selection(page,'loadType')).toHaveCount(0);

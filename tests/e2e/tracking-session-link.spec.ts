@@ -98,7 +98,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.request.get('/api/tracking/requests',{timeout:45000});
   mark('OWNER_SETUP');
   const owner=await registeredTrackingOwner(service,`tracking-link-${nonce}@example.test`);ownerId=owner.id;
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'BROKER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'SHIPPER'}})).id;
   mark('PROVIDER_SETUP');provider=await auditProvider(service,'tracking-link');
   const vehicle=await createProviderVehicle(provider,{useBasis:'OWNED',make:'Toyota',model:'Link journey',plate:`LINK-${nonce}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false});vehicleId=vehicle.id;
   expect(vehicle).toMatchObject({active:true,publication_status:'DRAFT'});

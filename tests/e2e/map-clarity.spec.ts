@@ -12,7 +12,7 @@ function distanceKm(a:any,b:any){
 test('city and distance filter matches reported truck locations without GPS permission',async({page}: {page:any},info:any)=>{
   test.setTimeout(90000);mkdirSync(captures,{recursive:true});
   await page.addInitScript(()=>{(window as any).__geoCalls=0;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:(_:any,fail:any)=>{(window as any).__geoCalls++;fail({code:1,PERMISSION_DENIED:1});}}});});
-  await page.goto('/');await expect(page.locator('.leaflet-container')).toBeVisible();
+  await page.goto('/?view=private');await expect(page.locator('.leaflet-container')).toBeVisible();
   await openCapacityFilterDialog(page);
   await page.locator('[data-filter-section="location"] > summary').click();
   await page.getByLabel('In or near a city',{exact:true}).fill('Adama');
@@ -56,7 +56,7 @@ test('blue location feedback stays by controls and the small map key opens withi
   // Keep real Leaflet tile loading, using a clearly synthetic image response.
   await page.route('https://tile.openstreetmap.org/**',async(route:any)=>route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef3f1"/><path d="M0 128H256M128 0V256" stroke="#d7e1dc"/></svg>'}));
   await context.grantPermissions(['geolocation']);await context.setGeolocation({latitude:9.03,longitude:38.74});
-  await page.goto('/');await openCapacityFilters(page);
+  await page.goto('/?view=private');await openCapacityFilters(page);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   const status=page.getByTestId('visitor-location-state');await expect(status).toContainText('Location updated');
   await expect(page.locator('.market-command-column').getByTestId('visitor-location-state')).toBeVisible();

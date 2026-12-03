@@ -7,7 +7,7 @@ async function drawer(page:Page){const d=page.locator('#capacity-filter-drawer')
 
 test('ranked profile results, company map scope and detailed modal filters work together',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(180000);
- await page.goto('/');const panel=await drawer(page);await expect(panel.locator('.capacity-result-card')).toHaveCount(0);
+ await page.goto('/?view=private');const panel=await drawer(page);await expect(panel.locator('.capacity-result-card')).toHaveCount(0);
  await expect(panel.getByLabel("Vehicle capacity status",{exact:true})).toHaveCount(0);
  const companies=await (await page.request.get('/api/capacity-search')).json();const company=companies.items.find((item:{kind:string})=>item.kind==='COMPANY');expect(company).toBeTruthy();expect(companies.items.every((item:{kind:string})=>item.kind!=='TRUCK')).toBe(true);
  expect(company.city).toBeTruthy();await panel.getByRole('searchbox',{name:'Search transporters'}).fill(company.city);await panel.getByRole('button',{name:'Search',exact:true}).click();
@@ -34,7 +34,7 @@ test('ranked profile results, company map scope and detailed modal filters work 
 });
 
 test('search retry and all language filter layouts remain usable',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(150000);await page.route('**/api/capacity-search?*',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));await page.goto('/');const panel=await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();
+ test.setTimeout(150000);await page.route('**/api/capacity-search?*',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));await page.goto('/?view=private');const panel=await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();
  await expect(panel.getByRole('alert')).toContainText('Search is temporarily unavailable. Please try again.');await page.unrouteAll({behavior:'wait'});await panel.getByRole('button',{name:'Try again',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
  for(const locale of ['am','om']){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));await page.locator('.language-picker select:visible').selectOption(locale);await page.locator('.capacity-map-controls .capacity-filter-trigger').click();const dialog=page.locator('.capacity-filter-dialog');

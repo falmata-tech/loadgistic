@@ -18,7 +18,7 @@ if(!/^supabase_db_loadgistic-(?:local|review-[0-9]{8})$/.test(database))throw Er
 const expo=process.env.LOADGISTIC_E2E_CARGO_EXPO==='1'?'http://localhost:8084':null;
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const photoPath=/^supabase:\/\/capacity-photo\/(capacity\/\d{4}-\d{2}-\d{2}\/[a-f0-9-]{36}\.jpg)$/;
-type Owned={providerId:string;organizationId:string;driverId:string;vehicleId:string;ownerId:string;staffId:string;workspaceId:string;connectionId:string;grantId:string;photoId:string};
+type Owned={providerId:string;organizationId:string;driverId:string;vehicleId:string;ownerId:string;staffId:string;workspaceId:string;connectionId:string;grantId:string;photoId:string;routePhotoId:string};
 
 async function deleteExactBroker(db:ReturnType<typeof localAuditService>,owned:Owned,nonce:string){
  if(!owned.workspaceId)return;
@@ -26,9 +26,9 @@ async function deleteExactBroker(db:ReturnType<typeof localAuditService>,owned:O
  for(const id of [owned.workspaceId,owned.ownerId,owned.staffId,owned.providerId,owned.organizationId,owned.vehicleId])
   if(id&&!uuid.test(id))throw Error('INVALID_PHOTO_FIXTURE_ID');
  const connections=checked(await db.from('account_connections').select('id,requester_id,requested_by,recipient_id')
-  .eq('recipient_id',owned.workspaceId));
+  .eq('requester_id',owned.workspaceId));
  if(connections.length>1||connections.some((row:{id:string;requester_id:string;requested_by:string;recipient_id:string})=>
-  row.requester_id!==owned.organizationId||row.requested_by!==owned.providerId||row.recipient_id!==owned.workspaceId||
+  row.requester_id!==owned.workspaceId||row.requested_by!==owned.ownerId||row.recipient_id!==owned.organizationId||
   Boolean(owned.connectionId&&row.id!==owned.connectionId)))throw Error('PHOTO_CONNECTION_SCOPE_CHANGED');
  if(connections[0])owned.connectionId=connections[0].id;
  const grants=checked(await db.from('account_capacity_grants').select('id,connection_id,vehicle_id,recipient_id')
@@ -58,7 +58,7 @@ async function deleteExactBroker(db:ReturnType<typeof localAuditService>,owned:O
   end if;
   if c is not null then
    delete from public.audit_logs where entity_id=c;
-   delete from public.account_connections where id=c and requester_id='${owned.organizationId}'::uuid and recipient_id=w;
+   delete from public.account_connections where id=c and requester_id=w and recipient_id='${owned.organizationId}'::uuid;
    if not found then raise exception 'EXACT_PHOTO_CONNECTION_REQUIRED'; end if;
   end if;
   delete from public.business_workspace_selections where workspace_id=w;
@@ -78,7 +78,7 @@ async function deleteExactPhotos(db:ReturnType<typeof localAuditService>,owned:O
  if(rows.length&&!uuid.test(owned.driverId))throw Error('PHOTO_DRIVER_SCOPE_UNKNOWN');
  if(rows.length>2||rows.some((row:{id:string;vehicle_id:string;uploaded_by:string;storage_path:string})=>
   !uuid.test(row.id)||row.vehicle_id!==owned.vehicleId||row.uploaded_by!==owned.driverId||!photoPath.test(row.storage_path)||
-  Boolean(owned.photoId&&row.id!==owned.photoId)))throw Error('PHOTO_STORAGE_SCOPE_CHANGED');
+  Boolean(owned.photoId&&row.id!==owned.photoId&&row.id!==owned.routePhotoId)))throw Error('PHOTO_STORAGE_SCOPE_CHANGED');
  for(const row of rows){
   const key=photoPath.exec(row.storage_path)![1];
   const existing=await db.storage.from('capacity-photo').exists(key);
@@ -106,7 +106,7 @@ function verifyExactCleanup(owned:Owned){
   'connection',(select count(*) from public.account_connections where id=${id(owned.connectionId)}),
   'grant',(select count(*) from public.account_capacity_grants where id=${id(owned.grantId)}),
   'vehicle',(select count(*) from public.vehicles where id=${id(owned.vehicleId)}),
-  'photo',(select count(*) from public.cargo_space_photos where id=${id(owned.photoId)}),
+  'photo',(select count(*) from public.cargo_space_photos where id in (${id(owned.photoId)},${id(owned.routePhotoId)})),
   'photo_requests',(select count(*) from public.cargo_space_photo_requests where vehicle_id=${id(owned.vehicleId)}),
   'profiles',(select count(*) from public.profiles where id=any(${people})),
   'auth_users',(select count(*) from auth.users where id=any(${people})),
@@ -160,7 +160,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
  test.skip(info.project.name!=='desktop-chromium','One serialized browser run uses explicit phone-sized owner and staff contexts.');
  test.setTimeout(360_000);
  const db=localAuditService(),nonce=randomUUID().slice(0,8),started=Date.now();
- const owned:Owned={providerId:'',organizationId:'',driverId:'',vehicleId:'',ownerId:'',staffId:'',workspaceId:'',connectionId:'',grantId:'',photoId:''};
+ const owned:Owned={providerId:'',organizationId:'',driverId:'',vehicleId:'',ownerId:'',staffId:'',workspaceId:'',connectionId:'',grantId:'',photoId:'',routePhotoId:''};
  const contexts:BrowserContext[]=[],businessContexts:BrowserContext[]=[];let primary:unknown=null,cleanup:unknown=null;
  const manifest=()=>writeFileSync(info.outputPath('cargo-photo-owned.json'),JSON.stringify({nonce,stage,owned},null,2),{mode:0o600});
  let stage='SETUP';manifest();
@@ -174,7 +174,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Photo staff',full_name:'Photo staff'}).eq('id',owned.staffId));
   for(const id of [owned.ownerId,owned.staffId])checked(await db.rpc('accept_content_policy',{actor_user_id:id,policy_version:'2026-10-09'}));
   const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.ownerId,
-   command:{name:`Photo broker ${nonce}`,handle:`photo-broker-${nonce}`,kind:'BROKER'}}));
+   command:{name:`Photo broker ${nonce}`,handle:`photo-broker-${nonce}`,kind:'SHIPPER'}}));
   owned.workspaceId=workspace.id;manifest();
   const invited=checked(await db.rpc('business_workspace_command',{actor_user_id:owned.ownerId,target_workspace_id:owned.workspaceId,
    command:{action:'INVITE',expectedVersion:workspace.version,email:`photo-staff-${nonce}@loadgistic.local`,role:'STAFF',capacity:true,tracking:false}}));
@@ -193,9 +193,9 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await publishProviderCapacity({id:owned.driverId,role:'DRIVER',driver_kind:'COMPANY',organization_id:owned.organizationId},{vehicleId:owned.vehicleId,status:'PARTIAL',availablePercent:65,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',
    visibility:'PRIVATE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,
    currentRoutePlaces:[await place('addis ababa'),await place('adama')].map(placeRef=>({placeRef}))});
-  owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:owned.providerId,
-   target_kind:'BUSINESS',target_id:owned.workspaceId})).id;manifest();
-  checked(await db.rpc('decide_account_connection',{actor_user_id:owned.ownerId,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
+  owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:owned.ownerId,
+   target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;manifest();
+  checked(await db.rpc('decide_account_connection',{actor_user_id:owned.providerId,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
   owned.grantId=checked(await db.rpc('grant_account_capacity_access',{actor_user_id:owned.providerId,
    target_connection_id:owned.connectionId,target_vehicle_id:owned.vehicleId})).id;manifest();
 
@@ -204,9 +204,9 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const brokerPanel=await openPrivatePanel(brokerPage,owned.workspaceId,owned.vehicleId);
   await expect(brokerPage.locator('.truck-inspection').getByText('Available space: 65%',{exact:true})).toBeVisible();
   const summary=brokerPage.locator('.truck-inspection');
-  await expect(summary.locator('.capacity-coverage-indicators')).toHaveText('Planned route');
-  await expect(summary).toContainText('Capacity updated:');
-  await expect(summary).toContainText('Location updated:');
+  await expect(summary.getByText('Current route',{exact:true})).toBeVisible();
+  await expect(summary).toContainText('Estimate updated');
+  await expect(brokerPage.getByRole('button',{name:'Approximate location',exact:true})).toHaveCount(1);
   await expect(brokerPanel.getByText('No photo yet',{exact:true})).toBeVisible({timeout:35000});
   const requestResponse=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photo-requests')&&response.request().method()==='POST');
   await brokerPanel.getByRole('button',{name:'Request photo',exact:true}).click();
@@ -333,6 +333,39 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
    await brokerExpo.getByRole('button',{name:'Close photo',exact:true}).click();
    await brokerExpo.context().close();
   }
+
+  stage='PLANNED_ROUTE_PHOTO';manifest();
+  const tripArgs={actor_user_id:owned.driverId,vehicle:owned.vehicleId};
+  const existingPlan=checked(await db.rpc('vehicle_trip_workspace',tripArgs));
+  const plan=checked(await db.rpc('vehicle_trip_workspace',{...tripArgs,command:{...existingPlan,legs:[{
+   points:[{placeRef:await place('adama')},{placeRef:await place('addis ababa')}],reserved:40,inquiries:true
+  }]}}));
+  const routeId=plan.legs[0].route_id;
+  await brokerPage.reload({waitUntil:'domcontentloaded'});
+  const routeSummary=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photos')&&new URL(response.url()).searchParams.get('routeId')===routeId,{timeout:45000});
+  await brokerPage.locator('.map-info-bubble.leg').click();
+  const scopedSummary=await routeSummary;expect(scopedSummary.status()).toBe(200);
+  expect((await scopedSummary.json()).photo).toBeNull();
+  const routePanel=brokerPage.getByRole('region',{name:'Route photo',exact:true});
+  await expect(routePanel.getByText('No photo yet',{exact:true})).toBeVisible();
+  await routePanel.getByRole('button',{name:'Request photo',exact:true}).click();
+  await expect(routePanel.getByText('Photo requested',{exact:true})).toBeVisible({timeout:30000});
+  const routeDriver=await browserPage();
+  await localSupportLogin(routeDriver,owned.driverId);
+  await routeDriver.goto('/app/home',{waitUntil:'domcontentloaded'});
+  const routeControls=routeDriver.locator('details.cargo-photo-panel');
+  await routeControls.locator('summary').click();
+  await expect(routeControls.getByLabel('Photo for',{exact:true})).toHaveValue(routeId,{timeout:30000});
+  await routeControls.getByLabel('Choose photo',{exact:true}).setInputFiles(imageFile);
+  const routeUpload=routeDriver.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/cargo-space-photos'&&response.request().method()==='POST');
+  await routeControls.getByRole('button',{name:'Save photo',exact:true}).click();
+  const savedRoutePhoto=await routeUpload;expect(savedRoutePhoto.status()).toBe(201);
+  owned.routePhotoId=(await savedRoutePhoto.json()).photo.id;manifest();
+  expect(checked(await db.from('cargo_space_photos').select('route_id').eq('id',owned.routePhotoId).single()).route_id).toBe(routeId);
+  await routePanel.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(routePanel.getByText(/^Photo received /)).toBeVisible({timeout:30000});
+  await readPhoto(brokerPage,routePanel,`/api/business-workspaces/${owned.workspaceId}/capacity/photos/${owned.routePhotoId}`);
+  await routeDriver.context().close();
 
   stage='REVOKE_AND_DENY';manifest();
   checked(await db.rpc('revoke_account_capacity_access',{actor_user_id:owned.providerId,target_grant_id:owned.grantId,expected_revision:1}));

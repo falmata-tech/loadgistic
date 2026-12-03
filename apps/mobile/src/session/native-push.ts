@@ -32,7 +32,7 @@ export async function removeNativePushScope(scope:'MEMBER'|'GUEST'|'ALL'):Promis
  const sdk=await notifications();if(!sdk)return;
  try{for(const item of await sdk.getPresentedNotificationsAsync()){
   const kind=item.request.content.data?.kind;
-  if(scope==='ALL'||scope==='GUEST'&&kind==='BROKERAGE'||scope==='MEMBER'&&(kind==='SUPPORT'||kind==='HANDOVER'))await sdk.dismissNotificationAsync(item.request.identifier);
+  if(scope==='ALL'||scope==='GUEST'&&kind==='BROKERAGE'||scope==='MEMBER'&&(kind==='SUPPORT'||kind==='HANDOVER'||kind==='CAPACITY'))await sdk.dismissNotificationAsync(item.request.identifier);
  }}catch{/* Scope revocation does not depend on OS tray availability. */}
 }
 async function clearPending(){await serial(async()=>{
@@ -67,7 +67,7 @@ export function useNativePush(input:NativePushInput):NativePushControls{
    if(projectId!=='a2d7e0a9-2fe4-4188-804e-40d8c3486ac7')throw Error('Could not confirm phone alerts.');
    const value=await device(),token=(await tokenWithin(sdk.getExpoPushTokenAsync({projectId}))).data;
    if(version!==epoch.current)return;
-   const body={action:'REGISTER',...value,token,locale:current.locale};
+   const body={action:'REGISTER',...value,token,locale:current.locale,capacityReview:true};
    const enabled=(value:unknown)=>Boolean(value&&typeof value==='object'&&(value as {ok?:unknown;deliveryEnabled?:unknown}).ok===true&&(value as {deliveryEnabled?:unknown}).deliveryEnabled===true);
    let deliveryReady=true;
    if(current.session)deliveryReady=enabled(await current.request('/api/mobile/notifications/devices',body))&&deliveryReady;
@@ -88,7 +88,12 @@ export function useNativePush(input:NativePushInput):NativePushControls{
   void notifications().then(sdk=>{if(!sdk||disposed)return;
    sdk.setNotificationHandler({handleNotification:async()=>nativePushPresentation(AppState.currentState)});
    const receive=(value:unknown)=>{pendingTap.current=value;setTapRevision(revision=>revision+1);};
-   const previous=sdk.getLastNotificationResponse();if(previous)receive(previous.notification.request.content.data);
+   const readLastTap=()=>{
+    const response=sdk.getLastNotificationResponse();
+    if(response)receive(response.notification.request.content.data);
+   };
+   readLastTap();
+   subscriptions.push(AppState.addEventListener('change',state=>{if(state==='active')readLastTap();}));
    subscriptions.push(sdk.addNotificationResponseReceivedListener(response=>receive(response.notification.request.content.data)),sdk.addNotificationReceivedListener(()=>nativePushRefresh()),sdk.addPushTokenListener(()=>{void register(false);}));
   }).catch(()=>setStatus('UNAVAILABLE'));
   return()=>{disposed=true;for(const subscription of subscriptions)subscription.remove();};
@@ -100,16 +105,24 @@ export function useNativePush(input:NativePushInput):NativePushControls{
   if(!input.session){router.navigate('/account');return;}
   opening.current=true;const version=epoch.current;let finished=false;
   void (async()=>{try{
-   await input.request(data.kind==='SUPPORT'?'/api/mobile/support/'+data.sourceId:'/api/mobile/shipments/'+data.sourceId);
+   if(data.kind==='CAPACITY'){
+    const value=await input.request('/api/mobile/capacity') as {reviews?:{vehicleId:string}[]};
+    if(!value.reviews?.some(task=>task.vehicleId===data.sourceId))throw Error('CAPACITY_REVIEW_UNAVAILABLE');
+   }else await input.request(data.kind==='SUPPORT'?'/api/mobile/support/'+data.sourceId:'/api/mobile/shipments/'+data.sourceId);
    if(version!==epoch.current)return;
-   router.navigate(target as Href);nativePushRefresh();finished=true;
+   router.navigate(target as Href);latest.current.onOpen?.();nativePushRefresh();finished=true;
   }catch(error){if(version!==epoch.current)return;
    const temporary=error instanceof ApiError&&(error.status===0||error.status===429||error.status>=500);
    setError(temporary?'Could not open this update. Reconnect and try again.':'This update is no longer available to you.');finished=!temporary;
   }
-  finally{opening.current=false;if(finished){handled.current.add(data.eventId!);if(handled.current.size>100)handled.current.delete(handled.current.values().next().value!);
-   if(pendingTap.current===value){pendingTap.current=null;const sdk=await notifications();await sdk?.clearLastNotificationResponseAsync().catch(()=>{});}
-  }}})();
+  finally{
+   opening.current=false;
+   if(finished){
+    handled.current.add(data.eventId!);if(handled.current.size>100)handled.current.delete(handled.current.values().next().value!);
+    if(pendingTap.current===value){pendingTap.current=null;const sdk=await notifications();await sdk?.clearLastNotificationResponseAsync().catch(()=>{});}
+   }
+   if(pendingTap.current&&(pendingTap.current!==value||version!==epoch.current))setTapRevision(revision=>revision+1);
+  }})();
  },[tapRevision,input]);
  const toggle=useCallback(async()=>{
   if(lock.current)return;

@@ -6,7 +6,10 @@ import {notFound} from 'next/navigation';
 import {ArrowLeft,ExternalLink,FileCheck2,Mail,MapPin,MessageCircle,Phone,Truck} from 'lucide-react';
 import {PublicHeader} from '@/components/public-header';
 import {ProviderIntroVideo} from '@/components/provider-intro-video';
-import {PublicCapacityFeed} from '@/components/public-capacity-feed';
+import {MapTruckDetails,type TruckDetails} from '@/components/map-truck-details';
+import {listBusinessCapacity} from '@/lib/business-capacity/supabase';
+import {listPublicCapacityCursor} from '@/lib/capacity-market.js';
+import {TransporterDirectory} from '@/components/transporter-directory';
 import {VerificationBadges} from '@/components/verification-badges';
 import {getPublicProvider} from '@/lib/public-provider.js';
 import {getCurrentUser} from '@/lib/auth';
@@ -23,19 +26,29 @@ export async function generateMetadata({params,searchParams}:{params:Promise<{ha
   return publicPageMetadata({path:`/@${normalized}`,title:`@${normalized} · Transport Provider`,description:`View @${normalized} on Loadgistic: public transporter information, reviewed documents and available vehicles.`,query});
 }
 
-export default async function ProviderPage({params}:{params:Promise<{handle:string}>}){
+export default async function ProviderPage({params,searchParams}:{params:Promise<{handle:string}>;searchParams:Promise<Record<string,string|undefined>>}){
   const {handle}=await params;
   const [provider,viewer]=await Promise.all([
     getPublicProvider(handle,{includeVehicleDetails:false}),
     getCurrentUser(),
   ]);
   if(!provider)notFound();
-  const marketHref=['DRIVER','TRANSPORTER'].includes(viewer?.role||'')?'/app/home/market':'/';
+  const query=await searchParams||{},workspace=viewer?.selected_business_workspace;
+  const truckId=typeof query.truck==='string'&&/^[0-9a-f-]{36}$/i.test(query.truck)?query.truck:'';
+  const example=query.example==='1';
+  let truck:TruckDetails|undefined,vehicleId:string|undefined;
+  if(truckId&&(example||workspace?.permissions.capacity)){
+    const filters={provider:provider.handle,truck:truckId};
+    const result=example?await listPublicCapacityCursor(filters,{pageSize:12}):await listBusinessCapacity(viewer!.id,workspace!.id,filters);
+    const row=result.items.find((r:any)=>r.provider_handle===provider.handle&&(!example||r.account_is_demo===true));
+    if(row){truck=row as TruckDetails;vehicleId=row.vehicle_id as string;}
+  }
+  const marketHref=['DRIVER','TRANSPORTER'].includes(viewer?.role||'')?'/app/home/market':viewer?.role==='CUSTOMER'?'/?view=directory':'/';
   const isCompany=provider.provider_kind==='FLEET_TRANSPORTER';
   const videoId=provider.cover_video_id===undefined&&isCompany?provider.youtube_video_id:provider.cover_video_id;
   // The provider policy belongs to this document. Leaving the profile loads the destination's policy.
   return <><PublicHeader user={viewer} documentNavigation/><ContentSafety handle={provider.handle}><main className="provider-microsite provider-microsite-v2 provider-map-profile">
-    <div className="container provider-site-back"><a href={marketHref}><ArrowLeft aria-hidden="true"/><Text message="Back to Open Market"/></a></div>
+    <div className="container provider-site-back"><a href={marketHref}><ArrowLeft aria-hidden="true"/><Text message="All Transporters"/></a></div>
     <section className="container provider-site-hero">
       <div className="provider-site-hero-grid">
         <div className="provider-profile-main">
@@ -52,6 +65,7 @@ export default async function ProviderPage({params}:{params:Promise<{handle:stri
             {provider.account_is_demo===true?<span><Text message="Example account"/></span>:null}
             {isCompany&&provider.city?<span><MapPin aria-hidden="true"/>{provider.city}</span>:null}
             <span><Truck aria-hidden="true"/>{provider.fleet_page.total===1?<Text message="{count} active vehicle" values={{count:1}}/>:<Text message="{count} active vehicles" values={{count:provider.fleet_page.total}}/>}</span>
+            {provider.directory_history?<><span><Text message="Connected brokers"/> · {provider.directory_history.brokers}</span><span><Text message="Deliveries completed on Loadgistic"/> · {provider.directory_history.deliveries}</span></>:null}
             {provider.manager_name?<span><Text message="Account manager"/> · {provider.manager_name}</span>:null}
           </div>
           <Localized as="div" copy={["aria-label"]} id="provider-contacts" className="provider-public-contacts" aria-label="Public transporter contacts">
@@ -82,7 +96,8 @@ export default async function ProviderPage({params}:{params:Promise<{handle:stri
           </article>):<p><Text message="No verified shipment reviews yet."/></p>}
         </section>
       </div>
-      <PublicCapacityFeed key={provider.handle} profileMap query={{provider:provider.handle}} initial={{items:[],hasMore:false,nextCursor:null,pageSize:14}}/>
+      {truckId?<section id="vehicle" className="card"><h2><Text message="Vehicle details"/></h2>{truck?<MapTruckDetails truck={truck} examplePhoto={example} privatePhoto={!example&&vehicleId&&workspace?.permissions.capacity?{workspaceId:workspace.id,vehicleId}:undefined}/>:<p><Text message="This vehicle is no longer available here."/></p>}</section>:null}
+      <TransporterDirectory handle={provider.handle} business={Boolean(viewer?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(viewer)}/>
     </div>
   </main></ContentSafety></>;
 }

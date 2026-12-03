@@ -123,7 +123,7 @@ test('native explicit profile and truck deep links initialize map filters',async
 test('US visitor location can become an obscured web truck-near filter',async({page,context}:{page:any;context:any})=>{
   test.setTimeout(60000);const fix={latitude:41.8781,longitude:-87.6298};
   await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:3100'});await context.setGeolocation(fix);
-  await page.goto('/');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
+  await page.goto('/?view=private');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location updated');
   await page.getByRole('button',{name:/Vehicle filters/}).click();const filters=page.getByRole('dialog',{name:'Vehicle filters',exact:true});

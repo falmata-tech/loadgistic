@@ -1,0 +1,56 @@
+'use client';
+import React from 'react';
+import {ArrowUpRight,Building2,ChevronLeft,ChevronRight,MapPin,Maximize2,Minimize2,Network,PackageCheck,Route,ShieldCheck,Truck,Users,X} from 'lucide-react';
+import {Text,useTranslation} from './localization';
+import {directoryCorridorLabels,directoryFacts,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '@/lib/transporter-directory';
+import s from './transporter-directory.module.css';
+
+export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void}){
+ const {t,locale}=useTranslation();
+ const [expanded,setExpanded]=React.useState(false);
+ const dialog=React.useRef(null as HTMLDialogElement|null),trigger=React.useRef(null as HTMLButtonElement|null),wasExpanded=React.useRef(false);
+ React.useEffect(()=>{
+  if(expanded){if(dialog.current&&!dialog.current.open)dialog.current.showModal();wasExpanded.current=true;}
+  else if(wasExpanded.current){trigger.current?.focus();wasExpanded.current=false;}
+ },[expanded]);
+ const fleet=(provider.totalTrucks??provider.trucks.length)>1;
+ const facts=truck?directoryFacts(truck):[];
+ const Icon=provider.company?Building2:Truck;
+ const network=business?'/app/network?q='+encodeURIComponent(provider.handle):'/signup?audience=BUSINESS';
+ const card=<section className={[s.panel,expanded?s.expanded:''].join(' ')} aria-label={t('Transporter details')} data-testid="directory-provider-card">
+  <div className={s.cardHead}>
+   <span className={s.identityIcon}><Icon size={21}/></span>
+   <div className={s.identity}><span>{t(provider.company?'Fleet operator':'Independent driver')}{provider.example===true&&<> · <Text message="Example profile"/></>}</span><h2>{provider.name}</h2></div>
+   <button ref={trigger} className={s.expand} type="button" aria-label={t(expanded?'Collapse details':'Expand details')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
+   {(!handle||truck&&fleet)&&<button type="button" className={s.dismiss} aria-label={t('Close')} onClick={close}><X size={19}/></button>}
+  </div>
+  <div className={s.cardBody}>
+   {provider.city&&<div className={s.city}><MapPin size={15}/><span>{t('Based in {city}',{city:provider.city})}</span></div>}
+   {truck&&<div className={s.vehicle}>
+    {fleet&&<button className={s.back} type="button" onClick={()=>choose('')}><ChevronLeft size={15}/><Text message="Fleet vehicles"/></button>}
+    <div className={s.vehicleHead}><Truck size={18}/><strong>{truck.name}</strong><span className={s.number}>{truck.number}</span></div>
+    {truck.configuration&&<span className={s.config}>{t(truck.configuration)}</span>}
+    {facts.length>0&&<ul className={s.proofs}>{facts.map(f=><li key={f}><ShieldCheck size={14}/>{t(f)}</li>)}</ul>}
+    <div className={s.routeTitle}><Route size={16}/><strong><Text message="Preferred route"/></strong></div>
+    {truck.routes.length?truck.routes.map((route,i)=><p className={s.corridor} key={i}>{directoryCorridorLabels(route).join(' ↔ ')}</p>):<p className={s.muted}><Text message="No preferred route published."/></p>}
+    {(truck.routes.length>0||provider.base)&&<p className={s.muted}><Text message={truck.routes.length?'The truck pin marks its preferred corridor.':'The pin marks the transporter’s base city.'}/></p>}
+   </div>}
+   <dl className={s.metrics}>
+    <div><dt><Users size={15}/><Text message="Connected brokers"/></dt><dd>{provider.history.brokers.toLocaleString(locale)}</dd></div>
+    <div><dt><PackageCheck size={15}/><Text message="Deliveries completed on Loadgistic"/></dt><dd>{provider.history.deliveries.toLocaleString(locale)}</dd></div>
+   </dl>
+   {!truck&&<section data-testid="directory-fleet-list"><div className={s.fleetHeading}><h3><Text message="Fleet vehicles"/></h3><span>{provider.trucks.length}</span></div>
+    {directoryVehicleRows(provider.trucks).map(v=><button className={s.vehicleRow} type="button" key={v.id} onClick={()=>choose(v.id)}>
+      <span className={s.rowIcon}><Truck size={17}/></span><span className={s.vehicleText}><strong>{v.name}</strong><small>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</small></span>
+      {directoryFacts(v).length>0&&<ShieldCheck className={s.reviewedIcon} size={16} aria-label={t('Reviewed documents')}/>}<ChevronRight size={16}/>
+    </button>)}
+    {!provider.trucks.length&&<p className={s.muted}><Text message="No public vehicles yet."/></p>}
+   </section>}
+  </div>
+  {(!handle||business||!signedIn)&&<div className={s.cardActions}>
+    {!handle&&<a className={s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle}><ArrowUpRight size={16}/><span><Text message="View profile"/></span></a>}
+    {(business||!signedIn)&&<a className={s.networkAction} href={network}><Network size={16}/><span><Text message="Add to your network"/></span></a>}
+  </div>}
+ </section>;
+ return expanded?<dialog ref={dialog} className={s.detailDialog} aria-label={t('Transporter details')} onCancel={()=>setExpanded(false)} onClick={e=>{if(e.target===dialog.current)setExpanded(false);}}>{card}</dialog>:card;
+}

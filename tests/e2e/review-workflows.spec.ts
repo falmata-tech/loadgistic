@@ -82,7 +82,7 @@ test('document reviews persist notes and context; each truck excludes its pendin
   const marker=`review-doc-${actor.suffix}`;const bytes=readFileSync('public/icon-192.png');
   try{
     for(const model of ['Approved first','Needs approval'])vehicles.push(checked(await service.rpc('create_provider_vehicle',{actor_user_id:actor.id,command:{use_basis:'OWNED',make:'Audit',model,plate:`TEST-${randomUUID().slice(0,8)}`,cargo_configuration:'Mini Box Truck'}})).id);
-    await auditLogin(page,actor.email);admin=await adminBrowser(browser,page,info);guest=await browser.newContext({baseURL:info.project.use.baseURL});
+    await auditLogin(page,actor.email,'/app/home/vehicles');admin=await adminBrowser(browser,page,info);guest=await browser.newContext({baseURL:info.project.use.baseURL});
     for(let index=0;index<2;index++){
       if(index===0){
         let releaseScripts=()=>{};

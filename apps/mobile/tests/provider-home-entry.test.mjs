@@ -54,7 +54,7 @@ test('provider Home eligibility is explicit and every other actor retains public
  assert.equal(typeof navigation.hasProviderHome,'function');
  for(const role of ['TRANSPORTER','DRIVER'])assert.equal(navigation.hasProviderHome(provider({role})),true);
  const active=provider();
- for(const session of [null,{...active,state:'ONBOARDING'},{...active,state:'JOIN_FLEET'},{...active,access:null},{...active,access:{granted:false}},...['CUSTOMER','ADMIN','SUPPORT'].map(role=>provider({role}))])assert.equal(navigation.hasProviderHome(session),false);
+ for(const session of [null,{...active,state:'ONBOARDING'},{...active,state:'JOIN_FLEET'},{...active,access:null},{...active,access:{granted:false}},...['ADMIN','SUPPORT'].map(role=>provider({role}))])assert.equal(navigation.hasProviderHome(session),false);
  assert.equal(navigation.workspaceHome(active),'/account?tab=capacity');
  assert.equal(navigation.workspaceHome({...active,access:{granted:false}}),'/account');
 });
@@ -87,9 +87,10 @@ test('actual root entry restores before choosing context and redirects only elig
  const screen=view.compile('../src/screens/capacity.tsx').default;
  let tree=view.render(screen,{},false);assert.ok(find(tree,'LoadingSpinner'));assert.equal(find(tree,'Redirect'),undefined);assert.notEqual(tree.type.name,'Capacity');
  view.account.busy=false;tree=view.render(screen,{},false);assert.equal(tree.type,'Redirect');assert.equal(tree.props.href,navigation.providerHomeHref(view.account.session,view.params));
- for(const session of [null,{...provider(),state:'ONBOARDING'},{...provider(),state:'JOIN_FLEET'},{...provider(),access:{granted:false}},...['CUSTOMER','ADMIN','SUPPORT'].map(role=>provider({role}))]){
+ for(const session of [null,{...provider(),state:'ONBOARDING'},{...provider(),state:'JOIN_FLEET'},{...provider(),access:{granted:false}},...['ADMIN','SUPPORT'].map(role=>provider({role}))]){
   view.account.session=session;tree=view.render(screen,{},false);assert.equal(tree.type.name,'Capacity');assert.equal(find(tree,'Redirect'),undefined);
  }
+ view.account.session=provider({role:'CUSTOMER'});tree=view.render(screen,{},false);assert.equal(tree.type,'Page');assert.ok(find(tree,'Copy'));
 });
 
 test('actual ordinary root entry opens work while valid public intent opens Market',()=>{
@@ -129,7 +130,7 @@ test('actual provider Home defaults to authorized work, orders Market last and r
   [{drivesTruck:false,canManageFleet:false},['market']],
  ]){
   const view=runtime({session:provider(capabilities)}),screen=view.compile('../src/screens/account.tsx',{DriverHome:view.draftPane('capacity'),FleetScreen:view.draftPane('vehicles'),PublicCapacityHome:view.draftPane('market')}).default;
-  const tree=view.render(screen),tabs=find(tree,'WorkspaceTabs');assert.equal(tabs.props.value,ids[0]);assert.deepEqual(tabs.props.items.map(item=>item.id),ids);assert.equal(tabs.props.items.at(-1).message,'Analyze the Market');assert.equal(tabs.props.balanced,true);assert.equal(find(tree,'Pane').props.name,ids[0]);
+  const tree=view.render(screen),tabs=find(tree,'WorkspaceTabs');assert.equal(tabs.props.value,ids[0]);assert.deepEqual(tabs.props.items.map(item=>item.id),ids);assert.equal(tabs.props.items.at(-1).message,'All Transporters');assert.equal(tabs.props.balanced,true);assert.equal(find(tree,'Pane').props.name,ids[0]);
   view.params.tab='market';const explicit=view.render(screen);assert.equal(find(explicit,'WorkspaceTabs').props.value,'market');assert.ok(find(explicit,'Pane',node=>node.props.name==='market'));
  }
 });
@@ -179,11 +180,12 @@ test('actual Home URL tab changes retain visited drafts while explicit public id
  view.account.session=provider({id:'different-provider'});tree=view.render(screen);assert.equal(find(tree,'Pane',node=>node.props.name==='capacity').props.draft,'','another actor cannot inherit drafts');
 });
 
-test('actual public Home receives bounded deep-link context and own ids without injecting private supply',()=>{
- const view=runtime();const screen=view.compile('../src/screens/capacity.tsx',{useAccountQuery:path=>{assert.equal(path,'/api/mobile/capacity');return{data:{vehicles:[{current:{id:'public-own'}},{current:{id:'private-own'}},{current:null}]}};}}).PublicCapacityHome;
- let tree=view.render(screen,{active:true,initialQuery:'  Adama  ',initialFilters:{provider:'safe-provider',truck,status:'OFF_DUTY'}},false);
- assert.equal(tree.type.name,'Capacity');assert.equal(tree.props.initialQuery,'Adama');assert.deepEqual(tree.props.initialFilters,{provider:'safe-provider',truck});assert.deepEqual(tree.props.ownSignalIds,['public-own','private-own']);assert.equal(tree.props.items,undefined,'private workspace records are only decoration ids, never map supply');
- tree=view.render(screen,{active:false,initialQuery:'x'.repeat(121),initialFilters:{provider:'../bad',truck:'bad'}},false);assert.equal(tree.props.initialQuery,'');assert.deepEqual(tree.props.initialFilters,{provider:'',truck:''});assert.equal(tree.props.active,false);
+test('provider discovery opens its public directory and does not request private truck records',()=>{
+ const view=runtime();
+ const screen=view.compile('../src/screens/capacity.tsx',{TransporterDirectory:'Directory',useAccountQuery:()=>{throw Error('Provider discovery read private Capacity');}}).PublicCapacityHome;
+ const tree=view.render(screen,{active:true},false);
+ assert.equal(tree.type,'Directory');assert.equal(tree.props.signedIn,true);assert.equal(tree.props.items,undefined);
+ assert.equal(view.render(screen,{active:false},false),null);
 });
 
 test('actual native marker ownership decorates only the loaded public-result intersection',()=>{

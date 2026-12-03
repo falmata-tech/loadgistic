@@ -6,8 +6,8 @@ import {localSupportLogin} from './provider-support-helper';
 test('Capacity choices lead to the public map and account sign-in',async({page},info)=>{
   await page.goto('/');
   const choice=page.getByRole('navigation',{name:'Capacity views'});
-  await expect(choice.getByRole('link',{name:'Open Market'})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('region',{name:'Open Market'})).toBeVisible();
+  await expect(choice.getByRole('link',{name:'Example Network'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('region',{name:'Example Network'})).toBeVisible();
   await page.screenshot({path:info.outputPath('public-capacity.png')});
   await choice.getByRole('link',{name:'Private Network'}).click();
   await expect(page.getByTestId('private-capacity-entry')).toBeVisible();
@@ -23,14 +23,15 @@ test('Capacity choices lead to the public map and account sign-in',async({page},
   await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private');
 });
 
-test('provider Capacity stays public while Network remains a separate task',async({page})=>{
+test('providers browse examples and receive connections in a separate Network task',async({page})=>{
   test.setTimeout(90_000);
   const service=localAuditService(),actor=await auditProvider(service,'capacity-nav');
   try{
   await localSupportLogin(page,actor.id);
   await page.goto('/app/network');
   await expect(page.getByRole('tablist',{name:'Network views'})).toBeVisible();
-  await expect(page.getByRole('textbox',{name:'Find transport accounts'})).toBeVisible();
+  await expect(page.getByRole('tab',{name:'Connections',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('tab',{name:'Find transporters',exact:true})).toHaveCount(0);
   await page.goto('/');
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   await expect(page.getByRole('navigation',{name:'Capacity views'})).toHaveCount(0);
@@ -38,10 +39,10 @@ test('provider Capacity stays public while Network remains a separate task',asyn
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   const home=page.getByRole('navigation',{name:'Home views'});
   await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'Analyze the Market',exact:true}).click();
+  await home.getByRole('link',{name:'Example Network',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'Analyze the Market',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('region',{name:'Public capacity market',exact:true})).toBeVisible();
+  await expect(home.getByRole('link',{name:'Example Network',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('region',{name:'Example Network',exact:true})).toBeVisible();
   await expect(page.getByRole('tablist',{name:'Network views'})).toHaveCount(0);
   const navigation=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)<980?'Mobile navigation':'Site navigation'});
   await navigation.getByRole('link',{name:'Network'}).click();

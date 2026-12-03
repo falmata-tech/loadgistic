@@ -29,7 +29,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
     // A distinct renderer identity cannot reuse the initial Leaflet marker's
     // accessible marker name. Verify the viewport fixture before selecting its marker.
     const loaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity'&&response.request().method()==='GET');
-    await page.goto('/',{waitUntil:'domcontentloaded'});
+    await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
     const response=await loaded;expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({items:[{id:rendererId,provider_name:'Synthetic overlap renderer',availability_geometry:'ROUTE'}],hasMore:false,nextCursor:null});
     await closeCapacityFilters(page);

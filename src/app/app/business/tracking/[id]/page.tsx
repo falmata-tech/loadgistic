@@ -5,6 +5,7 @@ import {Text} from '@/components/localization';
 import {StatusPill} from '@/components/status-pill';
 import {PageHeader} from '@/components/page-header';
 import {TrackingLocationMap} from '@/components/tracking-location-map';
+import {PartialLoadWarning} from '@/components/partial-load-warning';
 import {TrackingSharing} from '@/components/tracking-sharing';
 import {TrackingShipmentLinks} from '@/components/tracking-session-manager';
 import {TrackingProofLink} from '@/components/tracking-proof-link';
@@ -37,6 +38,7 @@ export default async function BusinessTrackingDetailPage({params}:{params:Promis
   {demo?<DemoTrackingLabel/>:null}
   <TrackingLocationMap shipment={map}/>
   <section className={`provider-shipment-summary ${styles.summary}`}><header className={styles.summaryHeader}><div><small><Text message="Cargo"/></small><h2>{text(shipment.cargo_summary)}</h2></div><StatusPill status={text(shipment.operational_status)}/></header>
+   <PartialLoadWarning value={detail.partialLoadOwners}/>
    {detail.isOwner?<div className="button-row"><TrackingSharing shipmentId={id} endpoint={`/api/business-workspaces/${workspace.id}/tracking/${id}/sharing`}/></div>:null}
    {detail.isOwner?<TrackingShipmentLinks shipmentId={id} workspaceId={workspace.id}/>:null}
   </section>

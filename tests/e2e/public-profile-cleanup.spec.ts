@@ -42,7 +42,7 @@ test('native transporter profile keeps useful detail and opens vehicles and driv
   expect(errors).toEqual([]);
 });
 
-test('provider profile rails align and Back to Open Market clears the provider scope',async({page},info)=>{
+test('provider profile rails align and Back to Example Network clears the provider scope',async({page},info)=>{
   test.setTimeout(120_000);
   const phone=info.project.name==='mobile-chromium';
   await page.setViewportSize(phone?{width:320,height:640}:{width:1440,height:920});
@@ -55,7 +55,7 @@ test('provider profile rails align and Back to Open Market clears the provider s
   const hero=page.locator('.provider-map-profile .provider-site-hero');
   const about=page.locator('.profile-map-information');
   const map=page.locator('.provider-map-workbench');
-  const back=page.getByRole('link',{name:'Back to Open Market',exact:true});
+  const back=page.getByRole('link',{name:'Back to Example Network',exact:true});
   await expect(hero.getByRole('heading',{level:1})).toBeVisible();
   await expect(hero.getByRole('heading',{name:'Account documents'})).toBeVisible();
   await expect(about.getByRole('heading',{name:'Verified shipment reviews'})).toBeVisible();
@@ -187,7 +187,7 @@ test('opening a vehicle profile and returning install the right document policie
   await expect(page.getByText('Loading video…',{exact:true})).toHaveCount(0);
   const marketDocument=page.waitForResponse(response=>response.request().isNavigationRequest()
     &&new URL(response.url()).pathname==='/');
-  await page.getByRole('link',{name:'Back to Open Market',exact:true}).click();
+  await page.getByRole('link',{name:'Back to Example Network',exact:true}).click();
   const marketPolicy=(await marketDocument).headers()['content-security-policy'];
   expect(marketPolicy).not.toContain(playerOrigin);
   expect(marketPolicy).not.toContain(thumbnailOrigin);

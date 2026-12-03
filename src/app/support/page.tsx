@@ -34,6 +34,7 @@ export default async function SupportInboxPage({searchParams}:{searchParams:Prom
     <SupportRefresh endpoint={`/api/support/updates?view=${view}&page=${result.page}`} initialRevision={supportRevisionTag(result)}/>
     <PageHeader icon={Headphones} title={<Text message="Support"/>} action={<form action="/api/support/availability" method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!available?<input type="hidden" name="available" value="on"/>:null}<Localized as="button" copy={['title']} className={`button ${available?'secondary':''}`} title={available?'Pause new assignments':'Take new conversations'}>{available?<><PauseCircle aria-hidden="true"/><Text message="Pause"/></>:<><PlayCircle aria-hidden="true"/><Text message="Go available"/></>}</Localized></form>}/>
     <Flash error={query.error} success={query.success}/>
+    <div><Link href="/admin/attention" className="button secondary"><Text message="Needs attention"/></Link></div>
     <section className="support-agent-strip">
       <span className={`live-dot ${available?'':'off'}`} aria-hidden="true"/>
       <div><strong>{available?<Text message="Available"/>:<Text message="Paused"/>}</strong><small>{result.agent.open_count}<Text message=" assigned"/></small></div>

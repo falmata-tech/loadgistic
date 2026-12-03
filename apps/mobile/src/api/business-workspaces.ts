@@ -3,6 +3,7 @@ import {parseVisitorShipment,type VisitorShipment} from './runtime-content.ts';
 import type {TrackingSummary} from './tracking';
 import {parseCapacityPage,type CapacitySignal} from './public-capacity.ts';
 import {discoveryParams,type TruckFilters} from './discovery.ts';
+import {partialLoadOwnerStates} from '../../../../src/lib/partial-load-owners.js';
 export type {BusinessWorkspaceContext,BusinessWorkspaceDirectory,BusinessWorkspaceSummary,BusinessMember,BusinessPendingInvitation};
 type Row=Record<string,unknown>;
 const invalid=()=>new Error('Could not load this workspace. Please try again.');
@@ -40,13 +41,14 @@ export function parseBusinessTrackingList(value:unknown,workspaceId:string):Busi
   ||data.shipments.some(value=>!strings(row(value),['id','code','origin','destination','cargo','status','driver','truck','updatedAt'])))throw invalid();
  return data as unknown as BusinessTrackingList;
 }
-export type BusinessTrackingDetail=VisitorShipment&{workspaceId:string;isOwner:boolean;canViewLocation:boolean};
+export type BusinessTrackingDetail=VisitorShipment&{workspaceId:string;isOwner:boolean;canViewLocation:boolean;partialLoadOwners?:string};
 export function parseBusinessTrackingDetail(value:unknown,workspaceId:string,shipmentId:string):BusinessTrackingDetail{
  const data=row(value),shipment=parseVisitorShipment(data);
  if(data.workspaceId!==workspaceId||shipment.id!==shipmentId||typeof data.isOwner!=='boolean'||typeof data.canViewLocation!=='boolean'
   ||!data.isOwner&&(shipment.canApprove||shipment.canReview||shipment.canShare||shipment.events.some(event=>event.hasProof)||shipment.review!==null)
   ||data.canViewLocation===false&&shipment.location!==null)throw invalid();
- return {...data,location:shipment.location} as unknown as BusinessTrackingDetail;
+ const partialLoadOwners=typeof data.partialLoadOwners==='string'&&partialLoadOwnerStates.includes(data.partialLoadOwners)?data.partialLoadOwners:undefined;
+ return {...data,location:shipment.location,partialLoadOwners} as unknown as BusinessTrackingDetail;
 }
 export async function loadBusinessCapacity(workspaceId:string,signal:AbortSignal,onPage:(items:CapacitySignal[])=>void,request:(path:string)=>Promise<unknown>,filters:TruckFilters={}):Promise<void>{
  let cursor='';const seen=new Set<string>(),items=new Map<string,CapacitySignal>();
@@ -55,7 +57,7 @@ export async function loadBusinessCapacity(workspaceId:string,signal:AbortSignal
   if(filters.photoPresent==='true')params.set('photoPresent','true');
   if(filters.photoMaxAgeHours)params.set('photoMaxAgeHours',filters.photoMaxAgeHours);
   if(cursor)params.set('cursor',cursor);
-  const page=parseCapacityPage(await request(`/api/business-workspaces/${encodeURIComponent(workspaceId)}/capacity?${params}`));
+  const page=parseCapacityPage(await request(`/api/business-workspaces/${encodeURIComponent(workspaceId)}/capacity?${params}`),true);
   if(signal.aborted)return;
   for(const item of page.items)items.set(item.id,item);onPage([...items.values()]);
   if(!page.hasMore)return;cursor=page.nextCursor!;if(seen.has(cursor))throw invalid();seen.add(cursor);
@@ -65,7 +67,7 @@ export async function loadAccountCapacity(signal:AbortSignal,onPage:(items:Capac
  let cursor='';const seen=new Set<string>(),items=new Map<string,CapacitySignal>();
  do{
   const params=discoveryParams('',filters);if(cursor)params.set('cursor',cursor);
-  const page=parseCapacityPage(await request(`/api/mobile/account-capacity?${params}`));
+  const page=parseCapacityPage(await request(`/api/mobile/account-capacity?${params}`),true);
   if(signal.aborted)return;
   for(const item of page.items)items.set(item.id,item);onPage([...items.values()]);
   if(!page.hasMore)return;cursor=page.nextCursor!;if(seen.has(cursor))throw invalid();seen.add(cursor);

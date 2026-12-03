@@ -16,10 +16,12 @@ const records=[
 ] as const;
 
 const workAreas=[
+  {href:'/admin/attention',label:'Needs attention',detail:'Reviews, waiting cases and failed invitations',Icon:ClipboardCheck},
   {href:'/admin/reviews',label:'Review Center',detail:'Documents and shipment reviews',Icon:ClipboardCheck},
   {href:'/admin/featured',label:'Featured & sponsors',detail:'Programme, schedule, and sponsor management',Icon:Sparkles},
   {href:'/admin/support?tab=team',label:'Team',detail:'Staff accounts and responsibilities',Icon:Users},
-  {href:'/admin/devices',label:'GPS devices',detail:'Connect trackers to provider fleets',Icon:Satellite}
+  {href:'/admin/devices',label:'GPS devices',detail:'Connect trackers to provider fleets',Icon:Satellite},
+  {href:'/admin/demo',label:'Example activity',detail:'Check example Capacity and location updates',Icon:Activity}
 ] as const;
 
 export default async function AdminOverviewPage(){

@@ -17,11 +17,11 @@ test('the network-led Market and About audiences fit and work in four languages'
     await expect(page.locator('.market-introduction p')).toHaveCount(1);
     await expect(page.locator('.market-introduction p')).toHaveText(translated(capacityIntroduction.webDescription));
     const choices=page.locator('.capacity-view-choice');
-    await expect(choices.getByRole('link',{name:translated('Open Market'),exact:true})).toHaveAttribute('aria-current','page');
+    await expect(choices.getByRole('link',{name:translated('All Transporters'),exact:true})).toHaveAttribute('aria-current','page');
     await expect(page.locator('.leaflet-container')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`market-${locale}.png`)});
-    await choices.getByRole('link',{name:translated('Private Network'),exact:true}).click();
+    await choices.getByRole('link',{name:translated('Your Private Network'),exact:true}).click();
     await expect(page.getByTestId('private-capacity-entry')).toBeVisible();
     await page.getByTestId('private-capacity-entry').locator('a[href="/login?from=shared-capacity"]').click();
     await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
@@ -51,13 +51,15 @@ test('the network-led Market and About audiences fit and work in four languages'
     await page.screenshot({path:info.outputPath(`about-${locale}.png`)});
     await footer.getByRole('link',{name:'MarketVision Technology'}).scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(`about-footer-${locale}.png`)});
+    await page.getByRole('link',{name:translated(platformAbout.audiences[0].action),exact:true}).click();
+    await expect(page.getByRole('radio',{name:translated('Plan freight with your transporters'),exact:true})).toBeChecked();
   }
 });
 
 test('About audience tabs work by keyboard and keep policy destinations',async({page}:{page:Page})=>{
   await page.goto('/about');
   const tabs=page.getByRole('tablist',{name:'About Loadgistic'});
-  const first=tabs.getByRole('tab',{name:'Brokers & shippers',exact:true});
+  const first=tabs.getByRole('tab',{name:platformAbout.audiences[0].label,exact:true});
   await first.focus();await page.keyboard.press('ArrowRight');
   await expect(tabs.getByRole('tab',{name:'Independent drivers',exact:true})).toBeFocused();
   await expect(page.getByRole('tabpanel').getByRole('heading',{level:2})).toHaveText(platformAbout.audiences[1].heading);
@@ -104,9 +106,11 @@ test('native About stays audience-led in four supported languages and preserves 
     await page.screenshot({path:info.outputPath(`native-about-${locale}.png`)});
     await page.getByRole('link',{name:'MarketVision Technology'}).scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath(`native-about-footer-${locale}.png`)});
+    await page.getByRole('link',{name:translated(catalog,platformAbout.audiences[0].action),exact:true}).click();
+    await expect(page.getByRole('radio',{name:translated(catalog,'Plan freight with your transporters'),exact:true})).toBeChecked();
     await page.goto('http://localhost:8084/');
     await expect(page.getByRole('heading',{name:translated(catalog,capacityIntroduction.title),exact:true})).toBeVisible();
-    await expect(page.getByRole('tab',{name:translated(catalog,'Open Market'),exact:true})).toHaveAttribute('aria-selected','true');
+    await expect(page.getByRole('tab',{name:translated(catalog,'Example Network'),exact:true})).toHaveAttribute('aria-selected','true');
     await page.getByRole('tab',{name:translated(catalog,'Private Network'),exact:true}).click();
     await expect(page.getByRole('heading',{name:translated(catalog,'Private Network'),exact:true})).toBeVisible();
     await expect(page.getByText(translated(catalog,'Sign in to see vehicles your transport partners share with you.'),{exact:true})).toBeVisible();

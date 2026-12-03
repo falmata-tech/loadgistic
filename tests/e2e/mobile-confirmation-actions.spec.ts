@@ -109,10 +109,10 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   stage='SETUP_GRANT';evidence();
   owned.brokerId=checked(await db.auth.admin.createUser({email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic'}).eq('id',owned.brokerId));
-  owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'BROKER'}})).id;manifest();
+  owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'SHIPPER'}})).id;manifest();
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',actor.organization_id));
-  owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:actor.id,target_kind:'BUSINESS',target_id:owned.brokerWorkspaceId})).id;manifest();
-  checked(await db.rpc('decide_account_connection',{actor_user_id:owned.brokerId,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
+  owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:owned.brokerId,target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;manifest();
+  checked(await db.rpc('decide_account_connection',{actor_user_id:actor.id,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
   owned.grantId=checked(await db.rpc('grant_account_capacity_access',{actor_user_id:actor.id,target_connection_id:owned.connectionId,target_vehicle_id:owned.vehicleId})).id;manifest();
   const city=async(name:string)=>checked(await db.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
   stage='SETUP_SHIPMENT';evidence();owned.shipmentId=(await createProviderShipment(actor,{vehicleId:owned.vehicleId,originPlaceRef:await city('addis ababa'),passingPlaceRef:await city('adama'),destinationPlaceRef:await city('dire dawa'),expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),cargoSummary:'Synthetic confirmation workflow',customerEmail:`customer-${nonce}@example.test`,trackingMode:'STATUS_ONLY'})).id;manifest();

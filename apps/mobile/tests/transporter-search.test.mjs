@@ -1,3 +1,4 @@
+import {savedLaneFilters} from '../../../src/lib/broker-saved-lanes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -31,14 +32,14 @@ function harness({mode='open',verified=true,initialQuery='',blocked=[],business=
  const request=(path,signal,scope)=>new Promise((resolve,reject)=>{requests.push({path,signal,scope,resolve,reject});signal.addEventListener('abort',()=>reject(new Error('Aborted')),{once:true});});
  const visitor={ready:true,snapshot:{foreground:true,capacity:verified?{startedAt:1}:null},controller:{request:(scope,path,_options,signal)=>request(path,signal,scope),touch:async()=>{},clear:async()=>{}}};
  const truck={id:'11111111-1111-4111-8111-111111111111',provider_handle:'chosen-company'};
- const load=(...args)=>{mapLoads.push(args);args[mode==='private'?2:3](emptyMap?[]:[truck]);return Promise.resolve();};
+ const load=(...args)=>{mapLoads.push(args);args[typeof args[3]==='function'&&typeof args[2]!=='function'?3:2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadBusiness=(...args)=>{mapLoads.push(args);args[2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadAccount=(...args)=>{mapLoads.push(args);args[1](emptyMap?[]:[truck]);return Promise.resolve();};
  const imports={react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false})},
-  '../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
+  '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
-  '../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
+  '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
  };
  imports['../components/ui']={Title:'Title',Copy:'Copy',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
  imports['../navigation/destinations']=navigation;
@@ -60,40 +61,27 @@ test('guest private Capacity entry preserves public history and does not request
  const view=harness({showModeSwitch:true,initialFilters:{status:'PARTIAL'}});try{
   view.render();await settle();const tree=view.render();
   const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label);
-  tab('Open Market').props.onPress();assert.deepEqual(view.routerCalls,[]);
-  tab('Private Network').props.onPress();
+  tab('All Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
+  tab('Your Private Network').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}],'selecting Private keeps the map route; only an explicit sign-in action opens authentication');
-  assert.equal(view.mapLoads.length,1);assert.equal(view.mapLoads[0][0],'http://local.test');assert.equal(view.requests.length,0);
+  assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
  }finally{view.close();}
 });
 
-test('signed-out Private map ignores an obsolete visitor grant and shows explicit centered sign-in/sign-up actions',async()=>{
+test('signed-out Private map ignores an obsolete visitor grant and loads examples with explicit sign-in and business signup',async()=>{
  const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true});
  try{
   view.render();await settle();
   const tree=view.render();
-  assert.deepEqual(map(tree).props.items,[]);assert.equal(map(tree).props.selected,null);
-  assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);assert.deepEqual(view.routerCalls,[]);
-  const signIn=find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in');
-  const signUp=find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign up');
-  assert.equal(signIn.props.href,'/account?from=capacity');assert.equal(signUp.props.href,'/signup?from=capacity&setup=business');
-  const style=link=>Object.assign({},...[link.props.style].flat());
-  const primary=style(signIn),secondary=style(signUp);
-  for(const linkStyle of [primary,secondary]){
-   assert.ok(linkStyle.minHeight>=44);assert.equal(linkStyle.alignSelf,'stretch');assert.ok(linkStyle.padding>=12);
-  }
-  assert.notEqual(primary.backgroundColor,secondary.backgroundColor);
-  assert.equal(primary.color,secondary.backgroundColor);
-  assert.ok(secondary.color&&secondary.color!==secondary.backgroundColor);
-  assert.ok(secondary.borderWidth>=1);
-  assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)==='Private Network').props['aria-selected'],true);
-  assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Search transporters'),undefined);
-  assert.equal(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'),undefined);
+  assert.equal(map(tree).props.examplePhoto,true);assert.equal(view.mapLoads.length,1);assert.equal(view.requests.length,0);
+  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in').props.href,'/account?from=capacity');
+  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.accessibilityLabel==='Create a business account').props.href,'/signup?from=capacity&setup=business');
+  assert.ok(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'));
  }finally{view.close();}
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{
- for(const [mode,label,href] of [['open','Private Network','/?view=private'],['private','Open Market','/']]){
+ for(const [mode,label,href] of [['open','Your Private Network','/?view=private'],['private','All Transporters','/?view=directory']]){
   const view=harness({mode,business:mode==='private',showModeSwitch:true,session:{user:{role:'CUSTOMER'}}});try{
    view.render();await settle();const tree=view.render();
    find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label).props.onPress();
@@ -106,7 +94,7 @@ test('empty private Capacity shows an actionable Network path for the current bu
  const view=harness({mode:'private',business:true,emptyMap:true,initialFilters:{}});try{
   view.render();await settle();const tree=view.render();
   assert.ok(text(tree).includes('No vehicles are shared with this account yet.'));
-  const action=find(tree,node=>node.type==='Pressable'&&text(node)==='Find connections');assert.ok(action);
+  const action=find(tree,node=>node.type==='Pressable'&&text(node)==='Find transporters');assert.ok(action);
   action.props.onPress();assert.deepEqual(view.navigations,['/directory']);assert.equal(view.mapLoads.length,1);
  }finally{view.close();}
 });
@@ -128,7 +116,7 @@ test('private filtered, provider-account and public empty maps keep their separa
   {mode:'open',emptyMap:true,initialFilters:{},message:'No matching available vehicles.',action:null}
  ]){
   const view=harness(options);try{view.render();await settle();const tree=view.render();assert.ok(text(tree).includes(options.message));
-   const action=find(tree,node=>node.type==='Pressable'&&['Find connections','Open Network'].includes(text(node)));
+   const action=find(tree,node=>node.type==='Pressable'&&['Find transporters','Open Network'].includes(text(node)));
    assert.equal(action?text(action):null,options.action);if(options.action){action.props.onPress();assert.deepEqual(view.navigations,['/network']);}
   }finally{view.close();}
  }

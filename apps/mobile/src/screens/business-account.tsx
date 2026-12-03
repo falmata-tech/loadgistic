@@ -52,7 +52,7 @@ function Account({workspaceId}:{workspaceId:string}){
  return <Page>{task?<WorkspaceTaskHeader title={t(labels[task]||'Account')} backMessage="Back to account" onBack={()=>{setTask(task==='INVITE'||task==='EDIT'?'TEAM':'');setMember(null);setError('');}}/>:<><Title message="Account"/>{identity?<View style={styles.profile}>
     <View style={styles.profileIcon}><AppIcon name="profile" size={22} color={palette.blue}/></View>
     <View style={styles.profileIdentity}>
-     <Text style={styles.profileKind}>{t(identity.kind==='BROKER'?'Broker':identity.kind==='SHIPPER'?'Shipper':'Receiver')}</Text>
+     <Text style={styles.profileKind}>{t(identity.kind==='BROKER'?'Freight broker':identity.kind==='SHIPPER'?'Enterprise':'Receiver')}</Text>
      <Text accessibilityRole="header" style={styles.profileName}>{identity.name}</Text>
      <Text style={styles.note}>@{identity.handle}{identity.city?' · '+identity.city:''}</Text>
     </View>

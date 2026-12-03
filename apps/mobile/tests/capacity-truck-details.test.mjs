@@ -7,10 +7,11 @@ import {parseCapacityPage} from '../src/api/public-capacity.ts';
 import {externalDestination} from '../src/api/public-content.ts';
 import {capacityDetailFrame} from '../src/map/capacity-detail-frame.ts';
 import {capacityStatusPresentation} from '../src/theme/capacity-status-presentation.ts';
-import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime} from '../../../src/lib/capacity-space-estimate.js';
 import {capacitySharingLabel} from '../../../src/lib/capacity-sharing.js';
 import {translateMessage} from '../../../src/lib/i18n/core.js';
-import {localizedUpdateLabel} from '../../../src/lib/i18n/update-label.js';
+import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js';
+import {localizedUpdateLabel,localizedSavedUpdate} from '../../../src/lib/i18n/update-label.js';
 import {nativeMessages} from '../src/localization/messages.ts';
 import {gpsMessages} from '../../../src/lib/i18n/gps-messages.ts';
 const React={createElement:(type,props,...children)=>({type,props:{...props,children},children:children.flat(Infinity)}),Fragment:'Fragment'};
@@ -27,7 +28,7 @@ function fixture(extra={}){return parseCapacityPage({items:[{id:'public-signal',
 function components({expanded=null,locale='en'}={}){
  const messages=locale==='en'?{}:{...JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),...nativeMessages[locale],...gpsMessages[locale]},calls=[],changes=[],translated=[];
  const t=(message,values={})=>{translated.push(message);return translateMessage(messages,message,values);};
- const dependencies={React,capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,capacitySharingLabel,externalDestination,localizedUpdateLabel};
+ const dependencies={React,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
  const path='../src/components/capacity-truck-details.tsx',source=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node))),compiled=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
  new Function(...Object.keys(dependencies),'exports',compiled)(...Object.values(dependencies),exports);return {...exports,calls,changes,translated,t};
 }
@@ -42,21 +43,33 @@ test('vehicle actions retain the profile and use only published callback phones'
  const provider=fixture({assigned_driver_phone:null,contact_phone:'+251911111111'}),fallback=c.CapacityTruckContact({truck:provider});assert.ok(!text(fallback).includes('Call driver'));await nodes(fallback).find(node=>node.props?.accessibilityRole==='button').props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
 });
 test('phone details keep separate public identities, portrait, profile destination and freshness guidance',()=>{
- const c=components(),truck=fixture(),tree=c.CapacityTruckDetails({truck}),all=nodes(tree),provider=all.find(node=>node.type==='Text'&&text(node).includes('Public provider')),driver=all.find(node=>node.type==='Text'&&text(node)==='Public first name');
+ const c=components(),truck=fixture({capacity_confirmation_needed:true}),tree=c.CapacityTruckDetails({truck}),all=nodes(tree),provider=all.find(node=>node.type==='Text'&&text(node).includes('Public provider')),driver=all.find(node=>node.type==='Text'&&text(node)==='Public first name');
  assert.ok(provider&&driver);const group=provider.ancestors.find(ancestor=>driver.ancestors.includes(ancestor)&&style(ancestor).borderTopWidth===1);assert.equal(style(group).flexDirection,'row');
  const portrait=all.find(node=>node.type==='PublicCardImage');assert.equal(portrait.props.path,truck.portrait);assert.equal(portrait.props.identity,'person');assert.equal(portrait.props.compact,true);
  assert.ok(text(tree).includes('Confirm availability directly.'));
+ assert.ok(text(tree).includes('Location unavailable'));
+ const oldLocation=fixture({capacity_confirmation_needed:false,location_is_last_reported:true,location_source:'MOBILE',location_lat:9,location_lng:38});
+ const oldLocationText=text(c.CapacityTruckDetails({truck:oldLocation}));
+ assert.match(oldLocationText,/Last reported area/);
+ assert.doesNotMatch(oldLocationText,/Confirm availability directly|Location unavailable/);
  assert.ok(text(c.CapacityTruckDetails({truck:fixture({assigned_driver_phone:''})})).includes('Phone not published'));
 });
-test('provider details identify only a trusted Example account without inferring synthetic location',()=>{
+test('vehicle details identify a trusted example and offer its profile instead of a callback',()=>{
  const c=components();
- assert.ok(text(c.CapacityTruckDetails({truck:fixture({account_is_demo:true,location_is_demo:false})})).includes('Example account'));
+ const example=fixture({account_is_demo:true,location_is_demo:false,contact_phone:'+12025550100'});
+ assert.equal(example.driverPhone,'');
+ assert.equal(example.providerPhone,'');
+ assert.match(text(c.CapacityTruckDetails({truck:example})),/Example vehicle/);
+ assert.doesNotMatch(text(c.CapacityTruckDetails({truck:example,examplesDisclosed:true})),/Example vehicle/);
+ const contact=c.CapacityTruckContact({truck:{...example,driverPhone:'+12025550101'}});
+ assert.equal(text(contact).trim(),'Profile');
+ assert.equal(nodes(contact).filter(node=>node.props?.accessibilityRole==='button').length,0);
  for(const account_is_demo of [false,undefined,'true',1]){
-  assert.equal(text(c.CapacityTruckDetails({truck:fixture({account_is_demo,location_is_demo:true})})).includes('Example account'),false);
+  assert.equal(text(c.CapacityTruckDetails({truck:fixture({account_is_demo,location_is_demo:true})})).includes('Example vehicle'),false);
  }
- for(const locale of ['am','om']){
-  const translated=components({locale}),label=translated.t('Example account');
-  assert.notEqual(label,'Example account');
+ for(const locale of ['am','om','so']){
+  const translated=components({locale}),label=translated.t('Example vehicle');
+  assert.notEqual(label,'Example vehicle');
   assert.ok(text(translated.CapacityTruckDetails({truck:fixture({account_is_demo:true})})).includes(label));
  }
 });

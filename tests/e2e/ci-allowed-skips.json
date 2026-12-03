@@ -73,6 +73,16 @@
     },
     {
       "file": "business-runtime-parity.spec.ts",
+      "title": "a broker saves a private lane in Chrome and reopens it in Expo",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "business-runtime-parity.spec.ts",
+      "title": "a broker saves a private lane in Chrome and reopens it in Expo",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "business-runtime-parity.spec.ts",
       "title": "broker owner and staff find one connected vehicle and shipment on phone web and Expo",
       "project": "desktop-chromium"
     },
@@ -178,7 +188,7 @@
     },
     {
       "file": "mobile-private-entry.spec.ts",
-      "title": "private Capacity keeps its map until explicit sign-in or sign-up and retains the return path",
+      "title": "Expo discovery and private example map keep business signup reachable at phone sizes",
       "project": "desktop-chromium"
     },
     {
