@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {discoveryParams,filterCount,changeSpace,changeAvailability,parseDiscovery,peopleSearchFilters,profileTruckFilters,initialCapacityIdentity} from '../src/api/discovery.ts';
+import {discoveryParams,filterCount,changeSpace,changeAvailability,parseDiscovery,peopleSearchFilters,profileTruckFilters,initialCapacityIdentity,initialPrivateCapacityFilters} from '../src/api/discovery.ts';
 import { parseCapacityPage,loadCapacity,loadSharedCapacity } from '../src/api/public-capacity.ts';
 import {loadAccountCapacity,loadBusinessCapacity} from '../src/api/business-workspaces.ts';
 import { markerLocation,project,signalPaths,separateMarkers } from '../src/map/capacity-geometry.ts';
@@ -172,4 +172,29 @@ test('profile parsing excludes extra contacts and rejects unconnected truck resu
  const result=parseDiscovery({items:[{key:'a',kind:'COMPANY',title:'Company',description:'',handle:'public',city:'Adama',capacityId:'',matchingTrucks:2,privateEmail:'hidden'}],total:1,page:1,hasMore:false,configurations:[]});assert.equal('privateEmail' in result.items[0],false);
  assert.throws(()=>parseDiscovery({items:[{kind:'TRUCK'}],total:1,page:1,hasMore:false,configurations:[]}));
  assert.throws(()=>parseDiscovery({items:[{key:'employee',kind:'COMPANY_DRIVER',title:'Employee',description:'',handle:'provider',city:'',capacityId:'private-pair',matchingTrucks:1}],total:1,page:1,hasMore:false,configurations:[]}));
+});
+
+
+test('opening a private map link preserves the same route, estimate, permissions and date predicates on each page',async()=>{
+ const raw={view:'private',routeScope:'PLANNED',status:'FULL,PARTIAL',minAvailablePercent:'25',departAfter:'2026-12-05T09:30',arriveBy:'2026-12-06T19:00',ownerDocs:'BUSINESS_LICENSE',driverDocs:'DRIVER_IDENTITY',truckDocs:'VEHICLE_OPERATING_LICENSE',origin:'Saved city',destination:'Another city',destinationPlaceRef:'destination-ref',directionMode:'DIRECT',vehicleCategory:'Cargo van',locationSource:'GPS',stopOption:'MULTI_PICK',freshness:'FRESH',photoPresent:'true',photoMaxAgeHours:'24',loadType:'FTL',actorId:'unrelated'};
+ const values=initialPrivateCapacityFilters(raw,true);
+ const reads=[];
+ await loadBusinessCapacity('synthetic-workspace',new AbortController().signal,()=>{},async path=>{
+  reads.push(new URL(path,'http://localhost'));
+  return {items:[],hasMore:reads.length===1,nextCursor:reads.length===1?'next':null};
+ },values);
+ assert.equal(reads.length,2);
+ for(const [index,{pathname,searchParams:p}]of reads.entries()){
+  assert.equal(pathname,'/api/business-workspaces/synthetic-workspace/capacity');
+  for(const field of ['routeScope','minAvailablePercent','ownerDocs','driverDocs','truckDocs','directionMode','vehicleCategory','locationSource','stopOption','freshness','photoPresent','photoMaxAgeHours','origin','destinationPlaceRef'])assert.equal(p.get(field),raw[field],field);
+  assert.equal(p.get('departAfter'),'2026-12-05T06:30:00.000Z');assert.equal(p.get('arriveBy'),'2026-12-06T16:00:00.000Z');assert.equal(p.get('status'),'FULL,PARTIAL');
+  assert.equal(p.get('cursor'),index?'next':null);for(const key of ['loadType','actorId','destination','view'])assert.equal(p.has(key),false);
+ }
+ const preview=initialPrivateCapacityFilters(raw,false);assert.equal(preview.photoPresent,undefined);assert.equal(preview.photoMaxAgeHours,undefined);
+ const numbered=initialPrivateCapacityFilters({vehicle:'lg-trk-f0102',origin:'Origin',destination:'Destination',destinationPlaceRef:'dest'},true);
+ assert.equal(discoveryParams('',numbered).get('vehicle'),'LG-VEH-F0102');assert.equal(filterCount(numbered),3);
+ assert.equal(peopleSearchFilters(numbered).vehicle,undefined);assert.equal(profileTruckFilters(numbered,{handle:'selected'}).vehicle,undefined);
+ assert.throws(()=>initialPrivateCapacityFilters({vehicle:'invalid'},true));
+ const clear=initialPrivateCapacityFilters({},true);assert.equal(filterCount(clear),0);
+ for(const query of [{status:['PARTIAL','FULL']},{routeScope:'CURRENTLY'},{minAvailablePercent:'101'},{nearLat:'92',nearLng:'0'},{nearLng:'0'},{arriveBy:'2026-03-01T12:00',departAfter:'2026-03-02T00:00'},{provider:['two','providers']},{photoMaxAgeHours:'30'}])assert.throws(()=>initialPrivateCapacityFilters(query,true));
 });

@@ -1,3 +1,5 @@
+export const metadata={"title":"Business shipment details","description":"Follow this shipment using the tracking access granted to your business.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {notFound} from 'next/navigation';

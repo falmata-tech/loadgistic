@@ -91,13 +91,13 @@ test('profile headings and filter distances translate without rewriting transpor
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
   await expect(page.locator('.provider-site-identity h1')).toHaveText(name);
   await expect(page.locator('.provider-handle')).toHaveText(t('Transport Provider'));
-  for(const heading of ['Account documents','About this transporter','Verified shipment reviews']){
+  for(const heading of ['Account documents','About this transporter','Shipment ratings']){
    await expect(page.getByRole('heading',{name:t(heading),exact:true})).toBeVisible();
   }
   await expect(aboutPanel).toContainText(about);
   await expect(page.locator('.provider-services,.provider-corridor-list,.provider-microsite-safety')).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
-  await expect(page.getByRole('heading',{name:t('Verified shipment reviews'),exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:t('Shipment ratings'),exact:true})).toBeVisible();
   await expect(page.locator('.provider-fleet-disclosure')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`profile-${locale}.png`),fullPage:true});

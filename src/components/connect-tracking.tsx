@@ -17,9 +17,9 @@ const send:SendTrackingRequest=async(command)=>{
  return data.data;
 };
 
-export function TrackingRequests({sessionId}:{sessionId?:string}){
+export function TrackingRequests({sessionId,initialQuery=''}:{sessionId?:string;initialQuery?:string}){
  const {locale}=useTranslation();
- const w=useTrackingRequests(send,sessionId);
+ const w=useTrackingRequests(send,sessionId,initialQuery);
  const message=w.target?.status?requestStatusMessages[w.target.status]:'';
  const [locationId,setLocationId]=React.useState('');
  return <section className="card stack" aria-busy={w.busy}>
@@ -37,7 +37,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    {w.target?.items.map(row=><div className="stack" key={row.vehicleId}><PartialLoadWarning value={row.partialLoadOwners}/><button type="button" className="button secondary" disabled={w.busy} onClick={()=>void w.select(row)}>
     <Text message="Request tracking"/> · {row.label}{row.connected?<> · <Text message="In your network"/></>:null}
    </button></div>)}
-   {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<p><Text message="No trucks match your search."/></p>:null}
+   {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<p><Text message="No vehicles match your search."/></p>:null}
    </>:null}
   </>:<>
    {!w.busy&&!w.error&&!w.incoming.length?<p><Text message="No pending tracking requests."/></p>:null}

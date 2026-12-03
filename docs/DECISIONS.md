@@ -2603,3 +2603,32 @@ estimate time and can clear only the matching review. Keep saved broker searches
 private to the member and workspace, and re-run them against current grants.
 Reuse Updates and opt-in notification delivery for immediate work. Keep email
 for access and shipment records. See [pilot workflows and alerts](PILOT_WORKFLOW_ALERTS.md).
+
+## December 3 — Provider discovery, record URLs and public search
+
+Find Transporters filters the transport service provider. Primary criteria are
+provider type, base city, current reviewed account-document categories, listed
+fleet size, preferred service coverage and actual broker/delivery history.
+Vehicle types offered remain an optional fleet capability. A two-city coverage
+search must match one published corridor in either direction. Private vehicle
+capacity, current/planned-route estimates, freshness and location source belong
+to Private Capacity Network and retain their exact workspace/vehicle grants.
+
+Public provider URLs use the unique @handle. Vehicle capacity links use the
+canonical LG-VEH reference within the provider and authorized business context;
+old number/report aliases continue resolving the same immutable record. Public
+provider information does not grant operational vehicle details. Anonymous
+example flags, public employee identities and another provider's vehicle query
+cannot bypass the private projection.
+
+The public site uses page-specific titles, concise descriptions and a common
+branded social preview. Real opt-in directory handles can enter the identity-only
+sitemap; examples, reviewers, hidden/unpublished providers and private pages do
+not. Public website structured data describes Loadgistic without fabricated
+ratings or product offers. Workspace tabs describe their actual task and retain
+noindex metadata. Native links claim supported canonical HTTPS routes and
+repeat the normal sign-in, current membership and exact record authorization.
+
+These changes are implemented locally under FEAT-MKT/IAM/MOB/SEO-001. Local
+tests, Android installation, hosted migration and publication remain separate
+receipts. Migration 300 only adds the bounded, service-only public sitemap query.

@@ -1,6 +1,7 @@
 import {createAuditUser,isContinuityTestEndpoint} from '../../scripts/local-scenario-user.mjs';
 export {createAuditUser};
 import {expect} from '@playwright/test';
+import type {Page} from 'playwright-core';
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
@@ -10,6 +11,12 @@ export function localAuditService(){
  const endpoint=process.env.NEXT_PUBLIC_SUPABASE_URL||'';const url=new URL(endpoint);
  if(!['127.0.0.1','localhost'].includes(url.hostname)||(url.port!=='55321'&&!isContinuityTestEndpoint(url)))throw new Error('LOCAL_LOADGISTIC_REQUIRED');
  return createClient(endpoint,process.env.SUPABASE_SERVICE_ROLE_KEY||'',{auth:{persistSession:false,autoRefreshToken:false}});
+}
+export async function choosePersonalUsername(page:Page,username:string,next:string){
+ await expect(page).toHaveURL((url:URL)=>url.pathname==='/username'&&url.searchParams.get('next')===next,{timeout:30000});
+ await page.getByLabel('Username',{exact:true}).fill(username);
+ await page.getByRole('button',{name:'Save username',exact:true}).click();
+ await expect(page).not.toHaveURL((url:URL)=>url.pathname==='/username',{timeout:30000});
 }
 export function checked(result:any){expect(result.error).toBeNull();return result.data;}
 // GIVEN existing-content workflows use consented, disposable local identities.
@@ -135,4 +142,11 @@ export async function auditOpenTrackingProgress(page:any){
  await expect(toggle).toBeVisible();
  if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
  await expect(controls.locator('form.tracking-action-form')).toBeVisible();
+}
+
+export async function auditAccountPath(service:any,administratorId:string,targetId:string){
+ const rows=checked(await service.rpc('admin_user_username_lookup',{actor_user_id:administratorId,requested_user_ids:[targetId],requested_username:null}));
+ expect(rows).toHaveLength(1);expect(rows[0].user_id).toBe(targetId);
+ expect(rows[0].username).toMatch(/^[a-z0-9][a-z0-9_-]{1,63}$/);
+ return '/admin/operations/users/@'+rows[0].username;
 }

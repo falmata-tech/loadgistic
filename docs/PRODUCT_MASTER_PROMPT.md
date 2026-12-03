@@ -17,21 +17,34 @@ the fleet, publish customer demand or guarantee availability or service.
 Public marketing leads with planning freight with transporters and keeping
 customers informed. Label example inventory where people actually browse it.
 
-- Visitors discover opted-in transporters on All Transporters. Fleet pins use
+- A brokerage or enterprise chooses one business @username during setup.
+  Owners, admins and invited members sign in privately and work under that
+  workspace identity. Permissions and shipment history follow each person's
+  stable membership. When a person also operates a transporter, their
+  transporter identity applies in that workspace.
+- Visitors discover opted-in transporters on Find Transporters. Fleet pins use
   the published base city. A single truck uses a preferred corridor midpoint
-  or its published base city. Your Private Network opens an interactive
+  or its published base city. Private Capacity Network opens an interactive
   example workspace for visitors and the team's own vehicle grants after sign-in. Guest Tracking uses a per-load link and separate code.
 - Transport Provider owners manage their vehicles, drivers, capacity, sharing,
   devices and Tracking. Locally qualified work-first Home (FEAT-UIX/MOB-001)
   opens My capacity when driving, otherwise Manage vehicles when authorized.
-  All Transporters follows those work tabs. Explicit transporter search and
+  Find Transporters follows those work tabs. Explicit transporter search and
   provider/vehicle links retain browsing intent. Pressing Home within any current
   Home tab preserves it. Phone controls evenly fill their row and wrap labels;
   desktop tabs align with the page content.
-- Enterprises and licensed freight brokers find and invite transporters from
-  Private Network. Each transporter chooses which vehicles to share with the
-  workspace. Tracking has separate permissions, including historical recipients.
-  Partial Capacity shows the verification state of other current tracked loads.
+- Enterprises and licensed freight brokers open Manage partners on Private Capacity
+  Network to find accounts and review incoming, outgoing and accepted connections.
+  Owners and workspace admins can send and decide requests. A signup link helps a
+  new transporter register, then the business can find the account and connect.
+  A transporter chooses each vehicle to share after accepting the relationship.
+  Transport providers manage those shares in their own Network screen.
+- Open Tracking on a shared route carries its vehicle and route into the
+  authorized workspace. Open Tracking from an accepted transporter starts with
+  that partner. The shipment owner chooses a shipment and confirms a tracking
+  request. The transporter then decides whether to accept and which location
+  permission to give. Changes to capacity estimates leave those agreements intact.
+  Partial capacity shows the verification state of other current tracked loads.
 - Platform administrators and assigned software staff manage customer accounts,
   software Support, document review and operational tools on the web. These are
   not customer-team roles and do not gain blanket private-location access.
@@ -53,7 +66,7 @@ company details remain in About. FEAT-UIX-001 controls the current local candida
 the release checkpoint records publication separately.
 
 The homepage leads with “Plan freight with your transporters. Keep your customers
-informed” and lets visitors choose All Transporters or Your Private Network. About uses a truck with room on a route the reader needs to show how
+informed” and lets visitors choose Find Transporters or Private Capacity Network. About uses a truck with room on a route the reader needs to show how
 transporters share available space and routes, and how brokers and shipping teams
 plan freight and follow agreed shipments. Signup explains each role’s work. Use
 location-neutral phrasing in public positioning, examples, metadata and campaign
@@ -75,11 +88,15 @@ under FEAT-MOB-001; use PROGRESS for exact source, schema and artifact status.
 
 ## Discovery and identity
 
-In All Transporters, visitors can search by account name, handle, city or
-vehicle type. Directory filters can narrow that search to equipment, reviewed
-documents and cities on one preferred corridor. The separate signed-in network
+In Find Transporters, visitors can search by account name, handle, city or
+vehicle type. Filter by provider type, base city, current reviewed provider
+documents, listed fleet size, connected licensed brokers and completed tracked
+deliveries. To find service between two cities, match both on one published
+preferred corridor in either direction. A fleet-wide corridor or a listed
+vehicle’s corridor can qualify the transporter. Vehicle types offered are a
+secondary filter. The separate signed-in network
 finder also supports a published manager's first name. Selecting a transporter
-opens its public card. All Transporters shows a fleet marker at the published base city and
+opens its public card. Find Transporters shows a fleet marker at the published base city and
 lets people open its profile or explore its vehicles. An account with one listed
 vehicle shows a truck marker on a preferred corridor or at the published base city.
 
@@ -88,10 +105,10 @@ report, including Empty, Partial and Full. Going Off Duty removes the truck
 from the private capacity map. A future trip can be fully reserved while the
 current marker still shows room. The public directory shows service corridors
 independently of each truck's current space. Capacity and location retain their
-own age labels. Accepted-load preference remains a vehicle
-detail; the separate Space needed filter is removed. Courier cars are
-supported alongside vans, pickups and heavier vehicles. Use “vehicle” for
-shared UI wording rather than implying every configuration is a truck.
+own age labels. Load preference and cargo photos belong to the selected route. Future trips
+show reserved space, while the current route shows available space. The freight
+catalog offers vans, pickups and cargo-appropriate heavy vehicles. Historical
+equipment keeps its recorded identity. Use “vehicle” in shared UI copy.
 
 The vehicle's current or next-work Empty or Partial offer uses a Planned route
 of two to five catalog stops. Preferred route and Preferred area describe its

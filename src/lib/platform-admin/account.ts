@@ -20,12 +20,14 @@ export type AccountTracking={id:string;code:string;cargo_summary:string;origin:s
 export type AccountDocument={id:string;document_name:string;subject_type:string;verification_type:string;status:string;submitted_at:string;expires_on:string|null;review_note:string|null};
 export type AccountChat={id:string;category:string;status:string;updated_at:string;assigned_agent_user_id:string|null};
 export type AccountDevice={id:string;label:string;protocol:string;active:boolean;last_seen_at:string|null};
+export type AccountBusiness={id:string;name:string;handle:string;kind:'BROKER'|'SHIPPER'|'RECEIVER';active:boolean;memberRole:'OWNER'|'ADMIN'|'STAFF';memberActive:boolean;canViewCapacity:boolean;canViewTracking:boolean};
 export type AdminAccountOverview={
  account:{id:string;name:string;email:string;phone:string|null;role:string;active:boolean;created_at:string};
  providers:AccountProvider[];selectedProvider:AccountProvider|null;
  driver:{id:string;owner_id:string;owner_name:string;vehicle_id:string|null;platform_number:string|null;can_manage_capacity:boolean;can_manage_tracking:boolean}|null;
  fleet:AccountSection<AccountTruck>;tracking:AccountSection<AccountTracking>;documents:AccountSection<AccountDocument>;
  support:AccountSection<AccountChat>;devices:AccountSection<AccountDevice>;actorIsAdmin:boolean;
+ businessAccounts?:AccountSection<AccountBusiness>;
 };
 type ReadResult={data:unknown;error:unknown;count?:number|null};
 const uuid=z.string().uuid(),nullableText=z.string().nullable();
@@ -42,6 +44,7 @@ const chatSchema=z.object({id:uuid,category:z.string(),status:z.string(),updated
 const deviceSchema=z.object({id:uuid,label:z.string(),protocol:z.string(),active:z.boolean(),last_seen_at:nullableText});
 const driverSchema=z.object({id:uuid,owner_id:uuid,owner_name:z.string(),vehicle_id:uuid.nullable(),platform_number:nullableText,can_manage_capacity:z.boolean(),can_manage_tracking:z.boolean()});
 const workspaceSchema=z.object({id:uuid,record_kind:z.enum(['ORGANIZATION','PROVIDER_PROFILE']),type:z.string(),name:z.string(),city:nullableText,handle:nullableText,truck_count:z.number(),tracking_count:z.number()});
+const businessSchema=z.object({id:uuid,name:z.string(),handle:z.string().regex(/^[a-z0-9][a-z0-9_-]{2,59}$/),kind:z.enum(['BROKER','SHIPPER','RECEIVER']),active:z.boolean(),memberRole:z.enum(['OWNER','ADMIN','STAFF']),memberActive:z.boolean(),canViewCapacity:z.boolean(),canViewTracking:z.boolean()}).strict();
 const pageNumber=(value:unknown)=>{const n=Number(value);return Number.isSafeInteger(n)&&n>0&&n<=100000?n:1;};
 const empty=<T>(permitted=false):AccountSection<T>=>({permitted,items:[],total:0,page:1,pageCount:1});
 function rows<T>(schema:z.ZodType<T>,result:ReadResult):T[]{if(result.error)throw Error('ADMIN_ACCOUNT_READ_UNAVAILABLE');return z.array(schema).parse(result.data);}
@@ -49,7 +52,7 @@ function section<T>(items:T[],result:ReadResult,page:number):AccountSection<T>{c
 
 /** Server-only composite. Service-role reads are protected by explicit current
  * actor checks, exact relationship keys and final reauthorization, not by RLS. */
-export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:string,options:{providerKey?:string;truckPage?:unknown;trackingPage?:unknown;documentPage?:unknown;supportPage?:unknown;devicePage?:unknown}={}):Promise<AdminAccountOverview|null>{
+export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:string,options:{providerKey?:string;businessPage?:unknown;truckPage?:unknown;trackingPage?:unknown;documentPage?:unknown;supportPage?:unknown;devicePage?:unknown}={}):Promise<AdminAccountOverview|null>{
  const id=uuid.parse(accountId),client=createSupabaseAdminClient();
  const raw=await getAdminOperationRecord(actor,'USERS',id);if(!raw)return null;
  const account=accountSchema.parse(raw);
@@ -139,7 +142,14 @@ export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:
   const page=pageNumber(options.devicePage),result=await client.from('telematics_devices').select('id,label,protocol,active,last_seen_at',{count:'exact'}).eq(scopeColumn,selectedProvider.id).order('label').order('id').range((page-1)*5,page*5-1);
   const data=section(rows(deviceSchema,result),result,page);return await permitted('OPERATIONS')?data:empty<AccountDevice>();
  }
- const [work,documentSection,supportSection,deviceSection]=await Promise.all([operations(),documents(),support(),devices()]);
+ async function businesses(){
+  const {data,error}=await client.rpc('admin_account_businesses',{actor_user_id:actor.id,target_user_id:id,requested_page:pageNumber(options.businessPage)});
+  if(error)throw Error('ADMIN_ACCOUNT_BUSINESS_UNAVAILABLE');
+  const parsed=z.object({items:businessSchema.array().max(5),total:z.number().int().nonnegative(),page:z.number().int().positive(),pageCount:z.number().int().positive()}).strict().parse(data);
+  if(parsed.page>parsed.pageCount||parsed.pageCount!==Math.max(1,Math.ceil(parsed.total/5))||parsed.items.length>parsed.total)throw Error('ADMIN_ACCOUNT_BUSINESS_UNAVAILABLE');
+  return {...parsed,permitted:true};
+ }
+ const [work,documentSection,supportSection,deviceSection,businessAccounts]=await Promise.all([operations(),documents(),support(),devices(),businesses()]);
  await requireCustomers();
  const currentRelationships=await connections();
  if(JSON.stringify(currentRelationships)!==JSON.stringify(relationships))throw Error('ACCOUNT_RELATIONSHIP_CHANGED');
@@ -157,7 +167,7 @@ export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:
  await requireCustomers();
  const finalActorRole=await currentActorRole();
  if(finalActorRole!==initialActorRole)throw Error('FORBIDDEN');
- return{actorIsAdmin:finalActorRole==='ADMIN',account:finalAccount,providers,selectedProvider:selectedProvider||null,driver:operationsAllowed?work.driver:null,
+ return{actorIsAdmin:finalActorRole==='ADMIN',account:finalAccount,providers,businessAccounts,selectedProvider:selectedProvider||null,driver:operationsAllowed?work.driver:null,
   fleet:operationsAllowed?work.fleet:empty<AccountTruck>(),tracking:operationsAllowed?work.tracking:empty<AccountTracking>(),documents:trustAllowed?documentSection:empty<AccountDocument>(),support:supportAllowed?finalSupport:empty<AccountChat>(),devices:operationsAllowed?deviceSection:empty<AccountDevice>()};
 }
 

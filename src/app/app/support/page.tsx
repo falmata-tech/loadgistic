@@ -1,3 +1,5 @@
+export const metadata={"title":"Your support conversations","description":"Get help with your Loadgistic account and transport operations.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import {supportCategoryName} from '@/lib/support-policy.js';
 

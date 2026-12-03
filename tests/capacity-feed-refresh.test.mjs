@@ -121,6 +121,23 @@ test('an exact linked read may replace the publication only for the same selecte
  }
 });
 
+test('a stable map vehicle number selects only its matching publication on initial and retried reads',async()=>{
+ const number='LG-VEH-F0102',target={...row('latest'),platform_number:number};
+ const other={...row('other'),platform_number:'LG-VEH-F0103'};
+ for(const returned of [target,other]){
+  const query={vehicle:number,routeScope:'CURRENT'},apiPath='/api/business-workspaces/workspace/capacity';
+  const initially=web({apiPath,query,initialItems:[returned]});
+  try{assert.equal(initially.render().selectedId,returned===target?'latest':null);}finally{initially.close();}
+  const retry=web({apiPath,query,initialItems:[],loadError:'Unavailable'});
+  try{
+   retry.render().loadWindow();const requested=new URL(retry.http.requests[0].url,'http://localhost');
+   assert.equal(requested.searchParams.get('vehicle'),number);assert.equal(requested.searchParams.get('routeScope'),'CURRENT');
+   retry.http.requests[0].reply(page([returned]));await settle();
+   assert.equal(retry.render().selectedId,returned===target?'latest':null);
+  }finally{retry.close();}
+ }
+});
+
 test('a web deep link selects its sole authorized current publication on initial load',()=>{
  const h=web({query:{truck:'old'},initialItems:[row('current')]});try{assert.equal(h.render().selectedId,'current');}finally{h.close();}
 });

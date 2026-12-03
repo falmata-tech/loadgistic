@@ -1,3 +1,5 @@
+export const metadata={"title":"Your shipments","description":"Manage the agreed freight your transport service is moving.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 
 import {Text} from '@/components/localization';

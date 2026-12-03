@@ -1,3 +1,5 @@
+import {networkTrackingHref} from '../../../../src/lib/tracking-sessions/network-origin.js';
+import {AppLink} from './app-link';
 import {RouteStops} from './route-stops';
 import {CapacityRouteKey} from './capacity-route-key';
 import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
@@ -42,7 +44,7 @@ const ownSourceId=(status:CapacitySignal['status'])=>`${capacitySourceIds[status
 const ownLayerIds=(status:CapacitySignal['status'])=>[`${ownSourceId(status)}-clusters`,`${ownSourceId(status)}-trucks`];
 type InfoKind=keyof typeof colors;
 type ClusterPicker={label:string;vehicles:CapacitySignal[]};
-function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId,examplePhoto=false,profileVehicle=false}:{profileVehicle?:boolean;examplePhoto?:boolean;items:CapacitySignal[];examplesDisclosed?:boolean;ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string}) {
+function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,onSelect,onDeselect,selected=null,loading=false,topInset=68,bottomInset=8,privatePhotoWorkspaceId,trackingAllowed=false,examplePhoto=false,profileVehicle=false}:{trackingAllowed?:boolean;profileVehicle?:boolean;examplePhoto?:boolean;items:CapacitySignal[];examplesDisclosed?:boolean;ownSignalIds?:string[];onSelect:(item:CapacitySignal)=>void;onDeselect:()=>void;selected?:CapacitySignal|null;loading?:boolean;topInset?:number;bottomInset?:number;privatePhotoWorkspaceId?:string}) {
  const {t,locale}=useLanguage();
  const host=useRef<View>(null),windowSize=useWindowDimensions();
  const [modalFrame,setModalFrame]=useState({left:0,top:0,width:windowSize.width,height:windowSize.height});
@@ -213,6 +215,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const leg=active?.kind==='leg'?selected?.plannedLegs?.[paths[active.index]?.routeIndex??0]:null;
  const reportedAt=routeReportTime(leg?leg.spaceUpdatedAt:active?.kind==='current'&&selected?.status==='PARTIAL'?selected.availablePercentReportedAt:null,locale);
  const photoRouteId=active?.kind==='leg'?leg?.routeId:active?.kind==='current'?selected?.currentRouteId:undefined;
+ const trackingHref=trackingAllowed&&privatePhotoWorkspaceId&&selected&&photoRouteId?networkTrackingHref(true,{workspace:privatePhotoWorkspaceId,...(selected.platformNumber?{vehicle:selected.platformNumber}:{report:selected.id}),vehicleId:selected.vehicleId,route:photoRouteId}):'';
  const routeNames=leg?leg.points:regular?regularSignal?.points:selected?.currentPoints;
  return <MapCalloutViewport value={callouts.value}><View ref={host} collapsable={false} onLayout={event=>{measureModal();callouts.onLayout(event);}} onTouchStart={()=>cameraIntent.current?.gesture()} onPointerDown={()=>cameraIntent.current?.gesture()} style={styles.map}>
  <Map ref={map} style={styles.map} mapStyle={mapStyle} attribution onPress={()=>setPicker(null)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onDidFinishLoadingMap={()=>{setReady(true);setError('');}} onDidFinishRenderingFrame={()=>void refreshVisible()} onRegionIsChanging={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);visibleQuery.current?.moving();}} onRegionDidChange={event=>{callouts.onRegionDidChange(event);observeView(event.nativeEvent,event.nativeEvent.userInteraction);setZoom(event.nativeEvent.zoom);visibleQuery.current?.settled();}}>
@@ -353,11 +356,12 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  {active.kind==='current'&&selected.capacityConfirmationNeeded&&<Text style={styles.infoText}>{t('Confirm availability directly.')}</Text>}
  {active.kind==='current'&&selected.status==='PARTIAL'&&<PartialLoadWarning value={selected.partialLoadOwners} example={selected.accountIsDemo===true}/>}
  {area?<View style={styles.areaPlaces}>{routeNames?.map((point,index)=><Text key={index} style={styles.areaPlace}>{point.label}</Text>)}</View>:<RouteStops stops={(routeNames??[]).map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={paths[active.index]?.routeIndex??0}/>}
+ {trackingHref?<AppLink href={trackingHref} message="Open Tracking" onPress={()=>setInfo(null)}/>:null}
  {privatePhotoWorkspaceId&&selected.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId}/>:examplePhoto&&selected.accountIsDemo&&active.kind==='current'?<ExampleCargoPhoto key={selected.id+active.key} onOpenSignup={()=>setInfo(null)}/>:null}
  {active.kind==='current'&&!reportedAt&&<Text style={styles.update}>{localizedUpdateLabel(selected.capacityAge,t)}</Text>}
  </>}
 
- </ScrollView>{active.kind==='truck'&&<CapacityTruckContact profile={Boolean(privatePhotoWorkspaceId||examplePhoto)} hideProfile={profileVehicle} example={examplePhoto} truck={selected} onOpenProfile={()=>setInfo(null)}/>}
+ </ScrollView>{active.kind==='truck'&&<CapacityTruckContact profile={Boolean(privatePhotoWorkspaceId)} hideProfile={profileVehicle} example={examplePhoto} truck={selected} onOpenProfile={()=>setInfo(null)}/>}
  {(active.kind==='current'&&selectedSpace!==0||active.kind==='leg'&&leg?.inquiries&&leg.reserved!==100)&&<CapacityTruckContact routeOnly truck={selected} example={examplePhoto} onOpenProfile={()=>setInfo(null)}/>}
  </View></View></View></Modal>}
  </View></MapCalloutViewport>;

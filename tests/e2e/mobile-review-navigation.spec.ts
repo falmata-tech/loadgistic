@@ -51,8 +51,8 @@ test('review login keeps one shell across provider Home, Network and public capa
   await page.getByRole('tab',{name:'Find Transporters',exact:true}).click();
   await expect(page).toHaveURL('http://localhost:8084/account?tab=market');
   const directory=page.getByTestId('transporter-directory');await expect(directory).toBeVisible();
-  await directory.getByRole('button',{name:'Filter',exact:true}).click();
-  await expect(directory.getByText('Directory filters',{exact:true})).toBeVisible();
+  await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
+  await expect(directory.getByTestId('directory-filters').getByRole('heading',{name:'Directory filters'})).toBeVisible();
   const provider=`review-nav-${actor.suffix}`;
   await page.goto(`http://localhost:8084/?q=Adama&provider=${provider}`);
   await expect(page).toHaveURL(url=>url.pathname==='/account'&&url.searchParams.get('tab')==='market'&&url.searchParams.get('q')==='Adama'&&url.searchParams.get('provider')===provider);

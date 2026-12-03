@@ -7,6 +7,7 @@ import * as searchContract from '../src/lib/transporter-search.js';
 import * as filterPresentation from '../src/lib/capacity-filter-presentation.ts';
 import {capacityVehicleIdentity,currentCapacitySelection} from '../src/lib/capacity-map-loading.js';
 import {matchesProfileVehicle,profileVehicleNumber} from '../src/lib/vehicle-number.js';
+import {privatePartnersHref} from '../src/lib/partner-workspace.js';
 const {CAPACITY_FILTER_PRESENTATION}=filterPresentation;
 
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
@@ -28,12 +29,13 @@ function harness(name){
  const imports={'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
   '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
   '@/lib/transporter-search.js':searchContract,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
+  '@/lib/partner-workspace.js':{privatePartnersHref},
   '@/lib/vehicle-number.js':{matchesProfileVehicle,profileVehicleNumber},
   '@/lib/capacity-map-loading.js':{capacityVehicleIdentity,currentCapacitySelection,loadCapacityMapWindow:()=>{throw Error('Unexpected map fetch');},reconcileCapacityMapWindow:()=>{throw Error('Unexpected map reconciliation');}},
   '@/lib/location-privacy.js':{BUSINESS_SEARCH_PRIVACY_KM:20,obscureCoordinate:()=>{throw Error('Unexpected location');},isValidCoordinate:()=>true},
   './capacity-configuration-picker':{CapacityConfigurationPicker:'Configuration'},'./capacity-multi-options':{CapacityMultiOptions:'Options'},'./ethiopia-place-input':{EthiopiaPlaceInput:'Place'},
-  './date-picker':{DatePicker:'DatePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckDetails:'Details'},'./loading-state':{LoadingIndicator:'Loading'},
-  './capacity-search-results':{CapacitySearchResults:'Results',CapacityDocumentFilters:'Documents'},'./invite-transporter':{InviteTransporter:'InviteTransporter'}
+  './date-picker':{DateTimePicker:'DateTimePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckDetails:'Details'},'./loading-state':{LoadingIndicator:'Loading'},
+  './capacity-search-results':{CapacitySearchResults:'Results',CapacityDocumentFilters:'Documents'}
  };
  const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;

@@ -1,3 +1,5 @@
+export const metadata={"title":"Support conversation","description":"Review and respond to this authorized support conversation.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 
 import {Text} from '@/components/localization';
 import Link from 'next/link';

@@ -6,7 +6,8 @@ export async function clickFleetLink(page:Page,link:Locator){
  if(!href)throw Error('FLEET_DRIVER_DESTINATION_MISSING');
  const destination=new URL(href,page.url());
  if(destination.origin!==new URL(page.url()).origin||!(/^\/app\/fleet(?:\/|$)/.test(destination.pathname)||destination.pathname==='/app/home/vehicles'))throw Error('FLEET_DESTINATION_SCOPE_MISMATCH');
- await Promise.all([page.waitForURL(destination.href,{waitUntil:'domcontentloaded',timeout:30_000}),link.click()]);
+ await link.click();
+ await expect(page).toHaveURL(destination.href,{timeout:30_000});
 }
 
 /** Uses the visible Fleet list, retaining an Assign driver vehicle context. */

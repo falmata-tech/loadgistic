@@ -1,9 +1,12 @@
+import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import * as seo from '../src/lib/seo.js';
+import * as businessContext from '../src/lib/identity/business-context.js';
+import * as username from '../src/lib/account-username.js';
 
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 function view(path,extra={}){
@@ -11,6 +14,7 @@ function view(path,extra={}){
  const react={cache:callback=>callback,useState(value){const n=si++;if(!(n in states))states[n]=value;return[states[n],value=>{states[n]=typeof value==='function'?value(states[n]):value;}];},useRef(value){const n=ri++;return refs[n]||(refs[n]={current:value});}};
  react.useEffect=callback=>effects.push(callback);
  const element=(type,props,key)=>typeof type==='function'?type(props||{}):({type,props:props||{},...(key===undefined?{}:{key})}),ports={'@/lib/vehicle-number.js':vehicleNumbers,react:{__esModule:true,default:react,...react},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/seo.js':seo,'./public-handle-input':{PublicHandleInput:props=>view('src/components/public-handle-input.tsx').render('PublicHandleInput',props)},'@/components/localization':{Localized:'Localized',Text:'Text'},'./public-identity-image.module.css':{default:{image:'identity-image',company:'company',person:'person',small:'small',normal:'normal',large:'large'}},...extra};
+ ports['@/lib/network-return-intent.js']=networkReturn;
  ports['./localization']={useTranslation:()=>({t:message=>message})};
  const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const exports={};new Function('require','exports',code)(key=>{assert.ok(key in ports,'Unexpected import '+key);return ports[key];},exports);
@@ -60,7 +64,7 @@ test('web identity image keeps company/person blanks distinct and failed photos 
  tree=runtime.render('PublicIdentityImage',{kind:'person',label:'Driver',path:photo.props.src});assert.equal(nodes(tree).some(node=>node.type==='img'),false);assert.ok(nodes(tree).some(node=>node.type==='UserRound'));
 });
 function profilePorts(provider){
- return {'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
+ return {'@/lib/account-username.js':username,'@/lib/identity/business-context.js':businessContext,'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');},redirect(path){throw Error('REDIRECT '+path);}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
 }
 
 test('public personal profiles omit legacy extra contacts and About while company business information stays visible',async()=>{
@@ -128,18 +132,38 @@ test('web handles normalize a pasted @name and case without changing canonical v
 
 test('the profile server retries a transient authorized vehicle read within its original audience and handle',async()=>{
  const provider={handle:'directory-test',provider_kind:'FLEET_TRANSPORTER',name:'Example fleet',fleet_page:{total:0,page:1,pageSize:12,pageCount:1},reviews:[],review_count:0,verification_badges:[]};
- const workspace={id:'chosen-workspace',permissions:{capacity:true}};
- for(const [example,failure,viewer,expected] of [
-  [true,'timeout',null,'/api/public/capacity'],[false,'BUSINESS_UNAVAILABLE',{id:'actor',selected_business_workspace:workspace},'/api/business-workspaces/chosen-workspace/capacity'],
-  [false,'BUSINESS_FORBIDDEN',{id:'actor',selected_business_workspace:workspace},null],[false,'BUSINESS_UNAVAILABLE',null,null],[true,'absent',null,null]
+ const workspace={id:'chosen-workspace',actorId:'actor',actorRole:'CUSTOMER',permissions:{capacity:true},membershipRevision:1};
+ const authorized={id:'actor',active:true,role:'CUSTOMER',platform_role:'SHIPPER',username_chosen:true,selected_business_workspace:workspace,business_workspaces:[workspace]};
+ const fallback='REDIRECT /@'+provider.handle+'#fleet';
+ for(const [viewer,result,expected,readsExpected] of [
+  [null,'BUSINESS_UNAVAILABLE',fallback,0],[{...authorized,role:'SUPPORT'},'sample',fallback,0],
+  [{...authorized,username_chosen:false},'sample','private',1],
+  [authorized,'BUSINESS_UNAVAILABLE','retry',1],[authorized,'BUSINESS_FORBIDDEN',fallback,1],[authorized,'missing',fallback,1],
+  [authorized,'cross-provider',fallback,1],[authorized,'sample','private',1]
  ]){
-  let reads=0;const read=async(...args)=>{reads++;const filters=example?args[0]:args[2];assert.deepEqual(filters,{provider:provider.handle,vehicle:'LG-VEH-F0102'});if(failure==='absent')return {items:[]};throw Error(failure);};
-  const runtime=view('src/app/providers/[handle]/page.tsx',{...profilePorts(provider),'@/lib/auth':{getCurrentUser:async()=>viewer},
-   '@/lib/capacity-market.js':{listPublicCapacityCursor:read},'@/lib/business-capacity/supabase':{listBusinessCapacity:read}});
-  const tree=await runtime.render('default',{params:Promise.resolve({handle:provider.handle}),searchParams:Promise.resolve({vehicle:'LG-TRK-F0102',example:example?'1':''})});
-  assert.equal(reads,example||viewer?1:0);
-  const feed=nodes(tree).find(n=>n.type==='PublicCapacityFeed')?.props;
-  if(expected){assert.equal(feed.apiPath,expected);assert.deepEqual(feed.query,{provider:provider.handle,vehicle:'LG-VEH-F0102'});assert.equal(feed.initial.items.length,0);assert.ok(feed.initial.loadError);}
-  else assert.equal(feed,undefined);
+  let reads=0;
+  const read=async(actor,workspaceId,filters)=>{
+   reads++;assert.equal(actor,'actor');assert.equal(workspaceId,workspace.id);
+   assert.deepEqual(filters,{provider:provider.handle,vehicle:'LG-VEH-F0102'});
+   if(result.startsWith('BUSINESS_'))throw Error(result);
+   return {items:result==='missing'?[]:[{id:'report',provider_handle:result==='cross-provider'?'other-provider':provider.handle,platform_number:'LG-VEH-F0102',account_is_demo:true}]};
+  };
+  const runtime=view('src/app/providers/[handle]/page.tsx',{...profilePorts(provider),'@/lib/auth':{getCurrentUser:async()=>viewer},'@/lib/business-capacity/supabase':{listBusinessCapacity:read}});
+  const render=()=>runtime.render('default',{params:Promise.resolve({handle:provider.handle}),searchParams:Promise.resolve({vehicle:'LG-TRK-F0102',example:'1'})});
+  if(expected.startsWith('REDIRECT'))await assert.rejects(render(),error=>error.message.startsWith(expected));
+  else{
+   const feed=nodes(await render()).find(node=>node.type==='PublicCapacityFeed').props;
+   assert.equal(feed.apiPath,'/api/business-workspaces/chosen-workspace/capacity');assert.deepEqual(feed.query,{provider:provider.handle,vehicle:'LG-VEH-F0102'});
+   assert.equal(feed.initial.items.length,expected==='retry'?0:1);assert.equal(Boolean(feed.initial.loadError),expected==='retry');
+  }
+  assert.equal(reads,readsExpected);
+ }
+});
+
+test('a historical personal alias on a business membership does not create a public profile or private alias redirect',async()=>{
+ for(const role of ['CUSTOMER','SHIPPER','RECEIVER']){
+  const viewer={id:'actor',active:true,role,username_chosen:true,username:'legacy-member'};
+  const runtime=view('src/app/providers/[handle]/page.tsx',{...profilePorts(null),'@/lib/auth':{getCurrentUser:async()=>viewer}});
+  await assert.rejects(runtime.render('default',{params:Promise.resolve({handle:'legacy-member'}),searchParams:Promise.resolve({})}),{message:'NOT_FOUND'});
  }
 });

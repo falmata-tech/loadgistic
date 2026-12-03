@@ -230,13 +230,15 @@ try{
 
 for(const handle of ['blueline-transport','abebe-owner-operator']){
   const provider=await getSupabasePublicProvider(handle);
-  if(!provider||!provider.trucks.length||provider.trucks.some(truck=>
-    !Array.isArray(truck.driver_verification_badges)||!Array.isArray(truck.truck_verification_badges))){
+  if(!provider||provider.handle!==handle||!provider.vehicles.length
+    ||provider.fleet_page.total<provider.vehicles.length){
     throw new Error(`SUPABASE_FIXTURE_VERIFY_PROVIDER_PROJECTION_FAILED:${handle}`);
   }
+  for(const vehicle of provider.vehicles)assertPublicFixtureVehicleDocumentBadges(vehicle.truck_verification_badges);
   if(provider.services!==''||provider.regular_service!==null)throw new Error('SUPABASE_FIXTURE_VERIFY_RETIRED_PROVIDER_FIELDS_EXPOSED');
-  if(provider.trucks.some(truck=>truck.capacity&&(!truck.assigned_driver_first_name||!truck.driver_kind_label))){
-    throw new Error(`SUPABASE_FIXTURE_VERIFY_PROVIDER_DRIVER_FAILED:${handle}`);
+  if(provider.capacities.length||provider.reviews.length||provider.trucks.some(vehicle=>
+    vehicle.capacity!==null||'assigned_driver_first_name' in vehicle||'driver_verification_badges' in vehicle)){
+    throw new Error(`SUPABASE_FIXTURE_VERIFY_PROVIDER_PRIVATE_DETAILS_EXPOSED:${handle}`);
   }
 }
 if(await getSupabasePublicProvider('unknown-provider-handle')!==null){

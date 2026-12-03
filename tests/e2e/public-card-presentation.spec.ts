@@ -1,3 +1,4 @@
+import {vehicleConfigurationLabels} from '../../src/lib/i18n/vehicle-labels.js';
 import {test,expect} from './browser-test';
 import type {Page,Locator} from 'playwright-core';
 import {readFileSync} from 'node:fs';
@@ -7,7 +8,7 @@ import {availableSpacePercent} from '../../src/lib/capacity-space-estimate.js';
 import {FEATURED_PUBLIC_HEADING} from '../../src/lib/featured-heading-presentation.js';
 const preview='http://127.0.0.1:8084';
 async function bounded(page:Page,target:Locator){const box=await target.boundingBox(),viewport=page.viewportSize()!;expect(box).not.toBeNull();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+.5);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
-async function featuredTimesStayOnOneLine(times:Locator){return times.evaluateAll(nodes=>nodes.every(node=>{const range=document.createRange();range.selectNodeContents(node);const rects=[...range.getClientRects()].filter(rect=>rect.width>0);return /^\d{1,2}:\d{2}(?:AM|PM)–\d{1,2}:\d{2}(?:AM|PM) EAT$/.test(node.textContent||'')&&rects.length===1&&rects[0].width<=node.clientWidth+1;}));}
+async function featuredTimesStayOnOneLine(times:Locator){return times.evaluateAll(nodes=>nodes.every(node=>{const range=document.createRange();range.selectNodeContents(node);const rects=[...range.getClientRects()].filter(rect=>rect.width>0);return /^\d{1,2}:\d{2} (?:AM|PM)–\d{1,2}:\d{2} (?:AM|PM) EAT$/.test(node.textContent||'')&&rects.length===1&&rects[0].width<=node.clientWidth+1;}));}
 async function paintedImages(target:Locator){await expect.poll(()=>target.locator('img').evaluateAll(images=>images.length>0&&images.every(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0)),{timeout:30_000}).toBe(true);}
 async function actualPortrait(target:Locator,label:string,path:string){
  const portrait=target.getByRole('img',{name:label,exact:true}).first();await expect(portrait).toBeVisible();
@@ -45,7 +46,7 @@ test('native Featured account and transporter cards retain real facts and destin
   const tile=page.getByTestId('featured-account-tile').filter({hasText:truck.name}).first();await expect(tile).toBeVisible({timeout:45_000});await bounded(page,tile);
   await actualPortrait(tile,truck.name,truck.portrait);
   for(const value of [truck.name,truck.handle,String(truck.fleetSize)])await expect(tile).toContainText(value);
-  await expect(tile).toContainText(/\d{1,2}:\d{2}(?:AM|PM)–\d{1,2}:\d{2}(?:AM|PM) EAT/);await expect(page.getByRole('button',{name:'How Featured works',exact:true})).toHaveCount(0);
+  await expect(tile).toContainText(/\d{1,2}:\d{2} (?:AM|PM)–\d{1,2}:\d{2} (?:AM|PM) EAT/);await expect(page.getByRole('button',{name:'How Featured works',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('featured-account-tile')).toHaveCount(feature.trucks.length);
   if(width<=390){const first=await page.getByTestId('featured-account-tile').nth(0).boundingBox(),second=await page.getByTestId('featured-account-tile').nth(1).boundingBox();expect(first&&second).toBeTruthy();expect(Math.abs(first!.y-second!.y)).toBeLessThanOrEqual(1);expect(second!.x).toBeGreaterThan(first!.x+first!.width);}
   await page.screenshot({path:info.outputPath(`native-featured-${width}.png`),scale:'css'});
@@ -87,9 +88,10 @@ test('native Featured board and detail fit an English 320px phone',async({page},
 test('native Capacity facts remain readable while details close and selected exit preserves applied filters',async({page},info)=>{
  test.setTimeout(150_000);const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');expect(response.ok()).toBe(true);const payload=await response.json(),signal=payload.items.find((item:{current_signal_geometry_visible?:boolean;assigned_driver_portrait_url?:string})=>item.current_signal_geometry_visible!==false&&item.assigned_driver_portrait_url)||payload.items.find((item:{current_signal_geometry_visible?:boolean})=>item.current_signal_geometry_visible!==false);expect(signal).toBeTruthy();const errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
  const percent=availableSpacePercent(signal.status,signal.available_percent,signal.available_percent_reported_at);
+ const configurationLabel=vehicleConfigurationLabels[signal.cargo_configuration]||signal.cargo_configuration;
  for(const width of info.project.name==='mobile-chromium'?[390,320]:[1280]){
   await page.setViewportSize({width,height:width===320?640:width===1280?900:844});const params=new URLSearchParams({truck:signal.id});await page.goto(`${preview}/?${params}`);await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
-  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:signal.cargo_configuration,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:configurationLabel,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
   const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===signal.cargo_configuration;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();const filterResponse=await applied;expect(filterResponse.status(),`Capacity filter HTTP status at ${width}px`).toBe(200);await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);
   const marker=page.locator('[data-marker-id]').getByRole('button',{name:new RegExp(percent===null?'Available space not reported':`Available space: ${percent}%`)});
@@ -102,11 +104,11 @@ test('native Capacity facts remain readable while details close and selected exi
   await expect(title).toBeVisible();
   await bounded(page,title);
   await expect(page.getByText(`${signal.assigned_driver_first_name} · ${signal.provider_name}`,{exact:true})).toBeVisible();
-  const profile=page.getByRole('link',{name:'View truck profile',exact:true});
+  const profile=page.getByRole('link',{name:'Transporter profile',exact:true});
   const profileURL=new URL(await profile.getAttribute('href')||'',preview);
   expect(profileURL.pathname).toBe('/transporter');
   expect(profileURL.searchParams.get('handle')).toBe(signal.provider_handle);
-  if(signal.platform_number)expect(profileURL.searchParams.get('vehicle')).toBe(signal.platform_number);else expect(profileURL.searchParams.get('truck')).toBe(signal.id);
+  expect(profileURL.searchParams.has('vehicle')).toBe(false);expect(profileURL.searchParams.has('truck')).toBe(false);
   expect(profileURL.searchParams.get('origin')).toBe('capacity');
   await profile.click({trial:true});
   await page.screenshot({path:info.outputPath(`native-truck-details-${width}.png`),scale:'css'});
@@ -124,7 +126,7 @@ test('native Capacity facts remain readable while details close and selected exi
    await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();
   }
   await page.getByRole('button',{name:'Back to map',exact:true}).click();await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);await expect(page.locator('.maplibregl-canvas').first()).toBeVisible();
-  await page.getByRole('button',{name:/^Vehicle filters/}).click();await expect(page.getByRole('button',{name:signal.cargo_configuration,exact:true})).toBeVisible();await page.getByRole('button',{name:'Close filters',exact:true}).click();
+  await page.getByRole('button',{name:/^Vehicle filters/}).click();await expect(page.getByRole('button',{name:configurationLabel,exact:true})).toBeVisible();await page.getByRole('button',{name:'Close filters',exact:true}).click();
   await page.goto(`${preview}/transporter?handle=${encodeURIComponent(signal.provider_handle)}`);
   await expect(page.getByRole('heading',{name:signal.provider_name,exact:true})).toBeVisible({timeout:30_000});
   const fleet=page.getByTestId('profile-fleet-map');
@@ -138,7 +140,7 @@ test('native Capacity facts remain readable while details close and selected exi
   const selectedSignal=(await market.json()).items.find((item:{id:string})=>item.id===selectedTruck);expect(selectedSignal).toBeTruthy();
   await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible();
   const incompatible=selectedSignal.cargo_configuration==='Pickup truck'?'Cargo van':'Pickup truck';
-  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:incompatible,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:vehicleConfigurationLabels[incompatible]||incompatible,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
   const excluded=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===incompatible;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();const excludedResult=await excluded;expect(excludedResult.ok()).toBe(true);expect((await excludedResult.json()).items.some((item:{id:string})=>item.id===selectedTruck)).toBe(false);
   await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
  }
@@ -155,7 +157,7 @@ test('web Featured account facts keep existing actions with readable phone typog
   if(feature.trucks.length){
    await expect(card).toBeVisible();
    if(feature.trucks[0].portrait)await paintedImages(card);else await expect(card.locator('img')).toHaveCount(0);
-   await bounded(page,page.locator('.featured-board-stage'));await expect(page.locator('#featured-provider-title')).toHaveText(FEATURED_PUBLIC_HEADING);await expect(page.getByText('How Featured works',{exact:true})).toHaveCount(0);await expect(page.getByText('Meet the transport accounts in today’s showcase and explore the vehicles they publish.',{exact:true})).toHaveCount(0);await expect(card.locator('em')).toHaveText(/\d{1,2}:\d{2}(?:AM|PM)–\d{1,2}:\d{2}(?:AM|PM) EAT/);
+   await bounded(page,page.locator('.featured-board-stage'));await expect(page.locator('#featured-provider-title')).toHaveText(FEATURED_PUBLIC_HEADING);await expect(page.getByText('How Featured works',{exact:true})).toHaveCount(0);await expect(page.getByText('Meet the transport accounts in today’s showcase and explore the vehicles they publish.',{exact:true})).toHaveCount(0);await expect(card.locator('em')).toHaveText(/\d{1,2}:\d{2} (?:AM|PM)–\d{1,2}:\d{2} (?:AM|PM) EAT/);
   expect(await featuredTimesStayOnOneLine(page.locator('.featured-provider-tile em'))).toBe(true);
   const broadcast=page.locator('.featured-tiktok-status');if(showsBroadcast){await expect(broadcast).toContainText('TikTok LIVE');await bounded(page,broadcast);expect(await broadcast.evaluate(element=>{const text=element.querySelector('strong');if(!text)return false;const box=element.getBoundingClientRect(),label=text.getBoundingClientRect();return label.right<=box.right+1&&label.bottom<=box.bottom+1;})).toBe(true);}else await expect(broadcast).toHaveCount(0);
   expect(await card.locator('.featured-card-details small').last().evaluate(element=>parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12);
@@ -170,7 +172,7 @@ test('web Featured account facts keep existing actions with readable phone typog
   await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click({timeout:20_000});
   await expect(page.locator('.truck-inspection')).toBeVisible();
   await bounded(page,page.locator('.truck-inspection'));
-  await expect(page.locator('.truck-inspection').getByRole('link',{name:'View truck profile',exact:true})).toBeVisible();
+  await expect(page.locator('.truck-inspection').getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
   if(signal.account_is_demo){await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);await expect(page.getByText('Example vehicle',{exact:true})).toHaveCount(0);await expect(page.locator('.truck-inspection a[href^="tel:"]')).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}await page.screenshot({path:info.outputPath(`web-truck-details-${width}.png`),scale:'css'});
  }
  expect(errors).toEqual([]);

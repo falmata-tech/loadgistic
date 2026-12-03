@@ -1,3 +1,4 @@
+import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {test,expect} from './browser-test';
@@ -6,6 +7,7 @@ import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
+import type {Response as BrowserResponse} from 'playwright-core';
 import sharp from 'sharp';
 import {FEATURED_PROVIDER_DAY} from '../../src/lib/featured-trucks.js';
 import {PROVIDER_REGIONS} from '../../src/lib/provider-regions.js';
@@ -48,6 +50,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
   let ownerEmail='';let companyPageId='';let providerImagePath='';let providerPreviewUrl='';
   const visitor=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()||undefined});
   const publicPage=await visitor.newPage();
+  let networkContext:any=null,viewer:Awaited<ReturnType<typeof privateCapacityViewer>>|null=null;
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Addis_Ababa',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const driverName=`Portrait${suffix}`;
   const dir=path.resolve('artifacts/driver-portraits-2026-09-14');mkdirSync(dir,{recursive:true});
@@ -78,10 +81,15 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     companyPageId=checked(await service.from('company_pages').insert({...scope,base_region_code:region,published:kind!=='company',contact_phone:'+251911111111',show_contact_phone:true,headline:kind==='company'?'Regional road freight':'PRIVATE-PERSONAL-HEADLINE',about:kind==='company'?'Road freight across regional routes.':'PRIVATE-PERSONAL-ABOUT',contact_email:`portrait-office-${suffix}@example.invalid`,show_contact_email:true}).select('id').single()).id;
     if(kind==='company'){
       await page.goto('/app/more');let business=await openBusiness(page);
+      async function submitTransporterImage(label:string){
+        const uploaded=page.waitForResponse((response:BrowserResponse)=>new URL(response.url()).pathname==='/api/company-page/image'&&response.request().method()==='POST',{timeout:30000});
+        await business.getByRole('button',{name:label,exact:true}).click({noWaitAfter:true});
+        expect((await uploaded).status()).toBe(303);
+        await expect(page.getByRole('status').filter({hasText:'Provider image updated.'})).toBeVisible({timeout:30000});
+      }
       const providerBytes=await sharp({create:{width:420,height:360,channels:3,background:'#294f87'}}).png().toBuffer();
       await business.locator('#provider-profile-image').setInputFiles({name:'transporter-logo.png',mimeType:'image/png',buffer:providerBytes},{timeout:10000});
-      await business.getByRole('button',{name:'Upload image',exact:true}).click({timeout:10000});
-      await expect(page.getByRole('status').filter({hasText:'Provider image updated.'})).toBeVisible();business=await openBusiness(page);
+      await submitTransporterImage('Upload image');business=await openBusiness(page);
       let providerPhoto=business.locator('.provider-image-editor img');await expect(providerPhoto).toBeVisible();
       await expect.poll(()=>providerPhoto.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
       const firstPreview=await providerPhoto.getAttribute('src');expect(firstPreview).toContain('/api/company-page/image?v=');expect(firstPreview).toContain(`preview=${companyPageId}`);
@@ -90,8 +98,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
       expect((await visitor.request.get(`/api/public/providers/portrait-${suffix}/image`)).status()).toBe(404);
       const replacement=await sharp({create:{width:480,height:320,channels:3,background:'#713a58'}}).png().toBuffer();
       await business.locator('#provider-profile-image').setInputFiles({name:'transporter-replacement.png',mimeType:'image/png',buffer:replacement},{timeout:10000});
-      await business.getByRole('button',{name:'Replace image',exact:true}).click({timeout:10000});
-      await expect(page.getByRole('status').filter({hasText:'Provider image updated.'})).toBeVisible();business=await openBusiness(page);providerPhoto=business.locator('.provider-image-editor img');
+      await submitTransporterImage('Replace image');business=await openBusiness(page);providerPhoto=business.locator('.provider-image-editor img');
       await expect.poll(()=>providerPhoto.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
       providerPreviewUrl=(await providerPhoto.getAttribute('src'))!;expect(providerPreviewUrl).not.toBe(firstPreview);
       const ownNext=await page.context().request.get(providerPreviewUrl);expect(ownNext.status()).toBe(200);expect((await ownNext.body()).equals(await ownFirst.body())).toBe(false);
@@ -202,9 +209,16 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     expect(sample).toBeTruthy();
     await publicPage.goto(`/?view=private&truck=${sample.id}`);
     await publicPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    await publicPage.getByRole('link',{name:'View truck profile',exact:true}).click();
-    await expect(publicPage.locator('#vehicle .truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
-    expect(await publicPage.content()).not.toContain('PrivateSurname');
+    await expect(publicPage.getByRole('dialog',{name:'Vehicle and driver',exact:true}).locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    networkContext=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()||undefined});
+    const networkPage=await networkContext.newPage();
+    viewer=await privateCapacityViewer(networkPage,vehicleId);
+    await networkPage.goto(`/?view=private&truck=${sample.id}`);
+    await networkPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
+    await networkPage.getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+    await networkPage.locator('#vehicle').getByRole('button',{name:'Vehicle and driver',exact:true}).click();
+    await expect(networkPage.getByRole('dialog',{name:'Vehicle and driver',exact:true}).locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    expect(await networkPage.content()).not.toContain('PrivateSurname');
     await publicPage.goto('/featured');await expect(tile).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     // A forged target is rejected; the current photo and bytes remain available.
@@ -244,6 +258,8 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     }
     await page.context().clearCookies();await page.goto('/about');expect((await post(page,{command:'REMOVE'})).status).toBe(401);
   }finally{
+    if(networkContext)await networkContext.close();
+    if(viewer)await viewer.cleanup();
     await visitor.close();
     if(originalSlot)checked(await service.from('featured_provider_slots').update(originalSlot).eq('id',slotId));
     else if(slotId)checked(await service.from('featured_provider_slots').delete().eq('id',slotId));

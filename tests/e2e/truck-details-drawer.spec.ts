@@ -82,7 +82,7 @@ test('selected truck has centered readable modals and a separate attached exit r
  await expect(sourceBadge.locator('svg rect')).toHaveCount(1);
  const truckControl=page.locator('.map-info-bubble.truck'),location=card.getByRole('button',{name:'Approximate location',exact:true}),regular=page.locator('.map-info-bubble.regular'),capacity=page.getByRole('button',{name:'Current route',exact:true});
  const before=await cameraView(page);
- await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'View truck profile',exact:true})).toHaveCount(1);
+ await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'Transporter profile',exact:true})).toHaveCount(1);
  await expect(card).toHaveAttribute('open','');await expect(card).toHaveRole('dialog');
  await expect(card).not.toContainText('share private capacity with your email');
  await expect(card).not.toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');

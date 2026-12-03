@@ -1,8 +1,11 @@
+import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {savedLaneFilters} from '../src/lib/broker-saved-lanes.js';
+import {usernameOnboardingUrl} from '../src/lib/account-username.js';
+import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import * as filters from '../src/lib/capacity-filter-values.js';
 import * as privatePhotoFilters from '../src/lib/business-capacity/photo-filter.js';
 function page({admin=false,actor=null,authError=null,capacityError=null,workspaceGranted=true}={}){
@@ -11,14 +14,14 @@ function page({admin=false,actor=null,authError=null,capacityError=null,workspac
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const node=(type,props)=>({type,props:props||{}}),imports={
   'react/jsx-runtime':{jsx:node,jsxs:node},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/flash':{Flash:'Flash'},
-  '@/lib/auth':{getCurrentUser:async options=>{authCalls.push(options);if(authError)throw authError;return actor;},requireUser:async(roles,options)=>{authCalls.push({roles,options});if(authError)throw authError;return actor;}},
+  '@/lib/auth':{getPrivateCapacityEntryUser:async()=>{authCalls.push('private entry');if(authError)throw authError;return actor;},getCurrentUser:async options=>{authCalls.push(options);if(authError)throw authError;return actor;},requireUser:async(roles,options)=>{authCalls.push({roles,options});if(authError)throw authError;return actor;}},
   '@/lib/workspace.js':{getWorkspaceAccess:async user=>{accessCalls.push(user);return{granted:workspaceGranted};}},
   '@/lib/private-capacity.js':{listAccountCapacity:async(_user,query)=>{calls.push(query);return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
   '@/lib/business-capacity/supabase':{listBusinessCapacity:async(_user,_workspace,query)=>{calls.push(query);if(capacityError)throw capacityError;return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
-  '@/lib/business-capacity/photo-filter.js':privatePhotoFilters,
+  '@/lib/business-capacity/photo-filter.js':privatePhotoFilters,'@/lib/vehicle-number.js':{profileVehicleNumber},
   '@/lib/capacity-market.js':{listPublicCapacityCursor:async query=>{calls.push(query);if(capacityError)throw capacityError;return{items:[]};}},
-  '@/lib/auth-flow.js':{localAuthInboxUrl:()=>null},'@/components/public-header':{PublicHeader:'PublicHeader'},
-  'next/link':{__esModule:true,default:'Link'},'@/components/invite-transporter':{InviteTransporter:'Invite'},'@/components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'@/lib/broker-saved-lanes.js':{savedLaneFilters},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'Feed'},'@/components/private-capacity-entry':{PrivateCapacityEntry:'PrivateEntry'},'@/lib/platform-copy.js':{capacityIntroduction:{}},'@/lib/capacity-filter-values.js':filters,
+  '@/lib/account-username.js':{usernameOnboardingUrl},'@/lib/auth-flow.js':{localAuthInboxUrl:()=>null},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/public-site-identity':{PublicSiteIdentity:'PublicSiteIdentity'},
+  'next/link':{__esModule:true,default:'Link'},'@/components/invite-transporter':{InviteTransporter:'Invite'},'@/lib/network-return-intent.js':networkReturn,'@/components/business-partners':{BusinessPartners:'BusinessPartners'},'@/components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'@/lib/broker-saved-lanes.js':{savedLaneFilters},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'Feed'},'@/components/private-capacity-entry':{PrivateCapacityEntry:'PrivateEntry'},'@/lib/platform-copy.js':{capacityIntroduction:{}},'@/lib/capacity-filter-values.js':filters,
   '@/lib/seo.js':{publicPageMetadata:()=>({})},'next/navigation':{notFound:()=>{throw new Error('SYNTHETIC_NOT_FOUND');},redirect:path=>{throw new Error(`SYNTHETIC_REDIRECT:${path}`);}},
   'lucide-react':{Network:'Network'},'@/components/page-header':{PageHeader:'Header'}
  };
@@ -52,7 +55,7 @@ test('active authorized providers enter existing Home market with all public que
   const url=new URL(target,'http://local.test');
   for(const key of ['status','q','ownerDocs','extra'])assert.deepEqual(url.searchParams.getAll(key),query[key]);
   assert.deepEqual(url.searchParams.getAll('view'),['public','public']);assert.equal(url.searchParams.get('empty'),'');assert.equal(url.searchParams.has('loadType'),false);assert.equal(url.searchParams.has('undefinedValue'),false);
-  assert.equal(current.calls.length,0,'entry does not fetch a second public board');assert.deepEqual(current.accessCalls,[actor]);assert.deepEqual(current.authCalls,[{allowLimited:true}]);
+  assert.equal(current.calls.length,0,'entry does not fetch a second public board');assert.deepEqual(current.accessCalls,[actor]);assert.deepEqual(current.authCalls,['private entry']);
  }
 });
 test('limited and inactive providers retain public entry while visitors and other roles never inherit provider redirects',async()=>{
@@ -102,7 +105,7 @@ test('signed-out private Capacity keeps its account entry with only the public s
  const current=page(),tree=await current.render({view:'private',status:'EMPTY'});
  const entries=value=>!value?[]:Array.isArray(value)?value.flatMap(entries):typeof value==='object'?[value,...entries(value.props?.children)]:[];
  assert.equal(find(tree).props.preview,true);assert.equal(entries(tree).filter(value=>value.type==='PrivateEntry').length,1);
- assert.equal(current.calls.length,1);assert.equal(current.accessCalls.length,0);assert.deepEqual(current.authCalls,[{allowLimited:true}]);
+ assert.equal(current.calls.length,1);assert.equal(current.accessCalls.length,0);assert.deepEqual(current.authCalls,['private entry']);
 });
 test('business Capacity opens the private map and ignores an old Space needed link',async()=>{
  const legacy=businessPage();
@@ -143,4 +146,57 @@ test('a map read failure renders the same map with in-place retry state',async()
   assert.equal(feed.props.initial.filterError,undefined);
   assert.equal(feed.props.initial.loadError,'Could not finish loading vehicles. Please try again.');
  }
+});
+
+test('an existing business can read its granted workspace without a personal username',async()=>{
+ const current=page({actor:{id:'member',role:'CUSTOMER',active:true,username_chosen:false,selected_business_workspace:{id:'workspace',permissions:{capacity:true}}}});
+ const feed=find(await current.render({view:'private'}));
+ assert.equal(feed.props.apiPath,'/api/business-workspaces/workspace/capacity');
+ assert.equal(current.calls.length,1);
+});
+
+test('vehicle-number map links retain one authorized identity across refresh and reject malformed identities',async()=>{
+ const actor={id:'synthetic-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'synthetic-business',membershipRevision:1,permissions:{capacity:true}}};
+ for(const user of [null,actor]){
+  const session=page({actor:user});
+  const feed=find(await session.render({view:'private',vehicle:'lg-trk-f0102',routeScope:'PLANNED'}));
+  for(const query of [session.calls[0],feed.props.query]){assert.equal(query.vehicle,'LG-VEH-F0102');assert.equal(query.routeScope,'PLANNED');}
+  for(const bad of [{vehicle:'bad'},{vehicle:['LG-VEH-F0102','LG-VEH-O05']},{truck:'invalid'},{provider:'?' }]){
+   const invalid=page({actor:user});const response=find(await invalid.render({view:'private',...bad}));
+   assert.ok(response.props.initial.filterError);assert.equal(invalid.calls.length,0);
+  }
+ }
+});
+
+test('explicit directory and historic open links ignore private criteria for a guest or licensed broker',async()=>{
+ const actor={id:'licensed-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'workspace',kind:'BROKER',permissions:{capacity:true}}};
+ function components(node){return !node?[]:Array.isArray(node)?node.flatMap(components):typeof node==='object'?[node,...components(node.props?.children)]:[];}
+ for(const user of [null,actor])for(const view of ['directory','open']){
+  const current=page({actor:user}),tree=components(await current.render({view,status:['EMPTY','FULL'],locationSource:'GPS',photoPresent:'true',vehicleCategory:'Pickup truck',q:'public carrier'}));
+  const directory=tree.find(node=>node.type==='Directory');
+  assert.equal(directory.props.initialQuery,'public carrier');
+  assert.equal(directory.props.business,Boolean(user));
+  assert.ok(!tree.some(node=>['SavedLanes','Feed','PrivateEntry'].includes(node.type)));
+  assert.deepEqual(current.calls,[]);
+ }
+});
+
+test('an explicit directory visit takes a provider to its directory tab without private vehicle state',async()=>{
+ for(const view of ['open','directory'])for(const role of ['DRIVER','TRANSPORTER']){
+  const current=page({actor:{id:'active-provider',role,active:true}});
+  await assert.rejects(current.render({view,q:'some provider',truck:'legacy',status:'FULL'}),{message:'SYNTHETIC_REDIRECT:/app/home/market?q=some+provider'});
+  assert.deepEqual(current.calls,[]);
+ }
+});
+
+test('the legacy private workspace URL preserves duplicate filters for the destination to reject',async()=>{
+ const previous=businessPage();
+ await assert.rejects(previous.render({routeScope:['CURRENT','PLANNED'],view:['directory','open']}),error=>{
+  const target=new URL(error.message.replace('SYNTHETIC_REDIRECT:',''),'http://localhost');
+  assert.deepEqual(target.searchParams.getAll('view'),['private']);
+  assert.deepEqual(target.searchParams.getAll('routeScope'),['CURRENT','PLANNED']);
+  return true;
+ });
+ const current=page(),feed=find(await current.render({view:'private',routeScope:['CURRENT','PLANNED']}));
+ assert.ok(feed.props.initial.filterError);assert.equal(current.calls.length,0);
 });

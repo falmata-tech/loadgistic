@@ -114,7 +114,8 @@ test('every current Operations inventory opens a real bounded record detail',asy
     const detailLink=page.locator(`.admin-record-list a[href^="/admin/operations/${view.toLowerCase()}/"]`).first();
     await expect(detailLink,`${view} did not expose a detail destination`).toBeVisible();
     timing.task('OPEN_DETAIL',view);
-    const destination=new RegExp(`/admin/operations/${view.toLowerCase()}/[0-9a-f-]+`);
+    const identifier=view==='USERS'?'@[a-z0-9][a-z0-9_-]+':'[0-9a-f-]+';
+    const destination=new RegExp(`/admin/operations/${view.toLowerCase()}/${identifier}`);
     await Promise.all([
       page.waitForURL(destination,{waitUntil:'domcontentloaded',timeout:20000}),
       detailLink.click()

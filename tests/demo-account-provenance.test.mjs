@@ -40,7 +40,7 @@ const base={provider_name:'Public provider',provider_handle:'public-provider',st
 test('web details label example vehicles and suppress their contact actions',()=>{
  const contacts={assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'};
  const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
- assert.match(html,/>Example vehicle</);assert.match(html,/>View truck profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
+ assert.match(html,/>Example vehicle</);assert.match(html,/>Transporter profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
  assert.doesNotMatch(html,/tel:|1202555010[01]/);
  const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
  assert.doesNotMatch(disclosed,/>Example vehicle</);
@@ -55,7 +55,7 @@ test('web details label example vehicles and suppress their contact actions',()=
 });
 
 test('identity details point to the provider and keep route estimates and proof in the route inspector',()=>{
- const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true}}));
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true},privateProfile:true}));
  assert.match(html,/href="\/@public-provider\?truck=signal#vehicle"/);
  assert.doesNotMatch(html,/\/\@Assigned|Available space|Current route|Current trip photo|Last reported area/);
 });

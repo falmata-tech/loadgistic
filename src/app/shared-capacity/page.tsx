@@ -1,3 +1,5 @@
+export const metadata={"title":"Private Capacity Network","description":"Sign in to see the vehicle capacity your transport partners share with your business.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {redirect} from 'next/navigation';
 import {getCurrentUser} from '@/lib/auth';
 export const dynamic='force-dynamic';

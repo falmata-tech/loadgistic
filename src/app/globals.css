@@ -1564,8 +1564,8 @@ legend { font-weight:800; padding:0 7px; }
   .page { min-height:calc(100dvh - 62px); }
   button,.button,input,select,textarea { touch-action:manipulation; }
 }
-.place-combobox{position:relative;width:100%}
-.place-combobox>input{width:100%}
+.place-combobox{position:relative;align-self:start;width:100%}
+.place-combobox>input:not([type="hidden"]){display:block;width:100%}
 .place-loading{position:absolute;right:12px;top:50%;width:18px;height:18px;transform:translateY(-50%);animation:spin 1s linear infinite;color:var(--muted)}
 .place-results{position:absolute;z-index:40;top:calc(100% + 4px);left:0;right:0;max-height:280px;overflow:auto;background:var(--surface);border:1px solid var(--border);box-shadow:0 12px 28px rgba(17,24,39,.14)}
 .place-result{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;text-align:left;cursor:pointer}
@@ -4182,6 +4182,10 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .provider-site-hero-grid:has(.profile-cover) .verification-group.rows .verification-badges {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
 .provider-profile-documents .verification-group.rows .verification-badge summary {min-height:44px;padding-block:4px}
 .profile-map-information {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);gap:var(--profile-gap);background:#fff;border:1px solid var(--line);border-radius:14px;padding:var(--profile-inset)}
+.provider-profile-rating{display:grid;justify-items:start;gap:4px}
+.provider-profile-rating strong{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.provider-profile-rating svg{color:#155eef;flex:none}
+.provider-profile-rating p{margin:0;color:#526276;font-size:.85rem;line-height:1.45}
 .profile-map-information:has(.provider-profile-about) .provider-profile-reviews {padding-inline-start:var(--profile-gap);border-inline-start:1px solid var(--line)}
 .profile-map-information:not(:has(.provider-profile-about)) {grid-template-columns:minmax(0,1fr)}
 .profile-map-information section {min-width:0;overflow-wrap:anywhere}
@@ -4300,3 +4304,7 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .capacity-route-tooltip.current{border-left-color:var(--capacity-planned)!important}
 .capacity-route-badge{pointer-events:none}
 .capacity-route-index{box-sizing:border-box;display:grid;place-items:center;width:20px;height:20px;border:2px solid var(--route-color);border-radius:50%;color:var(--route-color);background:#fff;font:750 12px/1 system-ui;box-shadow:0 0 0 1px white;pointer-events:none}
+
+.private-network-tools{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.5rem}.private-network-tools>button{min-height:44px}.private-network-tools .broker-saved-lanes{margin:0}
+.private-network-tools .broker-saved-lanes:not([open]){padding:0 .75rem;border-radius:8px}
+.private-network-tools .broker-saved-lanes:not([open])>summary{min-height:42px;font-size:.875rem;line-height:1.25}

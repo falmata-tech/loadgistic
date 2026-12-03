@@ -69,7 +69,7 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     checked(await service.from('company_pages').update({published:true}).eq('provider_profile_id',actor.provider_profile_id));
     await map.getByRole('button',{name:'Open vehicle details'}).click();
     const sourcePath=new URL(page.url()).pathname;
-    const profileLink=truck.getByRole('link',{name:'Profile',exact:true});
+    const profileLink=truck.getByRole('link',{name:'Transporter profile',exact:true});
     await expect(profileLink).toHaveAttribute('href','/@route-map-'+actor.suffix);
     const documentRequest=page.waitForRequest((request:any)=>request.isNavigationRequest()&&new URL(request.url()).pathname==='/@route-map-'+actor.suffix);
     await profileLink.click();

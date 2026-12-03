@@ -1,6 +1,7 @@
 "use client";
 
 
+import {networkTrackingHref} from '@/lib/tracking-sessions/network-origin.js';
 import {Text,Localized,useTranslation} from '@/components/localization';
 import {leafletMarkerPlacement,leafletCalloutIcon,MapPointMarker} from './map-marker-callout-leaflet';
 import {ExampleCargoPhoto} from './example-cargo-photo';
@@ -448,11 +449,12 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
   })}</>;
 }
 
-function SignalDetails({info,selected,workspaceId,examplePhoto}:{info:MapSignalInfo;selected:Signal;workspaceId?:string;examplePhoto:boolean}){
+function SignalDetails({info,selected,workspaceId,trackingAllowed=false,examplePhoto}:{trackingAllowed?:boolean;info:MapSignalInfo;selected:Signal;workspaceId?:string;examplePhoto:boolean}){
   const {t,locale}=useTranslation();
   const regular=info.accent==='regular';
   const leg=info.accent==='leg'?selected.planned_legs?.[info.routeIndex??-1]:null;
   const photoRouteId=info.accent==='leg'?leg?.route_id:regular||info.accent==='location'?undefined:selected.current_route_id;
+  const tracking=trackingAllowed&&workspaceId&&photoRouteId?networkTrackingHref(false,{workspace:workspaceId,...(selected.platform_number?{vehicle:selected.platform_number}:{report:selected.id}),vehicleId:selected.vehicle_id,route:photoRouteId}):'';
   const signal=regular?selected.recurring_corridors?.find(route=>info.id.endsWith(':regular:'+route.id)):null;
   const area=regular&&signal?.geometry==='RADIUS';
   const points:PlacePoint[]=leg?leg.route_points:regular?(area?signal?.area_boundary:signal?.route_points)||[]:selected.current_route_points||[];
@@ -477,6 +479,7 @@ function SignalDetails({info,selected,workspaceId,examplePhoto}:{info:MapSignalI
     {current&&percent!==null&&percent>0&&(examplePhoto&&selected.account_is_demo===true||!selected.account_is_demo&&selected.contact_phone)?<a className="button secondary small" href={examplePhoto&&selected.account_is_demo===true?'/signup?audience=BUSINESS':'tel:'+selected.contact_phone}><Text message="Contact transporter"/></a>:null}
     {current&&selected.status==='PARTIAL'?<PartialLoadWarning value={selected.partial_load_owners} example={selected.account_is_demo===true}/>:null}
     {reportedAt&&!regular?<p className="signal-update"><Text message="Estimate updated {time} EAT" values={{time:reportedAt}}/></p>:current?<p className="signal-update">{localizedUpdateLabel(selected.capacity_updated_label,t)}</p>:null}
+    {tracking?<a className="button secondary small" href={tracking}><Text message="Open Tracking"/></a>:null}
     {workspaceId&&selected.vehicle_id&&photoRouteId?<BusinessCargoSpacePhoto key={workspaceId+selected.vehicle_id+photoRouteId} vehicleId={selected.vehicle_id} workspaceId={workspaceId} routeId={photoRouteId}/>:null}
     {current&&examplePhoto&&selected.account_is_demo===true&&!workspaceId?<ExampleCargoPhoto/>:null}
   </article>;
@@ -529,7 +532,7 @@ function MapInfoModal({accent,color,screenId,heading,onClose,children}:{color:st
 }
 
 const signalColors={schedule:capacityRouteStyle('leg').color,leg:capacityRouteStyle('leg').color,truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,empty:capacityRouteStyle('current').color,partial:capacityRouteStyle('current').color,regular:capacityRouteStyle('regular').color};
-export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,examplePhoto=false,restoreVehicleDetails=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,onExplore,truckDetails,workspaceId}:{workspaceId?:string;examplePhoto?:boolean;restoreVehicleDetails?:boolean;items:Signal[];examplesDisclosed?:boolean;ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;onExplore?:(bounds:number[])=>void;truckDetails?:React.ReactNode}){
+export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,examplePhoto=false,restoreVehicleDetails=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,onExplore,truckDetails,workspaceId,trackingAllowed=false}:{trackingAllowed?:boolean;workspaceId?:string;examplePhoto?:boolean;restoreVehicleDetails?:boolean;items:Signal[];examplesDisclosed?:boolean;ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;onExplore?:(bounds:number[])=>void;truckDetails?:React.ReactNode}){
   const ownIds=React.useMemo(()=>new Set(ownSignalIds),[ownSignalIds]);
   const {t,locale}=useTranslation();
   const [restoredView]=React.useState(()=>restoredPublicCamera(rememberPublicView));
@@ -648,7 +651,7 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,exampleP
           })}
         </nav>:activeInfo===preferredGroup?<nav className="capacity-trip-overview" aria-label={t(activeInfo.label)}>{preferredRoutes.map(info=><button type="button" key={info.id} data-trip={info.id} onClick={()=>setPinnedInfo(info)}><span className="capacity-trip-row-title"><Text message={info.label}/></span><strong>{info.primary||info.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>)}</nav>
         :activeInfo===truckInfo?<>{truckDetails}{locationInfo?<button type="button" className="capacity-location-link" onClick={()=>setPinnedInfo(locationInfo)}><LocateFixed size={18} aria-hidden="true"/><Text message="Approximate location"/><ChevronRight size={16} aria-hidden="true"/></button>:null}</>
-        :<SignalDetails info={activeInfo} selected={selected} workspaceId={workspaceId} examplePhoto={examplePhoto}/>}
+        :<SignalDetails info={activeInfo} selected={selected} workspaceId={workspaceId} trackingAllowed={trackingAllowed} examplePhoto={examplePhoto}/>}
       </div>
     </MapInfoModal>:null}
 

@@ -1,3 +1,5 @@
+export const metadata={"title":"Staff workspace","description":"Open the support and platform work assigned to your current permissions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 
 import {Text,Localized} from '@/components/localization';
@@ -23,7 +25,7 @@ const views=[
 
 export default async function SupportInboxPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const user=await requireUser(['SUPPORT'],{allowLimited:true});
-  if(!user.can_manage_support){if(user.can_manage_featured)redirect('/admin/featured');if(user.can_manage_customers||user.can_manage_operations)redirect('/admin/operations');if(user.can_manage_trust)redirect('/admin/reviews');redirect('/app/more');}
+  if(!user.can_manage_support){if(user.can_manage_featured)redirect('/admin/featured');if(user.can_manage_customers||user.can_manage_operations)redirect('/admin/operations');if(user.can_manage_trust)redirect('/admin/reviews');return <div className="page support-page"><PageHeader icon={Headphones} title={<Text message="Support"/>}/><p><Text message="Contact a platform administrator for staff access."/></p></div>;}
   const query=await searchParams;
   const requested=String(query.view||'ASSIGNED').toUpperCase();
   const view=views.some(item=>item.id===requested)?requested:'ASSIGNED';

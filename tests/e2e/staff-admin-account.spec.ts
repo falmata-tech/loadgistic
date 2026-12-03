@@ -65,7 +65,19 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
  const db=localAuditService(),ids:string[]=[],contexts:BrowserContext[]=[];let stage='LOCAL_PREFLIGHT';
  const diagnostics={createdStaffIds:ids,failureStage:'',failureClass:'',cleanupFailure:'',cleanupCode:'',suspension:null as null|{status:number;restoreButtons:number;suspendButtons:number;userActive:boolean;staffActive:boolean;flagsPreserved:boolean},reads:[] as {stage:string;status:number;expected:number}[]};
  let ownerEmail='';let owner:{id:string;role:string;active:boolean}|null=null;
- async function status(p:Page,url:string,expected:number){const response=await p.request.get(url,{maxRedirects:0});diagnostics.reads.push({stage,status:response.status(),expected});expect(response.status()).toBe(expected);}
+ async function status(p:Page,url:string,expected:number){
+  let response;
+  // Featured renders the admin workspace. Locally it can take nearly 15s
+  // while the API-only permission probes still complete independently.
+  try{response=await p.request.get(url,{maxRedirects:0,maxRetries:1,timeout:url==='/admin/featured'?30000:15000});}
+  catch(error){
+   const message=error instanceof Error?error.message:'';
+   diagnostics.failureClass=message.match(/^BROWSER_API_REQUEST_GET_FAILED_[A-Z_]+$/)?.[0]||'UNCLASSIFIED_READ_FAILURE';
+   throw error;
+  }
+  diagnostics.reads.push({stage,status:response.status(),expected});
+  expect(response.status()).toBe(expected);
+ }
  async function preflight(){
   for(const table of ['support_conversations']){
    const queued=await db.from(table).select('id',{count:'exact',head:true}).eq('status','WAITING').is('assigned_agent_user_id',null);
@@ -183,7 +195,7 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
   for(const width of [412,1440]){await page.setViewportSize({width,height:915});await page.goto('/admin/support?tab=team');await page.screenshot({path:info.outputPath(`owner-admin-${width}.png`),fullPage:true,mask:[page.locator('.admin-support-queue'),page.locator('.support-agent-list')]});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
  }
  async function run(action:()=>Promise<void>){
-  try{await action();}catch(error){diagnostics.failureStage=stage;const name=error instanceof Error?error.name:'';diagnostics.failureClass=['Error','TimeoutError','AssertionError','TypeError'].includes(name)?name:'OTHER';throw Error('Local staff maintenance failed at '+stage+'.');}
+  try{await action();}catch(error){diagnostics.failureStage=stage;const name=error instanceof Error?error.name:'';diagnostics.failureClass||=['Error','TimeoutError','AssertionError','TypeError'].includes(name)?name:'OTHER';throw Error('Local staff maintenance failed at '+stage+'.');}
   finally{
   let cleanupPhase='';
   const cleanupChecked=(result:{error:unknown})=>{if(result.error){const code=(result.error as {code?:unknown}).code;diagnostics.cleanupCode=typeof code==='string'&&/^[A-Za-z0-9_]{1,64}$/.test(code)?code:'UNCLASSIFIED';throw new Error('LOCAL_FIXTURE_CLEANUP_FAILED');}};

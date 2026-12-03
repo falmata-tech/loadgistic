@@ -1,3 +1,4 @@
+export const metadata={"title":"Your workspace","description":"Your secure Loadgistic workspace for transport collaboration.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 import { requireUser } from '@/lib/auth';
 import { AppShell } from '@/components/app-shell';
 import { redirect } from 'next/navigation';
@@ -9,9 +10,9 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const capabilities=providerWorkspaceCapabilities(user);
   const safeUser = {
     id: user.id,
-    name: user.name, username:user.username,username_chosen:user.username_chosen,
+    name: user.name, username:!['CUSTOMER','SHIPPER','RECEIVER'].includes(user.role)?user.username:undefined,username_chosen:user.username_chosen,
     exampleAccount:user.exampleAccount,
-    role: user.role,
+    role: user.role, platform_role:user.platform_role, provider_account_name:user.provider_account_name,
     active: user.active,
     selected_business_workspace:user.selected_business_workspace,
     business_workspaces:user.business_workspaces,

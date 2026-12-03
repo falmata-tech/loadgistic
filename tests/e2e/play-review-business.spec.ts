@@ -115,7 +115,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
   await expect(owner.getByText('Your workspaces',{exact:true})).toBeVisible();
   await owner.getByRole('button',{name:/Freight broker or enterprise/}).click();
   await owner.getByLabel('Account name',{exact:true}).fill(`Play review ${nonce}`);
-  await owner.getByLabel('Handle',{exact:true}).fill(`play-review-${nonce}`);
+  await owner.getByLabel('Workspace username',{exact:true}).fill(`play-review-${nonce}`);
   await owner.getByRole('radio',{name:'Enterprise',exact:true}).click();
   const createdResponse=owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
   await owner.getByRole('button',{name:'Create workspace',exact:true}).click();

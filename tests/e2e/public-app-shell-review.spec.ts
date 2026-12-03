@@ -42,7 +42,7 @@ test('one company footer reserves map space and stays above phone navigation',as
     await directory.locator('.leaflet-control-attribution').scrollIntoViewIfNeeded();
     await expect(directory.locator('.leaflet-control-attribution')).toBeInViewport();
     if(width===320){
-      const filter=directory.getByRole('button',{name:'Filter',exact:true});
+      const filter=directory.getByRole('button',{name:'Directory filters',exact:true});
       await expect(filter).toBeInViewport();
       expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }

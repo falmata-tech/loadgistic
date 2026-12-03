@@ -43,6 +43,16 @@ test('device event weekday follows the viewer across midnight and document civil
  }
 });
 
+test('a device without Oromo or Somali ICU data keeps a localized weekday and month on its tracking event',t=>{
+ const instant='2026-12-05T12:00:00Z',zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+ const expected=['om-ET','so-SO'].map(locale=>new Intl.DateTimeFormat(locale,{weekday:'long',month:'long',timeZone:zone}).formatToParts(new Date(instant)));
+ t.mock.method(Intl.DateTimeFormat,'supportedLocalesOf',()=>[]);
+ for(const [i,locale] of ['om-ET','so-SO'].entries()){
+   const label=formatDeviceDate(instant,locale);
+   for(const part of expected[i].filter(part=>['month','weekday'].includes(part.type)))assert.ok(label.includes(part.value));
+ }
+});
+
 test('explicit AM/PM applies atomically and cancellation retains the original EAT time',async()=>{
  const shared=await import('../../../src/lib/date-calendar.js');const source=readFileSync(new URL('../src/components/journey-clock.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;

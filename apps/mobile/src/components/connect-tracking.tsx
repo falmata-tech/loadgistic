@@ -8,7 +8,7 @@ import {Button,Card,Copy,ErrorText,Field,Title} from './ui';
 import {PartialLoadWarning} from './partial-load-warning';
 import {useLanguage} from '../localization/provider';
 
-export function TrackingRequests({sessionId}:{sessionId?:string}){
+export function TrackingRequests({sessionId,initialQuery=''}:{sessionId?:string;initialQuery?:string}){
  const account=useAccount(),{t,locale}=useLanguage(),request=account.request;
  const send=useCallback<SendTrackingRequest>(async command=>{
   const path=command.action==='INBOX'?'/api/tracking/requests?terms=1':'/api/tracking/requests';
@@ -16,7 +16,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
   if(!response.ok)throw Error();
   return response.data;
  },[request]);
- const w=useTrackingRequests(send,sessionId),[locationId,setLocationId]=useState('');
+ const w=useTrackingRequests(send,sessionId,initialQuery),[locationId,setLocationId]=useState('');
  return <Card><Title message={sessionId?'Request a vehicle':'Tracking requests'}/>
   {!!w.error&&<ErrorText message={w.error}/>}
   {sessionId?<>{!!w.target?.selected&&<Copy>{t('Requested vehicle')} · {w.target.selected}</Copy>}
@@ -31,7 +31,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    {w.target?.items.map(row=><View key={row.vehicleId}><Copy>{row.label}{row.connected?' · '+t('In your network'):''}</Copy>
     <PartialLoadWarning value={row.partialLoadOwners}/>
     <Button secondary message="Request tracking" disabled={w.busy} onPress={()=>void w.select(row)}/></View>)}
-   {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<Copy message="No trucks match your search."/>:null}
+   {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<Copy message="No vehicles match your search."/>:null}
    </>:null}
   </>:<>
    {!w.busy&&!w.error&&!w.incoming.length&&<Copy message="No pending tracking requests."/>}

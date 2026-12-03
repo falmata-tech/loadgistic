@@ -4,8 +4,8 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {router} from 'expo-router';
 import {Button,Card,Copy,ErrorText,Field,Title,palette} from './ui';
 
-type Lane={id:string;name:string;privateMarket:boolean;filters:Record<string,string>};
-export function BrokerSavedLanes({workspaceId,filters,privateMarket,request}:{workspaceId:string;filters:Record<string,string>;privateMarket:boolean;request:(path:string,body?:unknown)=>Promise<unknown>}){
+type Lane={id:string;name:string;filters:Record<string,string>};
+export function BrokerSavedLanes({workspaceId,filters,request}:{workspaceId:string;filters:Record<string,string>;request:(path:string,body?:unknown)=>Promise<unknown>}){
  const [open,setOpen]=useState(false),[name,setName]=useState(''),[lanes,setLanes]=useState<Lane[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const path='/api/business-workspaces/'+workspaceId+'/saved-lanes';
@@ -26,11 +26,11 @@ export function BrokerSavedLanes({workspaceId,filters,privateMarket,request}:{wo
       {lanes.map(lane=><View key={lane.id} style={{gap:6,borderBottomWidth:1,borderColor:palette.border,paddingBottom:8}}>
        <Button secondary label={lane.name} onPress={()=>{
         setOpen(false);
-        router.replace({pathname:'/',params:{...lane.filters,view:lane.privateMarket?'private':'open'}});
+        router.replace({pathname:'/',params:{...lane.filters,view:'private'}});
        }}/>
        <Button secondary message="Remove" busy={busy} onPress={()=>void submit({action:'REMOVE',id:lane.id})}/>
       </View>)}
-      {Object.keys(filters).length?<><Field message="Lane name" value={name} onChangeText={setName} maxLength={64}/><Button message="Save this search" busy={busy} disabled={!name.trim()} onPress={()=>void submit({action:'SAVE',name,filters,privateMarket})}/></>:<Copy message="Apply an area, route, vehicle type or transporter filter to save a lane."/>}
+      {Object.keys(filters).length?<><Field message="Lane name" value={name} onChangeText={setName} maxLength={64}/><Button message="Save this search" busy={busy} disabled={!name.trim()} onPress={()=>void submit({action:'SAVE',name,filters,privateMarket:true})}/></>:<Copy message="Apply an area, route, vehicle type or transporter filter to save a lane."/>}
       <Button secondary message="Close" onPress={()=>setOpen(false)}/>
      </Card>
     </ScrollView>

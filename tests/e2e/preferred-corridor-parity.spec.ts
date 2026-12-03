@@ -5,7 +5,22 @@ const preview=process.env.PLAYWRIGHT_EXPO_BASE_URL||'http://127.0.0.1:8084';
 async function settledModal(page:import('playwright-core').Page,label:string){
  await expect.poll(()=>page.getByRole('heading',{name:label,exact:true}).evaluate(element=>{for(let node:Element|null=element;node;node=node.parentElement)if(Number(getComputedStyle(node).opacity)<1)return false;return true;})).toBe(true);
 }
-type PreferredSignal={id:string;recurring_corridors?:{geometry:string}[]};
+async function expectRouteLegend(legend:import('playwright-core').Locator){
+ await expect(legend.locator('.preferred-area')).toHaveText('Preferred area');
+ await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route 1','Planned route 2','Preferred route']);
+}
+async function openPreferredRoute(page:import('playwright-core').Page,signal:PreferredSignal,messages:Record<string,string>={}){
+ const label=(text:string)=>messages[text]||text;
+ const combined=signal.recurring_corridors?.some(row=>row.geometry==='RADIUS');
+ const group=page.getByRole('button',{name:label(combined?'Preferred routes and service areas':'Preferred routes'),exact:true});
+ await expect(group).toBeVisible({timeout:45000});await group.click();
+ const title=label('Preferred route'),detail=page.getByRole('heading',{name:title,exact:true}),list=page.getByTestId('preferred-routes-list');
+ await expect(list.or(detail)).toBeVisible();
+ if(await list.isVisible())await list.getByRole('button',{name:new RegExp('^'+title+' · ')}).first().click();
+ await expect(detail).toBeVisible();await settledModal(page,title);
+ await expect(page.getByText(label('Both directions'),{exact:true})).toBeVisible();
+}
+type PreferredSignal={id:string;platform_number:string;recurring_corridors?:{geometry:string}[]};
 async function preferredSignals(page:import('playwright-core').Page){
  let cursor='',route:PreferredSignal|undefined,area:PreferredSignal|undefined;
  const seen=new Set<string>();
@@ -34,21 +49,22 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:45_000});
  const legend=page.locator('.public-map-legend');await expect(legend).toBeVisible();
  if(await legend.getAttribute('open')===null)await legend.locator('summary').click();
- await expect(legend.locator('.preferred-area,.corridor')).toHaveText(['Preferred area','Preferred route']);
- await expect(legend.locator('.current-route')).toHaveText('Planned route');
+ await expectRouteLegend(legend);
  await expect.poll(()=>page.locator('.leaflet-tile-loaded').count(),{timeout:30_000}).toBeGreaterThan(5);
  await page.screenshot({path:info.outputPath('web-preferred-corridor-phone.png'),scale:'css'});
 
  if(area){await page.goto(`/?view=private&truck=${encodeURIComponent(area.id)}`);
   await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
   const areaLegend=page.locator('.public-map-legend');if(await areaLegend.getAttribute('open')===null)await areaLegend.locator('summary').click();
-  await expect(areaLegend.locator('.preferred-area,.corridor')).toHaveText(['Preferred area','Preferred route']);}
+  await expectRouteLegend(areaLegend);}
 
- await page.goto(`${preview}/?view=private&truck=${encodeURIComponent(signal.id)}`);
- const corridor=page.getByRole('button',{name:'Preferred route',exact:true});
- await expect(corridor).toBeVisible({timeout:45_000});await corridor.click();
- await expect(page.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();await settledModal(page,'Preferred route');
- await expect(page.getByText('Both directions',{exact:true})).toBeVisible();
+ const number=signal.platform_number.replace(/^LG-TRK-/,'LG-VEH-');
+ expect(number).toMatch(/^LG-VEH-[A-Z0-9-]+$/);
+ const scoped=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicle')===number;});
+ await page.goto(`${preview}/?view=private&vehicle=${encodeURIComponent(number)}`);
+ const scopedResponse=await scoped;expect(scopedResponse.ok()).toBe(true);
+ expect((await scopedResponse.json()).items.map((row:{id:string})=>row.id)).toEqual([signal.id]);
+ await openPreferredRoute(page,signal);
  await page.screenshot({path:info.outputPath('expo-preferred-corridor-phone-en.png'),scale:'css'});
  await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();
 
@@ -60,11 +76,31 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
   await page.getByRole('radio',{name,exact:true}).click();
   await page.getByRole('dialog').getByRole('button').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const localized=page.getByRole('button',{name:messages['Preferred route'],exact:true});
-  await expect(localized).toBeVisible();await localized.click();
-  await expect(page.getByRole('heading',{name:messages['Preferred route'],exact:true})).toBeVisible();await settledModal(page,messages['Preferred route']);
+  await openPreferredRoute(page,signal,messages);
   await page.screenshot({path:info.outputPath(`expo-preferred-corridor-phone-${locale}.png`),scale:'css'});
   await page.getByRole('button',{name:messages['Close map signal details'],exact:true}).last().click();
   priorLabel=messages.Language;
  }
+});
+
+test('the Expo private preview opens the planned reservation link and rejects an invalid scope',async({page},info)=>{
+ test.skip(info.project.name!=='mobile-chromium','One phone-sized Expo link verifies the native filter reader.');
+ const params=new URLSearchParams({view:'private',routeScope:'PLANNED',status:'FULL'});
+ const pageRead=page.waitForResponse(result=>{
+  const url=new URL(result.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('routeScope')==='PLANNED'&&url.searchParams.get('status')==='FULL';
+ });
+ await page.goto(preview+'/?'+params);
+ const response=await pageRead;expect(response.ok()).toBe(true);
+ const payload=await response.json();expect(payload.items.length).toBeGreaterThan(0);
+ for(const row of payload.items){
+  expect(row.matched_routes.length).toBeGreaterThan(0);
+  for(const route of row.matched_routes)expect(row.planned_legs.find((leg:{route_id:string})=>leg.route_id===route)?.reserved).toBe(100);
+ }
+ const reads:string[]=[];
+ page.on('request',request=>{if(new URL(request.url()).pathname==='/api/public/capacity')reads.push('capacity');});
+ await page.goto(preview+'/?view=private&routeScope=INVALID');
+ await expect(page.getByText('Check your search and vehicle filters.',{exact:true})).toBeVisible();
+ expect(reads).toEqual([]);
+ await page.getByRole('link',{name:'Clear filters',exact:true}).click();
+ await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
 });

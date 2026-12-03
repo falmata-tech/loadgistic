@@ -40,7 +40,7 @@ test('vehicle actions retain the profile and use only published callback phones'
  nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link').props.onPress();assert.equal(dismissed,true);
  const absent=fixture({assigned_driver_phone:'',contact_phone:'',phone:'+251911111111',driver_phone:'+251933333333'});
  assert.equal(nodes(c.CapacityTruckContact({truck:absent})).filter(node=>node.props?.accessibilityRole==='button').length,0);
- assert.ok(text(c.CapacityTruckContact({truck:absent})).includes('Profile'));
+ assert.ok(text(c.CapacityTruckContact({truck:absent})).includes('Transporter profile'));
  assert.equal(c.CapacityTruckContact({truck:{...absent,handle:''}}),null);
  const provider=fixture({assigned_driver_phone:null,contact_phone:'+251911111111'}),fallback=c.CapacityTruckContact({truck:provider});assert.ok(!text(fallback).includes('Call driver'));await nodes(fallback).find(node=>node.props?.accessibilityRole==='button').props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
 });
@@ -64,7 +64,7 @@ test('vehicle details identify a trusted example and offer its profile instead o
  assert.match(text(c.CapacityTruckDetails({truck:example})),/Example vehicle/);
  assert.doesNotMatch(text(c.CapacityTruckDetails({truck:example,examplesDisclosed:true})),/Example vehicle/);
  const contact=c.CapacityTruckContact({truck:{...example,driverPhone:'+12025550101'}});
- assert.equal(text(contact).trim(),'Profile');
+ assert.equal(text(contact).trim(),'Transporter profile');
  assert.equal(nodes(contact).filter(node=>node.props?.accessibilityRole==='button').length,0);
  for(const account_is_demo of [false,undefined,'true',1]){
   assert.equal(text(c.CapacityTruckDetails({truck:fixture({account_is_demo,location_is_demo:true})})).includes('Example vehicle'),false);
@@ -130,10 +130,13 @@ test('sample vehicle identity uses its published number and handle, while contac
  const truck=fixture({account_is_demo:true,vehicle_make:'Isuzu',vehicle_model:'NPR',platform_number:'LG-TRK-007',provider_handle:'north-freight'});
  const c=components(),details=c.CapacityTruckDetails({truck,compact:true,examplesDisclosed:true}),body=text(details);
  assert.match(body,/LG-VEH-007 · @north-freight/);assert.doesNotMatch(body,/Example vehicle|Example network/);
- const contact=c.CapacityTruckContact({truck,profile:true,example:true,onOpenProfile:()=>{}});
+ const contact=c.CapacityTruckContact({truck,profile:false,example:true,onOpenProfile:()=>{}});
  const links=nodes(contact).filter(n=>n.type==='Link');
  assert.ok(links.some(link=>link.props.href==='/signup?from=capacity&setup=business'));
- assert.ok(links.some(link=>link.props.href.params?.handle==='north-freight'&&link.props.href.params.example==='1'));
+ const publicProfile=links.find(link=>link.props.href.params?.handle==='north-freight');
+ assert.deepEqual(publicProfile.props.href.params,{handle:'north-freight',origin:'capacity'});
+ const granted=c.CapacityTruckContact({truck,profile:true,example:false,onOpenProfile:()=>{}});
+ assert.deepEqual(nodes(granted).find(n=>n.type==='Link').props.href.params,{handle:'north-freight',origin:'capacity',vehicle:'LG-VEH-007'});
  assert.deepEqual(c.calls,[]);
 });
 

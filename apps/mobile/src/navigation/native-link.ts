@@ -1,4 +1,6 @@
+import {networkReturnIntent,networkWorkspaceHref} from '../../../../src/lib/network-return-intent.js';
 import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
+import {initialPrivateCapacityFilters,privateCapacityLinkFields} from '../api/discovery.ts';
 // This runs before Router's query parser. Do not log incoming URLs: they may
 // contain credentials even when rejected. No network or session mutation here.
 const unavailable = '/link-unavailable';
@@ -16,6 +18,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     // Built-in decoding throws in bounded time instead of invoking the dependency's
     // recursive malformed-UTF8 recovery. Validate before URLSearchParams repairs it.
     decodeURIComponent(path);
+    const inputPath=path.split(/[?#]/,1)[0];
+    if(/%(?:2f|5c|25)/i.test(inputPath)||/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(inputPath))return unavailable;
     const relative = path.startsWith('/') && !path.startsWith('//');
     const url = new URL(path, 'https://loadgistic.com');
     if (url.username || url.password || url.hash && url.hash!=='#vehicle') return unavailable;
@@ -37,8 +41,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     const trackingLink=route.match(/^\/track\/([A-Za-z0-9_-]{43})$/);
     if(trackingLink)return url.search?unavailable:`/visitor-tracking?linkToken=${trackingLink[1]}`;
     if (route === '/track') route = '/visitor-tracking';
-    const sharedAlias=route==='/shared-capacity';
-    const profileAlias=route.match(/^\/@([a-zA-Z0-9][a-zA-Z0-9_-]{1,63})$/);
+    const sharedAlias=route==='/shared-capacity'||route==='/app/business/capacity';
+    const profileAlias=route.match(/^\/(?:@|%40|(?:app\/)?providers\/|companies\/)([a-z0-9][a-z0-9_-]{1,63})$/i);
     if(url.hash&&(!(route==='/transporter'||profileAlias)||!url.searchParams.has('vehicle')&&!url.searchParams.has('truck')))return unavailable;
     const entries = [...url.searchParams.entries()];
     if (entries.some(([key, value]) => /[\u0000-\u001f\u007f]/.test(key + value))) return unavailable;
@@ -49,30 +53,89 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     }else if(sharedAlias){
       if(entries.length)return unavailable;
       route='/';params.set('view','private');
+    }else if(route==='/app/network'||route==='/network'||route==='/directory'){
+      // The active workspace decides whether this opens business partners or provider sharing.
+      if(entries.length){
+        if(entries.length!==1||entries[0][0]!=='q'||entries[0][1].length>120)return unavailable;
+        params.set('q',entries[0][1]);
+      }
+      if(route==='/app/network')route='/network';
+    }else if(route==='/login'){
+      route='/account';
+      const from=url.searchParams.get('from'),target=networkReturnIntent(url.searchParams.get('continue'));
+      if(entries.length){
+        if(new Set(entries.map(([key])=>key)).size!==entries.length||entries.some(([key])=>key!=='from'&&key!=='continue'))return unavailable;
+        if(from==='shared-capacity')params.set('from','capacity');
+        else if(from&&['workspaces','tracking','support'].includes(from))params.set('from',from);
+        else return unavailable;
+        if(url.searchParams.has('continue')){
+          if(from!=='shared-capacity'||!target)return unavailable;
+          params.set('continue',target);
+        }
+      }
+    }else if(route==='/signup'){
+      if(entries.length){
+        if(entries.length!==1||entries[0][0]!=='audience')return unavailable;
+        if(entries[0][1]==='BUSINESS')params.set('setup','business');
+        else if(entries[0][1]==='PROVIDER')params.set('setup','provider');
+        else return unavailable;
+      }
+    }else if(route==='/workspaces'&&entries.length){
+      const keys=entries.map(([key])=>key),start=url.searchParams.get('start');
+      if(new Set(keys).size!==keys.length||keys.some(key=>key!=='start'&&key!=='continue')||start!==null&&start!=='business')return unavailable;
+      const target=networkReturnIntent(url.searchParams.get('continue'));
+      if(url.searchParams.has('continue')&&!target)return unavailable;
+      return networkWorkspaceHref(target,start==='business');
+    }else if(route==='/join-fleet'){
+      if(entries.length)return unavailable;
+      route='/account';
     }else if(profileAlias||route==='/transporter'){
       if(new Set(entries.map(([key])=>key)).size!==entries.length)return unavailable;
       const handle=profileAlias?.[1]||url.searchParams.get('handle')||'';
       if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(handle)||profileAlias&&url.searchParams.has('handle'))return unavailable;
       if(url.searchParams.has('truck')&&url.searchParams.has('vehicle'))return unavailable;
-      route='/transporter';params.set('handle',handle);
+      route='/transporter';params.set('handle',handle.toLowerCase());
       for(const [key,value] of entries){
         if(key==='handle'&&!profileAlias)continue;
         if(key==='truck'&&uuid.test(value))params.set(key,value);
         else if(key==='vehicle'&&profileVehicleNumber(value))params.set(key,profileVehicleNumber(value));
-        else if(key==='example'&&value==='1')params.set(key,value);
+        else if(key==='example'&&value==='1')continue;
         else if(key==='origin'&&['directory','capacity','tracking'].includes(value))params.set(key,value);
         else return unavailable;
+      }
+      if(url.searchParams.get('example')==='1'){params.delete('truck');params.delete('vehicle');}
+    } else if(route==='/app/business/tracking'||route==='/business-tracking'){
+      route='/business-tracking';
+      if(entries.length){
+        const fields=entries.map(([key])=>key);
+        const keys=fields.slice().sort().join(',');
+        if(keys!=='connection,workspace'&&keys!=='report,route,vehicleId,workspace'&&keys!=='route,vehicle,vehicleId,workspace')return unavailable;
+        for(const [key,value] of entries){
+          if(key==='vehicle'){const number=profileVehicleNumber(value);if(!number)return unavailable;params.set(key,number);}
+          else{if(!uuid.test(value))return unavailable;params.set(key,value.toLowerCase());}
+        }
       }
     } else if (recordRoutes.has(route)) {
       if (entries.length !== 1 || entries[0][0] !== 'id' || !uuid.test(entries[0][1])) return unavailable;
       params.set('id', entries[0][1]);
     } else if (route === '/' && entries.length) {
       if(new Set(entries.map(([key])=>key)).size!==entries.length)return unavailable;
+      const privateMap=url.searchParams.get('view')==='private';
+      if(privateMap&&entries.some(([key])=>privateCapacityLinkFields.has(key))){
+        // Screen and incoming link validate the same predicates. Permissions are checked on every read.
+        initialPrivateCapacityFilters(Object.fromEntries(entries),true);
+      }
       for(const [key,value]of entries){
         if(key==='q'&&value.length<=120)params.set('q',value);
         else if(key==='view'&&(value==='private'||value==='directory'))params.set('view',value);
+        else if(key==='workspace'&&url.searchParams.get('view')==='private'&&uuid.test(value))params.set(key,value.toLowerCase());
+        else if(key==='partners'&&url.searchParams.get('view')==='private'&&['connections','find'].includes(value))params.set(key,value);
+        else if(key==='partnerQuery'&&url.searchParams.get('view')==='private'&&url.searchParams.get('partners')==='find'&&value.length<=120)params.set(key,value);
+        else if(privateMap&&!value&&['provider','truck','vehicle'].includes(key))continue;
         else if(key==='provider'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(value))params.set('provider',value);
-        else if(key==='truck'&&uuid.test(value))params.set('truck',value);
+        else if(key==='truck'&&uuid.test(value)&&!url.searchParams.get('vehicle'))params.set('truck',value);
+        else if(key==='vehicle'&&profileVehicleNumber(value)&&!url.searchParams.get('truck'))params.set('vehicle',profileVehicleNumber(value));
+        else if(privateMap&&privateCapacityLinkFields.has(key)){if(value)params.set(key,value);}
         else return unavailable;
       }
     } else if (!simpleRoutes.has(route) || entries.length) return unavailable;

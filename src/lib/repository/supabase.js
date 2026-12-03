@@ -393,15 +393,12 @@ export async function getSupabasePublicProvider(handle,options={}){
   const client=createSupabaseAdminClient();
   const owner=await findPublicProviderOwner(client,handle);
   if(!owner)return null;
-  const capacityFilter=owner.kind==='ORGANIZATION'?{providerOrganizationId:owner.id}:{providerProfileId:owner.id};
   const reviewOwner=owner.kind==='ORGANIZATION'
     ?{requested_organization_id:owner.id,requested_provider_profile_id:null}
     :{requested_organization_id:null,requested_provider_profile_id:owner.id};
-  const reviewOwnerColumn=owner.kind==='ORGANIZATION'?'provider_organization_id':'provider_profile_id';
-  const [pageResult,vehicleResult,reviewResult,reviewSummaryResult,ownerEvidence,providerVerificationResult]=await Promise.all([
+  const [pageResult,vehicleResult,reviewSummaryResult,ownerEvidence,providerVerificationResult]=await Promise.all([
     client.rpc('public_provider_page_details',reviewOwner),
     loadPublicProviderFleet(client,owner,options.truckPage),
-    client.from('provider_reviews').select('id,rating,note,created_at,dispute_status').eq(reviewOwnerColumn,owner.id).eq('status','PUBLISHED').order('created_at',{ascending:false}).limit(20),
     client.rpc('public_provider_review_summary',reviewOwner),
     capacityOwnerEvidence(client,[{
       provider_organization_id:reviewOwner.requested_organization_id,
@@ -411,7 +408,7 @@ export async function getSupabasePublicProvider(handle,options={}){
       .eq('subject_type',owner.kind).eq('subject_id',owner.id).eq('status','APPROVED')
       .order('reviewed_at',{ascending:false,nullsFirst:false})
   ]);
-  const initialError=pageResult.error||reviewResult.error||reviewSummaryResult.error||providerVerificationResult.error;
+  const initialError=pageResult.error||reviewSummaryResult.error||providerVerificationResult.error;
   if(initialError)throw new Error('SUPABASE_PUBLIC_PROVIDER_FAILED',{cause:initialError});
   const page=pageResult.data;
   if(!page||!vehicleResult)return null;
@@ -419,7 +416,6 @@ export async function getSupabasePublicProvider(handle,options={}){
   // checks above while skipping unused vehicle, driver and capacity hydration.
   const vehicles=options.includeVehicleDetails===false?[]:vehicleResult.items;
   const vehicleIds=vehicles.map(vehicle=>vehicle.id);
-  const profileUserId=owner.profile?.user_id||null;
   const [vehicleDocumentResult,authorizationDocumentResult]=await Promise.all([
     vehicleIds.length?client.from('verification_requests').select('subject_type,subject_id,verification_type,reviewed_at,expires_on,related_vehicle_id')
       .eq('subject_type','VEHICLE').in('subject_id',vehicleIds).eq('status','APPROVED')
@@ -430,55 +426,18 @@ export async function getSupabasePublicProvider(handle,options={}){
   ]);
   const secondaryError=vehicleDocumentResult.error||authorizationDocumentResult.error;
   if(secondaryError)throw new Error('SUPABASE_PUBLIC_PROVIDER_DETAIL_FAILED',{cause:secondaryError});
-  const driverIds=[...new Set(vehicles.map(vehicle=>vehicle.assigned_driver_id).filter(Boolean))];
-  const [driverProfileResult,driverDocumentResult]=await Promise.all([
-    driverIds.length?client.rpc('public_person_identities',{requested_user_ids:driverIds}):Promise.resolve({data:[],error:null}),
-    driverIds.length?client.from('verification_requests').select('subject_type,subject_id,verification_type,reviewed_at,expires_on,related_vehicle_id')
-      .eq('subject_type','DRIVER').in('subject_id',driverIds).eq('status','APPROVED')
-      .order('reviewed_at',{ascending:false,nullsFirst:false}):Promise.resolve({data:[],error:null})
-  ]);
-  const driverError=driverProfileResult.error||driverDocumentResult.error;
-  if(driverError)throw new Error('SUPABASE_PUBLIC_PROVIDER_DRIVER_FAILED',{cause:driverError});
-  const allDocuments=[...(providerVerificationResult.data||[]),...(vehicleDocumentResult.data||[]),
-    ...(authorizationDocumentResult.data||[]),...(driverDocumentResult.data||[])];
-  const documentsFor=(subjectType,subjectId)=>allDocuments.filter(record=>record.subject_type===subjectType&&record.subject_id===subjectId);
-  const driverNameById=new Map((driverProfileResult.data||[]).map(driver=>[driver.id,driver.first_name]));
-  const driverPhoneById=new Map((driverProfileResult.data||[]).map(driver=>[driver.id,driver.callback_phone]));
-  const driverPortraitById=new Map((driverProfileResult.data||[]).map(driver=>[driver.id,driver.portrait_url]));
+  const vehicleDocuments=vehicleDocumentResult.data||[],authorizations=authorizationDocumentResult.data||[];
   const providerKind=owner.kind==='ORGANIZATION'?'FLEET_TRANSPORTER':'SELF_MANAGED_DRIVER';
-  const capacityPage=vehicleIds.length?await listSupabasePublicCapacityCursor({...capacityFilter,vehicleIds},{pageSize:12}):{items:[]};
-  const capacities=capacityPage.items;
-  const capacityByVehicle=new Map(capacities.map(capacity=>[capacity.vehicle_id,capacity]));
   const accountIsDemo=ownerEvidence.get(owner.id)?.accountIsDemo===true;
   const trucks=vehicles.map(vehicle=>{
-    const capacity=capacityByVehicle.get(vehicle.id)||null;
-    if(capacity){
-      const {vehicle_id:unusedVehicle,provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,...safeCapacity}=capacity;
-      return {authority:vehicle.authority,platform_number:vehicle.platform_number,make:vehicle.make,model:vehicle.model,
-        cargo_configuration:vehicle.cargo_configuration||vehicle.category,
-        assigned_driver_first_name:safeCapacity.assigned_driver_first_name,
-        assigned_driver_portrait_url:safeCapacity.assigned_driver_portrait_url,
-        assigned_driver_phone:safeCapacity.assigned_driver_phone,
-        driver_kind:safeCapacity.driver_kind,driver_kind_label:safeCapacity.driver_kind_label,
-        driver_verification_badges:safeCapacity.driver_verification_badges,
-        truck_verification_badges:safeCapacity.truck_verification_badges,capacity:safeCapacity};
-    }
-    const driverId=vehicle.assigned_driver_id;
-    const isPersonalOwnerDriver=owner.kind==='PROVIDER_PROFILE'&&Boolean(driverId)&&driverId===profileUserId;
-    const subjectType=isPersonalOwnerDriver?'PROVIDER_PROFILE':'DRIVER';
-    const subjectId=isPersonalOwnerDriver?owner.id:driverId;
-    const driverName=driverNameById.get(driverId);
-    const driverKind=owner.kind==='ORGANIZATION'?'COMPANY_DRIVER':providerKind;
+    const personalOwner=owner.kind==='PROVIDER_PROFILE'&&owner.profile.user_id===vehicle.assigned_driver_id;
+    const currentPairings=authorizations.filter(doc=>doc.related_vehicle_id===vehicle.id&&
+      doc.subject_type===(personalOwner?'PROVIDER_PROFILE':'DRIVER')&&doc.subject_id===(personalOwner?owner.id:vehicle.assigned_driver_id));
     return {authority:vehicle.authority,platform_number:vehicle.platform_number,make:vehicle.make,model:vehicle.model,
       cargo_configuration:vehicle.cargo_configuration||vehicle.category,
-      assigned_driver_first_name:driverName||null,
-      assigned_driver_portrait_url:driverPortraitById.get(driverId)||null,
-      assigned_driver_phone:accountIsDemo?null:driverPhoneById.get(driverId)||null,
-      driver_kind:driverKind,driver_kind_label:'Driver',
-      driver_verification_badges:verificationBadges('DRIVER',subjectId?documentsFor(subjectType,subjectId):[]),
-      truck_verification_badges:publicVehicleAuthorityBadges(vehicle.authority,truckDocumentBadges(documentsFor('VEHICLE',vehicle.id),documentsFor(subjectType,subjectId),vehicle.id,vehicle.platform_number)),capacity:null};
+      truck_verification_badges:publicVehicleAuthorityBadges(vehicle.authority,truckDocumentBadges(
+        vehicleDocuments.filter(doc=>doc.subject_id===vehicle.id),currentPairings,vehicle.id,vehicle.platform_number)),capacity:null};
   });
-  const reviews=reviewResult.data||[];
   const reviewSummary=reviewSummaryResult.data||{};
   const providerBadges=verificationBadges(owner.kind,providerVerificationResult.data||[]);
   const contact=publishedProviderContacts(page,providerKind==='FLEET_TRANSPORTER',accountIsDemo);
@@ -495,7 +454,7 @@ export async function getSupabasePublicProvider(handle,options={}){
     provider_kind:providerKind,provider_kind_label:'Transport Provider',authoritySummary:vehicleResult.authority_summary,
     directory_history:page.directory_history||null,
     fleet_page:{page:vehicleResult.page,pageCount:vehicleResult.page_count,total:options.includeVehicleDetails===false?(page.directory_truck_count??vehicleResult.total):vehicleResult.total,pageSize:vehicleResult.page_size},
-    vehicles:trucks.map(({capacity:unusedCapacity,...vehicle})=>vehicle),trucks,capacities,reviews,
+    vehicles:trucks.map(({capacity:unusedCapacity,...vehicle})=>vehicle),trucks,capacities:[],reviews:[],
     regular_service:null,
     verification_badges:providerBadges,review_count:Number(reviewSummary.review_count||0),
     average_rating:reviewSummary.average_rating==null?null:Number(reviewSummary.average_rating)};

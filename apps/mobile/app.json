@@ -2,7 +2,7 @@
   "expo": {
     "name": "Loadgistic",
     "slug": "loadgistic",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/loadgistic-icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.loadgistic.app",
-      "versionCode": 12,
+      "versionCode": 13,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1d3a"
@@ -29,6 +29,108 @@
         "RECORD_AUDIO",
         "READ_EXTERNAL_STORAGE",
         "WRITE_EXTERNAL_STORAGE"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/track"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/shared-capacity"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/workspaces"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/join-fleet"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/login"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/signup"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/featured"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/about"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/privacy"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/delete-account"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/app/business/capacity"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "pathPrefix": "/@"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "pathPrefix": "/providers/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "pathPrefix": "/companies/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "pathPrefix": "/app/providers/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "pathPrefix": "/track/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/app/network"
+            }
+          ]
+        }
       ]
     },
     "web": {

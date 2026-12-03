@@ -5,7 +5,7 @@ import {test,expect as baseExpect} from './browser-test';
 import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked as checkedResult,localAuditService} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
-import {calendarDay} from '../../src/lib/date-calendar';
+import {calendarDay,formatWeekdayDate} from '../../src/lib/date-calendar';
 
 // Actual local Auth, UI date selection, Storage and review commands. These are
 // synthetic test records, not installed Android or hosted-release evidence.
@@ -107,7 +107,7 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
   await checkpoint('WEB_FINANCED_BADGE');await page.goto(`/app/fleet/${truck}`,{waitUntil:'domcontentloaded'});
   const detailsReady=page.waitForURL(url=>url.pathname===`/app/fleet/${truck}`&&url.searchParams.get('view')==='details',{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Vehicle',exact:true}).getByRole('link',{name:'Vehicle details',exact:true}).click();await detailsReady;
-  await expect(page.getByText('Financed · licence reviewed',{exact:true})).toBeVisible();await expect(page.getByText('Ownership verified',{exact:true})).toHaveCount(0);const financedSummary=page.locator('summary').filter({has:page.getByText('Financed · licence reviewed',{exact:true})});await financedSummary.click();await expect(financedSummary.locator('..').getByText('Expires '+expiry,{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('provider-financed-licence-reviewed.png'),fullPage:true});
+  await expect(page.getByText('Financed · licence reviewed',{exact:true})).toBeVisible();await expect(page.getByText('Ownership verified',{exact:true})).toHaveCount(0);const financedSummary=page.locator('summary').filter({has:page.getByText('Financed · licence reviewed',{exact:true})});await financedSummary.click();await expect(financedSummary.locator('..').getByText('Expires '+formatWeekdayDate(expiry,'en'),{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('provider-financed-licence-reviewed.png'),fullPage:true});
   if(info.project.name==='mobile-chromium'){
    await checkpoint('EXPO_SETUP');const nativeOwner=await auditFleetProvider(service,'expiry-native');actors.push(nativeOwner);evidence();const nativeTruck=await makeTruck(nativeOwner,'PERMISSION'),permissionName=`Native permission ${nonce}`;
    nativeContext=await browser.newContext({baseURL:preview,viewport:{width:390,height:844},isMobile:true,hasTouch:true,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.249'}});boundActions(nativeContext);const native=await nativeContext.newPage();await checkpoint('EXPO_LOGIN');await nativeLogin(native,nativeOwner.email);

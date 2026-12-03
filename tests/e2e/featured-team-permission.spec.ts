@@ -4,7 +4,7 @@ import type {Page,Browser,BrowserContext} from 'playwright-core';
 import {createClient} from '@supabase/supabase-js';
 import {createChunks} from '@supabase/ssr/dist/main/utils/chunker.js';
 import {randomUUID,randomInt} from 'node:crypto';
-import {localAuditService,checked} from './audit-helpers';
+import {localAuditService,checked,choosePersonalUsername} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {getDailyFeaturedProviders} from '../../src/lib/public-featured.js';
 
@@ -39,7 +39,9 @@ test('admin grants Featured alone; staff sign in, publish and lose access when r
   expect(checked(await service.from('support_agent_profiles').select('can_manage_featured,can_manage_brokerage,can_manage_support,can_manage_billing,can_manage_customers,can_manage_operations,can_manage_trust').eq('user_id',staffId).single())).toEqual({can_manage_featured:true,can_manage_brokerage:false,can_manage_support:false,can_manage_billing:false,can_manage_customers:false,can_manage_operations:false,can_manage_trust:false});
   stage='STAFF_LOGIN';staffContext=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:page.viewportSize()!,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.245'}});const staff=await staffContext.newPage();staff.setDefaultTimeout(20000);staff.setDefaultNavigationTimeout(60000);
   await staff.goto('/login',{waitUntil:'domcontentloaded',timeout:30000});const since=Date.now();await staff.getByTestId('email-code-request-form').getByLabel('Email',{exact:true}).fill(email);await staff.getByRole('button',{name:'Email me a code',exact:true}).click();await expect(staff.getByTestId('email-code-form')).toBeVisible();
-  const code=await localMailpitNumericCode(email,since,['Your Loadgistic signup code','Your Loadgistic sign-in code']);await staff.getByLabel('Six-digit code',{exact:true}).fill(code);await staff.getByRole('button',{name:'Continue',exact:true}).click();await expect(staff).toHaveURL(/\/admin\/featured$/,{timeout:30000});
+  const code=await localMailpitNumericCode(email,since,['Your Loadgistic signup code','Your Loadgistic sign-in code']);await staff.getByLabel('Six-digit code',{exact:true}).fill(code);await staff.getByRole('button',{name:'Continue',exact:true}).click();
+  await choosePersonalUsername(staff,'featured-staff-'+suffix,'/support');
+  await expect(staff).toHaveURL(/\/admin\/featured$/,{timeout:30000});
   await expect(staff.locator('.featured-operation-overview')).toBeVisible({timeout:30000});
   const siteNav=staff.locator('nav.public-workspace-nav');
   await expect(siteNav.locator('a[href="/admin/featured"]')).toHaveCount(1);

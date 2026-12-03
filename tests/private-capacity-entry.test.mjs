@@ -1,9 +1,11 @@
+import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {CAPACITY_FILTER_CHOICES,capacityFilterRecord} from '../src/lib/capacity-filter-values.js';
 import {privatePhotoFilterValues} from '../src/lib/business-capacity/photo-filter.js';
+import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 
 const node=(type,props)=>({type,props:props||{}});
 const nodes=value=>!value?[]:Array.isArray(value)?value.flatMap(nodes):typeof value==='object'?[value,...nodes(value.props?.children)]:[];
@@ -16,8 +18,8 @@ function load(file,ports){
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/(market)/page.tsx',{
-  TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
-  getCurrentUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,
+  ...networkReturn,BusinessPartners:'BusinessPartners',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
+  getCurrentUser:async()=>user,getPrivateCapacityEntryUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,profileVehicleNumber,
   capacityIntroduction:{title:'Capacity',webDescription:'Capacity overview'},redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
   listPublicCapacityCursor:async(...args)=>{calls.push(['public',...args]);return feed;},
   listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata:value=>value
@@ -59,6 +61,6 @@ test('a signed-in broker goes directly to Private Network and sees licence guida
  assert.deepEqual(entry.calls,[['redirect','/?view=private&q=partial']]);
  const pending=page(broker),tree=await pending.module.default({searchParams:Promise.resolve({view:'private'})});
  assert.deepEqual(pending.calls,[]);
- assert.ok(nodes(tree).some(value=>value.props.message==='Submit your freight broker licence to activate your network.'));
+ assert.ok(nodes(tree).some(value=>value.props.message==='Submit your business licence to activate your network.'));
  assert.ok(!nodes(tree).some(value=>value.type==='PublicCapacityFeed'||value.props.message==='Example Network'));
 });

@@ -18,6 +18,27 @@ begin
  insert into public.organizations(id,name,handle,type) values(organization,'Synthetic fleet',teamhandle,'TRANSPORT_COMPANY');
  insert into public.organization_members(organization_id,user_id,membership_role) values(organization,team,'OWNER');
  perform pg_temp.denied292(format('select public.claim_user_username(%L,%L)',team,teamhandle),'USERNAME_UNAVAILABLE');
+ -- A broker chooses one workspace handle. A founder formerly required to choose
+ -- a personal alias may use it only for their own new workspace.
+ declare founder uuid:=gen_random_uuid();new_buyer uuid:=gen_random_uuid();workspace_id uuid;result jsonb;
+ old_name text:='broker-'||left(founder::text,8);new_name text:='buyer-'||left(new_buyer::text,8);cmd jsonb;
+ begin
+  insert into auth.users(id,email,email_confirmed_at) select id,id||'@example.test',now() from unnest(array[founder,new_buyer]) id;
+  perform public.claim_user_username(founder,old_name);
+  cmd:=jsonb_build_object('name','Synthetic freight desk','handle',old_name,'kind','BROKER');
+  perform pg_temp.denied292(format('select public.business_workspace_create(%L,%L::jsonb)',new_buyer,cmd),'ACCOUNT_HANDLE_UNAVAILABLE');
+  result:=public.business_workspace_create(founder,cmd);workspace_id:=(result->>'id')::uuid;
+  perform pg_temp.check292(result->>'handle'=old_name and result->>'membershipRole'='OWNER' and result->>'actorId'=founder::text,'Same-founder legacy alias can identify their new brokerage');
+  perform pg_temp.check292(public.user_username_state(founder)=jsonb_build_object('username',old_name,'username_chosen',true) and (select subject_id=workspace_id and subject_kind='BUSINESS' from public.account_public_handles where handle=old_name),'Private reservation kept and public namespace belongs to workspace');
+  perform pg_temp.check292(public.resolve_public_provider_handle(old_name) is null,'Business handle never publishes a personal profile');
+  perform pg_temp.denied292(format('select public.business_workspace_create(%L,%L::jsonb)',founder,cmd),'ACCOUNT_HANDLE_UNAVAILABLE');
+  perform pg_temp.denied292(format('select public.claim_user_username(%L,%L)',new_buyer,old_name),'USERNAME_UNAVAILABLE');
+  perform pg_temp.denied292(format('insert into public.business_workspaces(name,handle,kind) values (%L,%L,%L)','Synthetic duplicate',name,'BROKER'),'ACCOUNT_HANDLE_UNAVAILABLE');
+  cmd:=jsonb_set(cmd,'{handle}',to_jsonb(new_name));result:=public.business_workspace_create(new_buyer,cmd);
+  perform pg_temp.check292(result->>'handle'=new_name and not (public.user_username_state(new_buyer)->>'username_chosen')::boolean,'Workspace succeeds with no personal username claim');
+  perform pg_temp.denied292(format('select public.claim_user_username(%L,%L)',competitor,new_name),'USERNAME_UNAVAILABLE');
+  perform pg_temp.check292(not has_function_privilege('authenticated','public.business_workspace_create(uuid,jsonb)','EXECUTE') and not has_function_privilege('authenticated','loadgistic_identity.claim_entity_handle(text,uuid,text,uuid)','EXECUTE'),'Authenticated clients cannot reserve another founder’s alias');
+ end;
  -- Legacy company signup supplies a public organization handle only.
  declare founder uuid:=gen_random_uuid();token text:=encode(gen_random_bytes(32),'hex');alias_name text:='company-signup-'||left(founder::text,8);result jsonb;
  begin

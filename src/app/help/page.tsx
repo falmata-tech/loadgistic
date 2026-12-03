@@ -1,3 +1,5 @@
+export const metadata={"title":"Get support","description":"Contact Loadgistic support for help with accounts, transport networks and shipment collaboration.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import Link from 'next/link';
 import {PublicHeader} from '@/components/public-header';
 import {Text} from '@/components/localization';

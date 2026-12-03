@@ -1,8 +1,50 @@
 const dayMs = 86_400_000;
 const formatters = new Map();
+// Some browser and Android ICU builds omit these two supported app locales.
+// Full ICU supplies the labels below. Both use the same Gregorian field order
+// and Latin digits as en-US. Intl still computes dates, zone offsets and the
+// Ethiopic calendar, including its thirteenth month.
+const dateNames={
+  om:{
+    long:['Dilbata','Wiixata','Kibxata','Roobii','Kamisa','Jimaata','Sanbata'],
+    short:['Dil','Wix','Kib','Rob','Kam','Jim','San'],
+    gregory:['Amajjii','Guraandhala','Bitootessa','Eebila','Caamsaa','Waxabajjii','Adoolessa','Hagayya','Fulbaana','Onkoloolessa','Sadaasa','Mudde'],
+    ethiopic:['Fulbaana','Guraandhala','Sadaasa','Mudde','Amajji','Waxabajjii','Bitootessa','Eebila','Caamsaa','Onkoloolessa','Adoolessa','Hagayya','Qaam’ee'],
+  },
+  so:{
+    long:['Axad','Isniin','Talaado','Arbaco','Khamiis','Jimco','Sabti'],
+    short:['Axd','Isn','Tldo','Arbc','Khms','Jmc','Sbti'],
+    gregory:['Janaayo','Febraayo','Maarso','Abriil','Maayo','Juun','Luulyo','Agosto','Sebtembar','Oktoobar','Noofeembar','Diseembar'],
+    standalone:{0:'Jannaayo',7:'Ogosto',8:'Sebteembar'},
+  },
+};
+const englishWeek=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function dateFormatter(locale,options) {
+  const language=typeof locale==='string'?locale.split('-')[0]:'';
+  const names=Object.hasOwn(dateNames,language)?dateNames[language]:null;
+  if(!names||Intl.DateTimeFormat.supportedLocalesOf?.([locale])?.length) return new Intl.DateTimeFormat(locale,options);
+  const native=new Intl.DateTimeFormat('en-US',options);
+  const months=options.month==='long'&&names[options.calendar];
+  const standalone=options.calendar==='gregory'&&!options.day&&!options.year?names.standalone:null;
+  const monthNumber=months&&new Intl.DateTimeFormat('en-US',{calendar:options.calendar,timeZone:options.timeZone,month:'numeric'});
+  function formatToParts(date) {
+    return native.formatToParts(date).map(part=>{
+      if(part.type==='weekday'&&names[options.weekday]){
+        const index=englishWeek.indexOf(part.value.slice(0,3));
+        return {...part,value:names[options.weekday][index]};
+      }
+      if(part.type==='month'&&monthNumber){
+        const index=Number(monthNumber.format(date))-1;
+        return {...part,value:standalone?.[index]||months[index]};
+      }
+      return part;
+    });
+  }
+  return {formatToParts,format:date=>formatToParts(date).map(part=>part.value).join('')};
+}
 function formatter(locale, options) {
   const key = JSON.stringify([locale,options]);
-  if (!formatters.has(key)) formatters.set(key,new Intl.DateTimeFormat(locale,{calendar:'gregory',timeZone:'UTC',...options}));
+  if (!formatters.has(key)) formatters.set(key,dateFormatter(locale,{calendar:'gregory',timeZone:'UTC',...options}));
   return formatters.get(key);
 }
 export function dateOnly(value) {

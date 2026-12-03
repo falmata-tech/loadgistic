@@ -2,7 +2,7 @@
 export const DEMO_ADMIN_SPARE=Object.freeze({
  vehicleId:'76bea7fa-03b2-42f0-af51-fff05c62cbc7',
  imei:'990000000000013',
- label:'Demo GPS for Truck 02',
+ label:'Demo GPS for Vehicle 02',
  model:'Loadgistic synthetic GT06'
 });
 export function isDemoAdminSpare(device){

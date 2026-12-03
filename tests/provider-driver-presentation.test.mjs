@@ -46,7 +46,7 @@ test('public and private Capacity use only the bounded trusted account provenanc
  }
 });
 
-test('public profile trucks without current capacity use actual employee/owner document subjects and the same neutral label',async()=>{
+test('public provider vehicle rows contain service evidence without querying the employee or capacity',async()=>{
  for(const kind of ['ORGANIZATION','PROVIDER_PROFILE']){
   const company=kind==='ORGANIZATION',assigned=company?ownerId:driverId,documents=[{...reviewed('IDENTITY'),subject_type:kind,subject_id:providerId},{...reviewed('DRIVER_IDENTITY'),subject_type:'DRIVER',subject_id:assigned},{...reviewed('VEHICLE_OWNERSHIP'),subject_type:'VEHICLE',subject_id:vehicleId}];
   await withResponses(call=>{
@@ -66,10 +66,10 @@ test('public profile trucks without current capacity use actual employee/owner d
    if(call.path==='/rest/v1/rpc/public_capacity_page')return [];
    assert.fail('Unexpected profile query');
   },async calls=>{
-   const provider=await getSupabasePublicProvider('provider');assert.equal(provider.provider_kind_label,'Transport Provider');assert.equal(provider.trucks[0].driver_kind_label,'Driver');assert.equal(provider.trucks[0].assigned_driver_first_name,'Assigned');assert.equal(provider.trucks[0].driver_verification_badges.find(badge=>badge.type==='DRIVER_IDENTITY').verified,true);assert.equal(provider.trucks[0].driver_verification_badges.find(badge=>badge.type==='IDENTITY').verified,false);
+   const provider=await getSupabasePublicProvider('provider');assert.equal(provider.provider_kind_label,'Transport Provider');assert.equal(provider.trucks[0].assigned_driver_first_name,undefined);assert.equal(provider.trucks[0].driver_verification_badges,undefined);assert.equal(provider.trucks[0].capacity,null);
    assert.equal(provider.trucks[0].truck_verification_badges.find(badge=>badge.type==='VEHICLE_OWNERSHIP').verified,false,'Profile badges use current authority');
    assert.equal(provider.account_is_demo,!company,'Read the example label from the exact profile owner');
-   assert.equal(calls.filter(call=>call.path==='/rest/v1/rpc/public_person_identities').length,1,'Existing bounded identity batch remains the only identity read');assert.equal(calls.some(call=>call.path==='/rest/v1/profiles'||call.path==='/rest/v1/drivers'),false);
+   assert.equal(calls.filter(call=>call.path==='/rest/v1/rpc/public_person_identities').length,0,'Public provider pages do not read employee identities');assert.equal(calls.some(call=>call.path==='/rest/v1/profiles'||call.path==='/rest/v1/drivers'),false);
   });
  }
 });

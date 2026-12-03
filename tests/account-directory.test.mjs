@@ -9,6 +9,7 @@ const actor='20000000-0000-4000-8000-000000000001',target='20000000-0000-4000-80
 const baseAccount={kind:'BUSINESS',id:target,name:'Adama Cargo Desk',handle:'adama-cargo',managerName:'Hana',city:'Adama'};
 const account={...baseAccount,connectionStatus:null,connectionDirection:null};
 function load(path,imports){const exports={};new Function('require','exports',ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>{assert.ok(name in imports,'Unexpected import '+name);return imports[name];},exports);return exports;}
+const portModule=load('src/lib/account-directory.ts',{zod:{z},'./supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_DB');}},'./business-directory/domain.js':domain});
 function port(reply,networkSize=null){const calls=[],client={rpc:async(name,args)=>{calls.push([name,args]);if(name==='account_directory_statuses')return{data:args.account_ids.map((id,index)=>({kind:args.account_kinds[index],id,status:null})),error:null};if(name==='account_directory_network_sizes')return{data:args.account_ids.map((id,index)=>({kind:args.account_kinds[index],id,network_size:networkSize})),error:null};return typeof reply==='function'?reply(name,args):{data:reply,error:null};}};
  const module=load('src/lib/account-directory.ts',{zod:{z},'./supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_DB');}},'./business-directory/domain.js':domain});
  return {port:module.accountDirectoryPort(client),calls};
@@ -66,7 +67,7 @@ function http(){const calls=[],auth={actor},json=(body,status=200)=>Response.jso
   },
   '@/lib/business-directory/domain.js':domain,
   '@/lib/account-directory':{
-   AccountDirectoryError:class AccountDirectoryError extends Error{constructor(code){super(code);this.code=code;}},
+   AccountDirectoryError:portModule.AccountDirectoryError,partnerScope:portModule.partnerScope,
    accountDirectoryPort:()=>({search:async(...args)=>{calls.push(['search',...args]);return{items:[],total:0,page:1,pageSize:8,pageCount:1};},connections:async(...args)=>{calls.push(['list',...args]);return[];},request:async(...args)=>{calls.push(['request',...args]);return{id:connectionId,status:'PENDING',created:true};},decide:async(...args)=>{calls.push(['decide',...args]);return{id:connectionId,status:'ACCEPTED'};},grantVehicle:async(...args)=>{calls.push(['grantVehicle',...args]);return{id:target,vehicleId:target,connectionId,revision:1,created:true};},revokeVehicle:async(...args)=>{calls.push(['revokeVehicle',...args]);return{id:target,revision:2,revoked:true};}})
   }
  };
@@ -75,7 +76,7 @@ function http(){const calls=[],auth={actor},json=(body,status=200)=>Response.jso
 }
 test('directory and connection HTTP reject caller identity, unknown fields and signed-out requests before database calls',async()=>{
  const h=http(),[directory,connections]=h.routes,base='https://loadgistic.example';
- for(const query of ['?actorId='+target,'?q=a&q=b','?page=0'])assert.equal((await directory.GET(new Request(base+'/api/account-directory'+query))).status,400);
+ for(const query of ['?actorId='+target,'?q=a&q=b','?page=0','?workspaceId='+target,'?membershipRevision=1','?workspaceId='+target+'&membershipRevision=1&membershipRevision=2'])assert.equal((await directory.GET(new Request(base+'/api/account-directory'+query))).status,400);
  assert.equal((await directory.GET(new Request(base+'/api/account-directory?q=Adama&page=1'))).status,200);
  assert.deepEqual(h.calls.at(-1),['search',actor,'Adama',1]);
  assert.equal((await connections.POST(new Request(base+'/api/account-connections',{method:'POST',body:JSON.stringify({kind:'BUSINESS',targetId:target,actorId:target})}))).status,400);
@@ -118,4 +119,15 @@ test('network visibility HTTP accepts only the selected owner setting and never 
  const before=calls.length;auth.actor=null;
  assert.equal((await route.GET(new Request(url),context)).status,401);
  assert.equal(calls.length,before);
+});
+
+test('the HTTP port binds private partner commands and rejects ambiguous scope',async()=>{
+ const calls=[],client={rpc:async(name,args)=>{calls.push({name,args});return {data:{id:connectionId,status:'PENDING',created:true},error:null};}};
+ const scope={id:target,membershipRevision:4};
+ const parsed=portModule.partnerScope(new URLSearchParams({workspaceId:target,membershipRevision:'4'}));
+ assert.deepEqual(parsed,scope);
+ await portModule.accountDirectoryPort(client,{scope}).request(actor,'PROVIDER_PROFILE',target);
+ assert.deepEqual(calls[0],{name:'workspace_request_account_connection',args:{actor_user_id:actor,target_kind:'PROVIDER_PROFILE',target_id:target,requested_workspace_id:target,required_membership_revision:4}});
+ await portModule.accountDirectoryPort(client,{scope:null}).request(actor,'PROVIDER_PROFILE',target);
+ assert.equal(calls[1].args.requested_workspace_id,null);
 });

@@ -1,8 +1,8 @@
 import {formatWeekdayDate} from './date-calendar.js';
 const FEATURED_TRUCK_DAYS=Object.freeze([
-  {key:'mini-trucks',label:'Mini trucks',shortLabel:'Mini',configurations:['Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck']},
+  {key:'mini-trucks',label:'Mini vehicles',shortLabel:'Mini',configurations:['Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck']},
   {key:'cargo-vans',label:'Cargo vans',shortLabel:'Cargo vans',configurations:['Cargo van']},
-  {key:'pickups',label:'Pickup trucks',shortLabel:'Pickups',configurations:['Pickup truck','Pickup stake body']},
+  {key:'pickups',label:'Pickups',shortLabel:'Pickups',configurations:['Pickup truck','Pickup stake body']},
   {key:'light-duty',label:'Light-duty vehicles',shortLabel:'Light duty',configurations:['Light Box Truck','Light Stake Body Truck']},
   {key:'medium-duty',label:'Medium-duty vehicles',shortLabel:'Medium duty',configurations:['Medium Box Truck','Medium Stake Body Truck']},
   {key:'heavy-trucks',label:'Heavy vehicles',shortLabel:'Heavy',configurations:[

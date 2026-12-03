@@ -1,3 +1,5 @@
+export const metadata={"title":"Manage Featured","description":"Manage published transporter showcases and their reviewed content.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import {DatePicker} from '@/components/date-picker';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';

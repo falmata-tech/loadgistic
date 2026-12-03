@@ -32,7 +32,6 @@ begin
     if not exists(select 1 from public.business_workspace_selections s where s.actor_user_id=actor and s.workspace_id=workspace) then
       perform public.business_workspace_select(actor,workspace);
     end if;
-    perform public.seed_example_user_username(actor);
     insert into example_workspaces values(k,actor,workspace);
   end loop;
 end $workspaces$;

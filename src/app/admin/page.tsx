@@ -1,3 +1,5 @@
+export const metadata={"title":"Platform overview","description":"Review platform activity and open the management tools assigned to you.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import styles from '@/app/admin/admin-presentation.module.css';
 
 import {Text} from '@/components/localization';

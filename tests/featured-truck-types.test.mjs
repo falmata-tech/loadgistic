@@ -6,7 +6,7 @@ test('the seven-day programme rotates through distinct truck-type themes',()=>{
   const week=featuredTruckWeekForDate('2026-09-07');
   assert.equal(week.length,7);
   assert.equal(new Set(week.map(day=>day.key)).size,7);
-  assert.equal(week[0].label,'Mini trucks');
+  assert.equal(week[0].label,'Mini vehicles');
   assert.equal(week[5].label,'Heavy vehicles');
   assert.equal(week[6].label,'Mixed vehicles');
   assert.deepEqual(featuredTruckTypeForDate('2026-09-08').configurations,['Cargo van']);

@@ -13,7 +13,7 @@ function requestFailureMessage(error:unknown){
  return 'Could not load Tracking sessions. Please try again.';
 }
 
-export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string){
+export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string,initialQuery=''){
  const [query,setQueryValue]=React.useState(''),[searched,setSearched]=React.useState(false),[target,setTarget]:[z.infer<typeof targetResult>|null,(x:z.infer<typeof targetResult>|null)=>void]=React.useState(null as z.infer<typeof targetResult>|null);
  const [incoming,setIncoming]:[Incoming[],(x:Incoming[]|((rows:Incoming[])=>Incoming[]))=>void]=React.useState([] as Incoming[]),[shipment,setShipment]=React.useState('');
  const [busy,setBusy]=React.useState(true),[error,setError]=React.useState('');
@@ -34,7 +34,7 @@ export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string){
   finally{if(current===generation.current){locked.current=false;setBusy(false);}}
  },[send]);
  const refresh=React.useCallback(()=>run(sessionId?{action:'SEARCH',sessionId,query:''}:{action:'INBOX'}),[run,sessionId]);
- React.useEffect(()=>{setShipment('');setQuery('');setIncoming([]);setTarget(null);void refresh();return()=>{generation.current++;locked.current=false;};},[refresh]);
+ React.useEffect(()=>{setShipment('');setQuery(initialQuery);setIncoming([]);setTarget(null);void refresh();return()=>{generation.current++;locked.current=false;};},[refresh,initialQuery]);
  function setQuery(value:string){setQueryValue(value);setSearched(false);setTarget(target?{...target,items:[]}:null);}
  return {query,setQuery,searched,target,incoming,shipment,busy,error,refresh,
   search:()=>sessionId&&run({action:'SEARCH',sessionId,query}),

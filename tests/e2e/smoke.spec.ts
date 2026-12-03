@@ -1,3 +1,4 @@
+import {vehicleConfigurationLabels} from '../../src/lib/i18n/vehicle-labels.js';
 import {capacityRouteStyle} from '../../src/lib/capacity-route-style.js';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityIntroduction} from '../../src/lib/platform-copy.js';
@@ -102,7 +103,7 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Private Network',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toBeVisible();
   const filterDialog=await openCapacityFilterDialog(page);
@@ -470,8 +471,8 @@ test('capacity Market keeps truck markers and bounded map batches alongside sear
   const configurations=filters.getByRole('group',{name:'Vehicle type',exact:true});await configurations.locator('summary').click();
   await expect(configurations.getByRole('checkbox',{name:'Courier motorcycle',exact:true})).toHaveCount(0);
   await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(0);
-  await expect(configurations.getByRole('checkbox',{name:'Mini Open Body Truck',exact:true})).toHaveCount(1);
-  await expect(configurations.getByRole('checkbox',{name:'Heavy Rigid Stake Body Truck + Trailer',exact:true})).toHaveCount(1);
+  await expect(configurations.getByRole('checkbox',{name:vehicleConfigurationLabels['Mini Open Body Truck'],exact:true})).toHaveCount(1);
+  await expect(configurations.getByRole('checkbox',{name:vehicleConfigurationLabels['Heavy Rigid Stake Body Truck + Trailer'],exact:true})).toHaveCount(1);
   const response=await page.request.get('/api/public/capacity');
   expect(response.ok()).toBeTruthy();
   const result=await response.json();
@@ -597,7 +598,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.selected-truck-label')).toHaveCount(0);
   await expect(page.locator('.capacity-map-cluster')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker:not(.selected)')).toHaveCount(0);
-  await expect(selectedSheet.getByRole('link',{name:'View truck profile',exact:true})).toBeVisible();
+  await expect(selectedSheet.getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
   await expect(selectedSheet.getByRole('link',{name:/^Call(?: driver)?$/})).toHaveCount(0);
   const sheetMetrics=await page.locator('.capacity-info-content').evaluate((element:any)=>({clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,height:element.getBoundingClientRect().height,viewport:window.innerHeight,overflow:getComputedStyle(element).overflowY}));
   expect(sheetMetrics.overflow).toBe('auto');
@@ -1117,7 +1118,8 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(summary).toBeVisible();
   await expect(summary.locator('.leaflet-container')).toBeVisible();
   await expect(summary.locator('.capacity-setting-truck-marker')).toBeVisible();
-  await expect(summary.locator('.capacity-setting-truck-label')).toContainText('Vehicle area');
+  await expect(summary.locator('.capacity-setting-truck-label')).toHaveText('Driver’s phone');
+  await expect(summary.locator('.capacity-setting-truck-marker + [data-source="MOBILE"]')).toBeVisible();
   await expect(summary.locator('.capacity-summary-map-header')).toBeVisible();
   await expect(summary.getByRole('navigation',{name:'Edit capacity signals'})).toBeVisible();
   await expect(summary.locator('.capacity-map-key')).toContainText('Preferred route');
@@ -1242,9 +1244,17 @@ test('retired demand URLs redirect to the public supply market',async({page,requ
 test('login page never publishes fixture credentials',async({page}:{page:any})=>{
   await page.goto('/login');
   await expect(page.getByTestId('email-code-request-form').getByLabel('Email',{exact:true})).toHaveValue('');
-  await page.locator('details.auth-fixture-login>summary').click();
-  await expect(page.getByTestId('login-form').getByLabel('Email',{exact:true})).toHaveValue('');
-  await expect(page.getByTestId('login-form').getByLabel('Password')).toHaveValue('');
+  const fixture=page.locator('details.auth-fixture-login>summary');
+  if(await fixture.count()){
+    await fixture.click();
+    await expect(page.getByTestId('login-form').getByLabel('Email',{exact:true})).toHaveValue('');
+    await expect(page.getByTestId('login-form').getByLabel('Password')).toHaveValue('');
+  }else{
+    await expect(page.getByTestId('login-form')).toHaveCount(0);
+    const disabled=await page.request.post('/api/auth/login',{maxRedirects:0,form:{}});
+    expect(disabled.status()).toBe(303);
+    expect(new URL(disabled.headers().location,'http://localhost').searchParams.get('error')).toBe('Password login is available only for local fixture testing.');
+  }
   await expect(page.getByText('@loadgistic.local')).toHaveCount(0);
   await expect(page.getByText('Loadgistic123!',{exact:false})).toHaveCount(0);
 });

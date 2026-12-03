@@ -1,3 +1,4 @@
+import {exercisePublicDirectoryFilters} from './directory-filter-helper';
 import {test,expect} from './browser-test';
 const preview=process.env.EXPO_WEB_BASE_URL||'http://localhost:8084';
 test('Expo discovery and private example map keep business signup reachable at phone sizes',async({page},info)=>{
@@ -6,11 +7,13 @@ test('Expo discovery and private example map keep business signup reachable at p
  for(const width of [390,320]){
   await page.setViewportSize({width,height:width===320?640:844});await page.goto(preview+'/');
   const directory=page.getByTestId('transporter-directory');await expect(directory.locator('[data-marker-id]').first()).toBeVisible({timeout:60000});
-  await directory.getByRole('button',{name:'Filter',exact:true}).click();await expect(directory.getByText('Directory filters',{exact:true})).toBeVisible();
+  await exercisePublicDirectoryFilters(page,true);
+  await directory.getByRole('button',{name:'Directory filters (1)',exact:true}).click();await expect(directory.getByTestId('directory-filters').getByRole('heading',{name:'Directory filters'})).toBeVisible();
+  await directory.getByRole('button',{name:'Clear filters',exact:true}).click();
   await directory.getByRole('button',{name:'Close',exact:true}).click();await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
   await directory.getByRole('textbox',{name:'Search transporters'}).fill('abebe-owner-operator');await directory.getByRole('button',{name:'Abebe',exact:true}).click();
   await expect(directory.getByRole('link',{name:'View transporter profile'})).toHaveAttribute('href',/transporter\?handle=/);
-  await page.getByRole('tab',{name:'Your Private Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Your Private Network'})).toHaveAttribute('aria-selected','true');
+  await page.getByRole('tab',{name:'Private Capacity Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Private Capacity Network'})).toHaveAttribute('aria-selected','true');
   await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
   await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toBeVisible();
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);

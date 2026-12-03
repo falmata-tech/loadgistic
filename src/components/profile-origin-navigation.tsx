@@ -4,7 +4,7 @@ import {ArrowLeft} from 'lucide-react';
 import {Text} from './localization';
 
 type Origin='directory'|'capacity'|'tracking';
-const names:Record<Origin,string>={directory:'Find Transporters',capacity:'Your Private Network',tracking:'Shipment Tracking'};
+const names:Record<Origin,string>={directory:'Find Transporters',capacity:'Private Capacity Network',tracking:'Shipment Tracking'};
 const handoffKey='loadgistic.profile-navigation.v1';
 const returnKey='loadgistic.profile-return.v1';
 const validOrigin=(value:unknown):value is Origin=>value==='directory'||value==='capacity'||value==='tracking';

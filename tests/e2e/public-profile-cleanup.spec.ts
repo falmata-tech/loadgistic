@@ -20,7 +20,7 @@ test('native transporter profile opens public vehicle details from its scoped di
     }
     await expect(page.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();
     if(provider.about)await expect(page.getByRole('heading',{name:'About this transporter',exact:true})).toBeVisible();
-    await expect(page.getByRole('heading',{name:'Verified shipment reviews'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:provider.exampleAccount?'Shipment ratings':'Verified shipment reviews'})).toBeVisible();
     const response=await scoped;
     expect(response.ok()).toBe(true);
     const rows=await response.json();
@@ -56,7 +56,7 @@ test('provider profile rails align and Find Transporters clears the provider sco
   const back=page.getByRole('link',{name:'Find Transporters',exact:true});
   await expect(hero.getByRole('heading',{level:1})).toBeVisible();
   await expect(hero.getByRole('heading',{name:'Account documents'})).toBeVisible();
-  await expect(about.getByRole('heading',{name:'Verified shipment reviews'})).toBeVisible();
+  await expect(about.getByRole('heading',{name:'Shipment ratings'})).toBeVisible();
   await expect(map.locator('.leaflet-container')).toBeVisible({timeout:30_000});
   const rows=(await (await scoped).json()).items;
   expect(rows.map((row:{handle:string})=>row.handle)).toEqual([handle]);
@@ -126,7 +126,7 @@ test('cover video plays in place and fullscreen returns to the same profile',asy
   await expect(page.getByRole('dialog',{name:'Cover video'})).toHaveCount(0);
   expect((await player.boundingBox())?.height).toBeCloseTo(poster.height);
   expect((await player.boundingBox())?.width).toBeCloseTo(poster.width);
-  await expect(page.getByRole('heading',{name:'Verified shipment reviews'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Shipment ratings'})).toBeVisible();
   await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
   const content=player.contentFrame();
   const signal=(event:string,info?:number)=>content.locator('body').evaluate((_,message)=>{
@@ -191,5 +191,6 @@ test('opening a vehicle profile and returning install the right document policie
   const marketPolicy=(await marketDocument).headers()['content-security-policy'];
   expect(marketPolicy).not.toContain(playerOrigin);
   expect(marketPolicy).not.toContain(thumbnailOrigin);
-  await expect(page).toHaveURL(url=>url.pathname==='/'&&!url.search);
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='directory'&&url.searchParams.get('q')===handle);
+  await expect(page.getByTestId('directory-provider-card')).toContainText('@'+handle);
 });

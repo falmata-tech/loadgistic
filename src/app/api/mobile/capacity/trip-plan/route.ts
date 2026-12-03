@@ -28,7 +28,7 @@ async function handle(request:Request,write:boolean){
   if(message.includes('FORBIDDEN'))return businessJson({error:{message:'Your account cannot update this vehicle.'}},403);
   if(/TRIP_PLAN_CHANGED|TRUCK_DRIVER_CHANGED/.test(message))return businessJson({error:{message:'The vehicle or trip plan changed. Refresh and try again.'}},409);
   if(message.includes('TRIP_PLAN_OFF_DUTY'))return businessJson({error:{message:'Publish current capacity before adding a planned route.'}},409);
-  if(/CAPACITY_DRIVER_LOCATION_REQUIRED|LOCATION_SOURCE_PENDING/.test(message))return businessJson({error:{message:'Update the truck location before starting this route.'}},409);
+  if(/CAPACITY_DRIVER_LOCATION_REQUIRED|LOCATION_SOURCE_PENDING/.test(message))return businessJson({error:{message:'Update the vehicle location before starting this route.'}},409);
   if(/INVALID_TRIP|LOCALITY_REQUIRED|CAPACITY_PLACE|CAPACITY_ROUTE/.test(message))return businessJson({error:{message:'Check the route cities, dates and estimated percentage.'}},400);
   return businessJson({error:{message:'Could not load the trip plan.'}},503);
  }catch(e){return businessFailure(e);}

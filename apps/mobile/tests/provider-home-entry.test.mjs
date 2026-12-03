@@ -1,3 +1,6 @@
+import {networkTrackingOrigin} from '../../../src/lib/tracking-sessions/network-origin.js';
+import {nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -25,7 +28,7 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  const calls=[],account={session,busy,error:'',request:async()=>({}),requestCode:async()=>'synthetic-handoff',verifyCode:async()=>account.session};
  const router={navigate:href=>calls.push({method:'navigate',href}),replace:href=>calls.push({method:'replace',href}),setParams:next=>{calls.push({method:'setParams',params:next});Object.assign(params,next);},canGoBack:()=>false};
  const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
- const common={React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
+ const common={BusinessPartners:'BusinessPartners',networkTrackingOrigin,withNetworkReturn,nativeNetworkDestination,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
   useAccount:()=>account,useLocalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
   StyleSheet:{create:value=>value,absoluteFill:{}},Keyboard:{dismiss(){},addListener:()=>({remove(){}})},palette:{ink:'#0b1d3a'},
   languages:[],BackgroundNoticeLayout:{},navigationHeaderEdges:()=>['top'],blockChatReading(){},useChatUpdates:()=>({unreadCount:0,open(){}}),
@@ -109,7 +112,7 @@ test('actual ordinary root entry opens work while valid public intent opens Mark
 
 test('actual private entry retains guest/business access boundaries without a provider redirect loop',()=>{
  const guest=runtime({session:null,params:{view:'private'}}),privateTree=guest.render(guest.compile('../src/screens/capacity.tsx').default,{},false);assert.equal(privateTree.type.name,'Capacity');assert.equal(privateTree.props.initialMode,'private');assert.equal(privateTree.props.showModeSwitch,true);assert.equal(privateTree.props.business,undefined);assert.deepEqual(guest.calls,[]);
- for(const [session,href] of [[provider(),'/account?tab=capacity'],[{...provider(),access:{granted:false}},'/']]){
+ for(const [session,href] of [[provider(),'/account?tab=capacity'],[{...provider(),state:'ONBOARDING'},'/signup'],[{...provider(),state:'JOIN_FLEET'},'/account'],[{...provider(),access:{granted:false}},'/']]){
   const view=runtime({session,params:{view:'private'}}),screen=view.compile('../src/screens/capacity.tsx').default;
   assert.equal(view.render(screen,{},false).props.href,href);
   if(href==='/'){delete view.params.view;assert.equal(view.render(screen,{},false).type.name,'Capacity');}
@@ -118,7 +121,7 @@ test('actual private entry retains guest/business access boundaries without a pr
   const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-workspace',permissions:{capacity:granted}}});
   const view=runtime({session,params:{view:'private'}}),screen=view.compile('../src/screens/capacity.tsx').default,tree=view.render(screen,{},false);
   if(granted){assert.equal(tree.type.name,'Capacity');assert.equal(tree.props.initialMode,'private');assert.equal(tree.props.business.workspaceId,'synthetic-workspace');}
-  else{assert.equal(tree.type,'Page');assert.equal(find(tree,'Copy').props.message,'Vehicles shared with you are not available for this account.');}
+  else{assert.equal(tree.type,'Page');assert.equal(find(tree,'Copy').props.message,'Vehicles shared with you are not available for this account.');assert.equal(find(tree,'AppLink').props.href,'/business-account');}
  }
 });
 
@@ -223,3 +226,40 @@ test('actual sign-in routes providers to default work while preserving invitatio
    const tracking=view.compile('../src/screens/business-tracking.tsx',{BusinessTrackingSessions:'BusinessTrackingSessions'}).default,tree=view.render(tracking);assert.equal(find(tree,'Redirect'),undefined);const list=find(tree,'BusinessTrackingSessions');assert.ok(list);assert.equal(list.props.workspaceId,undefined);assert.notEqual(list.props.canCreate,true);assert.deepEqual(list.props.businesses,[]);
   }
  });
+
+test('explicit directory links select the provider market without carrying private vehicle filters',()=>{
+ for(const view of ['directory','open']){
+  assert.equal(navigation.providerHomeHref(provider(),{view}),'/account?tab=market');
+  assert.equal(navigation.providerHomeHref(provider(),{view,q:'fleet',truck,provider:'private-provider',status:'FULL'}),'/account?tab=market&q=fleet');
+ }
+});
+
+test('guest directory links discard private vehicle identity and operating filters before rendering',()=>{
+ for(const viewName of ['open','directory']){
+  const view=runtime({params:{view:viewName,truck,provider:'private-provider',status:'FULL',q:'carrier'}});
+  view.account.session=null;view.account.busy=false;
+  const result=view.render(view.compile('../src/screens/capacity.tsx').default,{},false);
+  assert.equal(result.type.name,'Capacity');assert.equal(result.props.initialMode,'open');
+  assert.equal(result.props.initialQuery,'carrier');assert.deepEqual(result.props.initialFilters,{});
+ }
+});
+
+test('business members and new verified users reach business setup without a personal username',()=>{
+ const pending={state:'ONBOARDING',user:{id:'synthetic-owner',role:'DRIVER',usernameChosen:false,businessWorkspaceEligible:true},access:null};
+ for(const session of [pending,{...pending,state:'JOIN_FLEET'}]){
+  const view=runtime({session,params:{setup:'business'},path:'/account'});
+  const account=view.compile('../src/screens/account.tsx',{BusinessWorkspaces:'BusinessWorkspaces',ChooseUsername:'ChooseUsername'}).default;
+  assert.equal(view.render(account,{},false).type,'BusinessWorkspaces');
+ }
+ for(const role of ['OWNER','ADMIN','STAFF']){
+  const workspace={id:'workspace',handle:'freight-desk',membershipRole:role,permissions:{capacity:true,tracking:true}};
+  const viewer=provider({role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace});
+  const view=runtime({session:viewer,path:'/business-account'}),shell=view.compile('../src/components/navigation-shell.tsx',{ChooseUsername:'ChooseUsername'}).NavigationShell;
+  assert.ok(find(view.render(shell,{children:'Business account'}),'Pressable'));assert.equal(find(view.render(shell),'ChooseUsername'),undefined);
+ }
+ const view=runtime({session:pending,params:{setup:'provider'}});
+ const account=view.compile('../src/screens/account.tsx',{ChooseUsername:'ChooseUsername'}).default;
+ assert.equal(view.render(account,{},false).type,'ChooseUsername');
+ view.account.session={...pending,state:'JOIN_FLEET'};delete view.params.setup;
+ assert.equal(view.render(account,{},false).type,'ChooseUsername');
+});

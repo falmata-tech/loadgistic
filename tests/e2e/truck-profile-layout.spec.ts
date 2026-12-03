@@ -12,7 +12,7 @@ async function currentProfileSignal(page:any,predicate:(item:any)=>boolean){
  throw Error('CURRENT_TRUCK_PROFILE_FIXTURE_REQUIRED');
 }
 
-test('compact vehicle overview fits the map and links to both review groups on its profile',async({page}:{page:any},info:any)=>{
+test('compact preview fits the map and opens the public transporter profile without vehicle capacity',async({page}:{page:any},info:any)=>{
  test.setTimeout(150000);
  const truck=await currentProfileSignal(page,item=>Boolean(item.assigned_driver_first_name)&&item.driver_verification_badges?.length>0);
  const href=`/?view=private&truck=${encodeURIComponent(truck.id)}`;
@@ -23,35 +23,19 @@ test('compact vehicle overview fits the map and links to both review groups on i
  await expect(sheet).toContainText(truck.provider_name);
  await expect(sheet).toContainText(truck.assigned_driver_first_name);
  await expect.poll(()=>sheet.locator('img').first().evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
- const profile=sheet.getByRole('link',{name:'View truck profile',exact:true});
- const reference=truck.platform_number?'vehicle='+truck.platform_number.replace(/^LG-TRK-/,'LG-VEH-'):'truck='+truck.id;
- await expect(profile).toHaveAttribute('href',`/@${truck.provider_handle}?${reference}&example=1#vehicle`);
+ const profile=sheet.getByRole('link',{name:'Transporter profile',exact:true});
+ await expect(profile).toHaveAttribute('href',`/@${truck.provider_handle}`);
  const box=await profile.boundingBox();
  expect(box.height).toBeGreaterThanOrEqual(44);expect(box.width).toBeGreaterThanOrEqual(44);
  await page.screenshot({path:info.outputPath('truck-profile.png')});
  await profile.click();
- const header=page.locator('#vehicle .vehicle-profile-inspection');
- await expect(header).toContainText(truck.platform_number);
- await expect.poll(()=>header.evaluate((el:HTMLElement)=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
- await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toHaveCount(1);
- const profileMap=page.locator('#vehicle');
- await expect(profileMap.getByTestId('transporter-directory')).toHaveCount(0);
- await profileMap.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
- const details=profileMap.getByRole('dialog',{name:'Vehicle and driver'});
- await expect(details.locator('.truck-document-summary')).toHaveCount(2);
- await expect(details.getByRole('link',{name:'View truck profile'})).toHaveCount(0);
- await expect(details.getByText(/^(Owner|Transport Provider) documents$/)).toHaveCount(0);
- const documents=details.locator('.truck-document-summary').first();
- await documents.locator(':scope>summary').click();
- const badge=documents.locator('.verification-badge').first();
- await badge.locator('summary').click();
- await expect(badge.locator('.verification-badge-details')).toBeVisible();
- await expect(details.locator('a[href*="/api/files"]')).toHaveCount(0);
- await page.screenshot({path:info.outputPath('truck-documents-expanded.png')});
- await details.getByRole('button',{name:'Close map signal details'}).click();
- await profileMap.getByRole('button',{name:'Current route',exact:true}).click();
- await expect(profileMap.getByRole('button',{name:'View photo'})).toBeVisible();
- await expect(profileMap.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ await expect(page.getByRole('heading',{name:truck.provider_name,exact:true})).toBeVisible();
+ await expect(page.locator('#fleet')).toBeVisible();
+ for(const old of ['vehicle='+truck.platform_number,'truck='+truck.id]){
+  await page.goto('/@'+truck.provider_handle+'?'+old+'&example=1#vehicle');
+  await expect(page).toHaveURL(url=>url.pathname==='/@'+truck.provider_handle&&!url.search);
+  await expect(page.locator('#vehicle')).toHaveCount(0);
+ }
  await page.goto(href);
  await page.locator('.language-picker select:visible').selectOption('am');
  await page.locator('.map-info-bubble.truck').click();
@@ -136,7 +120,7 @@ test('long names stay bounded and the example preview keeps phone details off th
  await expect(sheet.locator('h3')).toHaveText(`${truck.vehicle_make} ${truck.vehicle_model}`);
  await expect(sheet.locator('a[href^="tel:"]')).toHaveCount(0);
  expect(await content.evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
- const profile=sheet.getByRole('link',{name:'View truck profile',exact:true});
+ const profile=sheet.getByRole('link',{name:'Transporter profile',exact:true});
  await profile.scrollIntoViewIfNeeded();await expect(profile).toBeInViewport();
  await page.getByRole('button',{name:'Close map signal details'}).click();await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });

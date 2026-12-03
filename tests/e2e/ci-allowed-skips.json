@@ -380,6 +380,11 @@
       "file": "workspace-task-dialog-hydration.spec.ts",
       "title": "task triggers wait for hydration and Accounts directory uses human role labels",
       "project": "mobile-chromium"
+    },
+    {
+      "file": "preferred-corridor-parity.spec.ts",
+      "title": "the Expo private preview opens the planned reservation link and rejects an invalid scope",
+      "project": "desktop-chromium"
     }
   ]
 }

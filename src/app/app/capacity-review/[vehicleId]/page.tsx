@@ -1,3 +1,5 @@
+export const metadata={"title":"Review vehicle capacity","description":"Review available space after a shipment update and keep partners informed.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {notFound,redirect} from 'next/navigation';
 import {z} from 'zod';
 import {requireUser} from '@/lib/auth';

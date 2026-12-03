@@ -16,7 +16,6 @@ import {PublicCardImage} from './public-card';
 import {TruckAuthorityBadges} from './truck-authority';
 import {ErrorText,palette} from './ui';
 import {localizedUpdateLabel,localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
-import {PartialLoadWarning} from './partial-load-warning';
 import {capacityMatchMessages} from '../../../../src/lib/capacity-offer-decision.js';
 import {capacityCoverageLabel} from '../../../../src/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
@@ -55,15 +54,15 @@ export function CapacityTruckContact({truck,profile=false,hideProfile=false,rout
  if(!destination&&!example&&(routeOnly||hideProfile||!truck.handle))return null;
  return <View style={styles.contact}>
   <View style={styles.contactRow}>
-   {!routeOnly&&!hideProfile&&!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id}),...(example?{example:'1'}:{})}:{})}}} asChild>
-    <Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.profile}><Text style={styles.actionText}>{t(profile?'View truck profile':'Profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
+   {!routeOnly&&!hideProfile&&!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
+    <Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.profile}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
    </Link>}
    {example&&truck.accountIsDemo&&<Link href="/signup?from=capacity&setup=business" asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.call}><AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(routeOnly?'Contact transporter':'Contact')}</Text></Pressable></Link>}
    {!!destination&&<Pressable accessibilityRole="button" onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={styles.call}>
     <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(routeOnly?'Contact transporter':truck.driverPhone?'Call driver':'Call')}</Text>
    </Pressable>}
   </View>
-  {!routeOnly&&example&&truck.accountIsDemo&&<Link href="/signup?from=capacity&setup=business" asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.profile}><AppIcon name="network" size={16} color={palette.blue}/><Text style={styles.actionText}>{t('Add to your network')}</Text></Pressable></Link>}
+  {!routeOnly&&example&&truck.accountIsDemo&&<Link href="/signup?from=capacity&setup=business" asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.profile}><AppIcon name="network" size={16} color={palette.blue}/><Text style={styles.actionText}>{t('Build your network')}</Text></Pressable></Link>}
   <ErrorText message={error?t(error):''}/>
  </View>;
 }
@@ -85,7 +84,6 @@ export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesD
    {load?<Text style={styles.meta}>{t(load)}</Text>:null}
    <Text style={styles.meta}>{localizedUpdateLabel(truck.capacityAge,t)}</Text>
    {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t('Confirm availability directly.')}</Text>}
-   {truck.status==='PARTIAL'&&<PartialLoadWarning value={truck.partialLoadOwners} example={truck.accountIsDemo===true}/>}
   </>}
   {privatePhoto}</View>;
  return <>
@@ -110,7 +108,6 @@ export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesD
   </View>
   {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t(truck.accountIsDemo?'Availability needs confirmation':'Confirm availability directly.')}</Text>}
   <View style={styles.flags}><TruckAuthorityBadges authority={truck.authority}/><CapacityCoverageIndicators planned={planned} preferred={preferred}/></View>
-  {truck.status==='PARTIAL'?<PartialLoadWarning value={truck.partialLoadOwners} example={truck.accountIsDemo===true}/>:null}
   {capacityMatchMessages(truck.matchSources).map(message=><Text style={styles.meta} key={message}>{t(message)}</Text>)}
   {(truck.acceptsMultiPick||truck.acceptsMultiDrop)&&<Text style={styles.meta}>{t(truck.acceptsMultiPick&&truck.acceptsMultiDrop?'Accepts multiple pickups and drops':truck.acceptsMultiPick?'Accepts multiple pickups':'Accepts multiple drops')}</Text>}
   <View style={styles.people}>

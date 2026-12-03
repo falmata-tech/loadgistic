@@ -1,3 +1,5 @@
+export const metadata={"title":"Your document reviews","description":"Submit and manage document reviews for your account, drivers and vehicles.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 
 import {Text} from '@/components/localization';

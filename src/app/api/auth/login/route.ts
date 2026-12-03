@@ -1,3 +1,4 @@
+import {networkPostLoginTarget} from '@/lib/network-return-intent.js';
 import { NextRequest, NextResponse } from 'next/server.js';
 import { redirectWith, text } from '@/lib/redirects';
 import { checkRateLimit, requestKey } from '@/lib/rate-limit';
@@ -27,6 +28,6 @@ export async function POST(request: NextRequest) {
     response.headers.set('Location','/login?error=The+email+or+password+is+incorrect.');
     return response;
   }
-  response.headers.set('Location',managedWorkspaceDestination(projection.role,projection.selected_business_workspace));
+  response.headers.set('Location',networkPostLoginTarget(projection,text(form,'from'),text(form,'continue'))||managedWorkspaceDestination(projection.role,projection.selected_business_workspace));
   return response;
 }

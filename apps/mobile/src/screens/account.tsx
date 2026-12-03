@@ -1,3 +1,5 @@
+import {nativeNetworkDestination,withNetworkReturn} from '../navigation/network-return';
+import type {AccountSession} from '../session/contract';
 import FleetScreen from './fleet';
 import {DriverHome} from './driver-home';
 import {hasPersonalTrackingAccount,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome} from '../navigation/destinations';
@@ -9,6 +11,7 @@ import {useLanguage} from '../localization/provider';
 import { AppLink } from '../components/app-link';
 import { ProfileSetup } from '../components/profile-setup';
 import {Redirect,router,useLocalSearchParams,usePathname} from 'expo-router';
+import {ChooseUsername} from '../components/choose-username';
 import BusinessWorkspaces,{businessHome} from './business-workspaces';
 import { statusLabel } from '../api/tracking';
 import { useEffect, useRef, useState } from 'react';
@@ -20,16 +23,39 @@ import { useAccount } from '../session/provider';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSpinner, palette } from '../components/ui';
 import {signupBenefits} from '../../../../src/lib/platform-copy.js';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Please try again.';
+function loginContinuation(session:AccountSession,from:unknown,continuation?:unknown){
+ const target=continuation&&from==='capacity'?nativeNetworkDestination(session,continuation):'';
+ if(target)return target;
+ if((from==='workspaces'||from==='business-setup')&&(session.state!=='JOIN_FLEET'||session.user.businessWorkspaceEligible))return from==='business-setup'?'/workspaces?start=business':'/workspaces';
+ if(session.state!=='ACTIVE')return '';
+ if(from==='support')return '/support';
+ if(from==='capacity'&&session.user.role==='CUSTOMER'&&session.user.selectedBusinessWorkspace?.permissions.capacity)return '/?view=private';
+ if(from==='tracking'&&(session.user.selectedBusinessWorkspace?.permissions.tracking||hasPersonalTrackingAccount(session)))return '/business-tracking';
+ return '';
+}
+function completedSignInDestination(session:AccountSession,mode:'LOGIN'|'SIGNUP',audience:'BUSINESS'|'PROVIDER',from:unknown,continuation:unknown){
+ const target=loginContinuation(session,from,continuation);
+ if(target)return target;
+ const businessSetup=mode==='SIGNUP'?audience==='BUSINESS':from==='capacity';
+ if(businessSetup&&(session.state==='ONBOARDING'||session.state==='JOIN_FLEET'&&session.user.businessWorkspaceEligible)){
+  return session.user.businessInvitations?.length?'/workspaces':'/workspaces?start=business';
+ }
+ if(session.state==='ONBOARDING')return mode==='SIGNUP'?'/account?setup=provider':'/signup';
+ return session.user.role==='CUSTOMER'?businessHome(session.user.selectedBusinessWorkspace):workspaceHome(session);
+}
 export default function AccountScreen() {
   const account = useAccount();
-  const params=useLocalSearchParams<{setup?:string;tab?:string;q?:string;provider?:string;truck?:string}>(),{setup,tab}=params;
+  const params=useLocalSearchParams<{from?:string;continue?:string;setup?:string;tab?:string;q?:string;provider?:string;truck?:string}>(),{setup,tab}=params;
   const [committed,setCommitted]=useState<{actorId:string;kind:'ONBOARDING'|'JOIN_FLEET'}|null>(null);
   if (account.busy) return <Page><LoadingSpinner accessibilityLabel="Restoring your account" /></Page>;
   if (!account.session) return <AuthEntry mode="LOGIN" />;
-  if ((account.session.state === 'ONBOARDING'||account.session.user.role==='CUSTOMER')&&setup==='provider') return <Onboarding key={account.session.user.id} committed={committed?.actorId===account.session.user.id&&committed.kind==='ONBOARDING'} onCommitted={()=>setCommitted({actorId:account.session!.user.id,kind:'ONBOARDING'})}/>;
-  if (account.session.state === 'ONBOARDING'&&setup==='business') return <BusinessWorkspaces startBusiness/>;
+  const continuation=loginContinuation(account.session,params.from,params.continue);if(continuation)return <Redirect href={continuation}/>;
+  if ((account.session.state === 'ONBOARDING'||account.session.user.role==='CUSTOMER')&&setup==='provider') return account.session.user.usernameChosen===false?<ChooseUsername key={account.session.user.id} actorId={account.session.user.id}/>:<Onboarding key={account.session.user.id} committed={committed?.actorId===account.session.user.id&&committed.kind==='ONBOARDING'} onCommitted={()=>setCommitted({actorId:account.session!.user.id,kind:'ONBOARDING'})}/>;
+  if ((account.session.state==='ONBOARDING'||account.session.state==='JOIN_FLEET'&&account.session.user.businessWorkspaceEligible)&&setup==='business') return <BusinessWorkspaces startBusiness/>;
+  if (account.session.state === 'ONBOARDING'&&params.from==='capacity')return <Redirect href={account.session.user.businessInvitations?.length?'/workspaces':'/workspaces?start=business'}/>;
   if (account.session.state === 'ONBOARDING') return <Redirect href="/signup"/>;
-  if (account.session.state === 'JOIN_FLEET') return <Invitations key={account.session.user.id} committed={committed?.actorId===account.session.user.id&&committed.kind==='JOIN_FLEET'} onCommitted={()=>setCommitted({actorId:account.session!.user.id,kind:'JOIN_FLEET'})}/>;
+  if (account.session.state === 'JOIN_FLEET') return account.session.user.usernameChosen===false?<ChooseUsername key={account.session.user.id} actorId={account.session.user.id}/>:<Invitations key={account.session.user.id} committed={committed?.actorId===account.session.user.id&&committed.kind==='JOIN_FLEET'} onCommitted={()=>setCommitted({actorId:account.session!.user.id,kind:'JOIN_FLEET'})}/>;
+  if(account.session.state==='ACTIVE'&&['DRIVER','TRANSPORTER'].includes(account.session.user.role)&&account.session.user.usernameChosen===false)return <ChooseUsername key={account.session.user.id} actorId={account.session.user.id}/>;
   if(hasPersonalTrackingAccount(account.session))return <Redirect href="/business-tracking"/>;
   if(account.session.user.role==='CUSTOMER')return <Redirect href={businessHome(account.session.user.selectedBusinessWorkspace)}/>;
   const capabilities=workspaceCapabilities(account.session);
@@ -56,10 +82,10 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
  const {t}=useLanguage();
   const account = useAccount();
   const path=usePathname();
-  const {setup,from}=useLocalSearchParams<{setup?:string;from?:string}>();
+  const {setup,from,continue:continuation}=useLocalSearchParams<{setup?:string;from?:string;continue?:string}>();
   const [audience,setAudience]=useState<'PROVIDER'|'BUSINESS'>(setup==='business'||from==='workspaces'?'BUSINESS':'PROVIDER');
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [handoff, setHandoff] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const submit = async () => { if (busy) return; setBusy(true); setError(''); try { if (!handoff){setHandoff(await account.requestCode(email.trim()));} else {const next=await account.verifyCode(handoff, code.trim());if(!next)throw new Error('Sign-in changed. Please try again.');const target=from==='workspaces'&&['ACTIVE','ONBOARDING'].includes(next.state)?'/workspaces':next.state==='ONBOARDING'?mode==='SIGNUP'?audience==='PROVIDER'?'/account?setup=provider':'/account?setup=business':'/signup':next.user.role==='CUSTOMER'?(from==='capacity'?'/?view=private':businessHome(next.user.selectedBusinessWorkspace)):workspaceHome(next);if(target!==path)router.replace(target);} } catch (error) { setError(message(error)); } finally { setBusy(false); } };
+  const submit = async () => { if (busy) return; setBusy(true); setError(''); try { if (!handoff){setHandoff(await account.requestCode(email.trim()));} else {const next=await account.verifyCode(handoff, code.trim());if(!next)throw new Error('Sign-in changed. Please try again.');const target=completedSignInDestination(next,mode,audience,from,continuation);if(target!==path)router.replace(target);} } catch (error) { setError(message(error)); } finally { setBusy(false); } };
   return <Page><Title message={mode==='LOGIN'?'Sign in':'Create an account'}/><Copy message={from==='workspaces'?(mode==='LOGIN'?'Sign in to view your invitations.':'Verify your email to view your invitations.'):from==='capacity'?'Sign in to see vehicles your transport partners share with you.':mode==='LOGIN'?'Enter your email to sign in securely.':'Choose your account type, then verify your email.'}/>
     <ErrorText message={error || account.error} />
     {account.cleanupRequired && <Button secondary message="Retry sign-out" onPress={() => { void account.signOut(); }} />}
@@ -72,8 +98,8 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
     <Button label={t(handoff ? 'Sign in' : 'Send code')} onPress={submit} busy={busy} />
     {!!handoff && <Button secondary message="Use another email or resend" onPress={() => { setHandoff(''); setCode(''); setError(''); }} busy={busy} />}
     <Copy message={"Your email code signs you in securely. No password needed."}/>
-    {mode==='LOGIN'?<View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Don't have an account?"/><AppLink href={from==='workspaces'?'/signup?from=workspaces&setup=business':from==='capacity'?'/signup?from=capacity&setup=business':'/signup'} message="Sign up"/></View>:<View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Already have an account?"/><AppLink href={from==='workspaces'?'/account?from=workspaces':from==='capacity'?'/account?from=capacity':'/account'} message="Sign in"/></View>}
-    <AppLink href={from==='workspaces'?'/review-access?from=workspaces':'/review-access'} message="Review access" style={{color:'#526875',fontSize:13,paddingVertical:12,minHeight:44}}/>
+    {mode==='LOGIN'?<View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Don't have an account?"/><AppLink href={withNetworkReturn(from==='workspaces'?'/signup?from=workspaces&setup=business':from==='capacity'?'/signup?from=capacity&setup=business':'/signup',continuation)} message="Sign up"/></View>:<View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Already have an account?"/><AppLink href={withNetworkReturn(from==='workspaces'?'/account?from=workspaces':from==='capacity'?'/account?from=capacity':'/account',continuation)} message="Sign in"/></View>}
+    <AppLink href={withNetworkReturn(from==='workspaces'?'/review-access?from=workspaces':continuation&&from==='capacity'?'/review-access?from=capacity':'/review-access',continuation)} message="Review access" style={{color:'#526875',fontSize:13,paddingVertical:12,minHeight:44}}/>
   </Page>;
 }
 function SignOut() { const account = useAccount(); const [error, setError] = useState(''); return <><ErrorText message={error} /><Button secondary message="Sign out" onPress={() => { void account.signOut().then(()=>router.replace('/')).catch(error => setError(message(error))); }} /></>; }

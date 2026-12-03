@@ -21,8 +21,8 @@ export function RouteStops({stops,kind,routeIndex=0}:{stops:string[];kind:RouteK
     <View style={[s.badge,{borderColor:color}]}><Text style={[s.number,{color}]}>{number}</Text></View>
     <Text style={[s.city,right&&s.right]}>{name}</Text>
    </View>
-   {index+1<names.length&&<View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.connector}>
-    <Svg height={32} width="100%" accessible={false} pointerEvents="none">
+   {index+1<names.length&&<View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={s.connector}>
+    <Svg height={32} width="100%" aria-hidden pointerEvents="none">
      <Defs>
       <Marker id={head} markerWidth={9} markerHeight={8} refX={8} refY={4} orient="auto" markerUnits="userSpaceOnUse"><Path d="M0 0 L8 4 L0 8 Z" fill={color}/></Marker>
       {kind==='regular'&&<Marker id={tail} markerWidth={9} markerHeight={8} refX={0} refY={4} orient="auto" markerUnits="userSpaceOnUse"><Path d="M8 0 L0 4 L8 8 Z" fill={color}/></Marker>}

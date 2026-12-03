@@ -22,7 +22,7 @@ import {trackingRefreshDelay,trackingShipmentActiveStatus} from '@/lib/tracking-
 type Business={id:string;name:string;handle:string};
 
 type Reply={ok?:boolean;data?:unknown};
-export function TrackingSessionManager({sessionId,workspaceId,businesses=[]}:{sessionId:string;workspaceId?:string;businesses?:Business[]}){
+export function TrackingSessionManager({sessionId,workspaceId,businesses=[],initialVehicleSearch=''}:{initialVehicleSearch?:string;sessionId:string;workspaceId?:string;businesses?:Business[]}){
  const expirySelectId=React.useId(),ratingSelectId=React.useId();
  const {t}=useTranslation(),lock=React.useRef(false);
  const [saved,setSaved]:[TrackingSessionView|null,(value:TrackingSessionView|null)=>void]=React.useState(null),[issued,setIssued]:[TrackingSessionIssue|null,(value:TrackingSessionIssue|null)=>void]=React.useState(null);
@@ -85,7 +85,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[]}:{se
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
   {!data&&!error?<SurfaceSkeleton kind="map" label="Loading Tracking"/>:null}
   {data?.continuityTerms?.accepted&&<TrackingContinuityStatus key={data.id} session={data}/>}
-  {data?<><h3>{data.reference}</h3>{data.brokerReference?<p><Text message="Your shipment reference"/> · {data.brokerReference}</p>:null}<p>{data.cargoSummary}</p><PartialLoadWarning value={data.partialLoadOwners}/><p><Text message={data.requestExpired?'This tracking request has expired.':data.state==='PENDING_PROVIDER'?'Waiting for a Transport Provider to connect. No vehicle location is shared yet.':data.state==='CANCELLED'?'Tracking cancelled':'Provider connected'}/></p>{data.state==='PENDING_PROVIDER'&&data.capabilities.canIssueLink?<TrackingRequests key={data.id} sessionId={data.id}/>:null}<TrackingLocationMap showProgress={Boolean(data.tracking)} shipment={{route:data.route,location:data.tracking?.location||null,truck:null,status:data.tracking?.status||'CREATED',trackingMode:data.tracking?.trackingMode||'STATUS_ONLY',recordedStatuses:data.tracking?.events.map(event=>event.status)||[]}}/>{data.tracking?<section className="stack"><h4><Text message="Shipment progress"/></h4>{data.tracking.events.map(event=><div key={event.id}><strong><Text message={trackingStatusLabels[event.status]||'Tracking update'}/></strong><p><DisplayDate value={event.createdAt} time/></p>{event.note?<p>{event.note}</p>:null}{data.capabilities.canReadProof&&event.hasProof?<TrackingProofLink shipmentId={data.shipmentId||data.id} eventId={event.id} endpoint={`${path}/proof/${event.id}`}/>:null}</div>)}</section>:null}
+  {data?<><h3>{data.reference}</h3>{data.brokerReference?<p><Text message="Your shipment reference"/> · {data.brokerReference}</p>:null}<p>{data.cargoSummary}</p><PartialLoadWarning value={data.partialLoadOwners}/><p><Text message={data.requestExpired?'This tracking request has expired.':data.state==='PENDING_PROVIDER'?'Waiting for a Transport Provider to connect. No vehicle location is shared yet.':data.state==='CANCELLED'?'Tracking cancelled':'Provider connected'}/></p>{data.state==='PENDING_PROVIDER'&&data.capabilities.canIssueLink?<TrackingRequests key={data.id} sessionId={data.id} initialQuery={initialVehicleSearch}/>:null}<TrackingLocationMap showProgress={Boolean(data.tracking)} shipment={{route:data.route,location:data.tracking?.location||null,truck:null,status:data.tracking?.status||'CREATED',trackingMode:data.tracking?.trackingMode||'STATUS_ONLY',recordedStatuses:data.tracking?.events.map(event=>event.status)||[]}}/>{data.tracking?<section className="stack"><h4><Text message="Shipment progress"/></h4>{data.tracking.events.map(event=><div key={event.id}><strong><Text message={trackingStatusLabels[event.status]||'Tracking update'}/></strong><p><DisplayDate value={event.createdAt} time/></p>{event.note?<p>{event.note}</p>:null}{data.capabilities.canReadProof&&event.hasProof?<TrackingProofLink shipmentId={data.shipmentId||data.id} eventId={event.id} endpoint={`${path}/proof/${event.id}`}/>:null}</div>)}</section>:null}
    {issued?<section className="stack permission-note"><h4><Text message="Save this link and code"/></h4><p><Text message="They are shown once. Share both privately with the intended person."/></p><label><Text message="Tracking link"/><input readOnly value={issued.link.url}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.url)}><Text message="Copy link"/></button><button type="button" className="button secondary" onClick={()=>{const id=trackingLinkToken(issued.link.url,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test');if(id)void copy(id);}}><Text message="Copy tracking ID"/></button><label><Text message="Tracking code"/><input readOnly value={issued.link.code}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.code)}><Text message="Copy code"/></button><p><Text message="Expires"/>: <DisplayDate value={issued.link.expiresAt} time/></p>{copied?<p role="status">{t(copied)}</p>:null}</section>:null}
    {data.capabilities.canIssueLink?<form method="post" action={`${path}/links`} className="stack" onSubmit={event=>{event.preventDefault();void change('ISSUE');}}><label htmlFor={expirySelectId}><Text message="Link expiry"/></label><select id={expirySelectId} value={days} disabled={busy||uncertain} onChange={event=>setDays(Number(event.target.value))}>{[1,7,14,30].map(day=><option key={day} value={day}>{day} {t('days')}</option>)}</select><label><input type="checkbox" checked={allowLocation} disabled={busy||uncertain} onChange={event=>setAllowLocation(event.target.checked)}/><Text message="Include approximate location when the provider has enabled it."/></label><button className="button" disabled={busy||uncertain}><Text message="Create Tracking link"/></button></form>:null}
    <section className="stack"><h4><Text message="Saved links"/></h4>{!data.links.length?<p className="meta"><Text message="No links created yet."/></p>:data.links.map(link=><div key={link.id}><p><Text message={link.revokedAt?'Revoked':'Expires'}/>: <DisplayDate value={link.revokedAt||link.expiresAt} time/></p>{data.capabilities.canRevokeLink&&!link.revokedAt?<button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void change('REVOKE',link.id)}><Text message="Revoke link"/></button>:null}</div>)}</section>
@@ -133,7 +133,7 @@ export function CreateTrackingSession({workspaceId,onCreated,onCancel}:{workspac
  }
  return <form method="post" action="/api/tracking/sessions" className="stack" onSubmit={create} aria-busy={busy}>
   <h3><Text message="Create Tracking session"/></h3>
-  <p className="meta"><Text message="Save the route, then choose a truck to invite."/></p>
+  <p className="meta"><Text message="Save the route, then choose a vehicle to invite."/></p>
   <fieldset disabled={busy||uncertain} className="stack">
    <label><Text message="Pickup city"/><EthiopiaPlaceInput id="session-pickup" placeRefName="pickupPlace" required/></label>
    <label><Text message="Passing through city"/><span className="meta"> <Text message="(optional)"/></span><EthiopiaPlaceInput id="session-passing" name="passingText" placeRefName="passingPlace"/></label>
@@ -155,13 +155,13 @@ export function TrackingShipmentLinks({shipmentId,workspaceId,businesses=[]}:{sh
  async function open(){if(lock.current||uncertain)return;lock.current=true;setBusy(true);setError('');try{const {response,data}=await browserRequest<Reply>('/api/tracking/sessions/from-shipment',{method:'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({shipmentId,...workspaceId?{workspaceId}:{}})});if(!response.ok||data.ok!==true)throw Error();setSession(trackingSessionViewSchema.parse(data.data));}catch{setUncertain(true);setError('Could not confirm sharing setup. Refresh the shipment before trying again.');}finally{lock.current=false;setBusy(false);}}
  return session?<TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} businesses={businesses}/>:<section className="stack"><button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void open()}><Text message={busy?'Loading sharing…':'Agreement and sharing'}/></button>{error?<p role="alert"><Text message={error}/></p>:null}</section>;
 }
-type SessionListProps={workspaceId?:string;canCreate?:boolean;businesses?:Business[]};
+type SessionListProps={initialVehicleSearch?:string;workspaceId?:string;canCreate?:boolean;businesses?:Business[]};
 
 export function BusinessTrackingSessions(props:SessionListProps){
  return <SessionList key={props.workspaceId||'personal'} {...props}/>;
 }
 
-export function SessionList({workspaceId,canCreate=false,businesses=[]}:SessionListProps){
+export function SessionList({workspaceId,canCreate=false,businesses=[],initialVehicleSearch=''}:SessionListProps){
  const [sessions,setSessions]:[TrackingSessionView[]|null,(rows:TrackingSessionView[]|null)=>void]=React.useState(null);
  const [selected,setSelected]=React.useState(''),[creating,setCreating]=React.useState(false);
  const [interactive,setInteractive]=React.useState(false);
@@ -221,7 +221,7 @@ export function SessionList({workspaceId,canCreate=false,businesses=[]}:SessionL
     <strong>{session.reference}</strong>{session.brokerReference?<span>{session.brokerReference}</span>:null}<span>{session.cargoSummary}</span><Text message={session.requestExpired?'This tracking request has expired.':session.state==='PENDING_PROVIDER'?'Waiting for provider':session.state==='CANCELLED'?'Tracking cancelled':'Provider connected'}/>
    </button>)}
   </>}
-  {selected?<TrackingSessionManager key={selected} sessionId={selected} workspaceId={workspaceId} businesses={businesses}/>:null}
+  {selected?<TrackingSessionManager key={selected} sessionId={selected} workspaceId={workspaceId} businesses={businesses} initialVehicleSearch={initialVehicleSearch}/>:null}
   {pageCount>1?<div className="actions">
    <button className="button secondary" disabled={loading||page===1} onClick={()=>changePage(page-1)}><Text message="Previous"/></button>
    <button className="button secondary" disabled={loading||page>=pageCount} onClick={()=>changePage(page+1)}><Text message="Next"/></button>

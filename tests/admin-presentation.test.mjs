@@ -68,7 +68,7 @@ test('Capacity details humanize enum display while preserving status and Off Dut
  const record={id,view:'CAPACITY',platform_number:'LG-002',status:'PARTIAL',visibility:'PRIVATE_NETWORK',availability_geometry:'ROUTE',make:'Make',model:'Model',owner_name:'Fleet'};
  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record}});
  const tree=await page({params:Promise.resolve({view:'capacity',id}),searchParams:Promise.resolve({})});
- assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Private Network'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
+ assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Private Capacity Network'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
  const form=all(tree,'form').find(n=>n.props.action===`/api/admin/records/capacity/${id}`);assert.ok(form);assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='OFF_DUTY'));
 });
 test('Driver Open owner names the exact organization kind missing from the bounded Driver projection',async()=>{
@@ -225,11 +225,11 @@ test('Featured day starts read-only and the complete editor requires the explici
 });
 
 for(const targetRole of ['ADMIN','SUPPORT','TRANSPORTER'])test(`account access controls reflect current authority for ${targetRole} targets`,async()=>{
- for(const active of [true,false])for(const actorIsAdmin of [true,false]){
+ for(const active of [true,false])for(const actorIsAdmin of [true,false])for(const subject of ['@synthetic-member','%40synthetic-member']){
   const account={fleet:{items:[]},account:{id:vehicle,name:'Synthetic account',email:'synthetic@example.invalid',phone:null,role:targetRole,active,created_at:'2026-10-15T00:00:00Z'},actorIsAdmin};
   // Cached ADMIN must not retain protected controls after a persisted downgrade.
   const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>account},'@/lib/auth':{requireUser:async()=>({...user,role:actorIsAdmin?'SUPPORT':'ADMIN'})}});
-  const tree=await page({params:Promise.resolve({view:'users',id:'@synthetic-member'}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;
+  const tree=await page({params:Promise.resolve({view:'users',id:subject}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;
   const permitted=actorIsAdmin||targetRole==='TRANSPORTER';
   assert.equal(all(actions,'form').length,permitted?1:0);assert.equal(all(actions,'TaskDialog').length,permitted?1:0);
   if(permitted){const form=all(actions,'form')[0];assert.equal(form.props.action,`/api/admin/records/user/${vehicle}`);assert.equal(all(actions,'TaskDialog')[0].props.triggerLabel,active?'Suspend account':'Restore account');}
@@ -240,4 +240,34 @@ for(const targetRole of ['ADMIN','SUPPORT','TRANSPORTER'])test(`account access c
 test('the current account retains its disabled self-suspension control',async()=>{
  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>({fleet:{items:[]},account:{...user,name:'Current admin',active:true},actorIsAdmin:true})}});
  const tree=await page({params:Promise.resolve({view:'users',id:'@current-admin'}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;assert.equal(all(actions,'TaskDialog')[0].props.disabled,true);assert.equal(all(actions,'TaskDialog')[0].props.triggerLabel,'Current account');assert.equal(all(actions,'form')[0].props.action,`/api/admin/records/user/${id}`);
+});
+
+for(const role of ['CUSTOMER','SHIPPER','RECEIVER'])test(`business member ${role} opens a private account without a personal username`,async()=>{
+ let aliasReads=0;
+ const account={fleet:{items:[]},account:{id:vehicle,name:'Business administrator',email:'synthetic@example.invalid',phone:null,role,active:true,created_at:'2026-10-15T00:00:00Z'},actorIsAdmin:true};
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{
+  '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},
+  '@/lib/platform-admin/account':{adminUsernames:async(...args)=>{aliasReads++;return adminUsernames(...args);},getAdminAccountOverview:async()=>account}
+ });
+ const tree=await page({params:Promise.resolve({view:'users',id:vehicle}),searchParams:Promise.resolve({})});
+ const overview=all(tree,'AccountOverview')[0];assert.deepEqual(overview.props.usernames,{});assert.equal(aliasReads,0);
+ const forms=all(overview.props.actions,'form');assert.equal(forms[0].props.action,`/api/admin/records/user/${vehicle}`);
+ assert.ok(all(forms[0],'input').some(input=>input.props.name==='returnTo'&&input.props.value===`/admin/operations/users/${vehicle}`));
+ await assert.rejects(page({params:Promise.resolve({view:'users',id:'@synthetic-member'}),searchParams:Promise.resolve({})}),new RegExp('REDIRECT:/admin/operations/users/'+vehicle));
+ assert.equal(aliasReads,1);
+});
+test('staff business identity shows the workspace handle while omitting a legacy personal username',()=>{
+ const {AdminAccountOverviewView:component}=load('src/components/admin-account-overview.tsx',{
+  './page-header':{PageHeader:'PageHeader'},'./status-pill':{StatusPill:'StatusPill'},
+  './workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'./pagination':{Pagination:'Pagination'},
+  './admin-account-overview.module.css':{__esModule:true,default:{}}
+ });
+ const empty={permitted:false,items:[],total:0,page:1,pageCount:1};
+ const data={account:{id:vehicle,role:'CUSTOMER',name:'Business administrator',email:'synthetic@example.invalid',active:true,created_at:'2026-12-03'},providers:[],selectedProvider:null,driver:null,fleet:empty,tracking:empty,documents:empty,support:empty,devices:empty,
+  businessAccounts:{...empty,permitted:true,total:1,items:[{id,handle:'business-handle',name:'Synthetic business',kind:'BROKER',active:true,memberRole:'OWNER',memberActive:true}]}};
+ const tree=component({data,actions:null,usernames:{[vehicle]:'legacy-private-name'}});
+ assert.equal(JSON.stringify(tree).includes('legacy-private-name'),false);
+ assert.equal(all(tree,'Text').some(n=>n.props.message==='Username'),false);
+ assert.match(text(tree),/@\s+business-handle/);
+ assert.ok(all(tree,'Pagination').some(n=>n.props.pageParam==='businessPage'&&n.props.path===`/admin/operations/users/${vehicle}`));
 });

@@ -1,3 +1,5 @@
+export const metadata={"title":"Record details","description":"Review the selected platform record and its permitted management actions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import React from 'react';
 import {DisplayDate} from '@/components/display-date';
 import styles from '@/app/admin/admin-presentation.module.css';
@@ -63,7 +65,7 @@ function factsFor(record:any){
   if(record.view==='TRUCKS')return [['Owner',record.owner_name],['Cargo configuration',record.cargo_configuration],['Plate',record.plate],['Assigned Driver',record.driver_name],['Capacity',displayStatus(record.capacity_status)],['Visibility',record.capacity_visibility==='PRIVATE_NETWORK'?'Private capacity':displayStatus(record.capacity_visibility)],['Reported area',record.location_area],['Capacity updated',date(record.capacity_updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='DRIVERS')return [['Email',record.email],['Phone',record.phone],['Fleet transporter',record.owner_name],['Assigned vehicle',record.platform_number],['Capacity updates',record.can_manage_capacity?'Allowed':'Not allowed'],['Tracking updates',record.can_manage_tracking?'Allowed':'Not allowed']];
   if(record.view==='TRACKING')return [['Cargo',record.cargo_summary],['Route',`${record.origin} → ${record.destination}`],['Transporter',record.provider_name],['Vehicle',record.platform_number],['Driver',record.driver_name],['Tracking mode',displayStatus(record.tracking_mode)],['Expected pickup',record.expected_pickup_date&&<DisplayDate value={record.expected_pickup_date}/>],['Expected delivery',record.expected_delivery_date&&<DisplayDate value={record.expected_delivery_date}/>],['Updated',date(record.updated_at)]];
-  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Private Network':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Planned coverage',record.availability_geometry==='ROUTE'?'Planned route':null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
+  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Private Capacity Network':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Planned coverage',record.availability_geometry==='ROUTE'?'Planned route':null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='ROUTES')return [['Transporter',record.owner_name],['Type',record.geometry==='RADIUS'?'Preferred area':'Preferred route'],['Geometry',record.geometry==='RADIUS'?'Area':'Route'],['Service',record.geometry==='RADIUS'?`Area around ${record.origin}`:`${record.origin} → ${record.destination}`],['Added',date(record.created_at)]];
   return [];
 }
@@ -81,30 +83,36 @@ function RecordActions({record,returnTo,actorId,actorIsAdmin=false}:{record:any;
 
 export default async function AdminOperationRecordPage({params,searchParams}:{params:Promise<{view:string;id:string}>;searchParams:Promise<Record<string,string|undefined>>}){
   const user=await requireUser(['ADMIN','SUPPORT'],{allowLimited:true});
-  const {view:rawView,id:subject}=await params;let id=subject;const query=await searchParams;const view=rawView.toUpperCase();const config=views[view];
+  const {view:rawView,id:rawSubject}=await params;
+  // Next encodes a leading @ in dynamic route parameters.
+  const subject=rawSubject.replace(/^%40/i,'@');let id=subject;const query=await searchParams;const view=rawView.toUpperCase();const config=views[view];
   if(!config)notFound();
   if(!hasPlatformPermission(user,PLATFORM_PERMISSIONS[config.permission]))redirect('/admin/operations');
   if(view==='USERS'){
     const isUsername=/^@[a-z0-9][a-z0-9_-]{1,63}$/i.test(subject);
     if(!isUsername&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(subject))notFound();
-    const handles=await adminUsernames(user.id,isUsername?{username:subject}:{ids:[subject]});
-    const identity=handles[0];if(!identity)notFound();
-    id=identity.user_id;
-    if(subject!=='@'+identity.username){
+    let identity=isUsername?(await adminUsernames(user.id,{username:subject}))[0]:undefined;
+    if(isUsername&&!identity)notFound();
+    id=identity?.user_id||subject;
+    const account=await getAdminAccountOverview(user,id,{providerKey:query.provider,businessPage:query.businessPage,truckPage:query.truckPage,trackingPage:query.trackingPage,documentPage:query.documentPage,supportPage:query.supportPage,devicePage:query.devicePage}).catch((error:unknown)=>{if(error instanceof Error&&error.message==='ACCOUNT_PROVIDER_NOT_RELATED')notFound();throw error;});
+    if(!account)notFound();
+    const businessPerson=['CUSTOMER','SHIPPER','RECEIVER'].includes(account.account.role);
+    if(!businessPerson&&!identity)identity=(await adminUsernames(user.id,{ids:[id]}))[0];
+    const canonicalSubject=!businessPerson&&identity?.username_chosen?'@'+identity.username:id;
+    if(subject!==canonicalSubject){
       const kept=new URLSearchParams();
       if(query.provider&&adminAccountReturnPath('/admin/operations/users/'+subject+'?'+new URLSearchParams({provider:query.provider})))kept.set('provider',query.provider);
-      for(const key of ['truckPage','trackingPage','documentPage','supportPage','devicePage']){
+      for(const key of ['businessPage','truckPage','trackingPage','documentPage','supportPage','devicePage']){
         const page=query[key];if(page&&/^[1-9][0-9]{0,4}$/.test(page))kept.set(key,page);
       }
       const list=adminOperationListReturnPath(query.returnTo,'USERS');if(list)kept.set('returnTo',list);
-      redirect('/admin/operations/users/@'+identity.username+(kept.size?'?'+kept:''));
+      redirect('/admin/operations/users/'+canonicalSubject+(kept.size?'?'+kept:''));
     }
-    const account=await getAdminAccountOverview(user,id,{providerKey:query.provider,truckPage:query.truckPage,trackingPage:query.trackingPage,documentPage:query.documentPage,supportPage:query.supportPage,devicePage:query.devicePage}).catch((error:unknown)=>{if(error instanceof Error&&error.message==='ACCOUNT_PROVIDER_NOT_RELATED')notFound();throw error;});
-    if(!account)notFound();
-    const aliases=await adminUsernames(user.id,{ids:account.fleet.items.flatMap(truck=>truck.driver?[truck.driver.id]:[])});
-    const userPaths=Object.fromEntries([identity,...aliases].map(person=>[person.user_id,person.username]));
+    const driverIds=account.fleet.items.flatMap(truck=>truck.driver?[truck.driver.id]:[]);
+    const aliases=driverIds.length?await adminUsernames(user.id,{ids:driverIds}):[];
+    const userPaths=Object.fromEntries([...(identity&&!businessPerson&&identity.username_chosen?[identity]:[]),...aliases.filter(person=>person.username_chosen)].map(person=>[person.user_id,person.username]));
     const listReturn=adminOperationListReturnPath(query.returnTo,'USERS');
-    const returnTo=listReturn||`/admin/operations/users/@${identity.username}`;
+    const returnTo=listReturn||'/admin/operations/users/'+canonicalSubject;
     const accountActions=RecordActions({record:{...account.account,view:'USERS'},returnTo,actorId:user.id,actorIsAdmin:account.actorIsAdmin});
     return <div className={"page admin-operation-record-page "+styles.workspace}><Flash error={query.error} success={query.success}/><AdminAccountOverviewView usernames={userPaths} data={account} actions={accountActions} backHref={listReturn||'/admin/operations?view=USERS'}/>{account.account.role==='CUSTOMER'&&hasPlatformPermission(user,'OPERATIONS')?<AdminBrokerWork actorId={user.id} customerId={id}/>:null}</div>;
   }

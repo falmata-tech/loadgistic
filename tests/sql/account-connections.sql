@@ -13,7 +13,7 @@ end $$;
 do $test$
 declare provider_owner uuid:=gen_random_uuid();business_owner uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();
  provider_id uuid:=gen_random_uuid();workspace_fixture_id uuid:=gen_random_uuid();org_id uuid:=gen_random_uuid();vehicle_fixture_id uuid:=gen_random_uuid();
- connection_id uuid;request_result jsonb;provider_page jsonb;driver_connection uuid;vehicle_grant jsonb;
+ alternate_workspace uuid:=gen_random_uuid();other_relation uuid;connection_id uuid;request_result jsonb;provider_page jsonb;driver_connection uuid;vehicle_grant jsonb;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
   (provider_owner,'provider-'||provider_owner||'@example.invalid',now(),'{}'),
@@ -100,6 +100,28 @@ begin
  perform pg_temp.assert_connection(not public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'REASSIGNED_DRIVER_GRANT_HIDDEN');
  perform pg_temp.assert_connection(not directory_account_visible('DRIVER',driver_id),'UNASSIGNED_DRIVER_VISIBLE');
  perform pg_temp.connection_denied(format('select public.decide_account_connection(%L,%L,%L)',driver_id,(request_result->>'id')::uuid,'ACCEPT'));
+ -- A second tab selected B. Both explicit readers and commands must retain their own scope.
+ insert into business_workspaces(id,name,handle,kind) values(alternate_workspace,'Alternate desk','alternate-desk-'||substr(alternate_workspace::text,1,8),'SHIPPER');
+ insert into business_workspace_members(workspace_id,user_id,role,can_view_capacity) values(alternate_workspace,business_owner,'OWNER',true);
+ perform public.business_workspace_select(business_owner,alternate_workspace);
+ perform pg_temp.assert_connection(exists(select from public.workspace_account_connection_list(business_owner,workspace_fixture_id,1) where payload->>'id'=connection_id::text)
+   and not exists(select from public.workspace_account_connection_list(business_owner,alternate_workspace,1)), 'SCOPED_RELATIONSHIPS_CROSSED_TABS');
+ other_relation:=(public.workspace_request_account_connection(business_owner,alternate_workspace,1,'PROVIDER_PROFILE',provider_id)->>'id')::uuid;
+ perform pg_temp.assert_connection(other_relation<>connection_id and exists(select from public.workspace_account_directory_page(business_owner,workspace_fixture_id,1,'Synthetic hauler',0,12) where payload->>'connectionStatus'='ACCEPTED')
+  and exists(select from public.workspace_account_directory_page(business_owner,alternate_workspace,1,'Synthetic hauler',0,12) where payload->>'connectionStatus'='PENDING'),'SCOPED_DISCOVERY_OR_COMMAND');
+ perform pg_temp.connection_denied(format('select public.workspace_decide_account_connection(%L,%L,1,%L,%L)',business_owner,workspace_fixture_id,other_relation,'CANCEL'));
+ perform pg_temp.connection_denied(format('select public.workspace_request_account_connection(%L,%L,1,%L,%L)',staff_id,workspace_fixture_id,'PROVIDER_PROFILE',provider_id));
+ perform pg_temp.connection_denied(format('select * from public.workspace_account_connection_list(%L,%L,1)',outsider,workspace_fixture_id));
+ perform pg_temp.assert_connection(exists(select from public.workspace_account_connection_list(business_owner,null,null) where payload->>'id'=other_relation::text),'LEGACY_BUSINESS_READ');
+ begin perform public.workspace_decide_account_connection(business_owner,null,null,other_relation,'CANCEL');
+  raise exception 'UNBOUND_BUSINESS_WRITE_ACCEPTED';exception when others then if sqlerrm<>'DIRECTORY_WORKSPACE_REQUIRED' then raise;end if;end;
+ begin perform public.workspace_decide_account_connection(business_owner,alternate_workspace,2,other_relation,'CANCEL');
+  raise exception 'STALE_MEMBERSHIP_ACCEPTED';exception when others then if sqlerrm<>'DIRECTORY_REVISION_CONFLICT' then raise;end if;end;
+ perform pg_temp.assert_connection((public.workspace_decide_account_connection(business_owner,alternate_workspace,1,other_relation,'CANCEL')->>'status')='CANCELLED'
+  and exists(select from public.workspace_account_connection_list(provider_owner,null,null) where payload->>'id'=connection_id::text)
+  and (select workspace_id=alternate_workspace from business_workspace_selections where actor_user_id=business_owner),'LEGACY_PROVIDER_OR_SELECTION_CHANGED');
+ perform pg_temp.assert_connection(not has_function_privilege('authenticated','public.workspace_request_account_connection(uuid,uuid,bigint,text,uuid)','EXECUTE')
+  and not has_function_privilege('service_role','loadgistic_identity.partner_actor(uuid,uuid,bigint,boolean)','EXECUTE'),'PARTNER_DIRECT_PRIVILEGES');
  update auth.users set email_confirmed_at=null where id=business_owner;
  perform pg_temp.connection_denied(format('select * from public.account_directory_page(%L)',business_owner));
  perform pg_temp.assert_connection(not has_function_privilege('anon','public.account_directory_page(uuid,text,integer,integer)','EXECUTE')

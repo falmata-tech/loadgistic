@@ -1207,6 +1207,35 @@ Evidence must include parser tests using installed query-string, cold/warm Andro
 links, malformed input recovery and preserved authorized navigation. Rollback must
 retain an equivalent validation boundary while the affected decoder remains installed.
 
+### Verified Android website links — December 3
+
+Given someone opens a supported canonical loadgistic.com HTTPS link\
+When the Play-installed app handles it\
+Then provider identities, private capacity, Tracking, onboarding and informational
+destinations map to their equivalent native tasks with validated identifiers\
+And sign-in uses a named local continuation without accepting a supplied access
+token, external return URL or broader role\
+And links to web-only staff, legal or unsupported document pages remain web links.
+
+The Android manifest claims a finite set of exact paths and provider/Tracking
+prefixes on the canonical HTTPS host. It must not claim every /app, /admin or API
+path. The static `/.well-known/assetlinks.json` uses Google's public app-signing
+certificate for `com.loadgistic.app`, read from the existing Loadgistic Console
+under the approved MarketVision account. It contains no upload/debug certificate,
+service credential or signing key. GET/HEAD of this exact static statement are
+independent of Auth health; mutation-origin checks remain unchanged.
+
+Verification distinguishes parser/configuration tests, the compiled native
+intent inventory, actual cold/warm emulator routing, deployed HTTPS association
+readback and operating-system domain verification. Explicitly targeting the app
+with adb does not establish automatic verified routing from an ordinary web
+link. No iOS association is manufactured without its actual Apple team identity.
+
+References are Android's [App Links architecture](https://developer.android.com/training/app-links/about)
+and [verification troubleshooting](https://developer.android.com/training/app-links/troubleshoot).
+Final installed-build and published-domain evidence remain pending for this
+increment.
+
 ## Native information and language preference
 
 Given a visitor opens About

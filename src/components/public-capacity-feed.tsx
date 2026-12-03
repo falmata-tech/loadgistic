@@ -2,7 +2,7 @@
 
 
 import {Text,Localized,useTranslation} from '@/components/localization';
-import {InviteTransporter} from './invite-transporter';
+import {privatePartnersHref} from '@/lib/partner-workspace.js';
 import {DateTimePicker} from './date-picker';
 import Link from 'next/link';
 import Form from 'next/form';
@@ -42,7 +42,7 @@ type FeedResult={items:any[];nextCursor:string|null;hasMore:boolean;pageSize:num
 type Point={lat:number;lng:number};
 type VisitorLocationState='idle'|'locating'|'ready'|'denied'|'timeout'|'unavailable'|'unsupported'|'insecure'|'outside'|'error';
 
-type FeedProps={preview?:boolean;profileMap?:boolean;initial:FeedResult;query:Record<string,string>;searchPath?:string;apiPath?:string;searchApiPath?:string;ownSignalIds?:string[]};
+type FeedProps={trackingAllowed?:boolean;preview?:boolean;profileMap?:boolean;initial:FeedResult;query:Record<string,string>;searchPath?:string;apiPath?:string;searchApiPath?:string;ownSignalIds?:string[]};
 type ProfileSearchControls={
   searchTerm:string;submittedSearch:string|null;drawerOpen:boolean;setDrawerOpen:React.Dispatch<React.SetStateAction<boolean>>;
   inputRef:React.RefObject<HTMLInputElement|null>;change:(value:string)=>void;clear:()=>void;submit:()=>void;pause:()=>void;
@@ -77,7 +77,7 @@ export function PublicCapacityFeed(props:FeedProps){
   return <CapacitySearchResults active={drawerOpen&&submittedSearch!==null} requestVersion={searchVersion} query={{q:submittedSearch||''}} mapQuery={props.query} view={props.apiPath==='/api/shared-capacity'?'private':props.apiPath==='/api/account-capacity'?'account':props.apiPath==='/api/admin/capacity-network'?'loadgistic':'open'} searchPath={props.searchPath||'/'} apiPath={props.searchApiPath} onProfileSelect={pauseSearch} render={profileResults=><CapacityFeedState key={`${queryKey}:${resetVersion}`} {...props} search={search} profileResults={profileResults} onReset={()=>setResetVersion((value:number)=>value+1)}/>}/>;
 }
 
-function CapacityFeedState({initial,query,preview=false,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
+function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
   const {t}=useTranslation();
   const {searchTerm,submittedSearch,drawerOpen,setDrawerOpen}=search;
   // A link to the current unfiltered URL does not navigate. Reset local drafts
@@ -92,10 +92,10 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   const [error,setError]=React.useState(initial.filterError||initial.loadError||'');
   const [selectedId,setSelectedId]:[string|null,(value:string|null)=>void]=React.useState(
     items.some((item:any)=>item.id===query.truck)?query.truck
-      :(query.truck||profileMap&&query.vehicle)&&!initial.filterError&&items.length===1?items[0].id:null);
+      :!initial.filterError&&items.length===1&&(query.vehicle?profileVehicleNumber(query.vehicle)===profileVehicleNumber(items[0].platform_number):query.truck)?items[0].id:null);
   // An initial server timeout has no authorized item yet. Keep the deep link
   // until the exact browser request completes or the person leaves it.
-  const pendingLinkedTruck=React.useRef(Boolean(initial.loadError&&!initial.filterError&&(query.truck||profileMap&&query.provider&&profileVehicleNumber(query.vehicle))&&!selectedId));
+  const pendingLinkedTruck=React.useRef(Boolean(initial.loadError&&!initial.filterError&&(query.truck||profileVehicleNumber(query.vehicle))&&!selectedId));
   const [viewer,setViewer]:[Point|null,(value:Point|null)=>void]=React.useState(null);
   const parsedNearLat=Number(query.nearLat);
   const parsedNearLng=Number(query.nearLng);
@@ -203,7 +203,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
     params.delete('q');params.set('exampleLocations','1');
     if(blocked.length)params.set('blocked',blockKey);
     params.delete('overview');params.delete('cursor');
-    if(viewport.current&&!query.provider&&!query.truck)params.set('viewport',viewport.current);
+    if(viewport.current&&!query.provider&&!query.truck&&!query.vehicle)params.set('viewport',viewport.current);
     setLoading(true);setError('');
     const privateFeed=apiPath!=='/api/public/capacity';
     let privateDenied=false,completedItems:FeedResult['items']|null=null;
@@ -267,7 +267,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
             pendingLinkedTruck.current=false;
             const candidate=incoming.length===1?incoming[0]:null;
             const linked=profileMap?matchesProfileVehicle(candidate,query.provider,query.vehicle,preview):
-              Boolean(query.truck&&params.get('truck')===query.truck);
+              query.vehicle?Boolean(candidate&&profileVehicleNumber(candidate.platform_number)===profileVehicleNumber(query.vehicle)):Boolean(query.truck&&params.get('truck')===query.truck);
             const row=linked?candidate:null;
             if(row&&!blocked.includes(row.provider_handle)){
               selectedVehicle.current=capacityVehicleIdentity(row);
@@ -305,7 +305,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   },[loadWindow,initial.filterError,profileMap]);
   function explore(bounds:number[]){
     const key=bounds.map(value=>value.toFixed(4)).join(',');
-    if(key===viewport.current||viewport.current&&Boolean(query.provider||query.truck))return;
+    if(key===viewport.current||viewport.current&&Boolean(query.provider||query.truck||query.vehicle))return;
     viewport.current=key;
     void loadWindow();
   }
@@ -384,7 +384,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
 
   const privateAccountMap=apiPath==='/api/account-capacity'||apiPath.startsWith('/api/business-workspaces/');
   const privateRouteFilters=privateAccountMap||apiPath==='/api/shared-capacity'||apiPath==='/api/public/capacity';
-  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href="/app/network"><Text message="Find transporters"/></Link>{!query.provider?<InviteTransporter/>:null}</>:<><Text message="No matching available vehicles."/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
+  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?privatePartnersHref('find','',businessWorkspaceId):"/app/network"}><Text message={businessWorkspaceId?"Add partners":"Open Network"}/></Link></>:<><Text message="No matching available vehicles."/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
 
   const searchControls=<form className="capacity-people-search-form" onSubmit={event=>{event.preventDefault();search.submit();}}><div className={searchStyles.field}>
     <label className="sr-only" htmlFor="capacity-market-search"><Text message="Search transporters"/></label><Search aria-hidden="true"/>
@@ -394,7 +394,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   </div></form>;
 
   const mapSurface=<section id="capacity-map-view" className="public-map-shell">
-        <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>{if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');else setSelectedId(null);}} onExplore={profileMap?undefined:explore} truckDetails={selected?<MapTruckDetails onProfile={profileMap} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed}/>:null}/></div>
+        <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} trackingAllowed={trackingAllowed} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>{if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');else setSelectedId(null);}} onExplore={profileMap?undefined:explore} truckDetails={selected?<MapTruckDetails privateProfile={Boolean(businessWorkspaceId)} onProfile={profileMap} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed}/>:null}/></div>
         {feedback}
       </section>;
   if(profileMap&&!loading&&!error&&!items.length)return <p><Text message="This vehicle is no longer available here."/></p>;
@@ -410,6 +410,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
     <Form action={searchPath} prefetch={false} scroll={false} className="capacity-discovery-form" onSubmit={closeFilters}>
     {query.view==='private'?<input type="hidden" name="view" value="private"/>:null}
     {query.provider?<input type="hidden" name="provider" value={query.provider}/>:null}
+    {query.vehicle?<input type="hidden" name="vehicle" value={query.vehicle}/>:null}
     {query.truck?<input type="hidden" name="truck" value={query.truck}/>:null}
     {query.q?<input type="hidden" name="q" value={query.q}/>:null}
     <dialog ref={filterDialog} className="capacity-filter-dialog" aria-label={t('Vehicle filters')} onClose={()=>setFilterOpen(false)}>

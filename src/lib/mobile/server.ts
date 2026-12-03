@@ -54,7 +54,7 @@ export async function mobileVerifiedIdentity(request: Request): Promise<ManagedC
 }
 export async function mobileActor(request: Request, allowLimited = false): Promise<ManagedCurrentUser> {
   const user = await mobileVerifiedIdentity(request);
-  if(user.username_chosen===false)throw new MobileError(403,'USERNAME_REQUIRED','Choose your username to continue.');
+  if(user.username_chosen===false&&['DRIVER','TRANSPORTER'].includes(user.role))throw new MobileError(403,'USERNAME_REQUIRED','Choose your username to continue.');
   const state = mobileAccountState(user, user.id);
   if (state !== 'ACTIVE' || !user) throw new MobileError(403, state === 'WEB_ONLY' ? 'WEB_ONLY' : 'ACCOUNT_UNAVAILABLE', state === 'WEB_ONLY' ? 'Use the website for staff access.' : 'This account cannot access the workspace.');
   if (!allowLimited && !getManagedWorkspaceAccess(user).granted) throw new MobileError(403, 'WORKSPACE_REQUIRED', 'Choose a workspace to continue.');
@@ -72,5 +72,5 @@ export async function mobileSession(client: SupabaseClient, session: { access_to
   const state = mobileAccountState(user, data.user.id, { canJoin, canSignUp });
   if (state === 'DENIED' || state === 'WEB_ONLY') throw new MobileError(403, state, state === 'WEB_ONLY' ? 'Use the website for staff access.' : 'This account cannot sign in.');
   return { accessToken: session.access_token, refreshToken: session.refresh_token, expiresAt: session.expires_at,
-    state, user: {...mobileIdentity(user),username:user.username||null,usernameChosen:user.username_chosen===true,review:data.user.app_metadata?.loadgistic_review===true}, access: state === 'ACTIVE' ? getManagedWorkspaceAccess(user) : null };
+    state, user: {...mobileIdentity(user),username:user.username_chosen?user.username||null:null,usernameChosen:user.username_chosen===true,review:data.user.app_metadata?.loadgistic_review===true}, access: state === 'ACTIVE' ? getManagedWorkspaceAccess(user) : null };
 }
