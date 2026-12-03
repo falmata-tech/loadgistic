@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {matchesProfileVehicle,profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import * as mapLoading from '../src/lib/capacity-map-loading.js';
 import {initialCapacityQueryShape} from '../src/lib/capacity-filter-presentation.ts';
 import {capacityRefreshResult,currentCapacitySelection} from '../apps/mobile/src/map/capacity-refresh.ts';
@@ -52,13 +53,13 @@ function transport(){
  })};
 }
 
-function web({apiPath='/api/public/capacity',initialItems=[row('old')],loadError='',query={},profileDeparture=null}={}){
+function web({apiPath='/api/public/capacity',initialItems=[row('old')],loadError='',query={},profileMap=false,preview=false,profileDeparture=null}={}){
  const runtime=hooks(),time=clock(),http=transport(),listeners=new Set(),blocked=[];
  const document={visibilityState:'visible',addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');listeners.add(fn);},removeEventListener:(_name,fn)=>listeners.delete(fn)};
  const Component=componentPrefix('src/components/public-capacity-feed.tsx','CapacityFeedState',source=>source.startsWith('function useMyLocation'),
   '{items,selectedId,loading,error,loadWindow,explore,selectTruck}',
-  {React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
- let props={apiPath,initial:{items:initialItems,loadError},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
+  {matchesProfileVehicle,profileVehicleNumber,React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
+ let props={apiPath,profileMap,preview,initial:{items:initialItems,loadError},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},visibility(value){document.visibilityState=value;for(const listener of listeners)listener();},close:()=>runtime.close()};
 }
 
@@ -136,6 +137,21 @@ test('an unavailable linked truck opens after its first completed, authorized ex
   }finally{h.close();}
  }
 });
+test('profile retry opens only the requested transporter, canonical vehicle and eligible audience',async()=>{
+ const query={provider:'selected-provider',vehicle:'LG-VEH-F0102'};
+ const candidate={...row('latest'),provider_handle:query.provider,platform_number:'LG-VEH-F0102',account_is_demo:true};
+ for(const [returned,preview,expected] of [[candidate,true,'latest'],[{...candidate,platform_number:'LG-TRK-F0102'},false,'latest'],
+   [{...candidate,provider_handle:'other'},false,null],[{...candidate,platform_number:'LG-VEH-F0103'},true,null],[{...candidate,account_is_demo:false},true,null]]){
+  const h=web({apiPath:preview?'/api/public/capacity':'/api/business-workspaces/workspace/capacity',profileMap:true,preview,query,initialItems:[],loadError:'Unavailable'});
+  try{
+   assert.equal(h.render().selectedId,null);
+   const requested=new URL(h.http.requests[0].url,'http://local');assert.equal(requested.searchParams.get('provider'),query.provider);assert.equal(requested.searchParams.get('vehicle'),query.vehicle);
+   h.http.requests[0].reply(page([returned]));await settle();const state=h.render();
+   assert.equal(state.selectedId,expected);assert.deepEqual(state.items.map(r=>r.id),expected?[expected]:[]);
+  }finally{h.close();}
+ }
+});
+
 test('a denied, absent, ambiguous or dismissed failed deep link cannot select a later public or private row',async()=>{
  for(const outcome of ['denied','absent','ambiguous','dismissed']){
   const h=web({apiPath:'/api/account-capacity',query:{truck:'old'},initialItems:[],loadError:'Unavailable'});

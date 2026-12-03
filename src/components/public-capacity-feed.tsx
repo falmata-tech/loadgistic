@@ -20,6 +20,7 @@ import {
   Truck,
   X
 } from 'lucide-react';
+import {matchesProfileVehicle,profileVehicleNumber} from '@/lib/vehicle-number.js';
 import {returnedFromProfile} from './profile-origin-navigation';
 import React from 'react';
 import {useBlockedProviders} from './content-safety';
@@ -84,16 +85,17 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   function clearUnappliedFilters(){if(!Object.entries(query).some(([key,value])=>key!=='view'&&Boolean(value)))onReset();}
   const {blocked}=useBlockedProviders(),blockKey=JSON.stringify(blocked);
   const [allItems,setItems]=React.useState(initial.items);
-  const items=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)),[allItems,blockKey]);
+  const items=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)&&
+    (!profileMap||matchesProfileVehicle(item,query.provider,query.vehicle,preview))),[allItems,blockKey,profileMap,query.provider,query.vehicle,preview]);
   const examplesDisclosed=preview;
   const [loading,setLoading]=React.useState(profileMap);
   const [error,setError]=React.useState(initial.filterError||initial.loadError||'');
   const [selectedId,setSelectedId]:[string|null,(value:string|null)=>void]=React.useState(
-    initial.items.some((item:any)=>item.id===query.truck)?query.truck
-      :(query.truck||profileMap&&query.vehicle)&&!initial.filterError&&initial.items.length===1?initial.items[0].id:null);
+    items.some((item:any)=>item.id===query.truck)?query.truck
+      :(query.truck||profileMap&&query.vehicle)&&!initial.filterError&&items.length===1?items[0].id:null);
   // An initial server timeout has no authorized item yet. Keep the deep link
   // until the exact browser request completes or the person leaves it.
-  const pendingLinkedTruck=React.useRef(Boolean(initial.loadError&&!initial.filterError&&query.truck&&!selectedId));
+  const pendingLinkedTruck=React.useRef(Boolean(initial.loadError&&!initial.filterError&&(query.truck||profileMap&&query.provider&&profileVehicleNumber(query.vehicle))&&!selectedId));
   const [viewer,setViewer]:[Point|null,(value:Point|null)=>void]=React.useState(null);
   const parsedNearLat=Number(query.nearLat);
   const parsedNearLng=Number(query.nearLng);
@@ -263,10 +265,13 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
         if(version===generation.current&&!controller.signal.aborted){
           if(pendingLinkedTruck.current){
             pendingLinkedTruck.current=false;
-            const linked=incoming.length===1&&params.get('truck')===query.truck?incoming[0]:null;
-            if(linked&&!blocked.includes(linked.provider_handle)){
-              selectedVehicle.current=capacityVehicleIdentity(linked);
-              selectedRef.current=linked.id;setSelectedId(linked.id);
+            const candidate=incoming.length===1?incoming[0]:null;
+            const linked=profileMap?matchesProfileVehicle(candidate,query.provider,query.vehicle,preview):
+              Boolean(query.truck&&params.get('truck')===query.truck);
+            const row=linked?candidate:null;
+            if(row&&!blocked.includes(row.provider_handle)){
+              selectedVehicle.current=capacityVehicleIdentity(row);
+              selectedRef.current=row.id;setSelectedId(row.id);
             }
           }
           const selected=selectedRef.current;
@@ -283,7 +288,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
       if(pendingRequest.current===controller)pendingRequest.current=null;
       if(version===generation.current)setLoading(false);
     }
-  },[apiPath,query,blockKey,initial.filterError]);
+  },[apiPath,query,blockKey,initial.filterError,profileMap,preview]);
   React.useEffect(()=>{
     if(initial.filterError)return;
     const refresh=()=>{
@@ -392,6 +397,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
         <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>{if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');else setSelectedId(null);}} onExplore={profileMap?undefined:explore} truckDetails={selected?<MapTruckDetails onProfile={profileMap} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed}/>:null}/></div>
         {feedback}
       </section>;
+  if(profileMap&&!loading&&!error&&!items.length)return <p><Text message="This vehicle is no longer available here."/></p>;
   if(profileMap)return <>
     {selected?<div className="vehicle-profile-inspection">
       <div className="truck-inspection-identity"><h3>{[selected.vehicle_make,selected.vehicle_model].filter(Boolean).join(' ')}</h3>

@@ -59,9 +59,13 @@ test('web identity image keeps company/person blanks distinct and failed photos 
  let tree=runtime.render('PublicIdentityImage',{kind:'person',label:'Driver',path:'/api/public/driver-portraits/00000000-0000-4000-8000-000000000001'}),photo=nodes(tree).find(node=>node.type==='img');assert.ok(photo);photo.props.onError();
  tree=runtime.render('PublicIdentityImage',{kind:'person',label:'Driver',path:photo.props.src});assert.equal(nodes(tree).some(node=>node.type==='img'),false);assert.ok(nodes(tree).some(node=>node.type==='UserRound'));
 });
+function profilePorts(provider){
+ return {'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
+}
+
 test('public personal profiles omit legacy extra contacts and About while company business information stays visible',async()=>{
  const provider={provider_kind:'SELF_MANAGED_DRIVER',provider_kind_label:'Independent driver',name:'Public first name',handle:'existing-handle',headline:'PRIVATE-HEADLINE',about:'PRIVATE-ABOUT',contact_phone:'+251911000002',contact_whatsapp:'+251911000003',contact_email:'personal@example.test',contact_website:'https://personal.example.test',youtube_video_id:'private-video',city:'City',fleet_page:{total:0,page:1,pageSize:12,pageCount:1},reviews:[],review_count:0,verification_badges:[]};
- const ports={'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
+ const ports=profilePorts(provider);
  const runtime=view('src/app/providers/[handle]/page.tsx',{
   ...ports,'@/lib/auth':{getCurrentUser:async()=>null}
  }),props={params:Promise.resolve({handle:provider.handle}),searchParams:Promise.resolve({})};
@@ -120,4 +124,22 @@ test('signup waits for handlers before role selection or submission while name d
 
 test('web handles normalize a pasted @name and case without changing canonical validation',()=>{
  const tree=view('src/components/public-handle-input.tsx').render('PublicHandleInput',{name:'handle',required:true}),input={value:'@Blue-ROAD'};tree.props.onInput({currentTarget:input});assert.equal(input.value,'blue-road');assert.equal(tree.props.minLength,2);assert.equal(tree.props.maxLength,64);assert.equal(tree.props.pattern,String.raw`[a-z0-9][a-z0-9_\-]{1,63}`);
+});
+
+test('the profile server retries a transient authorized vehicle read within its original audience and handle',async()=>{
+ const provider={handle:'directory-test',provider_kind:'FLEET_TRANSPORTER',name:'Example fleet',fleet_page:{total:0,page:1,pageSize:12,pageCount:1},reviews:[],review_count:0,verification_badges:[]};
+ const workspace={id:'chosen-workspace',permissions:{capacity:true}};
+ for(const [example,failure,viewer,expected] of [
+  [true,'timeout',null,'/api/public/capacity'],[false,'BUSINESS_UNAVAILABLE',{id:'actor',selected_business_workspace:workspace},'/api/business-workspaces/chosen-workspace/capacity'],
+  [false,'BUSINESS_FORBIDDEN',{id:'actor',selected_business_workspace:workspace},null],[false,'BUSINESS_UNAVAILABLE',null,null],[true,'absent',null,null]
+ ]){
+  let reads=0;const read=async(...args)=>{reads++;const filters=example?args[0]:args[2];assert.deepEqual(filters,{provider:provider.handle,vehicle:'LG-VEH-F0102'});if(failure==='absent')return {items:[]};throw Error(failure);};
+  const runtime=view('src/app/providers/[handle]/page.tsx',{...profilePorts(provider),'@/lib/auth':{getCurrentUser:async()=>viewer},
+   '@/lib/capacity-market.js':{listPublicCapacityCursor:read},'@/lib/business-capacity/supabase':{listBusinessCapacity:read}});
+  const tree=await runtime.render('default',{params:Promise.resolve({handle:provider.handle}),searchParams:Promise.resolve({vehicle:'LG-TRK-F0102',example:example?'1':''})});
+  assert.equal(reads,example||viewer?1:0);
+  const feed=nodes(tree).find(n=>n.type==='PublicCapacityFeed')?.props;
+  if(expected){assert.equal(feed.apiPath,expected);assert.deepEqual(feed.query,{provider:provider.handle,vehicle:'LG-VEH-F0102'});assert.equal(feed.initial.items.length,0);assert.ok(feed.initial.loadError);}
+  else assert.equal(feed,undefined);
+ }
 });

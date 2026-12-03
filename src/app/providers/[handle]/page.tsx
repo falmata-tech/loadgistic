@@ -1,5 +1,5 @@
 import {cache} from 'react';
-import {profileVehicleNumber} from '@/lib/vehicle-number.js';
+import {matchesProfileVehicle,profileVehicleNumber} from '@/lib/vehicle-number.js';
 import {DisplayDate} from '@/components/display-date';
 import type {Metadata} from 'next';
 import {publicPageMetadata} from '@/lib/seo.js';
@@ -52,13 +52,19 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
   const vehicleNumber=profileVehicleNumber(query.vehicle);
   const vehicleRequested=Boolean(query.vehicle||query.truck);
   const example=query.example==='1';
-  let truck:TruckDetails|undefined;
+  let truck:TruckDetails|undefined,unavailable=false;
   const canRead=example||Boolean(workspace?.permissions.capacity);
+  const filters:Record<string,string>={provider:provider.handle,...(vehicleNumber?{vehicle:vehicleNumber}:{truck:truckId})};
   if(canRead&&(query.vehicle?vehicleNumber:truckId)){
-    const filters:Record<string,string>={provider:provider.handle,...(vehicleNumber?{vehicle:vehicleNumber}:{truck:truckId})};
-    const result=example?await listPublicCapacityCursor(filters,{pageSize:12}):await listBusinessCapacity(viewer!.id,workspace!.id,filters);
-    const row=result.items.find((r:any)=>r.provider_handle===provider.handle&&(!vehicleNumber||profileVehicleNumber(r.platform_number)===vehicleNumber)&&(!example||r.account_is_demo===true));
-    if(row)truck=row as TruckDetails;
+    try{
+      const result=example?await listPublicCapacityCursor(filters,{pageSize:12}):await listBusinessCapacity(viewer!.id,workspace!.id,filters);
+      const row=result.items.find((item:any)=>matchesProfileVehicle(item,provider.handle,vehicleNumber,example));
+      if(row)truck=row as TruckDetails;
+    }catch(error){
+      // Retry transient reads through the same scoped endpoint. Missing records
+      // and a workspace that lost access remain unavailable.
+      unavailable=example||(error instanceof Error&&error.message==='BUSINESS_UNAVAILABLE');
+    }
   }
   const marketHref=['DRIVER','TRANSPORTER'].includes(viewer?.role||'')?'/app/home/market':viewer?.role==='CUSTOMER'?'/?view=directory':'/';
   const exampleProfile=provider.account_is_demo===true;
@@ -117,9 +123,9 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
       {!vehicleRequested&&previewNotice}
       {vehicleRequested?<section id="vehicle" className="card vehicle-profile-section">
         {previewNotice}<h2><Text message="Vehicle details"/></h2>
-        {truck?<PublicCapacityFeed profileMap preview={example} apiPath={example?'/api/public/capacity':`/api/business-workspaces/${workspace!.id}/capacity`}
-          query={{provider:provider.handle,...(truck.platform_number?{vehicle:truck.platform_number}:{truck:truck.id!})}}
-          initial={{items:[truck],pageSize:1,hasMore:false,nextCursor:null}}/>:<p><Text message="This vehicle is no longer available here."/></p>}
+        {truck||unavailable?<PublicCapacityFeed profileMap preview={example} apiPath={example?'/api/public/capacity':`/api/business-workspaces/${workspace!.id}/capacity`}
+          query={truck?{provider:provider.handle,...(truck.platform_number?{vehicle:truck.platform_number}:{truck:truck.id!})}:filters}
+          initial={{items:truck?[truck]:[],loadError:unavailable?'Could not finish loading vehicles. Please try again.':undefined,pageSize:1,hasMore:false,nextCursor:null}}/>:<p><Text message="This vehicle is no longer available here."/></p>}
         <a className="button secondary small vehicle-fleet-link" href={'/@'+encodeURIComponent(provider.handle)+'#fleet'}><Truck size={16} aria-hidden="true"/><Text message="Fleet vehicles"/></a>
       </section>:<div id="fleet"><TransporterDirectory workspaceId={workspace?.permissions.capacity?workspace.id:undefined} handle={provider.handle} business={Boolean(viewer?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(viewer)}/></div>}
 
