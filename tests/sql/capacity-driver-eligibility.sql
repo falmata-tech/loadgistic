@@ -41,7 +41,7 @@ begin
     raise exception 'DOCUMENT_FREE_FIRST_LIVE_SETUP_INVALID';
   end if;
   command:=jsonb_build_object('vehicle_id',truck_id,'status','EMPTY','accepted_loads','BOTH',
-    'availability_geometry','ROUTE','visibility','OPEN','location_source','DEVICE_OBSCURED',
+    'availability_geometry','ROUTE','visibility','OPEN','sharing_mode','BOTH','location_source','DEVICE_OBSCURED',
     'approximate_lat',9.03,'approximate_lng',38.76,'location_precision_km',20,
     'current_route_places',jsonb_build_array(
       jsonb_build_object('place_ref',(select id from public.place_catalog where name='Sebeta' limit 1)),
