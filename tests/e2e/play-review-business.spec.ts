@@ -109,8 +109,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
   evidence.stage='OWNER_LOGIN';record();
   const owner=await ownerContext.newPage(),ownerToken=await signIn(owner,ownerEmail);evidence.ownerSignedIn=true;
   evidence.stage='OWNER_CREATE';record();
-  // The reviewer enters its second workspace through this local review route;
-  // the provider shell no longer exposes a workspace switch in navigation.
+  // A provider with no current business workspace enters the creation flow.
   await owner.goto('/workspaces');
   await expect(owner.getByText('Your workspaces',{exact:true})).toBeVisible();
   await owner.getByRole('button',{name:/Shipper \/ broker workspace/}).last().click();
@@ -125,6 +124,15 @@ test('Play reviewer owner and teammate use one private business workspace throug
   created.workspace=workspaceId;evidence.ownerCreated=true;evidence.privateFlag=privateFlag==='true';
   await expect(owner).toHaveURL(/\/?\?view=private$/,{timeout:30_000});
   expect(evidence.privateFlag).toBe(true);
+  evidence.stage='OWNER_SWITCH';record();
+  await owner.getByRole('button',{name:'Account',exact:true}).click();
+  await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();
+  await owner.getByRole('button',{name:/Transport Provider.*Your vehicles/}).click();
+  await expect(owner.getByRole('tab',{name:'Home',exact:true})).toBeVisible();
+  await owner.getByRole('button',{name:'Account',exact:true}).click();
+  await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();
+  await owner.getByRole('button',{name:new RegExp(`Play review ${nonce}`)}).click();
+  await expect(owner).toHaveURL(/\/?\?view=private$/,{timeout:30_000});
   evidence.stage='OWNER_READS';record();
   await businessRead(owner,ownerToken,'/capacity/discovery');evidence.ownerCapacity=true;
   await businessRead(owner,ownerToken,'/tracking');evidence.ownerTracking=true;

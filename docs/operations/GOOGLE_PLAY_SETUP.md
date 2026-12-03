@@ -602,6 +602,22 @@ credentials remain only in the protected local credentials file. The browser
 location view is informational; it is not evidence
 of Android's pre-permission dialog, closed-phone tracking or the required video.
 
+After the private Enterprise reviewer setup is applied, the registered independent
+reviewer can open **Account → Switch workspace → Private review Enterprise**
+to see two privately shared trucks. One belongs to the synthetic fleet and the
+other to the independent reviewer. The independent truck's planned stops are
+authored sample data. The existing broker shows the ordinary licence requirement.
+Use **Account → Switch workspace → Transport Provider** to return to the driver view.
+
+The operator compiles the inspected private binding receipt with
+`node scripts/compile-play-review-enterprise.mjs <receipt> --rehearse`.
+The resulting SQL checks the original workspace selection, active assignments,
+exact report timestamps and publisher eligibility, then rolls back. After a
+successful rehearsal, `--apply` compiles the committing transaction. Both
+verify the private feed contains exactly the two expected trucks and check for
+outbound email or push writes. Keep the receipt and compiled files in the
+protected release directory.
+
 The owner approved these screens on October 9. Full local quality 488/488,
 native 127/127, Doctor 21/21, all 52 SQL suites, affected phone workflows, actual
 web/Android builds and the 5,000-truck gate pass. Protected fresh backup restores

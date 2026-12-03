@@ -44,6 +44,14 @@ The release export generated all 174 web pages. Mobile type checking, lint,
 The repository quality run passed 1,735 tests, with the opt-in email test
 also passing separately in the local Mailpit inbox. See the [example refresh
 runbook](operations/EXAMPLE_NETWORK_REFRESH.md) for the retained workflow.
+With 5,000 synthetic trucks, the isolated public preview returned its first
+page in 683 ms and its fully reserved future-trip match in 77 ms. All seven
+existing queries passed the five-second limit. Route search took 4.92 seconds,
+and a contended run exceeded the limit on the cluster overview at 5.82 seconds.
+Both runs rolled back the synthetic benchmark records. The full hosted schema
+247 export restored into an isolated PostgreSQL 17.11 instance. All 34 candidate
+migrations through 281 applied in order. The resulting 151 public tables all had
+row-level security enabled. The schema rehearsal contained no customer rows.
 
 ## December 2 owner-request reconciliation
 

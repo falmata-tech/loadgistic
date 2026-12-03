@@ -39,6 +39,7 @@ export default function AccountSettings(){
   <WorkspaceTaskPane active={task==='PROFILE'}><Profile embedded/></WorkspaceTaskPane>
   {capabilities.drivesTruck&&<WorkspaceTaskPane active={task==='PHOTO'}><DriverPhoto embedded/></WorkspaceTaskPane>}
   {account.session!.access?.granted&&<WorkspaceTaskPane active={task==='DOCUMENTS'}><Documents embedded scope={{kind:'ACCOUNT',includeDriver:capabilities.drivesTruck,driverId:capabilities.drivesTruck?account.session!.user.id:undefined,includeOwner:capabilities.ownsProviderAccount}}/></WorkspaceTaskPane>}
+  {!current&&Boolean(account.session!.user.businessWorkspaces?.length)&&<WorkspaceAction message="Switch workspace" icon="network" onPress={()=>router.push('/workspaces')}/>}
   {!current&&<><ErrorText message={error}/><Button secondary message="Sign out" busy={busy} onPress={()=>{void signOut();}}/></>}
  </Page>;
 

@@ -411,7 +411,7 @@ if(diagnostics){
  process.stdout.write(`Installed query plans and helper timings saved to ${planPath}\n`);
  if(incomplete.length)process.stdout.write(incomplete.join('\n')+'\n');
 }
-for(const line of combined.split(/\r?\n/).filter(line=>line.includes('LOADGISTIC_DIRECTORY_SCALE_')))process.stdout.write(line.trim()+'\n');
+for(const line of combined.split(/\r?\n/).filter(line=>line.includes('LOADGISTIC_DIRECTORY_SCALE_')||line.includes('LOADGISTIC_EXAMPLE_FUTURE_PREVIEW')))process.stdout.write(line.trim()+'\n');
 if(result.status!==0){
  const timings=combined.split(/\r?\n/).filter(line=>/^(?:SCALE_.*TOO_SLOW|LOADGISTIC_SCALE_(?:DRIVERS_)?REMAINING=|NOTICE: +LOADGISTIC_(?:OVERVIEW|UNSCOPED_SCALE|SCALE)_RESULT)/.test(line));
  throw new Error(`POSTGRES_SCALE_AUDIT_FAILED:\n${timings.join('\n')}\n${(result.stderr||'').split(/\r?\n/).filter(line=>/^(ERROR|FATAL|CONTEXT):/.test(line)).slice(-5).join('\n')||result.error?.code||result.signal||result.status}`);
