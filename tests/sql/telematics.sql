@@ -46,7 +46,7 @@ begin
  other_truck:=(create_provider_vehicle(other_owner,'{"make":"Synthetic","model":"Other GPS truck","plate":"GPS-151-OTHER","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck,'can_manage_capacity',true,'can_manage_tracking',true));
  perform set_provider_vehicle_publication(owner_id,truck,'LIVE');
- command:=jsonb_build_object('vehicle_id',truck,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','visibility','OPEN',
+ command:=jsonb_build_object('vehicle_id',truck,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','visibility','OPEN','sharing_mode','BOTH',
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.76,'location_precision_km',20,
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',(select id from place_catalog where name='Sebeta' limit 1)),jsonb_build_object('place_ref',(select id from place_catalog where name='Alem Gena' limit 1))));
  capacity_id:=publish_provider_capacity(owner_id,command);

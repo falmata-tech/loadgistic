@@ -39,7 +39,7 @@ end $workspaces$;
 do $operations$
 declare e jsonb; ids jsonb; v public.vehicles; c public.capacities; manager uuid; driver uuid; viewer record; relation jsonb;
   assignment uuid; trip jsonb; item record; route uuid; asset jsonb; saved_photo uuid;
-  revision_key text; history_kind text; reference_key text; session_id uuid; shipment uuid; tracking jsonb; report_status text;
+  generation_report boolean; revision_key text; history_kind text; reference_key text; session_id uuid; shipment uuid; tracking jsonb; report_status text;
   stops jsonb; space integer; anchor date:=current_setting('loadgistic.example_day')::date;
 begin
  for e in select value from jsonb_array_elements(current_setting('loadgistic.example_operations')::jsonb) loop
@@ -61,7 +61,9 @@ begin
   revision_key:='local-example-network-v1/'||(e->>'vehicle');
   select jsonb_agg(jsonb_build_object('place_ref',value) order by ord) into stops from jsonb_array_elements_text(e->'current') with ordinality x(value,ord);
   space:=(e->>'space')::integer;
-  if not exists(select 1 from public.audit_logs where action='LOCAL_EXAMPLE_NETWORK_REPORT' and entity_id=c.id and details->>'source'=revision_key) then
+  select exists(select 1 from public.audit_logs where action='EXAMPLE_NETWORK_GENERATION' and entity_id=v.id and details->>'report'=c.id::text)
+    into generation_report;
+  if not generation_report and not exists(select 1 from public.audit_logs where action='LOCAL_EXAMPLE_NETWORK_REPORT' and entity_id=c.id and details->>'source'=revision_key) then
     if c.id<>(ids->>'report')::uuid then raise exception 'CURRENT_EXAMPLE_REPORT_CHANGED %',e->>'vehicle';end if;
     report_status:=case when space=100 then 'EMPTY' when space=0 then 'FULL' else 'PARTIAL' end;
     shipment:=public.publish_provider_capacity(driver,jsonb_build_object('vehicle_id',v.id,'expected_report_id',c.id,'status',report_status,
@@ -72,7 +74,8 @@ begin
   end if;
   select a.id into strict assignment from public.driver_vehicle_assignments a where a.vehicle_id=v.id and a.active and a.driver_user_id=driver;
   select * into strict c from public.capacities where vehicle_id=v.id order by updated_at desc,id desc limit 1;
-  trip:=pg_temp.apply_example_network_trip(e,anchor,assignment,c.id);
+  trip:=case when generation_report then public.vehicle_trip_workspace(driver,v.id)
+    else pg_temp.apply_example_network_trip(e,anchor,assignment,c.id) end;
   perform pg_temp.apply_example_network_corridors(e,array(select value::uuid from jsonb_array_elements_text(e->'approved_scope_vehicles')));
 
   for item in select 0 as position where (e->>'currentPhoto')::boolean union all

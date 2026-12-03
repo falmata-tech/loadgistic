@@ -63,7 +63,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,loadError}
  const planned=current?.status!=='OFF_DUTY'?capacityCoverageLabel('planned',current?.availabilityGeometry,current?.route):null;
  const preferred=capacityCoverageLabel('preferred',regular[0]?.kind,regular[0]?.places);
  const regularTitle=preferred||'Preferred route';
- const sourceKind=locationSourceKind(truck.publishedLocationSource),reportedSource=sourceKind==='GPS'||sourceKind==='MOBILE'?sourceKind:null;
+ const sourceKind=locationSourceKind(truck.publishedLocationSource),reportedSource=sourceKind==='GPS'||sourceKind==='MOBILE'||sourceKind==='EXAMPLE'?sourceKind:null;
  const currentLocation=currentCapacityLocation(truck);
  const reportedLocation:TrackingArea|null=reportedSource&&currentLocation?.coordinate?{latitude:currentLocation.coordinate[1],longitude:currentLocation.coordinate[0],radius:currentLocation.radius,area:currentLocation.area,updatedAt:currentLocation.updatedAt,source:reportedSource,...(truck.locationIsDemo?{demo:true as const}:{})}:null;
  const coverage=current?.availabilityGeometry==='ROUTE'&&current.status!=='OFF_DUTY'?{kind:'ROUTE' as const,places:current.route,partial:current.status==='PARTIAL'}:undefined;

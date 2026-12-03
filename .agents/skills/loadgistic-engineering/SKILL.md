@@ -29,7 +29,7 @@ fit and desktop/phone experience checks. Keep its product-specific design detail
 there instead of expanding this general engineering skill.
 
 For marketplace and workflow changes, keep the example-data contract with the
-changed behavior. Refresh the operator-controlled examples in place, including
+changed behavior. Generate a fresh report and verify the current and two upcoming trips for every eligible operator-owned truck, including
 existing rows that would otherwise disappear. Reconcile the authored records
 against actual directory, private Capacity and role-workspace results.
 Exercise each new filter with a positive and an intentional negative case.

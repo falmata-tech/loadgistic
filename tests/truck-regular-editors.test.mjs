@@ -1,3 +1,4 @@
+import {capacityTripSummary} from '../src/lib/capacity-trip-summary.js';
 import {capacitySetupSteps,nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {capacityMatchMessages} from '../src/lib/capacity-offer-decision.js';
 import {capacityJourneyInput} from '../src/lib/capacity-journey.js';
@@ -177,14 +178,14 @@ test('public legacy Planned area omits the area and any invented vehicle point',
 test('public map names planned and preferred coverage separately while retaining geometry and location privacy',()=>{
  for(const plannedGeometry of ['ROUTE'])for(const preferredGeometry of ['ROUTE','RADIUS']){
   const view=renderer(),map={getZoom:()=>6,getBounds:()=>({pad:()=>({contains:()=>true})})};
-  const component=view.compile('../src/components/public-capacity-map-leaflet.tsx',{...common,Localized:({as,...props})=>({type:as||'div',props}),MapContainer:'MapContainer',Circle:'Circle',CircleMarker:'CircleMarker',Tooltip:'Tooltip',Marker:'Marker',Popup:'Popup',BaseMapTiles:'BaseMapTiles',OffsetPolyline:'OffsetPolyline',isTrailerVehicleConfiguration:()=>false,L:{divIcon:()=>({}),latLng:(lat,lng)=>({lat,lng,distanceTo:other=>Math.hypot(lat-other.lat,lng-other.lng)})},useMap:()=>map,useMapEvents(){},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,capacityStatusPresentation,capacityMapColors,localizedUpdateLabel:value=>value||'Reported earlier'}).PublicCapacityMapLeaflet;
+  const component=view.compile('../src/components/public-capacity-map-leaflet.tsx',{...common,Localized:({as,...props})=>({type:as||'div',props}),MapContainer:'MapContainer',Circle:'Circle',CircleMarker:'CircleMarker',Tooltip:'Tooltip',Marker:'Marker',Popup:'Popup',BaseMapTiles:'BaseMapTiles',OffsetPolyline:'OffsetPolyline',isTrailerVehicleConfiguration:()=>false,L:{divIcon:()=>({}),latLng:(lat,lng)=>({lat,lng,distanceTo:other=>Math.hypot(lat-other.lat,lng-other.lng)})},capacityTripSummary,capacityJourneyInput:value=>value||'',useMap:()=>map,useMapEvents(){},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,capacityStatusPresentation,capacityMapColors,localizedUpdateLabel:value=>value||'Reported earlier'}).PublicCapacityMapLeaflet;
   const boundary=[{...point('Sululta'),lat:9.18,lng:38.75},{...point('Bishoftu'),lat:8.75,lng:38.98},{...point('Sebeta'),lat:8.91,lng:38.62}],route=[{...point('Addis Ababa'),lat:9.03,lng:38.75},{...point('Adama'),lat:8.54,lng:39.27}];
   const item={id:'planned-preferred',provider_name:'Synthetic provider',status:'EMPTY',availability_geometry:plannedGeometry,current_signal_geometry_visible:true,location_lat:null,location_lng:null,capacity_area_boundary:boundary,current_route_points:route,recurring_corridors:[{id:'regular',geometry:preferredGeometry,route_points:route,area_boundary:boundary}]},original=structuredClone(item);
-  const props={items:[item],viewer:null,selectedId:item.id,onSelect(){},onDeselect(){}},planned=plannedGeometry==='ROUTE'?'Planned route':'Planned area',preferred=preferredGeometry==='ROUTE'?'Preferred route':'Preferred area';let tree=view.render(component,props);
+  const props={items:[item],viewer:null,selectedId:item.id,onSelect(){},onDeselect(){}},planned=plannedGeometry==='ROUTE'?'Current route':'Planned area',preferred=preferredGeometry==='ROUTE'?'Preferred route':'Preferred area';let tree=view.render(component,props);
   for(const label of [planned,preferred]){
    const action=find(tree,'button',node=>node.props['aria-label']===label);assert.ok(action,label);action.props.onClick();tree=view.render(component,props);
    const dialog=find(tree,'dialog');assert.equal(dialog.props['aria-label'],label);assert.ok(find(dialog,'Text',node=>node.props.message===label));
-   if(label==='Planned route')assert.equal(nodes(find(dialog,'ol')).filter(node=>node.type==='li').length,2);
+   if(label==='Current route')assert.equal(nodes(find(dialog,'ol')).filter(node=>node.type==='li').length,2);
    if(label.endsWith('area'))assert.equal(nodes(find(dialog,'ul')).filter(node=>node.type==='li').length,3);
    if(label==='Preferred route')assert.ok(find(dialog,'Text',node=>node.props.message==='Both directions'));
   }

@@ -3,6 +3,7 @@ import {CapacityTruckContact,CapacityTruckDetails} from './capacity-truck-detail
 import {ExampleCargoPhoto} from './example-cargo-photo';
 import {BusinessCargoSpacePhoto} from './business-cargo-space-photo';
 import {capacityDetailFrame} from '../map/capacity-detail-frame';
+import {capacityTripSummary} from '../../../../src/lib/capacity-trip-summary.js';
 import {useLanguage} from '../localization/provider';
 import {focusedMarkers,type MapPoint} from '../map/focused-markers';
 import {capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets} from '../map/capacity-clusters';
@@ -173,12 +174,15 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  };
  const activePathIndex=info?paths.findIndex(path=>path.key===info.key):-1;
  const active=info?.id===selectedIdentity&&info&&(info.kind==='truck'||activePathIndex>=0)?{...info,index:activePathIndex}:null;
- const detailFrame=active?.kind==='truck'?capacityDetailFrame(modalFrame,windowSize):modalFrame;
+ const showingTrip=active?.kind==='current'||active?.kind==='leg';
+ const detailFrame=active?.kind==='truck'||showingTrip?capacityDetailFrame(modalFrame,windowSize):modalFrame;
  const measureModal=useCallback(()=>host.current?.measureInWindow((left,top,width,height)=>{if(width&&height)setModalFrame({left,top,width,height});}),[]);
  const activeKey=active?.key;
  useEffect(()=>{if(activeKey)measureModal();},[activeKey,measureModal,windowSize.width,windowSize.height]);
- const label=(kind:InfoKind,index=active?.index??-1)=>kind==='truck'?'Vehicle details':kind==='location'?(selected?.locationIsLastReported?'Last reported area':'Approximate location'):kind==='leg'?'Planned route':kind==='regular'?(selected?.regular[paths[index]?.routeIndex??0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):(privatePhotoWorkspaceId||selected?.currentRouteId||selected?.plannedLegs?.length||selected?.matchedRoutes?.length?'Current route':'Planned route');
+ const label=(kind:InfoKind,index=active?.index??-1)=>kind==='truck'?'Vehicle details':kind==='location'?(selected?.locationIsLastReported?'Last reported area':'Approximate location'):kind==='leg'?'Planned route':kind==='regular'?(selected?.regular[paths[index]?.routeIndex??0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):'Current route';
  const choices: {kind:InfoKind;index:number;key:string}[]=selected?[{kind:'truck',index:-1,key:'truck'},...paths.map((path,index)=>({kind:path.kind,index,key:path.key}))]:[];
+ const tripChoices=choices.filter(choice=>choice.kind==='current'||choice.kind==='leg');
+ const showTripOverview=showingTrip&&tripChoices.length>1;
  const actionLabel=(kind:InfoKind,index:number)=>{
   const title=t(kind==='truck'?'Vehicle and driver':label(kind,index));
   const routeIndex=paths[index]?.routeIndex??0;
@@ -241,7 +245,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
         <Image source={{uri:apiOrigin+vehicleConfigurationImage(item!.configuration)}} resizeMode="contain" style={styles.image}/>
        </View>
        {item!.latitude!==null&&item!.longitude!==null&&locationSourceKind(item!.locationSource)&&<View pointerEvents="none" style={[styles.sourceBadge,{borderColor:locationSourceColor(item!.locationSource)}]}>
-        <AppIcon name={locationSourceKind(item!.locationSource)==='GPS'?'gps':'phone'} size={13} color={locationSourceColor(item!.locationSource)}/>
+        <AppIcon name={item!.locationSource==='EXAMPLE'?'pin':locationSourceKind(item!.locationSource)==='GPS'?'gps':'phone'} size={13} color={locationSourceColor(item!.locationSource)}/>
        </View>}
        {isOwn&&<View pointerEvents="none" style={styles.ownBadge}><Text style={styles.ownBadgeText}>★</Text></View>}
        {percent!==null&&<View pointerEvents="none" aria-hidden style={styles.spaceBadge}><Text style={styles.spaceBadgeText}>{percent}%</Text></View>}
@@ -292,13 +296,24 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   </View>
  </Modal>}
  {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal accessibilityLabel={active.kind==='truck'&&selected.accountIsDemo&&examplesDisclosed?t('Example vehicle'):undefined} style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:colors[active.kind]}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView testID={active.kind==='truck'?'vehicle-overview-content':undefined} style={{flexGrow:0,flexShrink:1}} contentContainerStyle={active.kind==='truck'?{padding:10,gap:7}:{padding:14,gap:12}}>
+ {active.kind==='truck'&&tripChoices.length>0?<Pressable accessibilityRole="button" accessibilityLabel={t('Trip schedule')} onPress={()=>setInfo({id:selectedIdentity!,kind:tripChoices[0].kind,key:tripChoices[0].key})} style={styles.openTrips}><AppIcon name="route" size={16} color={palette.blue}/><Text style={styles.tripTitle}>{t('Trip schedule')}</Text><Text style={styles.tripMeta}>{tripChoices.length}</Text></Pressable>:null}
+ {showTripOverview?<View accessibilityLabel={t('Trip schedule')} style={styles.tripList}>{tripChoices.map(choice=>{
+  const current=choice.kind==='current',number=(paths[choice.index]?.routeIndex??0)+1;
+  const scheduled=current?undefined:selected.plannedLegs?.[number-1];
+  const summary=capacityTripSummary({current,number,points:current?selected.currentPoints:scheduled?.points||[],starts:current?selected.journeyStartAt:scheduled?.starts,ends:current?selected.journeyEndAt:scheduled?.ends,space:current?selectedSpace:scheduled?.reserved,locale,t});
+  const pressed=active.key===choice.key;
+  return <Pressable key={choice.key} accessibilityRole="button" accessibilityState={{selected:pressed}} accessibilityLabel={[summary.title,summary.endpoints,summary.when,summary.space].join(' · ')} onPress={()=>setInfo({id:selectedIdentity!,kind:choice.kind,key:choice.key})} style={[styles.tripRow,pressed&&styles.selectedTrip]}>
+   <View style={styles.tripRowTitle}><Text style={styles.tripTitle}>{summary.title}</Text><Text style={styles.tripEndpoints}>{summary.endpoints}</Text></View>
+   <Text style={styles.tripMeta}>{summary.when}</Text><Text style={styles.tripSpace}>{summary.space}</Text>
+  </Pressable>;
+ })}</View>:null}
  {active.kind==='truck'?<CapacityTruckDetails compact={Boolean(privatePhotoWorkspaceId||examplePhoto)} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:examplePhoto&&selected.accountIsDemo?<ExampleCargoPhoto key={selected.id}/>:null}/>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
  {regular&&!area&&<Text style={styles.summary}>{t('Both directions')}</Text>}
  {active?.kind==='current'&&selected?.journeyStartAt?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(selected.journeyStartAt).replace('T',' ')})}</Text>:null}
  {active?.kind==='current'&&selected?.journeyEndAt?<Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(selected.journeyEndAt).replace('T',' ')})}</Text>:null}
- {leg&&<><Text style={styles.summary}>{plannedSpaceSummary(leg.reserved,t)}</Text>{Boolean(reportedAt)&&<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>}<Text style={styles.infoText}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>{leg.starts&&leg.ends?<><Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(leg.starts).replace('T',' ')})}</Text><Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(leg.ends).replace('T',' ')})}</Text></>:<Text style={styles.infoText}>{t('Dates not provided')}</Text>}</>}
- {!leg&&!regular&&!selected.journeyStartAt&&!selected.journeyEndAt&&<Text style={styles.infoText}>{t('Dates not provided')}</Text>}
- {!leg&&!regular&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
+ {leg&&<>{!showTripOverview||leg.reserved===100?<Text style={styles.summary}>{plannedSpaceSummary(leg.reserved,t)}</Text>:null}{Boolean(reportedAt)&&<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>}<Text style={styles.infoText}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>{leg.starts&&leg.ends?<><Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(leg.starts).replace('T',' ')})}</Text><Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(leg.ends).replace('T',' ')})}</Text></>:<Text style={styles.infoText}>{t('Dates not provided')}</Text>}</>}
+ {!showTripOverview&&!leg&&!regular&&!selected.journeyStartAt&&!selected.journeyEndAt&&<Text style={styles.infoText}>{t('Dates not provided')}</Text>}
+ {!showTripOverview&&!leg&&!regular&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
  {regular&&!area?<Text style={styles.infoText}>{routeNames?.map(point=>point.label).join(' ↔ ')}</Text>:<View style={area?styles.areaPlaces:undefined}>{routeNames?.map((point,index)=>area?<Text key={index} style={styles.areaPlace}>{point.label}</Text>:<View key={index}><View style={styles.stop}><Text style={[styles.stopNumber,{borderColor:colors[active.kind]}]}>{index+1}</Text><Text style={[styles.infoText,{flex:1,fontWeight:'600'}]}>{point.label}</Text></View>{index<(routeNames?.length||0)-1&&<Text style={[styles.direction,{color:colors[active.kind]}]}>↓</Text>}</View>)}</View>}
  {privatePhotoWorkspaceId&&selected.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId}/>:null}
  {!regular&&!leg&&<Text style={styles.update}>{localizedUpdateLabel(selected.capacityAge,t)}</Text>}
@@ -308,6 +323,16 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  </View>;
 }
 const styles=StyleSheet.create({
+ tripList:{gap:4},
+ tripRow:{borderWidth:1,borderColor:palette.borderSoft,borderRadius:7,paddingVertical:5,paddingHorizontal:8,gap:2,backgroundColor:'#fff',minHeight:44},
+ selectedTrip:{borderColor:palette.blue,backgroundColor:palette.blueSoft},
+ tripRowTitle:{flexDirection:'row',alignItems:'baseline',flexWrap:'wrap',gap:4},
+ tripTitle:{fontSize:12,lineHeight:16,color:palette.blue,fontWeight:'700'},
+ tripEndpoints:{flexShrink:1,fontSize:13,lineHeight:17,color:palette.ink,fontWeight:'700'},
+ tripMeta:{fontSize:12,lineHeight:16,color:palette.muted},
+ tripSpace:{fontSize:12,lineHeight:16,color:palette.ink,fontWeight:'600'},
+ openTrips:{minHeight:44,borderRadius:7,borderWidth:1,borderColor:palette.borderSoft,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:10},
+
  matchLabel:{fontSize:11,fontWeight:'700',color:'#05605b',marginTop:3},
  mapKey:{position:'absolute',left:12,maxWidth:230,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:'#fff',overflow:'hidden'},
  mapKeyToggle:{minHeight:44,paddingHorizontal:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10},mapKeyTitle:{fontSize:12,fontWeight:'700',color:palette.ink},

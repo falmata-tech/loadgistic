@@ -1,4 +1,10 @@
 {
+  "Cargo vans": "Gaadiidka xamuulka yaryar",
+  "Cargo van": "Gaari xamuul yar",
+  "Trip schedule": "Jadwalka safarrada",
+  "Scheduled trip {number}": "Safarka qorshaysan {number}",
+  "{start} → {end} EAT": "{start} → {end} EAT",
+  "You can plan two routes ahead. Start or remove saved routes to make room.": "Waxaad sii qorshayn kartaa laba waddo. Si aad mid kale u darto, bilow ama ka saar waddooyinka kaydsan.",
   "Based in {city}": "Xaruntiisu waa {city}",
   "The pin marks the transporter’s base city.": "Calaamaddu waxay muujinaysaa magaalada uu gaadiidluhu saldhigga ku leeyahay.",
   "Expand details": "Ballaar faahfaahinta",

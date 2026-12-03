@@ -1,4 +1,8 @@
 {
+  "Trip schedule": "Sagantaa imalaa",
+  "Scheduled trip {number}": "Imala karoorfame {number}",
+  "{start} → {end} EAT": "{start} → {end} EAT",
+  "You can plan two routes ahead. Start or remove saved routes to make room.": "Daandiiwwan itti aanan lama karoorfachuu dandeessa. Kan biraa dabaluuf daandiiwwan ol kaa’aman jalqabi ykn haqi.",
   "Based in {city}": "Buufanni isaa {city} keessa jira",
   "The pin marks the transporter’s base city.": "Mallattoon kun magaalaa buufata geejjibaa agarsiisa.",
   "Expand details": "Bal’inaan ilaali",
@@ -1833,6 +1837,7 @@
   "WhatsApp": "WhatsApp",
   "Watch introduction": "Viidiyoo seensaa ilaalaa",
   "Mini trucks": "Konkolaattota fe’umsaa xixiqqoo",
+  "Cargo van": "Vaanii fe’umsaa",
   "Cargo vans": "Vaanii fe’umsaa",
   "Pickup trucks": "Piikaappii",
   "Light-duty trucks": "Konkolaattota fe’umsaa salphaa",

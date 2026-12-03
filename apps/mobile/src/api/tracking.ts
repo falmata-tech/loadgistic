@@ -11,6 +11,6 @@ export const statusLabel = (value: string) => labels[value] || value;
 // Old clients can still receive retired provenance from a prior API. Keep its
 // stored history separate from the current location shown to a recipient.
 export function currentTrackingLocation(value:TrackingLocation|null):TrackingLocation|null{
- if(value?.source!=null&&!locationSourceKind(value.source))return null;
+ if(value?.source!=null&&!['GPS','MOBILE'].includes(locationSourceKind(value.source)||''))return null;
  return value;
 }

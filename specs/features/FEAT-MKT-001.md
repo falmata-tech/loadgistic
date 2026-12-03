@@ -11,6 +11,14 @@ rollout: Release the public capacity surface with retired-route redirects, purge
 
 ## Directory discovery and private map preview — December 2
 
+Given an ordinary transporter has published a truck and a public profile, when
+a visitor opens that profile, the visitor can see the truck and its current
+verification. Switching its capacity to private preserves the public profile.
+Directory map opt-in is a separate choice. Withdrawing the profile, moderation
+or a private review workspace removes public access to the truck.
+Featured fleet size counts published trucks. Its availability indicator requires
+a marked example with an open report, a current driver and a valid planned route.
+
 Given a transporter publishes their profile and opts into the public map, when
 a visitor selects the transporter, they can open the published profile, choose
 a fleet truck, and inspect preferred routes and current reviewed credentials.

@@ -554,6 +554,9 @@ jobs:
           cat scripts/play-review-enterprise.sql tests/sql/play-review-enterprise.sql |
             docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1'
 
+      - name: Verify the two-upcoming-route limit and preserve historical private plans
+        run: docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1' < tests/sql/two-upcoming-routes.sql
+
       - name: Verify audit authorization and privacy regressions with rollback
         run: |
           for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space pilot-operations example-private-network example-map-driver-scope provider-visibility-reminders transporter-directory cargo-space-photos cargo-space-photo-filter route-cargo-photos example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \

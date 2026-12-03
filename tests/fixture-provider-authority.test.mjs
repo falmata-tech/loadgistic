@@ -142,6 +142,23 @@ test('the checked-in fixture manifest covers 30 known providers and 143 named tr
   }
 });
 
+test('fresh local directory listings require a published, reviewed example scope and respect opt-outs',()=>{
+  const document=JSON.parse(fs.readFileSync(new URL('../resources/fixtures/managed-market.json',import.meta.url)));
+  const manifest=JSON.parse(fs.readFileSync(new URL('../resources/fixtures/provider-authority.json',import.meta.url)));
+  const fresh=planFor(document,manifest).tables.company_pages;
+  assert.equal(fresh.filter(page=>page.directory_listed).length,30);
+  assert.ok(fresh.find(page=>page.organization_id==='org-public-fleet-01')?.directory_listed);
+  assert.ok(fresh.find(page=>page.provider_profile_id==='profile-public-owner-05')?.directory_listed);
+  assert.ok(document.tables.company_pages.every(page=>page.directory_listed===undefined));
+
+  const [first,second]=document.tables.company_pages;
+  first.directory_listed=false;
+  second.published=0;
+  document.tables.company_pages.push({id:'unreviewed',organization_id:'elsewhere',published:1,directory_listed:true});
+  const changed=planFor(document,manifest).tables.company_pages;
+  for(const id of [first.id,second.id,'unreviewed'])assert.equal(changed.find(page=>page.id===id).directory_listed,false);
+});
+
 test('every synthetic source has a unique valid PDF with an unmistakable fictional label',()=>{
   const pair=sample();const paths=new Set();
   for(const fact of pair.manifest.attestations){

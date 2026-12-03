@@ -2,7 +2,7 @@ import {capacityJourneyWindow} from './capacity-journey.js';
 
 // FEAT-MKT-001: one bounded canonical value per OR group; groups remain ANDed.
 export const CAPACITY_FILTER_CHOICES=Object.freeze({
- vehicleCategory:Object.freeze(['Courier car','Cargo van','Pickup truck','Pickup stake body','Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck','Light Stake Body Truck','Light Box Truck','Medium Stake Body Truck','Medium Box Truck','Heavy Rigid Stake Body Truck','Heavy Rigid Stake Body Truck + Trailer','Tractor + Container Trailer','Tractor + Dry Van Trailer','Tractor + Heavy Equipment Trailer']),
+ vehicleCategory:Object.freeze(['Cargo van','Pickup truck','Pickup stake body','Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck','Light Stake Body Truck','Light Box Truck','Medium Stake Body Truck','Medium Box Truck','Heavy Rigid Stake Body Truck','Heavy Rigid Stake Body Truck + Trailer','Tractor + Dry Van Trailer']),
  status:Object.freeze(['EMPTY','PARTIAL','FULL']),loadType:Object.freeze(['FTL','PTL']),
  stopOption:Object.freeze(['MULTI_PICK','MULTI_DROP']),freshness:Object.freeze(['FRESH','UPDATE_NEEDED']),
  locationSource:Object.freeze(['GPS','MOBILE'])

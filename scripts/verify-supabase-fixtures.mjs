@@ -36,17 +36,18 @@ const {data:vehicleCatalog,error:vehicleCatalogError}=await service.from('vehicl
   .select('id,cargo_configuration,trailer_interchangeable,supported_trailer_configurations').eq('active',true);
 if(vehicleCatalogError||vehicleCatalog.length!==143)throw new Error('SUPABASE_FIXTURE_VERIFY_VEHICLE_CATALOG_READ_FAILED');
 const vehicleCount=configuration=>vehicleCatalog.filter(vehicle=>vehicle.cargo_configuration===configuration).length;
-if(vehicleCount('Courier car')!==12||vehicleCount('Courier motorcycle')!==0
+if(vehicleCount('Courier car')!==0||vehicleCount('Courier motorcycle')!==0
   ||vehicleCount('Heavy Rigid Stake Body Truck')!==2
   ||vehicleCount('Heavy Rigid Stake Body Truck + Trailer')!==2
-  ||vehicleCount('Tractor + Container Trailer')!==2
-  ||vehicleCount('Tractor + Dry Van Trailer')!==2
-  ||vehicleCount('Tractor + Heavy Equipment Trailer')!==2){
+  ||vehicleCount('Tractor + Container Trailer')!==0
+  ||vehicleCount('Tractor + Dry Van Trailer')!==6
+  ||vehicleCount('Tractor + Heavy Equipment Trailer')!==0){
   throw new Error('SUPABASE_FIXTURE_VERIFY_VEHICLE_CATALOG_MIX_FAILED');
 }
 const tractors=vehicleCatalog.filter(vehicle=>String(vehicle.cargo_configuration).startsWith('Tractor + '));
 if(tractors.some(vehicle=>!vehicle.trailer_interchangeable
   ||!Array.isArray(vehicle.supported_trailer_configurations)
+  ||vehicle.supported_trailer_configurations.length!==1
   ||!vehicle.supported_trailer_configurations.includes(vehicle.cargo_configuration))){
   throw new Error('SUPABASE_FIXTURE_VERIFY_TRACTOR_CONFIGURATION_FAILED');
 }

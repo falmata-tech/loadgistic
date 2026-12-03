@@ -18,7 +18,7 @@ export type CapacitySignal = {
   latitude: number | null; longitude: number | null;
   capacityAge: string; capacityConfirmationNeeded?:boolean;
   locationAge: string; locationIsLastReported?:boolean;
-  configuration:string; locationSource?:'GPS'|'MOBILE'|null;locationIsDemo?:boolean;
+  configuration:string; locationSource?:'GPS'|'MOBILE'|'EXAMPLE'|null;locationIsDemo?:boolean;
   geometry:'ROUTE'|'RADIUS'|null; currentVisible:boolean; currentPoints:SignalPoint[];
   currentRouteId?:string; matchedRoutes?:string[];
   plannedLegs?:{routeId?:string;reserved?:number|null;spaceUpdatedAt?:string;points:SignalPoint[];starts:string;ends:string;inquiries:boolean}[];
@@ -84,7 +84,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       partialLoadOwners:partialLoadOwnerStates.includes(text(row.partial_load_owners))?text(row.partial_load_owners):undefined,
       matchSources:Array.isArray(row.geographic_match_sources)?row.geographic_match_sources.slice(0,3):[],
       acceptsMultiPick:row.accepts_multi_pick===true,acceptsMultiDrop:row.accepts_multi_drop===true,
-      latitude,longitude,locationIsDemo:currentVisible&&latitude!==null&&longitude!==null&&row.location_is_demo===true,
+      latitude,longitude,locationIsDemo:currentVisible&&latitude!==null&&longitude!==null&&(row.location_is_demo===true||locationSource==='EXAMPLE'),
       capacityAge:text(row.capacity_updated_label), capacityConfirmationNeeded:row.capacity_confirmation_needed===true,
       locationAge:locationSource?text(row.location_updated_label):'',locationIsLastReported:row.location_is_last_reported===true,locationSource,
       configuration:text(row.cargo_configuration),geometry:row.availability_geometry==='ROUTE'?'ROUTE':null,
@@ -121,6 +121,7 @@ export function capacityUrl(baseUrl: string, query: string, cursor = '', filters
   if (base.protocol !== 'https:' && !(base.protocol === 'http:' && local)) throw new Error('HTTPS is required');
   const url = new URL('/api/public/capacity', base);
   url.search = discoveryParams(query,filters).toString();
+  url.searchParams.set('exampleLocations','1');
   if (cursor) url.searchParams.set('cursor', cursor);
   return url.toString();
 }

@@ -1,3 +1,4 @@
+import {capacitySourceResponse} from '@/lib/capacity-source-response';
 import { NextRequest, NextResponse } from 'next/server.js';
 import { listPublicCapacityCursor } from '@/lib/capacity-market.js';
 import {capacityFilterParams} from '@/lib/capacity-filter-values.js';
@@ -22,7 +23,7 @@ export async function GET(request:NextRequest){
   };
   try{
     const result=await listPublicCapacityCursor(filters,{cursor:params.get('cursor')||'',pageSize:14});
-    return NextResponse.json(result,{headers:noStoreHeaders});
+    return NextResponse.json(capacitySourceResponse(result,params),{headers:noStoreHeaders});
   }catch{
     return NextResponse.json({error:'Could not finish loading vehicles. Please try again.'},{status:503,headers:noStoreHeaders});
   }

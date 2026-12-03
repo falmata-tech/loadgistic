@@ -70,7 +70,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         await expect(pane).not.toHaveAttribute('style',before!);await expect(page.locator('.leaflet-pan-anim')).toHaveCount(0);
       }
-      for(const [selector,label] of [[current,'Planned route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','approximate location']]){
+      for(const [selector,label] of [[current,'Current route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','approximate location']]){
         const signal=page.locator(selector);
         await expect.poll(()=>signal.evaluate(async(element:SVGPathElement)=>{
           const signature=()=>{const m=element.getScreenCTM();return JSON.stringify([element.getAttribute('d'),m?.a,m?.d,m?.e,m?.f]);};

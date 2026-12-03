@@ -1,7 +1,7 @@
 import {useRef,useState} from 'react';
 import {StyleSheet,Text,View} from 'react-native';
 import {AppIcon} from './app-icon';
-import {tripPlanPath,tripLegInput,startTripCommand,validSpaceEstimate,type TripPlan} from '../../../../src/lib/trip-plan';
+import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripPlanPath,tripLegInput,startTripCommand,validSpaceEstimate,type TripPlan} from '../../../../src/lib/trip-plan';
 import {capacityJourneyInput} from '../../../../src/lib/capacity-journey.js';
 import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
@@ -62,7 +62,7 @@ export function TripPlanEditor({vehicle,open,onOpenChange,onBusy,onUpdate,onStar
     <View style={styles.action}><Button secondary disabled={busy} message="Edit" onPress={()=>edit(i)}/></View>
    </View>
   </View>)}
-  {plan.legs.length<12&&<Button secondary message="Add planned route" onPress={()=>edit(plan.legs.length)}/>}
+  {plan.legs.length<MAX_UPCOMING_ROUTES?<Button secondary message="Add planned route" onPress={()=>edit(plan.legs.length)}/>:<Copy message={ROUTE_LIMIT_MESSAGE}/>}
  </>}
  {plan&&!!starting&&<><Copy>{plan.legs.find(l=>l.route_id===starting)?.route_points.map(p=>p.label).join(' → ')}</Copy>
  <Field message="Space available now (%)" keyboardType="number-pad" value={free} onChangeText={setFree} maxLength={3} placeholder="0–100"/>

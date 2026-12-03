@@ -7,11 +7,11 @@ import { markerLocation,project,signalPaths,separateMarkers } from '../src/map/c
 const raw={id:'truck1',status:'EMPTY',assigned_driver_first_name:'Driver',location_lat:null,location_lng:null,availability_geometry:'ROUTE',current_route_points:[{lat:9,lng:38,label:'A'},{lat:10,lng:39,label:'B'}],recurring_corridors:[{geometry:'ROUTE',route_points:[{lat:8,lng:39,label:'C'},{lat:10,lng:39,label:'B'},{lat:9,lng:38,label:'A'}]}]};
 const parse=row=>parseCapacityPage({items:[row],hasMore:false}).items[0];
 test('location source is one canonical multi-filter group on public and private maps',async()=>{
- const filters={locationSource:'MOBILE,GPS,MOBILE',vehicleCategory:'Courier car,Cargo van'};
+ const filters={locationSource:'MOBILE,GPS,MOBILE',vehicleCategory:'Pickup truck,Cargo van'};
  const urls=[];const response=async url=>{urls.push(String(url));return Response.json({items:[],hasMore:false,nextCursor:null});};
  await loadCapacity('https://loadgistic.com','',new AbortController().signal,()=>{},response,filters);
  await loadSharedCapacity('',new AbortController().signal,()=>{},async path=>{urls.push('https://loadgistic.com'+path);return {items:[],hasMore:false,nextCursor:null};},filters);
- assert.equal(urls.length,2);for(const url of urls){const params=new URL(url).searchParams;assert.equal(params.get('locationSource'),'GPS,MOBILE');assert.equal(params.get('vehicleCategory'),'Cargo van,Courier car');assert.equal(params.getAll('locationSource').length,1);}
+ assert.equal(urls.length,2);for(const url of urls){const params=new URL(url).searchParams;assert.equal(params.get('locationSource'),'GPS,MOBILE');assert.equal(params.get('vehicleCategory'),'Cargo van,Pickup truck');assert.equal(params.getAll('locationSource').length,1);}
  assert.equal(filterCount({locationSource:'GPS,MANUAL,MOBILE'}),1);
  assert.equal(discoveryParams('',{locationSource:''}).has('locationSource'),false);
  assert.equal(peopleSearchFilters({...filters,provider:'selected',truck:'selected-truck'}).locationSource,filters.locationSource);
@@ -44,7 +44,7 @@ test('cargo photos are filterable only inside a shared business workspace',async
  assert.equal(filterCount(filters),1);
 });
 test('native truck filters encode identically across public/private map pagination',async()=>{
- const filters={vehicleCategory:'Tractor + Container Trailer',truckCityPlaceRef:'city',truckCityLabel:'Private local display label',truckLocationRadiusKm:'50',ownerDocs:'IDENTITY,BUSINESS_LICENSE'};
+ const filters={vehicleCategory:'Tractor + Dry Van Trailer',truckCityPlaceRef:'city',truckCityLabel:'Private local display label',truckLocationRadiusKm:'50',ownerDocs:'IDENTITY,BUSINESS_LICENSE'};
  const urls=[];await loadCapacity('https://loadgistic.com','A&B',new AbortController().signal,()=>{},async url=>{urls.push(url);return Response.json({items:[],hasMore:false});},filters);
  await loadSharedCapacity('A&B',new AbortController().signal,()=>{},async path=>{urls.push('https://loadgistic.com'+path);return {items:[],hasMore:false};},filters);
  assert.equal(new URL(urls[0]).search,new URL(urls[1]).search);assert.equal(new URL(urls[0]).searchParams.get('vehicleCategory'),filters.vehicleCategory);assert.equal(new URL(urls[0]).searchParams.has('truckCityLabel'),false);

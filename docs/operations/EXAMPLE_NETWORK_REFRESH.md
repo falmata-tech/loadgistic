@@ -6,6 +6,27 @@ Use the same example accounts that visitors and signed-in testers will open. Aft
 
 Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in All Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted truck in the private workspace. Check that a new customer can still start with an empty network. In the directory, only published preferred corridors belong on a truck's card. A private photo belongs to a specific trip and requires the appropriate grant.
 
+The initial local fixture setup lists only the reviewed, published example
+provider pages. Refreshing existing examples preserves a provider's later
+opt-out. Verify an ordinary published transporter alongside a marked example.
+Both may show public truck identity. Only the marked example can share a
+capacity report into the visitor preview.
+
+Every deployment includes an all-vehicle generation. Each active example keeps
+its vehicle identity, audience and report history. The new report has an actual
+generation time, current space and a stationary location from the city catalog.
+An existing phone, tracker or simulator keeps its own observation and timestamp.
+Two dated trips show the transporter's estimates of reserved space. A repeated
+generation uses the same vehicle, route and report IDs. Off-duty and retired
+vehicles retain their duty state. Reporter activity never records a fictitious
+sign-in, review, shipment or physical GPS observation.
+
+The recurring compiler is `scripts/prepare-hosted-example-generation.mjs`.
+Inspect the marked fleet and the two registered private reviewers, capture their
+before-images, rehearse and apply the exact approved generation. Confirm every
+generated report and route through the relevant audience. The four named
+scenarios additionally exercise route photos, permissions and Tracking.
+
 ## Hosted release preparation
 
 The [hosted compiler](../../scripts/prepare-hosted-example-network.mjs) produces SQL files offline. Keep the inspection receipt, before-images and executable SQL in a private release folder. The compiler accepts a frozen UTC calendar date so reviewers and operators see identical dates and SQL. Recompile with a newly reviewed date if the release is delayed past its trip examples.

@@ -5,11 +5,10 @@ import {localSupportLogin} from './provider-support-helper';
 test('signed-out visitors can open the Private invitation without accessing Network or shared vehicles',async({page,request})=>{
   test.setTimeout(60_000);
   await page.goto('/');
-  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Network'})).toBeVisible();
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Network'}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Private Network',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
   const entry=page.getByTestId('private-capacity-entry');
-  await expect(entry.getByText('Sign in to see vehicles your transport partners share with you.')).toBeVisible();
+  await expect(entry.getByText('Explore example trucks. Create your network to see the vehicles your partners share.')).toBeVisible({timeout:30_000});
   await entry.getByRole('link',{name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
   await page.goto('/app/network');
@@ -23,7 +22,7 @@ test('signed-out visitors can open the Private invitation without accessing Netw
   expect((await request.post('/api/shared-capacity/otp',{data:{email:'visitor@example.test'}})).status()).toBe(410);
 });
 
-test('provider manages connections and vehicle sharing without directory access',async({page,request})=>{
+test('provider manages private connections and vehicle sharing, then browses the public directory',async({page,request})=>{
   test.setTimeout(120_000);
   const service=localAuditService(),actor=await auditProvider(service,'network-nav');
   try{
@@ -42,10 +41,10 @@ test('provider manages connections and vehicle sharing without directory access'
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   const home=page.getByRole('navigation',{name:'Home views'});
   await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'Example Network',exact:true}).click();
+  await home.getByRole('link',{name:'All Transporters',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'Example Network',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('region',{name:'Example Network',exact:true})).toBeVisible();
+  await expect(home.getByRole('link',{name:'All Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   const response=await page.request.get('/api/account-capacity');
   expect(response.status()).toBe(200);
   expect(response.headers()['cache-control']).toMatch(/no-store/i);

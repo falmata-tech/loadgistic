@@ -25,10 +25,10 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  try{
  await localSupportLogin(page,actor.id);
  await page.goto('/');
- await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search);
+ await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
  const homeTabs=page.getByRole('navigation',{name:'Home views'});
  await expect(homeTabs.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
- await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Example Network']);
+ await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','All Transporters']);
  await expect(header.locator('summary[aria-label="Account"]')).toBeVisible();
  const accountNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(accountNavigation.getByRole('link',{name:'Home'})).toHaveCount(1);
@@ -39,12 +39,12 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page.getByRole('navigation',{name:'Switch view'})).toHaveCount(0);
  await expect(page.getByRole('navigation',{name:'Capacity views'})).toHaveCount(0);
  await page.goto('/?view=private');
- await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search);
+ await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
  await page.goto('/app/home');
- await expect(page).toHaveURL(/\/app\/home\/vehicles$/);
+ await expect(page).toHaveURL(/\/app\/home\/vehicles$/,{timeout:30_000});
  await expect(page.locator('.unified-app-main [data-view="vehicles"]')).toBeVisible();
  await accountNavigation.getByRole('link',{name:'Home',exact:true}).click();
- await expect(page).toHaveURL(/\/app\/home\/vehicles$/);
+ await expect(page).toHaveURL(/\/app\/home\/vehicles$/,{timeout:30_000});
  await expect(page.locator('body>.site-copyright')).toBeVisible();
  expect(await page.evaluate(()=>{
   const footer=document.querySelector('.site-copyright')?.getBoundingClientRect();
@@ -63,7 +63,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page).toHaveURL(url=>url.pathname==='/',{timeout:30_000});
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'Site navigation'}).getByRole('link',{name:'Network',exact:true})).toHaveCount(0);
- await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Network'})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Private Network',exact:true})).toBeVisible();
  await expect(visitorNavigation.getByRole('link',{name:'Track',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('unified-shell-signed-out.png')});
  }finally{

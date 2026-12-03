@@ -1,3 +1,4 @@
+import {capacitySourceResponse} from '../src/lib/capacity-source-response.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,6 +11,7 @@ function route(path,authorized=true,failure=null){
  const source=readFileSync(new URL(path,import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const imports={
+  '@/lib/capacity-source-response':{capacitySourceResponse},
   'next/server.js':{NextResponse:{json:(body,options={})=>({body,status:options.status||200,headers:options.headers||{}})}},
   '@/lib/capacity-filter-values.js':{capacityFilterParams},
   '@/lib/capacity-market.js':{listPublicCapacityCursor:list},

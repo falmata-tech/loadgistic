@@ -11,6 +11,7 @@ import {capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capaci
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '../../../src/lib/map-initial-camera.js';
 import {locationRadiusMinimumZoom} from '../../../src/lib/map-signal-offset.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
+import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import {createCapacityCameraIntent,expandCapacityCluster} from '../src/map/capacity-camera-intent.ts';
 
 // Execute the real component/handlers with its native host and hooks substituted.
@@ -46,7 +47,7 @@ function fixture(currentVisible=true,topInset,bottomInset){
   createCapacityCameraIntent,expandCapacityCluster,
   mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
   StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',
-  markerLocation,signalBounds,signalPaths,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
+  markerLocation,signalBounds,signalPaths,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityTripSummary,createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
   vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.png',apiOrigin:'https://loadgistic.example',useLanguage:()=>({t:value=>value})};
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
  const Component=parameters.exports.default;
@@ -189,6 +190,8 @@ test('an open planned route stays on its reported space after refresh and closes
  open.node.props.onPress();f.render();
  assert.ok(visibleText().includes('Fully reserved'));
  update([second,first]);
- assert.ok(visibleText().includes('Fully reserved'));assert.ok(!visibleText().includes('Reserved space not reported'));
+ assert.ok(visibleText().includes('Fully reserved'));assert.ok(visibleText().includes('Reserved space not reported'));
+ const selectedRow=nodes(f.tree).find(({node})=>node.type==='Pressable'&&node.props.accessibilityState?.selected);
+ assert.match(selectedRow.node.props.accessibilityLabel,/A → B/);
  update([second]);assert.equal(nodes(f.tree).some(({node})=>node.type==='Modal'),false);
 });

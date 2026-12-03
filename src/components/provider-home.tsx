@@ -35,7 +35,8 @@ export async function ProviderHome({requested,searchParams}:{requested?:'vehicle
  }else if(selected==='vehicles'){
   body=<FleetWorkspace searchParams={Promise.resolve(query as Record<string,string|undefined>)} basePath={tabPath.vehicles} embedded/>;
  }else{
-  body=<TransporterDirectory signedIn/>;
+  const initialQuery=typeof query.q==='string'?query.q.trim().slice(0,100):'';
+  body=<TransporterDirectory key={initialQuery} initialQuery={initialQuery} signedIn/>;
  }
  return <div className={styles.home} data-view={selected}>
   <Localized as="nav" copy={['aria-label']} aria-label="Home views" className={styles.tabs}>{tabs.map(tab=><Link key={tab.id} href={tabPath[tab.id]} aria-current={selected===tab.id?'page':undefined} className={selected===tab.id?styles.selected:undefined}><Text message={tab.label}/></Link>)}</Localized>

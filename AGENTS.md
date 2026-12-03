@@ -87,7 +87,13 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 
 - When a change affects a marketplace field, filter, marker, profile, permission or
   workflow, update its example data in the same change. Refresh the existing
-  operator-owned records in place. Include a complete, coherent example for
+  operator-owned accounts. Every change to this experience and every release must
+  refresh and read back every eligible example vehicle, including development
+  and private reviewer accounts. Write a new synthetic capacity report with the
+  actual generation time, a labelled catalog position or the existing device
+  observation, and up to two dated upcoming trips. Keep role-specific workflows,
+  contact choices, verification history, grants and uploaded proof intact.
+  Include a complete, coherent example for
   each affected role and keep separate, intentional first-use and missing-data
   cases. Give directory visitors and signed-in partners records they can
   actually find using the changed filters.

@@ -1,3 +1,4 @@
+import {localExampleFreightSql,localExampleGenerationSql} from './example-network-generation-local.mjs';
 import {spawnSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -9,7 +10,9 @@ import {localExampleUuid,exampleNetworkManifest,bindExampleNetwork} from './exam
 
 const args=process.argv.slice(2);
 const apply=args.includes('--apply-local');
-const day=args.find(v=>/^--day=/.test(v))?.slice(6)??new Date().toISOString().slice(0,10);
+const anchor=process.env.LOADGISTIC_EXAMPLE_AS_OF||new Date().toISOString();
+const generationKey=process.env.LOADGISTIC_EXAMPLE_GENERATION||'local-'+anchor.replace(/[^A-Za-z0-9]/g,'');
+const day=args.find(v=>/^--day=/.test(v))?.slice(6)??anchor.slice(0,10);
 if(args.some(v=>v!=='--apply-local'&&!/^--day=\d{4}-\d{2}-\d{2}$/.test(v))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)throw Error('Invalid local refresh arguments');
 const endpoint=assertLocalAuthorityFixtureTarget(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const client=createClient(endpoint,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{autoRefreshToken:false,persistSession:false}});
@@ -26,7 +29,7 @@ const trustedUsers=JSON.parse(database("select jsonb_object_agg(raw_user_meta_da
 const repairs=bindExampleNetwork(manifest.repairs,localExampleUuid);
 const operations=bindExampleNetwork(manifest.operations,key=>key.startsWith('user-')?trustedUsers[key]:localExampleUuid(key)).map(e=>({...e,approved_scope_vehicles:e.scopeVehicles.map(localExampleUuid)}));
 const settings=(key,value)=>'set local loadgistic.example_'+key+'='+literal(JSON.stringify(value))+';\n';
-const begin="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='5s';set local statement_timeout='45s';select pg_advisory_xact_lock(hashtextextended('loadgistic-local-network-fixtures',0));\n";
+const begin="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='5s';set local statement_timeout='150s';select pg_advisory_xact_lock(hashtextextended('loadgistic-local-network-fixtures',0));\n";
 const repairSql=await sqlFile('./example-network-repair.sql');
 const repairQuery=begin+settings('repairs',repairs)+repairSql;
 database(repairQuery+'\nrollback;');
@@ -78,8 +81,8 @@ for(const v of operations){
 if(fixtures.length<roles.length){
   console.log('Route-repair rollback passed for '+repairs.length+' authored reports. '+operations.length+' vehicle scenarios ready. --apply-local also provisions the two local-only workspace identities and private example files.');
 }else{
-  const sql=repairQuery+settings('operations',operations)+settings('assets',assets)+'set local loadgistic.example_day='+literal(day)+';\n'+await sqlFile('./example-network-trip.sql')+await sqlFile('./example-network-corridors.sql')+await sqlFile('./example-network-local-operations.sql')+await sqlFile('./example-network-local-check.sql');
+  const sql=repairQuery+localExampleFreightSql(literal)+settings('operations',operations)+settings('assets',assets)+'set local loadgistic.example_day='+literal(day)+';\n'+await sqlFile('./example-network-trip.sql')+await sqlFile('./example-network-corridors.sql')+await sqlFile('./example-network-local-operations.sql')+await sqlFile('./example-network-generation.sql')+localExampleGenerationSql({anchor,releaseId:generationKey,quote:literal})+await sqlFile('./example-network-local-check.sql');
   const result=database(sql+"\nselect jsonb_build_object('businesses',(select jsonb_object_agg(kind,workspace) from example_workspaces),'routes',(select count(*) from public.vehicle_trip_plans p join public.driver_vehicle_assignments a on a.id=p.assignment_id where a.vehicle_id in (select (value->'ids'->>'vehicle')::uuid from jsonb_array_elements(current_setting('loadgistic.example_operations')::jsonb))));\n"+(apply?'commit;':'rollback;'));
   if(apply)database(begin+settings('operations',operations)+await sqlFile('./example-network-corridors.sql')+await sqlFile('./example-network-local-guards.sql')+'rollback;');
-  console.log((apply?'Committed':'Rolled back')+' local example scenarios: '+result);
+  console.log((apply?'Committed':'Rolled back')+' local example generation '+generationKey+' for all managed vehicles: '+result);
 }

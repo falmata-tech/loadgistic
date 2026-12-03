@@ -19,8 +19,6 @@
       "position": {"lat": 11.79, "lng": 41.01, "radiusKm": 20}, "preview": true, "space": 100, "current": ["builtin:semera", "builtin:kombolcha"],
       "plans": [
         {"stops": ["builtin:kombolcha", "builtin:dessie", "builtin:woldiya"], "reserved": 0, "day": 2, "inquiries": true},
-        {"stops": ["builtin:woldiya", "builtin:semera"], "reserved": null, "day": null, "inquiries": true},
-        {"stops": ["builtin:awash", "builtin:semera"], "reserved": 40, "day": 4, "inquiries": true},
         {"stops": ["builtin:semera", "builtin:awash"], "reserved": 100, "day": 5, "inquiries": false}
       ],
       "preferred": [
@@ -32,7 +30,8 @@
     {
       "vehicle": "veh-public-fleet-01-8", "owner": "user-public-fleet-01", "driver": "user-public-fleet-driver-008",
       "position": {"lat": 9.03, "lng": 38.74, "radiusKm": 20}, "space": 0, "current": ["builtin:addis ababa", "builtin:debre birhan", "builtin:dessie"],
-      "plans": [{"stops": ["builtin:dessie", "builtin:debre birhan", "builtin:addis ababa"], "reserved": 25, "day": 2, "inquiries": true}],
+      "plans": [{"stops": ["builtin:dessie", "builtin:debre birhan", "builtin:addis ababa"], "reserved": 25, "day": 2, "inquiries": true},
+        {"stops": ["builtin:addis ababa", "builtin:bishoftu", "builtin:adama"], "reserved": null, "day": 4, "inquiries": true}],
       "preferred": [{"key": "northbound-supply", "scope": "TRUCK", "stops": ["builtin:addis ababa", "builtin:debre birhan", "builtin:dessie"]}],
       "currentPhoto": false, "history": ["aboard"], "viewer": "enterprise"
     },
@@ -40,7 +39,8 @@
       "vehicle": "veh-public-fleet-01-6", "owner": "user-public-fleet-01", "driver": "user-public-fleet-driver-006",
       "position": {"lat": 8.54, "lng": 39.27, "radiusKm": 20}, "space": 35,
       "current": ["builtin:adama", "builtin:awash", "builtin:dire dawa"],
-      "plans": [{"stops": ["builtin:dire dawa", "builtin:awash", "builtin:adama"], "reserved": 40, "day": 4, "inquiries": true}],
+      "plans": [{"stops": ["builtin:dire dawa", "builtin:awash", "builtin:adama"], "reserved": 40, "day": 4, "inquiries": true},
+        {"stops": ["builtin:adama", "builtin:asella"], "reserved": 50, "day": 5, "inquiries": true}],
       "preferred": [{"key": "eastern-return", "scope": "TRUCK", "stops": ["builtin:dire dawa", "builtin:awash", "builtin:adama"]}],
       "currentPhoto": false, "history": ["delivered", "aboard"], "viewer": "enterprise"
     }

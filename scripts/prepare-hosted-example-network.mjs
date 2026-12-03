@@ -72,6 +72,8 @@ const snapshot=`select expected.key,v.id as vehicle_id,v.organization_id,v.provi
   and reporter.raw_app_meta_data->>'fixture_source'=${literal(PRODUCTION_PILOT_SOURCE)}`;
 
 export const inspectHostedExamples=()=>`begin read only;\nset local statement_timeout='20s';\n${snapshot} order by expected.key;\nrollback;\n`;
+// Shared read-only authority boundary for recurring and one-time fixture releases.
+export {snapshot as hostedExampleSnapshot,inventory as hostedExampleInventory};
 
 export function planHostedExamples(rows){
   if(!Array.isArray(rows)||rows.length!==inventory.length)throw Error('HOSTED_EXAMPLE_INVENTORY_CHANGED');
@@ -137,7 +139,7 @@ set local lock_timeout='5s';
 set local statement_timeout='45s';
 -- The release command must also verify the linked project ref and migration manifest.
 do $ledger$ begin
- if (select max(version)::integer from supabase_migrations.schema_migrations) is distinct from 281 then raise exception 'HOSTED_EXAMPLE_SCHEMA_CHANGED';end if;
+ if (select max(version)::integer from supabase_migrations.schema_migrations) is distinct from 283 then raise exception 'HOSTED_EXAMPLE_SCHEMA_CHANGED';end if;
 end $ledger$;
 create temporary table reviewed_examples on commit drop as
 select entry from jsonb_array_elements(${literal(JSON.stringify(repairs))}::jsonb) entry;

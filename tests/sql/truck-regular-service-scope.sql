@@ -112,8 +112,10 @@ begin
  perform pg_temp.assert_regular(capacity_viewport_matches(payload,jsonb_build_object('viewport',viewport)),'CLUSTER_FIXTURE_TRUCK_A_REGULAR_NOT_INSIDE');
  select projected.payload into strict payload from public_capacity_page(jsonb_build_object('capacity_id',cap_b)) projected;
  perform pg_temp.assert_regular(not capacity_viewport_matches(payload,jsonb_build_object('viewport',viewport)),'CLUSTER_FIXTURE_TRUCK_B_NOT_OUTSIDE');
- perform pg_temp.assert_regular((select coalesce(sum((cluster.payload->>'count')::integer),0)=1
- from public_capacity_clusters(jsonb_build_object('provider',handle,'viewport',viewport)) cluster),'CLUSTER_CROSS_TRUCK_REGULAR_VIEWPORT_LEAK');
+ -- Neither truck offers space on the preferred-only corridor. Its geometry
+ -- can be inspected in the truck detail, but it cannot create a capacity pin.
+ perform pg_temp.assert_regular((select coalesce(sum((cluster.payload->>'count')::integer),0)=0
+ from public_capacity_clusters(jsonb_build_object('provider',handle,'viewport',viewport)) cluster),'PREFERRED_SERVICE_CREATED_CAPACITY_PIN');
  -- Actual cluster totals must not multiply trucks by provider-wide routes.
  perform pg_temp.assert_regular((select coalesce(sum((cluster.payload->>'count')::integer),0)=2
  from public_capacity_clusters(jsonb_build_object('provider',handle,'viewport',jsonb_build_array(-180,-85,180,85))) cluster),'CLUSTER_ROUTE_JOIN_MULTIPLIED_TRUCKS');

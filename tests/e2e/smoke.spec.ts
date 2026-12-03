@@ -99,6 +99,8 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('a[href="/featured"]:visible').first()).toHaveAttribute('href','/featured');
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
+  await expect(page.getByTestId('transporter-directory')).toBeVisible();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Private Network',exact:true}).click();
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toBeVisible();
   const filterDialog=await openCapacityFilterDialog(page);
@@ -249,7 +251,7 @@ test('public entry makes capacity immediately usable without an account',async({
 
 test('legacy capacity URL opens an independent transporter search',async({page}:{page:any})=>{
   await page.goto('/capacity?q=Fuso');
-  await expect(page).toHaveURL(/\?q=Fuso$/);
+  await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('q')==='Fuso');
   await page.locator('.capacity-drawer-handle').waitFor({state:'attached',timeout:15000});
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toHaveValue('Fuso');
@@ -306,7 +308,7 @@ test('public mobile shell keeps every visitor destination directly reachable',as
 });
 
 test('Truck Market profile results focus the provider trucks',async({page}:{page:any})=>{
-  await page.goto('/');const drawer=await openCapacityFilters(page);
+  await page.goto('/?view=private');const drawer=await openCapacityFilters(page);
   await drawer.getByRole('searchbox',{name:'Search transporters'}).fill('BlueLine');
   await drawer.getByRole('button',{name:'Search',exact:true}).click();await openCapacityFilters(page);
   const profile=page.locator('[data-result-kind="COMPANY"]').first();await expect(profile).toBeVisible();
@@ -354,7 +356,7 @@ test('public search and filters use every multi-city route point',async({page}:{
   expect(retiredAreaResponse.ok()).toBeTruthy();
   expect((await retiredAreaResponse.json()).items.every((item:any)=>item.availability_geometry!=='RADIUS'&&!item.capacity_area_boundary?.length)).toBe(true);
 
-  await page.goto('/');
+  await page.goto('/?view=private');
   await openCapacityFilters(page);
   const search=page.locator('.market-command-column').getByRole('searchbox',{name:'Search transporters'});
   await search.fill(routeSignal.provider_name);
@@ -464,7 +466,7 @@ test('capacity Market keeps truck markers and bounded map batches alongside sear
   const filters=await openCapacityFilterDialog(page);
   const configurations=filters.getByRole('group',{name:'Vehicle type',exact:true});await configurations.locator('summary').click();
   await expect(configurations.getByRole('checkbox',{name:'Courier motorcycle',exact:true})).toHaveCount(0);
-  await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(1);
+  await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(0);
   await expect(configurations.getByRole('checkbox',{name:'Mini Open Body Truck',exact:true})).toHaveCount(1);
   await expect(configurations.getByRole('checkbox',{name:'Heavy Rigid Stake Body Truck + Trailer',exact:true})).toHaveCount(1);
   const response=await page.request.get('/api/public/capacity');
@@ -673,7 +675,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
 test('visitor location is requested explicitly, centers the map, and may be refreshed',async({page,context}:{page:any;context:any})=>{
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.03,longitude:38.74});
-  await page.goto('/');await openCapacityFilters(page);
+  await page.goto('/?view=private');await openCapacityFilters(page);
   await expect(page.getByTestId('visitor-location-state')).toHaveCount(0);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location updated');
@@ -716,7 +718,7 @@ test('denied visitor location keeps the map usable and exposes a real retry',asy
       getCurrentPosition:(_success:any,failure:any)=>{(window as any).__locationRequestCount+=1;failure({code:1,PERMISSION_DENIED:1,TIMEOUT:3,POSITION_UNAVAILABLE:2});}
     }});
   });
-  await page.goto('/');await openCapacityFilters(page);
+  await page.goto('/?view=private');await openCapacityFilters(page);
   await expect(page.getByTestId('visitor-location-state')).toHaveCount(0);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
@@ -728,34 +730,32 @@ test('denied visitor location keeps the map usable and exposes a real retry',asy
   await expect.poll(()=>page.evaluate(()=>(window as any).__locationRequestCount)).toBe(2);
 });
 
-test('provider-name search filters the one Truck Market and truck details reach the microsite',async({page}:{page:any})=>{
+test('provider directory search reaches a transporter’s profile and reviewed public truck details',async({page}:{page:any})=>{
   await page.goto('/providers?q=BlueLine');
-  await expect(page).toHaveURL(/\?q=BlueLine$/);
-  await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
-  await expect(page.locator('.public-provider-map')).toHaveCount(0);
-  await expect(page.locator('.provider-area-market-marker')).toHaveCount(0);
-  const blueLineResponse=await page.request.get('/api/public/capacity?q=BlueLine');
-  expect(blueLineResponse.ok()).toBeTruthy();
-  const blueLineTrucks=(await blueLineResponse.json()).items;
-  expect(blueLineTrucks.length).toBeGreaterThan(0);
-  expect(blueLineTrucks.every((item:any)=>item.provider_name==='BlueLine Transport PLC')).toBe(true);
-  await page.goto(`/@${blueLineTrucks[0].provider_handle}`,{waitUntil:'domcontentloaded'});
+  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('view')==='directory'&&url.searchParams.get('q')==='BlueLine');
+  const directory=page.getByTestId('transporter-directory');
+  await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
+  await directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
+  const profile=directory.getByRole('link',{name:'View transporter profile'});
+  await expect(profile).toHaveAttribute('href','/@blueline-transport');
+  await profile.click();
   await expect(page.locator('.provider-handle')).toHaveText('Transport Provider');
-  await expect(page.locator('.provider-site-identity > p').first()).toHaveText(`@${blueLineTrucks[0].provider_handle}`);
+  await expect(page.locator('.provider-site-identity > p').first()).toHaveText('@blueline-transport');
   const documents=page.locator('.provider-profile-documents');
   await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();
   await expect(documents.locator('.verification-badge').first()).toBeVisible();
-  const map=page.locator('.provider-map-workbench');
+  const map=page.getByTestId('transporter-directory');
   await expect(map.locator('.leaflet-container')).toBeVisible();
-  await expect(page.locator('.provider-fleet-disclosure,.provider-truck-card')).toHaveCount(0);
-  await map.locator('.capacity-truck-map-marker').first().click();
-  await map.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  const detail=page.getByRole('dialog',{name:'Vehicle details',exact:true});
-  await expect(detail.locator('.truck-inspection-person.driver')).toBeVisible();
-  await detail.getByRole('button',{name:'Close map signal details'}).click();
-  await expect(detail).toHaveCount(0);
-  await expect(map.locator('.leaflet-container')).toBeVisible();
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const card=map.getByTestId('directory-provider-card');
+  const fleet=card.getByTestId('directory-fleet-list');
+  const truck=fleet.getByRole('button').first();
+  const number=await truck.locator('small').textContent();
+  await truck.click();
+  await expect(card).toContainText(number!.split(' · ')[0]);
+  await expect(card.getByText('Connected brokers',{exact:true})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Fleet vehicles'})).toBeVisible();
+  await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.locator('.provider-microsite')).not.toContainText('null → null');
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
 });
@@ -1185,10 +1185,10 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Approximate current location'})).toHaveCount(0);
   await page.goto('/app/home/market');
   await expect(page).toHaveURL(/\/app\/home\/market$/);
-  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Example Network'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'All Transporters'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
-  await expect(page.locator('.public-capacity-map')).toBeVisible();
+  await expect(page.getByTestId('transporter-directory')).toBeVisible();
   }finally{
     const routeIds=checked(await service.from('profile_routes').select('id').eq('provider_profile_id',actor.provider_profile_id));
     const capacityIds=vehicleId?checked(await service.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];

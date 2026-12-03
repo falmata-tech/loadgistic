@@ -1,4 +1,8 @@
 {
+  "Trip schedule": "የጉዞ መርሐ ግብር",
+  "Scheduled trip {number}": "የታቀደ ጉዞ {number}",
+  "{start} → {end} EAT": "{start} → {end} EAT",
+  "You can plan two routes ahead. Start or remove saved routes to make room.": "እስከ ሁለት ቀጣይ መስመሮችን ማቀድ ይችላሉ። ሌላ ለመጨመር የተቀመጠ መስመር ይጀምሩ ወይም ያስወግዱ።",
   "Based in {city}": "መሠረቱ {city} ነው",
   "The pin marks the transporter’s base city.": "ምልክቱ የአጓጓዡን መነሻ ከተማ ያሳያል።",
   "Expand details": "ዝርዝሩን አስፋ",
@@ -1833,6 +1837,7 @@
   "WhatsApp": "WhatsApp",
   "Watch introduction": "የመግቢያ ቪዲዮውን ይመልከቱ",
   "Mini trucks": "ትንንሽ የጭነት መኪኖች",
+  "Cargo van": "የጭነት ቫን",
   "Cargo vans": "የጭነት ቫኖች",
   "Pickup trucks": "ፒካፕ መኪኖች",
   "Light-duty trucks": "ቀላል የጭነት መኪኖች",

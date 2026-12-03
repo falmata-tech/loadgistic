@@ -40,7 +40,7 @@ workspace switch, duplicate setup, unrelated accounts and outbound delivery.
 Version 12 remains the previously published Android build.
 
 The release export generated all 174 web pages. Mobile type checking, lint,
-480 tests, 935 fixed translations and an Android runtime export passed.
+481 tests, 936 fixed translations and an Android runtime export passed.
 The repository quality run passed 1,735 tests, with the opt-in email test
 also passing separately in the local Mailpit inbox. See the [example refresh
 runbook](operations/EXAMPLE_NETWORK_REFRESH.md) for the retained workflow.
@@ -52,6 +52,15 @@ Both runs rolled back the synthetic benchmark records. The full hosted schema
 247 export restored into an isolated PostgreSQL 17.11 instance. All 34 candidate
 migrations through 281 applied in order. The resulting 151 public tables all had
 row-level security enabled. The schema rehearsal contained no customer rows.
+
+An ordinary provider can show a published truck and its recorded verification on
+their public profile while keeping its capacity private. Featured examples must
+also have a shared, open report with a valid planned route and current driver
+before they can show available space. Authorized shipment recipients retain the
+agreed truck identity when a transporter changes capacity sharing. The database
+checks cover an ordinary independent operator, profile withdrawal, private
+reviewer workspaces and revoked tracking access. The updated profile and
+tracking contracts are migrations 282 and 283.
 
 ## December 2 owner-request reconciliation
 

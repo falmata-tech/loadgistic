@@ -13,6 +13,13 @@ rollout: Apply the additive journey migration after testing publication and sear
 
 ## Multiple routes per truck
 
+A vehicle can have one current route and up to two upcoming planned routes.
+Starting a route moves it to current and opens a planned slot. Removing a
+planned route also opens its slot. Passing an estimated departure or arrival
+time leaves the driver's plan intact. Older assignments with more than two
+saved routes retain their reservations and photos. The driver can edit or
+reduce that list, and can add another route when fewer than two remain.
+
 Given a driver or fleet owner with existing capacity publishing authority,
 when they add a planned route, they select two to five different cities in
 travel order. They can add unrelated routes, a route in reverse, or routes

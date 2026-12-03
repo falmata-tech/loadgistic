@@ -11,6 +11,13 @@ rollout: Qualify228 and229 locally with permission, state-transition, file, web 
 
 # Guest tracking
 
+## Agreed truck identity
+
+Given an authorized recipient opens a shipment, the truck attached to that
+agreement remains identifiable when its capacity is private. Withdrawing the
+recipient's access removes the shipment view. A public profile or directory
+listing grants no access to the shipment or its location.
+
 ## Direct trips and optional stops
 
 Given a provider or broker can start Tracking for the agreed work\

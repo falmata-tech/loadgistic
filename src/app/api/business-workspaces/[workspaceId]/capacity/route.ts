@@ -1,3 +1,4 @@
+import {capacitySourceResponse} from '@/lib/capacity-source-response';
 import {businessActor,businessFailure,businessJson,businessLimit,BusinessHttpError} from '@/lib/business-workspaces/http';
 import {businessId} from '@/lib/business-workspaces/domain.js';
 import {listBusinessCapacity} from '@/lib/business-capacity/supabase';
@@ -13,6 +14,6 @@ export async function GET(request:Request,{params}:{params:Promise<{workspaceId:
   try{filters={...Object.fromEntries(query),...capacityFilterParams(query),...privatePhotoFilterParams(query)};}
   catch{throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');}
   if((filters.q||'').length>120||(filters.cursor||'').length>512)throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
-  return businessJson(await listBusinessCapacity(actorId,workspaceId,filters));
+  return businessJson(capacitySourceResponse(await listBusinessCapacity(actorId,workspaceId,filters),query));
  }catch(error){return businessFailure(error);}
 }

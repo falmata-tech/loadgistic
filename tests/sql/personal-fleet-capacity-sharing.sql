@@ -37,6 +37,14 @@ begin
   'current_route_places',route,'visibility','PRIVATE','location_source','DEVICE_OBSCURED',
   'approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',10,'sharing_mode','PRIVATE');
  perform pg_temp.sharing180_assert(private_capacity_actor_controls_vehicle(employee,vehicle),'assigned_personal_employee_authorized');
+ -- An ordinary employer never exposes truck capacity through the public preview.
+ foreach mode_value in array array['PRIVATE','PUBLIC','BOTH'] loop
+  result:=publish_provider_capacity(employee,command||jsonb_build_object('sharing_mode',mode_value));
+  perform pg_temp.sharing180_assert(capacity_sharing_mode(vehicle)='PRIVATE' and
+    exists(select 1 from capacities where id=result and updated_by=employee and visibility='PRIVATE'),'ordinary_report_stays_private');
+ end loop;
+ -- Operator examples still exercise every explicit audience with the same delegated driver.
+ update auth.users set raw_app_meta_data=coalesce(raw_app_meta_data,'{}')||'{"fixture_source":"loadgistic"}'::jsonb where id in(owner_id,employee);
  foreach mode_value in array array['PRIVATE','PUBLIC','BOTH'] loop
   result:=publish_provider_capacity(employee,command||jsonb_build_object('sharing_mode',mode_value));
   perform pg_temp.sharing180_assert(capacity_sharing_mode(vehicle)=mode_value,'saved_sharing_mode');

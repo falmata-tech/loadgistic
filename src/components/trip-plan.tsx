@@ -4,7 +4,7 @@ import {CalendarDays, MapPin, Route} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {Text,useTranslation} from './localization';
 import {EthiopiaPlaceInput} from './ethiopia-place-input';
-import {tripLegInput,tripPlanPath,startTripCommand,validSpaceEstimate,type TripPlan,type TripPlace,type TripLeg} from '@/lib/trip-plan';
+import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripLegInput,tripPlanPath,startTripCommand,validSpaceEstimate,type TripPlan,type TripPlace,type TripLeg} from '@/lib/trip-plan';
 import {capacityJourneyInput} from '@/lib/capacity-journey.js';
 
 export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>void}){
@@ -62,7 +62,7 @@ export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>voi
     <button type="button" disabled={busy} className="button secondary small" onClick={()=>edit(i)}><Text message="Edit"/></button>
    </div>
   </article>)}
-  {data.legs.length<12&&<button type="button" disabled={busy} className="button secondary small" onClick={()=>edit(data.legs.length)}><Text message="Add planned route"/></button>}
+  {data.legs.length<MAX_UPCOMING_ROUTES?<button type="button" disabled={busy} className="button secondary small" onClick={()=>edit(data.legs.length)}><Text message="Add planned route"/></button>:<small>{t(ROUTE_LIMIT_MESSAGE)}</small>}
  </>}
  {data&&starting&&<fieldset className="stack" disabled={busy}><legend><Text message="Start route"/></legend><strong>{(data as TripPlan).legs.find(l=>l.route_id===starting)?.route_points.map(p=>p.label).join(' → ')}</strong>
  <label><Text message="Space available now (%)"/><input type="number" min="0" max="100" step="1" inputMode="numeric" placeholder="0–100" value={free} onChange={e=>setFree(e.target.value)}/></label><small><Text message="This estimate replaces the current capacity on your network map."/></small>

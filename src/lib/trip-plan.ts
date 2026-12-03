@@ -1,3 +1,5 @@
+export const MAX_UPCOMING_ROUTES=2;
+export const ROUTE_LIMIT_MESSAGE='You can plan two routes ahead. Start or remove saved routes to make room.';
 export type TripPlace={place_ref:string;label:string;lng:number;lat:number};
 export type TripLeg={route_id?:string;reserved?:number|null;space_updated_at?:string|null;route_points:TripPlace[];starts:string|null;ends:string|null;inquiries:boolean};
 export type OwnerRoute={id:string;kind:'leg'|'preferred';route_points:TripPlace[];inquiries?:boolean};

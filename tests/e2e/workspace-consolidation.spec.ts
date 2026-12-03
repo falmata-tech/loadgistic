@@ -137,22 +137,22 @@ async function expectHeaderControlsFit(page:Page){
 }
 
 
-test('Example Network return keeps selected location-source filters after visiting another Home view',async({page}:{page:Page})=>{
+test('All Transporters restores the provider search after visiting another Home view',async({page}:{page:Page})=>{
  test.setTimeout(90000);
  const service=localAuditService(),actor=await auditProvider(service,'area-source-return');
  let signOut:(()=>Promise<unknown>)|undefined;
  try{
   signOut=await localSupportLogin(page,actor.id);
-  await page.goto('/app/home/market?status=EMPTY%2CPARTIAL&locationSource=GPS%2CMOBILE');
-  await expect(page.locator('.public-capacity-map')).toBeVisible();
+  await page.goto('/app/home/market?q=BlueLine');
+  await expect(page.getByTestId('transporter-directory').getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
   await expect(page.getByRole('combobox',{name:'Language',exact:true})).toBeEnabled();
   await Promise.all([page.waitForURL(/\/app\/home\/vehicles/,{timeout:30000}),page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Manage vehicles',exact:true}).click()]);
   await page.goBack();
-  await expect(page.locator('.public-capacity-map')).toBeVisible();
+  await expect(page.getByTestId('transporter-directory').getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
   const url=new URL(page.url());
   expect(url.pathname).toBe('/app/home/market');
-  expect(url.searchParams.get('locationSource')).toBe('GPS,MOBILE');
-  expect(url.searchParams.get('status')).toBe('EMPTY,PARTIAL');
+  expect(url.searchParams.get('q')).toBe('BlueLine');
+  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:/BlueLine/i})).toBeVisible();
  }finally{
   await signOut?.();
   checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));

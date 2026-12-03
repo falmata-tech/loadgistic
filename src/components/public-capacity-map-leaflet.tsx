@@ -22,6 +22,7 @@ import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
 import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
 import {availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime} from '@/lib/capacity-space-estimate.js';
+import {capacityTripSummary} from '@/lib/capacity-trip-summary.js';
 import {capacityMapColors,capacityMarkerLabel,capacityClusterLabel} from '@/lib/capacity-status-presentation';
 import {locationRadiusMinimumZoom} from '@/lib/map-signal-offset';
 import {LocateFixed,Truck} from 'lucide-react';
@@ -408,7 +409,7 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
   })}</>;
 }
 
-function SignalDetails({info,selected,workspaceId}:{info:MapSignalInfo;selected:Signal;workspaceId?:string}){
+function SignalDetails({info,selected,workspaceId,summaryShown=false}:{info:MapSignalInfo;selected:Signal;workspaceId?:string;summaryShown?:boolean}){
   const {t,locale}=useTranslation();
   const regular=info.accent==='regular';
   const leg=info.accent==='leg'?selected.planned_legs?.[info.routeIndex??-1]:null;
@@ -423,11 +424,11 @@ function SignalDetails({info,selected,workspaceId}:{info:MapSignalInfo;selected:
   const arrival=regular?'':capacityJourneyInput(leg?leg.ends:selected.journey_end_at).replace('T',' ');
   return <article className="map-signal-details">
     {regular&&!area?<strong className="signal-summary"><Text message="Both directions"/></strong>:null}
-    {leg?<><strong className="signal-summary">{plannedSpaceSummary(leg.reserved,t)}</strong>{reportedAt?<p className="signal-update"><Text message="Estimate updated {time} EAT" values={{time:reportedAt}}/></p>:null}<p><Text message={leg.inquiries?'Open to freight inquiries':'Route information only'}/></p></>:null}
-    {!regular&&!leg?<span className="signal-capacity-status">{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>:null}
+    {leg?<>{!summaryShown||leg.reserved===100?<strong className="signal-summary">{plannedSpaceSummary(leg.reserved,t)}</strong>:null}{reportedAt?<p className="signal-update"><Text message="Estimate updated {time} EAT" values={{time:reportedAt}}/></p>:null}<p><Text message={leg.inquiries?'Open to freight inquiries':'Route information only'}/></p></>:null}
+    {!summaryShown&&!regular&&!leg?<span className="signal-capacity-status">{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>:null}
     {departure?<p><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
     {arrival?<p><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
-    {!regular&&!departure&&!arrival?<p><Text message="Dates not provided"/></p>:null}
+    {!summaryShown&&!regular&&!departure&&!arrival?<p><Text message="Dates not provided"/></p>:null}
     {area?<ul className="signal-area-places">{points.map((point,index)=><li key={index}>{point.label}</li>)}</ul>:regular?<p className="signal-route-summary">{points.map(point=>point.label).join(' ↔ ')}</p>:<ol className="signal-route-stops">{points.map((point,index)=><li key={index}><span className="signal-stop-number" aria-hidden="true">{index+1}</span><span>{point.label}</span>{index<points.length-1?<span className="signal-route-direction" aria-hidden="true">↓</span>:null}</li>)}</ol>}
     {workspaceId&&selected.vehicle_id&&photoRouteId?<BusinessCargoSpacePhoto key={workspaceId+selected.vehicle_id+photoRouteId} vehicleId={selected.vehicle_id} workspaceId={workspaceId} routeId={photoRouteId}/>:null}
     {!regular&&!leg?<p className="signal-update">{localizedUpdateLabel(selected.capacity_updated_label,t)}</p>:null}
@@ -469,7 +470,7 @@ function MapInfoModal({accent,label,onClose,children}:{accent:MapSignalInfo['acc
 const signalColors={leg:'#087b75',truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,empty:capacityMapColors.planned,partial:capacityMapColors.planned,regular:capacityMapColors.selectedPreferred};
 export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,onExplore,truckDetails,workspaceId}:{workspaceId?:string;items:Signal[];examplesDisclosed?:boolean;ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;onExplore?:(bounds:number[])=>void;truckDetails?:React.ReactNode}){
   const ownIds=React.useMemo(()=>new Set(ownSignalIds),[ownSignalIds]);
-  const {t}=useTranslation();
+  const {t,locale}=useTranslation();
   const [restoredView]=React.useState(()=>restoredPublicCamera(rememberPublicView));
   const selected=items.find(item=>item.id===selectedId)||null;
   const selectedIdentity=selected?(capacityVehicleIdentity(selected)||selected.id):null;
@@ -479,7 +480,7 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,ownSigna
   React.useEffect(()=>{setPinnedInfo(null);},[selectedIdentity]);
   const availabilityAccent:'empty'|'partial'=selected?.status==='PARTIAL'?'partial':'empty';
   const locationInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:location`,accent:'location',label:selected.location_is_last_reported?'Last reported approximate location':'Approximate location',title:selected.location_is_last_reported?'Last reported area':'Where the vehicle may be',primary:t('Within {distance} km · {update}',{distance:selected.location_precision_km||20,update:localizedUpdateLabel(selected.location_updated_label,t,'location')}),detail:t('The transporter chose this location accuracy. This is not an exact or live position.')}:null;
-  const currentTitle=workspaceId||selected?.current_route_id||selected?.planned_legs?.length||selected?.matched_routes?.length?'Current route':'Planned route';
+  const currentTitle='Current route';
   const routeInfo:MapSignalInfo|null=selected&&selected.current_signal_geometry_visible!==false?{id:`${selectedIdentity}:route:${selected.current_route_id||JSON.stringify(selected.current_route_points?.map(p=>[p.lat,p.lng]))}`,accent:availabilityAccent,label:currentTitle,title:currentTitle,matches:selected.matched_routes?.includes('current'),primary:t('{route} · {update}',{route:(selected.current_route_points||[]).map(point=>point.label).join(' → '),update:localizedUpdateLabel(selected.capacity_updated_label,t)}),detail:t('This route is the vehicle’s last published capacity signal. Confirm pickup, delivery, timing and cargo fit.')}:null;
   const regularInfos:MapSignalInfo[]=(selected?.recurring_corridors||[]).map(signal=>signal.geometry==='RADIUS'?{id:`${selectedIdentity}:regular:${signal.id}`,accent:'regular' as const,label:'Preferred area',title:signal.area_center_label||'Preferred area',primary:(signal.area_boundary||[]).map((point:PlacePoint)=>point.label).join(' · '),detail:t('Preferred service')}:{id:`${selectedIdentity}:regular:${signal.id}`,accent:'regular' as const,label:'Preferred route',title:'Preferred route',primary:(signal.route_points||[]).map((point:PlacePoint)=>point.label).join(' ↔ '),detail:t('Preferred service')});
   const signalEvents=(info:MapSignalInfo)=>({
@@ -529,6 +530,8 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,ownSigna
     return title;
   };
   const activeInfo:MapSignalInfo|null=pinnedInfo&&selected?infoChoices.find(info=>info.id===pinnedInfo.id)||null:null;
+  const tripChoices=infoChoices.filter(info=>info===routeInfo||info.accent==='leg');
+  const showingTrips=Boolean(activeInfo&&tripChoices.length>1&&tripChoices.includes(activeInfo));
   return <Localized as="div" copy={["aria-label"]} className="public-capacity-map" aria-label="Map of available vehicles" onClickCapture={(event:React.MouseEvent<HTMLDivElement>)=>{
     const target=event.target;
     if(target instanceof Element&&target.closest('.leaflet-container')&&!target.closest('.map-interactive-signal'))lastSignalClick.current=null;
@@ -557,7 +560,17 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,ownSigna
     {infoChoices.length?<Localized as="div" copy={["aria-label"]} className="map-info-controls" role="group" aria-label="Map details">{infoChoices.map(info=><Localized as="button" copy={["aria-label"]} key={info.id} type="button" className={`map-info-bubble ${info.accent}`} style={{'--signal-color':signalColors[info.accent]} as React.CSSProperties} aria-label={[shortLabel(info),info.matches&&t('Matches filters')].filter(Boolean).join(' · ')} aria-pressed={activeInfo?.id===info.id} onClick={()=>setPinnedInfo(info)}><span>{shortLabel(info)}{info.matches?<small className="map-route-match"><Text message="Matches filters"/></small>:null}</span>{info.accent==='truck'?<Truck aria-hidden="true"/>:info.accent==='location'?<LocateFixed aria-hidden="true"/>:<b aria-hidden="true">…</b>}</Localized>)}</Localized>:null}
     {activeInfo?<MapInfoModal accent={activeInfo.accent} label={activeInfo.label} onClose={()=>setPinnedInfo(null)}>
       <header><strong><Text message={activeInfo.label}/></strong><Localized as="button" copy={["aria-label"]} type="button" aria-label="Close map signal details" onClick={()=>setPinnedInfo(null)}>×</Localized></header>
-      <div className="capacity-info-content" tabIndex={0}>{activeInfo.accent==='truck'?truckDetails:<SignalDetails info={activeInfo} selected={selected!} workspaceId={workspaceId}/>}</div>
+      <div className="capacity-info-content" tabIndex={0}>
+       {activeInfo.accent==='truck'&&tripChoices.length>0?<button type="button" className="capacity-open-trips" onClick={()=>setPinnedInfo(tripChoices[0])}><Text message="Trip schedule"/> <span>{tripChoices.length}</span></button>:null}
+       {showingTrips&&selected?<nav className="capacity-trip-overview" aria-label={t('Trip schedule')}>
+        {tripChoices.map(info=>{
+         const current=info===routeInfo,leg=current?undefined:legs[info.routeIndex!];
+         const summary=capacityTripSummary({current,number:(info.routeIndex??0)+1,points:current?selected.current_route_points||[]:leg?.route_points||[],starts:current?selected.journey_start_at:leg?.starts,ends:current?selected.journey_end_at:leg?.ends,space:current?availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at):leg?.reserved,locale,t});
+         return <button type="button" key={info.id} aria-pressed={activeInfo.id===info.id} onClick={()=>setPinnedInfo(info)}><span className="capacity-trip-row-title"><small>{summary.title}</small><strong>{summary.endpoints}</strong></span><span>{summary.when}</span><span className="capacity-trip-space">{summary.space}</span></button>;
+        })}
+       </nav>:null}
+       {activeInfo.accent==='truck'?truckDetails:<SignalDetails info={activeInfo} selected={selected!} workspaceId={workspaceId} summaryShown={showingTrips}/>}
+      </div>
     </MapInfoModal>:null}
 
 

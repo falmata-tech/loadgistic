@@ -40,31 +40,31 @@ async function mapPainted(page:Page){
  },{timeout:30_000,message:'The map must paint before a review capture.'}).toBe(true);
 }
 
-test('Expo Courier car selection loads its photo and matching public vehicles',async({page},info)=>{
+test('Expo cargo van selection loads its photo and matching public vehicles',async({page},info)=>{
  test.setTimeout(90_000);
  await page.goto('http://localhost:8084/');
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
- const car=page.getByRole('checkbox',{name:'Courier car',exact:true});
+ const car=page.getByRole('checkbox',{name:'Cargo van',exact:true});
  await car.check();
  await expect(car).toBeChecked();
- const photo=car.locator('img[src*="/vehicle-configurations/courier-car.jpg"]');
+ const photo=car.locator('img[src*="/vehicle-configurations/cargo-van.jpg"]');
  await expect.poll(()=>photo.evaluate(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0)).toBe(true);
  await car.scrollIntoViewIfNeeded();
- await page.screenshot({path:info.outputPath('expo-courier-car-selected.png'),scale:'css'});
+ await page.screenshot({path:info.outputPath('expo-cargo-van-selected.png'),scale:'css'});
  await page.getByRole('button',{name:'Close',exact:true}).click();
  const filtered=page.waitForResponse(response=>{
   const url=new URL(response.url());
-  return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')==='Courier car';
+  return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')==='Cargo van';
  });
  await page.getByRole('button',{name:'Show vehicles',exact:true}).click();
  const response=await filtered;
  expect(response.ok()).toBe(true);
  const {items}=await response.json();
  expect(items.length).toBeGreaterThan(0);
- expect(items.every((item:{cargo_configuration:string})=>item.cargo_configuration==='Courier car')).toBe(true);
+ expect(items.every((item:{cargo_configuration:string})=>item.cargo_configuration==='Cargo van')).toBe(true);
  await mapPainted(page);
- await page.screenshot({path:info.outputPath('expo-courier-car-results.png'),scale:'css'});
+ await page.screenshot({path:info.outputPath('expo-cargo-van-results.png'),scale:'css'});
 });
 
 test('Expo multi-option controls keep drafts and submit canonical groups plus document filters on narrow phones',async({page},info)=>{

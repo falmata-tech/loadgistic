@@ -76,7 +76,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
         selectedLocationSource:source,
         selectedLocationPrecisionKm:source==='MOBILE'&&isCurrentDriver?selectedPrecision:undefined,
         publishedLocationSource:chosen===phone&&phone?'MOBILE':chosen===published&&published?locationSourceKind(current?.location_source):null,
-        locationIsDemo:chosen===phone&&phone?location.location_is_demo===true:chosen===published&&published?current?.location_is_demo===true:false,
+        locationIsDemo:chosen===phone&&phone?location.location_is_demo===true:chosen===published&&published?current?.location_is_demo===true||current?.location_source==='EXAMPLE':false,
         configuration:text(row.cargo_configuration),
         id: text(row.id), label: [row.make, row.model].filter(Boolean).join(' '), plate: text(row.plate),
         driver: text(driver.name), driverId:text(driver.id), canLocate: source==='MOBILE' && isCurrentDriver,

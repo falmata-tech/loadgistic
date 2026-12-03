@@ -514,8 +514,10 @@ test('a private broker sees current space and the reserved estimate on the match
    locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces:points(a,b,c)});
   const trip={actor_user_id:provider.id,vehicle:vehicle.id};
   const plan=checked(await service.rpc('vehicle_trip_workspace',trip));
+  const hourAhead=(hours:number)=>new Date(Date.now()+hours*3_600_000).toISOString();
   checked(await service.rpc('vehicle_trip_workspace',{...trip,command:{assignment:plan.assignment,revision:plan.revision,legs:[
-   {points:points(c,b,a),inquiries:false,reserved:100},{points:points(a,c),inquiries:true,reserved:null}]}}));
+   {points:points(c,b,a),starts:hourAhead(36),ends:hourAhead(44),inquiries:false,reserved:100},
+   {points:points(a,c),starts:hourAhead(60),ends:hourAhead(68),inquiries:true,reserved:null}]}}));
   corridorId=checked(await service.rpc('manage_transporter_corridor',{actor_user_id:provider.id,command:{action:'ADD',points:points(a,b),vehicles:[vehicle.id]}}));
   owned.connectionId=checked(await service.rpc('request_account_connection',{actor_user_id:owned.ownerId,target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;
   checked(await service.rpc('decide_account_connection',{actor_user_id:provider.id,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
@@ -544,6 +546,15 @@ test('a private broker sees current space and the reserved estimate on the match
   await expect(summary.locator('.truck-current-route')).toContainText(item.current_route_points.map((p:{label:string})=>p.label).join(' → '));
   await expect(summary).toContainText('Available space: 40%');await close();
   const report=await open(matching);await expect(report).toContainText('Fully reserved');await expect(report).toContainText('Estimate updated');
+  const itinerary=report.getByRole('navigation',{name:'Trip schedule'});
+  await expect(itinerary.getByRole('button')).toHaveCount(3);
+  await expect(itinerary.getByRole('button',{name:/Current route/})).toContainText('40%');
+  await expect(itinerary.getByRole('button',{name:/Scheduled trip 1/})).toContainText('100% reserved · 0% available');
+  const secondScheduled=itinerary.getByRole('button',{name:/Scheduled trip 2/});
+  await expect(secondScheduled).toContainText('EAT');
+  await expect(secondScheduled).toContainText('Reserved space not reported');
+  await secondScheduled.click();await expect(secondScheduled).toHaveAttribute('aria-pressed','true');
+  await itinerary.getByRole('button',{name:/Scheduled trip 1/}).click();
   expect(await report.locator('ol li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[0].route_points.map((p:{label:string})=>p.label));
   expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await expect(report.getByText('Loading photo',{exact:true})).toHaveCount(0);

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import {freightExampleReplacement} from './freight-vehicle-catalog.mjs';
 import {DEFAULT_FEATURED_SCHEDULE_CONFIG,validateFeaturedScheduleConfig} from '../src/lib/expo-broadcast.js';
 import discovery from '../resources/fixtures/managed-market-discovery.json' with {type:'json'};
 
@@ -9,9 +10,11 @@ export function managedFixtureFeaturedSchedule(targetCount){
     schedule_mode:'AUTO',schedule_config_json:config};
 }
 
-export const TRACTOR_TRAILER_CONFIGURATIONS=Object.freeze([
+const previousTrailerConfigurations=Object.freeze([
   'Tractor + Container Trailer','Tractor + Dry Van Trailer','Tractor + Heavy Equipment Trailer'
 ]);
+
+export const TRACTOR_TRAILER_CONFIGURATIONS=Object.freeze(['Tractor + Dry Van Trailer']);
 
 function stableScore(value){
   return Number.parseInt(crypto.createHash('sha256').update(`loadgistic-market-policy:${value}`).digest('hex').slice(0,12),16);
@@ -65,7 +68,7 @@ export function applyManagedFixtureVehicleCatalog(vehicles,assignments,users){
     throw new Error('MANAGED_FIXTURE_VEHICLE_CATALOG_SOURCE_MISSING');
   }
   const tractorConfigurationById=new Map(tractorSources.map((vehicle,index)=>[
-    vehicle.id,TRACTOR_TRAILER_CONFIGURATIONS[index%TRACTOR_TRAILER_CONFIGURATIONS.length]
+    vehicle.id,previousTrailerConfigurations[index%previousTrailerConfigurations.length]
   ]));
   const courierById=new Map(MANAGED_COURIER_FIXTURE_VEHICLES.map(row=>[row.id,row]));
   for(const expected of courierById.values()){
@@ -91,9 +94,12 @@ export function applyManagedFixtureVehicleCatalog(vehicles,assignments,users){
       const [make,model]=tractorModels[stableScore(vehicle.id)%tractorModels.length];
       return {...vehicle,label:`${make} ${model}`,category:'Tractor',make,model,
         cargo_configuration:attachedTrailer,trailer_interchangeable:true,
-        supported_trailer_configurations:[...TRACTOR_TRAILER_CONFIGURATIONS]};
+        supported_trailer_configurations:[...previousTrailerConfigurations]};
     }
     return {...vehicle,trailer_interchangeable:false,supported_trailer_configurations:[]};
+  }).map(vehicle=>{
+    const replacement=freightExampleReplacement({...vehicle,key:vehicle.id});
+    return replacement?{...vehicle,...replacement.next}:vehicle;
   });
 }
 

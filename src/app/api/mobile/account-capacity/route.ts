@@ -1,3 +1,4 @@
+import {capacitySourceResponse} from '@/lib/capacity-source-response';
 import {mobileActor,mobileFailure,mobileJson,MobileError} from '@/lib/mobile/server';
 import {listAccountCapacity} from '@/lib/private-capacity.js';
 import {capacityFilterParams} from '@/lib/capacity-filter-values.js';
@@ -13,6 +14,6 @@ export async function GET(request:Request){
   try{filters={...Object.fromEntries(params),...capacityFilterParams(params)};}
   catch{throw new MobileError(400,'INVALID_INPUT','Check your vehicle filters.');}
   if((filters.q||'').length>120||(filters.cursor||'').length>512)throw new MobileError(400,'INVALID_INPUT','Check your vehicle filters.');
-  return mobileJson(await listAccountCapacity(user,filters));
+  return mobileJson(capacitySourceResponse(await listAccountCapacity(user,filters),params));
  }catch(error){return mobileFailure(error);}
 }

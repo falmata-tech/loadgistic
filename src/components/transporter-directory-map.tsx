@@ -24,10 +24,10 @@ function markerIcon(company:boolean,count:number){
  const shape=company?'<path d="M3 21h18M5 21V4h10v17M15 10h4v11M8 8h1m2 0h1M8 12h1m2 0h1M8 16h1m2 0h1"/>':'<path d="M2 6h12v11H2zM14 10h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>';
  return L.divIcon({className:styles.marker,iconSize:[38,38],iconAnchor:[19,19],html:'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'+shape+'</svg>'+(count>1?'<b>'+count+'</b>':'')});
 }
-export default function TransporterDirectoryMap({handle='',business=false,signedIn=false}:{handle?:string;business?:boolean;signedIn?:boolean}){
+export default function TransporterDirectoryMap({handle='',business=false,signedIn=false,initialQuery=''}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string}){
  const {t}=useTranslation(),{blocked}=useBlockedProviders();
  const [providers,setProviders]=React.useState([] as DirectoryProvider[]),[error,setError]=React.useState(false),[busy,setBusy]=React.useState(true),[retry,setRetry]=React.useState(0);
- const [query,setQuery]=React.useState(''),[list,setList]=React.useState(false),[chosen,setChosen]=React.useState(handle),[truckId,setTruck]=React.useState(''),[cluster,setCluster]=React.useState([] as DirectoryMarker[]);
+ const [query,setQuery]=React.useState(initialQuery),[list,setList]=React.useState(Boolean(initialQuery)),[chosen,setChosen]=React.useState(handle),[truckId,setTruck]=React.useState(''),[cluster,setCluster]=React.useState([] as DirectoryMarker[]);
  React.useEffect(()=>{
   const controller=new AbortController();
   async function load(){

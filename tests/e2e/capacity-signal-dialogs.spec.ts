@@ -5,6 +5,7 @@ import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
+import {tripLegInput} from '../../src/lib/trip-plan';
 
 async function login(page:any,email='driver@loadgistic.local'){await auditLogin(page,email);}
 
@@ -386,12 +387,19 @@ test('transporter publishes distinct planned routes and vehicle-specific preferr
       if(names[0]==='Adama')await dialog.getByLabel('Estimated space reserved (%)').fill('100');
       await dialog.getByRole('checkbox',{name:'Open to freight inquiries'}).check();
       await commitTrip('Save planned route');
-      await expect(dialog.getByRole('button',{name:'Add planned route'})).toBeVisible();
+      if(names[0]==='Adama')await expect(dialog.getByRole('button',{name:'Add planned route'})).toBeVisible();
     }
+    await expect(dialog.getByRole('button',{name:'Add planned route'})).toHaveCount(0);
+    await expect(dialog.getByText('You can plan two routes ahead. Start or remove saved routes to make room.')).toBeVisible();
     await expect(dialog.getByText('Dates not provided',{exact:true})).toHaveCount(2);
     await page.screenshot({path:info.outputPath('multiple-planned-routes.png')});
     const schedule=await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId);
     expect(schedule.ok()).toBe(true);const saved=await schedule.json();expect(saved.legs.map((leg:{reserved:number|null})=>leg.reserved)).toEqual([100,null]);
+    const newLeg={points:[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}],starts:'',ends:'',inquiries:true};
+    const postPlan=(revision:number,legs:unknown[])=>page.request.post(schedule.url(),{
+      headers:{Origin:new URL(page.url()).origin},data:{assignment:saved.assignment,revision,legs}
+    });
+    expect((await postPlan(saved.revision,[newLeg,newLeg,newLeg])).status()).toBe(409);
     await dialog.getByRole('button',{name:'Start route',exact:true}).first().click();
     await dialog.getByLabel('Space available now (%)').fill('35');
     await commitTrip('Confirm and start route');
@@ -399,6 +407,13 @@ test('transporter publishes distinct planned routes and vehicle-specific preferr
     await expect(page.getByRole('button',{name:'Edit planned capacity: Available space: 35%',exact:true})).toBeEnabled({timeout:15000});
     const started=await (await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId)).json();
     expect(started.current_id).toEqual(saved.legs[0].route_id);expect(started.legs[0].route_id).toEqual(saved.legs[1].route_id);
+    const remaining=tripLegInput(started.legs[0]);
+    const competing=await Promise.all([25,75].map(reserved=>postPlan(started.revision,[remaining,{...newLeg,reserved}])));
+    expect(competing.map(response=>response.status()).sort()).toEqual([200,409]);
+    const latest=await (await page.request.get(schedule.url())).json();
+    expect(latest.legs).toHaveLength(2);
+    expect(latest.current_id).toBe(started.current_id);
+    expect(latest.legs[0].route_id).toBe(remaining.route_id);
     expect(checked(await service.from('capacities').select('market_status,available_percent').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1).single())).toMatchObject({market_status:'PARTIAL',available_percent:35});
     await page.goto('/app/company-page?vehicle='+vehicleId+'#preferred-corridors');
     const preferred=page.locator('#preferred-corridors');

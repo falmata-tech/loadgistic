@@ -103,6 +103,15 @@ export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date
   // The normal publication command moves only the explicitly listed fixture
   // trucks to LIVE after the files and exact relationship reviews exist.
   tables.vehicles=tables.vehicles.map(vehicle=>({...vehicle,publication_status:'DRAFT'}));
+  // This plan creates new local fixture pages after the directory migration's one-time backfill.
+  // Match the exact provider of a reviewed vehicle. An authored opt-out stays private.
+  for(const page of tables.company_pages||[]){
+    const hasReviewedVehicle=tables.vehicles.some(vehicle=>
+      (vehicle.organization_id??null)===(page.organization_id??null)
+      &&(vehicle.provider_profile_id??null)===(page.provider_profile_id??null));
+    page.directory_listed=Number(page.published)===1 && hasReviewedVehicle
+      && (page.directory_listed===undefined || Number(page.directory_listed)===1);
+  }
   tables.verification_requests=[...requests.values()];
   const plan={tables,adminId:adminKey,attestations:structuredClone(manifest.attestations),
     liveVehicles:manifest.live_vehicle_ids.map(id=>({vehicleId:id,ownerId:ownerFor(vehicles.get(id))}))};

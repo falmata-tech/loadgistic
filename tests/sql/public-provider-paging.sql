@@ -32,7 +32,7 @@ begin
   -- Provider kinds share the same public authority contract and paging rules.
   insert into organizations(id,name,handle,type,public_visibility) values(org,'Large paging fleet','large-paging-'||org,'TRANSPORT_COMPANY','PUBLIC');
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
-   values(company_owner,company_owner||'@example.invalid',clock_timestamp(),'{}','{}');
+   values(company_owner,company_owner||'@example.invalid',clock_timestamp(),'{}','{"fixture_source":"loadgistic"}');
   update profiles set role='TRANSPORTER',active=true,drives_truck=false where id=company_owner;
   insert into organization_members(organization_id,user_id,membership_role) values(org,company_owner,'OWNER');
   insert into company_pages(organization_id,published) values(org,true);
@@ -50,7 +50,7 @@ begin
       perform set_provider_vehicle_publication(company_owner,vehicle,'LIVE');
       fleet_driver:=gen_random_uuid();driver_ids:=array_append(driver_ids,fleet_driver);
       insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
-        values(fleet_driver,fleet_driver||'@example.invalid',clock_timestamp(),'{}','{}');
+        values(fleet_driver,fleet_driver||'@example.invalid',clock_timestamp(),'{}','{"fixture_source":"loadgistic"}');
       perform fleet_accept_invitation(fleet_driver,fleet_invite_driver(company_owner,jsonb_build_object(
         'email',fleet_driver||'@example.invalid','name','Paging driver','phone','+251900000001')));
       perform accept_content_policy(fleet_driver,'2026-10-09');
@@ -69,7 +69,7 @@ begin
         case when i=102 then 'PRIVATE'::capacity_visibility when i=103 then 'SAVED_PARTNERS'::capacity_visibility else 'OPEN'::capacity_visibility end,
         'Around Addis Ababa',clock_timestamp(),9.03,38.74,20,'DEVICE_OBSCURED',true,false,fleet_driver,clock_timestamp(),now()+interval '1 day',
         case when i=104 then 'OFF_DUTY' else 'EMPTY' end,'ROUTE',30,'Addis Ababa','Bishoftu',9.03,38.74,8.75,38.99,
-        '[{"label":"Addis Ababa","lat":9.03,"lng":38.74},{"label":"Bishoftu","lat":8.75,"lng":38.99}]');
+        '[{"place_ref":"builtin:addis ababa","label":"Addis Ababa","lat":9.03,"lng":38.74},{"place_ref":"builtin:bishoftu","label":"Bishoftu","lat":8.75,"lng":38.99}]');
     end if;
   end loop;
   for i in 1..9 loop

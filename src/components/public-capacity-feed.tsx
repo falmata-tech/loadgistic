@@ -174,7 +174,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
     const version=generation.current;
     const controller=new AbortController();pendingRequest.current=controller;
     const params=new URLSearchParams(query);
-    params.delete('q');
+    params.delete('q');params.set('exampleLocations','1');
     if(blocked.length)params.set('blocked',blockKey);
     params.delete('overview');params.delete('cursor');
     if(viewport.current&&!query.provider&&!query.truck)params.set('viewport',viewport.current);

@@ -245,12 +245,14 @@ npm run db:examples:check
 npm run db:examples:refresh
 ```
 
-The first command rolls back its rehearsal. The second updates the named
-synthetic accounts in place and checks the public directory and private feeds.
-Pass `-- --day=YYYY-MM-DD` to either command to reuse a specific UTC date.
+The first command rolls back its rehearsal. The second publishes fresh reports
+for every eligible synthetic truck and checks the public directory and private
+feeds. Local `npm run dev` also refreshes an installed development dataset once
+per source revision and UTC day. Local role accounts and existing historical
+records remain available across refreshes.
 
 The directory includes fleet-wide and truck-specific preferred corridors.
-In the visitor preview, the independent example has four future routes.
+In the visitor preview, each eligible example shows its current route and two scheduled trips.
 Editing its itinerary, changing its driver or withdrawing public sharing
 removes that revision from the preview.
 

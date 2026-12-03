@@ -52,6 +52,8 @@ begin
  if jsonb_array_length(result->'route')<>3 or result->'route'->1->>'placeRef' is distinct from cities[2] then raise exception 'ORDERED_ROUTE_PROJECTION_MISSING';end if;
  if result::text like '%ROUTE-MAP-AUDIT%' or result::text like '%route-owner@example.invalid%' or result::text like '%proof_storage_path%' then raise exception 'PRIVATE_MAP_PROJECTION_LEAK';end if;
  if result->'public_truck_summary'->>'make' is distinct from 'Tracking route audit' then raise exception 'PUBLIC_TRUCK_IDENTITY_MISSING';end if;
+ if public.capacity_public_policy_allows(truck_id) or exists(select 1 from public.example_market_vehicle_ids() e where e.vehicle_id=truck_id)
+   or public.capacity_sharing_mode(truck_id)<>'PRIVATE' then raise exception 'SHIPMENT_CREATED_PUBLIC_CAPACITY';end if;
  if result->'public_truck_summary'->>'driverName' is distinct from 'Synthetic' or result->'public_truck_summary'->>'driverPhone' is not null or result->'public_truck_summary'->>'contactPhone' is not null then raise exception 'HIDDEN_CONTACT_OR_FULL_NAME_LEAK';end if;
  foreach private_name in array array[E'Synthetic\tPrivateSurname',E'  Synthetic\nPrivateSurname  '] loop
   update profiles set full_name=private_name where id=driver_id;
@@ -101,7 +103,9 @@ begin
  if result->'current_location' is distinct from 'null'::jsonb or jsonb_array_length(result->'route')<>2 then raise exception 'TERMINAL_MAP_LOCATION_OR_ROUTE';end if;
  update provider_tracking_recipients set revoked_at=clock_timestamp() where shipment_id=s_id;
  if provider_guest_tracking_for_recipient(s_id,recipient_digest) is not null then raise exception 'REVOKED_ROUTE_READ';end if;
- if has_function_privilege('anon','public.tracking_route_projection(uuid)','execute') or has_function_privilege('authenticated','public.tracking_public_truck_summary(uuid)','execute') then raise exception 'DIRECT_MAP_RPC_EXPOSURE';end if;
+ if has_function_privilege('anon','public.tracking_route_projection(uuid)','execute')
+   or exists(select 1 from unnest(array['anon','authenticated','service_role']) r
+     where has_function_privilege(r,'public.tracking_public_truck_summary(uuid)','execute')) then raise exception 'DIRECT_MAP_RPC_EXPOSURE';end if;
  raise notice 'PASS: required/distinct catalog route, ordered snapshots, legacy route, narrow identity and authorization';
 end $test$;
 rollback;
