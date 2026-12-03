@@ -4,11 +4,18 @@ const config = getDefaultConfig(__dirname);
 // Temporary shared pure-domain source while installs retain separate lockfiles.
 // No parent workspace or other application directory is watched.
 config.watchFolders = [...config.watchFolders, path.resolve(__dirname, '../../src/lib')];
-// Shared validation uses the mobile app's pinned runtime dependency. Do not
-// expand module lookup to another application's install or the parent tree.
+// Shared hooks must resolve React from the same install as the native renderer.
+// Metro's extraNodeModules map is a fallback after hierarchical resolution.
+const mobileEntry = path.join(__dirname, 'index.ts');
+const defaultResolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, specifier, platform) => {
+ const resolve = defaultResolveRequest ?? context.resolveRequest;
+ const fromMobile = specifier === 'react' || specifier.startsWith('react/');
+ return resolve(fromMobile ? {...context, originModulePath: mobileEntry} : context, specifier, platform);
+};
+// Keep the mobile validation fallback for installs without root dependencies.
 config.resolver.extraNodeModules = {
  ...config.resolver.extraNodeModules,
- react: path.dirname(require.resolve('react/package.json',{paths:[__dirname]})),
  zod: path.dirname(require.resolve('zod/package.json', { paths: [__dirname] })),
 };
 if (process.env.LOADGISTIC_WEB_PREVIEW === '1') {
