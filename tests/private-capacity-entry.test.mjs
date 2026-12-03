@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {CAPACITY_FILTER_CHOICES,capacityFilterRecord} from '../src/lib/capacity-filter-values.js';
+import {privatePhotoFilterValues} from '../src/lib/business-capacity/photo-filter.js';
 
 const node=(type,props)=>({type,props:props||{}});
 const nodes=value=>!value?[]:Array.isArray(value)?value.flatMap(nodes):typeof value==='object'?[value,...nodes(value.props?.children)]:[];
@@ -16,7 +17,7 @@ function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/page.tsx',{
   TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
-  getCurrentUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,
+  getCurrentUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,
   capacityIntroduction:{title:'Capacity',webDescription:'Capacity overview'},redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
   listPublicCapacityCursor:async(...args)=>{calls.push(['public',...args]);return feed;},
   listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata:value=>value

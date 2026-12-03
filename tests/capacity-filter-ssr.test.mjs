@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {savedLaneFilters} from '../src/lib/broker-saved-lanes.js';
 import * as filters from '../src/lib/capacity-filter-values.js';
+import * as privatePhotoFilters from '../src/lib/business-capacity/photo-filter.js';
 function page({admin=false,actor=null,authError=null,capacityError=null,workspaceGranted=true}={}){
  const calls=[],authCalls=[],accessCalls=[];
  const source=readFileSync(new URL(admin?'../src/app/admin/capacity-network/page.tsx':'../src/app/page.tsx',import.meta.url),'utf8');
@@ -14,6 +15,7 @@ function page({admin=false,actor=null,authError=null,capacityError=null,workspac
   '@/lib/workspace.js':{getWorkspaceAccess:async user=>{accessCalls.push(user);return{granted:workspaceGranted};}},
   '@/lib/private-capacity.js':{listAccountCapacity:async(_user,query)=>{calls.push(query);return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
   '@/lib/business-capacity/supabase':{listBusinessCapacity:async(_user,_workspace,query)=>{calls.push(query);if(capacityError)throw capacityError;return{items:[],hasMore:false,nextCursor:null,pageSize:100};}},
+  '@/lib/business-capacity/photo-filter.js':privatePhotoFilters,
   '@/lib/capacity-market.js':{listPublicCapacityCursor:async query=>{calls.push(query);if(capacityError)throw capacityError;return{items:[]};}},
   '@/lib/auth-flow.js':{localAuthInboxUrl:()=>null},'@/components/public-header':{PublicHeader:'PublicHeader'},
   'next/link':{__esModule:true,default:'Link'},'@/components/invite-transporter':{InviteTransporter:'Invite'},'@/components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'@/lib/broker-saved-lanes.js':{savedLaneFilters},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'Feed'},'@/components/private-capacity-entry':{PrivateCapacityEntry:'PrivateEntry'},'@/lib/platform-copy.js':{capacityIntroduction:{}},'@/lib/capacity-filter-values.js':filters,
@@ -76,6 +78,25 @@ test('old Space needed links cannot leave an invisible map filter active',async(
  assert.equal(current.calls[0].loadType,undefined);
  assert.equal(feed.props.query.loadType,undefined);
  assert.equal(feed.props.initial.filterError,undefined);
+});
+test('private photo age reaches the business query and controls without entering the anonymous preview',async()=>{
+ const actor={id:'synthetic-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'synthetic-business',membershipRevision:1,permissions:{capacity:true}}};
+ const query={view:'private',photoMaxAgeHours:'12'};
+ const business=page({actor}),feed=find(await business.render(query));
+ assert.equal(business.calls.length,1);
+ for(const source of [business.calls[0],feed.props.query]){
+  assert.equal(source.photoPresent,'true');
+  assert.equal(source.photoMaxAgeHours,'12');
+ }
+ const visitor=page(),preview=find(await visitor.render(query));
+ assert.equal(visitor.calls.length,1);
+ for(const source of [visitor.calls[0],preview.props.query]){
+  assert.equal('photoPresent' in source,false);
+  assert.equal('photoMaxAgeHours' in source,false);
+ }
+ const invalid=page({actor}),rejected=find(await invalid.render({...query,photoMaxAgeHours:'1'}));
+ assert.equal(invalid.calls.length,0);
+ assert.ok(rejected.props.initial.filterError);
 });
 test('signed-out private Capacity keeps its account entry with only the public sample feed',async()=>{
  const current=page(),tree=await current.render({view:'private',status:'EMPTY'});
