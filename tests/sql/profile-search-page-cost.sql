@@ -8,8 +8,8 @@ declare definition text;anchor text;start_at integer;end_at integer;
 begin
  if (select md5(prosrc) from pg_proc where oid='public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure)<>'ae6155282f29ad40f599798657b4477a'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_matches(jsonb,jsonb)'::regprocedure)<>'7a4ca944e31f1989d522e11d4f1d8f52'
-  -- Both producers require saved planned stops (269). The profile search also batches marked owners and assigned drivers (275/278).
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'f9f613a3e098ff533b7258c6c13d777f'
+  -- Both producers require planned stops. The decorated producer also projects marked synthetic points (285).
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'f4cb17d1e844ad8be934aa7bf6fc05db'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_profile_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'e0dd0c81d5816d92004ab699fefb4429'
   then raise exception 'CURRENT_ACCOUNT_REFERENCE_SOURCE_DRIFT';end if;
  definition:=pg_get_functiondef('public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure);

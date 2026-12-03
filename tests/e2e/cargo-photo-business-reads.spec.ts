@@ -222,7 +222,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
    stage='EXPO_DRIVER_PREVIEW';manifest();
    const driverExpo=await browserPage(390,expo);
    await nativeLogin(driverExpo,`photo-driver-${nonce}@loadgistic.local`);
-   await expect(driverExpo.getByText('Available space: 65%',{exact:true})).toBeVisible({timeout:20000});
+   await expect(driverExpo.getByText(/Available space: 65% · Private Network/)).toBeVisible({timeout:20000});
    await driverExpo.getByRole('button',{name:'Update planned capacity',exact:true}).click();
    const space=driverExpo.getByLabel('Available space',{exact:true});
    await expect(space).toHaveValue('65');

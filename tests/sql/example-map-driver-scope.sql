@@ -12,6 +12,12 @@ create function pg_temp.parity278() returns void language sql as $$
  extra as (table current except all table expected)
  select pg_temp.check278(not exists(table missing) and not exists(table extra),'assignment authority, data and cardinality')
 $$;
+create function pg_temp.cluster278(payload jsonb) returns jsonb language sql immutable as $$
+ select payload||jsonb_build_object(
+  'lat',round((payload->>'lat')::numeric,10),
+  'lng',round((payload->>'lng')::numeric,10)
+ )
+$$;
 do $test$
 declare fleet uuid:=gen_random_uuid();owner_id uuid:=gen_random_uuid();employee uuid:=gen_random_uuid();
  self_id uuid:=gen_random_uuid();provider uuid:=gen_random_uuid();fleet_truck uuid;self_truck uuid;query jsonb;before jsonb;after jsonb;
@@ -66,8 +72,10 @@ begin
   perform pg_temp.check278(after is not distinct from before,'exact map page and order '||query::text);
  end loop;
  query:='{"viewport":[37,8,40,11]}';
- select jsonb_agg(payload order by seq) into before from public.public_capacity_clusters_pre_driver278(query) with ordinality as r(payload,seq);
- select jsonb_agg(payload order by seq) into after from public.public_capacity_clusters(query) with ordinality as r(payload,seq);
+ -- Aggregate scan order may change the last binary digits of a centroid.
+ -- Cell bounds, IDs and counts still compare exactly.
+ select jsonb_agg(pg_temp.cluster278(payload) order by payload->>'id') into before from public.public_capacity_clusters_pre_driver278(query) r(payload);
+ select jsonb_agg(pg_temp.cluster278(payload) order by payload->>'id') into after from public.public_capacity_clusters(query) r(payload);
  perform pg_temp.check278(after is not distinct from before,'exact aggregate cells');
  query:='{"_profile_search_internal":"177"}';
  select jsonb_agg(payload order by seq) into before from public.capacity_search_public_profile_rows_pre_driver278(query) with ordinality as r(payload,seq);
