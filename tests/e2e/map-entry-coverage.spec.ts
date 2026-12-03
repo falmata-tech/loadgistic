@@ -26,7 +26,7 @@ async function clearTouchTargets(page:Page,selectors:string){
   },selectors)).toEqual([]);
 }
 
-test('Capacity basemap fills its space above the footer without retired transport chat',async({page},info)=>{
+test('Capacity basemap fills its space above the sign-up card without retired transport chat',async({page},info)=>{
   test.setTimeout(90_000);
   const phone=info.project.name.includes('mobile');
   for(const width of phone?[390,320]:[1440,1024]){
@@ -35,10 +35,12 @@ test('Capacity basemap fills its space above the footer without retired transpor
     await page.locator('main.public-market-workspace').evaluate(element=>{element.scrollTop=element.scrollHeight;});
     await expect.poll(()=>page.evaluate(()=>{
       const map=document.querySelector('.public-map-shell')!.getBoundingClientRect();
+      const entry=document.querySelector('[data-testid="private-capacity-entry"] > section')!.getBoundingClientRect();
       const footer=document.querySelector('.site-copyright')!.getBoundingClientRect();
       const nav=document.querySelector('.public-mobile-nav')!.getBoundingClientRect();
-      return {fillsAvailableSpace:Math.abs(map.bottom-footer.top)<=10,footerClear:innerWidth>760?footer.bottom<=innerHeight+1:footer.bottom<=nav.top+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
+      return {fillsAvailableSpace:map.height>entry.height&&Math.abs(map.bottom-entry.top)<=2&&Math.abs(entry.bottom-footer.top)<=2,footerClear:innerWidth>760?footer.bottom<=innerHeight+1:footer.bottom<=nav.top+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
     })).toEqual({fillsAvailableSpace:true,footerClear:true,noRetiredChat:true,noOverflow:true});
+    await expect(page.getByRole('link',{name:'Create a business account',exact:true})).toBeVisible();
     await clearTouchTargets(page,'.capacity-map-controls button,.leaflet-control-zoom a,.public-map-legend summary,.leaflet-control-attribution a,.public-mobile-nav a');
     await page.getByRole('button',{name:'Search transporters',exact:true}).click();
     await expect(page.locator('#capacity-market-search')).toBeVisible();

@@ -172,11 +172,31 @@ begin
     then raise exception 'HANDOVER_PARTIAL_DENIAL_CHANGED_STATE';end if;
   -- Reach the separate Manual hold with an explicit historical fixture. Only
   -- these two exact latest rows change, inside this rollback-only transaction;
-  -- fixture import and normal vehicle categories keep their actual load status.
-  update public.capacities set status='EMPTY',market_status='EMPTY',available_percent=100
-    where id in(capacity_a,capacity_b);
+  -- the app's fixture import keeps the example's current route and load state.
+  set constraints all immediate;
+  update public.capacities set status='EMPTY',market_status='EMPTY',available_percent=100,
+    location_source='DEVICE_OBSCURED' where id in(capacity_a,capacity_b);
   get diagnostics staged_count=row_count;
   if staged_count<>2 then raise exception 'HANDOVER_HISTORICAL_BASELINE_MISSING';end if;
+  -- Install the Radius geometry from before the route requirement for this
+  -- exact disposable row. Restore the current write guard before testing.
+  alter table public.capacities disable trigger check_published_route;
+  update public.capacities set availability_geometry='RADIUS',
+    capacity_area_center_place_ref='builtin:addis ababa',
+    capacity_area_center_label='Addis Ababa, Ethiopia',
+    capacity_area_center_lat=9.03,capacity_area_center_lng=38.74,
+    capacity_area_boundary_json=(
+      select jsonb_agg(jsonb_build_object(
+        'place_ref',place.id,'label',place.name,'lat',place.latitude,'lng',place.longitude
+      ) order by boundary.ordinal)
+      from (values
+        ('osm:node/837433823',1),('osm:node/622357035',2),('osm:node/622357037',3),
+        ('osm:node/775683843',4),('osm:node/775683858',5)
+      ) boundary(place_ref,ordinal) join public.place_catalog place on place.id=boundary.place_ref
+    ),
+    current_route_points_json='[]',current_route_origin=null,current_route_destination=null
+    where id=capacity_a;
+  alter table public.capacities enable trigger check_published_route;
   before_state:=pg_temp.handover_state();
   for attempt in 1..2 loop
     denied:=false;

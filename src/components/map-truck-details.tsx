@@ -63,6 +63,7 @@ export function MapTruckDetails({truck,compact=false,privatePhoto,examplePhoto=f
     {currentStops.length>=2&&currentStops.every(Boolean)&&<div className="truck-compact-route"><Route aria-hidden="true"/><p className="truck-current-route"><strong><Text message="Current route"/></strong><span>{currentStops.join(' → ')}</span></p></div>}
     <div className="truck-space-estimate"><strong>{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</strong>
       {percent!==null&&<span className="truck-space-track" aria-hidden="true"><span style={{width:percent+'%'}}/></span>}
+      {loadLabel?<small className="truck-load-preference"><Text message={loadLabel}/></small>:null}
       <small className="meta">{currentReportTime?t('Estimate updated {time} EAT',{time:currentReportTime}):localizedUpdateLabel(truck.capacity_updated_label,t)}</small></div>
     {truck.capacity_confirmation_needed?<p className="meta"><Text message="Confirm availability directly."/></p>:null}
     {truck.status==='PARTIAL'?<PartialLoadWarning value={truck.partial_load_owners} example={example}/>:null}
