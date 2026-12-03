@@ -433,9 +433,12 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const deniedRoute=await brokerPage.request.get(`/api/business-workspaces/${owned.workspaceId}/capacity/photos/${owned.routePhotoId}`);
   expect([403,404]).toContain(deniedRoute.status());
   await brokerPage.reload({waitUntil:'domcontentloaded'});
-  await expect(profileVehicle.getByText('This vehicle is no longer available here.',{exact:true})).toBeVisible({timeout:30000});
-  await expect(profileVehicle.getByRole('button',{name:'Current route',exact:true})).toHaveCount(0);
-  await expect(profileVehicle.getByRole('button',{name:'Planned routes',exact:true})).toHaveCount(0);
+  const unavailable=brokerPage.getByRole('main');
+  await expect(unavailable.getByText('This workspace cannot open this vehicle. Choose a workspace where the transporter has shared its capacity.',{exact:true})).toBeVisible();
+  await expect(unavailable.getByRole('link',{name:'Switch workspace',exact:true})).toBeVisible();
+  await expect(profileVehicle).toHaveCount(0);
+  await expect(unavailable.getByRole('button',{name:'Current route',exact:true})).toHaveCount(0);
+  await expect(unavailable.getByRole('button',{name:'Planned routes',exact:true})).toHaveCount(0);
   await brokerPage.screenshot({path:info.outputPath('profile-vehicle-grant-removed.png')});
   stage='FLEET_OWNER_REMOVE';manifest();
   const fleetPage=await browserPage();

@@ -4,14 +4,15 @@ import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
 import sharp from 'sharp';
 
 const csv='Cargo van,Mini Box Truck';
+const selectedConfigurationLabels=['Cargo van','Mini box vehicle'];
 async function configs(page:Page,info?:{outputPath:(name:string)=>string}){
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
  await expect.poll(()=>page.locator('[role="checkbox"] img[src*="/vehicle-configurations/"]').evaluateAll((images,count)=>images.length===count&&images.every(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0),VEHICLE_CONFIGURATIONS.length),{timeout:30_000}).toBe(true);
- for(const name of ['Cargo van','Mini Box Truck']){const option=page.getByRole('checkbox',{name,exact:true});await option.check();await expect(option).toBeChecked();}
+ for(const name of selectedConfigurationLabels){const option=page.getByRole('checkbox',{name,exact:true});await option.check();await expect(option).toBeChecked();}
  if(info){
   for(const width of [390,320]){
    await page.setViewportSize({width,height:width===320?640:844});
-   for(const name of ['Cargo van','Mini Box Truck']){
+   for(const name of selectedConfigurationLabels){
     const option=page.getByRole('checkbox',{name,exact:true});await option.scrollIntoViewIfNeeded();await expect(option).toBeChecked();
     const box=await option.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath(`native-multiple-configuration-gallery-${width}-${name==='Cargo van'?'cargo':'box'}.png`),scale:'css'});
