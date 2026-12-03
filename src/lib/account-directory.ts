@@ -14,29 +14,43 @@ export type DirectoryAccount=z.infer<typeof account>;
 export type AccountConnection=z.infer<typeof connection>;
 export type AccountDirectoryPage={items:DirectoryAccount[];total:number;page:number;pageSize:number;pageCount:number};
 type RpcClient={rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}>};
-const dbErrors=['DIRECTORY_FORBIDDEN','DIRECTORY_INVALID_INPUT','DIRECTORY_INVALID_TARGET','DIRECTORY_NOT_FOUND','DIRECTORY_REVISION_CONFLICT','NETWORK_FORBIDDEN','NETWORK_INVALID_INPUT','NETWORK_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY'];
+const dbErrors=['DIRECTORY_FORBIDDEN','DIRECTORY_WORKSPACE_REQUIRED','DIRECTORY_INVALID_INPUT','DIRECTORY_INVALID_TARGET','DIRECTORY_NOT_FOUND','DIRECTORY_REVISION_CONFLICT','NETWORK_FORBIDDEN','NETWORK_INVALID_INPUT','NETWORK_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY'];
 async function rpc(client:RpcClient,name:string,args:Record<string,unknown>){
  const {data,error}=await client.rpc(name,args);
  if(error)throw new AccountDirectoryError(dbErrors.find(code=>error.message.includes(code))||'DIRECTORY_UNAVAILABLE');
  return data;
 }
-export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient()){
+type PartnerScope={id:string;membershipRevision:number};
+export function partnerScope(params:URLSearchParams,allowed:string[]=[]):PartnerScope|null{
+ const keys=new Set([...allowed,'workspaceId','membershipRevision']);
+ for(const key of params.keys())if(!keys.has(key)||params.getAll(key).length!==1)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+ if(!params.has('workspaceId')&&!params.has('membershipRevision'))return null;
+ const id=z.string().uuid().safeParse(params.get('workspaceId')),raw=params.get('membershipRevision')||'';
+ const membershipRevision=Number(raw);
+ if(!id.success||!/^[1-9][0-9]{0,15}$/.test(raw)||!Number.isSafeInteger(membershipRevision))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+ return {id:id.data,membershipRevision};
+}
+export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(),http?:{scope:PartnerScope|null}){
+ function partnerRpc(name:string,args:Record<string,unknown>){
+  if(!http)return rpc(client,name,args);
+  return rpc(client,'workspace_'+name,{...args,requested_workspace_id:http.scope?.id??null,required_membership_revision:http.scope?.membershipRevision??null});
+ }
  return {
   async search(actorId:string,q='',page=1):Promise<AccountDirectoryPage>{
    directoryIdentity(actorId);const input=directorySearch(q,String(page)),pageSize=8;
    const pageAccount=baseAccount.extend({connectionStatus:z.enum(['PENDING','ACCEPTED']).nullable(),connectionDirection:z.enum(['INCOMING','OUTGOING']).nullable()}).strict();
    const schema=z.array(z.object({payload:pageAccount,total_count:z.union([z.number().int().nonnegative(),z.string().regex(/^\d+$/)])}).strict()).max(pageSize);
-   const load=async(offset:number)=>{const parsed=schema.safeParse(await rpc(client,'account_directory_page',{actor_user_id:actorId,search_text:input.query,requested_offset:offset,requested_limit:pageSize}));if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;};
+   const load=async(offset:number)=>{const parsed=schema.safeParse(await partnerRpc('account_directory_page',{actor_user_id:actorId,search_text:input.query,requested_offset:offset,requested_limit:pageSize}));if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;};
    let actualPage=input.page,rows=await load((actualPage-1)*pageSize);
    if(actualPage>1&&!rows.length){actualPage=1;rows=await load(0);}
    const total=Number(rows[0]?.total_count||0);
    if(!Number.isSafeInteger(total)||rows.some(row=>Number(row.total_count)!==total))throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
    const identities=rows.map(row=>row.payload);
    const statusRows=z.array(z.object({kind:accountKind,id:z.string().uuid(),status:accountStatus.nullable()}).strict()).max(pageSize).safeParse(
-    identities.length?await rpc(client,'account_directory_statuses',{actor_user_id:actorId,account_kinds:identities.map(item=>item.kind),account_ids:identities.map(item=>item.id)}):[]);
+    identities.length?await partnerRpc('account_directory_statuses',{actor_user_id:actorId,account_kinds:identities.map(item=>item.kind),account_ids:identities.map(item=>item.id)}):[]);
    if(!statusRows.success||statusRows.data.length!==identities.length)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
    const networkRows=z.array(z.object({kind:accountKind,id:z.string().uuid(),network_size:z.union([z.number().int().nonnegative(),z.string().regex(/^\d+$/)]).nullable()}).strict()).max(pageSize).safeParse(
-    identities.length?await rpc(client,'account_directory_network_sizes',{actor_user_id:actorId,account_kinds:identities.map(item=>item.kind),account_ids:identities.map(item=>item.id)}):[]);
+    identities.length?await partnerRpc('account_directory_network_sizes',{actor_user_id:actorId,account_kinds:identities.map(item=>item.kind),account_ids:identities.map(item=>item.id)}):[]);
    if(!networkRows.success||networkRows.data.length!==identities.length)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
    const items=identities.map((item,index)=>{
     const badge=statusRows.data[index],network=networkRows.data[index];
@@ -60,19 +74,19 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
    if(!value.success||value.data.visible!==flag.data)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return value.data;
   },
   async connections(actorId:string):Promise<AccountConnection[]>{
-   directoryIdentity(actorId);const parsed=z.array(z.object({payload:connection}).strict()).max(100).safeParse(await rpc(client,'account_connection_list',{actor_user_id:actorId}));
+   directoryIdentity(actorId);const parsed=z.array(z.object({payload:connection}).strict()).max(100).safeParse(await partnerRpc('account_connection_list',{actor_user_id:actorId}));
    if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data.map(row=>row.payload);
   },
   async request(actorId:string,kind:unknown,id:unknown){
    directoryIdentity(actorId);const selectedKind=accountKind.safeParse(kind),selectedId=z.string().uuid().safeParse(id);
    if(!selectedKind.success||!selectedId.success)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-   const parsed=z.object({id:z.string().uuid(),status:z.literal('PENDING').or(z.literal('ACCEPTED')),created:z.boolean()}).strict().safeParse(await rpc(client,'request_account_connection',{actor_user_id:actorId,target_kind:selectedKind.data,target_id:selectedId.data}));
+   const parsed=z.object({id:z.string().uuid(),status:z.literal('PENDING').or(z.literal('ACCEPTED')),created:z.boolean()}).strict().safeParse(await partnerRpc('request_account_connection',{actor_user_id:actorId,target_kind:selectedKind.data,target_id:selectedId.data}));
    if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;
   },
   async decide(actorId:string,id:unknown,decision:unknown){
    directoryIdentity(actorId);const selectedId=z.string().uuid().safeParse(id),selectedDecision=z.enum(['ACCEPT','DECLINE','CANCEL','REVOKE']).safeParse(decision);
    if(!selectedId.success||!selectedDecision.success)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-   const parsed=z.object({id:z.string().uuid(),status:z.enum(['ACCEPTED','DECLINED','CANCELLED','REVOKED'])}).strict().safeParse(await rpc(client,'decide_account_connection',{actor_user_id:actorId,target_connection_id:selectedId.data,decision:selectedDecision.data}));
+   const parsed=z.object({id:z.string().uuid(),status:z.enum(['ACCEPTED','DECLINED','CANCELLED','REVOKED'])}).strict().safeParse(await partnerRpc('decide_account_connection',{actor_user_id:actorId,target_connection_id:selectedId.data,decision:selectedDecision.data}));
    if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;
   },
   async grantVehicle(actorId:string,connectionId:unknown,vehicleId:unknown){

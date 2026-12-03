@@ -9,3 +9,12 @@ export function normalizeUsername(value){
 const onward=new Set(['/?view=private','/workspaces','/workspaces?start=business','/apply','/join-fleet','/signup?verified=1','/app/home','/app/tracking','/app/business/capacity','/app/business/tracking','/app/business/account','/admin','/support','/admin/support','/app/support']);
 export function usernameDestination(value){return onward.has(value)?value:'/app/home';}
 export function usernameOnboardingUrl(value){return '/username?'+new URLSearchParams({next:usernameDestination(value)});}
+
+/** Effective roles come from the verified workspace projection. Only transport and platform staff identities need a personal handle. */
+export function usesPersonalUsername(role) {
+ return ['TRANSPORTER','DRIVER','ADMIN','SUPPORT'].includes(role);
+}
+export function workspaceUsername(user) {
+ if(user.role==='CUSTOMER')return user.selected_business_workspace?.handle||undefined;
+ return usesPersonalUsername(user.role)&&user.username_chosen?user.username||undefined:undefined;
+}

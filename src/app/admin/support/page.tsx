@@ -1,3 +1,5 @@
+export const metadata={"title":"Support and platform team","description":"Manage support conversations and assigned platform team responsibilities.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import {supportCategoryName} from '@/lib/support-policy.js';
 import styles from '@/app/admin/admin-presentation.module.css';

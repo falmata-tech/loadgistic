@@ -11,7 +11,7 @@ test('public entry stays clear of retired transport chat and GPS needs an explic
  await expect(page.getByRole('heading',{name:capacityIntroduction.title,exact:true})).toBeVisible();const accountEntry=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});await expect(accountEntry).toBeVisible();await expect(accountEntry).toHaveAttribute('href','/login');
  expect(await page.evaluate(()=>(window as Window&{geoCalls?:number}).geoCalls)).toBe(0);
  await expect(page.locator('.public-assistance-dock,.transport-request-form')).toHaveCount(0);
- await page.getByRole('link',{name:'Your Private Network',exact:true}).click();
+ await page.getByRole('link',{name:'Private Capacity Network',exact:true}).click();
  await openCapacityFilters(page);
  await page.getByRole('button',{name:'Use my location',exact:true}).click();
  await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');expect(await page.evaluate(()=>(window as Window&{geoCalls?:number}).geoCalls)).toBe(1);

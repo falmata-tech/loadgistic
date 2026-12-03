@@ -7,7 +7,7 @@ import {palette} from './ui';
 export function CapacityRouteKey({kind,index=0}:{kind:CapacityRouteKind;index?:number}){
  const {t}=useLanguage(),{color,dash,label,number}=capacityRouteStyle(kind,index);
  return <View style={styles.row}>
-  <Svg width={28} height={12} accessible={false}><Path d="M2 6H26" stroke={color} strokeWidth={3} strokeLinecap="round" strokeDasharray={dash.length?dash.map(value=>value*3):undefined}/></Svg>
+  <Svg width={28} height={12} aria-hidden><Path d="M2 6H26" stroke={color} strokeWidth={3} strokeLinecap="round" strokeDasharray={dash.length?dash.map(value=>value*3):undefined}/></Svg>
   <Text style={styles.label}>{t(label)}{number?' '+number:''}</Text>
  </View>;
 }

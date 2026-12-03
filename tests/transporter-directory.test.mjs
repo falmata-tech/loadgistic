@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directoryResultDetail,directorySelectedTruck,directoryVehicleRows,directoryMarkers,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
+import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directoryResultDetail,directorySelectedTruck,directoryVehicleRows,directoryMarkers,directoryProviderDocuments,directoryOptions,directoryProviderKind,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
 const stop=(label,x)=>({label,point:[x,0]});
 const route=[stop('A',0),stop('B',1),stop('C',10)];
 const box={id:'box',name:'Box',number:'1',configuration:'Box',licence:false,ownership:false,permission:false,routes:[route]};
@@ -17,7 +17,7 @@ test('the truck sits halfway along the preferred line, including unequal segment
 test('combined directory filters match one vehicle and one preferred corridor, in either direction',()=>{
  const match=filterDirectory([fleet],{...emptyDirectoryFilters,from:'C',to:'A',equipment:'Box'},'fleet');
  assert.deepEqual(match[0].trucks,[box]);assert.equal(directoryMarkers(match)[0].company,true);
- for(const filters of [{equipment:'Box',proof:'Verified operating licence'},{from:'A',to:'E'},{base:'Other'}])assert.equal(filterDirectory([fleet],{...emptyDirectoryFilters,...filters},'').length,0);
+ for(const filters of [{equipment:'Flat',from:'A'},{from:'A',to:'E'},{base:'Other'}])assert.equal(filterDirectory([fleet],{...emptyDirectoryFilters,...filters},'').length,0);
 });
 test('companies stay at their base with one truck; an independent truck keeps its own corridor pin',()=>{
  const company={...fleet,trucks:[box]},independent={...company,name:'Owner',handle:'owner',company:false,trucks:[{...box,id:'owner-truck',number:'2'}]};
@@ -38,7 +38,7 @@ test('companies stay at their base with one truck; an independent truck keeps it
  }
  assert.equal(directoryMarkers([{...independent,trucks:[]}])[0].company,false);
  const personalFleet={...fleet,company:false};
- const [filtered]=filterDirectory([personalFleet],{...emptyDirectoryFilters,operator:'Fleet operator',equipment:'Box'},'');
+ const [filtered]=filterDirectory([personalFleet],{...emptyDirectoryFilters,operator:'Independent driver',equipment:'Box'},'');
  assert.equal(directoryFleet(filtered),true);assert.equal(directorySelectedTruck(filtered,''),undefined);
  assert.equal(filterDirectory([filtered],{...emptyDirectoryFilters,from:'A'},'')[0].totalTrucks,2);
 });
@@ -74,4 +74,30 @@ test('account results keep the public handle and vehicle number searchable in ei
  }
  assert.equal(directoryResultDetail(driver,'Independent driver'),'@freight-driver · LG-VEH-O05 · Independent driver');
  assert.equal(directoryResultDetail(fleet,'Fleet operator'),'@fleet · Fleet operator');
+});
+
+test('public discovery matches the provider and a single published service corridor',()=>{
+ const owner={...fleet,company:false,providerDocuments:['IDENTITY','DRIVER_IDENTITY'],history:{brokers:1,deliveries:5},trucks:[flat]};
+ const company={...fleet,providerDocuments:['BUSINESS_LICENSE'],serviceRoutes:[[stop('North',0),stop('Central',1),stop('East',2)],[stop('West',3),stop('South',4)]],history:{brokers:5,deliveries:25}};
+ const candidates=[owner,company];
+ const matches=(fields,rows=candidates)=>filterDirectory(rows,{...emptyDirectoryFilters,...fields},'');
+ assert.deepEqual(directoryProviderDocuments(owner),['National ID','Driving licence']);
+ assert.equal(directoryProviderKind(owner),'Independent driver');
+ assert.deepEqual(matches({operator:'Independent driver',accountProof:'National ID',brokers:'1+',deliveries:'5+'}),[owner]);
+ assert.deepEqual(matches({operator:'Fleet operator',accountProof:'Business license',brokers:'5+',deliveries:'25+'}),[company]);
+ assert.equal(matches({operator:'Self-managed driver'}).length,0);
+ assert.equal(matches({accountProof:'Driving licence',equipment:'Box'}).length,0);
+ assert.equal(matches({from:'North',to:'West'}).length,0);
+ assert.equal(matches({from:'North',to:'A'}).length,0);
+ assert.deepEqual(matches({from:'East',to:'North',equipment:'Box'})[0].trucks,[box]);
+ assert.deepEqual(matches({from:'East',to:'North'},[{...company,trucks:[]}])[0].trucks,[]);
+ assert.deepEqual(directoryOptions(candidates,'to',{...emptyDirectoryFilters,from:'East'}),['Central','North']);
+ assert.deepEqual(matches({from:'E',to:'D',equipment:'Flat',operator:'Independent driver'}).map(r=>r.handle),[owner.handle]);
+ for(const [total,group] of [[0,'0'],[1,'1'],[2,'2–5'],[5,'2–5'],[6,'6–20'],[20,'6–20'],[21,'21+']]){
+  const provider={...company,totalTrucks:total};
+  assert.equal(matches({fleetSize:group},[provider]).length,1);
+  assert.equal(matches({fleetSize:group==='21+'?'6–20':'21+'},[provider]).length,0);
+ }
+ assert.equal(matches({accountProof:'Not published'}).length,0);
+ assert.equal(matches({brokers:'not a threshold'}).length,0);
 });

@@ -171,7 +171,7 @@ test('signup uses the same managed identity choices but may create only an inact
   assert.match(otp,/maxAge:0/);
   assert.match(verify,/readProviderSignupHandoff/);
   assert.match(verify,/projection\.active/);
-  assert.match(verify,/audience==='PROVIDER'\?'\/apply':audience==='BUSINESS'\?'\/workspaces\?start=business':'\/signup\?verified=1'/);
+  assert.match(verify,/audience==='PROVIDER'\?'\/apply':businessEntry\?networkWorkspaceHref\(continuation,true\):'\/signup\?verified=1'/);
   assert.match(verify,/type:'signup'/);
   assert.match(verify,/MANAGED_AUTH_ERROR/);
   assert.match(verify,/clearOAuthCookie\(response\)/);

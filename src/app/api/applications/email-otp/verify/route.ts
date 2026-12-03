@@ -1,4 +1,5 @@
-import {usernameOnboardingUrl} from '@/lib/account-username.js';
+import {networkPostLoginTarget,networkReturnIntent,networkWorkspaceHref} from '@/lib/network-return-intent.js';
+import {usernameOnboardingUrl,usesPersonalUsername} from '@/lib/account-username.js';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {isNumericEmailOtp,MANAGED_AUTH_ERROR,managedAccountLoginDestination} from '@/lib/auth-flow.js';
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
@@ -14,11 +15,12 @@ import {signupAudience,signupEntry} from '@/lib/signup-audience.js';
 
 export const runtime='nodejs';
 
-function responseFor(request:NextRequest,step='code',error=MANAGED_AUTH_ERROR,audience='EXISTING',from=''){
+function responseFor(request:NextRequest,step='code',error=MANAGED_AUTH_ERROR,audience='EXISTING',from='',continuation=''){
   const location=redirectUrl(request,audience==='EXISTING'?'/login':'/signup');
   if(step)location.searchParams.set('step',step);
   if(audience!=='EXISTING')location.searchParams.set('audience',audience);
   if(from)location.searchParams.set('from',from);
+  if(continuation)location.searchParams.set('continue',continuation);
   if(error)location.searchParams.set('error',error);
   const response=NextResponse.redirect(location,303);
   response.headers.set('Cache-Control','no-store');
@@ -43,12 +45,14 @@ export async function POST(request:NextRequest){
   const code=text(form,'code');
   const audience=signupAudience(text(form,'audience'));
   const from=signupEntry(text(form,'from'));
-  if(!handoff?.email||!isNumericEmailOtp(code))return responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from);
+  const businessEntry=audience==='BUSINESS'||(audience==='EXISTING'&&from==='shared-capacity');
+  const continuation=audience==='EXISTING'&&from==='shared-capacity'?networkReturnIntent(text(form,'continue')):'';
+  if(!handoff?.email||!isNumericEmailOtp(code))return responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from,continuation);
   const clientRate=await checkRateLimit(requestKey(request,'managed-account-email-verify'),10,10*60_000);
   const accountRate=await checkRateLimit(`managed-account-email-verify:${handoff.email}`,6,10*60_000);
-  if(!clientRate.allowed||!accountRate.allowed)return responseFor(request,'code','Please wait before trying another code.',audience,from);
+  if(!clientRate.allowed||!accountRate.allowed)return responseFor(request,'code','Please wait before trying another code.',audience,from,continuation);
 
-  const response=responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from);
+  const response=responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from,continuation);
   let client:ReturnType<typeof createSupabaseRouteClient>|null=null;
   try{
     client=createSupabaseRouteClient(request,response);
@@ -60,20 +64,24 @@ export async function POST(request:NextRequest){
     const projection=!error&&data.user?await getManagedCurrentUser(client,data.user):null;
     const authenticatedEmail=String(data.user?.email||'').trim().toLowerCase();
     if(error||!projection||authenticatedEmail!==handoff.email)throw new Error('SIGNUP_IDENTITY_REQUIRED');
-    if(!projection.active&&await hasJoinableFleetInvitation(data.user.id)){
+    if(!projection.active&&projection.business_invitations?.length&&audience!=='PROVIDER'){
+      response.headers.set('Location',redirectUrl(request,networkWorkspaceHref(continuation)).toString());
+      clearSignupCookie(response);clearOAuthCookie(response);return response;
+    }
+    if(!projection.active&&!businessEntry&&await hasJoinableFleetInvitation(data.user.id)){
       response.headers.set('Location',redirectUrl(request,'/join-fleet').toString());
       clearOAuthCookie(response);
       return response;
     }
     if(projection.active){
-      const destination=from==='shared-capacity'&&projection.role==='CUSTOMER'?'/?view=private':managedAccountLoginDestination(projection.role,projection.selected_business_workspace,from);
-      response.headers.set('Location',projection.username_chosen===false?usernameOnboardingUrl(destination):destination);
+      const destination=networkPostLoginTarget(projection,from,continuation)||managedAccountLoginDestination(projection.role,projection.selected_business_workspace,from);
+      response.headers.set('Location',projection.username_chosen===false&&usesPersonalUsername(projection.role)?usernameOnboardingUrl(destination):destination);
       clearSignupCookie(response);
       clearOAuthCookie(response);
       return response;
     }
     if(await managedProviderSignupEligible(data.user.id)){
-      response.headers.set('Location',redirectUrl(request,audience==='PROVIDER'?'/apply':audience==='BUSINESS'?'/workspaces?start=business':'/signup?verified=1').toString());
+      response.headers.set('Location',redirectUrl(request,audience==='PROVIDER'?'/apply':businessEntry?networkWorkspaceHref(continuation,true):'/signup?verified=1').toString());
       clearOAuthCookie(response);
       return response;
     }

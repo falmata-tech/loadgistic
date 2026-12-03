@@ -15,7 +15,7 @@ test('brief capacity heading and the fuller About story are localized across web
   for(const file of ['src/app/(market)/page.tsx','apps/mobile/src/screens/capacity.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     assert.match(source,/capacityIntroduction\.title/);assert.doesNotMatch(source,/capacityIntroduction\.body/);
-    assert.match(source,/Find Transporters/);assert.match(source,/Your Private Network/);
+    assert.match(source,/Find Transporters/);assert.match(source,/Private Capacity Network/);
   }
   for(const file of ['src/components/about-audiences.tsx','apps/mobile/src/screens/about.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
@@ -26,7 +26,7 @@ test('brief capacity heading and the fuller About story are localized across web
 test('signup benefits match the actual two account jobs across web and native',()=>{
   assert.equal(signupBenefits.business.length,3);
   assert.equal(signupBenefits.provider.length,3);
-  assert.match(signupBenefits.business.join(' '),/your transporters share.*Private Network.*agreed shipments.*connect with transporters/i);
+  assert.match(signupBenefits.business.join(' '),/your transporters share.*Private Capacity Network.*agreed shipments.*connect with transporters/i);
   assert.match(signupBenefits.provider.join(' '),/one vehicle.*permission to operate.*available space.*phone location.*GPS/i);
   for(const file of ['src/app/signup/page.tsx','apps/mobile/src/screens/account.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
@@ -37,11 +37,11 @@ test('signup benefits match the actual two account jobs across web and native',(
 
 test('the homepage leads with network coordination and About explains each audience’s work',()=>{
   assert.equal(capacityIntroduction.title,'Plan freight with your transporters. Keep your customers informed');
-  assert.match(capacityIntroduction.webDescription,/trucks have room.*routes you need.*pickup to delivery/i);
-  assert.match(platformAbout.body,/a truck with room to spare on a route you need.*manages the vehicle and driver.*decides who sees.*follow the shipment once both sides agree/i);
+  assert.match(capacityIntroduction.webDescription,/vehicles have room.*routes you need.*pickup to delivery/i);
+  assert.match(platformAbout.body,/a vehicle with room to spare on a route you need.*manages the vehicle and driver.*decides who sees.*follow the shipment once both sides agree/i);
   assert.deepEqual(platformAbout.audiences.map(audience=>audience.id),['shipping','individual','company']);
   assert.match(platformAbout.audiences[0].facts[2][1],/Find transporters.*invite the ones you already work with/);
-  assert.match(platformAbout.audiences[0].facts[0][1],/shares a vehicle with your business.*authorized teammates.*Private Network/);
+  assert.match(platformAbout.audiences[0].facts[0][1],/shares a vehicle with your business.*authorized teammates.*Private Capacity Network/);
   assert.match(platformAbout.audiences[0].facts[1][1],/Brokers.*expiring tracking link and code/);
   assert.match(platformAbout.audiences[1].facts[0][1],/available space.*routes.*permission to operate/);
   const gpsCopy=platformAbout.audiences[2].facts[1][1];

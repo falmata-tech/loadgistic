@@ -51,9 +51,11 @@ export function MarkerCallout({id,lngLat,size,faceSize=size,shape='round',corner
  const center:Pair=[artOffset[0]+left+(boxWidth-width)/2,artOffset[1]+top+(boxHeight-height)/2];
  return <Marker id={id} lngLat={lngLat} offset={center} onPress={onPress}>
   <View collapsable={false} style={{width:boxWidth,height:boxHeight}}>
-   {tip&&<Svg testID={id+'-tip'} accessible={false} pointerEvents="none" width={boxWidth} height={boxHeight} style={{position:'absolute'}}>
+   {tip&&<View testID={id+'-tip'} aria-hidden style={{position:'absolute',pointerEvents:'none'}}>
+    <Svg aria-hidden width={boxWidth} height={boxHeight}>
     <Polygon points={vertices.map(([x,y])=>(x-left)+','+(y-top)).join(' ')} fill={color}/>
-   </Svg>}
+    </Svg>
+   </View>}
    <View style={{position:'absolute',left:-left,top:-top,width,height,alignItems:'center',justifyContent:'center'}}>{children}</View>
   </View>
  </Marker>;

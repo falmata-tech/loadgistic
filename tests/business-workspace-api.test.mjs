@@ -66,20 +66,18 @@ test('API uses verified actor, explicit route workspace, exact actions and no em
  assert.deepEqual(calls.at(-1),['search',actor,'cargo']);
 });
 
-test('provisioning checks the verified caller’s private username before writes, while invitations are still discoverable',async()=>{
+test('business owners and invited members use the workspace username without a personal claim',async()=>{
  const h=harness(),writes=[];
- const service={create:async()=>{writes.push('create');return {};},context:async()=>({}),select:async()=>{writes.push('select');return {};},accept:async()=>{writes.push('accept');return {};}};
+ h.setProjection({id:actor,username_chosen:false});
+ const service={create:async id=>{writes.push(['create',id]);return {};},context:async()=>({}),select:async id=>{writes.push(['select',id]);return {};},accept:async id=>{writes.push(['accept',id]);return {};}};
  const deps={'@/lib/business-workspaces/http':{...h.http,businessService:()=>service}};
- const root=load('src/app/api/business-workspaces/route.ts',deps),accept=load('src/app/api/business-workspaces/invitations/[invitationId]/accept/route.ts',deps),context={params:Promise.resolve({invitationId:workspace})};
- for(const projection of [null,{id:actor,username_chosen:false},{id:workspace,username_chosen:true}]){
-  h.setProjection(projection);
-  assert.equal((await root.GET(request())).status,200);
-  for(const response of [await root.POST(request('',{action:'CREATE',kind:'BROKER',name:'Example',handle:'example'})),await root.POST(request('',{action:'SELECT',workspaceId:workspace})),await accept.POST(request('',{}, {authorization:'Bearer synthetic-session'}),context)]){
-   assert.equal(response.status,403);assert.equal((await response.json()).error.code,'USERNAME_REQUIRED');
-  }
- }
- assert.deepEqual(writes,[]);
- h.setProjection({id:actor,username_chosen:true});assert.equal((await accept.POST(request('',{}),context)).status,200);assert.deepEqual(writes,['accept']);
+ const root=load('src/app/api/business-workspaces/route.ts',deps);
+ const accept=load('src/app/api/business-workspaces/invitations/[invitationId]/accept/route.ts',deps),context={params:Promise.resolve({invitationId:workspace})};
+ assert.equal((await root.GET(request())).status,200);
+ assert.equal((await root.POST(request('',{action:'CREATE',kind:'BROKER',name:'Example',handle:'example'}))).status,201);
+ assert.equal((await root.POST(request('',{action:'SELECT',workspaceId:workspace}))).status,200);
+ assert.equal((await accept.POST(request('',{},{authorization:'Bearer synthetic-session'}),context)).status,200);
+ assert.deepEqual(writes,[['create',actor],['select',actor],['accept',actor]]);
 });
 
 test('web and mobile fleet invitations retain the pending invitation until the same verified person chooses',async()=>{

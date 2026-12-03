@@ -1,7 +1,7 @@
 import {test,expect as baseExpect} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {createAuditUser,localAuditService,auditFleetProvider,checked} from './audit-helpers';
+import {auditAccountPath,createAuditUser,localAuditService,auditFleetProvider,checked} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -107,7 +107,7 @@ test('Content and deletion overflow pages recover saved synthetic cases with unc
   for(const name of ['Hide reported content','Dismiss report'])await expect(report.getByRole('button',{name,exact:true})).toBeVisible();
   await expect(page.getByText('No content reports yet.',{exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Previous',exact:true})).toHaveCount(0);const reportDialog=report.getByRole('dialog',{name:'Review content report',exact:true});await reportDialog.screenshot({path:info.outputPath('content-review-controls.png')});await reportDialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(reportDialog).toHaveCount(0);await report.screenshot({path:info.outputPath('content-overflow-recovered.png')});
   stage='PRIVACY_OVERFLOW';await page.goto('/admin/privacy?page=99999');const request=page.locator(`section[data-request-id="${requestId}"]`);await expect(request).toBeVisible();
-  await expect(request.getByRole('link',{name:'Review account',exact:true})).toHaveAttribute('href',`/admin/operations/users/${subject}`);
+  await expect(request.getByRole('link',{name:'Review account',exact:true})).toHaveAttribute('href',await auditAccountPath(db,admin,subject));
   await request.getByRole('button',{name:'Process deletion request',exact:true}).click();await expect(request.getByRole('checkbox')).toHaveAttribute('required','');await expect(request.getByLabel('Type DELETE to confirm')).toHaveAttribute('pattern','DELETE');await expect(request.getByRole('dialog',{name:'Process deletion request',exact:true}).getByRole('button',{name:'Process deletion request',exact:true})).toBeVisible();
   await expect(page.getByText('No deletion requests yet.',{exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Previous',exact:true})).toHaveCount(0);const deletionDialog=request.getByRole('dialog',{name:'Process deletion request',exact:true});await deletionDialog.screenshot({path:info.outputPath('privacy-review-controls.png')});await deletionDialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(deletionDialog).toHaveCount(0);await request.screenshot({path:info.outputPath('privacy-overflow-recovered.png')});
   stage='INVALID_PAGE';await page.goto('/admin/privacy?page=1.5');await expect(request).toBeVisible();await page.goto('/admin/reviews/content?page=1.5');await expect(report).toBeVisible();

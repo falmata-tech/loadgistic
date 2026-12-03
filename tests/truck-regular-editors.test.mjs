@@ -237,7 +237,11 @@ test('the assigned driver is identified on the vehicle while the profile URL bel
  const truck={id:'signal',platform_number:'LG-VEH-0001',provider_name:'Fleet A',provider_handle:'fleet-a',assigned_driver_first_name:'Hana',status:'PARTIAL'};
  const tree=view.render(component,{truck});
  assert.ok(find(tree,'strong',node=>node.props.children.includes('Hana')));
- assert.deepEqual(nodes(tree).filter(node=>node.type==='a').map(node=>node.props.href),['/@fleet-a?vehicle=LG-VEH-0001#vehicle']);
+ assert.deepEqual(nodes(tree).filter(node=>node.type==='a').map(node=>node.props.href),['/@fleet-a']);
+ assert.ok(nodes(tree).some(node=>node.props.message==='Transporter profile'));
+ const shared=view.render(component,{truck,privateProfile:true});
+ assert.deepEqual(nodes(shared).filter(node=>node.type==='a').map(node=>node.props.href),['/@fleet-a?vehicle=LG-VEH-0001#vehicle']);
+ assert.ok(nodes(shared).some(node=>node.props.message==='Vehicle capacity profile'));
  assert.equal(find(tree,'CoverageIndicators'),undefined);
 });
 

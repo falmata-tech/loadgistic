@@ -14,7 +14,7 @@ import {BaseMapTiles} from './base-map-tiles';
 import {Text,useTranslation} from './localization';
 import {useBlockedProviders} from './content-safety';
 import {capacityLeafletPaint} from '@/lib/capacity-route-style.js';
-import {directoryFleet,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directorySelectedTruck,directoryGroupKind,directoryGroupLabel,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,readDirectory,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck,type Point} from '@/lib/transporter-directory';
+import {directoryFleet,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directoryFilterGroups,directoryProviderKind,directorySelectedTruck,directoryGroupKind,directoryGroupLabel,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,readDirectory,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck,type Point} from '@/lib/transporter-directory';
 import styles from './transporter-directory.module.css';
 
 function Camera({points,restore,remember}:{points:Point[];restore:DirectoryCamera|null;remember:(position:{camera:DirectoryCamera})=>void}){
@@ -98,6 +98,11 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
  const overflowByKind=[overflow.filter(m=>m.company),overflow.filter(m=>!m.company)].filter(group=>group.length);
  const points=truck?.routes.flatMap(route=>route.map(stop=>stop.point))||[];
  const frame=points.length?points:markers.length?markers.map(m=>m.point):provider?.base?[provider.base]:[];
+ function filterControl(key:DirectoryFilterKey){
+  return <label key={key}>{key!=='equipment'&&t(directoryFilterLabels[key])}<select aria-label={t(directoryFilterLabels[key])} value={filters[key]||''} onChange={e=>updateFilter(key,e.target.value)}>
+   <option value="">{t('Any')}</option>{directoryOptions(pool,key,filters).map(value=><option key={value} value={value}>{key==='base'||key==='from'||key==='to'?value:t(value)}</option>)}
+  </select></label>;
+ }
  function select(p:DirectoryProvider,v?:DirectoryTruck){nav.select(p.handle,v&&directoryFleet(p)?v.id:'');setFilterOpen(false);}
  function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else nav.back();}
  function returnToDirectory(){setFilterOpen(false);nav.back(true);}
@@ -108,18 +113,28 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
    <DirectoryPins onDrill={nav.beginClusterZoom} onOverflow={setOverflowKeys} groups={groups} selected={Boolean(provider)} onChoose={group=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key));}}/>
    {truck?.routes.map((route,i)=><Polyline key={truck.id+i} positions={route.map(s=>[s.point[1],s.point[0]])} pathOptions={{...capacityLeafletPaint('regular')}}/>)}
   </MapContainer>
-  {!handle&&<div className={styles.tools} data-directory-tools>{provider?<button type="button" className={styles.find} aria-label={t('Show all transporters')} onClick={returnToDirectory}><ChevronLeft size={17}/><Text message="Find Transporters"/></button>:<><button type="button" className={styles.find} onClick={()=>{setList(!list);setFilterOpen(false);}} aria-expanded={list}><Search size={18}/><Text message="Find transporters"/></button><button className={styles.find} aria-expanded={filterOpen} onClick={()=>{setFilterOpen(!filterOpen);setList(false);}}><SlidersHorizontal size={17}/><Text message="Filter"/>{count?' ('+count+')':''}</button></>}</div>}
+  {!handle&&<div className={styles.tools} data-directory-tools>{provider?<button type="button" className={styles.find} aria-label={t('Show all transporters')} onClick={returnToDirectory}><ChevronLeft size={17}/><Text message="Find Transporters"/></button>:<><button type="button" className={styles.find} onClick={()=>{setList(!list);setFilterOpen(false);}} aria-expanded={list}><Search size={18}/><Text message="Find transporters"/></button><button className={styles.find} aria-expanded={filterOpen} onClick={()=>{setFilterOpen(!filterOpen);setList(false);}}><SlidersHorizontal size={17}/><Text message="Directory filters"/>{count?' ('+count+')':''}</button></>}</div>}
   {!busy&&!error&&pool.length>0&&!mapPool.length&&!filterOpen&&!list&&<div className={styles.status}><Text message="No accounts match this search."/> <button onClick={()=>{setFilters(emptyDirectoryFilters);setQuery('');}}><Text message="Clear filters"/></button></div>}
   {!list&&!cluster.length&&!filterOpen&&overflowByKind.length>0&&<div className={styles.overflowTray}>{overflowByKind.map(group=><button key={group[0].key} className={styles.overflowList} aria-description={t(directoryGroupLabel(group,Boolean(provider)))} onClick={()=>nav.openGroup(group.map(m=>m.key))}>{t(directoryClusterStyle(group[0].company,Boolean(provider)).label)} ({group.length})</button>)}</div>}
   {(busy||error||(!providers.length&&!busy))&&<div className={styles.status} role="status"><Text message={busy?'Loading map':error?'Could not load transporters.':'No transporters are listed here yet.'}/>{error&&<button onClick={()=>{setBusy(true);setRetry((n:number)=>n+1);}}><Text message="Retry"/></button>}</div>}
   </div>
-  {filterOpen&&<section className={styles.panel}><div className={styles.head}><strong><Text message="Directory filters"/></strong><button className={styles.dismiss} aria-label={t('Close')} onClick={()=>setFilterOpen(false)}><X size={18}/></button></div><div className={styles.scroll}>{(Object.keys(directoryFilterLabels) as DirectoryFilterKey[]).map(key=><label key={key}>{t(directoryFilterLabels[key])}<select value={(filters as DirectoryFilters)[key]} onChange={e=>updateFilter(key,e.target.value)}><option value="">{t('Any')}</option>{directoryOptions(pool,key,filters).map(value=><option key={value} value={value}>{key==='base'||key==='from'||key==='to'?value:t(value)}</option>)}</select></label>)}</div><div className={styles.head}><button onClick={()=>{setFilters(emptyDirectoryFilters);setQuery('');}}><Text message="Clear filters"/></button><button className="button small" onClick={()=>setFilterOpen(false)}>{t('Show results')} ({mapPool.length})</button></div></section>}
+  {filterOpen&&<section className={styles.panel} aria-label={t('Directory filters')} data-testid="directory-filters">
+   <div className={styles.head}><strong><Text message="Directory filters"/></strong><button className={styles.dismiss} aria-label={t('Close')} onClick={()=>setFilterOpen(false)}><X size={18}/></button></div>
+   <div className={styles.scroll}>{directoryFilterGroups.map(group=><fieldset className={styles.filterGroup} key={group.label}>
+    <legend>{t(group.label)}</legend>
+    {group.label==='Service coverage'&&<p className={styles.muted}>{t('Either direction along the same preferred corridor.')}</p>}
+    {group.keys.map(filterControl)}
+   </fieldset>)}
+    <details className={styles.secondaryFilters} open={filters.equipment?true:undefined}><summary>{t('Vehicle types offered')}</summary>{filterControl('equipment')}</details>
+   </div>
+   <div className={styles.head}><button onClick={()=>{setFilters(emptyDirectoryFilters);setQuery('');}}><Text message="Clear filters"/></button><button className="button small" onClick={()=>setFilterOpen(false)}>{t('Show results')} ({mapPool.length})</button></div>
+  </section>}
   {!filterOpen&&(list||cluster.length>0)&&<section className={styles.panel} aria-label={t('Transporter details')}>
    <div className={styles.head}><strong>{list?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</strong><button className={styles.dismiss} aria-label={t('Close')} onClick={closeChooser}><X size={18}/></button></div>
    {list&&<input className={styles.searchInput} aria-label={t('Search transporters')} placeholder={t('Name, @handle, city or vehicle type')} value={query} onChange={e=>setQuery(e.target.value)}/>}
    <div className={styles.scroll} ref={listScroll} onScroll={e=>{if(list||cluster.length)nav.remember({scroll:e.currentTarget.scrollTop});}}>{list?visible.map(p=>
-    <button className={styles.row} key={p.handle} aria-label={p.name} aria-description={directoryResultDetail(p,t(directoryFleet(p)?'Fleet operator':'Independent driver'))} onClick={()=>select(p)}><DirectoryRowArt marker={directoryEntryArt(p)}/><span className={styles.vehicleText}><strong>{p.name}</strong><small>{directoryResultDetail(p,t(directoryFleet(p)?'Fleet operator':'Independent driver'))}</small></span></button>
-   ):(cluster as DirectoryMarker[]).map(m=><button className={styles.row} key={m.key} aria-label={directoryMarkerLabel(m)} onClick={()=>select(m.provider,m.truck)}><DirectoryRowArt marker={m}/><span className={styles.vehicleText}><strong>{provider&&m.truck?m.truck.name:m.provider.name}</strong><small>{provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryFleet(m.provider)?'Fleet operator':'Independent driver'),m.truck)}</small></span></button>)}{list&&!visible.length&&<Text message="No accounts match this search."/>}</div>
+    <button className={styles.row} key={p.handle} aria-label={p.name} aria-description={directoryResultDetail(p,t(directoryProviderKind(p)))} onClick={()=>select(p)}><DirectoryRowArt marker={directoryEntryArt(p)}/><span className={styles.vehicleText}><strong>{p.name}</strong><small>{directoryResultDetail(p,t(directoryProviderKind(p)))}</small></span></button>
+   ):(cluster as DirectoryMarker[]).map(m=><button className={styles.row} key={m.key} aria-label={directoryMarkerLabel(m)} onClick={()=>select(m.provider,m.truck)}><DirectoryRowArt marker={m}/><span className={styles.vehicleText}><strong>{provider&&m.truck?m.truck.name:m.provider.name}</strong><small>{provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryProviderKind(m.provider)),m.truck)}</small></span></button>)}{list&&!visible.length&&<Text message="No accounts match this search."/>}</div>
   </section>}
   {!filterOpen&&!list&&!cluster.length&&provider&&<DirectoryCard workspaceId={workspaceId} provider={provider} truck={truck} handle={handle} business={business} signedIn={signedIn} close={closeCard} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}
  </div>{!handle&&mapPool.some(p=>p.example)&&<small className={styles.exampleNotice}><Text message="This directory includes example profiles."/></small>}</div>;

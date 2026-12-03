@@ -13,9 +13,10 @@ const nextConfig = {
       {source:'/app/loads/:path*',destination:'/',permanent:false},
       {source:'/app/shipments/:path*',destination:'/app/provider-shipments',permanent:false},
       {source:'/app/providers',destination:'/',permanent:false},
-      {source:'/app/providers/:handle',destination:'/providers/:handle',permanent:false},
+      {source:'/app/providers/:handle',destination:'/@:handle',permanent:false},
       {source:'/companies',destination:'/',permanent:false},
-      {source:'/companies/:handle',destination:'/providers/:handle',permanent:false}
+      {source:'/companies/:handle',destination:'/@:handle',permanent:false},
+      {source:'/providers/:handle',destination:'/@:handle',permanent:false}
     ];
   },
   async rewrites() {
@@ -27,6 +28,14 @@ const nextConfig = {
       {
         source: '/manifest.webmanifest',
         headers: [{key:'Content-Type',value:'application/manifest+json; charset=utf-8'}]
+      },
+      {
+        source:'/.well-known/assetlinks.json',
+        headers:[
+          {key:'Content-Type',value:'application/json; charset=utf-8'},
+          {key:'Cache-Control',value:'public, max-age=3600'},
+          {key:'X-Robots-Tag',value:'noindex'}
+        ]
       },
       {
         source: '/sw.js',

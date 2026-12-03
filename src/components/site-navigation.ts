@@ -31,7 +31,6 @@ export function memberDestinations(user:SiteNavigationUser|null):SiteDestination
   {key:'account',href:accountHref(user),label:'Account',icon:UserRound}
  ];
  if(user.role==='CUSTOMER')return [
-  {key:'directory',href:'/app/network',label:'Network',icon:Network},
   ...(user.trackingAllowed?[{key:'my-tracking',href:'/app/business/tracking',label:'Tracking',icon:ClipboardCheck}]:[]),
   {key:'account',href:accountHref(user),label:'Account',icon:UserRound}
  ];
@@ -62,7 +61,7 @@ export function phonePrimaryDestinations(user:SiteNavigationUser|null):SiteDesti
  const items=memberDestinations(user);
  if(personalCustomer(user))return [publicDestinations[0],...items];
  if(['DRIVER','TRANSPORTER'].includes(user.role))return [items.find(item=>item.key==='my-work'),items.find(item=>item.key==='directory'),items.find(item=>item.key==='my-tracking')].filter(Boolean) as SiteDestination[];
- if(user.role==='CUSTOMER')return [publicDestinations[0],items.find(item=>item.key==='directory'),items.find(item=>item.key==='my-tracking')].filter(Boolean) as SiteDestination[];
+ if(user.role==='CUSTOMER')return [publicDestinations[0],items.find(item=>item.key==='my-tracking')].filter(Boolean) as SiteDestination[];
  return [publicDestinations[0],publicDestinations[1],items[0]].filter(Boolean) as SiteDestination[];
 }
 export function activeSiteDestination(path:string,user:SiteNavigationUser|null){

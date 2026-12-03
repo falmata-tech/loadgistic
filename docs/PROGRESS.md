@@ -9,8 +9,63 @@ the source, hosted schema, web publication and installed Android are separate.
 
 ## December 3 transport network navigation
 
+The follow-up is in local release validation. Directory filters, private vehicle
+profiles, rolling ten-review stars, signup recovery, stable vehicle numbers,
+public metadata and Android app links are in validation. Business owners use one
+workspace @username. Staff can find it in Accounts and open the owner's private
+account record. Businesses manage Partners inside Private Capacity Network.
+Pending network activation uses the same business licence guidance on web and
+mobile. The local database has migration 304. The 248–304 replay and populated
+example apply, readback, repeat and rollback passed. Production remains on its
+prior deployment and schema 247. The af55189 approval is preserved as its exact
+historical scope.
+
+The new 1200×630 social preview was rendered and inspected locally. Root type,
+source/spec checks and focused SEO/localization/identity tests passed. Google
+Play Console's official public app-link certificate was verified without
+exporting a key or changing signing. The live association URL currently returns
+404; publication and actual OS verification are pending. Local browser suites
+are serialized. One Next development server restart interrupted a signup
+redirect, so the affected file is queued for a full rerun. No new GitHub CI run
+has been started while known local checks remain outstanding.
+
+The local web quality run passed 1,829 tests and the type check. Its single
+opt-in case for a reminder email passed separately against local Mailpit. The
+production build served both network tabs, the Android association file and
+the 1200×630 social preview from the compiled artifact. Native types, lint,
+534 unit tests, all 951 fixed-copy translations and the Android export passed.
+The current npm audit had zero critical findings, and the Android source-map
+check confirmed the remaining reviewed findings are limited to development
+tooling. The Android export is a build check. Play verification and publication
+require the signed artifact and the live association URL.
+
+On both browser widths a new broker chose one workspace username and saw
+the business licence guidance and its document link. The corrected broker
+journey verified the same connected vehicle and shipment in web and Expo.
+Current-route trust information appears on the current route. A planned route
+keeps its own dated reserve estimate. Both targeted phone fleet cases passed
+after the signup redirect and fixture teardown checks were corrected.
+The focused vehicle and driver document journeys passed on both widths. The
+staff permission checks confirmed the Support revocation, retained Featured
+access and web-only staff sign-in.
+
+The regular local refresh wrote 143 new example reports on December 3.
+The installed 1.3.0/code 13 debug build on the dedicated 320dp emulator opened
+the old HTTPS transporter URL and the new private route and space filters.
+The fresh example LG-VEH-F0214 showed its current route and photo. Requesting
+a new photo opened signup. Android Back returned to the same vehicle. A lost
+ADB reverse tunnel initially interrupted local capacity reads. The same query
+and pagination succeeded after the tunnel was restored. The emulator and its
+Metro process were shut down. The installed check used an explicit Android
+package launch. OS verification against the Play signer and public website is
+still pending.
+
+Negotiated GPS reporting terms, outage reviews and device removal guards are
+being implemented separately on `feat/tracking-continuity`. They are outside
+the release scope documented here.
+
 The public navigation item is Transport Network. Find Transporters opens the
-opt-in directory, and Your Private Network opens the partner capacity workspace.
+opt-in directory, and Private Capacity Network opens the partner capacity workspace.
 The visitor preview explains its sample data once and offers Build your network.
 Ordinary directory contacts use the transporter's published public contact
 choices. Partner sharing and collaborative capacity remain subject to network

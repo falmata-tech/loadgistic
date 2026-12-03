@@ -84,7 +84,7 @@ test('Expo provider Tracking separates current status, route map, update, and ve
   await expect(dialog).not.toContainText(`NMAP-${data.actor.suffix}`);await expect(dialog).not.toContainText(`Audit Driver ${data.actor.suffix}`);
   await expect(dialog.getByRole('link',{name:/Call driver/})).toHaveAttribute('href','tel:+251900000000');
   await page.screenshot({path:info.outputPath('native-tracking-public-truck.png')});
-  await dialog.getByRole('link',{name:'Profile',exact:true}).click();await expect(page).toHaveURL(/\/transporter\?/);await expect(page.getByRole('dialog')).toHaveCount(0);
+  await dialog.getByRole('link',{name:'Transporter profile',exact:true}).click();await expect(page).toHaveURL(/\/transporter\?/);await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goBack();await expect(page.getByTestId('tracking-provider-workspace')).toBeVisible();await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.screenshot({path:info.outputPath('native-tracking-route-only.png')});
  }

@@ -14,7 +14,7 @@ function saveEntry(entry:Entry,push=false){
 }
 
 export function useDirectoryNavigation(handle:string,initialQuery:string,accountScope:string){
- const scope=['directory-v1',handle,initialQuery,accountScope].join('|');
+ const scope=['directory-v2',handle,initialQuery,accountScope].join('|');
  const [store]=React.useState(()=>{
   const saved:Entry|undefined=browserHistory()?.state?.loadgisticDirectory??nativeProfileReturns.get(scope);
   const root:View={chosen:handle,truckId:'',query:initialQuery,list:Boolean(initialQuery),filters:emptyDirectoryFilters,camera:null,scroll:0};

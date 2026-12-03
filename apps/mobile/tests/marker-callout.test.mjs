@@ -20,8 +20,9 @@ function fixture(props={},viewState={}){
 }
 const settled=()=>new Promise(resolve=>setImmediate(resolve));
 function inspect(marker){
- const box=marker.props.children, [svg,art]=box.props.children;
- assert.equal(svg.type,'Svg');assert.equal(svg.props.pointerEvents,'none');assert.equal(svg.props.children.type,'Polygon');
+ const box=marker.props.children,[container,art]=box.props.children,svg=container.props.children;
+ assert.equal(container.type,'View');assert.equal(container.props.style.pointerEvents,'none');assert.equal(container.props['aria-hidden'],true);
+ assert.equal(svg.type,'Svg');assert.equal(svg.props.testID,undefined);assert.equal(svg.props.accessible,undefined);assert.equal(svg.props.children.type,'Polygon');
  const points=svg.props.children.props.points.split(' ').map(p=>p.split(',').map(Number));assert.equal(points.length,3);
  return {box:box.props.style,art:art.props.style,points,color:svg.props.children.props.fill};
 }

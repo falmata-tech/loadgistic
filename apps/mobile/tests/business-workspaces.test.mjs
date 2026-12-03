@@ -54,9 +54,9 @@ test('native context and directory reject foreign identities, invalid selected c
 });
 test('customer tabs follow current explicit permissions without fleet/driver authority',()=>{
  const session={state:'ACTIVE',user:{id:actor,role:'CUSTOMER',selectedBusinessWorkspace:summary},access:{granted:true}};
- assert.deepEqual(workspaceDestinations(session).map(item=>item.href),['/directory','/business-tracking','/business-account']);assert.equal(workspaceHome(session),'/business-capacity');
+ assert.deepEqual(workspaceDestinations(session).map(item=>item.href),['/business-tracking','/business-account']);assert.equal(workspaceHome(session),'/business-capacity');
  const trackingOnly={...session,user:{...session.user,selectedBusinessWorkspace:{...summary,permissions:{...summary.permissions,capacity:false}}}};
- assert.deepEqual(workspaceDestinations(trackingOnly).map(item=>item.href),['/directory','/business-tracking','/business-account']);assert.equal(workspaceHome(trackingOnly),'/business-tracking');
+ assert.deepEqual(workspaceDestinations(trackingOnly).map(item=>item.href),['/business-tracking','/business-account']);assert.equal(workspaceHome(trackingOnly),'/business-tracking');
  assert.equal(activeDestination('/business-shipment',true,session),'/business-tracking');assert.equal(workspaceCapabilities(session).canManageFleet,false);assert.equal(workspaceCapabilities(session).drivesTruck,false);
 });
 test('shipper/broker Account groups workspace and personal work without widening role actions',()=>{

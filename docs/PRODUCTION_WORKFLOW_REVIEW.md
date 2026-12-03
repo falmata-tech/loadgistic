@@ -2,6 +2,22 @@
 
 November 17, 2026 · Local feature branch based on `906a51f1`. Production still serves the earlier version. This review covers the customer-facing web app, Expo routes, fleet operations and platform staff tools. The earlier [mobile workflow matrix](MOBILE_IMPLEMENTATION.md) links each area to the maintained test suites.
 
+## December 3 profile access and navigation
+
+| Person and entry | What they can see and do |
+|---|---|
+| Visitor using Find Transporters, Featured or a published `/@handle` | Read the transporter’s published service area, vehicle configurations and document badges. Call a published number or open its published WhatsApp contact. Example accounts direct contact and network requests to registration. |
+| Visitor exploring Private Capacity Network | Inspect an example vehicle, its trips and example photo inside the map. The profile link opens the public transporter page. Building a network starts business signup. |
+| Broker or enterprise in a selected workspace | Find Transporters searches the public directory. Private Capacity Network searches the vehicles shared with that workspace. Its vehicle action opens the selected vehicle’s capacity profile and authorized route photos. Returning to the map retains the selected vehicle and filters. |
+| New business member or membership with limited permissions | The brokerage or enterprise has a single workspace username. Members use their own sign-in and team permissions. A tracking-only membership can use its tracking tools. Only members with capacity permission and a current vehicle grant can read a vehicle capacity profile. |
+| Fleet operator, independent driver or fleet driver | Their own account opens the operating workspace. Vehicle and assignment controls follow fleet permissions. Driver status, capacity and operational contact details reach partners through explicit vehicle sharing. A fleet employee’s personal username does not publish a transporter page. |
+| Shipment owner or invited tracking recipient | An authorized shipment view can show its agreed movement, vehicle, contacts and transporter link. The link opens published transporter information. The shipment grant alone confers no private network vehicle access. |
+| Platform administrator or staff | Operations, reviews and support run in the web staff workspace. Public profile links use public data. A support account with no assigned queue sees how to request access. |
+
+Vehicle capacity URLs accept a current vehicle number, its retired number prefix or a historical report identifier. The server resolves the same vehicle, transporter and current workspace grant on every request. On grant loss, a published transporter’s page remains available. A provider with no public profile returns a missing page to unauthorized readers. The old `example=1` flag cannot grant access.
+
+The public transporter rating uses the latest ten eligible published reviews of completed shipments, or every eligible review when there are fewer than ten. Moderation removes a rating from this window. The shipment owner can submit an optional written comment, and the private shipment and moderation workflows retain it.
+
 ## November 21 broker-to-transporter pilot review
 
 The local workflow already supports both starting orders. A broker can choose a

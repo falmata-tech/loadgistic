@@ -1,3 +1,5 @@
+export const metadata={"title":"Create your account","description":"Join Loadgistic as a freight broker, enterprise or transport provider. Build trusted transport relationships and coordinate freight.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import Link from 'next/link';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
@@ -6,8 +8,8 @@ import {Text} from '@/components/localization';
 import {PublicHeader} from '@/components/public-header';
 import {PublicAuthShell} from '@/components/public-auth-shell';
 import {Flash} from '@/components/flash';
-import {getCurrentUser} from '@/lib/auth';
-import {localAuthInboxUrl} from '@/lib/auth-flow.js';
+import {hasJoinableFleetInvitation} from '@/lib/fleet-driver-management';
+import {localAuthInboxUrl,managedWorkspaceDestination} from '@/lib/auth-flow.js';
 import {MANAGED_SIGNUP_COOKIE,managedProviderSignupEligible,maskedProviderSignupEmail,readProviderSignupHandoff} from '@/lib/provider-signup.js';
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
 import {createSupabaseServerClient} from '@/lib/supabase/server';
@@ -15,20 +17,24 @@ import {signupAudience} from '@/lib/signup-audience.js';
 import {signupBenefits} from '@/lib/platform-copy.js';
 
 export default async function SignupPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
- const user=await getCurrentUser();
- if(user?.active)redirect('/');
  const query=await searchParams,audience=signupAudience(query.audience)==='BUSINESS'?'BUSINESS':'PROVIDER';
  const handoff=readProviderSignupHandoff((await cookies()).get(MANAGED_SIGNUP_COOKIE)?.value||'');
  const codeStep=query.step==='code'&&Boolean(handoff?.email);
+ const client=await createSupabaseServerClient();
+ const {data,error}=await client.auth.getUser();
+ const actor=!error&&data.user?.email_confirmed_at?data.user:null;
+ const identity=actor?await getManagedCurrentUser(client,actor):null;
+ if(identity?.active)redirect(managedWorkspaceDestination(identity.role,identity.selected_business_workspace));
+ const matchingEmail=Boolean(actor?.email&&handoff?.email===actor.email.trim().toLowerCase());
  let verified=false;
- if(handoff?.email){
-  try{
-   const client=await createSupabaseServerClient();
-   const {data,error}=await client.auth.getUser();
-   const identity=!error&&data.user?await getManagedCurrentUser(client,data.user):null;
-   if(identity&&data.user&&!identity.active&&data.user.email?.trim().toLowerCase()===handoff.email)
-    verified=await managedProviderSignupEligible(data.user.id);
-  }catch{verified=false;}
+ if(actor&&identity&&(!handoff||matchingEmail)){
+  if(identity.business_invitations?.length&&audience==='BUSINESS')redirect('/workspaces');
+  if(audience!=='BUSINESS'&&await hasJoinableFleetInvitation(actor.id))redirect('/join-fleet');
+  if(await managedProviderSignupEligible(actor.id)){
+   if(audience==='BUSINESS')redirect('/workspaces?start=business');
+   if(!handoff)redirect('/workspaces');
+   verified=true;
+  }
  }
  const localInbox=localAuthInboxUrl();
  return <><PublicHeader/><PublicAuthShell variant="signup" taskKicker="New account" title={verified?'Choose your account':'Create an account'}

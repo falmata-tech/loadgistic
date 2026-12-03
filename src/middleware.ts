@@ -14,6 +14,10 @@ export async function middleware(request: NextRequest) {
   // Logout clears only this project's Auth cookies and attempts bounded managed
   // revocation itself. Do not make leaving a session depend on Auth refresh.
   if(request.method==='POST'&&request.nextUrl.pathname==='/api/auth/logout')return NextResponse.next({request});
+  // Android verifies a static public certificate statement without account
+  // cookies. Its availability must not depend on managed Auth being healthy.
+  if(['GET','HEAD'].includes(request.method)&&request.nextUrl.pathname==='/.well-known/assetlinks.json')
+    return NextResponse.next({request});
   const { refreshSupabaseSession } = await import('@/lib/supabase/session-middleware');
   return refreshSupabaseSession(request);
 }

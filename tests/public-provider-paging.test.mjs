@@ -26,13 +26,13 @@ test('fleet adapter scopes both provider types, preserves server clamping and fa
   await assert.rejects(loadPublicProviderFleet({rpc:async()=>({data:{...response,page_size:100},error:null})},{id,kind:'ORGANIZATION'},1));
 });
 
-test('public truck regular geometry exposes bounded labels while the provider retains no account route',async()=>{
+test('public provider pagination never reuses private vehicle corridors',async()=>{
   const {nativePublicProvider}=await import('../src/lib/mobile/public-contract.js');
   const route={geometry:'ROUTE',created_by:'private-user',route_points:[{label:'A',lat:9,lng:38,private_note:'secret'},{label:'B',lat:8,lng:39}],storage_path:'private-file',private_phone:'private-contact'};
   const area={geometry:'RADIUS',area_center_label:'Adama',area_boundary:Array.from({length:20},(_,i)=>({label:`Place ${i}`}))};
   const project=(page,signal)=>nativePublicProvider({regular_service:{geometry:'ROUTE',route_labels:['Retired account route']},fleet_page:{page,pageCount:3,total:30},trucks:[{capacity:{recurring_corridors:[signal]}}]});
-  assert.deepEqual(project(1,route).trucks[0].regular,{kind:'ROUTE',places:['A','B']});
-  assert.deepEqual(project(2,area).trucks[0].regular,{kind:'AREA',places:['Adama','Place 0','Place 1','Place 2','Place 3','Place 4']});
+  assert.equal(project(1,route).trucks[0].regular,null);
+  assert.equal(project(2,area).trucks[0].regular,null);
   assert.equal(project(1,route).regular,null);assert.equal(project(2,area).regular,null);
   for(const hidden of ['private-user','secret','private-file','private-contact','Retired account route','"lat"','"lng"'])assert.equal(JSON.stringify(project(1,route)).includes(hidden),false);
   assert.equal(project(1,{geometry:'ROUTE',route_points:[]}).trucks[0].regular,null);

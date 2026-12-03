@@ -32,8 +32,8 @@ test('provider navigation places work first and leaves utilities in More',()=>{
 });
 test('shipper and broker phone navigation puts Capacity before Network and keeps Featured separate',()=>{
  const customer={...session('CUSTOMER'),user:{...session('CUSTOMER').user,selectedBusinessWorkspace:{membershipRole:'OWNER',permissions:{capacity:true,tracking:true}}}};
- assert.deepEqual(links(phoneDestinations(customer)),['/','/directory','/business-tracking','#menu']);
- assert.deepEqual(links(workspaceDestinations(customer)),['/directory','/business-tracking','/business-account']);
+ assert.deepEqual(links(phoneDestinations(customer)),['/','/business-tracking','#menu']);
+ assert.deepEqual(links(workspaceDestinations(customer)),['/business-tracking','/business-account']);
  assert.deepEqual(links(publicDestinations),['/','/featured']);
  assert.equal(workspaceDestinations(customer).some(item=>item.href==='/featured'),false);
  assert.deepEqual(links(visitorDestinations),['/','/visitor-tracking','/featured','/about']);

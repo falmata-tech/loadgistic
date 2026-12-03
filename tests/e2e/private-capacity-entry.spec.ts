@@ -1,3 +1,5 @@
+import {exercisePublicDirectoryFilters} from './directory-filter-helper';
+import {openCapacityFilterDialog} from './capacity-drawer-helper';
 import type {Locator} from 'playwright-core';
 import {test,expect} from './browser-test';
 import {directoryClusterStyle} from '../../src/lib/directory-marker-art';
@@ -15,8 +17,9 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const view=page.getByTestId('transporter-directory');await expect(view.locator('.leaflet-marker-icon').first()).toBeVisible();
  await expect(page.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
  await page.screenshot({path:info.outputPath('all-transporters.png')});
- await view.getByRole('button',{name:'Filter',exact:true}).click();
- await view.getByLabel('Vehicle configuration').selectOption(vehicle.configuration);
+ await view.getByRole('button',{name:'Directory filters',exact:true}).click();
+ await view.locator('summary').filter({hasText:'Vehicle types offered'}).click();
+ await view.getByLabel('Vehicle types offered').selectOption(vehicle.configuration);
  await view.getByRole('button',{name:/Show results/}).click();
  await view.getByRole('button',{name:'Find transporters'}).click();const search=view.getByRole('textbox',{name:'Search transporters'});await expect(search).toHaveAttribute('placeholder','Name, @handle, city or vehicle type');await search.fill(provider!.handle);
  await view.getByRole('region',{name:'Transporter details'}).getByRole('button',{name:provider!.name,exact:true}).click();
@@ -31,8 +34,8 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect.poll(()=>aboveActions(lastVehicle)).toBe(true);
  await view.getByRole('button',{name:new RegExp(vehicle.number)}).click();
  await expect(view.getByText('Preferred route',{exact:true})).toBeVisible();
- const lastCorridor=card.getByText('The truck pin marks its preferred corridor.',{exact:true});
- await lastCorridor.scrollIntoViewIfNeeded();await expect.poll(()=>aboveActions(lastCorridor)).toBe(true);
+ const lastCorridor=card.getByText('The vehicle pin marks its preferred corridor.',{exact:true});
+ await lastCorridor.scrollIntoViewIfNeeded({timeout:10000});await expect.poll(()=>aboveActions(lastCorridor)).toBe(true);
  await expect(view.getByText(/Deliveries completed on Loadgistic/)).toBeVisible();
  const expand=card.getByRole('button',{name:'Expand details'});
  if(await expand.isVisible()){
@@ -63,11 +66,11 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(page.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/signup?audience=BUSINESS');
  await page.getByRole('button',{name:'Close map signal details'}).click();
  await entry.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
- const truckProfile=page.getByRole('link',{name:'View truck profile'});await expect(truckProfile).toBeVisible();
- await truckProfile.click();await expect(page.locator('#vehicle h2')).toHaveText('Vehicle details',{timeout:30000});await expect(page.locator('#vehicle .vehicle-profile-inspection')).toBeVisible();
+ const truckProfile=page.getByRole('link',{name:'Transporter profile'});await expect(truckProfile).toBeVisible();
+ await expect(truckProfile).toHaveAttribute('href','/@'+sample.provider_handle);await truckProfile.click();await expect(page.getByRole('heading',{name:sample.provider_name,exact:true})).toBeVisible({timeout:30000});await expect(page.locator('#vehicle')).toHaveCount(0);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  const signup=entry.getByRole('link',{name:'Build your network'});await expect(signup).toBeVisible();
- await expect(page.getByRole('link',{name:'Your Private Network',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.getByRole('link',{name:'Private Capacity Network',exact:true})).toHaveAttribute('aria-current','page');
  await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(1);
  const bounds=await signup.boundingBox();expect(bounds).toBeTruthy();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width+1);
  await page.screenshot({path:info.outputPath('private-preview.png')});await signup.click();
@@ -145,7 +148,7 @@ test('a shared city identifies fleet operators and independent drivers on separa
  await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible({timeout:45000});
  for(const operator of ['','Fleet operator','Independent driver']){
   if(operator){
-   await directory.getByRole('button',{name:/^Filter/}).click();
+   await directory.getByRole('button',{name:/^Directory filters/}).click();
    await directory.getByLabel('Transporter type').selectOption(operator);
    await directory.getByRole('button',{name:/^Show results/}).click();
   }
@@ -286,4 +289,73 @@ test('zooming a directory count separates nearby published points and preserves 
  await expect.poll(()=>directoryZoom(directory)).toBe(focused);
  await page.goBack();await expect.poll(()=>directoryZoom(directory)).toBe(overview);
  await expect(directory.locator('.leaflet-marker-icon[title*=" / "]').first()).toBeVisible();
+});
+
+test('an explicit directory link shows public service filters and the private tab opens capacity filters',async({page})=>{
+ const endpoint='/api/public/transporter-directory';
+ for(const query of ['handle=x','after=x','handle='+('a'.repeat(65)),'after='+('a'.repeat(65)),'handle=ab&handle=cd','after=ab&after=cd']){
+  const rejected=await page.request.get(endpoint+'?'+query);expect(rejected.status()).toBe(400);
+  expect(await rejected.json()).toEqual({error:'Invalid transporter handle.'});
+ }
+ const regular=await page.request.get(endpoint),mixed=await page.request.get(endpoint+'?status=FULL&locationSource=GPS&photoPresent=true');
+ expect(regular.ok()&&mixed.ok()).toBe(true);expect(await mixed.json()).toEqual(await regular.json());
+ const capacityRequests:string[]=[];
+ page.on('request',request=>{
+  const path=new URL(request.url()).pathname;
+  if(path==='/api/public/capacity'||path.endsWith('/saved-lanes')||/^\/api\/business-workspaces\/[^/]+\/capacity/.test(path))capacityRequests.push(path);
+ });
+ await page.goto('/?view=directory&status=PARTIAL&locationSource=GPS&origin=stale-capacity-trip');
+ await exercisePublicDirectoryFilters(page);
+ expect(capacityRequests).toEqual([]);
+ await page.getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.toString()==='view=private');
+ const dialog=await openCapacityFilterDialog(page);
+ await expect(dialog.getByText('Vehicle availability',{exact:true})).toBeVisible();
+ await expect(dialog.getByRole('combobox',{name:'Transporter type',exact:true})).toHaveCount(0);
+ await expect(page.getByTestId('directory-filters')).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Close filters',exact:true}).click();
+ await page.getByRole('link',{name:'Find Transporters',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.toString()==='view=directory');
+ await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Directory filters',exact:true})).toBeVisible();
+});
+
+test('provider facts and service coverage narrow the public map to matching accounts',async({page},info)=>{
+ const rows=await readDirectory('',async path=>{
+  const response=await page.request.get(path);expect(response.ok()).toBe(true);return response.json();
+ });
+ const provider=rows.find(p=>p.company&&p.trucks.length>1&&p.providerDocuments?.includes('BUSINESS_LICENSE')&&p.trucks.some(v=>v.routes.length));
+ expect(provider,'seeded published fleet with reviewed account documents and public service coverage').toBeDefined();
+ const route=provider!.trucks.flatMap(v=>v.routes).find(r=>r.length>1&&r[0].label!==r.at(-1)!.label)!;
+ // Reverse its published order. These are the transporter's service areas in either direction.
+ const from=route.at(-1)!.label,to=route[0].label;
+ const inCoverage=rows.filter(p=>p.company&&p.providerDocuments?.includes('BUSINESS_LICENSE')&&[...(p.serviceRoutes||[]),...p.trucks.flatMap(v=>v.routes)].some(r=>r.some(s=>s.label===from)&&r.some(s=>s.label===to)));
+ await page.goto('/?view=directory');
+ const directory=page.getByTestId('transporter-directory');
+ await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible();
+ await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
+ const panel=directory.getByTestId('directory-filters');
+ const listed=provider!.trucks.length;
+ const band=listed<=5?{label:'2–5',min:2,max:5}:listed<=20?{label:'6–20',min:6,max:20}:{label:'21+',min:21,max:Infinity};
+ await panel.getByRole('combobox',{name:'Listed fleet size',exact:true}).selectOption(band.label);
+ const fleetsInBand=rows.filter(p=>p.trucks.length>=band.min&&p.trucks.length<=band.max);
+ await expect(panel.getByRole('button',{name:'Show results ('+fleetsInBand.length+')',exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
+ await panel.getByRole('combobox',{name:'Connected brokers',exact:true}).selectOption('1+');
+ const connected=rows.filter(p=>p.history.brokers>=1);
+ await expect(panel.getByRole('button',{name:'Show results ('+connected.length+')',exact:true})).toBeVisible();
+ await panel.getByRole('combobox',{name:'Deliveries completed on Loadgistic',exact:true}).selectOption('1+');
+ await expect(panel.getByRole('button',{name:'Show results ('+connected.filter(p=>p.history.deliveries>=1).length+')',exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
+ await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+ await panel.getByRole('combobox',{name:'Reviewed provider documents',exact:true}).selectOption('Business license');
+ await panel.getByRole('combobox',{name:'From',exact:true}).selectOption(from);
+ await panel.getByRole('combobox',{name:'To',exact:true}).selectOption(to);
+ await expect(panel.getByRole('button',{name:'Show results ('+inCoverage.length+')',exact:true})).toBeVisible();
+ await panel.screenshot({path:info.outputPath('public-provider-filters.png')});
+ await panel.getByRole('button',{name:/^Show results/}).click();
+ await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+ await directory.getByRole('button',{name:provider!.name,exact:true}).click();
+ const card=directory.getByTestId('directory-provider-card');
+ await expect(card.getByText('Business license',{exact:true})).toBeVisible();
+ await expect(card.getByText('Connected brokers',{exact:true})).toBeVisible();
 });

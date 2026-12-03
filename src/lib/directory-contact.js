@@ -2,7 +2,7 @@
 function phoneNumber(value){
  if(typeof value!=='string')return null;
  const text=value.trim(),digits=text.replace(/\D/g,'');
- return /^\+?[\d ()-]+$/.test(text)&&digits.length>=7&&digits.length<=15?{text,digits,dial:(text.startsWith('+')?'+':'')+digits}:null;
+ return /^\+?[\d ().-]+$/.test(text)&&digits.length>=7&&digits.length<=15?{text,digits,dial:(text.startsWith('+')?'+':'')+digits}:null;
 }
 export function directoryContactLinks(contact){
  const phone=phoneNumber(contact?.phone),whatsapp=phoneNumber(contact?.whatsapp);

@@ -1,3 +1,6 @@
+import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
+import {nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {networkReturnIntent} from '../../../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,7 +14,7 @@ function renderer(){
  const stores=new Map();let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){}};
- function compile(path,values){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
+ function compile(path,values){values={nativeNetworkDestination,withNetworkReturn,networkReturnIntent,privatePartnersHref,...values};const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const id=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(id)||[];stores.set(id,slots);cursor=0;return resolve(tree.type(tree.props),`${id}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  return{compile,render:(component,props={})=>resolve(React.createElement(component,props))};
 }
@@ -181,9 +184,17 @@ test('private Capacity authentication explains the destination and keeps it thro
  const normal=authEntry().render();assert.ok(find(normal,'Copy',node=>node.props.message==='Enter your email to sign in securely.'));assert.equal(find(normal,'AppLink',node=>node.props.message==='Sign up').props.href,'/signup');
 });
 test('private Capacity code verification returns brokers to their map and does not send providers to broker-only Capacity',async()=>{
- for(const role of ['CUSTOMER','TRANSPORTER']){
-  const view=authEntry({params:{from:'capacity'},session:{state:'ACTIVE',user:{role}}});let tree=view.render();find(tree,'Field',node=>node.props.message==='Email').props.onChangeText('broker@example.test');tree=view.render();await find(tree,'Button',node=>node.props.label==='Send code').props.onPress();tree=view.render();find(tree,'Field',node=>node.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();await find(tree,'Button',node=>node.props.label==='Sign in').props.onPress();
-  assert.deepEqual(view.requests,['broker@example.test']);assert.deepEqual(view.destinations,role==='CUSTOMER'?['/?view=private']:[]);
+ for(const [role,from,permissions,expected] of [
+  ['CUSTOMER','capacity',{capacity:true},['/?view=private']],['CUSTOMER','capacity',{capacity:false,tracking:true},['/business']],
+  ['CUSTOMER','tracking',{tracking:true},['/business-tracking']],['CUSTOMER','support',{capacity:false},['/support']],
+  ['DRIVER','capacity',null,[]]
+ ]){
+  const view=authEntry({params:{from},session:{state:'ACTIVE',user:{role,selectedBusinessWorkspace:permissions?{permissions}:null}}});let tree=view.render();
+  find(tree,'Field',node=>node.props.message==='Email').props.onChangeText('broker@example.test');tree=view.render();
+  await find(tree,'Button',node=>node.props.label==='Send code').props.onPress();tree=view.render();
+  find(tree,'Field',node=>node.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();
+  await find(tree,'Button',node=>node.props.label==='Sign in').props.onPress();
+  assert.deepEqual(view.requests,['broker@example.test']);assert.deepEqual(view.destinations,expected);
  }
 });
 test('business invitation sign-in and sign-up keep the workspace destination through code verification',async()=>{
@@ -230,4 +241,63 @@ test('business invitation Join uses only the authenticated account pending row',
  const foreignView=renderer();response={...data,actorId:'16000000-0000-4000-8000-000000000004'};
  const foreign=foreignView.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,useAccountQuery:path=>path==='/api/business-workspaces'?{data:response,loading:false,error:'',reload:async()=>{}}:{data:{canCreateProvider:false},loading:false,error:'',reload:async()=>{}},parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
  tree=foreignView.render(foreign);assert.equal(find(tree,'Button',node=>node.props.message==='Join'),undefined);
+});
+
+test('explicit business signup with unclaimed personal identity opens one business handle form',async()=>{
+ for(const [state,invitations,expected] of [['ONBOARDING',[],'/workspaces?start=business'],['JOIN_FLEET',[],'/workspaces?start=business'],['ONBOARDING',[{id:'invited'}],'/workspaces']]){
+  const view=authEntry({mode:'SIGNUP',params:{setup:'business'},session:{state,user:{id:'actor',role:'DRIVER',usernameChosen:false,businessWorkspaceEligible:true,businessInvitations:invitations}}});
+  let tree=view.render();
+  find(tree,'Field',item=>item.props.message==='Email').props.onChangeText('new-broker@example.test');tree=view.render();
+  await find(tree,'Button',item=>item.props.label==='Send code').props.onPress();tree=view.render();
+  find(tree,'Field',item=>item.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();
+  await find(tree,'Button',item=>item.props.label==='Sign in').props.onPress();
+  assert.deepEqual(view.destinations,[expected]);
+ }
+});
+
+test('native code verification returns the signed-in broker to the exact vehicle link, retaining it if signup or workspace selection is needed',async()=>{
+ const target='/@test-fleet?vehicle=LG-VEH-F0103';
+ for(const [state,role,expected] of [['ACTIVE','CUSTOMER','/transporter?handle=test-fleet&vehicle=LG-VEH-F0103'],['ONBOARDING','DRIVER',withNetworkReturn('/workspaces?start=business',target)]]){
+  const result=authEntry({params:{from:'capacity',continue:target},session:{state,user:{id:'owner',role,usernameChosen:false,selectedBusinessWorkspace:state==='ACTIVE'?{id:'granted',permissions:{capacity:true}}:null}}});
+  let tree=result.render();const signup=find(tree,'AppLink',node=>node.props.message==='Sign up'),review=find(tree,'AppLink',node=>node.props.message==='Review access');
+  for(const link of [signup,review])assert.equal(new URL(link.props.href,'https://loadgistic.com').searchParams.get('continue'),target);
+  find(tree,'Field',n=>n.props.message==='Email').props.onChangeText('load-owner@example.test');tree=result.render();
+  await find(tree,'Button',n=>n.props.label==='Send code').props.onPress();tree=result.render();
+  find(tree,'Field',n=>n.props.message==='Sign-in code').props.onChangeText('123456');tree=result.render();await find(tree,'Button',n=>n.props.label==='Sign in').props.onPress();
+  assert.deepEqual(result.destinations,[expected]);
+ }
+});
+
+test('workspace selection resumes a carried private vehicle only for the same actor and the workspace confirmed by refresh',async()=>{
+ const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002',target='/@test-fleet?vehicle=LG-VEH-F0103';
+ const workspace={id:w,actorId:id,actorRole:'CUSTOMER',membershipRole:'STAFF',name:'Selected business',handle:'selected-business',city:null,kind:'SHIPPER',version:1,membershipRevision:3,permissions:{owner:false,team:false,capacity:true,tracking:false}};
+ const data={actorId:id,selectedWorkspaceId:null,workspaces:[workspace],invitations:[]};
+ for(const [actorAfter,workspaceAfter,success] of [[id,w,true],[id,'other',false],['different-user',w,false]]){
+  const view=renderer(),requests=[],destinations=[];
+  const account={busy:false,session:{state:'ACTIVE',user:{id,role:'SHIPPER'}},request:async(path,body)=>{requests.push(body);return workspace;},reload:async()=>({state:'ACTIVE',user:{id:actorAfter,role:'CUSTOMER',selectedBusinessWorkspace:{...workspace,id:workspaceAfter}}})};
+  const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,useAccountQuery:path=>path==='/api/business-workspaces'?{data,loading:false,error:'',reload:async()=>{}}:{data:{canCreateProvider:false},loading:false,error:''},parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
+  const tree=view.render(screen,{continuation:target});
+  const choice=find(tree,'Pressable',node=>nodes(node.props.children).some(n=>n.type==='Text'&&String(n.props.children)==='Selected business'));
+  assert.ok(choice);await choice.props.onPress();await settle();
+  assert.deepEqual(requests,[{action:'SELECT',workspaceId:w}]);
+  assert.deepEqual(destinations,success?['/transporter?handle=test-fleet&vehicle=LG-VEH-F0103']:[]);
+  if(!success)assert.ok(find(view.render(screen,{continuation:target}),'ErrorText',n=>Boolean(n.props.message)));
+ }
+});
+
+test('creating a brokerage opens Add partners in the selected new workspace unless a more specific private vehicle was requested',async()=>{
+ const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002',vehicle='/@test-fleet?vehicle=LG-VEH-F0103';
+ for(const [continuation,expected] of [['','/?view=private&partners=find&workspace='+w],[vehicle,'/transporter?handle=test-fleet&vehicle=LG-VEH-F0103']]){
+  const view=renderer(),writes=[],destinations=[];
+  const account={busy:false,session:{state:'ONBOARDING',user:{id,role:'DRIVER',usernameChosen:false}},request:async(path,body)=>{writes.push({path,body});return {id:w};},reload:async()=>({state:'ACTIVE',user:{id,role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:{id:w,permissions:{capacity:true}}}})};
+  const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,Choices:'Choices',useAccount:()=>account,useAccountQuery:path=>({data:path==='/api/business-workspaces'?{actorId:id,selectedWorkspaceId:null,workspaces:[],invitations:[]}:null,loading:false,error:''}),parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
+  let tree=view.render(screen,{startBusiness:true,continuation});
+  find(tree,'Field',n=>n.props.message==='Account name').props.onChangeText('Example broker');
+  find(tree,'Field',n=>n.props.message==='Workspace username').props.onChangeText('@Example-Broker');
+  tree=view.render(screen,{startBusiness:true,continuation});
+  const create=find(tree,'Button',n=>n.props.message==='Create workspace');assert.equal(create.props.disabled,false);
+  create.props.onPress();await settle();
+  assert.equal(writes.length,1);assert.equal(writes[0].path,'/api/business-workspaces');assert.equal(writes[0].body.handle,'example-broker');
+  assert.deepEqual(destinations,[expected]);
+ }
 });

@@ -1,3 +1,5 @@
+export const metadata={"title":"Join your fleet","description":"Join the transport provider that invited you and access the vehicle and duties assigned to you.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
 import {usernameOnboardingUrl} from '@/lib/account-username.js';
 

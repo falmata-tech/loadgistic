@@ -39,7 +39,8 @@ export function managedWorkspaceDestination(role,workspace=null) {
  */
 export function managedAccountLoginDestination(role,workspace=null,entry='') {
   if(entry==='support')return role==='ADMIN'?'/admin/support':role==='SUPPORT'?'/support':'/app/support';
-  if(entry==='tracking'&&['CUSTOMER','SHIPPER','RECEIVER'].includes(role))return '/app/tracking';
+  if(role==='CUSTOMER'&&entry==='shared-capacity'&&workspace?.permissions?.capacity)return '/?view=private';
+  if(entry==='tracking'&&(['SHIPPER','RECEIVER'].includes(role)||role==='CUSTOMER'&&workspace?.permissions?.tracking))return '/app/tracking';
   return managedWorkspaceDestination(role,workspace);
 }
 

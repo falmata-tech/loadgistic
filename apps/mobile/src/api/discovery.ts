@@ -1,4 +1,7 @@
-import {capacityFilterValue,CAPACITY_FILTER_CHOICES,type CapacityFilterKey} from '../../../../src/lib/capacity-filter-values.js';
+import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
+import {CAPACITY_FILTER_PRESENTATION} from '../../../../src/lib/capacity-filter-presentation.ts';
+import {privatePhotoFilterValues} from '../../../../src/lib/business-capacity/photo-filter.js';
+import {capacityFilterRecord,capacityFilterValue,CAPACITY_FILTER_CHOICES,type CapacityFilterKey} from '../../../../src/lib/capacity-filter-values.js';
 export {capacityFilterValues,capacityFilterValue} from '../../../../src/lib/capacity-filter-values.js';
 export type TruckFilters = {
  routeScope?:string;blocked?:string; minAvailablePercent?:string; photoPresent?:string; photoMaxAgeHours?:string;
@@ -13,19 +16,83 @@ export type TruckFilters = {
  nearLat?:string; nearLng?:string; nearRadiusKm?:string; provider?:string; truck?:string; vehicle?:string;
 };
 const keys=['routeScope','blocked','status','loadType','vehicleCategory','minAvailablePercent','stopOption','freshness','locationSource','directionMode','departAfter','arriveBy','ownerDocs','driverDocs','truckDocs','truckCityPlaceRef','truckLocationRadiusKm','currentAreaPlaceRef','currentAreaRadiusKm','originPlaceRef','originRadiusKm','destinationPlaceRef','destinationRadiusKm','nearLat','nearLng','nearRadiusKm','provider','truck','vehicle'] as const;
+/** Public URLs carry user-entered private filters only. Account blocks and paging are session state. */
+export const privateCapacityLinkFields:ReadonlySet<string>=new Set([
+ ...keys.filter(key=>!['blocked','loadType','provider','truck','vehicle'].includes(key)),
+ 'origin','destination','currentArea','truckCity','photoPresent','photoMaxAgeHours',
+]);
 export function discoveryParams(query:string,filters:TruckFilters={},page?:number) {
  const params=new URLSearchParams(); if(query.trim())params.set('q',query.trim());
  for(const key of keys) if(filters[key])params.set(key,key in CAPACITY_FILTER_CHOICES?capacityFilterValue(key as CapacityFilterKey,filters[key]):filters[key]!);
+ for(const place of ['origin','destination','currentArea','truckCity'] as const){
+  if(!filters[`${place}PlaceRef`]&&filters[`${place}Label`])params.set(place,filters[`${place}Label`]!);
+ }
  if(filters.locationSource)params.set('exampleLocations','1');
  if(page)params.set('page',String(page)); return params;
 }
 /** Account search is independent of the map; opening a result selects its provider. */
-export function peopleSearchFilters(filters:TruckFilters):TruckFilters{const {provider:_provider,truck:_truck,...truckFilters}=filters;return truckFilters;}
-export function profileTruckFilters(filters:TruckFilters,profile:Pick<ProfileResult,'handle'>):TruckFilters{return {...filters,provider:profile.handle,truck:''};}
+export function peopleSearchFilters(filters:TruckFilters):TruckFilters{const {provider:_provider,truck:_truck,vehicle:_vehicle,...truckFilters}=filters;return truckFilters;}
+export function profileTruckFilters(filters:TruckFilters,profile:Pick<ProfileResult,'handle'>):TruckFilters{const {vehicle:_vehicle,...remaining}=filters;return {...remaining,provider:profile.handle,truck:''};}
 export function initialCapacityIdentity(params:Record<string,unknown>):TruckFilters{
  return {provider:typeof params.provider==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(params.provider)?params.provider:'',truck:typeof params.truck==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params.truck)?params.truck:''};
 }
-export function filterCount(filters:TruckFilters) { return ['routeScope','status','loadType','vehicleCategory','minAvailablePercent','photoPresent','stopOption','freshness','locationSource','ownerDocs','driverDocs','truckDocs','truckCityPlaceRef','currentAreaPlaceRef','originPlaceRef','destinationPlaceRef','departAfter','arriveBy','nearLat','provider','truck'].filter(key=>Boolean(filters[key as keyof TruckFilters])).length; }
+/** A private map link carries operational filters. Saved lanes store only their reusable geography. */
+export function initialPrivateCapacityFilters(raw:Record<string,unknown>,business:boolean):TruckFilters{
+ const read=(key:string)=>{
+  const value=raw[key];if(value==null||value==='')return '';
+  if(typeof value!=='string'||value.length>(key==='vehicleCategory'?2048:256)||/[\u0000-\u001f\u007f]/.test(value))throw Error('INVALID_CAPACITY_FILTER');
+  return value.trim();
+ };
+ const grouped:Record<string,string>={};
+ for(const key of [...Object.keys(CAPACITY_FILTER_CHOICES),'minAvailablePercent','routeScope','departAfter','arriveBy']){
+  if(key==='loadType')continue;
+  const value=read(key);if(value)grouped[key]=value;
+ }
+ const parsed=capacityFilterRecord(grouped);
+ const filters:TruckFilters=Object.fromEntries(Object.entries(parsed).filter(([,value])=>Boolean(value)));
+ Object.assign(filters,initialCapacityIdentity(raw));
+ const number=read('vehicle');
+ if(number){const canonical=profileVehicleNumber(number);if(!canonical)throw Error('INVALID_CAPACITY_FILTER');filters.vehicle=canonical;}
+ if((read('truck')&&!filters.truck)||(read('provider')&&!filters.provider))throw Error('INVALID_CAPACITY_FILTER');
+ for(const group of CAPACITY_FILTER_PRESENTATION.documents.groups){
+  const value=read(group.key);
+  if(!value)continue;
+  const chosen=value.split(','),choices=new Set<string>(group.options.map(([type])=>type));
+  if(chosen.some(type=>!choices.has(type))||new Set(chosen).size!==chosen.length)throw Error('INVALID_CAPACITY_FILTER');
+  filters[group.key]=value;
+ }
+ for(const key of ['origin','destination','currentArea','truckCity'] as const){
+  const ref=read(`${key}PlaceRef`),label=read(key);
+  const radiusKey=key==='truckCity'?'truckLocationRadiusKm':`${key}RadiusKm` as const;
+  const radius=read(radiusKey);
+  if(!ref&&!label){if(radius)throw Error('INVALID_CAPACITY_FILTER');continue;}
+  if(ref)filters[`${key}PlaceRef`]=ref;
+  filters[`${key}Label`]=label||ref;
+  if(radius){if(!/^\d{1,3}$/.test(radius)||Number(radius)<5||Number(radius)>300)throw Error('INVALID_CAPACITY_FILTER');filters[radiusKey]=radius;}
+ }
+ const direction=read('directionMode');
+ if(direction){if(direction!=='DIRECT'&&direction!=='EITHER')throw Error('INVALID_CAPACITY_FILTER');filters.directionMode=direction;}
+ const lat=read('nearLat'),lng=read('nearLng'),nearRadius=read('nearRadiusKm');
+ if(nearRadius&&!lat||lat&&(filters.truckCityPlaceRef||filters.truckCityLabel))throw Error('INVALID_CAPACITY_FILTER');
+ if(lat||lng){
+  if(!lat||!lng||!Number.isFinite(Number(lat))||!Number.isFinite(Number(lng))||Math.abs(Number(lat))>90||Math.abs(Number(lng))>180)throw Error('INVALID_CAPACITY_FILTER');
+  filters.nearLat=lat;filters.nearLng=lng;
+  if(nearRadius){if(!['5','10','20','50','100'].includes(nearRadius))throw Error('INVALID_CAPACITY_FILTER');filters.nearRadiusKm=nearRadius;}
+ }
+ if(business){
+  const photo=privatePhotoFilterValues({photoPresent:read('photoPresent'),photoMaxAgeHours:read('photoMaxAgeHours')});
+  if(photo.photoPresent)filters.photoPresent=photo.photoPresent;
+  if(photo.photoMaxAgeHours)filters.photoMaxAgeHours=photo.photoMaxAgeHours;
+ }
+ return filters;
+}
+export function filterCount(filters:TruckFilters){
+ const fields=['routeScope','status','loadType','vehicleCategory','minAvailablePercent','photoPresent','stopOption','freshness','locationSource','ownerDocs','driverDocs','truckDocs','departAfter','arriveBy','nearLat','provider'] as const;
+ const places=['truckCity','currentArea','origin','destination'] as const;
+ return fields.filter(key=>Boolean(filters[key])).length
+  +places.filter(place=>Boolean(filters[`${place}PlaceRef`]||filters[`${place}Label`])).length
+  +Number(Boolean(filters.vehicle||filters.truck));
+}
 export function changeSpace(filters:TruckFilters,loadType:TruckFilters['loadType']):TruckFilters {return {...filters,loadType,...(loadType==='FTL'&&filters.status==='PARTIAL'?{status:''}:{})};}
 export function changeAvailability(filters:TruckFilters,status:TruckFilters['status']):TruckFilters{return {...filters,status,...(status==='PARTIAL'&&filters.loadType==='FTL'?{loadType:''}:{})};}
 export type ProfileResult = {key:string;kind:'COMPANY'|'OWNER_OPERATOR'|'SELF_MANAGED_DRIVER';title:string;accountName?:string;managerName?:string;description:string;handle:string;city:string;matchingTrucks:number;capacityId:string};

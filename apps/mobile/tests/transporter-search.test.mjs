@@ -1,3 +1,5 @@
+import * as partnerWorkspace from '../../../src/lib/partner-workspace.js';
+import * as networkReturn from '../../../src/lib/network-return-intent.js';
 import {savedLaneFilters} from '../../../src/lib/broker-saved-lanes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +37,7 @@ function harness({mode='open',verified=true,initialQuery='',blocked=[],business=
  const load=(...args)=>{mapLoads.push(args);args[typeof args[3]==='function'&&typeof args[2]!=='function'?3:2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadBusiness=(...args)=>{mapLoads.push(args);args[2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadAccount=(...args)=>{mapLoads.push(args);args[1](emptyMap?[]:[truck]);return Promise.resolve();};
- const imports={react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
+ const imports={'../navigation/network-return':{},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../components/business-partners':{BusinessPartners:'BusinessPartners'},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false})},
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
@@ -62,7 +64,7 @@ test('guest private Capacity entry preserves public history and does not request
   view.render();await settle();const tree=view.render();
   const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label);
   tab('Find Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
-  tab('Your Private Network').props.onPress();
+  tab('Private Capacity Network').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}],'selecting Private keeps the map route; only an explicit sign-in action opens authentication');
   assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
  }finally{view.close();}
@@ -81,7 +83,7 @@ test('signed-out Private map ignores an obsolete visitor grant and loads example
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{
- for(const [mode,label,href] of [['open','Your Private Network','/?view=private'],['private','Find Transporters','/?view=directory']]){
+ for(const [mode,label,href] of [['open','Private Capacity Network','/?view=private'],['private','Find Transporters','/?view=directory']]){
   const view=harness({mode,business:mode==='private',showModeSwitch:true,session:{user:{role:'CUSTOMER'}}});try{
    view.render();await settle();const tree=view.render();
    find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label).props.onPress();
@@ -94,8 +96,8 @@ test('empty private Capacity shows an actionable Network path for the current bu
  const view=harness({mode:'private',business:true,emptyMap:true,initialFilters:{}});try{
   view.render();await settle();const tree=view.render();
   assert.ok(text(tree).includes('No vehicles are shared with this account yet.'));
-  const action=find(tree,node=>node.type==='Pressable'&&text(node)==='Find transporters');assert.ok(action);
-  action.props.onPress();assert.deepEqual(view.navigations,['/directory']);assert.equal(view.mapLoads.length,1);
+  const action=find(tree,node=>node.type==='Pressable'&&text(node)==='Add partners');assert.ok(action);
+  action.props.onPress();assert.deepEqual(view.navigations,[partnerWorkspace.privatePartnersHref('find','','synthetic-workspace')]);assert.equal(view.mapLoads.length,1);
  }finally{view.close();}
 });
 test('a selected account with restrictive private vehicle filters offers filter review, not a missing-connection message',async()=>{

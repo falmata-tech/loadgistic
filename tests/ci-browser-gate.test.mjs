@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import ts from 'typescript';
 import {inspectFixturePreflightResult} from '../scripts/ci-fixture-preflight.mjs';
-import {inspectFeaturedPrepareResult} from '../scripts/ci-featured-prepare.mjs';
+import {inspectFeaturedPrepareResult,featuredFailureLocations} from '../scripts/ci-featured-prepare.mjs';
 import {inspectBrowserShard,failedBrowserFiles,browserShardFailureSummary,failedBrowserCaseDiagnostics,reportBrowserShardFailure} from '../scripts/ci-browser-shard.mjs';
 const reviewedSkips=JSON.parse(readFileSync('tests/e2e/ci-allowed-skips.json','utf8')).allowed;
 const workflow=readFileSync('.github/workflows/ci.yml','utf8');
@@ -111,6 +111,15 @@ test('Featured Prepare runner rejects skipped, absent, flaky and failed desktop 
  assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},wrongFile,file),'REPORT_MISSING_OR_UNEXPECTED');
  assert.equal(inspectFeaturedPrepareResult({status:0,signal:null},null,file),'REPORT_MISSING_OR_UNEXPECTED');
  assert.equal(inspectFeaturedPrepareResult({status:1,signal:null},report(),file),'PLAYWRIGHT_FAILED');
+});
+
+test('Featured failure reports only the expected spec, project, category and assertion line',()=>{
+ const file='featured-team-permission.spec.ts';
+ const result={status:'failed',error:{message:'Private fixture failure',location:{file:'tests/e2e/'+file,line:42}},stdout:[{text:'Private fixture output'}]};
+ const report={suites:[{specs:[{file,title:'Private test title',tests:[{projectName:'mobile-chromium',status:'unexpected',results:[result]}]}]}]};
+ assert.deepEqual(featuredFailureLocations(report,file),['CI_FEATURED_CASE file=featured-team-permission.spec.ts project=mobile-chromium category=FAILED line=42']);
+ assert.deepEqual(featuredFailureLocations(report,'platform-controls.spec.ts'),[]);
+ assert.deepEqual(featuredFailureLocations(null,file),[]);
 });
 
 test('each isolated browser shard checks current synthetic fixture behavior before long workflows',()=>{

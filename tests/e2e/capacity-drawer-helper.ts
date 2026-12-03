@@ -1,4 +1,5 @@
 import {expect} from '@playwright/test';
+import {translateMessage} from '../../src/lib/i18n/core.js';
 
 export async function openCapacityFilters(page:any){
   const trigger=page.locator('.capacity-drawer-handle button[aria-controls="capacity-filter-drawer"]');
@@ -43,7 +44,7 @@ export async function chooseTruckConfiguration(dialog:any,name:string|string[]){
  const picker=dialog.locator('.capacity-configuration-picker');
  if(!await picker.locator('details').evaluate((el:HTMLDetailsElement)=>el.open))await picker.locator('summary').click();
  await picker.getByRole('button',{name:'All vehicle types',exact:true}).click();
- for(const option of Array.isArray(name)?name:name==='All vehicle types'?[]:[name])await picker.getByRole('checkbox',{name:option,exact:true}).check();
+ for(const option of Array.isArray(name)?name:name==='All vehicle types'?[]:[name])await picker.getByRole('checkbox',{name:translateMessage({},option),exact:true}).check();
 }
 
 export async function chooseCapacityOptions(dialog:any,key:string,values:string[]){

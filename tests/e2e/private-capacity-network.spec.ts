@@ -5,7 +5,7 @@ import {localSupportLogin} from './provider-support-helper';
 test('signed-out visitors can open the Private invitation without accessing Network or shared vehicles',async({page,request})=>{
   test.setTimeout(60_000);
   await page.goto('/');
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Private Network',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
   const entry=page.getByTestId('private-capacity-entry');
   await expect(entry.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.')).toBeVisible({timeout:30_000});

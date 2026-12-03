@@ -24,15 +24,26 @@ And the Shared with you switch stays visible as a reason to join
 And opening it leads to sign-in or account creation, not an email-only access form
 And existing authorized public-link Tracking remains usable without an account.
 
-Given an active provider, driver or shipper/broker account opens its workspace
-Then Directory is a signed-in navigation destination with Find and Connections
-And Connections contains pending, approved and revoked relationship tasks
-And selecting Shared capacity inside the Capacity map shows only currently authorized vehicle signals without opening a separate navigation destination
-And searching transporters within Shared capacity sees the same authorized
-vehicles as its map, including only grants to the signed-in shipper/broker account
-And the map empty state offers one route back to Find
-And a connection can open its vehicles on the map, while a vehicle can open its
-connection details without duplicating management controls on the map.
+Given a signed-in business opens Private Capacity Network
+Then Manage partners opens a focused panel over the map
+And the panel shows incoming, outgoing, accepted and past connections
+And members with Capacity permission can find eligible accounts
+And owners and admins may request a connection or share the transporter signup link
+And an accepted partner can open its explicitly shared vehicles
+And the selected workspace and membership revision bind every partner command
+And the business has one private map destination in its navigation.
+
+Given a provider or assigned driver opens Network
+Then the provider's existing Connections and Vehicle sharing views remain available
+according to the current assignment and sharing permissions.
+The public Find Transporters directory remains available separately.
+
+Given a team member opens Tracking from a private route or accepted partner
+Then Tracking checks the workspace and its current grant or relationship.
+For a vehicle route it resolves the platform number and checks the physical
+vehicle and stable route ID. A newer estimate on that route preserves the link.
+The member chooses the shipment and explicitly sends a tracking request.
+Existing tracking agreements continue when capacity estimates change.
 
 Given a provider shares a vehicle privately from web or Expo
 Then they choose a registered shipper/broker account, directly or through an
@@ -172,7 +183,8 @@ vehicle workspace, never from a caller-supplied handle or a public claim
 And public Track remains a visible navigation item for signed-out visitors;
 it is not a signed-in workspace destination, although authorized public links
 continue to work
-And the signed-in directory destination is labeled Network
+And providers use Network for their connections and vehicle shares, while
+businesses use Manage partners inside Private Capacity Network
 And signing in lands a provider on Home and a shipper/broker on Capacity unless
 an intentional protected destination sent the person to sign-in; signing out
 returns to public Capacity without a shell switch

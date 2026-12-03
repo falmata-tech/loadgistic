@@ -1,3 +1,5 @@
+export const metadata={"title":"Privacy requests","description":"Review account deletion and privacy requests within your authorized role.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {adminUsernames} from '@/lib/platform-admin/account';
 import {DisplayDate} from '@/components/display-date';
 import styles from '@/app/admin/admin-presentation.module.css';

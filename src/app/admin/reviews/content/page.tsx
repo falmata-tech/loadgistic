@@ -1,3 +1,5 @@
+export const metadata={"title":"Content review","description":"Review reported platform content and moderation decisions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import styles from '@/app/admin/admin-presentation.module.css';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';

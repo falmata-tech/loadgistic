@@ -29,12 +29,11 @@ export type TruckDetails = {
   authority?:TruckAuthority|null;
 };
 
-export function MapTruckDetails({truck,onProfile=false,examplePhoto=false,examplesDisclosed=false}:{truck:TruckDetails;onProfile?:boolean;examplePhoto?:boolean;examplesDisclosed?:boolean}){
+export function MapTruckDetails({truck,onProfile=false,privateProfile=false,examplePhoto=false,examplesDisclosed=false}:{truck:TruckDetails;onProfile?:boolean;privateProfile?:boolean;examplePhoto?:boolean;examplesDisclosed?:boolean}){
   const {t}=useTranslation();
   const example=truck.account_is_demo===true;
   const number=profileVehicleNumber(truck.platform_number);
   const vehicleQuery=new URLSearchParams(number?{vehicle:number}:{truck:truck.id||''});
-  if(examplePhoto&&example)vehicleQuery.set('example','1');
   const phone=example?null:truck.assigned_driver_phone||truck.contact_phone;
   return <section className="map-capacity-sheet truck-inspection" aria-label={t('{name} vehicle summary',{name:truck.provider_name})}>
     <header className="truck-inspection-hero">
@@ -55,8 +54,8 @@ export function MapTruckDetails({truck,onProfile=false,examplePhoto=false,exampl
       <TruckDocumentSummary label="Vehicle documents" badges={truck.truck_verification_badges}/>
     </div>
     <div className="truck-inspection-person-actions">
-      {!onProfile?<ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+'?'+vehicleQuery+'#vehicle'}><Text message="View truck profile"/></ProfileOriginLink>:null}
-      {example&&examplePhoto?<a className="button secondary small" href="/signup?audience=BUSINESS"><Text message="Contact transporter"/></a>:phone?<a className="button secondary small" href={'tel:'+phone}><Phone size={16} aria-hidden="true"/><Text message={truck.assigned_driver_phone?'Call driver':'Call'}/></a>:null}
+      {!onProfile?<ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+(privateProfile?'?'+vehicleQuery+'#vehicle':'')}><Text message={privateProfile?'Vehicle capacity profile':'Transporter profile'}/></ProfileOriginLink>:null}
+      {example&&examplePhoto?<a className="button secondary small" href="/signup?audience=BUSINESS"><Text message="Build your network"/></a>:phone?<a className="button secondary small" href={'tel:'+phone}><Phone size={16} aria-hidden="true"/><Text message={truck.assigned_driver_phone?'Call driver':'Call'}/></a>:null}
     </div>
   </section>;
 }

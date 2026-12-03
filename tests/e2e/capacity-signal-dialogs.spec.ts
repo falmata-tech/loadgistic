@@ -82,7 +82,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await page.screenshot({path:testInfo.outputPath('capacity-editor-phone.png')});
   expect(await dialog.evaluate((element:HTMLDialogElement)=>element.matches(':modal'))).toBe(true);
   await expect(map).toHaveAttribute('data-original-map','yes');
-  await expect(dialog.getByRole('combobox')).toHaveCount(2);
+  await expect(dialog.getByRole('combobox',{name:/^City \d+$/})).toHaveCount(2);
   await expect(dialog.getByRole('button',{name:'Example Network',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('combobox',{name:'City 1',exact:true})).toHaveValue(/Addis Ababa/);
   await expect(dialog.getByRole('combobox',{name:'City 2',exact:true})).toHaveValue(/Adama/);

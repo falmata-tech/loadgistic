@@ -1,3 +1,8 @@
+export const metadata={"title":"Business shipment tracking","description":"Keep your team informed about the shipments your business is coordinating.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
+import {networkTrackingOrigin,resolveNetworkTracking} from '@/lib/tracking-sessions/network-origin.js';
+import {listBusinessCapacity} from '@/lib/business-capacity/supabase';
+import {accountDirectoryPort} from '@/lib/account-directory';
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {ArrowRight,ClipboardCheck,Package,Route} from 'lucide-react';
@@ -14,10 +19,22 @@ import styles from '@/components/business-workspace.module.css';
 export const dynamic='force-dynamic';
 export default async function BusinessTrackingPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const {user,workspace}=await requireBusinessWorkspace('tracking'),query=await searchParams;
+ const origin=networkTrackingOrigin(query);
+ let suggestion=null;
+ if(origin){
+  if(origin.kind!=='invalid'&&origin.workspace===workspace.id){
+   const payload=origin.kind==='route'&&workspace.permissions.capacity
+    ?await listBusinessCapacity(user.id,workspace.id,origin.vehicle?{vehicle:origin.vehicle}:{truck:origin.report!})
+    :origin.kind==='partner'?{items:await accountDirectoryPort(undefined,{scope:{id:workspace.id,membershipRevision:workspace.membershipRevision}}).connections(user.id)}:null;
+   suggestion=resolveNetworkTracking(origin,workspace,payload);
+  }
+  if(!suggestion)return <div className="page stack"><PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>}/><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/?view=private"><Text message="Private Capacity Network"/></Link></div>;
+ }
  const page=Math.max(1,Math.min(10000,Number(query.page)||1)),result=await listBusinessTracking(user.id,workspace.id,page);
  return <div className="page tracking-detail-page"><PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>} subtitle={workspace.name}/>
   <Link className="text-link" href="/app/tracking?view=personal"><Text message="Shipments shared with my account"/></Link>
-  <BusinessTrackingSessions workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team}/>
+  {suggestion?<section className={styles.accountCard}><strong>{suggestion.label}</strong>{suggestion.stops.length?<p>{suggestion.stops.join(' → ')}</p>:null}</section>:null}
+  <BusinessTrackingSessions initialVehicleSearch={suggestion?.query} workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team}/>
   {result.shipments.length?<section className={styles.accountCard}><div className="list">{result.shipments.map(shipment=><Link href={`/app/business/tracking/${encodeURIComponent(shipment.id)}`} className="list-row" key={shipment.id}><div><strong>{shipment.code}</strong>{isDemoTrackingShipment(shipment.id)?<DemoTrackingLabel/>:null}<p>{shipment.cargo}</p><div className={styles.scope}><Route aria-hidden="true"/><span>{shipment.origin} → {shipment.destination}</span></div><small className="meta"><Text message="Updated"/> <DisplayDate value={shipment.updatedAt} time/></small></div><StatusPill status={shipment.status}/><ArrowRight aria-hidden="true"/></Link>)}</div></section>:<section className={styles.empty}><Package aria-hidden="true"/><h2><Text message="No shipments shared yet"/></h2><p><Text message="When a shipment owner shares tracking with your workspace, it will appear here."/></p></section>}
   {result.pageCount>1?<Pagination path="/app/business/tracking" query={{}} page={result.page} pageCount={result.pageCount} total={result.total}/>:null}
  </div>;

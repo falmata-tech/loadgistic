@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. All Transporters is an opt-in public directory with base-city and preferred-corridor markers. Your Private Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Find Transporters is an opt-in public directory with base-city and preferred-corridor markers. Private Capacity Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 
@@ -97,6 +97,11 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   groups, including dense maps and compact-screen fallback lists. One provider
   of a given type keeps its own marker. Grouped vehicles use the capacity map's
   numbered cluster style, with configuration artwork on individual vehicles.
+- A brokerage or enterprise chooses one @username for the business workspace.
+  Owners, admins and invited members use their verified sign-in and membership.
+  Show the selected business @username in that context. Preserve previously
+  claimed personal aliases privately. Request a personal username only when
+  entering a transporter, fleet-driver or platform-staff role.
 - Use one vehicle inspection order on every capacity map, including provider
   profiles. Show Vehicle and driver, Current route, Planned routes and Preferred
   routes. Place reported location under the vehicle. A fleet driver's identity
@@ -176,6 +181,13 @@ Before major authentication, authorization, workflow, public-data, file, schema,
   stack-specific loop. Update affected tests/fixtures with behavior changes,
   including gated cases; resolve known findings together before another full CI.
   Preserve real denial, persistence and recovery checks.
+- Before pushing behavior or UI changes, map every changed contract to its tests
+  and shared fixtures. Search for old labels, route and identity formats, roles,
+  dialogs, map selectors, palettes and layout assumptions across web, phone,
+  native and SQL coverage. Update the complete affected set in the same change
+  and run its specs locally, including related scenarios and both browser sizes.
+  Resolve known failures before triggering GitHub CI. Use CI to verify the
+  locally reconciled candidate. Keep a receipt of the source and local results.
 - For migration-based database diagnosis, inspect the selected database catalog
   and final installed function definition first. An older CREATE statement is
   historical evidence: check subsequent replacements/drops before reporting a

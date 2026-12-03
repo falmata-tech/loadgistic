@@ -1,3 +1,5 @@
+export const metadata={"title":"Shipment details","description":"Review this shipment, update progress and coordinate delivery with its owner.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 
 import {PartialLoadWarning} from '@/components/partial-load-warning';

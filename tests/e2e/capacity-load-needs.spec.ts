@@ -35,12 +35,14 @@ test('current load filters vehicles without retaining the removed space filter',
  await openCapacityFilterDialog(page);await dialog.getByRole('link',{name:'Clear',exact:true}).click();
  await expect(page).toHaveURL((url:URL)=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&!url.searchParams.get('status'));
  await openCapacityFilterDialog(page);await expect(dialog.locator('input[type="hidden"][name="status"]')).toHaveValue('');await page.keyboard.press('Escape');
- const selected=full.items[0];
+ const selected=full.items.find((item:{current_signal_geometry_visible?:boolean;current_route_points?:unknown[]})=>item.current_signal_geometry_visible!==false&&(item.current_route_points?.length??0)>=2);
+ expect(selected,'A full-vehicle preference on an example current route').toBeTruthy();
  await page.goto(`/?truck=${encodeURIComponent(selected.id)}`);
- await page.locator('.map-info-bubble.truck').click();
+ await page.getByRole('button',{name:'Current route',exact:true}).click();
  const preference=capacityLoadPreference(selected.status,selected.accepts_full_load,selected.accepts_partial_load);
  const percent=availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at);
- await expect(page.locator('.map-capacity-sheet .truck-load-preference')).toHaveText(emptyShipmentPreferenceLabel(percent,preference)!);
+ const current=page.getByRole('dialog',{name:'Current route',exact:true});
+ await expect(current.getByText(emptyShipmentPreferenceLabel(percent,preference)!,{exact:true})).toBeVisible();
  await page.keyboard.press('Escape');
  for(const locale of ['am','om']){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));

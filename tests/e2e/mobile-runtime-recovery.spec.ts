@@ -125,7 +125,7 @@ test('mobile link and code open one load, survive recoverable reads and clear on
 
 test('mobile private preview shows examples, sign-in and account creation alongside the public directory',async({page}:{page:Page})=>{
  await page.goto(preview+'/?view=private');
- await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Your Private Network',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Private Capacity Network',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Build your network',exact:true})).toBeVisible();
  await expect(page.getByTestId('capacity-map-workspace').locator('[data-marker-id]').first()).toBeVisible({timeout:30000});

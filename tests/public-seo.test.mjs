@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PUBLIC_SITE_ORIGIN,PUBLIC_SITEMAP_PATHS,isPublicSearchEnvironment,publicPageMetadata,publicRobots,publicSitemap,searchRobots,seoResponseHeaders} from '../src/lib/seo.js';
+import {PUBLIC_SITE_ORIGIN,PUBLIC_SITEMAP_PATHS,SOCIAL_IMAGE,isPublicSearchEnvironment,privatePageMetadata,publicPageMetadata,publicRobots,publicSitemap,searchRobots,seoResponseHeaders} from '../src/lib/seo.js';
+import {providerSitemap} from '../src/lib/provider-sitemap.js';
 const production={NODE_ENV:'production',VERCEL_ENV:'production',APP_URL:'https://loadgistic.com'};
 test('only the exact configured Production site permits search indexing',()=>{
  assert.equal(isPublicSearchEnvironment(production),true);
@@ -12,12 +13,12 @@ test('only the exact configured Production site permits search indexing',()=>{
 });
 test('public sitemap contains only fixed public canonicals without database, fixture or private entries',()=>{
  const sitemap=publicSitemap(production);assert.deepEqual(sitemap.map(row=>row.url),PUBLIC_SITEMAP_PATHS.map(path=>PUBLIC_SITE_ORIGIN+path));
- assert.deepEqual(PUBLIC_SITEMAP_PATHS,['/','/about','/featured','/privacy','/terms']);
+ assert.deepEqual(PUBLIC_SITEMAP_PATHS,['/','/about','/featured','/install','/privacy','/terms']);
  const text=JSON.stringify(sitemap);for(const value of ['@','providers','tracking','track/','shared-capacity','email','token','app/','admin','support','api/','example.test','lastModified'])assert.equal(text.includes(value),false,value);
  assert.deepEqual(publicRobots(production),{rules:{userAgent:'*',allow:'/',disallow:'/api/'},sitemap:PUBLIC_SITE_ORIGIN+'/sitemap.xml'});
 });
 test('private and filtered Capacity metadata never reflects submitted values or credentials',()=>{
- const base={path:'/',title:'Truck capacity',description:'Public capacity',environment:production};
+ const base={path:'/',title:'Transport Network',description:'Discover transport providers',environment:production};
  assert.deepEqual(publicPageMetadata(base).robots,{index:true,follow:true});
  const filtered=publicPageMetadata({...base,query:{q:'PRIVATE_SURNAME',nearLat:'12.345678',token:'PRIVATE_TOKEN'}});
  assert.equal(filtered.robots.index,false);assert.equal(filtered.robots.follow,true);assert.equal(filtered.alternates.canonical,PUBLIC_SITE_ORIGIN+'/');
@@ -27,7 +28,31 @@ test('private and filtered Capacity metadata never reflects submitted values or 
 });
 test('public handle metadata uses only the public route and never creates arbitrary canonicals',()=>{
  const data=publicPageMetadata({path:'/@public-provider',title:'Transport Provider',description:'Public profile',environment:production});assert.equal(data.alternates.canonical,PUBLIC_SITE_ORIGIN+'/@public-provider');
- for(const path of ['/track/private-id','/app/home','https://other.test','//other.test','/?email=private','/@handle?token=secret','/@<script>'])assert.throws(()=>publicPageMetadata({path,title:'Profile',description:'Public',environment:production}),/INVALID_PUBLIC_CANONICAL/);
+ for(const path of ['/track/private-id','/app/home','https://other.test','//other.test','/?email=private','/@handle?token=secret','/@<script>','/@x','/@'+'x'.repeat(65)])assert.throws(()=>publicPageMetadata({path,title:'Profile',description:'Public',environment:production}),/INVALID_PUBLIC_CANONICAL/);
+});
+test('social previews use the shared branded landscape asset and private profiles have no public preview',()=>{
+ const publicPage=publicPageMetadata({path:'/',title:'Transport Network',description:'Plan with your partners',environment:production});
+ assert.deepEqual(publicPage.openGraph.images,[SOCIAL_IMAGE]);
+ assert.equal(publicPage.twitter.card,'summary_large_image');
+ assert.deepEqual(publicPage.twitter.images,[SOCIAL_IMAGE]);
+ assert.equal(SOCIAL_IMAGE.width,1200);assert.equal(SOCIAL_IMAGE.height,630);
+ const privatePage=privatePageMetadata('Vehicle capacity profile');
+ assert.equal(privatePage.robots.index,false);assert.equal(privatePage.robots.nosnippet,true);
+ assert.equal(privatePage.alternates.canonical,null);assert.equal(privatePage.openGraph,null);assert.equal(privatePage.twitter,null);
+ const example=publicPageMetadata({path:'/@sample-provider',title:'Provider',description:'Published profile',excluded:true,environment:production});
+ assert.equal(example.robots.index,false);
+});
+test('provider sitemap follows validated increasing cursors without leaking private or extra fields',async()=>{
+ const first=Array.from({length:500},(_,i)=>({handle:'provider-'+String(i).padStart(4,'0')}));
+ const cursors=[];
+ const rows=await providerSitemap(async after=>{cursors.push(after);return {data:after?[{handle:'provider-last'}]:first};});
+ assert.deepEqual(cursors,['','provider-0499']);assert.equal(rows.length,501);
+ assert.equal(rows.at(-1).url,PUBLIC_SITE_ORIGIN+'/@provider-last');
+ for(const data of [[{handle:'xx',email:'PRIVATE_EMAIL'}],[{handle:'../secret'}],[{handle:'xx'},{handle:'xx'}],[{handle:'zz'},{handle:'aa'}],null]){
+  await assert.rejects(providerSitemap(async()=>({data})),/PUBLIC_SITEMAP/);
+ }
+ await assert.rejects(providerSitemap(async()=>({error:{message:'PRIVATE_DATABASE_ERROR'}})),/PUBLIC_SITEMAP_UNAVAILABLE/);
+ await assert.rejects(providerSitemap(async()=>({data:first}),499),/PUBLIC_SITEMAP_LIMIT_REACHED/);
 });
 test('private HTML and APIs get noindex independently of robots.txt crawling preferences',()=>{
  const rules=seoResponseHeaders(production);for(const path of ['app','admin','support','track','shared-capacity','login','apply','signup','join-fleet','workspaces','delete-account','help','brokerage','api'])assert.equal(rules.some(row=>row.source===`/${path}/:path*`&&row.headers[0].value.includes('noindex')),true,path);

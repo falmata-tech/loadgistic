@@ -1,3 +1,5 @@
+export const metadata={"title":"Location devices","description":"Review managed location sources and supported tracker connections.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {Satellite,ArrowLeft,Plus} from 'lucide-react';

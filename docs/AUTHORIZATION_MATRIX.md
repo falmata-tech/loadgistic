@@ -11,12 +11,15 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 
 | Current action | Current boundary |
 | --- | --- |
-| Resolve a personal @username | Verified members choose a unique private username. The account holder and authorized support staff can resolve it. Fleet employees’ personal URLs return 404 to other visitors. |
+| Resolve a personal @username | Transporter and platform staff identities choose a private username. A brokerage or enterprise has one workspace username for its owner, admins and team. Staff with Customers permission can search an exact business username to find its active owners. Each result labels the workspace and opens the individual account through the existing audited read. Fleet employees’ personal URLs return 404 to other visitors. |
 | Publish a fleet or independent profile | Publication requires an eligible active owner. A fleet employee can also own a separately published provider with its own independent signup or active vehicle. Fleet membership and assignment create no personal provider page. |
-| Open a fleet vehicle from All Transporters | A public vehicle links to its owning fleet and vehicle number, with public configuration, reviewed vehicle facts and preferred corridors. Private capacity, planned trips and photos require a grant. Labeled examples show the synthetic equivalent. |
+| Open a vehicle from Find Transporters | The directory shows the published transporter, vehicle number, equipment, public verification and preferred service corridors. Opening its transporter profile retains that public scope. |
 | Browse the Example Network | Account-free. Public Capacity requires operator-managed example provenance and the current public projection rules. |
-| Find transporters and request a connection | Signed-in enterprise or currently licensed freight broker with workspace authority. The transporter approves and chooses which vehicles to share. |
+| Manage partners from Private Capacity Network | A member reads their workspace’s connections. Discovery requires Capacity permission and an eligible network. Requests also require owner or admin authority. Commands check the displayed workspace and current membership revision. A different tab’s workspace selection cannot redirect a request. |
+| Share a vehicle or enter Tracking from a partner | The transporter accepts the relationship and separately grants access to each vehicle. A route link rechecks the current vehicle grant, the exact route and workspace Tracking permission. The shipment owner and transporter complete the ordinary Tracking request and acceptance. |
 | Read private Capacity | Eligible enterprise or currently licensed brokerage, with the user's workspace permission and a current grant for the exact vehicle. |
+| Read a Vehicle capacity profile | Require the current business membership, Capacity permission, transporter identity and exact vehicle grant on each read. A vehicle number, historical report ID, tracking agreement or sample URL flag confers no grant. |
+| Publish shipment ratings | The shipment owner may submit one rating after handover, with an optional comment. A transporter profile shows the average and count from the latest ten eligible, published completed-shipment reviews. Private comments and reviewer identities stay in the authorized review workflow. |
 | Start Tracking | An eligible shipment owner with Tracking permission may request a session for a vehicle they can currently access. A transporter or assigned driver may start Tracking under their own vehicle authority. Pickup and delivery are required, with an optional intermediate city. |
 | Read the partial-load warning | Authorized private Capacity and Tracking participants receive only the verification state of other current tracked loads. |
 | Read shipment Tracking from a guest link | Exact per-shipment link and separate code, with short-lived viewing authority. |
@@ -26,6 +29,18 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 | Subscription/payment access | No current commercial enforcement; do not revive old plan denial branches from this matrix. |
 
 Independent self-signup records an approved application. Fleet onboarding rejects existing providers and prior applications. Legacy imports can include a manually published personal provider alongside a fleet assignment. Review such records against the original independent signup or a provider-owned vehicle. The compatibility resolver accepts historical independent applications carrying a pending or more-information status.
+
+### Transport network entry and return
+
+| Viewer and entry | Destination and actions |
+| --- | --- |
+| Visitor opens Find Transporters or a published transporter profile | Browse service corridors, published verification, shipment history and the contact details the provider opted to publish. A sample provider points contact actions to business signup. |
+| Visitor opens the Private Capacity Network preview | Explore sample signals and route photos inside the preview. Sign in or create a business network to use an actual partner’s shared updates. A historical sample vehicle link opens its public transporter profile. |
+| Visitor opens an ordinary private vehicle link or legacy partner search | Sign in by email. The checked vehicle or partner-search intent survives verification. A new business actor can choose or create a workspace before returning. |
+| Broker or enterprise member opens a vehicle | The selected eligible workspace must hold an active grant for that vehicle and permit the member to view capacity. Old report and vehicle-number links repeat these checks. An ungranted member receives a workspace choice without vehicle details. |
+| Fleet operator, self-managed driver or owner-operator opens Network | Open the provider’s own accepted relationships and vehicle-sharing controls. Assigned fleet drivers use their delegated permissions. A provider managing its own vehicle uses its operational workspace. |
+| Shipment participant opens a tracking link | Access follows that shipment’s agreement. The participant may open a published transporter profile. A private Vehicle capacity profile requires a separate vehicle grant. |
+| Platform staff or administrator follows a public link | Public pages show the same published information. Authorized platform work opens in the corresponding web workspace. |
 
 Use [PROGRESS](PROGRESS.md) for observed schema/release evidence. A metadata readback
 is not a full live role/write regression.

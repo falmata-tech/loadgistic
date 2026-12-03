@@ -1,3 +1,5 @@
+export const metadata={"title":"Update vehicle capacity","description":"Confirm this vehicle’s available space and current or planned routes.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {redirect,notFound} from 'next/navigation';
 import {z} from 'zod';
 import {requireUser} from '@/lib/auth';

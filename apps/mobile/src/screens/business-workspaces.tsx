@@ -1,3 +1,6 @@
+import {nativeNetworkDestination,withNetworkReturn} from '../navigation/network-return';
+import {privatePartnersHref} from '../../../../src/lib/partner-workspace.js';
+import {networkReturnIntent} from '../../../../src/lib/network-return-intent.js';
 import {useRef,useState} from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {Redirect,router} from 'expo-router';
@@ -11,25 +14,39 @@ import {WorkspaceTaskHeader} from '../components/workspace-task';
 import {parseBusinessContext,type BusinessWorkspaceContext} from '../api/business-workspaces';
 
 export function businessHome(workspace:{permissions:{capacity:boolean;tracking:boolean}}|null|undefined){return workspace?.permissions.capacity?'/business-capacity':workspace?.permissions.tracking?'/business-tracking':'/business-account';}
-export default function BusinessWorkspaces({startBusiness=false}:{startBusiness?:boolean}={}){
+export default function BusinessWorkspaces({startBusiness=false,continuation}:{startBusiness?:boolean;continuation?:unknown}={}){
  const account=useAccount();
  if(account.busy)return <Page><LoadingSpinner/></Page>;
- if(!account.session)return <Redirect href="/account?from=workspaces"/>;
- return <WorkspaceChoice key={account.session.user.id} startBusiness={startBusiness}/>;
+ if(!account.session)return <Redirect href={continuation&&networkReturnIntent(continuation)?withNetworkReturn('/account?from=capacity',continuation):startBusiness?'/account?from=business-setup':'/account?from=workspaces'}/>;
+ return <WorkspaceChoice key={account.session.user.id} startBusiness={startBusiness} continuation={networkReturnIntent(continuation)}/>;
 }
-function WorkspaceChoice({startBusiness}:{startBusiness:boolean}){
+function WorkspaceChoice({startBusiness,continuation}:{startBusiness:boolean;continuation:string}){
  const account=useAccount(),session=account.session!,{t}=useLanguage(),query=useAccountQuery<BusinessWorkspaceContext>('/api/business-workspaces'),eligibility=useAccountQuery<{canCreateProvider:boolean}>('/api/mobile/onboarding');
  const [creating,setCreating]=useState(startBusiness),[name,setName]=useState(''),[handle,setHandle]=useState(''),[city,setCity]=useState(''),[kind,setKind]=useState('BROKER'),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [saved,setSaved]=useState(false),lock=useRef(false);
+ const [saved,setSaved]=useState(false),lock=useRef(false),expectedSelection=useRef<{id:string|null;createdBroker:boolean}|null>(null);
  let data:BusinessWorkspaceContext|null=null;try{if(query.data)data=parseBusinessContext(query.data,session.user.id);}catch{/* Never present unvalidated or foreign context as a workspace. */}
  async function change(path:string,body:unknown){
   if(lock.current)return;lock.current=true;setBusy(true);setError('');
   try{
-   if(!saved){await account.request(path,body);setSaved(true);}
+   if(!saved){
+    const result=await account.request(path,body);
+    const selected=body&&typeof body==='object'&&'workspaceId' in body?body.workspaceId:result&&typeof result==='object'&&'id' in result?result.id:undefined;
+    const createdBroker=Boolean(body&&typeof body==='object'&&'action' in body&&body.action==='CREATE'&&'kind' in body&&body.kind==='BROKER');
+    expectedSelection.current=selected===null||typeof selected==='string'?{id:selected,createdBroker}:null;
+    setSaved(true);
+   }
    const updated=await account.reload();
-   if(!updated)throw Error(t('Please sign in again.'));
+   if(!updated||updated.user.id!==session.user.id)throw Error(t('Please sign in again.'));
    setSaved(false);
-   if(updated.user.role==='CUSTOMER'&&updated.user.selectedBusinessWorkspace)router.replace(businessHome(updated.user.selectedBusinessWorkspace));
+   if(expectedSelection.current&&expectedSelection.current.id!==(updated.user.selectedBusinessWorkspace?.id??null)){
+    expectedSelection.current=null;setCreating(false);await query.reload();throw Error(t('This workspace changed. Refresh before saving.'));
+   }
+   const createdBroker=expectedSelection.current?.createdBroker;
+   expectedSelection.current=null;
+   const target=continuation?nativeNetworkDestination(updated,continuation):'';
+   if(target)router.replace(target);
+   else if(createdBroker&&updated.user.selectedBusinessWorkspace)router.replace(privatePartnersHref('find','',updated.user.selectedBusinessWorkspace.id));
+   else if(updated.user.role==='CUSTOMER'&&updated.user.selectedBusinessWorkspace)router.replace(businessHome(updated.user.selectedBusinessWorkspace));
    else if(updated.state==='ACTIVE'&&updated.user.providerWorkspaceAvailable)router.replace('/account');
    else{await query.reload();setCreating(false);}
   }catch(error){setError(error instanceof Error?error.message:t('Could not save changes.'));}

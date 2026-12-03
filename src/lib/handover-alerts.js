@@ -6,10 +6,10 @@ export function handoverAlertInput(value){
  return {id:value.id,approvedAt:value.approvedAt};
 }
 const reminderCopy={
- MISSING_REPORT:'Report capacity for this shared truck',
- MISSING_PLAN:'Add a planned route so partners can see this truck',
+ MISSING_REPORT:'Report capacity for this shared vehicle',
+ MISSING_PLAN:'Add a planned route so partners can see this vehicle',
  STALE_SPACE:'Confirm the space left on this route',
- ENDED_PLAN:'This shared route has ended. Update the truck’s plans.',
+ ENDED_PLAN:'This shared route has ended. Update the vehicle’s plans.',
  DIRECTORY_BASE:'Add a base city to appear on the transporter map'
 };
 export function visibilityReminder(item){return Object.hasOwn(reminderCopy,item.approvalKind);}

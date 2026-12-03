@@ -39,7 +39,7 @@ export function NavigationShell({children}:PropsWithChildren){
  function open(kind:'all'|'language'){Keyboard.dismiss();setError('');setMenu(kind);}
  function navigate(href:string){if(href==='#menu'){open('all');return;}setMenu(null);Keyboard.dismiss();const target=navigationTarget(path,href,account.session);if(target)router.navigate(target as Href);}
  async function signOut(){if(signingOut)return;setSigningOut(true);setError('');try{await account.signOut();setMenu(null);router.replace('/');}catch{setError(t('Sign-out could not finish. Please try again.'));}finally{setSigningOut(false);}}
- if(account.session?.user.usernameChosen===false&&!['/about','/featured','/transporter','/privacy','/delete-account','/visitor-tracking','/visitor-shipment','/link-unavailable'].includes(path)){
+ if(account.session?.user.usernameChosen===false&&account.session.state==='ACTIVE'&&['TRANSPORTER','DRIVER'].includes(account.session.user.role)&&!['/account','/signup','/workspaces','/about','/featured','/transporter','/privacy','/delete-account','/visitor-tracking','/visitor-shipment','/link-unavailable'].includes(path)){
   return <SafeAreaView style={styles.root}><StatusBar style="dark"/><ChooseUsername key={account.session.user.id} actorId={account.session.user.id}/></SafeAreaView>;
  }
  return <View style={styles.root}><StatusBar style="dark"/>

@@ -1,9 +1,12 @@
-import {usernameOnboardingUrl} from './account-username.js';
+import {usernameOnboardingUrl,usesPersonalUsername} from './account-username.js';
+import {networkLoginHref,networkReturnIntent,networkWorkspaceHref} from './network-return-intent.js';
 import {managedWorkspaceDestination} from './auth-flow.js';
 import {parseTrackingSession,trackingSessionSubject,trackingSessionSeconds} from './tracking-session.js';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createSessionToken, verifySessionToken } from './security.js';
+import {hasJoinableFleetInvitation} from './fleet-driver-management';
+import {managedProviderSignupEligible} from './provider-signup.js';
 import { getManagedCurrentUser } from './identity/supabase';
 import { getManagedWorkspaceAccess } from './identity/workspace-access.js';
 import { createSupabaseServerClient } from './supabase/server';
@@ -13,20 +16,39 @@ export const REVIEW_GRANT_COOKIE = 'lg_review_grant';
 const SHARED_CAPACITY_COOKIE = 'lg_shared_capacity';
 export const TRACKING_IDLE_SECONDS = 5 * 60;
 
-export async function getCurrentUser(options:{allowLimited?:boolean}={}) {
+async function sessionIdentity() {
   const client=await createSupabaseServerClient();
   const {data,error}=await client.auth.getUser();
   if(error||!data.user)return null;
   const user=await getManagedCurrentUser(client,data.user);
-  if(!user||!user.active)return null;
-  if(!options.allowLimited&&!getManagedWorkspaceAccess(user).granted)return null;
-  return user;
+  return user?{user,confirmed:Boolean(data.user.email_confirmed_at)}:null;
+}
+
+export async function getCurrentUser(options:{allowLimited?:boolean}={}) {
+  const identity=await sessionIdentity();
+  if(!identity?.user.active)return null;
+  if(!options.allowLimited&&!getManagedWorkspaceAccess(identity.user).granted)return null;
+  return identity.user;
+}
+
+export async function getPrivateCapacityEntryUser(requested=''){
+  const identity=await sessionIdentity();
+  if(!identity)return null;
+  const {user,confirmed}=identity;
+  const target=networkReturnIntent(requested);
+  if(!confirmed)redirect(target?networkLoginHref(target):'/login');
+  if(user.active)return user;
+  if(user.business_invitations?.length)redirect(networkWorkspaceHref(target));
+  if(!target&&await hasJoinableFleetInvitation(user.id))redirect('/join-fleet');
+  if(await managedProviderSignupEligible(user.id))redirect(networkWorkspaceHref(target,true));
+  if(target&&await hasJoinableFleetInvitation(user.id))redirect('/join-fleet');
+  redirect('/login?error=This+account+is+not+available');
 }
 
 export async function requireUser(allowedRoles?: string[],options:{allowLimited?:boolean}={}) {
   const user = await getCurrentUser({allowLimited:true});
   if (!user) redirect('/login?error=Please+log+in');
-  if(user.username_chosen===false)redirect(usernameOnboardingUrl(managedWorkspaceDestination(user.role,user.selected_business_workspace)));
+  if(user.username_chosen===false&&usesPersonalUsername(user.role))redirect(usernameOnboardingUrl(managedWorkspaceDestination(user.role,user.selected_business_workspace)));
   if (allowedRoles && !allowedRoles.includes(user.role)) redirect('/app/home?error=You+do+not+have+access+to+that+page');
   if (!options.allowLimited) {
     const access=getManagedWorkspaceAccess(user);

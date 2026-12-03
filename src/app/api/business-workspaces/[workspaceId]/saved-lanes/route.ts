@@ -25,7 +25,7 @@ async function respond(request:Request,{params}:Context){
     let filters;
     try{filters=savedLaneFilters(parsed.data.filters);}catch{throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');}
     if(!Object.keys(filters).length)throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
-    input={...parsed.data,filters};
+    input={...parsed.data,filters,privateMarket:true};
    }
   }
   const {data,error}=await createSupabaseAdminClient().rpc('broker_lane_command',{
@@ -34,8 +34,8 @@ async function respond(request:Request,{params}:Context){
   if(error?.message==='BUSINESS_FORBIDDEN')throw new BusinessHttpError(403,'BUSINESS_FORBIDDEN');
   if(error?.message==='SAVED_LANE_LIMIT')throw new BusinessHttpError(409,'SAVED_LANE_LIMIT');
   if(error?.message==='INVALID_BUSINESS_INPUT')throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
-  if(error)throw Error('SAVED_LANES_UNAVAILABLE');
-  return businessJson(data);
+  if(error||!Array.isArray(data))throw Error('SAVED_LANES_UNAVAILABLE');
+  return businessJson(data.map(lane=>({...lane,privateMarket:true})));
  }catch(error){return businessFailure(error);}
 }
 export const GET=respond;

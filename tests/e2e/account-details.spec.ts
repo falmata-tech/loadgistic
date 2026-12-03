@@ -3,6 +3,7 @@ const expect=baseExpect.configure({timeout:15000});
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createAuditUser,acceptAuditContentPolicy} from './audit-helpers';
@@ -141,42 +142,68 @@ test('providers and Company drivers save private account phones even with limite
   }
 });
 
-test('a verified new member chooses a private username before opening a business workspace',async({page,browser})=>{
+test('a verified broker chooses only the business username and opens the private workspace',async({page,browser})=>{
  test.setTimeout(120000);
- const db=localService(),suffix=randomUUID().slice(0,12),username='member-test-'+suffix;
- const result=await db.auth.admin.createUser({email:'username-'+suffix+'@example.test',email_confirm:true});
- expect(result.error).toBeNull();
+ const db=localService(),suffix=randomUUID().slice(0,12),handle='broker-ui-'+suffix;
+ const email=handle+'@example.test';
+ const result=await db.auth.admin.createUser({email,email_confirm:true});expect(result.error).toBeNull();
  const id=result.data.user!.id;
  const guest=await browser.newContext({baseURL:'http://127.0.0.1:3100'});
  try{
   await localSupportLogin(page,id);
-  await page.goto('/workspaces?start=business',{waitUntil:'domcontentloaded'});
-  await expect(page.getByRole('heading',{name:'Choose your username'})).toBeVisible();
-  // The default role on a pristine confirmed Auth actor varies across installation
-  // history. Accept policy on this synthetic account so the username gate is the
-  // only outstanding prerequisite for the mutation.
-  const accepted=await db.rpc('accept_content_policy',{actor_user_id:id,policy_version:'2026-10-09'});expect(accepted.error).toBeNull();
-  const before=await page.request.post('/api/business-workspaces',{headers:{origin:'http://127.0.0.1:3100'},data:{action:'SELECT',workspaceId:null}});
-  expect(before.status()).toBe(403);expect((await before.json()).error.code).toBe('USERNAME_REQUIRED');
-  const invitation=await page.request.post('/api/business-workspaces/invitations/'+randomUUID()+'/accept',{headers:{origin:'http://127.0.0.1:3100'},data:{}});
-  expect(invitation.status()).toBe(403);expect((await invitation.json()).error.code).toBe('USERNAME_REQUIRED');
-  const field=page.getByLabel('Username',{exact:true});
+  await acceptAuditContentPolicy(db,id);
+  const before=await db.rpc('user_username_state',{actor_user_id:id});
+  expect(before.error).toBeNull();expect(before.data.username_chosen).toBe(false);
+  await page.goto('/signup?audience=BUSINESS');
+  await expect(page).toHaveURL(url=>url.pathname==='/workspaces'&&url.searchParams.get('start')==='business');
+  await expect(page.getByRole('heading',{name:'Create a freight broker or enterprise workspace'})).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Username',exact:true})).toHaveCount(0);
+  await page.getByLabel('Account name',{exact:true}).fill('Synthetic Freight Desk');
+  const field=page.getByRole('textbox',{name:'Workspace username',exact:true});
   await field.fill('sheger-freight-network-01');
-  await page.getByRole('button',{name:'Save username'}).click();
-  await expect(page.locator('form.auth-primary-form').getByRole('alert')).toHaveText('That username is unavailable. Choose another.');
-  await field.fill('@'+username.toUpperCase());
-  await expect(field).toHaveValue(username);
-  await page.getByRole('button',{name:'Save username'}).click();
-  await expect(page).toHaveURL(url=>url.pathname==='/workspaces'&&url.searchParams.get('start')==='business',{timeout:30000});
-  await expect(page.getByRole('heading',{name:'Your workspaces'})).toBeVisible();
-  const saved=await db.rpc('user_username_state',{actor_user_id:id});
-  expect(saved.error).toBeNull();expect(saved.data).toEqual({username,username_chosen:true});
-  const privateProfile=await guest.request.get('/@'+username);
-  expect(privateProfile.status()).toBe(404);
+  const duplicate=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Create workspace'}).click();expect((await duplicate).status()).toBe(409);
+  await expect(page.getByRole('alert').filter({hasText:'That handle is already in use.'})).toHaveText('That handle is already in use. Choose another.');
+  await field.fill('@'+handle.toUpperCase());await expect(field).toHaveValue(handle);
+  const saving=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Create workspace'}).click();
+  const saved=await saving;expect(saved.status()).toBe(201);const workspace=await saved.json();
+  expect(workspace).toMatchObject({actorId:id,membershipRole:'OWNER',handle});
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&url.searchParams.get('partners')==='find'&&url.searchParams.get('workspace')===workspace.id);
+  await page.goto('/app/business/account');
+  const businessAccount=page.getByRole('main');
+  await expect(businessAccount.getByRole('heading',{name:'Synthetic Freight Desk',exact:true})).toBeVisible();
+  await expect(businessAccount.getByRole('paragraph').filter({hasText:new RegExp('^@'+handle+'$')})).toBeVisible();
+  expect(before.data.username).toEqual(expect.any(String));
+  await expect(page.getByText('@'+before.data.username,{exact:true})).toHaveCount(0);
+  await page.goto('/?view=private');await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private');
+  const privateNetwork=page.getByRole('region',{name:'Private Capacity Network',exact:true});
+  await expect(privateNetwork).toBeVisible();
+  await expect(privateNetwork).toContainText('Submit your business licence to activate your network.');
+  await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');
+  await expect(privateNetwork.getByRole('link',{name:'Open documents',exact:true})).toHaveAttribute('href','/app/business/account');
+  expect((await page.request.get('/api/business-workspaces/'+workspace.id)).status()).toBe(200);
+  const after=await db.rpc('user_username_state',{actor_user_id:id});expect(after.error).toBeNull();expect(after.data).toEqual(before.data);
+  expect((await guest.request.get('/@'+handle)).status()).toBe(404);
+  expect((await guest.request.get('/@'+before.data.username)).status()).toBe(404);
  }finally{
   await guest.close();
+  // Exact generated handle + authenticated owner must agree before removing
+  // this workspace. Its workflow tables are not writable over the service API.
+  if(!/^broker-ui-[0-9a-f-]{12}$/.test(handle)||!/^[-a-f0-9]{36}$/.test(id))throw Error('LOCAL_BROKER_FIXTURE_INVALID');
+  const cleanup=`do $cleanup$ declare w uuid;begin
+   select id into w from public.business_workspaces where handle='${handle}';
+   if w is null then return;end if;
+   if not exists(select 1 from public.business_workspace_members where workspace_id=w and user_id='${id}' and role='OWNER')
+    or exists(select 1 from public.business_workspace_members where workspace_id=w and user_id<>'${id}') then raise exception 'LOCAL_BROKER_WORKSPACE_SCOPE';end if;
+   delete from public.business_workspace_selections where workspace_id=w and actor_user_id='${id}';
+   delete from public.business_workspace_audit where workspace_id=w and actor_user_id='${id}';
+   delete from public.business_workspace_members where workspace_id=w and user_id='${id}';
+   delete from public.business_workspaces where id=w and handle='${handle}';
+   delete from public.account_public_handles where subject_kind='BUSINESS' and subject_id=w and handle='${handle}';
+  end $cleanup$;`;
+  execFileSync('docker',['exec','-i','supabase_db_loadgistic-local','psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{input:cleanup,stdio:['pipe','pipe','pipe']});
   expect((await db.from('audit_logs').delete().eq('actor_user_id',id)).error).toBeNull();
-  const removed=await db.auth.admin.deleteUser(id);
-  expect(removed.error).toBeNull();
+  expect((await db.auth.admin.deleteUser(id)).error).toBeNull();
  }
 });

@@ -1,3 +1,5 @@
+export const metadata={"title":"Items needing attention","description":"Review platform issues that need a staff decision or follow-up.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {ArrowLeft,Bell,CheckCircle2,Clock3,FileCheck,Headphones,MailWarning,ShieldCheck} from 'lucide-react';

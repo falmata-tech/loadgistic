@@ -4,11 +4,11 @@ import { useVisitor } from '../session/visitor-provider';
 import {AppIcon} from '../components/app-icon';
 import { Redirect,router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import { BackHandler, Keyboard, Share, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {TransporterDirectory} from '../components/transporter-directory';
 import CapacityMap from '../components/CapacityMap';
 import { apiOrigin,apiRequest } from '../api/http';
-import {discoveryParams,filterCount,parseDiscovery,peopleSearchFilters,profileTruckFilters,initialCapacityIdentity,type TruckFilters,type DiscoveryResult,type ProfileResult} from '../api/discovery';
+import {discoveryParams,filterCount,parseDiscovery,peopleSearchFilters,profileTruckFilters,initialPrivateCapacityFilters,type TruckFilters,type DiscoveryResult,type ProfileResult} from '../api/discovery';
 import { DiscoveryFilters } from '../components/discovery-filters';
 import { ResultsDrawer } from '../components/results-drawer';
 import {Title,Copy,LoadingSpinner,Page,palette} from '../components/ui';
@@ -25,6 +25,10 @@ import {loadAccountCapacity,loadBusinessCapacity} from '../api/business-workspac
 import {ApiError} from '../api/response';
 import {useForegroundRefresh} from '../hooks/foreground-refresh';
 import {capacityRefreshResult,currentCapacitySelection,type CapacityRefreshResult} from '../map/capacity-refresh';
+import {withNetworkReturn,nativeNetworkDestination} from '../navigation/network-return';
+import {networkPartnersIntent} from '../../../../src/lib/network-return-intent.js';
+import {BusinessPartners} from '../components/business-partners';
+import {privatePartnersHref} from '../../../../src/lib/partner-workspace.js';
 import {BrokerSavedLanes} from '../components/broker-saved-lanes';
 import {savedLaneFilters} from '../../../../src/lib/broker-saved-lanes.js';
 export type BusinessCapacityContext={workspaceId:string;scopeKey:string;request:(path:string)=>Promise<unknown>};
@@ -82,25 +86,32 @@ function useTransporterSearch({initialInput,enabled,scopeKey,load}:{initialInput
 }
 
 export default function App() {
-  const params = useLocalSearchParams<{q?:string;view?:string;provider?:string;truck?:string}>();
+  const params = useLocalSearchParams<{q?:string;view?:string;workspace?:string;partners?:string;partnerQuery?:string;provider?:string;truck?:string;vehicle?:string}>();
   const auth=useAccount(),session=auth.session;
   const workspace=session?.user.role==='CUSTOMER'?session.user.selectedBusinessWorkspace:null;
-  const privateView=params.view==='private'||!session&&!params.view&&Boolean(params.truck||params.provider)||session?.user.role==='CUSTOMER'&&params.view!=='directory';
+  const directoryView=params.view==='directory'||params.view==='open';
+  const privateView=params.view==='private'||!session&&!params.view&&Boolean(params.truck||params.provider||params.vehicle)||session?.user.role==='CUSTOMER'&&!directoryView;
   const business=useMemo<BusinessCapacityContext|undefined>(()=>privateView&&workspace?.permissions.capacity&&session?{
     workspaceId:workspace.id,scopeKey:`${session.user.id}:${workspace.id}:${workspace.membershipRevision||''}`,request:auth.request
   }:undefined,[privateView,workspace,session,auth.request]);
+  const partners=privateView&&workspace?<BusinessPartners key={JSON.stringify([workspace.id,workspace.membershipRevision,params.partners,params.partnerQuery])} workspace={workspace} initialView={params.partners==='find'||params.partners==='connections'?params.partners:undefined} initialQuery={params.partners==='find'&&typeof params.partnerQuery==='string'?params.partnerQuery.slice(0,120):''}/>:null;
   if(auth.busy)return <Page><LoadingSpinner accessibilityLabel="Restoring your account"/></Page>;
+  const partnerIntent=params.partners?networkPartnersIntent(params.view,params.partners,params.partnerQuery):'';
+  if(partnerIntent&&(!session||session.state!=='ACTIVE'||session.user.role!=='CUSTOMER'))return <Redirect href={session?nativeNetworkDestination(session,partnerIntent):withNetworkReturn('/account?from=capacity',partnerIntent)}/>;
+  if(privateView&&session?.state==='ONBOARDING')return <Redirect href="/signup"/>;
+  if(privateView&&session?.state==='JOIN_FLEET')return <Redirect href="/account"/>;
   if(hasProviderHome(session))return <Redirect href={providerHomeHref(session,params)}/>;
   if(privateView&&['TRANSPORTER','DRIVER'].includes(session?.user.role||''))return <Redirect href="/"/>;
-  if(privateView&&workspace?.kind==='BROKER'&&!business)return <Page><Title message="Private Network"/><Copy message="Submit your freight broker licence to activate your network."/><AppLink href="/business-account" message="Open documents"/></Page>;
-  if(privateView&&session&&!business)return <Page><Copy message="Vehicles shared with you are not available for this account."/></Page>;
+  if(privateView&&workspace&&params.workspace!==undefined&&params.workspace!==workspace.id)return <Page><Title message="Private Capacity Network"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/workspaces" message="Switch workspace"/></Page>;
+  if(privateView&&workspace?.kind==='BROKER'&&!business)return <Page><Title message="Private Capacity Network"/><Copy message="Submit your business licence to activate your network."/><AppLink href="/business-account" message="Open documents"/>{partners}</Page>;
+  if(privateView&&session&&!business)return <Page><Copy message="Vehicles shared with you are not available for this account."/><AppLink href={workspace?"/business-account":"/account"} message="Account"/>{partners}</Page>;
   const initialQuery = typeof params.q === 'string' ? params.q : '';
   const initialMode=privateView?'private':'open';
-  let lane:Record<string,string>={};
-  try{lane=savedLaneFilters(params);}catch{/* Malformed links use the normal empty search. */}
-  const initialFilters:TruckFilters={...lane,...initialCapacityIdentity(params),originLabel:lane.origin,destinationLabel:lane.destination,currentAreaLabel:lane.currentArea};
-  const brokerId=workspace?.kind==='BROKER'&&workspace.permissions.capacity?workspace.id:undefined;
-  return <Capacity key={JSON.stringify([initialMode,brokerId,business?.scopeKey,session?.user.id,initialQuery,initialFilters])} initialQuery={initialQuery} initialMode={initialMode} initialFilters={initialFilters} business={business} brokerId={brokerId} showModeSwitch={!session||session.user.role==='CUSTOMER'}/>;
+  let initialFilters:TruckFilters;
+  try{initialFilters=privateView?initialPrivateCapacityFilters(params,Boolean(business)):{};}
+  catch{return <Page><Copy message="Check your search and vehicle filters."/><AppLink href="/?view=private" message="Clear filters"/></Page>;}
+  const brokerId=privateView&&workspace?.kind==='BROKER'&&workspace.permissions.capacity?workspace.id:undefined;
+  return <Capacity key={JSON.stringify([initialMode,brokerId,business?.scopeKey,session?.user.id,initialQuery,initialFilters])} initialQuery={initialQuery} initialMode={initialMode} initialFilters={initialFilters} business={business} partnerControl={partners} brokerId={brokerId} showModeSwitch={!session||session.user.role==='CUSTOMER'}/>;
 }
 export function BusinessCapacityMap({context}:{context:BusinessCapacityContext}){return <Capacity key={context.scopeKey} initialQuery="" initialMode="private" initialFilters={{}} business={context}/>;}
 export function AccountCapacityMap({context}:{context:AccountCapacityContext}){return <Capacity key={context.scopeKey} initialQuery="" initialMode="private" initialFilters={{}} account={context}/>;}
@@ -111,7 +122,7 @@ export function ProviderFleetMap({handle}:{handle:string}){
  const {session}=useAccount();
  return <TransporterDirectory handle={handle} business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/>;
 }
-function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,business,brokerId,account,ownSignalIds,showModeSwitch=false,active=true}:{profileMap?:boolean;initialQuery:string;initialMode:'open'|'private';initialFilters:TruckFilters;business?:BusinessCapacityContext;brokerId?:string;account?:AccountCapacityContext;ownSignalIds?:string[];showModeSwitch?:boolean;active?:boolean}) {
+function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,business,partnerControl,brokerId,account,ownSignalIds,showModeSwitch=false,active=true}:{profileMap?:boolean;initialQuery:string;initialMode:'open'|'private';initialFilters:TruckFilters;business?:BusinessCapacityContext;brokerId?:string;partnerControl?:React.ReactNode;account?:AccountCapacityContext;ownSignalIds?:string[];showModeSwitch?:boolean;active?:boolean}) {
   const {t}=useLanguage();
   const {session}=useAccount();
   const [focused,setFocused]=useState(false);
@@ -143,7 +154,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
   const [selection, setSelection] = useState<{ key: string; signal: CapacitySignal } | null>(null);
   const selectionRef=useRef(selection);
   useEffect(()=>{selectionRef.current=selection;},[selection]);
-  const [initialSelectionActive,setInitialSelectionActive]=useState(Boolean(initialFilters.truck));
+  const [initialSelectionActive,setInitialSelectionActive]=useState(Boolean(initialFilters.truck||initialFilters.vehicle));
   const initialSelectionActiveRef=useRef(initialSelectionActive);
   useEffect(()=>{initialSelectionActiveRef.current=initialSelectionActive;},[initialSelectionActive]);
   const clearSelection=useCallback(()=>{setInitialSelectionActive(false);setSelection(null);},[]);
@@ -194,7 +205,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       setResult(previous=>capacityRefreshResult(previous,requestKey,{phase:'complete',items:finalItems}));
       // A deep link may already resolve to a newer authorized publication.
       // Keep that vehicle identity for subsequent refreshes, like a map tap.
-      if(!selectionRef.current&&initialSelectionActiveRef.current&&finalItems.length===1){
+      if(!selectionRef.current&&initialSelectionActiveRef.current&&finalItems.length===1&&(!initialFilters.vehicle||initialFilters.vehicle===finalItems[0].platformNumber)){
         const next={key:requestKey,signal:finalItems[0]};selectionRef.current=next;setSelection(next);
       }
       const selectedId=selectionRef.current?.signal.id||(initialSelectionActiveRef.current?initialFilters.truck:undefined);
@@ -208,18 +219,18 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       setResult(previous=>capacityRefreshResult(previous,requestKey,{phase:denied?'denied':'failed',error:'Could not finish loading vehicles. Please try again.'}));
     }).finally(() => { clearTimeout(timeout); if(pendingCapacityRequest.current===controller)pendingCapacityRequest.current=null; if (active&&(!controller.signal.aborted || controller.signal.reason === 'timeout')) setResult(previous => previous?.key === requestKey ? { ...previous, loading: false } : { key: requestKey, items: [], loading: false, error: '' }); });
     return () => { active=false;controller.abort(); if(pendingCapacityRequest.current===controller)pendingCapacityRequest.current=null; clearTimeout(timeout); };
-  }, [query, requestKey, canLoad, focused, mode, signedOutPrivate, visitorController, effectiveFilters,business,account,refreshTick,clearSelection,initialFilters.truck]);
+  }, [query, requestKey, canLoad, focused, mode, signedOutPrivate, visitorController, effectiveFilters,business,account,refreshTick,clearSelection,initialFilters.truck,initialFilters.vehicle]);
   const resetResults=()=>{setResult(null);clearSelection();};
   const submitSearch=()=>{Keyboard.dismiss();search.submit();};
   const closeSearch=()=>{search.cancel();setDrawer(false);};
   const showProfile=(profile:ProfileResult)=>{if(!search.isCurrent())return;resetResults();setQuery('');setFilters(profileTruckFilters(filters,profile));closeSearch();};
   const privateEmpty=Boolean(business||account)&&!query&&filterCount({...filters,provider:undefined})===0;
-  const networkHref=privateEmpty?(business?'/directory':account?.networkHref):undefined;
+  const networkHref=privateEmpty?(business?privatePartnersHref('find','',business.workspaceId):account?.networkHref):undefined;
   return <View style={styles.screen}>
     {(showModeSwitch||business)&&<View style={styles.intro}>
       <Text accessibilityRole="header" style={styles.title}>{t(business?capacityIntroduction.privateTitle:capacityIntroduction.title)}</Text>
       {showModeSwitch&&<View style={styles.modeTabs} accessibilityRole="tablist">
-        {([['open','Find Transporters'],['private','Your Private Network']] as const).map(([value,label])=>{
+        {([['open','Find Transporters'],['private','Private Capacity Network']] as const).map(([value,label])=>{
           const isSelected=mode===value;
           return <Pressable key={value} accessibilityRole="tab" aria-selected={isSelected} accessibilityState={{selected:isSelected}} onPress={()=>changeMode(value)}
             style={({pressed})=>[styles.modeTab,(isSelected||pressed)&&styles.modeSelected]}>
@@ -227,9 +238,9 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
           </Pressable>;
         })}
       </View>}
-      {brokerId?<BrokerSavedLanes workspaceId={brokerId} filters={laneFilters} request={laneRequest} privateMarket={mode==='private'}/>:null}
+      {mode==='private'&&(partnerControl||brokerId)?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}}>{partnerControl}{!!brokerId&&<BrokerSavedLanes workspaceId={brokerId} filters={laneFilters} request={laneRequest}/>}</View>:null}
     </View>}
-    {directory?<View testID="directory-map-workspace" style={[styles.map,styles.framedMap]}><TransporterDirectory initialQuery={initialQuery.trim().slice(0,100)} business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/></View>:<View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} examplesDisclosed={examplesDisclosed} examplePhoto={signedOutPrivate} items={mode === 'private' && !signedOutPrivate&&!sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
+    {directory?<View testID="directory-map-workspace" style={[styles.map,styles.framedMap]}><TransporterDirectory initialQuery={initialQuery.trim().slice(0,100)} business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/></View>:<View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} examplesDisclosed={examplesDisclosed} examplePhoto={signedOutPrivate} items={mode === 'private' && !signedOutPrivate&&!sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} trackingAllowed={Boolean(business&&session?.user.selectedBusinessWorkspace?.permissions.tracking)} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
 
       {canLoad&&!profileMap&&<View onLayout={event=>setControlsHeight(event.nativeEvent.layout.height)} style={styles.mapToolbar}><View style={styles.mapButtons}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Search transporters')} aria-expanded={drawer} accessibilityState={{expanded:drawer}} onPress={()=>{if(selected)setSelected(null);if(drawer)closeSearch();else setDrawer(true);}}
@@ -244,7 +255,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       {drawer&&canLoad&&<ResultsDrawer top={controlsHeight+20} bottom={bottomInset} onClosing={search.cancel} onClose={closeSearch}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:14}}><View style={styles.search}><View style={styles.inputFrame}><TextInput accessibilityLabel={t('Search transporters')} placeholder={t('Account name, manager or @handle')} placeholderTextColor="#526875" value={input} maxLength={120} onChangeText={search.changeInput} onSubmitEditing={submitSearch} returnKeyType="search" style={styles.input}/><Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={search.clear} style={styles.inputClear}><AppIcon name="close" color="#155eef" size={19}/></Pressable></View><Pressable accessibilityRole="button" accessibilityLabel={t('Search')} accessibilityState={{disabled:!validSearch}} disabled={!validSearch} onPress={submitSearch} style={[styles.button,!validSearch&&{opacity:0.55}]}><AppIcon name="search" color="#fff"/></Pressable></View>{!validSearch?<Text style={styles.copy}>{t(input.trim()?'Enter at least two characters.':'Search by account name, manager, @handle or city.')}</Text>:profileState?<DiscoveryResults result={profileResult} loading={profileState.loading} error={profileState.error} onPage={search.onPage} onRetry={search.retry} onMap={showProfile}/>:<LoadingBar label="Finding transporters"/>}</ScrollView></ResultsDrawer>}
       {loading && <View style={styles.loading}><LoadingBar label="Loading vehicle availability"/></View>}
       {!!error && !drawer && <View style={[styles.notice,{top:controlsHeight+20}]}><Text accessibilityRole="alert">{error}</Text><Pressable accessibilityRole="button" onPress={() => { resetResults(); setRevision(value => value + 1); }} style={styles.clear}><Text style={styles.link}>{t('Try again')}</Text></Pressable></View>}
-      {!drawer && !loading && !error && items.length === 0 && (signedOutPrivate||mode === 'open' || sharedReady) && <View style={[styles.notice,{top:controlsHeight+20}]}><Text>{t(privateEmpty?(filters.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'):'No matching available vehicles.')}</Text>{networkHref?<Pressable accessibilityRole="button" onPress={()=>router.navigate(networkHref)} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t(business?'Find transporters':'Open Network')}</Text></Pressable>:filterCount(peopleSearchFilters(filters))>0?<Pressable accessibilityRole="button" onPress={()=>setFiltersOpen(true)} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t('Review filters')}</Text></Pressable>:null}{privateEmpty&&business&&!filters.provider?<Pressable accessibilityRole="button" onPress={()=>void Share.share({message:'https://loadgistic.com/signup?audience=PROVIDER'}).catch(()=>{})} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t('Share transporter signup link')}</Text></Pressable>:null}</View>}
+      {!drawer && !loading && !error && items.length === 0 && (signedOutPrivate||mode === 'open' || sharedReady) && <View style={[styles.notice,{top:controlsHeight+20}]}><Text>{t(privateEmpty?(filters.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'):'No matching available vehicles.')}</Text>{networkHref?<Pressable accessibilityRole="button" onPress={()=>router.navigate(networkHref)} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t(business?'Add partners':'Open Network')}</Text></Pressable>:filterCount(peopleSearchFilters(filters))>0?<Pressable accessibilityRole="button" onPress={()=>setFiltersOpen(true)} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t('Review filters')}</Text></Pressable>:null}</View>}
     </View>}
     {signedOutPrivate&&<View style={{paddingHorizontal:10,paddingVertical:5,backgroundColor:'white',gap:3}}><Copy message="See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners."/><View style={{flexDirection:'row',alignItems:'center',gap:12}}><AppLink href="/signup?from=capacity&setup=business" message="Build your network" accessibilityLabel={t('Build your network')} style={[styles.entryLink,{flex:1}]}/><AppLink href="/account?from=capacity" message="Sign in" style={[styles.entryLink,styles.secondaryEntryLink]}/></View></View>}
     {filtersOpen&&canLoad&&<DiscoveryFilters initial={peopleSearchFilters(filters)} configurations={profileResult?.configurations||[...VEHICLE_CONFIGURATIONS]} privateBusiness={Boolean(business)} privateRoutes={mode==='private'} onClose={()=>setFiltersOpen(false)} onClearProfile={filters.provider||filters.truck||query?()=>{resetResults();setFilters(peopleSearchFilters(filters));setQuery('');}:undefined} onApply={next=>{setResult(null);setFilters({...next,provider:filters.provider,truck:filters.truck});setFiltersOpen(false);setRevision(v=>v+1);}}/>}

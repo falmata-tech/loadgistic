@@ -15,7 +15,7 @@ import {DirectoryCard} from './transporter-directory-card';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {useBlockedProviders} from '../hooks/content-blocks';
-import {directoryGroupLabel,directoryFleet,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directorySelectedTruck,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,type Point,readDirectory,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
+import {directoryGroupLabel,directoryFleet,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directoryFilterGroups,directoryProviderKind,directorySelectedTruck,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,type Point,readDirectory,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
 
 const directoryMaxZoom=20;
 export function TransporterDirectory({handle='',business=false,signedIn=false,initialQuery=''}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string}){
@@ -44,6 +44,19 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  const mapPool=useMemo(()=>filterDirectory(pool,filters,''),[pool,filters]);
  const visible=query?filterDirectory(mapPool,emptyDirectoryFilters,query):mapPool;
  const count=Object.values(filters).filter(Boolean).length;
+ function filterControl(key:DirectoryFilterKey){
+  const label=t(directoryFilterLabels[key]),open=field===key;
+  const display=(value:string)=>!value?t('Any'):['base','from','to'].includes(key)?value:t(value);
+  return <View key={key} style={s.filterField}>
+   <Pressable accessibilityRole="button" accessibilityLabel={label+' · '+display(filters[key])} accessibilityState={{expanded:open}}
+    onPress={()=>setField(open?null:key)} style={[s.filterTrigger,(open||Boolean(filters[key]))&&s.activeFilter]}>
+    <View style={s.choiceText}><Text style={s.fieldLabel}>{label}</Text><Text style={s.filterValue}>{display(filters[key])}</Text></View>
+    <AppIcon name={open?'chevronUp':'chevronDown'} size={16} color="#456da5"/>
+   </Pressable>
+   {open&&['',...directoryOptions(pool,key,filters)].map(value=><Pressable key={key+value} accessibilityRole="button" accessibilityLabel={display(value)} accessibilityState={{selected:value===filters[key]}}
+    style={s.filterOption} onPress={()=>updateFilter(key,value)}><Text style={s.optionLabel}>{display(value)}</Text>{value===filters[key]&&<AppIcon name="check" size={16} color="#155eef"/>}</Pressable>)}
+  </View>;
+ }
  function updateFilter(key:DirectoryFilterKey,value:string){nav.update({filters:{...filters,[key]:value,...(key==='from'?{to:''}:{})},clusterKeys:[]});setField(null);}
  const {provider,truck,markers,groups}=useMemo(()=>{
   const provider=mapPool.find(p=>p.handle===chosen);
@@ -122,7 +135,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
      <View accessible accessibilityLabel={group.length===1?directoryMarkerLabel(m):t(directoryClusterStyle(m.company,Boolean(provider)).label)+' ('+group.length+') · '+group.map(directoryMarkerLabel).join(' / ')} style={s.markerBody}><DirectoryMarkerArt group={group} insideFleet={Boolean(provider)}/>{!!number&&<Text allowFontScaling={false} numberOfLines={1} style={s.pinNumber}>{number}</Text>}</View>
     </MarkerCallout>;})}
   </Map>
-  {!handle&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={s.returnButton} onPress={returnToDirectory}><AppIcon name="back" size={17} color="#456da5"/><Text style={s.link}>{t('Find Transporters')}</Text></Pressable>:<>{button(t('Find transporters'),()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);})}{button(t('Filter')+(count?' ('+count+')':''),()=>{setFilterOpen(!filterOpen);setField(null);nav.update({list:false,clusterKeys:[]});})}</>}</View>}
+  {!handle&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={s.returnButton} onPress={returnToDirectory}><AppIcon name="back" size={17} color="#456da5"/><Text style={s.link}>{t('Find Transporters')}</Text></Pressable>:<>{button(t('Find transporters'),()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);})}{button(t('Directory filters')+(count?' ('+count+')':''),()=>{setFilterOpen(!filterOpen);setField(null);nav.update({list:false,clusterKeys:[]});})}</>}</View>}
   {state==='ready'&&pool.length>0&&!mapPool.length&&!filterOpen&&!list&&<View style={s.notice}><Text>{t('No accounts match this search.')}</Text>{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');})}</View>}
   {(state!=='ready'||!rows.length)&&<View style={s.notice}><Text>{t(state==='error'?'Could not load transporters.':state==='loading'?'Loading map':'No transporters are listed here yet.')}</Text>{state==='error'&&button(t('Retry'),()=>setRetry(v=>v+1))}</View>}
   {tray&&overflow.length>0&&!list&&!cluster.length&&!filterOpen&&<View style={[s.overflow,{left:tray.left,top:tray.top,width:tray.right-tray.left}]}>{[true,false].map(company=>{
@@ -132,14 +145,26 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
    return <Pressable key={String(company)} accessibilityRole="button" accessibilityLabel={full} style={s.overflowButton} onPress={()=>nav.openGroup(members.map(m=>m.key))}><Text numberOfLines={2} style={s.overflowText}>{short}</Text></Pressable>;
   })}</View>}
   </View>
-  {filterOpen&&<View style={[s.panel,wide&&s.widePanel]}><View style={s.head}><Text style={s.title}>{t('Directory filters')}</Text>{button(t('Close'),()=>setFilterOpen(false))}</View><ScrollView keyboardShouldPersistTaps="handled">{(Object.keys(directoryFilterLabels) as DirectoryFilterKey[]).map(key=><View key={key}>{button(t(directoryFilterLabels[key])+' · '+(filters[key]?t(filters[key]):t('Any')),()=>setField(field===key?null:key))}{field===key&&['',...directoryOptions(pool,key,filters)].map(value=>button(value?t(value):t('Any'),()=>updateFilter(key,value),key+value))}</View>)}{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');})}{button(t('Show results')+' ('+mapPool.length+')',()=>setFilterOpen(false))}</ScrollView></View>}
+  {filterOpen&&<View testID="directory-filters" style={[s.panel,wide&&s.widePanel]}>
+   <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Directory filters')}</Text>{button(t('Close'),()=>setFilterOpen(false))}</View>
+   <ScrollView style={{minHeight:0,flexShrink:1}} keyboardShouldPersistTaps="handled">
+    {directoryFilterGroups.map(group=><View key={group.label} style={s.filterGroup}><Text accessibilityRole="header" style={s.title}>{t(group.label)}</Text>
+     {group.label==='Service coverage'&&<Text style={s.detail}>{t('Either direction along the same preferred corridor.')}</Text>}
+     {group.keys.map(filterControl)}</View>)}
+    {filterControl('equipment')}
+   </ScrollView>
+   <View style={s.head}>{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');setField(null);})}<Pressable accessibilityRole="button" onPress={()=>setFilterOpen(false)} style={s.applyFilters}><Text style={s.applyLabel}>{t('Show results')} ({mapPool.length})</Text></Pressable></View>
+  </View>}
   {!filterOpen&&(list||cluster.length>0)&&<View style={[s.panel,wide&&s.widePanel]}><View style={s.head}><Text style={s.title}>{list?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</Text>{button(t('Close'),closeChooser)}</View>
-   <ScrollView ref={listScroll} scrollEventThrottle={100} onScroll={e=>{nav.remember({scroll:e.nativeEvent.contentOffset.y});}} keyboardShouldPersistTaps="handled">{list?<><TextInput accessibilityLabel={t('Search transporters')} placeholder={t('Name, @handle, city or vehicle type')} value={query} onChangeText={setQuery} style={s.input}/>{visible.map(p=>button(p.name,()=>select(p),p.handle,directoryEntryArt(p),directoryResultDetail(p,t(directoryFleet(p)?'Fleet operator':'Independent driver'))))}{!visible.length&&<Text>{t('No accounts match this search.')}</Text>}</>:cluster.map(m=>button(provider&&m.truck?m.truck.name:m.provider.name,()=>select(m.provider,m.truck),m.key,m,provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryFleet(m.provider)?'Fleet operator':'Independent driver'),m.truck),directoryMarkerLabel(m)))}</ScrollView>
+   <ScrollView ref={listScroll} scrollEventThrottle={100} onScroll={e=>{nav.remember({scroll:e.nativeEvent.contentOffset.y});}} keyboardShouldPersistTaps="handled">{list?<><TextInput accessibilityLabel={t('Search transporters')} placeholder={t('Name, @handle, city or vehicle type')} value={query} onChangeText={setQuery} style={s.input}/>{visible.map(p=>button(p.name,()=>select(p),p.handle,directoryEntryArt(p),directoryResultDetail(p,t(directoryProviderKind(p)))))}{!visible.length&&<Text>{t('No accounts match this search.')}</Text>}</>:cluster.map(m=>button(provider&&m.truck?m.truck.name:m.provider.name,()=>select(m.provider,m.truck),m.key,m,provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryProviderKind(m.provider)),m.truck),directoryMarkerLabel(m)))}</ScrollView>
   </View>}
   {!filterOpen&&!list&&!cluster.length&&provider&&<DirectoryCard provider={provider} truck={truck} handle={handle} business={business} signedIn={signedIn} wide={wide} close={closeCard} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}
  </View>{!handle&&mapPool.some(p=>p.example)&&<Text style={s.exampleNotice}>{t('This directory includes example profiles.')}</Text>}</View></MapCalloutViewport>;
 }
 const s=StyleSheet.create({
+ filterField:{marginVertical:4},filterTrigger:{minHeight:46,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:7,paddingHorizontal:10,paddingVertical:5,borderRadius:7,borderWidth:1,borderColor:'#d7dfeb',backgroundColor:'white'},activeFilter:{borderColor:'#456da5',backgroundColor:'#f4f7fc'},
+ fieldLabel:{fontSize:12,lineHeight:16,color:'#526276'},filterValue:{fontSize:14,lineHeight:19,color:'#233658',fontWeight:'600'},filterOption:{minHeight:42,paddingHorizontal:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomColor:'#e8edf5',borderBottomWidth:1},optionLabel:{color:'#233658',flexShrink:1},applyFilters:{minHeight:42,justifyContent:'center',alignItems:'center',borderRadius:7,backgroundColor:'#155eef',paddingHorizontal:12},applyLabel:{fontSize:14,fontWeight:'700',color:'white'},
+ filterGroup:{paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#d7dfeb'},
  exampleNotice:{fontSize:12,lineHeight:16,color:'#526375',backgroundColor:'#f3f6fa',borderTopColor:'#d7dfeb',borderTopWidth:1,paddingHorizontal:10,paddingVertical:3},
  workspace:{flex:1,minHeight:0},overflow:{position:'absolute',height:44,flexDirection:'row',alignItems:'stretch',backgroundColor:'white',borderWidth:1,borderColor:'#d7dfeb',borderRadius:8},overflowButton:{flex:1,minWidth:0,paddingHorizontal:4,alignItems:'center',justifyContent:'center'},overflowText:{fontSize:13,lineHeight:16,color:'#233658',fontWeight:'600',textAlign:'center'},
  markerBody:{width:60,height:60,alignItems:'center'},

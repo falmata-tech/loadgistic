@@ -1,6 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {clockTime24,clockTimeParts,formatClockTime,dateOnly,todayDate,shiftDate,calendarDates,shiftCalendar,dateAllowed,ethiopianDate,calendarDay,calendarPeriod,formatWeekdayDate} from '../src/lib/date-calendar.js';
+test('smaller ICU builds give the same Oromo and Somali dates as full ICU, including zoned and Ethiopic months',async t=>{
+ const dates=Array.from({length:366},(_,i)=>shiftDate('2023-09-12',i));
+ const options={now:new Date('2023-12-01T12:00:00Z'),timeZone:'Pacific/Kiritimati',time:true};
+ const locales=['om','so'];
+ const expected=locales.map(locale=>dates.map(day=>[
+  calendarDay(day,locale,options),calendarPeriod(day,'month',locale,options),formatWeekdayDate(day+'T22:05:00Z',locale,options),
+ ]));
+ t.mock.method(Intl.DateTimeFormat,'supportedLocalesOf',()=>[]);
+ const limited=await import('../src/lib/date-calendar.js?small-icu');
+ for(const [i,locale] of locales.entries())for(const [j,day] of dates.entries()){
+  assert.deepEqual([
+    limited.calendarDay(day,locale,options),limited.calendarPeriod(day,'month',locale,options),limited.formatWeekdayDate(day+'T22:05:00Z',locale,options),
+  ],expected[i][j],locale+' '+day);
+ }
+});
 test('weekday leads Gregorian dates in every app language and civil dates never move',()=>{
  const day='2026-12-03',midnight='2026-12-02T21:05:00Z';
  for(const locale of ['en','am','om','so','am-u-ca-ethiopic']){

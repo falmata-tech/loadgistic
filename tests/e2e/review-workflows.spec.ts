@@ -212,23 +212,19 @@ test('independent content holds survive rating decisions and revoked Trust canno
   const contexts:BrowserContext[]=[],signouts:Array<()=>Promise<unknown>>=[],shipmentIds:string[]=[],reviewIds=[randomUUID(),randomUUID(),randomUUID()],reportIds:string[]=[];
   let providerUserId='',providerId='',trustId='',truckId='',stage='FIXTURES',operation='FIXTURE_SETUP';
   const noteA=`Synthetic held review A ${suffix}`,noteB=`Synthetic held review B ${suffix}`,controlNote=`Synthetic unchanged control ${suffix}`;
-  async function publicProjection(a:boolean,b:boolean,count:number,average:number){
+  async function publicProjection(count:number,average:number){
     operation='PUBLIC_API_PROJECTION';
     const response=await page.request.get(`/api/mobile/public/providers/${handle}`);expect(response.status()).toBe(200);
     const data=await response.json();expect(data.reviewCount).toBe(count);expect(data.averageRating).toBe(average);
-    expect(data.reviews.some((review:{id:string})=>review.id===reviewIds[0])).toBe(a);
-    expect(data.reviews.some((review:{id:string})=>review.id===reviewIds[1])).toBe(b);
-    expect(data.reviews.some((review:{id:string})=>review.id===reviewIds[2])).toBe(true);
+    expect(data.reviews).toEqual([]);
+    for(const privateValue of [...reviewIds,noteA,noteB,controlNote])expect(JSON.stringify(data)).not.toContain(privateValue);
     operation='PUBLIC_PAGE_NAVIGATION';const document=await page.goto(`/providers/${handle}`,{waitUntil:'domcontentloaded'});expect(document?.status()).toBe(200);
-    operation='PUBLIC_VISIBLE_REVIEWS';
+    operation='PUBLIC_VISIBLE_RATING';
     await expect(page.getByRole('heading',{name:'Verified shipment reviews',exact:true})).toBeVisible();
-    const reviews=page.locator('.provider-profile-review');
-    if(a)await expect(reviews.getByText(noteA,{exact:true})).toBeVisible();
-    else await expect(reviews.getByText(noteA,{exact:true})).toHaveCount(0);
-    if(b)await expect(reviews.getByText(noteB,{exact:true})).toBeVisible();
-    else await expect(reviews.getByText(noteB,{exact:true})).toHaveCount(0);
-    await expect(reviews.getByText(controlNote,{exact:true})).toBeVisible();
-    await expect(page.locator('.provider-profile-rating')).toHaveText(`${average} / 5 · ${count} reviews`);
+    const summary=page.locator('.provider-profile-rating');
+    await expect(summary.locator('strong')).toHaveText(`${average} / 5`);
+    await expect(summary.locator('p')).toHaveText(`Based on the latest ${count} verified shipment ratings.`);
+    for(const note of [noteA,noteB,controlNote])await expect(page.getByText(note,{exact:true})).toHaveCount(0);
   }
   async function contentForm(control:Page,id:string){
     operation='CONTENT_QUEUE_NAVIGATION';await control.goto('/admin/reviews/content?page=999999',{waitUntil:'domcontentloaded'});await expect(control.getByRole('heading',{name:'Content reports',exact:true})).toBeVisible();
@@ -286,23 +282,23 @@ test('independent content holds survive rating decisions and revoked Trust canno
     const adminContext=await browser.newContext(staffViewport);contexts.push(adminContext);
     const owner=await adminContext.newPage();signouts.push(await localSupportLogin(owner,admin.id));
     const controlBefore=checked(await service.from('provider_reviews').select('*').eq('id',reviewIds[2]).single());
-    stage='INITIAL_PUBLIC_PROJECTION';await publicProjection(true,true,3,3);
+    stage='INITIAL_PUBLIC_PROJECTION';await publicProjection(3,3);
     const first=await report(reviewIds[0]),second=await report(reviewIds[0]);
-    stage='TWO_CONTENT_HOLDS';await contentDecision(control,first,'HIDE');await contentDecision(control,second,'HIDE');await publicProjection(false,true,2,3.5);
-    stage='UPHOLD_WITH_CONTENT_HOLDS';await ratingDecision(control,reviewIds[0],'UPHELD');await publicProjection(false,true,2,3.5);
-    stage='ONE_CONTENT_RESTORE';await contentDecision(control,first,'RESTORE');await publicProjection(false,true,2,3.5);
+    stage='TWO_CONTENT_HOLDS';await contentDecision(control,first,'HIDE');await contentDecision(control,second,'HIDE');await publicProjection(2,3.5);
+    stage='UPHOLD_WITH_CONTENT_HOLDS';await ratingDecision(control,reviewIds[0],'UPHELD');await publicProjection(2,3.5);
+    stage='ONE_CONTENT_RESTORE';await contentDecision(control,first,'RESTORE');await publicProjection(2,3.5);
     expect(checked(await service.from('content_reports').select('status').eq('id',second).single()).status).toBe('HIDDEN');
-    stage='FINAL_CONTENT_RESTORE';await contentDecision(control,second,'RESTORE');await publicProjection(true,true,3,3);
+    stage='FINAL_CONTENT_RESTORE';await contentDecision(control,second,'RESTORE');await publicProjection(3,3);
     expect(checked(await service.from('provider_reviews').select('dispute_status').eq('id',reviewIds[0]).single()).dispute_status).toBe('UPHELD');
     const third=await report(reviewIds[1]);
-    stage='REMOVE_WITH_CONTENT_HOLD';await contentDecision(control,third,'HIDE');await ratingDecision(control,reviewIds[1],'REMOVED');await publicProjection(true,false,2,3.5);
+    stage='REMOVE_WITH_CONTENT_HOLD';await contentDecision(control,third,'HIDE');await ratingDecision(control,reviewIds[1],'REMOVED');await publicProjection(2,3.5);
     stage='REVOKED_TRUST_STALE_FORM';const stale=await contentForm(control,third);await stale.getByLabel('Decision note',{exact:true}).fill('Synthetic stale Trust attempt must remain denied.');
     checked(await service.from('support_agent_profiles').update({can_manage_trust:false}).eq('user_id',trustId));
     const denied=control.waitForResponse(response=>new URL(response.url()).pathname===`/api/admin/content/${third}`&&response.request().method()==='POST');
     lastContent={status:null,elapsedMs:null,category:'NOT_RECEIVED',reason:'NONE'};
     operation='REVOKED_TRUST_SUBMIT';await stale.getByRole('button',{name:'Restore reviewed content',exact:true}).click();const rejected=await denied;contentReceipt(rejected);expect(rejected.status()).toBe(303);expect(new URL(rejected.headers().location).searchParams.has('error')).toBe(true);
-    expect(checked(await service.from('content_reports').select('status').eq('id',third).single()).status).toBe('HIDDEN');await publicProjection(true,false,2,3.5);
-    stage='OWNER_RESTORE_PRESERVES_RATING_REMOVAL';await contentDecision(owner,third,'RESTORE');await publicProjection(true,false,2,3.5);
+    expect(checked(await service.from('content_reports').select('status').eq('id',third).single()).status).toBe('HIDDEN');await publicProjection(2,3.5);
+    stage='OWNER_RESTORE_PRESERVES_RATING_REMOVAL';await contentDecision(owner,third,'RESTORE');await publicProjection(2,3.5);
     expect(checked(await service.from('provider_reviews').select('status,dispute_status').eq('id',reviewIds[1]).single())).toEqual({status:'REMOVED',dispute_status:'REMOVED'});
     expect(checked(await service.from('provider_reviews').select('*').eq('id',reviewIds[2]).single())).toEqual(controlBefore);
   }catch(error){

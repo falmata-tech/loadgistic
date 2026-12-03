@@ -150,7 +150,7 @@ const messages: Record<string,string> = {
   INVALID_CAPACITY_INPUT: 'Some capacity details are invalid. Check the selected route or area and try again.',
   PLANNED_ROUTE_REQUIRED: 'Choose the cities for a planned route.',
   INVALID_CAPACITY_JOURNEY_TIME: 'Enter a valid journey date and time.',
-  INVALID_TRIP_ORDER: 'Choose distinct cities. If adding times, enter a complete window that fits the truck’s schedule.',
+  INVALID_TRIP_ORDER: 'Choose distinct cities. If adding times, enter a complete window that fits the vehicle’s schedule.',
   INVALID_CAPACITY_JOURNEY_RANGE: 'Journey arrival must be at or after departure.',
   INVALID_AVAILABILITY_GEOMETRY: 'Choose an availability route or service area.',
   DRIVER_REQUIRED_FOR_CAPACITY: 'Assign a driver to this vehicle before publishing capacity.',

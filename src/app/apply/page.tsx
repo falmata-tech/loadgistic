@@ -1,3 +1,5 @@
+export const metadata={"title":"Set up your transport account","description":"Set up your transport provider account to manage vehicles and share availability with the partners you choose.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {usernameOnboardingUrl} from '@/lib/account-username.js';
 
 import {ContentPolicyConsent} from '@/components/content-policy-consent';
@@ -10,6 +12,7 @@ import {PublicHeader} from '@/components/public-header';
 import {Flash} from '@/components/flash';
 import {managedWorkspaceDestination} from '@/lib/auth-flow.js';
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
+import {hasJoinableFleetInvitation} from '@/lib/fleet-driver-management';
 import {managedProviderSignupEligible,MANAGED_SIGNUP_COOKIE,readProviderSignupHandoff} from '@/lib/provider-signup.js';
 import {createSupabaseServerClient} from '@/lib/supabase/server';
 
@@ -25,24 +28,26 @@ export default async function ApplyPage({
   let activeDestination='';
   let identityId='';
   let username='',needsUsername=false;
-  if(handoff){
-    try{
-      const client=await createSupabaseServerClient();
-      const {data,error}=await client.auth.getUser();
-      const projection=!error&&data.user?await getManagedCurrentUser(client,data.user):null;
-      const eligible=Boolean(data.user&&await managedProviderSignupEligible(data.user.id));
-      if(projection?.active&&!eligible)activeDestination=managedWorkspaceDestination(projection.role);
-      if(projection&&data.user){
-        identityId=data.user.id;username=projection.username||'';needsUsername=projection.username_chosen===false;
-      }
-      const authenticatedEmail=String(data.user?.email||'').trim().toLowerCase();
-      identityProved=Boolean(data.user&&projection&&eligible
-        &&(!handoff.email||authenticatedEmail===handoff.email)
-        );
-    }catch{}
+  const client=await createSupabaseServerClient();
+  const {data,error}=await client.auth.getUser();
+  const actor=!error&&data.user?.email_confirmed_at?data.user:null;
+  const projection=actor?await getManagedCurrentUser(client,actor):null;
+  if(actor&&projection){
+    const eligible=await managedProviderSignupEligible(actor.id);
+    if(projection.active&&(!eligible||!handoff))
+      activeDestination=managedWorkspaceDestination(projection.role,projection.selected_business_workspace);
+    else if(!projection.active&&await hasJoinableFleetInvitation(actor.id))
+      activeDestination='/join-fleet';
+    else if(eligible&&!handoff)
+      activeDestination='/workspaces';
+    identityId=actor.id;
+    username=projection.username||'';
+    needsUsername=projection.username_chosen===false;
+    const authenticatedEmail=String(actor.email||'').trim().toLowerCase();
+    identityProved=Boolean(handoff&&eligible&&(!handoff.email||authenticatedEmail===handoff.email));
   }
-  if(needsUsername&&identityProved)redirect(usernameOnboardingUrl('/apply'));
   if(activeDestination)redirect(activeDestination);
+  if(needsUsername&&identityProved)redirect(usernameOnboardingUrl('/apply'));
   if(!identityProved){
     redirect(handoff?.email?'/login?step=code':'/login');
   }

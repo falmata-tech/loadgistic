@@ -1,3 +1,5 @@
+export const metadata={"title":"Managed examples","description":"Manage approved demonstration accounts and their authored scenarios.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {Activity,Clock3,MapPinned,Radio,Truck} from 'lucide-react';
