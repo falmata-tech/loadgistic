@@ -136,3 +136,11 @@ test('sample vehicle identity uses its published number and handle, while contac
  assert.ok(links.some(link=>link.props.href.params?.handle==='north-freight'&&link.props.href.params.example==='1'));
  assert.deepEqual(c.calls,[]);
 });
+
+test('a vehicle map below the fold or partly scrolled away still opens a readable trip dialog',()=>{
+ const viewport={width:320,height:650};
+ for(const top of [-330,425,760]){
+  const frame=capacityDetailFrame({left:12,top,width:296,height:430},viewport);
+  assert.ok(frame.height>=440);assert.ok(frame.width>=296);assert.ok(frame.top>=0&&frame.top+frame.height<=viewport.height);
+ }
+});
