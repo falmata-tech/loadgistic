@@ -10,7 +10,7 @@ the source, hosted schema, web publication and installed Android are separate.
 ## December 3 negotiated GPS reporting
 
 Development is on `feat/tracking-continuity`. This change is separate from
-the Transport Network release. Migrations 305–308 and their role tests passed
+the Transport Network release. Migrations 305–309 and their role tests passed
 on disposable local databases. Two unfinished shipments pinned one GPS
 assignment until both resolved. The independent agreements used different
 reporting windows. Tests covered private case access, false or simulated
@@ -23,9 +23,19 @@ in view. Either side can propose an amendment after connection. Private outage
 updates and the Support link work from Tracking. Trust staff have a dedicated
 review queue. The scheduler is opt-in with
 `LOADGISTIC_TRACKING_CONTINUITY_ENABLED`. It uses the existing minute function.
-The Updates feed passed the database and API role tests. Browser qualification
-is underway. Location disclosure to law enforcement and volunteer outreach
-require a separately authorized process.
+On desktop and mobile browsers, the transporter and shipment owner accepted a
+revision from 45 to 75 minutes. The signed-in participants could open Updates
+and the private Support case. Guest access was denied. The Trust team exercised
+hold, dismissal and restoration from its review queue.
+
+The Android emulator signed in as a self-managed driver, opened the assigned
+shipment and saved Going to pickup with phone location permission denied.
+The agreement showed 75 minutes. The background service now checks for
+phone-tracked shipments before enrolling the driver’s phone. The GPS-only
+workspace opened without the phone-location warning. This test used simulated
+hardware data. The disposable records were removed and the emulator was shut
+down. Location disclosure to law enforcement and volunteer outreach require
+a separately authorized process.
 
 ## December 3 transport network navigation
 

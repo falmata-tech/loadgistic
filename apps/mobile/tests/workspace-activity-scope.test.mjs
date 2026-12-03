@@ -10,7 +10,7 @@ import {handoverAlertSnapshot,handoverAlertCopy,createHandoverAlertTracker} from
 // SQL/session revocation and real Expo workflow evidence remain separate checks.
 function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DRIVER',platformRole=role,continuity}={}){
  const slots=[],effects=[],timers=new Map(),requests=[],guestRequests=[],pushInputs=[],removedKeys=[],revokedPushScopes=[],navigations=[],commands=[];
- let cursor=0,nextTimer=0,backgroundStops=0;
+ let cursor=0,nextTimer=0,backgroundStops=0,phonePreparations=0;
  const session={state,user:{id:'current-actor',role,platformRole},accessToken:'synthetic-access'};
  const account={session,busy:false,request:async(path,body)=>{requests.push(path);if(body)commands.push(body);return path.endsWith('location-leases')?{shipments:[]}:{unreadCount:0,waitingCount:0,items:[],...(continuity&&path.includes('chat-alerts')?{continuity}:{})};}};
  const same=(a,b)=>a?.length===b?.length&&a.every((value,index)=>Object.is(value,b[index]));
@@ -35,6 +35,7 @@ function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DR
   useNativePush:input=>{pushInputs.push(input);return{status:'UNSUPPORTED',optedIn:false,error:'',toggle:async()=>{}};},removeNativePushScope:async scope=>{revokedPushScopes.push(scope);},watchNativePushRefresh:()=>()=>{},
   palette:{ink:'#0b1d3a',blue:'#155eef'},BackgroundNoticeLayout:Context,backgroundNoticeVisible:()=>false,
   Location:{},authorizeBackgroundLocation:async()=>{throw Error('Unexpected location authorization');},backgroundConsentKey:id=>id,
+  preparePhoneLocation:async()=>{phonePreparations++;throw Error('Phone enrollment is unavailable');},
   deviceTrackingId:async()=>{throw Error('Unexpected device request');},readTrackingLeases:async()=>[],replaceTrackingLeases:async()=>{},revokeTrackingLease:async()=>{},startBackgroundTracking:async()=>{throw Error('Unexpected background start');},stopBackgroundTracking:async()=>{backgroundStops++;},trackingLeases:value=>value,
   setTimeout:(callback,delay=0)=>{const id=++nextTimer;timers.set(id,{callback,delay});return id;},clearTimeout:id=>timers.delete(id),
   setInterval:(callback,delay)=>{const id=++nextTimer;timers.set(id,{callback,delay,interval:true});return id;},clearInterval:id=>timers.delete(id),
@@ -45,7 +46,7 @@ function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DR
  new Function(...Object.keys(sources),'exports',code)(...Object.values(sources),exports);
  const component=exports.ChatAlertProvider||exports.BackgroundTracking;
  async function settle(){for(let index=0;index<12;index++)await Promise.resolve();}
- return{account,requests,guestRequests,pushInputs,removedKeys,revokedPushScopes,navigations,commands,backgroundStops:()=>backgroundStops,
+ return{account,requests,guestRequests,pushInputs,removedKeys,revokedPushScopes,navigations,commands,backgroundStops:()=>backgroundStops,phonePreparations:()=>phonePreparations,
   async render(){cursor=0;const tree=component({children:'child'});while(effects.length)effects.shift()();await settle();return tree;},
   async tick(delay){for(const [id,timer]of [...timers])if(timer.delay<=delay){if(!timer.interval)timers.delete(id);timer.callback();}await settle();},
   unmount(){for(const slot of slots)slot?.cleanup?.();timers.clear();},
@@ -77,6 +78,17 @@ test('retired guest chat is cleared without polling or notification authority',a
 test('a driver keeps agreed location duty when viewing a business workspace; a business-only user never starts it',async()=>{
  const driver=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE',role:'CUSTOMER',platformRole:'DRIVER'});await driver.render();await driver.tick(0);assert.deepEqual(driver.requests,['/api/mobile/shipments/location-leases']);assert.equal(driver.backgroundStops(),1);driver.unmount();
  const customer=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE',role:'CUSTOMER',platformRole:'SHIPPER'});await customer.render();await customer.tick(0);assert.deepEqual(customer.requests,[]);assert.equal(customer.backgroundStops(),0);customer.unmount();
+});
+
+test('a driver with an assigned vehicle and no phone-tracked shipments never enrolls the phone',async()=>{
+ const driver=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE'});
+ driver.account.session.user.currentDrivenVehicleId='assigned-gps-vehicle';
+ await driver.render();
+ await driver.tick(0);
+ assert.deepEqual(driver.requests,['/api/mobile/shipments/location-leases']);
+ assert.equal(driver.phonePreparations(),0);
+ assert.equal(driver.backgroundStops(),1);
+ driver.unmount();
 });
 
 test('a business owner opens their exact Tracking session from Updates without provider or external delivery',async()=>{
