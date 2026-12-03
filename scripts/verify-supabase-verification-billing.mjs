@@ -56,9 +56,18 @@ try{
   if(ownerFileError||!ownerFile?.storage_path)throw new Error('VERIFICATION_OWNER_FILE_DENIED');
   const {data:reviewRows,error:reviewPageError}=await service.rpc('managed_verification_review_page',{actor_user_id:admin.id,requested_status:'PENDING',search_text:'Managed Verification',requested_offset:0,requested_limit:5});
   if(reviewPageError||reviewRows?.length!==1||JSON.stringify(reviewRows).includes('storage_path'))throw new Error('VERIFICATION_REVIEW_PAGE_INVALID');
+  const rejectReview = reviewNote => service.rpc('review_managed_verification',{
+    actor_user_id:admin.id,request_id:verificationId,review_status:'REJECTED',review_note:reviewNote
+  });
+  await expectRpcError(()=>rejectReview(''),'VERIFICATION_REVIEW_NOTE_REQUIRED');
   const {error:reviewError}=await service.rpc('review_managed_verification',{actor_user_id:admin.id,request_id:verificationId,review_status:'APPROVED',review_note:'Verifier test'});
   if(reviewError)throw new Error(`VERIFICATION_REVIEW_FAILED:${String(reviewError.message||'UNKNOWN').slice(0,180)}`);
-  await expectRpcError(()=>service.rpc('review_managed_verification',{actor_user_id:admin.id,request_id:verificationId,review_status:'REJECTED',review_note:''}),'VERIFICATION_ALREADY_REVIEWED');
+  await expectRpcError(()=>rejectReview('Attempt to replace the synthetic approval.'),'VERIFICATION_ALREADY_REVIEWED');
+  const {data:retainedReview,error:retainedReviewError}=await service.from('verification_requests')
+    .select('status,review_note,reviewed_by').eq('id',verificationId).single();
+  if(retainedReviewError||retainedReview.status!=='APPROVED'||retainedReview.review_note!=='Verifier test'||retainedReview.reviewed_by!==admin.id){
+    throw new Error('VERIFICATION_APPROVAL_CHANGED');
+  }
 
   const {data:billing,error:billingError}=await service.rpc('managed_billing_summary',{actor_user_id:actorId,requested_offset:0,requested_limit:5});
   if(billingError||billing?.subscription?.id!==subscriptionId||JSON.stringify(billing).includes('file_path'))throw new Error('BILLING_SUMMARY_INVALID');
@@ -85,7 +94,10 @@ try{
   }
   process.stdout.write('Supabase verification without paid access, retained private billing history, rejected charge/activation writes, safe projection and browser denial checks passed.\n');
 }finally{
-  if(verificationId)await service.from('verification_requests').delete().eq('id',verificationId);
+  if(verificationId){
+    await service.from('audit_logs').delete().eq('entity_type','verification_request').eq('entity_id',verificationId);
+    await service.from('verification_requests').delete().eq('id',verificationId);
+  }
   if(proofId)await service.from('payment_proofs').delete().eq('id',proofId);
   if(actorId)await service.from('audit_logs').delete().eq('actor_user_id',actorId);
   if(subscriptionId)await service.from('subscriptions').delete().eq('id',subscriptionId);

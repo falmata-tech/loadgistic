@@ -237,21 +237,29 @@ imports credential-free synthetic supply, creates local Auth fixture identities,
 uploads the private fixture and runs the managed verifiers.
 Never print its key values, fixture passwords or email codes.
 
-After an existing local checkout receives new example routes, preview and apply
-the scoped fixture refresh. Use the same UTC day to reproduce a run.
+After a marketplace change, refresh the examples on the existing stack. A fresh
+`npm run supabase:local:configure` also installs them.
 
 ```bash
-node --env-file=.env.local scripts/refresh-example-network-local.mjs
-node --env-file=.env.local scripts/refresh-example-network-local.mjs --apply-local
+npm run db:examples:check
+npm run db:examples:refresh
 ```
 
-The refresh updates the named synthetic accounts in place. It supplies fleet-wide and truck-specific
-public corridors, private current and planned estimates, route photos and
-completed handovers. The two local shipment-owner logins are
-`network-broker@loadgistic.local` and `network-enterprise@loadgistic.local`.
-The owner-operated sample has four separately filterable future routes in the
-signed-out private-map preview. An operator-approved itinerary disappears from
-that preview when a driver edits it, the assigned driver changes, or public sharing ends.
+The first command rolls back its rehearsal. The second updates the named
+synthetic accounts in place and checks the public directory and private feeds.
+Pass `-- --day=YYYY-MM-DD` to either command to reuse a specific UTC date.
+
+The directory includes fleet-wide and truck-specific preferred corridors.
+In the visitor preview, the independent example has four future routes.
+Editing its itinerary, changing its driver or withdrawing public sharing
+removes that revision from the preview.
+
+For populated private networks, sign in locally as `network-broker@loadgistic.local`
+or `network-enterprise@loadgistic.local`. The broker sees Sheger F0102 and
+Fikru O05. The enterprise sees Sheger F0106 and F0108. F0102 has a photo for
+its current trip and another for its next trip. Other trips cover missing
+photos, an unknown estimate and fully reserved space. A new customer workspace
+starts empty. See the [example refresh runbook](operations/EXAMPLE_NETWORK_REFRESH.md).
 
 The explicit PostGIS owner-security step matches clean CI and is fixed to
 `supabase_db_loadgistic-local`; it does not connect to a hosted project. Keep the
@@ -299,19 +307,6 @@ Tracking with isolated signed-in accounts.
 For a managed branch, retain its existing branch and private environment; start
 the Node app without Docker. Verify the app,
 process ownership, database project and current installed schema before testing.
-After a marketplace change, run `npm run db:examples:refresh` on your existing
-local stack. It updates the marked examples in place and checks the result
-through the public directory and private broker and enterprise feeds.
-`npm run db:examples:check` rehearses the database changes in a rolled-back
-transaction. The normal fresh installation also installs these examples.
-
-For a populated private network, sign in locally as `network-broker@loadgistic.local`
-or `network-enterprise@loadgistic.local` using the normal local sign-in flow.
-The broker sees the Sheger F0102 and Fikru O05 trucks. The enterprise sees Sheger
-F0106 and F0108. F0102 has a current-trip photo and a separate photo for its next
-trip. Other trips cover a missing photo, an unknown estimate and fully reserved
-space. New business accounts still start with an empty network.
-
 Do not repeat `supabase:local:configure`, `db:reset`, fixture import or database
 reset merely because a browser is empty or a process stopped.
 
