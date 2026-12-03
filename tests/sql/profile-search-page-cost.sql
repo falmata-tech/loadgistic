@@ -225,7 +225,12 @@ begin
     'availability_geometry',case when payload->>'availability_geometry'='ROUTE' then 'ROUTE' end,
     'capacity_area_center_place_ref',null,'capacity_area_center_label',null,
     'capacity_area_center_lat',null,'capacity_area_center_lng',null,'capacity_area_boundary','[]'::jsonb
-   ) order by payload->>'id') from public.capacity_search_public_rows_pre_perf177('{}'))
+   )||case when capacity.location_source='EXAMPLE'
+     then '{"location_source":"EXAMPLE","location_is_demo":true}'::jsonb
+     else '{}'::jsonb end
+   order by payload->>'id')
+   from public.capacity_search_public_rows_pre_perf177('{}') legacy
+   left join public.capacities capacity on capacity.id=(legacy.payload->>'id')::uuid)
   then raise exception 'PROFILE_SEARCH_MAP_PROJECTION_DRIFT';end if;
  -- An unknown private recipient stays denied; the old private query remains the
  -- implementation for EMAIL and does not acquire the public fast path.
