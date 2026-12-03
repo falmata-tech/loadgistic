@@ -59,4 +59,78 @@ begin
  if not exists(select 1 from capacities where id=capacity_id and vehicle_id=truck and coalesce(market_status,status::text)='EMPTY')
  then raise exception 'FIRST_FREE_LIVE_CAPACITY_NOT_SAVED';end if;
 end $scope$;
+
+do $example_fleet$
+declare
+ owner_id uuid := gen_random_uuid();
+ replacement_owner uuid := gen_random_uuid();
+ fleet_id uuid := gen_random_uuid();
+ vehicle_a uuid;
+ vehicle_b uuid;
+ vehicle_c uuid;
+ origin_ref text;
+ destination_ref text;
+ capacity_command jsonb;
+ vehicle_command constant jsonb :=
+   '{"make":"Isuzu","model":"Synthetic fleet","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}';
+ source_metadata constant jsonb := '{"fixture_source":"loadgistic-production-pilot-v1"}';
+begin
+ insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
+ (owner_id,owner_id||'@example.test',now(),'{}',source_metadata),
+ (replacement_owner,replacement_owner||'@example.test',now(),source_metadata,'{}');
+ update public.profiles set active=true,role='TRANSPORTER',drives_truck=true
+ where id in(owner_id,replacement_owner);
+ insert into public.organizations(id,name,handle,type,public_visibility)
+ values(fleet_id,'Synthetic example fleet','example-fleet-'||left(fleet_id::text,8),'TRANSPORT_COMPANY','PUBLIC');
+ insert into public.organization_members(user_id,organization_id,membership_role) values(owner_id,fleet_id,'OWNER');
+ perform public.accept_content_policy(owner_id,'2026-10-09');
+ vehicle_a := (public.create_provider_vehicle(owner_id,vehicle_command||'{"plate":"EXAMPLE-FLEET-A"}')->>'id')::uuid;
+ vehicle_b := (public.create_provider_vehicle(owner_id,vehicle_command||'{"plate":"EXAMPLE-FLEET-B"}')->>'id')::uuid;
+ vehicle_c := (public.create_provider_vehicle(owner_id,vehicle_command||'{"plate":"EXAMPLE-FLEET-C"}')->>'id')::uuid;
+ -- Simulate imported Live vehicles that predate the publication gate.
+ update public.vehicles set publication_status='LIVE' where id in(vehicle_a,vehicle_b);
+ insert into loadgistic_identity.example_fleet_vehicles values
+ (vehicle_a,fleet_id,owner_id,'loadgistic-production-pilot-v1');
+ if public.provider_scope_can_publish(fleet_id,null) then raise exception 'PARTIAL_EXAMPLE_FLEET_ALLOWED';end if;
+ insert into loadgistic_identity.example_fleet_vehicles values
+ (vehicle_b,fleet_id,owner_id,'loadgistic-production-pilot-v1');
+ if public.provider_scope_can_publish(fleet_id,null) then raise exception 'USER_METADATA_ENROLLED_EXAMPLE_FLEET';end if;
+ update auth.users set raw_app_meta_data=source_metadata where id=owner_id;
+ if not public.provider_scope_can_publish(fleet_id,null)
+   or not public.provider_vehicle_discovery_allows(vehicle_a) or not public.provider_vehicle_discovery_allows(vehicle_b)
+   or public.provider_vehicle_discovery_allows(vehicle_c)
+ then raise exception 'MANAGED_EXAMPLE_FLEET_NOT_DISCOVERABLE';end if;
+ if (public.provider_vehicle_authority_state(vehicle_a)->>'qualifiesProvider')::boolean
+   or exists(select 1 from public.current_provider_vehicle_authority_rows where organization_id=fleet_id)
+ then raise exception 'EXAMPLE_ENROLLMENT_GRANTED_AUTHORITY';end if;
+ perform pg_temp.publication_scope_denied(
+   format('select public.set_provider_vehicle_publication(%L,%L,%L)',owner_id,vehicle_c,'LIVE'),'PROVIDER_VERIFICATION_REQUIRED');
+
+ perform public.update_fleet_driver_access(owner_id,jsonb_build_object(
+   'driver_user_id',owner_id,'vehicle_id',vehicle_a,'can_manage_capacity',true,'can_manage_tracking',true));
+ select id into strict origin_ref from public.place_catalog where normalized_name='addis ababa' limit 1;
+ select id into strict destination_ref from public.place_catalog where normalized_name='adama' limit 1;
+ capacity_command:=jsonb_build_object('vehicle_id',vehicle_a,'status','EMPTY','visibility','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
+  'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
+  'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20);
+ perform public.publish_provider_capacity(owner_id,capacity_command);
+ if public.capacity_sharing_mode(vehicle_a) <> 'PRIVATE' then raise exception 'EXAMPLE_ENROLLMENT_CHANGED_SHARING';end if;
+
+ update public.vehicles set publication_status='LIVE' where id=vehicle_c;
+ if public.provider_scope_can_publish(fleet_id,null) then raise exception 'UNLISTED_LIVE_VEHICLE_ALLOWED';end if;
+ update public.vehicles set publication_status='DRAFT' where id=vehicle_c;
+ update public.organizations set content_hidden=true where id=fleet_id;
+ if public.provider_scope_can_publish(fleet_id,null) then raise exception 'HIDDEN_EXAMPLE_FLEET_ALLOWED';end if;
+ update public.organizations set content_hidden=false,review_workspace=true where id=fleet_id;
+ if public.provider_scope_can_publish(fleet_id,null) then raise exception 'REVIEW_EXAMPLE_FLEET_ALLOWED';end if;
+ update public.organizations set review_workspace=false where id=fleet_id;
+ delete from public.organization_members where organization_id=fleet_id and user_id=owner_id;
+ insert into public.organization_members(user_id,organization_id,membership_role) values(replacement_owner,fleet_id,'OWNER');
+ if public.provider_scope_can_publish(fleet_id,null) then raise exception 'REPLACEMENT_OWNER_INHERITED_EXAMPLE_ENROLLMENT';end if;
+ if exists (
+  select 1 from unnest(array['anon','authenticated','service_role']) role_name
+  where has_table_privilege(role_name,'loadgistic_identity.example_fleet_vehicles','SELECT,INSERT,UPDATE,DELETE')
+    or has_function_privilege(role_name,'loadgistic_identity.example_fleet_can_publish(uuid)','EXECUTE')
+ ) then raise exception 'APPLICATION_ROLE_CAN_MANAGE_EXAMPLE_ENROLLMENT';end if;
+end $example_fleet$;
 rollback;
