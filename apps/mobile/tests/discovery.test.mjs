@@ -14,6 +14,7 @@ test('location source is one canonical multi-filter group on public and private 
  assert.equal(urls.length,2);for(const url of urls){const params=new URL(url).searchParams;assert.equal(params.get('locationSource'),'GPS,MOBILE');assert.equal(params.get('vehicleCategory'),'Cargo van,Pickup truck');assert.equal(params.getAll('locationSource').length,1);}
  assert.equal(filterCount({locationSource:'GPS,MANUAL,MOBILE'}),1);
  assert.equal(discoveryParams('',{locationSource:''}).has('locationSource'),false);
+ assert.equal(discoveryParams('Provider',{locationSource:'GPS'},1).get('exampleLocations'),'1');
  assert.equal(peopleSearchFilters({...filters,provider:'selected',truck:'selected-truck'}).locationSource,filters.locationSource);
  for(const invalid of ['GPS_DEVICE','GPS,OTHER','GPS,',Array(34).fill('MOBILE').join(',')])assert.throws(()=>discoveryParams('',{locationSource:invalid}),/INVALID_CAPACITY_FILTER/);
  assert.equal(filters.locationSource,'MOBILE,GPS,MOBILE','Encoding never mutates the draft');

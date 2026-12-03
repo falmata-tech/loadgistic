@@ -1,4 +1,5 @@
 import {test,expect as baseExpect} from './browser-test';
+import {clockTimeParts} from '../../src/lib/date-calendar.js';
 import {randomUUID,randomInt} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -44,14 +45,24 @@ test('Featured staff save and publish an isolated manual day and manage its spon
   phase('MANUAL_TIMES');await page.getByRole('link',{name:'Edit programme',exact:true}).click();await editor.getByRole('button',{name:'Manual',exact:true}).click();
   const rows=editor.locator('.featured-roster-list>li');
   for(const [index,start,end] of [[0,'22:30','23:10'],[1,'23:12','23:57']] as const){
-   await rows.nth(index).getByLabel('Starts',{exact:true}).fill(start);await rows.nth(index).getByLabel('Ends',{exact:true}).fill(end);
+   for(const [label,value] of [['Starts',start],['Ends',end]]){
+    const control=rows.nth(index).getByRole('group',{name:label,exact:true}),time=clockTimeParts(value)!;
+    await control.getByLabel('Hour').selectOption(time.hour);
+    await control.getByLabel('Minute').selectOption(time.minute);
+    await control.getByLabel('AM/PM').selectOption(time.period);
+   }
   }
   phase('PUBLISH');await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),page.getByRole('button',{name:'Publish this day',exact:true}).click()]);
   await expect(page.getByText('Daily feature published.',{exact:true})).toBeVisible();
   day=checked(await db.from('featured_provider_days').select('id,status,selection_source,target_count').eq('feature_date',date).single());expect(day.status).toBe('PUBLISHED');
   const feature=await getDailyFeaturedProviders(date);expect(feature.providers).toHaveLength(2);expect(feature.headline).toBe(marker);
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();await expect(editor.getByRole('button',{name:'Manual',exact:true})).toHaveClass('active');
-  await expect(rows.nth(0).getByLabel('Starts',{exact:true})).toHaveValue('22:30');await expect(rows.nth(1).getByLabel('Ends',{exact:true})).toHaveValue('23:57');
+  for(const [index,label,hour,minute] of [[0,'Starts','10','30'],[1,'Ends','11','57']] as const){
+   const control=rows.nth(index).getByRole('group',{name:label,exact:true});
+   await expect(control.getByLabel('Hour')).toHaveValue(hour);
+   await expect(control.getByLabel('Minute')).toHaveValue(minute);
+   await expect(control.getByLabel('AM/PM')).toHaveValue('PM');
+  }
   await editor.screenshot({path:info.outputPath('featured-saved-manual.png')});
   phase('SPONSOR_SAVE');await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   const sponsorForm=page.locator('.featured-sponsor-form');await sponsorForm.getByLabel('Sponsor type',{exact:true}).selectOption('ADVERTISER');

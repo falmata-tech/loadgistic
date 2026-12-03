@@ -30,3 +30,11 @@ test('one vehicle uses its own image; independent and in-fleet groups show only 
  assert.match(directoryMarkerHtml([box,cargo],false,()=>'<script>'),/<small><svg/);
  assert.doesNotMatch(garages,/vehicleCluster|driverBadge|<img/);
 });
+
+test('fleet, driver and fleet vehicle singleton rims use their counted category color',()=>{
+ for(const [entry,inside] of [[fleet,false],[box,false],[box,true]]){
+  const color=art.directoryClusterStyle(entry.company,inside).fill;
+  assert.ok(directoryMarkerHtml([entry],inside).includes('--directory-accent:'+color));
+  assert.ok(directoryMarkerHtml([entry,entry],inside).includes('--cluster-fill:'+color));
+ }
+});

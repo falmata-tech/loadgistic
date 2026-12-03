@@ -39,7 +39,7 @@ test('Featured explains automatic operation and persists a manual draft and publ
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('edit')==='day',{timeout:20000});
   await expect(editor).toBeVisible({timeout:20000});
-  await editor.getByRole('button',{name:'Manual',exact:true}).click();await expect(editor.getByLabel('Starts',{exact:true})).toBeVisible();
+  await editor.getByRole('button',{name:'Manual',exact:true}).click();await expect(editor.getByRole('group',{name:'Starts',exact:true}).first().getByLabel('AM/PM')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('featured-manual-day.png'),fullPage:true});
  }finally{
   if(client)await client.auth.signOut({scope:'local'});

@@ -218,6 +218,7 @@ test('multiple vehicles on the native directory draw only a neutral count; compa
  const vehicles=nodes(art({group:[a,b]}));assert.equal(vehicles.filter(node=>node.text==='2').length,1);assert.equal(vehicles.some(n=>n.type==='Image'||n.type==='SvgXml'),false);
  const single=nodes(art({group:[a]}));assert.ok(single.some(n=>n.type==='Image'));assert.ok(single.some(n=>n.type==='SvgXml'&&n.props.xml===directoryDriverSvg));
  const companies=nodes(art({group:[fleet,fleet]}));assert.equal(companies.filter(n=>n.text==='2').length,1);assert.ok(companies.some(n=>n.text==='Fleets'));assert.ok(vehicles.some(n=>n.text==='Drivers'));assert.equal(companies.some(n=>n.type==='Image'),false);
+ for(const single of [a,{company:true}]){const face=nodes(art({group:[single]})).find(n=>n.type==='View'&&n.props.style?.some?.(part=>part?.borderWidth===3));assert.ok(face.props.style.some(part=>part?.borderColor===directoryClusterStyle(single.company).fill));}
  const own=nodes(art({group:[a,b],insideFleet:true}));assert.ok(own.some(n=>n.text==='Vehicles'));assert.equal(own.some(n=>n.type==='SvgXml'||n.type==='Image'),false);
  assert.notDeepEqual(vehicles.find(n=>n.type==='View'&&n.props.style?.some?.(s=>s?.backgroundColor)).props.style,companies.find(n=>n.type==='View'&&n.props.style?.some?.(s=>s?.backgroundColor)).props.style);
 });

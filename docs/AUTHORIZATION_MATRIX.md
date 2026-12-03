@@ -11,6 +11,9 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 
 | Current action | Current boundary |
 | --- | --- |
+| Resolve a personal @username | Verified members choose a unique private username. The account holder and authorized support staff can resolve it. Fleet employees’ personal URLs return 404 to other visitors. |
+| Publish a fleet or independent profile | Publication requires an eligible active owner. A fleet employee can also own a separately published provider with its own independent signup or active vehicle. Fleet membership and assignment create no personal provider page. |
+| Open a fleet vehicle from All Transporters | A public vehicle links to its owning fleet and vehicle number, with public configuration, reviewed vehicle facts and preferred corridors. Private capacity, planned trips and photos require a grant. Labeled examples show the synthetic equivalent. |
 | Browse the Example Network | Account-free. Public Capacity requires operator-managed example provenance and the current public projection rules. |
 | Find transporters and request a connection | Signed-in enterprise or currently licensed freight broker with workspace authority. The transporter approves and chooses which vehicles to share. |
 | Read private Capacity | Eligible enterprise or currently licensed brokerage, with the user's workspace permission and a current grant for the exact vehicle. |
@@ -21,6 +24,8 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 | Read example activity | Active platform administrator. The service-only read reports synthetic worker status without write controls. |
 | Activate provider vehicles | Any provider owner may keep multiple Draft vehicles; one unreviewed Live vehicle, with exact qualifying ownership/financed-licence authority for additional Live vehicles. Employees act only within current assignments and explicit permissions. |
 | Subscription/payment access | No current commercial enforcement; do not revive old plan denial branches from this matrix. |
+
+Independent self-signup records an approved application. Fleet onboarding rejects existing providers and prior applications. Legacy imports can include a manually published personal provider alongside a fleet assignment. Review such records against the original independent signup or a provider-owned vehicle. The compatibility resolver accepts historical independent applications carrying a pending or more-information status.
 
 Use [PROGRESS](PROGRESS.md) for observed schema/release evidence. A metadata readback
 is not a full live role/write regression.
@@ -55,9 +60,6 @@ authenticated users were transport providers or platform team members.
 | Action | Allowed actor and scope | Denial behavior |
 |---|---|---|
 | Edit own account details | Active TRANSPORTER, DRIVER (including Company driver), or ADMIN; session actor only, including limited subscription access; bounded shared name and optional private phone | Inactive/signed-out/SUPPORT or tampered fields denied; no email, role, membership, permission or public-phone write; browser RPC execution denied |
-| Personal @username | Every verified user chooses a unique private account identity. Only that person and authorized customer-support staff can resolve their private account. | Anonymous visitors and other members receive a 404 for a fleet-only driver's personal URL. |
-| Publish a fleet or independent profile | The active provider owner publishes their business page. A fleet employee can separately publish an independently owned transport business if they also have an independent signup or an active vehicle registered to their own provider account. | Signing in as a driver, joining a fleet or being assigned a truck creates no public driver page. Public access ends when the provider has no eligible active owner. |
-| Open a fleet truck from All Transporters | The listing links to the owning fleet and its vehicle number. Visitors can see the public vehicle name and configuration, applicable reviewed badges and preferred corridors. | The fleet listing does not expose a personal employee handle, live position, current capacity, planned trips or private photos. Those signals require an authorized private grant or the explicitly labeled example preview. |
 | Manage public Driver photo | Active DRIVER, self only, including Company drivers and limited plans; explicit consent for uploads; persisted checks before Storage and activation | Non-Driver/inactive/other-account actors denied; no account/contact/assignment changes; browser table/RPC grants denied |
 | Read public Driver photo | Anyone with its opaque current portrait URL; current ACTIVE image and active DRIVER identity rechecked each time | Old, removed, pending, unknown or inactive portraits return 404; no-store response; raw private bucket objects inaccessible |
 | Browse public capacity | Anyone; only the latest published Empty or Partial provider signal, with separate capacity and approximate-location age labels | Off Duty, inactive, unpublished, and unauthorized private records are omitted; older active signals stay visible with confirmation guidance |

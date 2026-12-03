@@ -236,8 +236,8 @@ begin
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_matches(jsonb,jsonb)'::regprocedure)<>'7a4ca944e31f1989d522e11d4f1d8f52'
   -- 277 validates scalar types, coordinate limits and order before creating any geometry.
   or (select md5(prosrc) from pg_proc where oid='public.capacity_viewport_matches(jsonb,jsonb)'::regprocedure)<>'ef39dd3d5d461979127889a7bfc272d9'
-  -- 228 removes only the retired Manual product-source mapping.
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_published_source_matches(jsonb,jsonb)'::regprocedure)<>'875b821d5ee961a023f86448faca0d06'
+  -- 295/296 add explicit device illustrations for capable clients.
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_published_source_matches(jsonb,jsonb)'::regprocedure)<>'5a3310f4d714e6c45b00273baa4fd3ed'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata(jsonb)'::regprocedure)<>'a5f3c9a8a0ebe7c996a4fc829bd9d902'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata_pre_social167(jsonb)'::regprocedure)<>'d3f3b5e8b88c2133a14c5beef5771164'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure)<>'ae6155282f29ad40f599798657b4477a'

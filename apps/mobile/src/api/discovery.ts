@@ -16,6 +16,7 @@ const keys=['routeScope','blocked','status','loadType','vehicleCategory','minAva
 export function discoveryParams(query:string,filters:TruckFilters={},page?:number) {
  const params=new URLSearchParams(); if(query.trim())params.set('q',query.trim());
  for(const key of keys) if(filters[key])params.set(key,key in CAPACITY_FILTER_CHOICES?capacityFilterValue(key as CapacityFilterKey,filters[key]):filters[key]!);
+ if(filters.locationSource)params.set('exampleLocations','1');
  if(page)params.set('page',String(page)); return params;
 }
 /** Account search is independent of the map; opening a result selects its provider. */

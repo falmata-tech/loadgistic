@@ -7,6 +7,7 @@ test('Featured presents Ethiopia clock times with unambiguous noon, midnight and
  assert.equal(featuredClock('12:00'),'12:00 PM');
  assert.equal(featuredClock('00:00'),'12:00 AM');
  assert.equal(featuredClock('24:00'),'12:00 AM');
+ assert.equal(featuredRange('22:30:00','23:59:00'),'10:30 PM–11:59 PM EAT');
  assert.equal(featuredRange('08:30','12:00'),'8:30 AM–12:00 PM EAT');
  assert.equal(featuredRange('22:30','23:59'),'10:30 PM–11:59 PM EAT');
  assert.equal(featuredRange('23:30','24:00'),'11:30 PM–12:00 AM EAT');

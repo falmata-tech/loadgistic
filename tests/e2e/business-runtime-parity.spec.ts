@@ -1,3 +1,4 @@
+import {capacityRouteStyle} from '../../src/lib/capacity-route-style.js';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner} from './tracking-session-fixtures';
 import {randomUUID} from 'node:crypto';
@@ -553,10 +554,10 @@ test('a private broker sees current space and the reserved estimate on the match
   const currentPath=page.locator('.map-current-route').first(),reversePath=page.locator('.map-planned-leg').first();
   expect(await currentPath.getAttribute('d')).not.toEqual(await reversePath.getAttribute('d'));
   const legLines=page.locator('.map-planned-leg');
-  await expect(currentPath).toHaveAttribute('stroke','#155eef');
-  await expect(legLines.nth(0)).toHaveAttribute('stroke','#233658');
-  await expect(legLines.nth(1)).toHaveAttribute('stroke','#1245ac');
-  await expect(page.locator('.map-regular-corridor').first()).toHaveAttribute('stroke','#647b98');
+  await expect(currentPath).toHaveAttribute('stroke',capacityRouteStyle('current').color);
+  await expect(legLines.nth(0)).toHaveAttribute('stroke',capacityRouteStyle('leg',0).color);
+  await expect(legLines.nth(1)).toHaveAttribute('stroke',capacityRouteStyle('leg',1).color);
+  await expect(page.locator('.map-regular-corridor').first()).toHaveAttribute('stroke',capacityRouteStyle('regular').color);
   expect(await legLines.nth(0).getAttribute('stroke-dasharray')).not.toEqual(await legLines.nth(1).getAttribute('stroke-dasharray'));
   await expect(page.locator('.capacity-route-index')).toHaveText(['1','2']);
 

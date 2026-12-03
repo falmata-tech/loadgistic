@@ -91,14 +91,16 @@ end $fixture$;
 
 
 -- The old215 reference intentionally preserves its original Manual output.
--- Only its expected228 current-point fields change; compare every other field,
--- order, error and cursor exactly. Stored legacy fixtures remain unchanged.
-create function pg_temp.expected_location228(input_rows jsonb) returns jsonb language sql immutable as $$
+-- Apply the recovered public point and the saved illustrative device to the
+-- historical rows. Keep the complete current reply, order, errors and cursor.
+create function pg_temp.expected_location228(input_rows jsonb) returns jsonb language sql stable as $$
  select case when $1 is null then null else (
-  select coalesce(jsonb_agg(case when item->>'location_source'='MANUAL_ADMIN' then
+  select coalesce(jsonb_agg((case when item->>'location_source'='MANUAL_ADMIN' then
    item||'{"location_source":null,"location_lat":null,"location_lng":null,"location_area":null}'::jsonb
-   else item end order by ordinal),'[]'::jsonb)
+   else item end)||jsonb_build_object('example_location_source',
+    case when c.visibility='OPEN' and c.location_source='EXAMPLE' then c.example_location_source end) order by ordinal),'[]'::jsonb)
   from jsonb_array_elements($1) with ordinality original_row(item,ordinal)
+  left join public.capacities c on c.id=(item->>'id')::uuid
  ) end;
 $$;
 

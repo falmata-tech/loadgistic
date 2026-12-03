@@ -107,7 +107,7 @@ test('selected truck has centered readable modals and a separate attached exit r
  await page.mouse.click(mapBox.x+5,mapBox.y+mapBox.height/2);await expect(card).toHaveCount(0);
  await truckControl.click();await location.click();await expect(card).toHaveCSS('border-top-color','rgb(47, 112, 218)');
  await card.getByRole('button',{name:'Close map signal details'}).click();
- await regular.click();await expect(card).toHaveCSS('border-top-color','rgb(100, 123, 152)');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
+ await regular.click();await expect(card).toHaveCSS('border-top-color','rgb(82, 98, 118)');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
  expect(await cameraView(page)).toEqual(before);

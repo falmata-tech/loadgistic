@@ -67,7 +67,10 @@ begin
  perform pg_temp.parity278();
  foreach query in array array['{}'::jsonb,'{"status":"PARTIAL"}','{"vehicle_category":"Cargo van"}','{"viewport":[37,8,40,11]}',
   '{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.75,"destination_lng":38.99}'] loop
-  select jsonb_agg(payload order by seq) into before from public.public_capacity_page_pre_driver278(query,null,null,14) with ordinality as r(payload,seq);
+  select jsonb_agg(r.payload || jsonb_build_object('example_location_source',
+    case when c.visibility='OPEN' and c.location_source='EXAMPLE' then c.example_location_source end) order by seq)
+   into before from public.public_capacity_page_pre_driver278(query,null,null,14) with ordinality as r(payload,seq)
+   left join public.capacities c on c.id=(r.payload->>'id')::uuid;
   select jsonb_agg(payload order by seq) into after from public.public_capacity_page(query,null,null,14) with ordinality as r(payload,seq);
   perform pg_temp.check278(after is not distinct from before,'exact map page and order '||query::text);
  end loop;

@@ -5,6 +5,7 @@ import ts from 'typescript';
 import {trackingAreaGeometry} from '../src/location/tracking-area.ts';
 import {canonicalRouteGeometry,coverageBounds,coverageGeometry} from '../src/map/coverage-preview.ts';
 import {capacityMapColors,capacityStatusPresentation} from '../src/theme/capacity-status-presentation.ts';
+import * as routeStyle from '../../../src/lib/capacity-route-style.js';
 import * as locationSource from '../../../src/lib/location-source.js';
 
 // Run the actual component and its effects against the existing Camera ref contract.
@@ -32,7 +33,7 @@ function trackingMap(initial){
   './ui':{Copy:'Copy',ErrorText:'ErrorText'},'../map/coverage-preview':{canonicalRouteGeometry,coverageBounds,coverageGeometry},
   '../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/http':{apiOrigin:'http://127.0.0.1'},
   '../../../../src/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/truck.svg'},
-  '../../../../src/lib/location-source.js':locationSource,'./app-icon':{AppIcon:'AppIcon'},
+  '../../../../src/lib/capacity-route-style.js':routeStyle,'../../../../src/lib/location-source.js':locationSource,'./app-icon':{AppIcon:'AppIcon'},
   '../theme/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors}
  };
  const exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports);

@@ -1844,6 +1844,7 @@ body,.public-capacity-page,.home-capacity-market,.public-provider-directory,.pro
   pointer-events:none;
 }
 .capacity-marker-source > svg {display:block;width:14px;height:14px}
+.capacity-truck-map-marker.selected .vehicle-marker-image > .capacity-marker-source{top:auto;bottom:8%;left:1%}
 .capacity-truck-map-marker.vehicle-image-marker .vehicle-marker-content img{inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);transform:scale(1.2)}
 .capacity-truck-map-marker.vehicle-image-marker.trailer-configuration .vehicle-marker-content img{object-position:42% center;transform:scale(1.38)}
 

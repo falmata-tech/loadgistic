@@ -11,7 +11,7 @@ export async function GET(request:Request,{params}:{params:Promise<{workspaceId:
   const actorId=await businessActor(request);await businessLimit(actorId,'capacity-feed',120);
   const workspaceId=businessId((await params).workspaceId),query=new URL(request.url).searchParams;
   let filters:Record<string,string>;
-  try{filters={...Object.fromEntries(query),...capacityFilterParams(query),...privatePhotoFilterParams(query)};}
+  try{filters={...Object.fromEntries(query),exampleLocations:query.get('exampleLocations')==='1'?'1':'0',...capacityFilterParams(query),...privatePhotoFilterParams(query)};}
   catch{throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');}
   if((filters.q||'').length>120||(filters.cursor||'').length>512)throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
   return businessJson(capacitySourceResponse(await listBusinessCapacity(actorId,workspaceId,filters),query));

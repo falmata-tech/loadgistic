@@ -14,6 +14,7 @@ create function pg_temp.expected_map_payload244(input_rows jsonb) returns jsonb 
   select coalesce(jsonb_agg((case when item->>'location_source'='MANUAL_ADMIN' then
    item||'{"location_source":null,"location_lat":null,"location_lng":null,"location_area":null}'::jsonb
    else item end)||jsonb_build_object(
+    'example_location_source',case when capacity.visibility='OPEN' and capacity.location_source='EXAMPLE' then capacity.example_location_source end,
     'journey_start_at',case when dates_public then capacity.journey_start_at end,
     'journey_end_at',case when dates_public then capacity.journey_end_at end
    ) order by ordinal),'[]'::jsonb)

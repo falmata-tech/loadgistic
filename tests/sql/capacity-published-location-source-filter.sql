@@ -48,6 +48,17 @@ begin
   select p.payload into payload from public_capacity_page(query,null,null,14) p;
   perform pg_temp.assert_source(payload->>'id'=capacity_id::text and payload->>'location_source'=source_name and (payload->>'example_location_source') is not distinct from illustration,'PUBLIC_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=1 from capacity_search_public_rows(query,null,null,14)),'PUBLIC_SEARCH_SOURCE_MATCH_'||selected);
+  perform pg_temp.assert_source((select count(*)=1 from capacity_search_public_profile_rows(query||'{"_profile_search_internal":"177"}',null,null,14)),'PROFILE_SEARCH_SOURCE_MATCH_'||source_name);
+  perform pg_temp.assert_source((select count(*)=0 from capacity_search_public_profile_rows(query||jsonb_build_object('_profile_search_internal','177','location_source',other_source),null,null,14)),'PROFILE_SEARCH_SOURCE_MISMATCH_'||source_name);
+  perform pg_temp.assert_source((select count(*)=(case when illustration is null then 1 else 0 end)
+   from capacity_search_public_profile_rows(query||'{"_profile_search_internal":"177","observed_source_only":true}',null,null,14)),'LEGACY_PROFILE_SEARCH_SOURCE_'||source_name);
+  perform pg_temp.assert_source((select count(*)=(case when illustration is null then 1 else 0 end)
+   from public_capacity_page(query||'{"observed_source_only":true}',clock_timestamp()+interval '1 minute',capacity_id,14)),'LEGACY_CURSOR_SAMPLE_'||source_name);
+  perform pg_temp.assert_source((select count(*)=0 from public_capacity_page(query,(payload->>'updated_at')::timestamptz,capacity_id,14)),'CURSOR_NOT_EXCLUSIVE_'||source_name);
+  perform pg_temp.assert_source((select coalesce(sum((p.payload->>'count')::int),0)=(case when illustration is null then 1 else 0 end)
+   from public_capacity_clusters(query||'{"observed_source_only":true,"viewport":[35,5,42,12]}',null,null,14) p),'LEGACY_CLUSTER_SAMPLE_'||source_name);
+  perform pg_temp.assert_source((select coalesce(sum((p.payload->>'count')::int),0)=1
+   from public_capacity_clusters(query||'{"viewport":[35,5,42,12]}',null,null,14) p),'CAPABLE_CLUSTER_SOURCE_'||source_name);
   perform pg_temp.assert_source((select count(*)=0 from public_capacity_page(query||jsonb_build_object('location_source',other_source),null,null,14)),'PUBLIC_SOURCE_MISMATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=1 from public_capacity_page(query||jsonb_build_object('location_source','GPS,MOBILE'),null,null,14)),'PUBLIC_SOURCE_OR_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from public_capacity_page(query||jsonb_build_object('status','PARTIAL'),null,null,14)),'PUBLIC_GROUP_AND_'||selected);
@@ -63,6 +74,10 @@ begin
   update capacities set location_source=source_name,example_location_source=illustration where id=capacity_id;
   query:=jsonb_build_object('capacity_id',capacity_id,'location_source',selected,'status','EMPTY');
   perform pg_temp.assert_source((select count(*)=0 from public_capacity_page(query,null,null,14)),'PRIVATE_PUBLIC_LEAK_'||selected);
+  perform pg_temp.assert_source((select count(*)=(case when illustration is null then 1 else 0 end)
+   from account_capacity_filtered_page(viewer_id,digest,null,null,14,query||'{"observed_source_only":true}')),'LEGACY_ACCOUNT_'||source_name);
+  perform pg_temp.assert_source((select count(*)=(case when illustration is null then 1 else 0 end)
+   from business_capacity_filtered_page(viewer_id,workspace,null,null,14,query||'{"observed_source_only":true}')),'LEGACY_BUSINESS_'||source_name);
   select p.payload into payload from account_capacity_filtered_page(viewer_id,digest,null,null,14,query) p;
   perform pg_temp.assert_source(payload->>'id'=capacity_id::text and payload->>'location_source'=source_name and (payload->>'example_location_source') is not distinct from illustration,'PRIVATE_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((account_capacity_search_results(viewer_id,digest,query)->>'total')::integer=1,'PRIVATE_SEARCH_SOURCE_MATCH_'||selected);

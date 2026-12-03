@@ -13,7 +13,7 @@
 .marker{background:transparent;border:0}
 .map .pinNumber{position:absolute;top:0;left:50%;transform:translateX(-50%);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#233658;background:#fff;border:1px solid #d7dfeb;border-radius:4px;padding:0 3px;font:700 9px/12px system-ui;font-variant-numeric:tabular-nums}
 .artFace{display:grid;place-items:center;position:relative;width:100%;height:100%;isolation:isolate}
-.artMain{position:relative;display:block;width:83%;height:83%;overflow:hidden;border:2px solid #456da5;border-radius:50%;background:#fff;box-shadow:0 1px 3px #23365826}
+.artMain{position:relative;display:block;width:83%;height:83%;overflow:hidden;border:3px solid var(--directory-accent);border-radius:50%;background:#fff;box-shadow:0 1px 3px #23365826}
 .artFace .artMain svg,.artFace .artMain img,.map .artFace .artMain img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:90%;height:90%;object-fit:contain}
 .driverBadge{position:absolute;left:0;bottom:0;width:42%;height:42%}.driverBadge svg{display:block;width:100%;height:100%}
 .clusterFace{width:83%;height:83%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;background:var(--cluster-fill);border:2px solid #fff;outline:2px solid var(--cluster-ring);color:#fff;line-height:1;font-family:system-ui}
@@ -21,7 +21,7 @@
 .clusterFace b{font-size:19px;font-weight:780;line-height:21px;font-variant-numeric:tabular-nums}
 .clusterFace small{display:block;max-width:100%;font-size:9px;line-height:11px;font-weight:700}
 .clusterFace small svg{display:block;width:20px;height:11px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.rowArt{display:inline-block;width:36px;height:36px;flex:none}.rowArt .artMain{border-width:1px}
+.rowArt{display:inline-block;width:36px;height:36px;flex:none}.rowArt .artMain{border-width:2px}
 .panel{display:flex;flex:0 0 clamp(300px,33%,375px);flex-direction:column;min-height:0;min-width:0;overflow:hidden;border-left:1px solid #d7dfeb;background:white;color:#0b1d3a;font-size:14px;line-height:1.35}
 .head,.cardHead,.cardActions{display:flex;flex-shrink:0;align-items:center;gap:10px;padding:12px 15px}
 .head,.cardHead{border-bottom:1px solid #d7dfeb}

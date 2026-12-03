@@ -49,7 +49,8 @@ function DirectoryPins({groups,selected,onChoose,onOverflow,onDrill}:{onDrill:()
  React.useEffect(()=>{onOverflow(JSON.parse(unavailable));},[onOverflow,unavailable]);
  function activate(members:DirectoryMarker[]){
   if(zooming.current)return;
-  const next=members.length>1?directoryClusterZoom(map.getZoom(),map.getMaxZoom()):null;
+  const points=members.map(m=>{const p=map.latLngToContainerPoint([m.point[1],m.point[0]]);return [p.x,p.y];});
+  const next=members.length>1?directoryClusterZoom(map.getZoom(),map.getMaxZoom(),{points,viewport:[width,height]}):null;
   if(next===null){onChoose(members);return;}
   const bounds=L.latLngBounds(members.map(m=>L.latLng(m.point[1],m.point[0])));
   zooming.current=true;onDrill();
@@ -57,9 +58,9 @@ function DirectoryPins({groups,selected,onChoose,onOverflow,onDrill}:{onDrill:()
  }
  return layout.pins.map(slot=>{
   const members:DirectoryMarker[]=slot.keys.flatMap((key:string)=>indexed.get(key)||[]),m=members[0];
-  const cluster=members.length>1?directoryClusterStyle(m.company,selected):null;
+  const category=directoryClusterStyle(m.company,selected),cluster=members.length>1?category:null;
   const label=(cluster?t(cluster.label)+' ('+members.length+') — ':'')+members.map(directoryMarkerLabel).join(' / ');
-  return <MapCalloutMarker key={label} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} offset={slot.offset as Point} position={[m.point[1],m.point[0]]} className={styles.marker} tipColor={cluster?.ring} shape={cluster&&!cluster.round?'rect':'round'} cornerRadius={cluster&&!cluster.round?12:0} html={directoryMarkerHtml(members,selected,t)} label={label} onClick={()=>activate(members)}/>;
+  return <MapCalloutMarker key={label} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} offset={slot.offset as Point} position={[m.point[1],m.point[0]]} className={styles.marker} tipColor={cluster?.ring||category.fill} shape={cluster&&!cluster.round?'rect':'round'} cornerRadius={cluster&&!cluster.round?12:0} html={directoryMarkerHtml(members,selected,t)} label={label} onClick={()=>activate(members)}/>;
  });
 }
 export default function TransporterDirectoryMap({handle='',business=false,signedIn=false,initialQuery='',workspaceId}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string;workspaceId?:string}){

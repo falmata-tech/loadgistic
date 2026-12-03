@@ -20,8 +20,10 @@ export function clockTime24(hour,minute,period) {
   return String(Number(hour)%12+(period==='PM'?12:0)).padStart(2,'0')+':'+minute;
 }
 export function formatClockTime(value,locale='en',timeZone='Africa/Addis_Ababa',seconds=false) {
-  const wallClock=clockTimeParts(value);
-  if (wallClock) return wallClock.hour+':'+wallClock.minute+' '+wallClock.period;
+  // SQL time columns can include seconds; a wall clock has no zone to convert.
+  const raw=typeof value==='string'&&/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(?:\.\d+)?)?$/.test(value)?value:null;
+  const wallClock=raw&&clockTimeParts(raw.slice(0,5));
+  if (wallClock) return wallClock.hour+':'+wallClock.minute+(seconds?':'+(raw.slice(6,8)||'00'):'')+' '+wallClock.period;
   const instant=value instanceof Date?value:typeof value==='string'&&/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)?new Date(value):null;
   if (!instant||!Number.isFinite(instant.getTime())) return '';
   const fields={timeZone,hourCycle:'h12',hour:'numeric',minute:'2-digit'};
@@ -94,7 +96,12 @@ export function ethiopianDate(value,locale='en') {
     if(!ethiopic)return null;
     const parts=formatter(locale,{calendar:'ethiopic',year:'numeric',month:'long',day:'numeric'}).formatToParts(date);
     const get=type=>parts.find(part=>part.type===type)?.value||'';
-    return {day:get('day'),month:get('month'),year:get('year'),label:parts.map(part=>part.value).join('')};
+    // ICU supplies the Ethiopic era even when it was not requested. Different
+    // runtimes spell it differently. Keep the localized date and its separators.
+    const datePart=part=>['year','month','day'].includes(part.type);
+    const first=parts.findIndex(datePart),last=parts.length-1-[...parts].reverse().findIndex(datePart);
+    const label=parts.slice(first,last+1).filter(part=>part.type!=='era').map(part=>part.value).join('').trim();
+    return {day:get('day'),month:get('month'),year:get('year'),label};
   }catch{return null;}
 }
 export function calendarDay(value,locale='en',options={}) {

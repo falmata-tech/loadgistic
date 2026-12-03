@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {capacityFilterParams} from '../src/lib/capacity-filter-values.js';
+import {capacityDatabaseFilters} from '../src/lib/capacity-viewport.js';
 
 function route(path,authorized=true,failure=null){
  const calls=[];
@@ -53,4 +54,13 @@ test('public map repository failure is a non-cacheable503 without internal cause
  assert.equal(api.calls.length,1,'invalid filters must still fail before persistence');
  const healthy=await route('../src/app/api/public/capacity/route.ts').get('status=PARTIAL');
  assert.equal(healthy.status,200);assert.deepEqual(healthy.body,{items:[],hasMore:false,nextCursor:null});
+});
+
+test('location source capability limits legacy clients before filtering, leaving new and unfiltered queries intact',async()=>{
+ for(const [query,observedOnly] of [['locationSource=GPS',true],['locationSource=MOBILE&exampleLocations=1',false],['status=EMPTY',false]]){
+  const api=route('../src/app/api/public/capacity/route.ts');
+  assert.equal((await api.get(query)).status,200);
+  const db=capacityDatabaseFilters(api.calls[0][0]);
+  assert.equal(db.observed_source_only===true,observedOnly);
+ }
 });

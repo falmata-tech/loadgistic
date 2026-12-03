@@ -11,10 +11,10 @@ test('the sample photo opens and closes locally, and requesting a new photo open
  const source=readFileSync(new URL('../src/components/example-cargo-photo.tsx',import.meta.url),'utf8');
  const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in imports);return imports[name];},exports);
- const children=()=>exports.ExampleCargoPhoto().props.children.filter(Boolean);
+ const children=()=>exports.ExampleCargoPhoto({onOpenSignup:()=>navigations.push('close-detail')}).props.children.filter(Boolean);
  children().find(n=>n.props.message==='View photo').props.onPress();
  const image=children().find(n=>n.type==='Image');assert.equal(image.props.accessibilityLabel,'Cargo space');assert.match(image.props.source.uri,/\/marketing\/example-cargo-space\.jpg$/);
  children().find(n=>n.props.message==='Close photo').props.onPress();assert.ok(!children().some(n=>n.type==='Image'));
  children().find(n=>n.props.message==='Request a new photo').props.onPress();
- assert.deepEqual(navigations,['/signup?from=capacity&setup=business']);assert.ok(children().some(n=>n.props.message==='Request a new photo'));
+ assert.deepEqual(navigations,['close-detail','/signup?from=capacity&setup=business']);assert.ok(children().some(n=>n.props.message==='Request a new photo'));
 });

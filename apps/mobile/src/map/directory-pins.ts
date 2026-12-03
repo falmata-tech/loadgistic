@@ -7,17 +7,17 @@ export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point
  const records=groups.map((members,index)=>({
   key:members[0].key,kind:directoryGroupKind(members),count:members.length,point:points[index],
  }));
- const byKey=new Map(groups.map(members=>[members[0].key,members]));
+ const byKey=new Map(groups.map((members,index)=>[members[0].key,{members,point:points[index]}]));
  const {pins,unplaced,tray}=directoryLayoutWithOverflow(records,viewport,controls);
- function members(keys:string[]){return keys.flatMap(key=>byKey.get(key)||[]);}
- return {tray,slots:pins.map(pin=>({members:members(pin.keys),offset:pin.offset as Point})),overflow:members(unplaced)};
+ function members(keys:string[]){return keys.flatMap(key=>byKey.get(key)?.members||[]);}
+ return {tray,slots:pins.map(pin=>({members:members(pin.keys),points:pin.keys.map(key=>byKey.get(key)!.point),offset:pin.offset as Point})),overflow:members(unplaced)};
 }
 
 type DirectoryCamera={zoom:number;target:number|null;settleBy:number};
-export function directoryClusterTap(members:DirectoryMarker[],camera:DirectoryCamera,now:number,maxZoom:number){
+export function directoryClusterTap(members:DirectoryMarker[],camera:DirectoryCamera,now:number,maxZoom:number,frame?:{points:Point[];viewport:Point}){
  if(members.length===1)return {kind:'select' as const,member:members[0]};
  if(!members.length||camera.target!==null&&now<camera.settleBy)return {kind:'wait' as const};
- const zoom=directoryClusterZoom(camera.zoom,maxZoom);
+ const zoom=directoryClusterZoom(camera.zoom,maxZoom,frame);
  if(zoom===null)return {kind:'choose' as const,keys:members.map(marker=>marker.key)};
  const [longitude,latitude]=members[0].point;
  // Unwrap around the first public point, so adjacent corridors across ±180° center locally.

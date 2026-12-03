@@ -1,5 +1,6 @@
 import type {Locator} from 'playwright-core';
 import {test,expect} from './browser-test';
+import {directoryClusterStyle} from '../../src/lib/directory-marker-art';
 import {directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
 
 test('discover a transporter, inspect its fleet and try the private workspace before signup',async({page,context},info)=>{
@@ -101,7 +102,8 @@ async function focusCity(directory:Locator,pin:Locator,keyboard=false){
  for(let i=0;i<7&&zoom<13&&await pin.locator('b').count();i++){
   const before=zoom;
   if(keyboard&&i===0){await pin.focus();await pin.press('Enter');}else await pin.click();
-  await expect.poll(()=>directoryZoom(directory)).toBe(Math.min(13,before+2));
+  await expect.poll(()=>directoryZoom(directory)).toBeGreaterThan(before);
+  expect(await directoryZoom(directory)).toBeLessThanOrEqual(Math.min(13,before+2));
   await expect(directory.locator('.leaflet-zoom-anim')).toHaveCount(0);
   await expect(directory.getByRole('region',{name:'Transporter details'})).toHaveCount(0);
   zoom=await directoryZoom(directory);
@@ -203,16 +205,20 @@ test('one or several transporters of each type keep their own selectable city pi
   await page.goto('/',{waitUntil:'domcontentloaded'});
   const directory=page.getByTestId('transporter-directory'),markers=directory.locator('.leaflet-marker-icon');
   await expect(markers).toHaveCount(2,{timeout:45000});
-  if(nf===2&&nd===2){
+  if(nf===nd){
    // Tile servers are external. Wait for the map camera to settle before the
    // optional screenshot; directory discovery works offline from the base tiles.
    await expect(directory.locator('.leaflet-zoom-anim')).toHaveCount(0);
    await page.waitForTimeout(500);
-   await page.screenshot({path:info.outputPath('separate-city-pins.png'),scale:'css'});
+   await page.screenshot({path:info.outputPath(nf===2?'separate-city-pins.png':'separate-singleton-pins.png'),scale:'css'});
   }
   for(const group of directoryGroups(directoryMarkers(projected))){
    const pin=directory.getByTitle(directoryMarkerLabel(group[0]),{exact:false});
    const count=pin.locator('b');
+   const roleColor=directoryClusterStyle(group[0].company).fill;
+   const cssColor='rgb('+[1,3,5].map(i=>parseInt(roleColor.slice(i,i+2),16)).join(', ')+')';
+   const face=pin.locator(group.length>1?'[class*="clusterFace"]':'[class*="artMain"]');
+   await expect(face).toHaveCSS(group.length>1?'background-color':'border-top-color',cssColor);
    if(group.length>1){
     await expect(count).toHaveText(String(group.length));
     await expect(pin.locator('small')).toHaveText(group[0].company?'Fleets':'Drivers');

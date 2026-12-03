@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discoveryFilters,discoveryProfiles } from '../src/lib/mobile/discovery-contract.js';
+test('native source-filter capability must be explicit, singular and recognised',()=>{
+ assert.equal(discoveryFilters(new URLSearchParams('locationSource=GPS')).exampleLocations,undefined);
+ assert.equal(discoveryFilters(new URLSearchParams('locationSource=GPS&exampleLocations=1')).exampleLocations,'1');
+ for(const value of ['yes','1&exampleLocations=0'])assert.throws(()=>discoveryFilters(new URLSearchParams('exampleLocations='+value)));
+});
 test('native discovery rejects caller-selected authority and ambiguous filters',()=>{
  for(const query of ['view=loadgistic','digest=secret','q=a&q=b','status=UNREPORTED','loadType=FTL&status=PARTIAL','nearLat=9','nearLat=9&nearLng=38&truckCityPlaceRef=city','page=1.5','ownerDocs=VEHICLE_OWNERSHIP','truckDocs=VEHICLE_OWNERSHIP,VEHICLE_OWNERSHIP','nearRadiusKm=Infinity']) assert.throws(()=>discoveryFilters(new URLSearchParams(query)));
  assert.throws(()=>discoveryFilters(new URLSearchParams({q:'x'.repeat(121)})));

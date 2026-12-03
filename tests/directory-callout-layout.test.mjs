@@ -54,6 +54,10 @@ test('cluster taps advance at most two zoom levels and open the list at city det
  assert.equal(directoryClusterZoom(10,11),11);
  assert.equal(directoryClusterZoom(11,11),null);
  assert.equal(directoryClusterZoom(14,18),null);
+ const spread=[[90,90],[155,165]];
+ assert.equal(directoryClusterZoom(7,20,{points:spread,viewport:[320,375]}),8);
+ assert.equal(directoryClusterZoom(7,20,{points:spread,viewport:[1200,800]}),9);
+ assert.equal(directoryClusterZoom(7,20,{points:[[50,40],[50,40]],viewport:[320,220]}),9);
 });
 test('a typed overflow tray preserves the viewport and reserves its own touch targets',()=>{
  const records=[{...group('covered',15,12),kind:'company'},{...group('near-tray',260,207),kind:'truck'}];

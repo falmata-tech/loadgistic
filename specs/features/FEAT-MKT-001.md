@@ -29,15 +29,17 @@ visual styles and an accessible operator label. Inside a fleet, the count refers
 to vehicles. Individual rows retain their configuration artwork. Tapping a group
 advances toward its published positions by at most two zoom levels. At city detail
 (zoom 13 or the map's lower maximum), a group that still overlaps opens a list.
-Fleets have navy rounded-square count markers. Drivers have cobalt round count
-markers. The route legend and both clients use established Loadgistic colors. A short triangular tip joins the marker rim and faces
-its original published coordinate. Position the artwork just clear of the city name. A city label, corridor midpoint and private
-reported position retain their distinct geographic meanings across zoom levels.
-Activating a group zooms toward its published locations in steps of up to two
-zoom levels. Nearby locations can then become separate pins. At city detail, a
-group still together opens its chooser. A single pin opens its account or vehicle
-immediately. Back restores the prior map, filters and search. When controls
-leave too little room for a pin, its type-specific list opens without zooming.
+Fleets have navy rounded-square count markers and a matching navy accent around
+each garage. Independent drivers have cobalt round count markers and the same
+cobalt accent around each driver's vehicle. Inside a fleet, vehicle counts and
+individual vehicle markers share their vehicle-category accent. On private maps,
+an individual truck carries the availability color of its corresponding group.
+
+A short triangular tip joins the marker rim and faces the published coordinate.
+The artwork sits clear of the city name. A single pin opens its account or
+vehicle immediately. Back restores the map, filters and search. Where controls
+leave too little room for a pin, its category list remains available.
+
 Public transporter results display the opted-in profile’s @handle. A vehicle also
 shows its unique Loadgistic vehicle number. Search accepts both the current
 `LG-VEH-` prefix and older `LG-TRK-` references to the same vehicle.

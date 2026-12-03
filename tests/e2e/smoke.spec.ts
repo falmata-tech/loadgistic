@@ -1,3 +1,4 @@
+import {capacityRouteStyle} from '../../src/lib/capacity-route-style.js';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {capacityMapColors,capacityStatusPresentation} from '../../src/lib/capacity-status-presentation.js';
@@ -561,7 +562,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(legendColors['partial-status'].background).toBe('rgb(35, 54, 88)');
   expect(legendColors.privacy.border).toContain('rgb(47, 112, 218)');
   const routeKeys=legend.locator('.capacity-route-key svg path');
-  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual(['#155eef','#233658','#1245ac','#647b98']);
+  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual([capacityRouteStyle('current'),capacityRouteStyle('leg',0),capacityRouteStyle('leg',1),capacityRouteStyle('regular')].map(route=>route.color));
   expect(new Set(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).size).toBe(4);
   const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
     (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2&&item.location_lat!=null);

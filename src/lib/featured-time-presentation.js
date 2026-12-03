@@ -2,7 +2,7 @@ import {formatClockTime} from './date-calendar.js';
 
 // The scheduling service uses 24:00 for the end of a broadcast day.
 export function featuredClock(value){
- return formatClockTime(value==='24:00'?'00:00':value);
+ return formatClockTime(value==='24:00'||value==='24:00:00'?'00:00':value);
 }
 
 export function featuredRange(start,end){

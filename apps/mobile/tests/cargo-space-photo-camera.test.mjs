@@ -88,5 +88,5 @@ test('a future-only photo request starts at planned route one and displays its r
   {id:next,label:'B → C',starts:'2026-12-02T23:30:00Z',current:false,pending:true}
  ]});
  const scope=view.find(view.render(),'Button',node=>node.props.label?.startsWith('Planned route'));
- assert.match(scope.props.label,/^Planned route 1 · B → C · Thu, Dec 3, 2026, 02:30 EAT/);
+ assert.match(scope.props.label,/^Planned route 1 · B → C · Thursday, December 3(?:, 2026)?, 2:30 AM EAT/);
 });

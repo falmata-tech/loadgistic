@@ -86,8 +86,8 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  },[frame,restoredCamera]);
  useEffect(()=>{if(ready)fit();},[ready,fit]);
  function select(p:DirectoryProvider,v?:DirectoryTruck){nav.select(p.handle,v&&directoryFleet(p)?v.id:'');setFilterOpen(false);}
- function openPin(members:DirectoryMarker[],now:number){
-  const action=directoryClusterTap(members,cameraState.current,now,directoryMaxZoom);
+ function openPin(members:DirectoryMarker[],points:Point[],now:number){
+  const action=directoryClusterTap(members,cameraState.current,now,directoryMaxZoom,viewport.size?{points,viewport:viewport.size}:undefined);
   if(action.kind==='select'){select(action.member.provider,action.member.truck);return;}
   if(action.kind==='choose'){nav.openGroup(action.keys);return;}
   if(action.kind==='zoom'&&cam.current){
@@ -116,8 +116,8 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   <Map ref={map} onRegionDidChange={event=>{const state=cameraState.current;state.zoom=event.nativeEvent.zoom;if(event.nativeEvent.userInteraction||state.target!==null&&Math.abs(state.zoom-state.target)<.05)state.target=null;callouts.onRegionDidChange(event);nav.remember({camera:{center:event.nativeEvent.center,zoom:event.nativeEvent.zoom}});}} style={s.map} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>setReady(true)}>
    <Camera ref={cam} maxZoom={directoryMaxZoom} initialViewState={{center:[39.5,9],zoom:5}}/>
    {routes.map((r,i)=><GeoJSONSource key={truck?.id+':'+i} id={'directory-route-'+i} data={{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.map(stop=>stop.point)}}}><Layer id={'directory-line-'+i} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityRouteStyle('regular').color,'line-width':capacityRouteStyle('regular').width,'line-dasharray':capacityRouteStyle('regular').dash}}/></GeoJSONSource>)}
-   {slots.map(({members:group,offset})=>{const m=group[0],number=provider&&group.length===1?directoryMarkerNumber(m.truck?.number):'',clusterStyle=group.length>1?directoryClusterStyle(m.company,Boolean(provider)):null;
-    return <MarkerCallout key={m.key} id={'directory-'+m.key} lngLat={m.point} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} shape={clusterStyle&&!clusterStyle.round?'rect':'round'} cornerRadius={clusterStyle&&!clusterStyle.round?12:undefined} color={clusterStyle?.ring} offset={offset} onPress={()=>openPin(group,Date.now())}>
+   {slots.map(({members:group,points,offset})=>{const m=group[0],number=provider&&group.length===1?directoryMarkerNumber(m.truck?.number):'',categoryStyle=directoryClusterStyle(m.company,Boolean(provider)),square=group.length>1&&!categoryStyle.round;
+    return <MarkerCallout key={m.key} id={'directory-'+m.key} lngLat={m.point} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} shape={square?'rect':'round'} cornerRadius={square?12:undefined} color={group.length>1?categoryStyle.ring:categoryStyle.fill} offset={offset} onPress={()=>openPin(group,points,Date.now())}>
      <View accessible accessibilityLabel={group.length===1?directoryMarkerLabel(m):t(directoryClusterStyle(m.company,Boolean(provider)).label)+' ('+group.length+') · '+group.map(directoryMarkerLabel).join(' / ')} style={s.markerBody}><DirectoryMarkerArt group={group} insideFleet={Boolean(provider)}/>{!!number&&<Text allowFontScaling={false} numberOfLines={1} style={s.pinNumber}>{number}</Text>}</View>
     </MarkerCallout>;})}
   </Map>
