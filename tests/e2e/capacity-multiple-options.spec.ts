@@ -47,7 +47,7 @@ test('five current multi-option filter groups remain draft until apply and clear
 async function allPublicItems(page:Page,query:Record<string,string>){
  const items=new Map<string,Record<string,unknown>>();let cursor='';
  for(let count=0;count<20;count++){
-  const params=new URLSearchParams(query);if(cursor)params.set('cursor',cursor);
+  const params=new URLSearchParams({routeScope:'CURRENT',...query});if(cursor)params.set('cursor',cursor);
   const response=await page.request.get(`/api/public/capacity?${params}`);expect(response.ok()).toBe(true);
   const result=await response.json();expect(result.filterError||'').toBe('');
   for(const item of result.items){expect(items.has(item.id)).toBe(false);items.set(item.id,item);}
@@ -56,7 +56,7 @@ async function allPublicItems(page:Page,query:Record<string,string>){
  throw Error('BOUNDED_CAPACITY_FIXTURE_EXCEEDED');
 }
 
-test('multiple configurations form a union while other option groups intersect under actual public matching',async({page})=>{
+test('multiple configurations form a union and intersect with filters on current capacity',async({page})=>{
  test.setTimeout(90_000);
  const first=await allPublicItems(page,{vehicleCategory:configurations[0]}),second=await allPublicItems(page,{vehicleCategory:configurations[1]});
  expect(first.length).toBeGreaterThan(0);expect(second.length).toBeGreaterThan(0);

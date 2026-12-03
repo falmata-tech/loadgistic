@@ -25,23 +25,32 @@ generation uses the same vehicle, route and report IDs. Off-duty and retired
 vehicles retain their duty state. Reporter activity never records a fictitious
 sign-in, review, shipment or physical GPS observation.
 
-The recurring compiler is `scripts/prepare-hosted-example-generation.mjs`.
-Inspect the marked fleet and the two registered private reviewers, capture their
-before-images, rehearse and apply the exact approved generation. Confirm every
-generated report and route through the relevant audience. The four named
-scenarios additionally exercise route photos, permissions and Tracking.
+Confirm every generated report and route through the relevant audience. The four
+named scenarios additionally exercise route photos, permissions and Tracking.
 
 ## Hosted release preparation
 
-The [hosted compiler](../../scripts/prepare-hosted-example-network.mjs) produces SQL files offline. Keep the inspection receipt, before-images and executable SQL in a private release folder. The compiler accepts a frozen UTC calendar date so reviewers and operators see identical dates and SQL. Recompile with a newly reviewed date if the release is delayed past its trip examples.
+The [hosted compiler](../../scripts/prepare-hosted-example-generation.mjs)
+plans the complete refresh of the marked fleet and the two registered private
+reviewer vehicles. Keep inspection receipts, before-images, and generated SQL
+in the protected release folder. Use the reviewed UTC timestamp and generation
+ID for every command in the same release. Refresh the evidence and review if
+the planned departures would already have passed at publication.
+
+Use `node scripts/prepare-hosted-example-generation.mjs` with the arguments
+below. For commands that take `BEFORE`, use the capture from the target schema
+after migrations and any approved private reviewer setup. Keep the pre-migration
+capture with the recovery archive.
 
 | Command | Output |
 | --- | --- |
-| `inspect` | A read-only inventory query for the known example vehicles, their actual provider, active driver and latest report. |
-| `plan RECEIPT YYYY-MM-DD` | The exact existing reports to repair, future itineraries and preferred corridors. |
-| `before RECEIPT YYYY-MM-DD` | A read-only capture of the original route fields on the selected reports. Compare its report IDs to the full planned repair set. |
-| `rehearse RECEIPT YYYY-MM-DD` | Transactional example setup and postconditions ending in rollback. |
-| `apply RECEIPT YYYY-MM-DD` | The same example setup and postconditions ending in commit. |
+| `inspect REVIEWER_BINDINGS` | Read-only inventory for the marked vehicles, owners, active drivers and latest reports. Save the result as `INSPECTION`. |
+| `plan INSPECTION TIMESTAMP RELEASE` | Vehicle bindings, equipment replacements and scheduled options for the full refresh. |
+| `capture INSPECTION TIMESTAMP RELEASE [baseline]` | Read-only before-images. Use `baseline` for the pre-migration recovery capture. |
+| `rehearse INSPECTION TIMESTAMP RELEASE BEFORE` | Run the generation and its readback checks in a transaction that rolls back. |
+| `apply INSPECTION TIMESTAMP RELEASE BEFORE` | Run those checks again and commit the approved generation. |
+| `verify INSPECTION TIMESTAMP RELEASE BEFORE` | Read each vehicle and review workspace after commit. |
+| `rehearse-restore\|restore INSPECTION TIMESTAMP RELEASE BEFORE` | Check the scoped restore, or apply it if approved. |
 
 For the hosted run, verify the project reference, source SHA, migration manifest, backup and recovery, prior public deployment and exact before-images under [production authority](../PRODUCTION_AUTHORITY.md). Inspect again immediately before execution and stop on an ownership, assignment, report or profile change. A truck which moved from a fleet to its original driver keeps its present owner. A driver editing an approved sample trip removes that revision from the visitor preview. Publishing a private capacity update preserves its audience.
 

@@ -77,7 +77,7 @@ test('copy polish keeps admin, member and transporter profile controls usable',a
   const org=checked(await service.from('organizations').select('id,handle').eq('handle','blueline-transport').single());
   expect(checked(await service.from('company_pages').select('published').eq('organization_id',org.id).single()).published).toBe(true);
   await page.goto(`/@${org.handle}`);
-  await expect(page.locator('.provider-map-workbench .leaflet-container')).toBeVisible();
+  await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
   await expect(page.locator('.provider-fleet-disclosure')).toHaveCount(0);
   await expect(page.getByText('Active fleet',{exact:true})).toHaveCount(0);
   await expect(page.locator('.ethiopia-map-label')).toHaveCount(0);

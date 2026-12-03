@@ -51,7 +51,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     const scope=org?{organization_id:org}:{provider_profile_id:provider};
     checked(await service.rpc('accept_content_policy',{actor_user_id:actor,policy_version:'2026-10-09'}));
     const region=checked(await service.from('company_pages').select('base_region_code').not('base_region_code','is',null).limit(1).single()).base_region_code;
-    checked(await service.from('company_pages').insert({...scope,published:true,base_region_code:region,contact_phone:'+251911111111',show_contact_phone:true,contact_email:'hidden-business@example.invalid',show_contact_email:false,contact_whatsapp:'PRIVATE-WHATSAPP',show_contact_whatsapp:false,contact_website:'https://private-website.invalid',show_contact_website:false}));
+    checked(await service.from('company_pages').insert({...scope,published:true,directory_listed:true,base_region_code:region,contact_phone:'+251911111111',show_contact_phone:true,contact_email:'hidden-business@example.invalid',show_contact_email:false,contact_whatsapp:'PRIVATE-WHATSAPP',show_contact_whatsapp:false,contact_website:'https://private-website.invalid',show_contact_website:false}));
     checkpoint('CREATE_TRUCKS');vehicles=checked(await service.from('vehicles').insert(Array.from({length:count+1},(_,index)=>({...scope,platform_number:`PG-${suffix}-${String(index+1).padStart(3,'0')}`,label:'Synthetic paging truck',category:'TRUCK',make:'Test',model:'Paging',cargo_configuration:'Heavy rigid',plate:`PRIVATE-PLATE-${suffix}`,active:index<count,use_basis:'OWNED'}))).select('id,platform_number,active').order('platform_number'));manifest();
     const activeVehicles=vehicles.filter(vehicle=>vehicle.active);expect(activeVehicles).toHaveLength(count);
     // Deliberately reviewed fictional evidence qualifies only this owned test
@@ -101,13 +101,13 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
         location_precision_km:20,location_source:'DEVICE_OBSCURED',accepts_full_load:true,accepts_partial_load:false,updated_by:driverByTruck.get(vehicle.id),
         updated_at:new Date(now).toISOString(),expires_at:new Date(now+86400000).toISOString(),availability_geometry:'ROUTE',work_radius_km:30,
         current_route_origin:'Addis Ababa',current_route_destination:'Bishoftu',current_origin_lat:9.03,current_origin_lng:38.74,current_destination_lat:8.75,current_destination_lng:38.99,
-        current_route_points_json:[{label:'Addis Ababa',lat:9.03,lng:38.74},{label:'Bishoftu',lat:8.75,lng:38.99}]
+        current_route_points_json:[{place_ref:'builtin:addis ababa',label:'Addis Ababa',lat:9.03,lng:38.74},{place_ref:'builtin:bishoftu',label:'Bishoftu',lat:8.75,lng:38.99}]
       }))));
     }
     checkpoint('PUBLIC_PROFILE');
     await page.goto(`/@${handle}`);
     await expect(page.locator('.provider-profile-facts')).toContainText(`${count} active ${count===1?'vehicle':'vehicles'}`);
-    await expect(page.locator('.provider-map-workbench .leaflet-container')).toBeVisible();
+    await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
     await expect(page.locator('.provider-fleet-disclosure,.provider-truck-card,.provider-corridor-list')).toHaveCount(0);
     const information=page.locator('.provider-profile-documents');
     await expect(information.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();
@@ -138,10 +138,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
       }
     }
     expect([...seen.keys()].sort()).toEqual(activeVehicles.map(vehicle=>vehicle.platform_number).sort());
-    if(kind==='large'){
-      expect(seen.get(vehicles[100].platform_number).capacity).toBeTruthy();
-      for(const index of [101,102,103,104])expect(seen.get(vehicles[index].platform_number).capacity).toBeNull();
-    }
+    for(const truck of seen.values())expect(truck.capacity).toBeNull();
     const overflow=await readPage('999999');
     expect(overflow.fleet.page).toBe(pages);
     for(const invalid of ['-1','1.5','2147483648']){
@@ -153,7 +150,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     await page.goto(`/@${handle}?truckPage=2`);
     await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
     await expect(page.locator('.provider-microsite')).toHaveCount(0);
-    await expect(page.locator('.provider-map-workbench')).toHaveCount(0);
+    await expect(page.getByTestId('transporter-directory')).toHaveCount(0);
     expect(await page.content()).not.toContain(`PG-${suffix}-`);checkpoint('COMPLETE');
   }catch(error){bodyFailed=true;bodyError=error;failedStage=stage;try{evidence();}catch{/* Preserve the original assertion even if writing evidence fails. */}}
   finally{

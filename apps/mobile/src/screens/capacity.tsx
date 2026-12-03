@@ -104,8 +104,8 @@ export default function App() {
 }
 export function BusinessCapacityMap({context}:{context:BusinessCapacityContext}){return <Capacity key={context.scopeKey} initialQuery="" initialMode="private" initialFilters={{}} business={context}/>;}
 export function AccountCapacityMap({context}:{context:AccountCapacityContext}){return <Capacity key={context.scopeKey} initialQuery="" initialMode="private" initialFilters={{}} account={context}/>;}
-export function PublicCapacityHome({active}:{active:boolean;initialQuery?:string;initialFilters?:TruckFilters}){
- return active?<TransporterDirectory signedIn/>:null;
+export function PublicCapacityHome({active,initialQuery=''}:{active:boolean;initialQuery?:string}){
+ return active?<TransporterDirectory signedIn initialQuery={initialQuery.trim().slice(0,100)}/>:null;
 }
 export function ProviderFleetMap({handle}:{handle:string}){
  const {session}=useAccount();
@@ -229,7 +229,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       </View>}
       {brokerId?<BrokerSavedLanes workspaceId={brokerId} filters={laneFilters} request={laneRequest} privateMarket={mode==='private'}/>:null}
     </View>}
-    {directory?<View testID="directory-map-workspace" style={[styles.map,styles.framedMap]}><TransporterDirectory business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/></View>:<View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} examplesDisclosed={examplesDisclosed} examplePhoto={signedOutPrivate} items={mode === 'private' && !signedOutPrivate&&!sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
+    {directory?<View testID="directory-map-workspace" style={[styles.map,styles.framedMap]}><TransporterDirectory initialQuery={initialQuery.trim().slice(0,100)} business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/></View>:<View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} examplesDisclosed={examplesDisclosed} examplePhoto={signedOutPrivate} items={mode === 'private' && !signedOutPrivate&&!sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
 
       {canLoad&&!profileMap&&<View onLayout={event=>setControlsHeight(event.nativeEvent.layout.height)} style={styles.mapToolbar}><View style={styles.mapButtons}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Search transporters')} aria-expanded={drawer} accessibilityState={{expanded:drawer}} onPress={()=>{if(selected)setSelected(null);if(drawer)closeSearch();else setDrawer(true);}}

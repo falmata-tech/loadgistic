@@ -137,10 +137,10 @@ begin
  perform pg_temp.require(shared_payload->'planned_legs'->1->>'inquiries'='true' and shared_payload->>'available_percent'='40','matching return retains separate current space and future inquiry intent');
  perform pg_temp.require(not public.capacity_payload_matches(shared_payload,route_query||'{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.54,"destination_lng":39.27}'),'outbound route cannot borrow the return date');
  perform pg_temp.require(not exists(select 1 from public.public_capacity_page('{}') where payload?'planned_legs'),'public preview does not disclose private itineraries');
- legs:=jsonb_build_array(legs->1,legs->0,(legs->0)||'{"starts":"","ends":""}'::jsonb);
+ legs:=jsonb_build_array(legs->1,(legs->0)||'{"starts":"","ends":""}'::jsonb);
  result:=public.vehicle_trip_workspace(real_actor,real_truck,result||jsonb_build_object('legs',legs));
- perform pg_temp.require(jsonb_array_length(public.vehicle_visible_trip_legs(real_truck))=3,'out-of-order and undated independent plans are allowed');
- perform pg_temp.require(jsonb_array_length(public.provider_capacity_workspace(real_actor)->'capacities'->0->'planned_legs')=3,'driver Home receives the same plans');
+ perform pg_temp.require(jsonb_array_length(public.vehicle_visible_trip_legs(real_truck))=2,'out-of-order and undated independent plans are allowed');
+ perform pg_temp.require(jsonb_array_length(public.provider_capacity_workspace(real_actor)->'capacities'->0->'planned_legs')=2,'driver Home receives the same plans');
  begin
   perform public.set_provider_assigned_vehicle_duty(real_actor,jsonb_build_object('vehicle_id',real_truck,'on_duty',false));
   perform pg_temp.require(public.vehicle_visible_trip_legs(real_truck)='[]','Off Duty retires all routes');
@@ -148,18 +148,24 @@ begin
  exception when raise_exception then if sqlerrm<>'ROLLBACK_TEST_DUTY' then raise;end if;end;
  -- Two commitments can overlap. The transporter estimates each, and explicitly starts one.
  begin
-  legs:=jsonb_build_array(reverse_leg||'{"reserved":100}'::jsonb,reverse_leg||'{"reserved":20}'::jsonb,reverse_leg);
+  legs:=jsonb_build_array(reverse_leg||'{"reserved":100}'::jsonb,reverse_leg||'{"reserved":20}'::jsonb);
   plan:=public.vehicle_trip_workspace(real_actor,real_truck,result||jsonb_build_object('legs',legs));
   select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED","status":"FULL"}')
    where payload->>'vehicle_id'=real_truck::text;
   perform pg_temp.require(shared_payload->'matched_routes'=jsonb_build_array(plan->'legs'->0->>'route_id') and shared_payload->>'available_percent'='40','fully reserved future route leaves current space unchanged');
   perform pg_temp.require(public.private_route_space_matches(shared_payload,route_query||'{"route_scope":"PLANNED","min_available_percent":75}')=jsonb_build_array(plan->'legs'->1->>'route_id'),'only route with an explicit sufficient estimate matches');
-  perform pg_temp.require(public.private_route_space_matches(shared_payload,'{"route_scope":"PLANNED","freshness":"UPDATE_NEEDED"}')=jsonb_build_array(plan->'legs'->2->>'route_id'),'unreported planned space is never fresh because a different route was updated');
+  plan:=public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object(
+   'legs',jsonb_build_array(
+    (legs->0)||jsonb_build_object('route_id',plan->'legs'->0->'route_id'),
+    (legs->1)||jsonb_build_object('route_id',plan->'legs'->1->'route_id','reserved',null))));
+  select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED","status":"FULL"}')
+   where payload->>'vehicle_id'=real_truck::text;
+  perform pg_temp.require(public.private_route_space_matches(shared_payload,'{"route_scope":"PLANNED","freshness":"UPDATE_NEEDED"}')=jsonb_build_array(plan->'legs'->1->>'route_id'),'unreported planned space is never fresh because a different route was updated');
   perform pg_temp.require(public.private_route_space_matches(shared_payload||jsonb_build_object('available_percent_reported_at',now()-interval '2 days'),'{"route_scope":"CURRENT","freshness":"FRESH"}')='[]','current partial freshness follows the estimate');
   perform pg_temp.require(public.private_route_space_matches(shared_payload,'{"route_scope":"CURRENT","status":"FULL"}')='[]','future full never implies current full');
   select id into original_offer from public.capacities where vehicle_id=real_truck order by updated_at desc,id desc limit 1;
   result:=public.start_vehicle_planned_route(real_actor,real_truck,plan||jsonb_build_object('route_id',plan->'legs'->0->>'route_id','available_percent',0));
-  perform pg_temp.require(result->>'current_id'=plan->'legs'->0->>'route_id' and jsonb_array_length(result->'legs')=2,'starting preserves trip identity and only consumes one planned route');
+  perform pg_temp.require(result->>'current_id'=plan->'legs'->0->>'route_id' and jsonb_array_length(result->'legs')=1,'starting preserves trip identity and only consumes one planned route');
   perform pg_temp.require((select market_status='FULL' and available_percent=0 from public.capacities where vehicle_id=real_truck order by updated_at desc,id desc limit 1),'explicitly confirmed full on started route');
   begin perform public.start_vehicle_planned_route(real_actor,real_truck,plan||jsonb_build_object('route_id',plan->'legs'->1->>'route_id','available_percent',50));
    raise exception 'STALE_START';exception when raise_exception then if sqlerrm<>'TRIP_PLAN_CHANGED' then raise;end if;end;

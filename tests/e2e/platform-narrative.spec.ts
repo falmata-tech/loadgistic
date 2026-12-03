@@ -110,10 +110,11 @@ test('native About stays audience-led in four supported languages and preserves 
     await expect(page.getByRole('radio',{name:translated(catalog,'Plan freight with your transporters'),exact:true})).toBeChecked();
     await page.goto('http://localhost:8084/');
     await expect(page.getByRole('heading',{name:translated(catalog,capacityIntroduction.title),exact:true})).toBeVisible();
-    await expect(page.getByRole('tab',{name:translated(catalog,'Example Network'),exact:true})).toHaveAttribute('aria-selected','true');
-    await page.getByRole('tab',{name:translated(catalog,'Private Network'),exact:true}).click();
-    await expect(page.getByRole('heading',{name:translated(catalog,'Private Network'),exact:true})).toBeVisible();
-    await expect(page.getByText(translated(catalog,'Sign in to see vehicles your transport partners share with you.'),{exact:true})).toBeVisible();
+    await expect(page.getByRole('tab',{name:translated(catalog,'All Transporters'),exact:true})).toHaveAttribute('aria-selected','true');
+    await page.getByRole('tab',{name:translated(catalog,'Your Private Network'),exact:true}).click();
+    await expect(page.getByRole('tab',{name:translated(catalog,'Your Private Network'),exact:true})).toHaveAttribute('aria-selected','true');
+    await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
+    await expect(page.getByText(translated(catalog,'Explore example trucks. Create your network to see the vehicles your partners share.'),{exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`native-network-${locale}.png`)});
     await page.goto('http://localhost:8084/about');

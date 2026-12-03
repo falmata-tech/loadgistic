@@ -10,10 +10,10 @@ import {useLanguage} from '../localization/provider';
 import {useBlockedProviders} from '../hooks/content-blocks';
 import {directoryGroups,directoryMarkers,directoryOptions,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,readDirectory,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
 
-export function TransporterDirectory({handle='',business=false,signedIn=false}:{handle?:string;business?:boolean;signedIn?:boolean}){
+export function TransporterDirectory({handle='',business=false,signedIn=false,initialQuery=''}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string}){
  const {t}=useLanguage(),{blocked}=useBlockedProviders(),cam=useRef<CameraRef>(null);
  const [rows,setRows]=useState<DirectoryProvider[]>([]),[state,setState]=useState('loading'),[retry,setRetry]=useState(0);
- const [chosen,setChosen]=useState(handle),[truckId,setTruck]=useState(''),[list,setList]=useState(false),[query,setQuery]=useState(''),[cluster,setCluster]=useState<DirectoryMarker[]>([]);
+ const [chosen,setChosen]=useState(handle),[truckId,setTruck]=useState(''),[list,setList]=useState(Boolean(initialQuery)),[query,setQuery]=useState(initialQuery),[cluster,setCluster]=useState<DirectoryMarker[]>([]);
  const [ready,setReady]=useState(false),[wide,setWide]=useState(false);
  useFocusEffect(useCallback(()=>{
   const ctrl=new AbortController();
