@@ -42,10 +42,10 @@ begin
  perform set_provider_vehicle_publication(owner_id,truck_id,'LIVE');
  perform refresh_provider_capacity_location(driver_id,jsonb_build_object('vehicle_id',truck_id,'approximate_lat',41.8781,'approximate_lng',-87.6298,'location_precision_km',20));
  select current_route_points_json into strict route_points from capacities where availability_geometry='ROUTE' and jsonb_array_length(current_route_points_json)>=2 limit 1;
- broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Launch broker','handle','launch-broker-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
- foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign broker','handle','launch-foreign-'||substr(foreign_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform decide_account_connection(broker_id,connection_id,'ACCEPT');
+ broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Launch broker','handle','launch-broker-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign broker','handle','launch-foreign-'||substr(foreign_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(request_account_connection(broker_id,'ORGANIZATION',org_id)->>'id')::uuid;
+ perform decide_account_connection(owner_id,connection_id,'ACCEPT');
  perform grant_account_capacity_access(owner_id,connection_id,truck_id);
  command:=jsonb_build_object('vehicle_id',truck_id,'availability_geometry','ROUTE','location_source','PRESERVE_DRIVER','sharing_mode','BOTH','current_route_places',route_points,'accepts_multi_pick',true,'accepts_multi_drop',false);
  foreach status_value in array array['EMPTY','PARTIAL'] loop

@@ -12,7 +12,12 @@ export function cargoPhotoApiPathAllowed(value,method){
  const [path,query,extra]=value.split('?');
  if(extra!==undefined||!query)return false;
  const params=new URLSearchParams(query);
+ if(path===collection)return cargoPhotoScopeAllowed(params);
  if(params.size!==1)return false;
- if(path===collection)return vehicleId.test(params.get('vehicleId')||'');
  return photoPath.test(path)&&params.get('format')==='base64';
+}
+
+export function cargoPhotoScopeAllowed(params){
+ return params.getAll('vehicleId').length===1&&vehicleId.test(params.get('vehicleId')||'')
+  &&(params.size===1||params.size===2&&params.getAll('routeId').length===1&&vehicleId.test(params.get('routeId')||''));
 }

@@ -49,6 +49,13 @@ function accessMessage(payload){
 }
 
 export function buildEmailMessage(payload){
+  if(payload?.template==='capacity-reminder'){
+    const title='Your private network needs a capacity update';
+    const intro='Open Updates in Loadgistic to see which shared truck needs a current route or space estimate. Your transport partners use these updates to plan freight.';
+    const preference='You enabled email reminders while away. You can turn them off in Updates.';
+    return {...payload,subject:title,text:[intro,text(payload.url),preference].join('\n\n'),
+      html:emailHtml(title,[`<p>${escapeHtml(intro)}</p>`,`<p><a href="${escapeHtml(payload.url)}">Open Loadgistic</a></p>`,`<p>${escapeHtml(preference)}</p>`])};
+  }
   if(payload?.template==='fleet-driver-invitation'){
     const title='You’re invited to join a fleet on Loadgistic';
     const intro=`${text(payload.organizationName)} invited you to join as a Fleet driver.`;

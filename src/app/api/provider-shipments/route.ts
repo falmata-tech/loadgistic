@@ -10,12 +10,16 @@ export async function POST(request:NextRequest){
   const user=await getCurrentUser();
   if(!user)return NextResponse.json({error:'Log in to start Tracking.'},{status:401});
   const form=await request.formData();
+  const passingPlaceRef=text(form,'passingPlaceRef');
+  if(text(form,'passing')&&!passingPlaceRef){
+    return NextResponse.json({error:'Choose a passing-through city from the search results.'},{status:400});
+  }
   let created;
   try{
     created=await createProviderShipment(user,{
       vehicleId:text(form,'vehicleId'),
       origin:text(form,'origin'),originPlaceRef:text(form,'originPlaceRef'),
-      passingPlaceRef:text(form,'passingPlaceRef'),
+      passingPlaceRef,
       destination:text(form,'destination'),destinationPlaceRef:text(form,'destinationPlaceRef'),
       cargoSummary:text(form,'cargoSummary'),customerEmail:text(form,'customerEmail'),
       additionalRecipientEmails:text(form,'additionalRecipientEmails').split(/[\s,;]+/).filter(Boolean),

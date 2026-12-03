@@ -34,7 +34,7 @@ begin
   and public.native_review_account_allowed(review_staff),'REVIEW_LOGIN_FIXTURE_INVALID');
 
  review_business:=(public.business_workspace_create(review_owner,jsonb_build_object('name',token||' sample',
-  'handle','playbiz-'||substr(review_owner::text,1,12),'kind','BROKER'))->>'id')::uuid;
+  'handle','playbiz-'||substr(review_owner::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
  real_business:=(public.business_workspace_create(real_owner,jsonb_build_object('name',token||' ordinary',
   'handle','realbiz-'||substr(real_owner::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
  update public.app_review_accounts set capacity_digest=review_capacity_digest,

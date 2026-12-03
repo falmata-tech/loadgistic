@@ -20,7 +20,7 @@ begin
   item:=item||jsonb_build_object('availability_geometry','ROUTE','current_route_points',current_route,
     'capacity_area_boundary','[]'::jsonb,'recurring_corridors',jsonb_build_array(jsonb_build_object('geometry','RADIUS','area_boundary',eastern_area)));
   query:='{"origin_lat":9.35,"origin_lng":42.10,"destination_lat":9.35,"destination_lng":42.80,"origin_radius_km":5,"destination_radius_km":5}';
-  if not public.capacity_payload_matches(item,query) then raise exception 'PARTIAL_PREFERRED_AREA_REJECTED';end if;
+  if public.capacity_payload_matches(item,query) then raise exception 'PARTIAL_PREFERRED_AREA_MATCHED';end if;
   if public.capacity_payload_matches(item,'{"origin_lat":9.006,"origin_lng":38.732,"destination_lat":9.35,"destination_lng":42.8,"origin_radius_km":5,"destination_radius_km":5}') then
     raise exception 'SPLIT_CURRENT_PREFERRED_ENDPOINTS_MATCHED';end if;
   if not public.capacity_payload_matches(item,'{"area_lat":9.006,"area_lng":38.732,"area_radius_km":5}')
@@ -29,15 +29,15 @@ begin
     then raise exception 'EXPLICIT_AREA_GEOMETRY_BYPASSED';end if;
   item:=item||jsonb_build_object('availability_geometry','RADIUS','capacity_area_boundary',addis_area,
     'current_route_points','[]'::jsonb,'recurring_corridors',jsonb_build_array(jsonb_build_object('geometry','ROUTE','route_points',current_route)));
-  if not public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5}')
-    then raise exception 'PREFERRED_ROUTE_ENDPOINT_AREA_QUERY_MISSING';end if;
+  if public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5}')
+    then raise exception 'PREFERRED_ROUTE_ENDPOINT_FALSE_POSITIVE';end if;
   if public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5,"geometry":"RADIUS"}')
     then raise exception 'PREFERRED_ROUTE_IGNORED_EXPLICIT_GEOMETRY';end if;
-  if not public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5,"geometry":"ROUTE"}')
-    then raise exception 'EXPLICIT_ROUTE_GEOMETRY_LOST';end if;
+  if public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5,"geometry":"ROUTE"}')
+    then raise exception 'EXPLICIT_ROUTE_WITH_ONLY_PREFERRED_MATCHED';end if;
   item:=item||jsonb_build_object('status','EMPTY');
-  if not public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5}')
-    then raise exception 'EMPTY_PREFERRED_ROUTE_AREA_QUERY_MISSING';end if;
+  if public.capacity_payload_matches(item,'{"area_lat":8.517,"area_lng":39.261,"area_radius_km":5}')
+    then raise exception 'EMPTY_PREFERRED_ROUTE_FALSE_POSITIVE';end if;
   item:=item||jsonb_build_object('availability_geometry','ROUTE','current_route_points',current_route,
     'capacity_area_boundary','[]'::jsonb,'recurring_corridors','[]'::jsonb);
   if not public.capacity_payload_matches(item,'{"area_lat":9.006,"area_lng":38.732,"area_radius_km":5}')
@@ -63,12 +63,12 @@ begin
    or direct_result->'items'->0->>'kind' is distinct from 'COMPANY'
    or direct_result->'items'->0->>'capacity_id' is not null)
   then raise exception 'PROFILE217_COMPLETE_OFFER_OR_FILTER_FAILED: %',label;end if;
- if newly_matching then
+ if newly_matching and expected=1 then
   baseline:=public.capacity_search_results_public_fast_pre_offer217(
    jsonb_build_object('capacity_id',query->>'capacity_id','q',query->>'q'),1);
   if (old_result->>'total')::integer is distinct from 0 or expected<>1 or direct_result is distinct from baseline
    then raise exception 'PROFILE217_INTENDED_DELTA_OR_ACCOUNT_JSON_DRIFT: %',label;end if;
- elsif direct_result is distinct from old_result then
+ elsif not newly_matching and direct_result is distinct from old_result then
   raise exception 'PROFILE217_UNAFFECTED_ACCOUNT_JSON_DRIFT: %',label;
  end if;
 end $$;
@@ -113,9 +113,9 @@ begin
   where assignment.vehicle_id=fixture.vehicle_id and assignment.driver_user_id=fixture.driver_id and assignment.active;
  perform set_provider_vehicle_publication(owner_id,vehicle_id,'LIVE');
  perform refresh_provider_capacity_location(driver_id,jsonb_build_object('vehicle_id',vehicle_id,'approximate_lat',9.006,'approximate_lng',38.732,'location_precision_km',20));
- workspace_id:=(business_workspace_create(broker_id,jsonb_build_object('name','Synthetic offer broker','handle','offer-broker-'||left(broker_id::text,12),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(request_account_connection(owner_id,'BUSINESS',workspace_id)->>'id')::uuid;
- perform decide_account_connection(broker_id,connection_id,'ACCEPT');
+ workspace_id:=(business_workspace_create(broker_id,jsonb_build_object('name','Synthetic offer broker','handle','offer-broker-'||left(broker_id::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(request_account_connection(broker_id,'ORGANIZATION',organization_id)->>'id')::uuid;
+ perform decide_account_connection(owner_id,connection_id,'ACCEPT');
  grant_id:=(grant_account_capacity_access(owner_id,connection_id,vehicle_id)->>'id')::uuid;
  area_places:='[{"place_ref":"builtin:holeta"},{"place_ref":"builtin:sebeta"},{"place_ref":"builtin:bishoftu"},{"place_ref":"builtin:sululta"}]';
  route_places:='[{"place_ref":"builtin:harar"},{"place_ref":"builtin:jigjiga"}]';
@@ -158,20 +158,20 @@ begin
  if route_first is null then raise exception 'PREFERRED_ROUTE_FIXTURE_NOT_PUBLISHED';end if;
  query:=jsonb_build_object('capacity_id',capacity_id,'status','PARTIAL',
    'area_lat',(route_first->>'lat')::double precision,'area_lng',(route_first->>'lng')::double precision,'area_radius_km',5);
- if (select count(*) from public_capacity_page(query,null,null,14))<>1
-   or (select count(*) from capacity_search_public_rows(query,null,null,14))<>1
-   or (select coalesce(sum((payload->>'count')::integer),0) from public_capacity_clusters(query||'{"viewport":[38,8,44,11]}'::jsonb))<>1
-   or (select count(*) from account_capacity_filtered_page(broker_id,digest,null,null,100,query))<>1
-   or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>1
+ if (select count(*) from public_capacity_page(query,null,null,14))<>0
+   or (select count(*) from capacity_search_public_rows(query,null,null,14))<>0
+   or (select coalesce(sum((payload->>'count')::integer),0) from public_capacity_clusters(query||'{"viewport":[38,8,44,11]}'::jsonb))<>0
+   or (select count(*) from account_capacity_filtered_page(broker_id,digest,null,null,100,query))<>0
+   or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>0
  then raise exception 'PREFERRED_ROUTE_AREA_QUERY_AUDIENCE_PARITY';end if;
- perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),1,'PARTIAL_PREFERRED_ROUTE_AREA',true);
+ perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),0,'PARTIAL_PREFERRED_ROUTE_AREA',true);
  query:=jsonb_build_object('capacity_id',capacity_id,'status','PARTIAL','direction_mode','DIRECT',
    'origin_lat',9.350,'origin_lng',42.800,'destination_lat',9.296,'destination_lng',42.115,
    'origin_radius_km',5,'destination_radius_km',5);
- if (select count(*) from public_capacity_page(query,null,null,14))<>1
-   or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>1
+ if (select count(*) from public_capacity_page(query,null,null,14))<>0
+   or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>0
  then raise exception 'PREFERRED_REVERSE_ROUTE_NOT_DISCOVERABLE';end if;
- perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),1,'PREFERRED_REVERSE_DIRECTION');
+ perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),0,'PREFERRED_REVERSE_DIRECTION',true);
  query:=jsonb_build_object('capacity_id',capacity_id,'origin_lat',9.006,'origin_lng',38.732,
    'destination_lat',9.296,'destination_lng',42.115,'origin_radius_km',5,'destination_radius_km',5);
  if exists(select 1 from public_capacity_page(query,null,null,14))
@@ -229,16 +229,17 @@ begin
  query:=jsonb_build_object('capacity_id',capacity_id,'status','PARTIAL','geometry','RADIUS',
    'origin_lat',9.006,'origin_lng',38.732,'destination_lat',8.919,'destination_lng',38.600,
    'origin_radius_km',5,'destination_radius_km',5);
- if (select count(*) from public_capacity_page(query,null,null,14))<>1
-   or (select count(*) from capacity_search_public_rows(query,null,null,14))<>1
-   or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>1
+ if (select count(*) from public_capacity_page(query,null,null,14))<>0
+   or (select count(*) from capacity_search_public_rows(query,null,null,14))<>0
+   or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>0
  then raise exception 'PARTIAL_PREFERRED_AREA_NOT_DISCOVERABLE';end if;
- perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),1,'PARTIAL_PREFERRED_AREA',true);
+ perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),0,'PARTIAL_PREFERRED_AREA',true);
  if exists(select 1 from public_capacity_page(jsonb_build_object('capacity_id',capacity_id,'geometry','ROUTE',
    'origin_lat',9.350,'origin_lng',42.800,'destination_lat',9.296,'destination_lng',42.115,
    'origin_radius_km',5,'destination_radius_km',5,'direction_mode','DIRECT'),null,null,14))
  then raise exception 'CURRENT_ROUTE_DIRECTION_LOST';end if;
  perform pg_temp.assert_public_profile_offer217(jsonb_build_object('capacity_id',capacity_id,'q','offer-'||organization_id,'geometry','ROUTE','origin_lat',9.350,'origin_lng',42.800,'destination_lat',9.296,'destination_lng',42.115,'origin_radius_km',5,'destination_radius_km',5,'direction_mode','DIRECT'),0,'PLANNED_DIRECTION_AND');
+ query:=jsonb_build_object('capacity_id',capacity_id,'status','PARTIAL','area_lat',(route_first->>'lat')::double precision,'area_lng',(route_first->>'lng')::double precision,'area_radius_km',5);
  update capacities set updated_at=now()-interval '4 days',expires_at=now()-interval '3 days'
   where capacities.vehicle_id=fixture.vehicle_id and id<>capacity_id;
  update capacities set updated_at=now()-interval '2 days',expires_at=now()-interval '1 day' where id=capacity_id;

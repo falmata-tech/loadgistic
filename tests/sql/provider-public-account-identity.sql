@@ -13,6 +13,7 @@ begin
  (actor,'identity167-'||actor||'@example.test',now(),'{}'),(other_actor,'identity167-'||other_actor||'@example.test',now(),'{}'),
  (company_actor,'identity167-'||company_actor||'@example.test',now(),'{}'),(employee,'identity167-'||employee||'@example.test',now(),'{}'),
  (new_actor,'identity167-'||new_actor||'@example.test',now(),'{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(actor,company_actor);
  update profiles set active=true,role='DRIVER',drives_truck=true,first_name='Aster Hana',last_name=private_marker,full_name='Aster Hana '||private_marker where id=actor;
  update profiles set active=true,role='DRIVER',first_name='Unrelated',last_name=private_marker where id=other_actor;
  update profiles set active=true,role='TRANSPORTER',drives_truck=true,first_name='Company Manager',last_name=private_marker where id=company_actor;

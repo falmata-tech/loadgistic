@@ -24,7 +24,7 @@ export function capacityClusterCellSize(zoom){
 }
 
 function markerStatus(status){
-  return status==='PARTIAL'?'PARTIAL':'EMPTY';
+  return ['PARTIAL','EMPTY','FULL'].includes(status)?status:null;
 }
 
 function stableEntryOrder(first,second){
@@ -142,6 +142,7 @@ export function buildCapacityMarkerGroups(entries,zoom){
     const values=[candidate.lat,candidate.lng,candidate.x,candidate.y];
     if(!candidate.id||values.some(value=>!Number.isFinite(value)))continue;
     const status=markerStatus(candidate.status);
+    if(!status)continue;
     const cellX=Math.floor(candidate.x/cellSize);
     const cellY=Math.floor(candidate.y/cellSize);
     const cellKey=`${cellX}:${cellY}`;
@@ -165,12 +166,14 @@ export function buildCapacityMarkerGroups(entries,zoom){
       const anchor={lat:lat/members.length,lng:lng/members.length};
       const projectedAnchor={x:x/members.length,y:y/members.length};
       const baseOffset=PART_VISUAL_OFFSETS[part%PART_VISUAL_OFFSETS.length];
-      const hasBothStatuses=statusesByCell.get(members[0].cellKey)?.size>1;
+      const statusCount=statusesByCell.get(members[0].cellKey).size;
       // Keep unlike statuses individually readable when they occupy the same
       // market cell. This is a display-only offset: the geographic anchor and
       // cluster membership stay tied to the declared truck coordinates.
-      const statusOffset=hasBothStatuses?(members[0].status==='EMPTY'?-32:32):0;
-      const maximumX=Math.sqrt(Math.max(0,MAX_VISUAL_OFFSET_PX**2-baseOffset[1]**2));
+      const thirdAnchor=statusCount===3&&members[0].status==='FULL';
+      const offsetY=thirdAnchor?-MAX_VISUAL_OFFSET_PX:baseOffset[1];
+      const statusOffset=statusCount>1?(members[0].status==='EMPTY'?-32:32):0;
+      const maximumX=Math.sqrt(Math.max(0,MAX_VISUAL_OFFSET_PX**2-offsetY**2));
       const offsetX=Math.max(-maximumX,Math.min(maximumX,baseOffset[0]+statusOffset));
       groups.push({
         key:`${bucketKey}:${part}:${memberIds.join(':')}`,
@@ -179,7 +182,7 @@ export function buildCapacityMarkerGroups(entries,zoom){
         memberIds,
         anchor,
         projectedAnchor,
-        visualOffset:{x:offsetX,y:baseOffset[1]},
+        visualOffset:{x:offsetX,y:offsetY},
         part,
         partCount
       });

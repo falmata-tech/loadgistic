@@ -26,6 +26,7 @@ begin
  (owner_id,owner_id||'@example.test',now(),'{}','{}'),(driver_id,driver_id||'@example.test',now(),'{}','{}'),
  (other_driver,other_driver||'@example.test',now(),'{}','{}'),
  (broker_id,broker_id||'@example.test',now(),'{}','{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
  update profiles set active=true,role='TRANSPORTER',full_name='Synthetic world owner' where id=owner_id;
  update profiles set active=true,role='DRIVER',drives_truck=true,full_name='Synthetic foreign driver' where id=other_driver;
  update profiles set active=true,role='SHIPPER' where id=broker_id;
@@ -59,9 +60,9 @@ begin
   begin perform refresh_provider_capacity_location(driver_id,command||malformed);raise exception 'INVALID_WORLD_FIX_ACCEPTED';exception when raise_exception then if sqlerrm<>(case when malformed ? 'location_precision_km' then 'INVALID_LOCATION_PRIVACY' else 'INVALID_APPROXIMATE_LOCATION' end) then raise;end if;end;
  end loop;
  select current_route_points_json into strict route_points from capacities where availability_geometry='ROUTE' and jsonb_array_length(current_route_points_json)>=2 limit 1;
- broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','World load broker','handle','world-broker-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform decide_account_connection(broker_id,connection_id,'ACCEPT');
+ broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','World load broker','handle','world-broker-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(request_account_connection(broker_id,'ORGANIZATION',org_id)->>'id')::uuid;
+ perform decide_account_connection(owner_id,connection_id,'ACCEPT');
  perform grant_account_capacity_access(owner_id,connection_id,truck_id);
  perform set_provider_capacity_sharing(owner_id,truck_id,'BOTH');
  select count(*) into capacity_count from capacities where vehicle_id=truck_id;

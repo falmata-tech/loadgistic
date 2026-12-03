@@ -14,7 +14,12 @@ export async function POST(request:NextRequest){
   const json=(body:{ok?:boolean;error?:string},status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
   const user=await getCurrentUser();
   if(!user)return wantsJson?json({error:'Sign in again to save your preferred route.'},401):NextResponse.redirect(new URL('/login',request.url),303);
-  const form=await request.formData();const back=destination(form);
+  const form=await request.formData().catch(()=>null);
+  if(!form){
+    const message='Changes could not be saved. Please try again.';
+    return wantsJson?json({error:message},400):redirectWith(request,'/app/home','error',message);
+  }
+  const back=destination(form);
   try{
     const parsed=regularScope.safeParse({vehicleId:text(form,'vehicleId'),expectedDriverId:text(form,'expectedDriverId')});
     if(!parsed.success||form.getAll('vehicleId').length!==1||form.getAll('expectedDriverId').length!==1)throw new Error('REGULAR_TRUCK_DRIVER_REQUIRED');

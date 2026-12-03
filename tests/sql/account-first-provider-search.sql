@@ -44,9 +44,9 @@ begin
  perform public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',first_vehicle,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(public.request_account_connection(owner_id,'BUSINESS',workspace_id)->>'id')::uuid;
- perform public.decide_account_connection(buyer_id,connection_id,'ACCEPT');
+ workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(public.request_account_connection(buyer_id,'PROVIDER_PROFILE',provider_id)->>'id')::uuid;
+ perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
  first_grant:=(public.grant_account_capacity_access(owner_id,connection_id,first_vehicle)->>'id')::uuid;
 
  insert into auth.users(id,email,raw_user_meta_data)
@@ -122,8 +122,8 @@ begin
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  update public.capacities set updated_at=case when market_status='EMPTY' then now()-interval '1 hour'
   else now()-interval '2 hours' end where vehicle_id=second_vehicle;
- second_connection_id:=(public.request_account_connection(second_owner_id,'BUSINESS',workspace_id)->>'id')::uuid;
- perform public.decide_account_connection(buyer_id,second_connection_id,'ACCEPT');
+ second_connection_id:=(public.request_account_connection(buyer_id,'PROVIDER_PROFILE',second_provider_id)->>'id')::uuid;
+ perform public.decide_account_connection(second_owner_id,second_connection_id,'ACCEPT');
  perform public.grant_account_capacity_access(second_owner_id,second_connection_id,second_vehicle);
  insert into business_capacity_grants(vehicle_id,workspace_id,created_by) values(second_vehicle,workspace_id,second_owner_id);
  result:=public.account_capacity_search_results(buyer_id,digest,'{"q":"Account first"}'::jsonb,1);

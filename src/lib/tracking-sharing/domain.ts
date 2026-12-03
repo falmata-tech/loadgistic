@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {guestTrackingDetail,trackingSummary} from '../mobile/tracking-contract';
+import {partialLoadOwnersSchema} from '../tracking-sessions/contracts';
 
 const id=z.string().uuid(),revision=z.number().int().min(0).max(2147483646);
 export const ownerSharingCommand=z.discriminatedUnion('action',[
@@ -32,7 +33,7 @@ export function businessTrackingProjection(value:unknown,workspaceId:string,ship
   ||source.can_view_location===false&&source.current_location!==null)throw new TrackingSharingError('TRACKING_UNAVAILABLE');
  const normalized=guestTrackingDetail(source);
  if(!summary.safeParse(trackingSummary(source)).success||normalized.route.length<2||normalized.events.some(item=>item.hasProof))throw new TrackingSharingError('TRACKING_UNAVAILABLE');
- const location=normalized.location;
+ const location=normalized.location,partialLoadOwners=partialLoadOwnersSchema.safeParse(source.partial_load_owners).data;
  const shipment={id:normalized.id,code:normalized.code,origin:normalized.origin,destination:normalized.destination,cargo_summary:normalized.cargo,
   operational_status:normalized.status,tracking_mode:normalized.mode,provider_name:normalized.provider,recipient_role:source.recipient_role,
   route:normalized.route,public_truck_summary:normalized.publicTruck,
@@ -40,5 +41,5 @@ export function businessTrackingProjection(value:unknown,workspaceId:string,ship
    updated_at:location.updatedAt,location_source:location.source||null,...(location.demo===true?{is_demo:true}: {})}:null,
   can_view_location:source.can_view_location,can_share:false,can_approve:false,can_review:false,review:null,
   events:normalized.events.map(event=>({id:event.id,status:event.status,note:event.note,has_proof:false,created_at:event.createdAt}))};
- return {workspaceId,isOwner:envelope.data.isOwner,shipment};
+ return {workspaceId,isOwner:envelope.data.isOwner,shipment,partialLoadOwners};
 }

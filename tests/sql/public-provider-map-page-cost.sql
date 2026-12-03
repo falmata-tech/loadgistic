@@ -7,7 +7,7 @@ begin
  for n in 1..2 loop
   actor:=gen_random_uuid();provider:=gen_random_uuid();vehicle:=gen_random_uuid();
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
-   values(actor,'map-cost-178-'||actor||'@example.invalid',clock_timestamp(),'{}','{}');
+   values(actor,'map-cost-178-'||actor||'@example.invalid',clock_timestamp(),'{}','{"fixture_source":"loadgistic"}');
   insert into public.profiles(id,email,full_name,role,active,drives_truck)
    values(actor,'map-cost-178-'||actor||'@example.invalid','Synthetic map owner '||n,'DRIVER',true,true)
    on conflict(id) do update set role='DRIVER',active=true,drives_truck=true;

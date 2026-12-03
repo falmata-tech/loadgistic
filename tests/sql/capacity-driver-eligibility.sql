@@ -54,9 +54,9 @@ begin
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
     values(broker_id,'eligibility-broker-'||broker_id||'@example.invalid',now(),'{}');
   update public.profiles set role='SHIPPER',active=true where id=broker_id;
-  broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Eligibility broker','handle','eligibility-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
-  connection_id:=(public.request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
-  perform public.decide_account_connection(broker_id,connection_id,'ACCEPT');
+  broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Eligibility broker','handle','eligibility-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+  connection_id:=(public.request_account_connection(broker_id,'ORGANIZATION',org_id)->>'id')::uuid;
+  perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
   perform public.grant_account_capacity_access(owner_id,connection_id,truck_id);
   if not exists(select 1 from public.account_capacity_filtered_page(broker_id,recipient_digest)) then
     raise exception 'NO_DOCUMENT_TRUCK_NOT_PRIVATE';

@@ -22,9 +22,11 @@ export const capacityCommand = z.discriminatedUnion('action', [
     locationPrecisionKm: location.locationPrecisionKm.optional(),
     phoneInstallation:phoneInstallationProof.optional(),
   }).strict(),
-  z.object({ action: z.literal('PUBLISH'), vehicleId,
-    status: z.enum(['EMPTY', 'PARTIAL', 'OFF_DUTY']),
+  z.object({ action: z.literal('PUBLISH'), vehicleId,expectedReportId:z.string().uuid().nullable().optional(),
+    status: z.enum(['EMPTY', 'PARTIAL', 'FULL', 'OFF_DUTY']),
     availablePercent: z.number().int().min(1).max(99).optional(),
+    confirmSpace:z.boolean().optional(),
+    capacityReviewEvent:vehicleId.optional(),
     acceptedLoads: z.enum(['FTL', 'PTL', 'BOTH']), availabilityGeometry: z.enum(['ROUTE', 'RADIUS']),
     visibility: z.enum(['PRIVATE', 'OPEN']).default('PRIVATE'),
     sharingMode: z.enum(['PUBLIC','PRIVATE','BOTH']).optional(),
@@ -59,7 +61,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
       const current = capacities.find(item => item.vehicle_id === row.id);
       const currentStatus=text(current?.status),reportedAt=text(current?.available_percent_reported_at);
       const storedPercent=Number(current?.available_percent);
-      const availablePercent=currentStatus==='EMPTY'?100:currentStatus==='PARTIAL'&&reportedAt
+      const availablePercent=currentStatus==='FULL'?0:currentStatus==='EMPTY'?100:currentStatus==='PARTIAL'&&reportedAt
         &&Number.isFinite(Date.parse(reportedAt))&&Number.isInteger(storedPercent)
         &&storedPercent>=1&&storedPercent<=99?storedPercent:null;
       const selection=object(row.location_selection),published=current?.location_updated_at&&locationSourceKind(current.location_source)
@@ -88,6 +90,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
           acceptedLoads: capacityLoadPreference(current.status, current.accepts_full_load, current.accepts_partial_load),
           availabilityGeometry: current.availability_geometry === 'ROUTE' ? 'ROUTE' : null,
           journeyStartAt:text(current.journey_start_at),journeyEndAt:text(current.journey_end_at),
+          mapRoutes:[...list(current.planned_legs).map(object).map(leg=>({kind:'leg',places:points(leg.route_points)})),...list(current.fleet_corridors).map(object).map(r=>({kind:'preferred',places:points(r.route_points)}))],
           route: points(current.current_route_points), areaCenter: mobileCatalogPlace({place_ref:current.capacity_area_center_place_ref,label:current.capacity_area_center_label,lat:current.capacity_area_center_lat,lng:current.capacity_area_center_lng}),
           boundary: points(current.capacity_area_boundary), acceptsMultiPick: Boolean(current.accepts_multi_pick), acceptsMultiDrop: Boolean(current.accepts_multi_drop),
         } : null,

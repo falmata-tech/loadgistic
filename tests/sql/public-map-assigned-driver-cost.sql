@@ -35,7 +35,7 @@ begin
  for n in 1..23 loop
   actor:=gen_random_uuid();provider:=gen_random_uuid();vehicle:=gen_random_uuid();
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
-   values(actor,'map-driver-179-'||actor||'@example.invalid',now(),'{}','{}');
+   values(actor,'map-driver-179-'||actor||'@example.invalid',now(),'{}','{"fixture_source":"loadgistic"}');
   update public.profiles set role='DRIVER',active=true,drives_truck=true,
    first_name='Synthetic',full_name='Synthetic PrivateSurname' where id=actor;
   insert into public.provider_profiles(id,user_id,business_name,handle,public_visibility)

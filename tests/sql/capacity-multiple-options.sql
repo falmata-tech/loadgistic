@@ -18,7 +18,7 @@ begin
  perform pg_temp.assert_multi(public.capacity_payload_matches(item||jsonb_build_object('updated_at',now()-interval '12 hours 1 second'),'{"freshness":"UPDATE_NEEDED"}'),'OLDER_FRESHNESS_LOST');
  begin perform public.capacity_filter_values(repeat(' ',2049),'status');raise exception 'EXCESSIVE_BLANK_FILTER_ALLOWED';
  exception when raise_exception then if sqlerrm<>'INVALID_CAPACITY_FILTER' then raise;end if;end;
- for query in select value from jsonb_array_elements('[{"status":"EMPTY,FULL"},{"vehicle_category":"Cargo van,Unknown"},{"stop_option":"MULTI_PICK,"},{"load_type":[]},{"freshness":"FRESH,INVALID"}]') loop
+ for query in select value from jsonb_array_elements('[{"status":"EMPTY,OFF_DUTY"},{"vehicle_category":"Cargo van,Unknown"},{"stop_option":"MULTI_PICK,"},{"load_type":[]},{"freshness":"FRESH,INVALID"}]') loop
   begin perform public.capacity_payload_matches(item,query);raise exception 'INVALID_SELECTION_ALLOWED';
   exception when raise_exception then if sqlerrm<>'INVALID_CAPACITY_FILTER' then raise;end if;end;
  end loop;
@@ -33,6 +33,7 @@ declare owner_id uuid:=gen_random_uuid();org uuid:=gen_random_uuid();actor uuid;
 begin
  select id into strict admin_id from profiles where active and role='ADMIN' order by id limit 1;
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values(owner_id,'multi-owner-'||owner_id||'@example.test',now(),'{"full_name":"Synthetic multi owner"}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
  update profiles set role='TRANSPORTER',active=true where id=owner_id;
  perform accept_content_policy(owner_id,'2026-10-09');
  select current_route_points_json into strict route from capacities where availability_geometry='ROUTE' and jsonb_array_length(current_route_points_json)>=2 limit 1;
@@ -44,7 +45,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'multi-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Multi-filter broker','handle','multi-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Multi-filter broker','handle','multi-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  for ordinal_value in 1..18 loop
   actor:=gen_random_uuid();
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values(actor,'multi-driver-'||actor||'@example.test',now(),'{"full_name":"Synthetic multi driver"}');
@@ -111,8 +112,8 @@ begin
  perform pg_temp.assert_multi((select count(*) from capacity_search_public_rows(query||'{"owner_docs":"IDENTITY"}',null,null,14))=18,'REVIEWED_DOCUMENT_POSITIVE_LOST');
  perform pg_temp.assert_multi(not exists(select 1 from capacity_search_public_rows(query||'{"owner_docs":"IDENTITY,BUSINESS_LICENSE"}',null,null,14)),'ALL_DOCUMENT_REQUIREMENTS_WEAKENED');
  select f.truck,f.capacity,f.actor into truck,cap,actor from multi_fixture f where f.ordinal=1;
- connection_id:=(request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform decide_account_connection(broker_actor,connection_id,'ACCEPT');
+ connection_id:=(request_account_connection(broker_actor,'ORGANIZATION',org)->>'id')::uuid;
+ perform decide_account_connection(owner_id,connection_id,'ACCEPT');
  grant_id:=(grant_account_capacity_access(owner_id,connection_id,truck)->>'id')::uuid;
  perform set_provider_capacity_sharing(owner_id,truck,'PRIVATE');
  perform pg_temp.assert_multi(not exists(select 1 from public_capacity_page(query,null,null,100) r where r.payload->>'vehicle_id'=truck::text),'PRIVATE_MULTI_MAP_LEAK');
@@ -139,7 +140,7 @@ set local role service_role;
 do $direct_rpc$
 declare query jsonb;name text;
 begin
- for query in select value from jsonb_array_elements('[{"status":"EMPTY,FULL"},{"vehicle_category":"Cargo van,Unknown"},{"load_type":"FTL,"},{"stop_option":[]},{"freshness":"FRESH,INVALID"}]') loop
+ for query in select value from jsonb_array_elements('[{"status":"EMPTY,OFF_DUTY"},{"vehicle_category":"Cargo van,Unknown"},{"load_type":"FTL,"},{"stop_option":[]},{"freshness":"FRESH,INVALID"}]') loop
   foreach name in array array['public_capacity_page','capacity_search_public_rows'] loop
    begin execute format('select count(*) from public.%I($1,null,null,14)',name) using query;raise exception 'DIRECT_RPC_INVALID_SELECTION_ALLOWED';
    exception when raise_exception then if sqlerrm<>'INVALID_CAPACITY_FILTER' then raise;end if;end;

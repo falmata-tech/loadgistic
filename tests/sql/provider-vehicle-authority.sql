@@ -17,6 +17,7 @@ begin
   (owner_id,'authority-owner-'||owner_id||'@example.test',now(),'{}','{}'),
   (driver_id,'authority-employee-'||driver_id||'@example.test',now(),'{}','{}'),
   (broker_actor,'authority-broker-'||broker_actor||'@example.invalid',now(),'{}','{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
  update public.profiles set role='TRANSPORTER',active=true,drives_truck=false where id=owner_id;
  update public.profiles set role='SHIPPER',active=true where id=broker_actor;
  insert into public.organizations(id,name,handle,type,city,city_place_ref,public_visibility)
@@ -25,7 +26,7 @@ begin
  insert into public.organization_members(user_id,organization_id,membership_role)values(owner_id,org,'OWNER');
  insert into public.company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone)
  values(org,true,'ADDIS_ABABA','+251900000146',true);
- broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Authority broker','handle','authority-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Authority broker','handle','authority-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  perform public.accept_content_policy(owner_id,'2026-10-09');
  perform public.fleet_register_driver(owner_id,driver_id,jsonb_build_object('email','authority-employee-'||driver_id||'@example.test',
   'name','Synthetic authority employee','phone','+251900000147'));
@@ -115,8 +116,8 @@ begin
   and(row.payload->'authority'->'operatingLicence'->>'verified')::boolean) then raise exception 'PUBLIC_LICENCE_FILTER_MISSING';end if;
  if not exists(select 1 from public.capacity_search_public_rows(license_query,null,null,14) row where row.payload->>'vehicle_id'=licence_truck::text) then raise exception 'SEARCH_LICENCE_FILTER_MISSING';end if;
  if exists(select 1 from public.public_capacity_page(license_query||jsonb_build_object('truck_docs','VEHICLE_OWNERSHIP'),null,null,14) row) then raise exception 'WRONG_DOCUMENT_FILTER_RETURNED_TRUCK';end if;
- connection_id:=(public.request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform public.decide_account_connection(broker_actor,connection_id,'ACCEPT');
+ connection_id:=(public.request_account_connection(broker_actor,'ORGANIZATION',org)->>'id')::uuid;
+ perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
  perform public.grant_account_capacity_access(owner_id,connection_id,licence_truck);
  if not exists(select 1 from public.account_capacity_filtered_page(broker_actor,repeat('6',64),null,null,100,license_query) row
   where row.payload->>'vehicle_id'=licence_truck::text and(row.payload->'authority'->'operatingLicence'->>'verified')::boolean)

@@ -41,6 +41,7 @@ export function capacityDatabaseFilters(filters={},places=[]){
   capacity_id:filters.capacityId||filters.truck||null,provider:filters.provider||null,status:selections.status||null,geometry:filters.geometry||null,
   vehicle_category:selections.vehicleCategory||null,load_type:selections.loadType||null,stop_option:selections.stopOption||null,freshness:selections.freshness||null,
   location_source:selections.locationSource||null,q:filters.q||null,
+  ...(selections.routeScope?{route_scope:selections.routeScope}:{}),
   ...(selections.departAfter?{depart_after:selections.departAfter}:{}),
   ...(selections.arriveBy?{arrive_by:selections.arriveBy}:{}),
   ...(selections.minAvailablePercent?{min_available_percent:Number(selections.minAvailablePercent)}:{}),

@@ -42,11 +42,11 @@ begin
    jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Photo filter broker',
-  'handle','photo-filter-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
+  'handle','photo-filter-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  other_workspace:=(public.business_workspace_create(other_id,jsonb_build_object('name','Unconnected photo broker',
-  'handle','photo-filter-other-'||substr(other_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(public.request_account_connection(provider_id,'BUSINESS',workspace_id)->>'id')::uuid;
- perform public.decide_account_connection(broker_id,connection_id,'ACCEPT');
+  'handle','photo-filter-other-'||substr(other_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(public.request_account_connection(broker_id,'PROVIDER_PROFILE',provider_profile_id)->>'id')::uuid;
+ perform public.decide_account_connection(provider_id,connection_id,'ACCEPT');
  grant_id:=(public.grant_account_capacity_access(provider_id,connection_id,vehicle_id)->>'id')::uuid;
 
  perform pg_temp.assert_photo_filter((select count(*)=1 from public.business_capacity_filtered_page(

@@ -12,6 +12,9 @@ export class CargoPhotoError extends Error{
 }
 
 function validId(value){if(typeof value!=='string'||!UUID.test(value))throw new CargoPhotoError('CARGO_PHOTO_INVALID');return value;}
+function routeArgs(routeId){
+ return routeId===undefined?{}:{target_route_id:validId(routeId)};
+}
 function publicPhoto(value){
  if(!value||typeof value!=='object')return null;
  const {id,vehicleId,receivedAt,cameraCapturedAt,source}=value;
@@ -80,30 +83,33 @@ export function cargoPhotoService({client=createSupabaseAdminClient(),store=stor
    validId(actorId);
    const vehicleId=validId(command?.vehicleId),source=command?.source;
    if(source!=='CAMERA'&&source!=='UPLOAD')throw new CargoPhotoError('CARGO_PHOTO_INVALID');
+   const route=routeArgs(command?.routeId);
    const capturedAt=cameraTime(command?.cameraCapturedAt,source);
    const assignment=await rpc('cargo_photo_driver_assignment',{actor_user_id:actorId,target_vehicle_id:vehicleId});
    if(!assignment)throw new CargoPhotoError('CARGO_PHOTO_FORBIDDEN');
    const normalized=await prepare(file);
    const path=reference('capacity','image/jpeg');
-   const photoId=validId(await rpc('cargo_photo_reserve',{actor_user_id:actorId,target_vehicle_id:vehicleId,
+   const photoId=validId(await rpc(command?.routeId?'cargo_photo_reserve_route':'cargo_photo_reserve',{...route,actor_user_id:actorId,target_vehicle_id:vehicleId,
     target_storage_path:path,target_source:source,target_camera_captured_at:capturedAt,target_byte_size:normalized.size}));
    try{
     await store(normalized,'capacity',{reference:path,timeoutMs:30000});
     const active=await rpc('cargo_photo_activate',{actor_user_id:actorId,target_photo_id:photoId});
     return publicPhoto(active);
    }catch(error){
-    // An ambiguous activation may already have committed. The DB only returns a
-    // cleanup path while this reservation is still PENDING, never when ACTIVE.
+    // An ambiguous activation may already have committed. The DB returns a cleanup
+    // path for this caller's retired reservation, including a write that finished after retirement.
     const discarded=await rpc('cargo_photo_discard_pending',{
      actor_user_id:actorId,target_photo_id:photoId}).catch(()=>null);
     if(typeof discarded==='string')await remove(discarded,{timeoutMs:30000}).catch(()=>undefined);
     throw error;
    }
   },
-  async providerState(actorId,vehicleId){
-   const data=await rpc('cargo_photo_provider_state',{actor_user_id:validId(actorId),target_vehicle_id:validId(vehicleId)});
+  async providerState(actorId,vehicleId,routeId){
+   const data=await rpc('cargo_photo_provider_state',{...routeArgs(routeId),actor_user_id:validId(actorId),target_vehicle_id:validId(vehicleId)});
    const photo=publicPhoto(data?.photo);
    return {photo:photo?{...photo,contentPath:`/api/capacity/cargo-space-photos/${photo.id}`}:null,
+    ...(Array.isArray(data?.routes)?{routes:data.routes.filter(r=>UUID.test(String(r?.id))&&typeof r.label==='string').map(r=>({
+     id:r.id,label:r.label,current:r.current===true,pending:r.pending===true,starts:r.starts||null}))}:{}),
     requests:Array.isArray(data?.requests)?data.requests.map(request=>({
     id:request.id,workspaceId:request.workspaceId,requestedAt:request.requestedAt})):[]};
   },
@@ -111,16 +117,16 @@ export function cargoPhotoService({client=createSupabaseAdminClient(),store=stor
    const result=await rpc('cargo_photo_mark_delete',{actor_user_id:validId(actorId),target_photo_id:validId(photoId)});
    return {id:result.id,vehicleId:result.vehicleId,removed:true};
   },
-  async businessState(actorId,workspaceId,vehicleId){
-   const data=await rpc('cargo_photo_business_summary',{actor_user_id:validId(actorId),
+  async businessState(actorId,workspaceId,vehicleId,routeId){
+   const data=await rpc('cargo_photo_business_summary',{...routeArgs(routeId),actor_user_id:validId(actorId),
     target_workspace_id:validId(workspaceId),target_vehicle_id:validId(vehicleId)});
    const photo=publicPhoto(data?.photo);
    return {photo:photo?{...photo,contentPath:`/api/business-workspaces/${workspaceId}/capacity/photos/${photo.id}`}:null,
     request:data?.request?{id:data.request.id,status:data.request.status,
     requestedAt:data.request.requestedAt}:null};
   },
-  async request(actorId,workspaceId,vehicleId,idempotencyKey){
-   const result=await rpc('cargo_photo_request',{actor_user_id:validId(actorId),
+  async request(actorId,workspaceId,vehicleId,idempotencyKey,routeId){
+   const result=await rpc('cargo_photo_request',{...routeArgs(routeId),actor_user_id:validId(actorId),
     target_workspace_id:validId(workspaceId),target_vehicle_id:validId(vehicleId),
     target_idempotency_key:validId(idempotencyKey)});
    return {id:result.id,status:result.status,requestedAt:result.requestedAt,created:Boolean(result.created)};

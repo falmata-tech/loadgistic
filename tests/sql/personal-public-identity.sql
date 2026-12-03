@@ -29,6 +29,7 @@ begin
  update profiles set active=true,role='DRIVER',drives_truck=true,full_name=U&' LegacyFirst\0085\00A0Personalprivate141',phone='+251911999141' where id=person;
  update profiles set active=true,role='DRIVER',full_name='Unrelated Private Person' where id=other_person;
  perform accept_content_policy(person,'2026-10-09');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=person;
  insert into provider_profiles(id,user_id,business_name,handle,public_visibility)
  values(provider,person,'LegacyFirst Personalprivate141','identity-'||provider,'PUBLIC');
  insert into company_pages(provider_profile_id,published,contact_phone,show_contact_phone,about,headline,contact_email,show_contact_email,contact_whatsapp,show_contact_whatsapp,contact_website,show_contact_website)
@@ -74,9 +75,9 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'identity-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Identity broker','handle','identity-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(request_account_connection(person,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform decide_account_connection(broker_actor,connection_id,'ACCEPT');
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Identity broker','handle','identity-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(request_account_connection(broker_actor,'PROVIDER_PROFILE',provider)->>'id')::uuid;
+ perform decide_account_connection(person,connection_id,'ACCEPT');
  perform grant_account_capacity_access(person,connection_id,truck);
  insert into driver_portrait_uploads(id,user_id,file_path,size_bytes,state,upload_finished)
  values(photo,person,'supabase://provider-profile/driver-portrait/2026-10-13/'||photo||'.jpg',1024,'ACTIVE',true);

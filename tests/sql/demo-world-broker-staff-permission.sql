@@ -20,7 +20,7 @@ declare scenario_workspace uuid:='1da45f19-a9fa-4c55-b08e-7c3b65b1aa7d';
  owner_id uuid;staff_id uuid;invite_id uuid;created_staff boolean:=false;
  first_job bigint;first_lease uuid;second_job bigint;second_lease uuid;
  result jsonb;old_app jsonb;before_emails bigint;before_access bigint;
- before_push bigint;before_grants bigint;baseline_version bigint;
+ before_push bigint;before_grants bigint;baseline_version bigint;reviewer uuid;licence uuid;
 begin
  perform pg_temp.assert_team(
   (select enabled=false from public.demo_world_team_control where id=1)
@@ -52,6 +52,15 @@ begin
   insert into public.business_workspace_members(workspace_id,user_id,role,
    can_view_capacity,can_view_tracking)
   values(scenario_workspace,owner_id,'OWNER',true,true);
+ end if;
+ if not public.business_network_licence_current(scenario_workspace) then
+  update public.profiles set first_name=coalesce(first_name,'Scenario'),last_name=coalesce(last_name,'Broker') where id=owner_id;
+  select id into strict reviewer from public.profiles where role='ADMIN' and active limit 1;
+  licence:=public.submit_managed_verification(owner_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE',
+   'subject_id',scenario_workspace,'verification_type','BUSINESS_LICENSE','document_name','Scenario freight broker licence',
+   'storage_path','supabase://verification/verification/scenario-196-'||scenario_workspace||'.pdf',
+   'original_name','licence.pdf','mime_type','application/pdf'));
+  perform public.review_managed_verification(reviewer,licence,'APPROVED','Synthetic scenario licence verified.');
  end if;
  perform pg_temp.assert_team((select count(*) between 1 and 2 from public.business_workspace_members
   where workspace_id=scenario_workspace and active),'TEAM_BROKER_BASELINE_DRIFT');

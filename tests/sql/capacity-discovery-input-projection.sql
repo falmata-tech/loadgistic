@@ -28,7 +28,7 @@ begin
   actor:=gen_random_uuid();provider:=gen_random_uuid();vehicle:=gen_random_uuid();
   handle:='reuse214-'||left(provider::text,12);
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
-   values(actor,'reuse214-'||actor||'@example.invalid',clock_timestamp(),'{}','{}');
+   values(actor,'reuse214-'||actor||'@example.invalid',clock_timestamp(),'{}','{"fixture_source":"loadgistic"}');
   insert into public.profiles(id,email,full_name,first_name,last_name,role,active,drives_truck)
    values(actor,'reuse214-'||actor||'@example.invalid','Reuse Private family','Reuse','Private family','DRIVER',true,true)
    on conflict(id) do update set full_name=excluded.full_name,first_name=excluded.first_name,
@@ -95,11 +95,11 @@ end $fixture$;
 
 
 do $parity216$
-declare ids jsonb;selected_handle text;cursor_stamp timestamptz;cursor_id uuid;
+declare ids jsonb;local_ids jsonb;reference_query jsonb;selected_handle text;cursor_stamp timestamptz;cursor_id uuid;
  field text;value jsonb;query jsonb;entry record;mode integer;page_size integer;
  old_rows jsonb;new_rows jsonb;old_state text;new_state text;old_error text;new_error text;
 begin
- select jsonb_agg(vehicle) into ids from discovery214_fixture;
+ select jsonb_agg(vehicle),jsonb_agg(vehicle) filter(where ordinal<>4) into ids,local_ids from discovery214_fixture;
  select handle into strict selected_handle from discovery214_fixture where ordinal=1;
  select capacity.updated_at,capacity.id into strict cursor_stamp,cursor_id
   from public.capacities capacity join discovery214_fixture fixture on fixture.capacity=capacity.id where fixture.ordinal=4;
@@ -119,7 +119,7 @@ begin
   ('owner document','{"owner_docs":"IDENTITY"}',1),('driver document','{"driver_docs":"DRIVER_IDENTITY"}',0),
   ('truck document','{"truck_docs":"VEHICLE_OWNERSHIP"}',0),
   ('viewport empty array','{"viewport":[]}',null),('viewport malformed','{"viewport":[38,8,40]}',null),
-  ('viewport valid','{"viewport":[38,8,40,10]}',4),('viewport outside','{"viewport":[0,0,1,1]}',0),
+  ('viewport valid','{"viewport":[38,8,40,10]}',3),('viewport outside','{"viewport":[0,0,1,1]}',0),
   ('filtered only','{"status":"EMPTY","vehicle_category":"Cargo van"}',3);
  foreach field in array array['location_source','blocked_handles','q','office_city','owner_docs','driver_docs','truck_docs','viewport'] loop
   foreach value in array array['null'::jsonb,'""'::jsonb] loop
@@ -136,11 +136,13 @@ begin
    'location_source','INVALID216') from discovery214_fixture where ordinal>=5;
  for entry in select * from discovery216_cases loop
   query:=jsonb_build_object('vehicle_ids',ids)||entry.query;
+  -- The fourth truck's preferred corridor enters this box, while its entire planned route is outside.
+  reference_query:=case when entry.name='viewport valid' then query||jsonb_build_object('vehicle_ids',local_ids) else query end;
   for mode in 0..1 loop
    old_rows:=null;new_rows:=null;old_state:=null;new_state:=null;old_error:=null;new_error:=null;
    begin
     select coalesce(jsonb_agg(payload order by ordinal),'[]') into old_rows
-     from public.capacity_search_public_profile_rows_pre_input216(query,case when mode=1 then cursor_stamp end,
+     from public.capacity_search_public_profile_rows_pre_input216(reference_query,case when mode=1 then cursor_stamp end,
       case when mode=1 then cursor_id end,14) with ordinality result(payload,ordinal);
    exception when others then get stacked diagnostics old_state=returned_sqlstate,old_error=message_text;end;
    begin
@@ -149,7 +151,7 @@ begin
       case when mode=1 then cursor_id end,14) with ordinality result(payload,ordinal);
    exception when others then get stacked diagnostics new_state=returned_sqlstate,new_error=message_text;end;
    if old_rows is distinct from new_rows or old_state is distinct from new_state or old_error is distinct from new_error
-    then raise exception 'DISCOVERY216_COMPLETE_PAYLOAD_ORDER_OR_FAILURE_DRIFT: % / %',entry.name,mode;end if;
+    then raise exception 'DISCOVERY216_COMPLETE_PAYLOAD_ORDER_OR_FAILURE_DRIFT: % / % / %:% / %:% / rows %:%',entry.name,mode,old_state,old_error,new_state,new_error,jsonb_array_length(old_rows),jsonb_array_length(new_rows);end if;
    if entry.expected_error and old_state is null or not entry.expected_error and entry.expected_count is not null
     and (old_state is not null or mode=0 and jsonb_array_length(new_rows) is distinct from entry.expected_count)
     then raise exception 'DISCOVERY216_CASE_NOT_EXERCISED: % / %',entry.name,mode;end if;
@@ -232,7 +234,8 @@ begin
      or current.prosecdef is distinct from saved.prosecdef or current.provolatile is distinct from saved.provolatile
      or current.proconfig is distinct from saved.proconfig or current.proacl is distinct from saved.proacl)
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_matches(jsonb,jsonb)'::regprocedure)<>'7a4ca944e31f1989d522e11d4f1d8f52'
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_viewport_matches(jsonb,jsonb)'::regprocedure)<>'973a54d0b2acad2367931f8d7bf033ba'
+  -- 277 validates scalar types, coordinate limits and order before creating any geometry.
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_viewport_matches(jsonb,jsonb)'::regprocedure)<>'ef39dd3d5d461979127889a7bfc272d9'
   -- 228 removes only the retired Manual product-source mapping.
   or (select md5(prosrc) from pg_proc where oid='public.capacity_published_source_matches(jsonb,jsonb)'::regprocedure)<>'875b821d5ee961a023f86448faca0d06'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata(jsonb)'::regprocedure)<>'a5f3c9a8a0ebe7c996a4fc829bd9d902'

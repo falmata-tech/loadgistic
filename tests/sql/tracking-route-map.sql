@@ -13,7 +13,7 @@ begin
  end loop;
 end $registered229$;
 do $test$
-declare owner_id uuid:=gen_random_uuid();driver_id uuid;truck_id uuid;s_id uuid:=gen_random_uuid();other_id uuid:=gen_random_uuid();provider_id uuid:=gen_random_uuid();other_provider uuid:=gen_random_uuid();
+declare owner_id uuid:=gen_random_uuid();driver_id uuid;truck_id uuid;s_id uuid:=gen_random_uuid();other_id uuid:=gen_random_uuid();provider_id uuid:=gen_random_uuid();other_provider uuid:=gen_random_uuid();direct_id uuid:=gen_random_uuid();
  session_id uuid:=gen_random_uuid();installation_id uuid:=gen_random_uuid();installation_secret text:=encode(gen_random_bytes(32),'hex');lease_digest text:=encode(gen_random_bytes(32),'hex');
  cities text[];command jsonb;result jsonb;binding jsonb;recipient_digest text:=repeat('8',64);revision text;invalid_city text:='route-invalid-'||gen_random_uuid();private_name text;
 begin
@@ -34,7 +34,15 @@ begin
   'vehicle_id',truck_id,'origin_place_ref',cities[1],'passing_place_ref',cities[2],'destination_place_ref',cities[3],
   'cargo_summary','Synthetic route map regression','customer_email','route-owner@example.invalid','customer_email_digest',recipient_digest,
   'expected_delivery_date',(current_date+2)::text,'tracking_mode','LOCATION_AND_STATUS','tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex'));
- begin perform create_provider_tracking_with_recipients(owner_id,command-'passing_place_ref');raise exception 'MISSING_PASSING_CITY_ALLOWED';exception when raise_exception then if sqlerrm<>'LOCALITY_REQUIRED' then raise;end if;end;
+ perform create_provider_tracking_with_recipients(owner_id,(command-'passing_place_ref')||jsonb_build_object(
+  'id',direct_id,'code','LGX-'||upper(substr(replace(direct_id::text,'-',''),1,8)),
+  'tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex')));
+ result:=provider_guest_tracking_for_recipient(direct_id,recipient_digest);
+ if result is null or jsonb_array_length(result->'route') is distinct from 2
+  or result->'route'->0->>'placeRef' is distinct from cities[1]
+  or result->'route'->1->>'placeRef' is distinct from cities[3]
+  or (select passing_place_ref from provider_shipments where id=direct_id) is not null
+ then raise exception 'DIRECT_PROVIDER_ROUTE_NOT_PRESERVED';end if;
  begin perform create_provider_tracking_with_recipients(owner_id,command||jsonb_build_object('passing_place_ref',cities[1]));raise exception 'REPEATED_PASSING_CITY_ALLOWED';exception when raise_exception then if sqlerrm<>'ROUTE_LOCATIONS_MUST_DIFFER' then raise;end if;end;
  begin perform create_provider_tracking_with_recipients(owner_id,command||jsonb_build_object('origin_place_ref',' '||cities[2]||' '));raise exception 'PADDED_REPEATED_CITY_ALLOWED';exception when raise_exception then if sqlerrm<>'ROUTE_LOCATIONS_MUST_DIFFER' then raise;end if;end;
  begin perform create_provider_tracking_with_recipients(owner_id,command||jsonb_build_object('origin_place_ref',invalid_city));raise exception 'INVALID_ENDPOINT_CREATE_ALLOWED';exception when raise_exception then if sqlerrm<>'LOCALITY_REQUIRED' then raise;end if;end;

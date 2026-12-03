@@ -30,7 +30,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'viewport-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update public.profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  select string_agg(quote_ident(attname),',' order by attnum) into capacity_columns from pg_attribute where attrelid='public.capacities'::regclass and attnum>0 and not attisdropped and attgenerated='';
  for n in 1..1002 loop
   -- Each synthetic provider uses its one document-free Live slot and explicitly

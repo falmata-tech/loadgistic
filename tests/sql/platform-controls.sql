@@ -3,11 +3,24 @@ begin;
 do $test$
 declare admin_id uuid;owner_id uuid;driver_id uuid;subscription_record public.subscriptions%rowtype;
   initial_end timestamptz;activated timestamptz;first_result jsonb;repeat_result jsonb;
-  today date:=(now() at time zone 'Africa/Addis_Ababa')::date;manual_id uuid;theme jsonb;roster_before jsonb;roster_after jsonb;
+  today date:=(now() at time zone 'Africa/Addis_Ababa')::date;manual_id uuid;theme jsonb;roster_before jsonb;roster_after jsonb;demo_snapshot jsonb;
 begin
   select id into strict admin_id from public.profiles where active and role='ADMIN' order by created_at,id limit 1;
   select id into strict owner_id from public.profiles where active and role='TRANSPORTER' and exists(select 1 from public.organization_members m where m.user_id=profiles.id) order by created_at,id limit 1;
   select id into strict driver_id from public.profiles where active and role='DRIVER' and exists(select 1 from public.organization_members m where m.user_id=profiles.id) order by created_at,id limit 1;
+  if has_function_privilege('anon','public.admin_demo_status(uuid)','execute')
+    or has_function_privilege('authenticated','public.admin_demo_status(uuid)','execute')
+    or not has_function_privilege('service_role','public.admin_demo_status(uuid)','execute')
+  then raise exception 'UNSAFE_DEMO_STATUS_GRANTS';end if;
+  begin
+    perform public.admin_demo_status(owner_id);
+    raise exception 'NONADMIN_DEMO_STATUS_ALLOWED';
+  exception when raise_exception then if sqlerrm<>'FORBIDDEN' then raise;end if;end;
+  demo_snapshot:=public.admin_demo_status(admin_id);
+  if jsonb_array_length(demo_snapshot->'capacity') is distinct from (select count(*)::integer from public.demo_world_targets)
+    or jsonb_typeof(demo_snapshot->'location') is distinct from 'array'
+    or demo_snapshot::text like '%@%'
+  then raise exception 'INVALID_DEMO_STATUS_PROJECTION';end if;
   select subscription.* into strict subscription_record from public.subscriptions subscription
     join public.organization_members member on member.organization_id=subscription.organization_id where member.user_id=owner_id;
   update public.subscriptions set status='PAYMENT_REQUIRED',ends_at=now()-interval '30 days' where id=subscription_record.id;

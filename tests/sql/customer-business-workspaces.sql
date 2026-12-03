@@ -21,13 +21,13 @@ begin
  update public.profiles set active=true,role='DRIVER' where id in(staff_id,foreign_id);
  update public.profiles set active=true,role='ADMIN' where id=platform_id;
  before_profile:=(select to_jsonb(p) from public.profiles p where id=owner_id);
- result:=public.business_workspace_create(owner_id,jsonb_build_object('name',search_token||' First','handle','test-ent-'||substr(owner_id::text,1,12),'kind','BROKER'));
+ result:=public.business_workspace_create(owner_id,jsonb_build_object('name',search_token||' First','handle','test-ent-'||substr(owner_id::text,1,12),'kind','SHIPPER'));
  workspace:=(result->>'id')::uuid;
  perform pg_temp.assert_business(result->>'actorRole'='CUSTOMER' and result->>'membershipRole'='OWNER','CREATION_CONTEXT_WRONG');
  perform pg_temp.assert_business((select to_jsonb(p) from public.profiles p where id=owner_id)=before_profile,'PROVIDER_IDENTITY_CHANGED');
  perform pg_temp.assert_business(public.business_workspace_permission(owner_id,workspace,'CAPACITY') and public.business_workspace_permission(owner_id,workspace,'OWNER'),'OWNER_ACCESS_MISSING');
  perform pg_temp.assert_business(not public.business_workspace_permission(foreign_id,workspace,'ACCESS'),'FOREIGN_BUSINESS_VISIBLE');
- other_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name',search_token||' Second','handle','test-ent-'||substr(foreign_id::text,1,12),'kind','RECEIVER'))->>'id')::uuid;
+ other_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name',search_token||' Second','handle','test-ent-'||substr(foreign_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
  perform pg_temp.business_denied(format('select public.business_workspace_select(%L,%L)',owner_id,other_workspace),'BUSINESS_FORBIDDEN');
  perform pg_temp.business_denied(format('select public.business_workspace_create(%L,''{"name":"Denied platform","handle":"denied-platform","kind":"BROKER"}'')',platform_id),'BUSINESS_IDENTITY_REQUIRED');
  perform pg_temp.business_denied(format('select public.business_workspace_create(%L,''{"name":"Unverified","handle":"unverified","kind":"BROKER"}'')',unverified_id),'BUSINESS_IDENTITY_REQUIRED');

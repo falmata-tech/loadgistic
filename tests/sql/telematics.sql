@@ -38,7 +38,7 @@ begin
  insert into organization_members(user_id,organization_id,membership_role) values(owner_id,org_id,'OWNER'),(other_owner,other_org,'OWNER');
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone)
  values(org_id,true,'ADDIS_ABABA','+251900000151',true);
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','GPS broker','handle','gps-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','GPS broker','handle','gps-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  perform accept_content_policy(owner_id,'2026-10-09');perform accept_content_policy(other_owner,'2026-10-09');
  perform fleet_accept_invitation(employee,fleet_invite_driver(owner_id,jsonb_build_object('email','gps-employee-'||employee||'@loadgistic.local','name','Synthetic GPS employee','phone','+251900000152')));
  truck:=(create_provider_vehicle(owner_id,'{"make":"Synthetic","model":"GPS truck","plate":"GPS-151-ONE","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
@@ -94,8 +94,8 @@ begin
   or exists(select 1 from capacities where id=capacity_id and location_lat=9.031 and location_lng=38.748) then raise exception 'PUBLIC_GPS_PRIVACY_BROKEN';end if;
  select item into rows from jsonb_array_elements(telematics_workspace(owner_id,1)->'devices') item where item->>'id'=device::text;
  if rows->'position'->>'alarm' is distinct from 'vibration' then raise exception 'PRIVATE_ALARM_MISSING';end if;
- connection_id:=(request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform decide_account_connection(broker_actor,connection_id,'ACCEPT');
+ connection_id:=(request_account_connection(broker_actor,'ORGANIZATION',org_id)->>'id')::uuid;
+ perform decide_account_connection(owner_id,connection_id,'ACCEPT');
  perform grant_account_capacity_access(owner_id,connection_id,truck);
  select payload into rows from account_capacity_filtered_page(broker_actor,repeat('d',64),null,null,100,'{}') r where r.payload->>'vehicle_id'=truck::text;
  if rows is null or rows->>'location_source' is distinct from 'TELEMATICS' or rows::text like '%990000000000151%'

@@ -16,6 +16,7 @@ begin
   (foreign_id,foreign_id||'@example.invalid',now(),'{}');
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic source provider' where id=provider_id;
  update profiles set role='SHIPPER',active=true where id in(viewer_id,foreign_id);
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=provider_id;
  insert into provider_profiles(id,user_id,business_name,handle)
   values(profile_id,provider_id,'Synthetic source provider','source171-'||substr(provider_id::text,1,12));
  insert into company_pages(provider_profile_id,published) values(profile_id,true);
@@ -29,10 +30,10 @@ begin
   'availability_geometry','ROUTE','accepted_loads','FTL','location_source','DEVICE_OBSCURED',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- workspace:=(business_workspace_create(viewer_id,jsonb_build_object('name','Synthetic source viewer','handle','source171-'||substr(viewer_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
- foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign source viewer','handle','source171-foreign-'||substr(foreign_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
- connection_id:=(request_account_connection(provider_id,'BUSINESS',workspace)->>'id')::uuid;
- perform decide_account_connection(viewer_id,connection_id,'ACCEPT');
+ workspace:=(business_workspace_create(viewer_id,jsonb_build_object('name','Synthetic source viewer','handle','source171-'||substr(viewer_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign source viewer','handle','source171-foreign-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ connection_id:=(request_account_connection(viewer_id,'PROVIDER_PROFILE',profile_id)->>'id')::uuid;
+ perform decide_account_connection(provider_id,connection_id,'ACCEPT');
  perform grant_account_capacity_access(provider_id,connection_id,truck);
  perform grant_business_capacity_access(provider_id,truck,workspace);
 

@@ -25,11 +25,11 @@ begin
  perform public.publish_provider_capacity(source_owner,jsonb_build_object('vehicle_id',vehicle_id,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- recipient_workspace:=(public.business_workspace_create(recipient_owner,jsonb_build_object('name','Synthetic search recipient','handle','search-recipient-'||substr(recipient_owner::text,1,8),'kind','BROKER'))->>'id')::uuid;
+ recipient_workspace:=(public.business_workspace_create(recipient_owner,jsonb_build_object('name','Synthetic search recipient','handle','search-recipient-'||substr(recipient_owner::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  foreign_workspace:=(public.business_workspace_create(foreign_owner,jsonb_build_object('name','Synthetic foreign recipient','handle','search-foreign-'||substr(foreign_owner::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
- result:=public.request_account_connection(source_owner,'BUSINESS',recipient_workspace);
+ result:=public.request_account_connection(recipient_owner,'PROVIDER_PROFILE',source_profile);
  connection_id:=(result->>'id')::uuid;
- perform public.decide_account_connection(recipient_owner,connection_id,'ACCEPT');
+ perform public.decide_account_connection(source_owner,connection_id,'ACCEPT');
  result:=public.account_capacity_search_results(recipient_owner,digest,'{"q":"search-source"}'::jsonb,1);
  perform pg_temp.assert_search((result->>'total')::integer=0,'UNSHARED_SEARCH_VISIBLE');
  result:=public.grant_account_capacity_access(source_owner,connection_id,vehicle_id);
