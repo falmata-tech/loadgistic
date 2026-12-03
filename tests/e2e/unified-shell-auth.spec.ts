@@ -10,7 +10,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  const visitorNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(visitorNavigation.getByRole('link',{name:'Track',exact:true})).toBeVisible();
- if(info.project.name==='desktop-chromium')await expect(visitorNavigation.getByRole('link',{name:'Capacity'})).toBeVisible();
+ if(info.project.name==='desktop-chromium')await expect(visitorNavigation.getByRole('link',{name:'Transport Network'})).toBeVisible();
  await expect(page.getByRole('link',{name:'Network',exact:true})).toHaveCount(0);
  await expect(page.getByRole('navigation',{name:'Switch view'})).toHaveCount(0);
  await page.goto('/login');
@@ -28,11 +28,11 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
  const homeTabs=page.getByRole('navigation',{name:'Home views'});
  await expect(homeTabs.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
- await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','All Transporters']);
+ await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Find Transporters']);
  await expect(header.locator('summary[aria-label="Account"]')).toBeVisible();
  const accountNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(accountNavigation.getByRole('link',{name:'Home'})).toHaveCount(1);
- await expect(accountNavigation.getByRole('link',{name:'Capacity'})).toHaveCount(0);
+ await expect(accountNavigation.getByRole('link',{name:'Transport Network'})).toHaveCount(0);
  await expect(accountNavigation.getByRole('link',{name:'Network'})).toHaveCount(1);
  for(const name of ['Shared with you','Private Network'])await expect(accountNavigation.getByRole('link',{name,exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('unified-shell-signed-in.png')});

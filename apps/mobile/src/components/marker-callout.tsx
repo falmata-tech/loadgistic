@@ -1,15 +1,17 @@
 import {createContext,useCallback,useContext,useEffect,useMemo,useState,type ReactElement,type RefObject} from 'react';
 import {View,type LayoutChangeEvent} from 'react-native';
+import {useIsFocused} from 'expo-router';
 import Svg,{Polygon} from 'react-native-svg';
 import {markerCallout} from '../../../../src/lib/map-marker-callout.js';
 import {Marker,type MapRef,type ViewState} from './map-platform';
 
 type Pair=[number,number];
-type Viewport={mapRef:RefObject<MapRef|null>;size?:Pair;camera:string};
+type Viewport={mapRef:RefObject<MapRef|null>;size?:Pair;camera:string;focused:boolean};
 const Context=createContext<Viewport|null>(null);
 export const MapCalloutViewport=Context.Provider;
 
 export function useCalloutViewport(mapRef:RefObject<MapRef|null>){
+ const focused=useIsFocused();
  const [size,setSize]=useState<Pair>(),[camera,setCamera]=useState('');
  const onLayout=useCallback(({nativeEvent:{layout:{width,height}}}:LayoutChangeEvent)=>{
   if(width>0&&height>0)setSize(previous=>previous?.[0]===width&&previous[1]===height?previous:[width,height]);
@@ -17,7 +19,7 @@ export function useCalloutViewport(mapRef:RefObject<MapRef|null>){
  const onRegionDidChange=useCallback(({nativeEvent:view}:{nativeEvent:ViewState})=>{
   setCamera([view.center[0],view.center[1],view.zoom,view.pitch,view.bearing].join('|'));
  },[]);
- const value=useMemo(()=>({mapRef,size,camera}),[mapRef,size,camera]);
+ const value=useMemo(()=>({mapRef,size,camera,focused}),[mapRef,size,camera,focused]);
  return {value,onLayout,onRegionDidChange};
 }
 
@@ -30,10 +32,10 @@ export function MarkerCallout({id,lngLat,size,faceSize=size,shape='round',corner
  const [projected,setProjected]=useState<{longitude:number;latitude:number;point:Pair}|null>(null);
  useEffect(()=>{
   const map=viewport?.mapRef.current;
-  if(explicit||!viewport?.size||!map)return;
+  if(explicit||!viewport?.focused||!viewport.camera||!viewport.size||!map)return;
   let active=true;
   void map.project([longitude,latitude]).then(point=>{
-   if(active)setProjected(previous=>previous&&previous.longitude===longitude&&previous.latitude===latitude
+   if(active&&viewport.mapRef.current===map)setProjected(previous=>previous&&previous.longitude===longitude&&previous.latitude===latitude
     &&previous.point[0]===point[0]&&previous.point[1]===point[1]?previous:{longitude,latitude,point});
   }).catch(()=>{/* The map can detach while the camera is settling. */});
   return ()=>{active=false;};

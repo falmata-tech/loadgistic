@@ -74,3 +74,10 @@
 
 .exampleNotice{flex:none;background:#f3f6fa;border-top:1px solid #d7dfeb;color:#526375;font-size:12px;line-height:1.25;padding:4px 10px}.overflowTray{position:absolute;left:6px;bottom:22px;z-index:500;width:min(292px,calc(100% - 12px));height:44px;display:flex;gap:5px;pointer-events:none}
 .overflowList{pointer-events:auto;min-width:0;max-width:100%;height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #d7dfeb;border-radius:8px;padding:5px 9px;background:white;color:#456da5;text-align:start;cursor:pointer;font:700 12px/1.2 system-ui}
+
+.contacts{display:flex;flex-wrap:wrap;gap:6px}
+.contacts a{display:flex;align-items:center;gap:7px;min-height:44px;min-width:0;max-width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:white;color:#1245ac;text-decoration:none;font-size:13px;font-weight:700}
+.contacts a:focus-visible,.contacts a:hover{border-color:#155eef;background:#f2f6ff}
+.contacts a>span{display:grid;line-height:1.25}
+.contacts small{color:#526276;font-size:11px;font-weight:600}
+.contacts strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

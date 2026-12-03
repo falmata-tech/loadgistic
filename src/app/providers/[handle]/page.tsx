@@ -68,7 +68,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
   }
   const marketHref=['DRIVER','TRANSPORTER'].includes(viewer?.role||'')?'/app/home/market':viewer?.role==='CUSTOMER'?'/?view=directory':'/';
   const exampleProfile=provider.account_is_demo===true;
-  const previewNotice=exampleProfile?<p className="profile-example-disclosure"><Text message="Explore example trucks. Create your network to see the vehicles your partners share."/></p>:null;
+  const previewNotice=exampleProfile?<p className="profile-example-disclosure"><Text message="See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners."/></p>:null;
   const isCompany=provider.provider_kind==='FLEET_TRANSPORTER';
   const videoId=provider.cover_video_id===undefined&&isCompany?provider.youtube_video_id:provider.cover_video_id;
   // The provider policy belongs to this document. Leaving the profile loads the destination's policy.

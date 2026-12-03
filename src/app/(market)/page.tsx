@@ -93,13 +93,13 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
       <h1><Text message={privateView&&user?capacityIntroduction.privateTitle:capacityIntroduction.title}/></h1>
       <p><Text message={privateView&&user?capacityIntroduction.privateDescription:capacityIntroduction.webDescription}/></p>
       {canViewShared?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
-        <a href={user?'/?view=directory':'/'} aria-current={!privateView?'page':undefined}><Text message="All Transporters"/></a>
+        <a href={user?'/?view=directory':'/'} aria-current={!privateView?'page':undefined}><Text message="Find Transporters"/></a>
         <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Your Private Network"/></a>
       </Localized>:null}
       {broker?.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters} privateMarket={privateView}/>:null}
     </header>
     <div className="capacity-view-body">
-      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Your Private Network':'All Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory key={raw.q} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(user?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(user)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:licenceRequired?<div className="card stack"><Text message="Submit your freight broker licence to activate your network."/><Link className="button secondary small" href="/app/business/account"><Text message="Open documents"/></Link></div>:<PublicCapacityFeed key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
+      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Your Private Network':'Find Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory key={raw.q} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(user?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(user)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:licenceRequired?<div className="card stack"><Text message="Submit your freight broker licence to activate your network."/><Link className="button secondary small" href="/app/business/account"><Text message="Open documents"/></Link></div>:<PublicCapacityFeed key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
     </div>
   </main></>;
 }

@@ -8,7 +8,7 @@ test('signed-out visitors can open the Private invitation without accessing Netw
   await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Private Network',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
   const entry=page.getByTestId('private-capacity-entry');
-  await expect(entry.getByText('Explore example trucks. Create your network to see the vehicles your partners share.')).toBeVisible({timeout:30_000});
+  await expect(entry.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.')).toBeVisible({timeout:30_000});
   await entry.getByRole('link',{name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
   await page.goto('/app/network');
@@ -41,9 +41,9 @@ test('provider manages private connections and vehicle sharing, then browses the
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   const home=page.getByRole('navigation',{name:'Home views'});
   await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'All Transporters',exact:true}).click();
+  await home.getByRole('link',{name:'Find Transporters',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'All Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(home.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   const response=await page.request.get('/api/account-capacity');
   expect(response.status()).toBe(200);

@@ -17,7 +17,7 @@ test('the network-led Market and About audiences fit and work in four languages'
     await expect(page.locator('.market-introduction p')).toHaveCount(1);
     await expect(page.locator('.market-introduction p')).toHaveText(translated(capacityIntroduction.webDescription));
     const choices=page.locator('.capacity-view-choice');
-    await expect(choices.getByRole('link',{name:translated('All Transporters'),exact:true})).toHaveAttribute('aria-current','page');
+    await expect(choices.getByRole('link',{name:translated('Find Transporters'),exact:true})).toHaveAttribute('aria-current','page');
     await expect(page.locator('.leaflet-container')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`market-${locale}.png`)});
@@ -110,11 +110,11 @@ test('native About stays audience-led in four supported languages and preserves 
     await expect(page.getByRole('radio',{name:translated(catalog,'Plan freight with your transporters'),exact:true})).toBeChecked();
     await page.goto('http://localhost:8084/');
     await expect(page.getByRole('heading',{name:translated(catalog,capacityIntroduction.title),exact:true})).toBeVisible();
-    await expect(page.getByRole('tab',{name:translated(catalog,'All Transporters'),exact:true})).toHaveAttribute('aria-selected','true');
+    await expect(page.getByRole('tab',{name:translated(catalog,'Find Transporters'),exact:true})).toHaveAttribute('aria-selected','true');
     await page.getByRole('tab',{name:translated(catalog,'Your Private Network'),exact:true}).click();
     await expect(page.getByRole('tab',{name:translated(catalog,'Your Private Network'),exact:true})).toHaveAttribute('aria-selected','true');
     await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
-    await expect(page.getByText(translated(catalog,'Explore example trucks. Create your network to see the vehicles your partners share.'),{exact:true})).toBeVisible();
+    await expect(page.getByText(translated(catalog,'See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.'),{exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`native-network-${locale}.png`)});
     await page.goto('http://localhost:8084/about');

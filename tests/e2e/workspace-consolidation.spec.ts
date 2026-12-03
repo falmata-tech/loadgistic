@@ -137,7 +137,7 @@ async function expectHeaderControlsFit(page:Page){
 }
 
 
-test('All Transporters restores the provider search after visiting another Home view',async({page}:{page:Page})=>{
+test('Find Transporters restores the provider search after visiting another Home view',async({page}:{page:Page})=>{
  test.setTimeout(90000);
  const service=localAuditService(),actor=await auditProvider(service,'area-source-return');
  let signOut:(()=>Promise<unknown>)|undefined;

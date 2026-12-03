@@ -15,7 +15,7 @@ test('brief capacity heading and the fuller About story are localized across web
   for(const file of ['src/app/(market)/page.tsx','apps/mobile/src/screens/capacity.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     assert.match(source,/capacityIntroduction\.title/);assert.doesNotMatch(source,/capacityIntroduction\.body/);
-    assert.match(source,/All Transporters/);assert.match(source,/Your Private Network/);
+    assert.match(source,/Find Transporters/);assert.match(source,/Your Private Network/);
   }
   for(const file of ['src/components/about-audiences.tsx','apps/mobile/src/screens/about.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');

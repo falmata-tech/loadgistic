@@ -15,8 +15,10 @@ if(!Number.isInteger(requested)||requested<5000||requested>10000){
 // Only these real measured paths may be replayed for a nested plan. The replay
 // happens after every timed gate so instrumentation cannot improve or slow a result.
 const diagnostics=process.env.MARKET_SCALE_DIAGNOSTICS||'';
+const fixtureVehiclePrefix='LG-VEH-SCALE-';
+const overviewQuery=`'${JSON.stringify({q:fixtureVehiclePrefix.toLowerCase(),viewport:[38,8,40,10]})}'::jsonb`;
 const planQueries={
- overview:['public_capacity_clusters',`'{"q":"lg-scale","viewport":[38,8,40,10]}'::jsonb`],
+ overview:['public_capacity_clusters',overviewQuery],
  profile:['capacity_search_public_profile_rows',"jsonb_build_object('q',(select provider_handle from scale_owner),'_profile_search_internal','177')"],
  map:['public_capacity_page',"jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true)"],
  route:['public_capacity_page',`'{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.75,"destination_lng":38.99,"origin_radius_km":10,"destination_radius_km":10}'::jsonb||jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true)`],
@@ -74,10 +76,10 @@ ${selected.map(name=>{
  ${name==='profile'?'set local jit=default;':''}`;
 }).join('\n')}
 select 'LOADGISTIC_SCALE_PLAN=assigned-driver';
-explain (analyze,buffers,format text) select count(public.capacity_active_driver_id(id)) from public.vehicles where platform_number like 'LG-VEH-SCALE-%';
+explain (analyze,buffers,format text) select count(public.capacity_active_driver_id(id)) from public.vehicles where platform_number like '${fixtureVehiclePrefix}%';
 select 'LOADGISTIC_SCALE_PLAN=planned-route-validation';
 explain (analyze,buffers,format text) select count(*) from public.capacities c join public.vehicles v on v.id=c.vehicle_id
-where v.platform_number like 'LG-VEH-SCALE-%' and public.usable_planned_route(c.availability_geometry,c.current_route_points_json);
+where v.platform_number like '${fixtureVehiclePrefix}%' and public.usable_planned_route(c.availability_geometry,c.current_route_points_json);
 select 'LOADGISTIC_SCALE_PLAN=example-listing-policy';
 explain (analyze,buffers,format text) select count(*) from public.example_market_vehicle_ids();
 `:'';
@@ -117,7 +119,7 @@ insert into public.vehicles(
 select
   md5('loadgistic-scale-vehicle-'||series)::uuid,owner.organization_id,
   'Scale truck '||series,'Cargo van','Scale','Local','Cargo van',
-  'SCALE-'||lpad(series::text,5,'0'),true,'LG-VEH-SCALE-'||lpad(series::text,5,'0'),'LIVE'
+  'SCALE-'||lpad(series::text,5,'0'),true,'${fixtureVehiclePrefix}'||lpad(series::text,5,'0'),'LIVE'
 from generate_series(1,:scale_count) series cross join scale_owner owner;
 
 insert into public.vehicle_capacity_sharing(vehicle_id,mode)
@@ -216,7 +218,7 @@ begin
   started_at:=clock_timestamp();
   select count(*),coalesce(sum(octet_length(payload::text)),0),
     bool_and(payload->>'provider_handle'=(select provider_handle from scale_owner)),
-    bool_or(payload->>'platform_number' like 'LG-VEH-SCALE-%')
+    bool_or(payload->>'platform_number' like '${fixtureVehiclePrefix}%')
     into map_rows,map_bytes,map_provider_match,map_fixture_match
   from public.public_capacity_page(
     jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true),null,null,14);
@@ -224,7 +226,7 @@ begin
 
   started_at:=clock_timestamp();
   select count(*),bool_and(payload->>'provider_handle'=(select provider_handle from scale_owner)),
-    bool_or(payload->>'platform_number' like 'LG-VEH-SCALE-%')
+    bool_or(payload->>'platform_number' like '${fixtureVehiclePrefix}%')
     into route_rows,route_provider_match,route_fixture_match
   from public.public_capacity_page(
     '{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.75,"destination_lng":38.99,"origin_radius_km":10,"destination_radius_km":10}'::jsonb
@@ -237,8 +239,8 @@ begin
   select count(*),coalesce(sum((payload->>'count')::bigint),0),coalesce(sum(octet_length(payload::text)),0)
     into overview_rows,overview_trucks,overview_bytes
   -- Legacy aggregation is service-only and not an HTTP discovery mode. Its raw
-  -- performance fixture retains its legacy identifier predicate.
-  from public.public_capacity_clusters('{"q":"lg-scale","viewport":[38,8,40,10]}'::jsonb);
+  -- identifier predicate scopes the measurement to the generated vehicle numbers.
+  from public.public_capacity_clusters(${overviewQuery});
   overview_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
   if overview_rows>200 or overview_trucks<>${requested} or overview_bytes>100000 then raise exception 'SCALE_OVERVIEW_BOUND_FAILED:cells=%,trucks=%,bytes=%',overview_rows,overview_trucks,overview_bytes;end if;
   if overview_ms>5000 then insert into scale_timing_failures values(format('SCALE_OVERVIEW_TOO_SLOW:%s',overview_ms));end if;
@@ -387,7 +389,7 @@ select count(*) from public.capacities where map_envelope && public.capacity_vie
 rollback;
 
 select 'LOADGISTIC_SCALE_REMAINING='||count(*)
-from public.vehicles where platform_number like 'LG-VEH-SCALE-%';
+from public.vehicles where platform_number like '${fixtureVehiclePrefix}%';
 select 'LOADGISTIC_SCALE_DRIVERS_REMAINING='||count(*)
 from auth.users where email like 'scale-driver-%@example.invalid';
 

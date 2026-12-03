@@ -10,7 +10,7 @@ export type SiteNavigationUser={
 };
 export type SiteDestination={key:string;href:string;label:string;icon:LucideIcon};
 export const publicDestinations:SiteDestination[]=[
- {key:'capacity',href:'/',label:'Capacity',icon:MapPinned},
+ {key:'capacity',href:'/',label:'Transport Network',icon:MapPinned},
  {key:'featured',href:'/featured',label:'Featured',icon:Sparkles},
 ];
 export const aboutDestination:SiteDestination={key:'about',href:'/about',label:'About',icon:Info};

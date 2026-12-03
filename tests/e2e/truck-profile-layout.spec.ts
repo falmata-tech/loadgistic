@@ -33,7 +33,7 @@ test('compact vehicle overview fits the map and links to both review groups on i
  const header=page.locator('#vehicle .vehicle-profile-inspection');
  await expect(header).toContainText(truck.platform_number);
  await expect.poll(()=>header.evaluate((el:HTMLElement)=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
- await expect(page.getByText('Explore example trucks. Create your network to see the vehicles your partners share.',{exact:true})).toHaveCount(1);
+ await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toHaveCount(1);
  const profileMap=page.locator('#vehicle');
  await expect(profileMap.getByTestId('transporter-directory')).toHaveCount(0);
  await profileMap.getByRole('button',{name:'Vehicle and driver',exact:true}).click();

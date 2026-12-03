@@ -5,6 +5,7 @@ import {directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilt
 
 test('discover a transporter, inspect its fleet and try the private workspace before signup',async({page,context},info)=>{
  test.setTimeout(180_000);await context.clearCookies();
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
  const privateReads:string[]=[],capacityReads:string[]=[],writes:string[]=[];
  page.on('request',r=>{const path=new URL(r.url()).pathname;if(/^\/api\/(business-workspaces|account-capacity|shared-capacity)/.test(path))privateReads.push(path);if(path==='/api/public/capacity')capacityReads.push(path);if(r.method()==='POST'&&(path.includes('cargo-space-photos')||path.endsWith('/capacity/photo-requests')))writes.push(path);});
  const directory=page.waitForResponse(r=>r.url().includes('/api/public/transporter-directory')&&r.ok());
@@ -12,6 +13,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const provider=items.find(p=>p.trucks.length>1&&p.trucks.some(v=>v.routes.length));expect(provider).toBeTruthy();
  const vehicle=provider!.trucks.find(v=>v.routes.length)!;
  const view=page.getByTestId('transporter-directory');await expect(view.locator('.leaflet-marker-icon').first()).toBeVisible();
+ await expect(page.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
  await page.screenshot({path:info.outputPath('all-transporters.png')});
  await view.getByRole('button',{name:'Filter',exact:true}).click();
  await view.getByLabel('Vehicle configuration').selectOption(vehicle.configuration);
@@ -40,6 +42,10 @@ test('discover a transporter, inspect its fleet and try the private workspace be
   await expect(card.getByText(vehicle.number,{exact:true})).toBeVisible();
  }
  await expect(view.getByRole('link',{name:'Add to your network'})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ if(provider!.example){
+  await expect(card.locator('a[href^="tel:"], a[href^="https://wa.me/"]')).toHaveCount(0);
+  expect(await (await page.request.get('/api/public/transporter-directory/contact?handle='+provider!.handle)).json()).toEqual({phone:null,whatsapp:null});
+ }
  expect(capacityReads).toEqual([]);await page.screenshot({path:info.outputPath('directory-corridor.png')});
  await view.getByRole('link',{name:'View transporter profile'}).click();await expect(page.getByRole('heading',{name:provider!.name,exact:true})).toBeVisible({timeout:30000});
  const entry=page.getByTestId('private-capacity-entry');
@@ -60,26 +66,42 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const truckProfile=page.getByRole('link',{name:'View truck profile'});await expect(truckProfile).toBeVisible();
  await truckProfile.click();await expect(page.locator('#vehicle h2')).toHaveText('Vehicle details',{timeout:30000});await expect(page.locator('#vehicle .vehicle-profile-inspection')).toBeVisible();
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
- const signup=entry.getByRole('link',{name:'Create a business account'});await expect(signup).toBeVisible();
+ const signup=entry.getByRole('link',{name:'Build your network'});await expect(signup).toBeVisible();
+ await expect(page.getByRole('link',{name:'Your Private Network',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(1);
+ const bounds=await signup.boundingBox();expect(bounds).toBeTruthy();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width+1);
  await page.screenshot({path:info.outputPath('private-preview.png')});await signup.click();
  await expect(page).toHaveURL(url=>url.pathname==='/signup'&&url.searchParams.get('audience')==='BUSINESS',{timeout:30000});
  await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toBeChecked();expect(privateReads).toEqual([]);expect(writes).toEqual([]);
 });
 
-test('a signed-out visitor can reach a listed fleet’s published contact and loses it after withdrawal',async({page})=>{
+test('a signed-out visitor can reach a listed fleet’s published contact and loses it after withdrawal',async({page},info)=>{
  test.setTimeout(120_000);
  const {auditFleetProvider,checked,localAuditService}=await import('./audit-helpers');
  const db=localAuditService(),owner=await auditFleetProvider(db,'directory-contact'),handle='directory-contact-'+owner.suffix;
- const phone='+12025550142';
+ const phone='+12025550142',whatsapp='+12025550143';
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
  try{
   checked(await db.from('organizations').update({city:'Adama',city_lat:8.54,city_lng:39.27,public_visibility:'PUBLIC'}).eq('id',owner.organization_id));
-  checked(await db.from('company_pages').update({published:true,directory_listed:true,contact_phone:phone,show_contact_phone:true}).eq('organization_id',owner.organization_id));
+  checked(await db.from('company_pages').update({published:true,directory_listed:true,contact_phone:phone,show_contact_phone:true,contact_whatsapp:whatsapp,show_contact_whatsapp:true}).eq('organization_id',owner.organization_id));
   await page.goto('/?view=directory',{waitUntil:'domcontentloaded'});
   const directory=page.getByTestId('transporter-directory');
   await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
   await directory.getByRole('textbox',{name:'Search transporters'}).fill(handle);
   await directory.getByRole('region',{name:'Transporter details'}).getByRole('button',{name:'Audit fleet '+owner.suffix,exact:true}).click();
   const card=directory.getByTestId('directory-provider-card');await expect(card.getByText('Example profile',{exact:false})).toHaveCount(0);
+  const dial=card.getByRole('link',{name:'Call transporter '+phone,exact:true});
+  await expect(dial).toBeVisible();await expect(dial).toHaveAttribute('href','tel:'+phone);await expect(dial).toContainText(phone);
+  await expect(card.getByRole('link',{name:'WhatsApp '+whatsapp,exact:true})).toHaveAttribute('href','https://wa.me/'+whatsapp.slice(1));
+  expect(await dial.boundingBox()).not.toBeNull();
+  await dial.scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('guest-published-contact.png'),scale:'css'});
+  const direct='/api/public/transporter-directory/contact?handle='+handle;
+  expect(await (await page.request.get(direct)).json()).toEqual({phone,whatsapp});
+  checked(await db.from('company_pages').update({show_contact_phone:false,show_contact_whatsapp:false}).eq('organization_id',owner.organization_id));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(dial).toHaveCount(0);
+  expect(await (await page.request.get(direct)).json()).toEqual({phone:null,whatsapp:null});
+  checked(await db.from('company_pages').update({show_contact_phone:true}).eq('organization_id',owner.organization_id));
   await card.getByRole('link',{name:'View transporter profile',exact:true}).click();
   const contact=page.locator('a[href="tel:'+phone+'"]');await expect(contact).toBeVisible({timeout:30000});
   checked(await db.from('company_pages').update({show_contact_phone:false}).eq('organization_id',owner.organization_id));

@@ -6,9 +6,9 @@ test('public search metadata and the unified shell preserve useful server HTML',
  const html=await documentResponse.text();expect(html).toContain(capacityIntroduction.title);expect(html).toContain('href="/about"');expect(html).toContain('https://loadgistic.com');
  expect(documentResponse.headers()['x-robots-tag']).toContain('noindex');
  await page.goto('/');const areas=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)>760?'Site navigation':'Mobile navigation'});
- await expect(areas.getByRole('link',{name:'Capacity',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(areas.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
  await page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/login$/);
- await areas.getByRole('link',{name:'Capacity',exact:true}).click();await expect(page).toHaveURL(/\/$/);
+ await areas.getByRole('link',{name:'Transport Network',exact:true}).click();await expect(page).toHaveURL(/\/$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goto('/?view=private&email=PRIVATE_EMAIL_SENTINEL');
  await expect(page.getByTestId('private-capacity-entry')).toBeVisible();

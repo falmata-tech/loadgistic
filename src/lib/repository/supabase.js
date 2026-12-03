@@ -1,3 +1,4 @@
+import {publishedProviderContacts} from '../directory-contact.js';
 import {verificationBadgesFromApproved,truckDocumentBadges,publicVehicleAuthorityBadges} from '../verification-summary.js';
 import {formatWeekdayDate} from '../date-calendar.js';
 import {capacityDatabaseFilters} from '../capacity-viewport.js';
@@ -480,13 +481,13 @@ export async function getSupabasePublicProvider(handle,options={}){
   const reviews=reviewResult.data||[];
   const reviewSummary=reviewSummaryResult.data||{};
   const providerBadges=verificationBadges(owner.kind,providerVerificationResult.data||[]);
+  const contact=publishedProviderContacts(page,providerKind==='FLEET_TRANSPORTER',accountIsDemo);
   const providerHandle=owner.organization?.handle||owner.profile?.handle;
   const providerName=page.account_name||page.public_name||owner.organization?.name||providerHandle;
   return {account_is_demo:accountIsDemo,account_name:providerName,manager_name:page.manager_name||null,name:providerName,handle:providerHandle,headline:page.headline,about:page.about,services:'',
     city:owner.organization?.city||'',theme_primary:page.theme_primary,theme_accent:page.theme_accent,
     cover_video_id:page.cover_video_id,youtube_video_id:page.youtube_video_id,
-    contact_phone:!accountIsDemo&&page.show_contact_phone?page.contact_phone:null,
-    contact_whatsapp:!accountIsDemo&&page.show_contact_whatsapp?page.contact_whatsapp:null,
+    contact_phone:contact.phone,contact_whatsapp:contact.whatsapp,
     contact_email:!accountIsDemo&&page.show_contact_email?page.contact_email:null,
     contact_website:!accountIsDemo&&page.show_contact_website?page.contact_website:null,
     provider_organization_id:owner.organization?.id||null,provider_profile_id:owner.profile?.id||null,

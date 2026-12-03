@@ -146,7 +146,7 @@
   "Vehicle authority not verified": "Mirgi konkolaataa fayyadamuu hin mirkanoofne",
   "Choose a vehicle, pickup and delivery cities, and cargo.": "Konkolaataa, magaalaa feʼumsaa fi geessituu filadhu. Feʼumsas ibsi.",
   "Choose distinct cities for the route.": "Karaaf magaalota adda addaa filadhu.",
-  "Passing through city (optional)": "Magaalaa keessa darbamu (dirqama miti)",
+  "Passing through city (optional)": "Magaalaa itti dabartan (dirqama miti)",
   "Choose a passing-through city from the search results.": "Buʼaa barbaacha keessaa magaalaa keessa darbamu filadhu.",
   "Search documents": "Sanadoota barbaadi",
   "Example activity": "Sochii fakkeenyotaa",
@@ -175,7 +175,6 @@
   "Watch on YouTube": "YouTube irratti ilaali",
   "Loading video…": "Viidiyoon fe'amaa jira…",
   "Video couldn’t load.": "Viidiyoon fe'amuu hin dandeenye.",
-
   "Use a website or social page link, a public phone number, or both.": "Geessituu marsariitii ykn miidiyaa hawaasaa, lakkoofsa bilbilaa uummataa, yookaan lamaanuu galchi.",
   "Card image": "Fakkii kaardii",
   "No image": "Fakkii malee",
@@ -3613,7 +3612,6 @@
   "Check the cities, cargo and delivery date.": "Magaalota, feʼumsaa fi guyyaa geessuu ilaalaa.",
   "Pickup city": "Magaalaa feʼumsi irraa kaʼu",
   "Delivery city": "Magaalaa feʼumsi itti geeffamu",
-  "Passing through city (optional)": "Magaalaa itti dabartan (dirqama miti)",
   "Remove stop": "Bakka dhaabbii haqaatii",
   "Withdraw tracking request": "Gaaffii hordoffii deebisaa",
   "Decline tracking request": "Gaaffii hordoffii didaa",
@@ -3702,5 +3700,11 @@
   "This space review has changed. Refresh the vehicle and check its available space again.": "Mirkaneessi bakka feʼumsaa kun jijjiirameera. Odeeffannoo konkolaataa haaromsaa, bakka hafe ammas mirkaneessaa.",
   "Choose time": "Yeroo filadhu",
   "Hour": "Sa’aatii",
-  "Minute": "Daqiiqaa"
+  "Minute": "Daqiiqaa",
+  "Find Transporters": "Geejjibdoota barbaadi",
+  "Transport Network": "Neetworkii geejjibaa",
+  "Build your network": "Neetworkii kee ijaari",
+  "See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.": "Neetworkiin dhuunfaa kee akkamitti akka hojjetu ilaali. Odeeffannoo konkolaattota fakkeenyaa ilaali; achiis geejjibdoota waliin wal qunnamuufi michoota kee waliin fe’umsa karoorfachuuf herrega uumi.",
+  "Find transporters and explore your private network": "Geejjibdoota barbaadi, neetworkii dhuunfaa kees ilaali",
+  "List in the transporter directory": "Galmee geejjibdootaa keessatti mul’adhu"
 }

@@ -6,7 +6,7 @@ import {providerHomeTab} from '../../../../src/lib/provider-workspace.js';
 export type Destination={href:string;label:string;icon:'map'|'route'|'users'|'info'|'home'|'truck'|'network'|'help'|'more'|'user'|'documents'|'tracking'|'featured'|'billing'|'profile'|'location'|'shield'};
 // Mirrors the web's PublicMobileNav and AppShell. This is display policy only.
 export const publicDestinations:Destination[]=[
- {href:'/',label:'Capacity',icon:'map'},
+ {href:'/',label:'Transport Network',icon:'map'},
  {href:'/featured',label:'Featured',icon:'featured'},
 ];
 export const aboutDestination:Destination={href:'/about',label:'About',icon:'info'};

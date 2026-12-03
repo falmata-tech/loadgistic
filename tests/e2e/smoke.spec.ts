@@ -37,7 +37,7 @@ test('Featured without sponsors keeps the provider board usable',async({page}:{p
     await expect(page.locator('.expo-sponsored-rail')).toHaveCount(0);
     const mobile=(page.viewportSize()?.width||0)<=760;
     const navigation=page.getByRole('navigation',{name:mobile?'Mobile navigation':'Site navigation'});
-    await expect(navigation.getByRole('link',{name:'Capacity',exact:true})).toBeVisible();
+    await expect(navigation.getByRole('link',{name:'Transport Network',exact:true})).toBeVisible();
   }finally{await restore();}
 });
 
@@ -271,7 +271,7 @@ test('public mobile shell keeps every visitor destination directly reachable',as
     await expect(appNav).toBeHidden();
     const workspaceNav=page.getByRole('navigation',{name:'Site navigation'});
     await expect(workspaceNav).toBeVisible();
-    await expect(workspaceNav.getByRole('link',{name:'Capacity',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(workspaceNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
     await expect(workspaceNav.getByRole('link')).toHaveCount(7);
     for(const label of ['Featured','Track','About','Install app','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
@@ -288,7 +288,7 @@ test('public mobile shell keeps every visitor destination directly reachable',as
 
   await expect(appNav).toBeVisible();
   await expect(appNav.getByRole('link')).toHaveCount(4);
-  for(const label of ['Capacity','Featured','Track','About']){
+  for(const label of ['Transport Network','Featured','Track','About']){
     const destination=appNav.getByRole('link',{name:label,exact:true});
     await expect(destination).toBeVisible();
     const box=await destination.boundingBox();
@@ -776,7 +776,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
   await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
   await expect(fleet).toBeVisible();
-  await page.locator('.provider-site-back').getByRole('link',{name:'All Transporters'}).click();
+  await page.locator('.provider-site-back').getByRole('link',{name:'Find Transporters'}).click();
   await expect(publicFleet).toBeVisible();
   await directory.getByRole('button',{name:'Show all transporters'}).click();
   await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
@@ -1063,7 +1063,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
     const mobileNav=page.getByRole('navigation',{name:'Mobile navigation'});
     await expect(mobileNav.getByRole('link')).toHaveCount(3);
     for(const label of ['Home','Network','Tracking'])await expect(mobileNav.getByRole('link',{name:label,exact:true})).toBeVisible();
-    await expect(mobileNav.getByRole('link',{name:'Capacity',exact:true})).toHaveCount(0);
+    await expect(mobileNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveCount(0);
     await expect(mobileNav.getByRole('link',{name:'Fleet',exact:true})).toHaveCount(0);
     await mobileNav.getByRole('button',{name:'More',exact:true}).click();
     const more=page.getByRole('dialog',{name:'More navigation'});
@@ -1207,7 +1207,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Approximate current location'})).toHaveCount(0);
   await page.goto('/app/home/market');
   await expect(page).toHaveURL(/\/app\/home\/market$/);
-  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'All Transporters'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Find Transporters'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();

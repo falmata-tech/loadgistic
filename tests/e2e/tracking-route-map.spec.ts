@@ -85,7 +85,7 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     try{
       const publicPage=await direct.newPage();
       await publicPage.goto('/@route-map-'+actor.suffix,{waitUntil:'domcontentloaded'});
-      const fallback=publicPage.locator('.provider-site-back').getByRole('link',{name:'All Transporters',exact:true});
+      const fallback=publicPage.locator('.provider-site-back').getByRole('link',{name:'Find Transporters',exact:true});
       await expect(fallback).toHaveAttribute('href','/',{timeout:45_000});
     }finally{await direct.close();}
     checked(await service.from('provider_shipments').update({operational_status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',shipmentId));

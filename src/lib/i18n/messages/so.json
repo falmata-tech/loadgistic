@@ -1896,7 +1896,6 @@
   "Partner added": "Shuraakada waa lagu daray",
   "Partners": "Wada-hawlgalayaal",
   "Passing through city": "Magaalada la sii marayo",
-  "Passing through city (optional)": "Magaalada la sii marayo (ikhtiyaari)",
   "Password": "Erayga sirta ah",
   "Past chats": "Wadahadalladii hore",
   "Past month": "30-kii maalmood ee u dambeeyey",
@@ -3283,5 +3282,11 @@
   "This space review has changed. Refresh the vehicle and check its available space again.": "Xaqiijinta booska rarku way is beddeshay. Cusboonaysii xogta gaariga oo mar kale hubi inta boos ee bannaan.",
   "Choose time": "Dooro waqtiga",
   "Hour": "Saacad",
-  "Minute": "Daqiiqad"
+  "Minute": "Daqiiqad",
+  "Find Transporters": "Raadi gaadiidleyda",
+  "Transport Network": "Shabakadda gaadiidka",
+  "Build your network": "Dhis shabakaddaada",
+  "See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.": "Eeg sida shabakaddaada gaarka ahi u shaqayn karto. Sahami warbixinnada tusaalaha ah ee gaadiidka, dabadeed samee akoon si aad ula xiriirto gaadiidleyda oo aad ula-hawlgalayaashaada ula qorshayso xamuulka.",
+  "Find transporters and explore your private network": "Raadi gaadiidleyda oo sahami shabakaddaada gaarka ah",
+  "List in the transporter directory": "Ka muuqo diiwaanka gaadiidleyda"
 }

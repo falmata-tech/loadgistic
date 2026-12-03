@@ -62,9 +62,9 @@ function Profile({handle,truck,vehicle,vehicleRequested,example,origin}:{handle:
  const query=usePublicQuery<PublicProvider>(`/api/mobile/public/providers/${encodeURIComponent(handle)}?view=map`),provider=query.data;
  const preview=!account.busy&&!account.session&&provider?.exampleAccount===true;
  const poster=provider?.youtubeId?coverPosterPath(provider.youtubeId):null;
- return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'All Transporters',capacity:'Your Private Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}<ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
+ return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'Find Transporters',capacity:'Your Private Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}<ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
  {provider&&<ContentSafety handle={provider.handle}>
- {preview&&<Copy message="Explore example trucks. Create your network to see the vehicles your partners share."/>}
+ {preview&&<Copy message="See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners."/>}
  {vehicleRequested&&<ProfileVehicle handle={provider.handle} id={truck} vehicle={vehicle} example={example&&preview}/>}
  <PublicCard>
   <View style={[styles.hero,poster&&width>=760?styles.heroWide:undefined]}>

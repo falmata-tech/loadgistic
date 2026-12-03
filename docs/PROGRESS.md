@@ -7,6 +7,28 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 3 transport network navigation
+
+The public navigation item is Transport Network. Find Transporters opens the
+opt-in directory, and Your Private Network opens the partner capacity workspace.
+The visitor preview explains its sample data once and offers Build your network.
+Ordinary directory contacts use the transporter's published public contact
+choices. Partner sharing and collaborative capacity remain subject to network
+authorization.
+
+The installed 320dp Android check exercised the exact vehicle, current-route
+photo, business signup and hardware Back. A MapLibre 11.5.0 bridge race initially
+called project after its map was detached. A source-checked postinstall repair
+rejects that read on the Android UI thread. The rebuilt APK repeated the flow
+successfully and reopened the same 80% current route without projection errors.
+The task emulator was shut down after verification.
+
+A real signed-out directory browser test on desktop and phone displayed a listed
+fleet's published phone and WhatsApp, then confirmed their withdrawal removed
+both. Example contacts continue through business signup. The 5,000-vehicle scale
+check passed its original five-second limits after the fixture search adopted
+the canonical LG-VEH number prefix.
+
 ## December 3 clocks, route stops and location sources
 
 Web and mobile show a 12-hour clock with explicit AM and PM. A departure, arrival,

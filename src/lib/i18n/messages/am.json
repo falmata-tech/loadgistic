@@ -146,7 +146,7 @@
   "Vehicle authority not verified": "የተሽከርካሪው የመጠቀም መብት አልተረጋገጠም",
   "Choose a vehicle, pickup and delivery cities, and cargo.": "ተሽከርካሪ፣ የመጫኛና የማድረሻ ከተሞች ይምረጡ። ጭነቱንም ይግለጹ።",
   "Choose distinct cities for the route.": "ለመንገዱ የተለያዩ ከተሞች ይምረጡ።",
-  "Passing through city (optional)": "የሚታለፍበት ከተማ (አማራጭ)",
+  "Passing through city (optional)": "የሚያልፉበት ከተማ (አማራጭ)",
   "Choose a passing-through city from the search results.": "ከፍለጋው ውጤቶች የሚታለፍበትን ከተማ ይምረጡ።",
   "Search documents": "ሰነዶችን ይፈልጉ",
   "Example activity": "የምሳሌዎች እንቅስቃሴ",
@@ -175,7 +175,6 @@
   "Watch on YouTube": "በዩቲዩብ ይመልከቱ",
   "Loading video…": "ቪዲዮው በመጫን ላይ…",
   "Video couldn’t load.": "ቪዲዮው መጫን አልቻለም።",
-
   "Use a website or social page link, a public phone number, or both.": "የድረ ገጽ ወይም የማኅበራዊ ሚዲያ አገናኝ፣ የሕዝብ ስልክ ቁጥር፣ ወይም ሁለቱንም ያስገቡ።",
   "Card image": "የካርድ ምስል",
   "No image": "ያለ ምስል",
@@ -3613,7 +3612,6 @@
   "Check the cities, cargo and delivery date.": "ከተሞቹን፣ ጭነቱንና የማድረሻ ቀኑን ያረጋግጡ።",
   "Pickup city": "ጭነት የሚነሳበት ከተማ",
   "Delivery city": "ጭነት የሚደርስበት ከተማ",
-  "Passing through city (optional)": "የሚያልፉበት ከተማ (አማራጭ)",
   "Remove stop": "መቆሚያውን ያስወግዱ",
   "Withdraw tracking request": "የክትትል ጥያቄውን ይሰርዙ",
   "Decline tracking request": "የክትትል ጥያቄውን አይቀበሉ",
@@ -3702,5 +3700,11 @@
   "This space review has changed. Refresh the vehicle and check its available space again.": "የጭነት ቦታ ማረጋገጫው ተቀይሯል። የመኪናውን መረጃ ያድሱና የቀረውን ቦታ እንደገና ያረጋግጡ።",
   "Choose time": "ሰዓት ይምረጡ",
   "Hour": "ሰዓት",
-  "Minute": "ደቂቃ"
+  "Minute": "ደቂቃ",
+  "Find Transporters": "አጓጓዦችን ያግኙ",
+  "Transport Network": "የትራንስፖርት መረብ",
+  "Build your network": "መረብዎን ይገንቡ",
+  "See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.": "የግል መረብዎ እንዴት እንደሚሠራ ይመልከቱ። የምሳሌ የመኪና ዝማኔዎችን ያስሱ፤ ከዚያም ከአጓጓዦች ጋር ለመገናኘትና ከአጋሮችዎ ጋር ጭነት ለማቀድ መለያ ይፍጠሩ።",
+  "Find transporters and explore your private network": "አጓጓዦችን ያግኙና የግል መረብዎን ያስሱ",
+  "List in the transporter directory": "በአጓጓዦች ማውጫ ውስጥ ይታዩ"
 }

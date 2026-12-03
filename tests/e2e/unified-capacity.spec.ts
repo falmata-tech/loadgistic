@@ -7,8 +7,8 @@ test('Capacity choices lead to the public map and account sign-in',async({page},
   test.setTimeout(90_000);
   await page.goto('/');
   const choice=page.getByRole('navigation',{name:'Capacity views'});
-  await expect(choice.getByRole('link',{name:'All Transporters'})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('region',{name:'All Transporters'})).toBeVisible();
+  await expect(choice.getByRole('link',{name:'Find Transporters'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('region',{name:'Find Transporters'})).toBeVisible();
   await page.screenshot({path:info.outputPath('public-capacity.png')});
   await choice.getByRole('link',{name:'Your Private Network'}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private',{timeout:30_000});
@@ -41,9 +41,9 @@ test('providers browse the directory and receive connections in a separate Netwo
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   const home=page.getByRole('navigation',{name:'Home views'});
   await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'All Transporters',exact:true}).click();
+  await home.getByRole('link',{name:'Find Transporters',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'All Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(home.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   await expect(page.getByRole('tablist',{name:'Network views'})).toHaveCount(0);
   const navigation=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)<980?'Mobile navigation':'Site navigation'});

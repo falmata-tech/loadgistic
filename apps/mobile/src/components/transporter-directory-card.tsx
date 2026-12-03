@@ -3,6 +3,8 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Link,useFocusEffect} from 'expo-router';
 import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
+import {directoryContactLinks} from '../../../../src/lib/directory-contact.js';
+import {apiOrigin} from '../api/http';
 import {loadBusinessCapacity} from '../api/business-workspaces';
 import {useAccount} from '../session/provider';
 import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
@@ -11,6 +13,22 @@ import {DirectoryMarkerArt} from './directory-marker-art';
 import {directoryEntryArt} from '../../../../src/lib/directory-marker-art';
 import {useLanguage} from '../localization/provider';
 import {AppIcon,type IconName} from './app-icon';
+
+export function DirectoryPublishedContact({handle}:{handle:string}){
+ const {t}=useLanguage();
+ const [links,setLinks]=useState<ReturnType<typeof directoryContactLinks>|null>(null);
+ useFocusEffect(useCallback(()=>{
+  const controller=new AbortController();
+  void fetch(apiOrigin+'/api/public/transporter-directory/contact?handle='+encodeURIComponent(handle),{signal:controller.signal,credentials:'omit',cache:'no-store'})
+   .then(async response=>response.ok?directoryContactLinks(await response.json()):null)
+   .then(next=>{if(!controller.signal.aborted)setLinks(next);})
+   .catch(()=>{if(!controller.signal.aborted)setLinks(null);});
+  return ()=>{controller.abort();setLinks(null);};
+ },[handle]));
+ if(!links?.phoneHref&&!links?.whatsappHref)return null;
+ const contact=(href:string,label:string,icon:IconName,number:string|null)=><Link href={href} asChild><Pressable accessibilityRole="link" accessibilityLabel={[t(label),number].filter(Boolean).join(' · ')} style={s.action}><AppIcon name={icon} size={16}/><View style={s.contactText}><Text style={s.actionLabel}>{t(label)}</Text>{!!number&&<Text selectable style={s.meta}>{number}</Text>}</View></Pressable></Link>;
+ return <View style={s.contacts}>{!!links.phoneHref&&contact(links.phoneHref,'Call transporter','phone',links.phone)}{!!links.whatsappHref&&contact(links.whatsappHref,'WhatsApp','chat',links.whatsapp===links.phone?null:links.whatsapp)}</View>;
+}
 
 export function DirectoryVehicleLink({provider,number,onOpen}:{provider:DirectoryProvider;number:string;onOpen:()=>void}){
  const {t}=useLanguage(),account=useAccount(),workspace=account.session?.user.selectedBusinessWorkspace;
@@ -50,6 +68,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
   </View>
   <ScrollView ref={body} scrollEventThrottle={100} onScroll={e=>onScroll({scroll:e.nativeEvent.contentOffset.y})} style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
    {!!provider.city&&<View style={s.city}>{icon('pin',15)}<Text style={s.cityText}>{t('Based in {city}',{city:provider.city})}</Text></View>}
+   {!provider.example&&<DirectoryPublishedContact key={provider.handle} handle={provider.handle}/>}
    {truck&&<View>
     {fleet&&<Pressable accessibilityRole="button" style={s.back} onPress={()=>choose('')}>{icon('back',15)}<Text style={s.backText}>{t('Fleet vehicles')}</Text></Pressable>}
     <View style={s.vehicleHead}>{icon('truck',18)}<Text style={s.vehicleName}>{truck.name}</Text><Text style={s.meta}>{truck.number}</Text></View>
@@ -78,6 +97,8 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
 }
 
 const s=StyleSheet.create({
+ contacts:{flexDirection:'row',flexWrap:'wrap',gap:7,marginVertical:4},
+ contactText:{flexShrink:1,alignItems:'center'},
  expanded:{height:'85%',borderTopLeftRadius:14,borderTopRightRadius:14,overflow:'hidden'},backdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#2336588c'},
  panel:{backgroundColor:'white',borderColor:'#d7dfeb',minHeight:0},wide:{width:350,borderLeftWidth:1},phone:{maxHeight:'62%',borderTopWidth:1,flexShrink:1},
  head:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:7,paddingHorizontal:11,borderBottomWidth:1,borderColor:'#d7dfeb'},

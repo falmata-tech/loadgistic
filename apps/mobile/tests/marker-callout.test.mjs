@@ -4,12 +4,12 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {markerCallout} from '../../../src/lib/map-marker-callout.js';
 
-function fixture(props={}){
+function fixture(props={},viewState={}){
  const source=readFileSync(new URL('../src/components/marker-callout.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  let state=null,cleanup,releaseProjection,projects=0;
  const jsx=(type,props)=>({type,props});
- const viewport={mapRef:{current:{project:async()=>{projects++;return [160,30];}}},size:[320,400],camera:'1'};
+ const viewport={mapRef:{current:{project:async()=>{projects++;return [160,30];}}},size:[320,400],camera:'1',focused:true,...viewState};
  const react={createContext:()=>({Provider:'Provider'}),useContext:()=>viewport,useState:initial=>[state??initial,value=>{state=typeof value==='function'?value(state):value;}],
   useEffect:fn=>{cleanup=fn();}};
  const imports={'react/jsx-runtime':{jsx,jsxs:jsx},react,'react-native':{View:'View'},'react-native-svg':{__esModule:true,default:'Svg',Polygon:'Polygon'},'./map-platform':{Marker:'Marker'},'../../../../src/lib/map-marker-callout.js':{markerCallout}};
@@ -46,4 +46,10 @@ test('an explicitly arranged distant badge keeps the same short rim tip and perf
 
 test('unmounting during native projection cannot publish stale marker state',async()=>{
  const f=fixture();f.defer();f.render();f.cleanup();f.resolve();await settled();assert.equal(f.state(),null);
+});
+
+test('covered screens and maps awaiting their first camera frame do not invoke native projection',()=>{
+ for(const state of [{focused:false},{camera:''}]){
+  const f=fixture({},state);f.render();assert.equal(f.projects(),0);
+ }
 });

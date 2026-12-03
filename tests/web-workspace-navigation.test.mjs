@@ -59,7 +59,7 @@ test('personal ACCOUNT_ACCESS cannot open the Shared Capacity data port without 
 
 test('one public shell gains account destinations after sign-in',()=>{
  assert.deepEqual(visitorDestinations.map(item=>[item.label,item.href]),[
-  ['Capacity','/'],['Track','/track'],['Featured','/featured'],['About','/about']
+  ['Transport Network','/'],['Track','/track'],['Featured','/featured'],['About','/about']
  ]);
  assert.deepEqual(publicDestinations.map(item=>item.href),['/','/featured']);
  assert.deepEqual(memberDestinations(null),[]);
@@ -68,7 +68,7 @@ test('one public shell gains account destinations after sign-in',()=>{
  ]);
  assert.deepEqual(memberDestinations(provider).map(item=>item.label),['Home','Network','Tracking','Support','Account']);
  assert.deepEqual(phonePrimaryDestinations(provider).map(item=>item.label),['Home','Network','Tracking']);
- assert.deepEqual(phonePrimaryDestinations(null).map(item=>item.label),['Capacity','Track','Featured','About']);
+ assert.deepEqual(phonePrimaryDestinations(null).map(item=>item.label),['Transport Network','Track','Featured','About']);
  assert.equal(memberDestinations(driver).some(item=>item.href==='/app/fleet'),false);
  assert.equal(memberDestinations(driver).some(item=>item.href==='/app/home'),true);
  assert.equal(accountHref(null),'/login');

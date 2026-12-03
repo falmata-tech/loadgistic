@@ -55,7 +55,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "expo lint",
     "audit:translations": "node --experimental-strip-types scripts/audit-translations.mjs",
-    "postinstall": "node scripts/fix-query-decoder.cjs && node scripts/fix-maplibre-raster-abort.cjs"
+    "postinstall": "node scripts/fix-query-decoder.cjs && node scripts/fix-maplibre-raster-abort.cjs && node scripts/fix-maplibre-android-viewport.cjs"
   },
   "private": true,
   "overrides": {

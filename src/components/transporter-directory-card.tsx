@@ -1,13 +1,38 @@
 'use client';
 import React from 'react';
-import {ArrowUpRight,ChevronLeft,ChevronRight,MapPin,Maximize2,Minimize2,Network,PackageCheck,Route,ShieldCheck,Truck,Users,X} from 'lucide-react';
+import {ArrowUpRight,ChevronLeft,ChevronRight,MapPin,Maximize2,Minimize2,Network,Phone,MessageCircle,PackageCheck,Route,ShieldCheck,Truck,Users,X} from 'lucide-react';
 import {ProfileOriginLink} from './profile-origin-navigation';
 import {RouteStops} from './route-stops';
 import {DirectoryRowArt} from './directory-marker-art';
+import {directoryContactLinks} from '@/lib/directory-contact.js';
 import {directoryEntryArt} from '@/lib/directory-marker-art';
 import {Text,useTranslation} from './localization';
 import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '@/lib/transporter-directory';
 import s from './transporter-directory.module.css';
+
+function DirectoryContactActions({handle}:{handle:string}){
+ const [contact,setContact]=React.useState(null as {phone?:string;whatsapp?:string}|null);
+ React.useEffect(()=>{
+  let request:AbortController|null=null;
+  const refresh=async()=>{
+   if(document.hidden)return;
+   request?.abort();const current=new AbortController();request=current;
+   try{
+    const response=await fetch('/api/public/transporter-directory/contact?'+new URLSearchParams({handle}),{cache:'no-store',signal:current.signal});
+    const next=response.ok?await response.json():null;
+    if(!current.signal.aborted)setContact(next);
+   }catch{if(!current.signal.aborted)setContact(null);}
+  };
+  void refresh();document.addEventListener('visibilitychange',refresh);window.addEventListener('focus',refresh);
+  return()=>{request?.abort();document.removeEventListener('visibilitychange',refresh);window.removeEventListener('focus',refresh);};
+ },[handle]);
+ const {phone,phoneHref,whatsapp,whatsappHref}=directoryContactLinks(contact);
+ if(!phoneHref&&!whatsappHref)return null;
+ return <div className={s.contacts}>
+  {phoneHref&&<a href={phoneHref}><Phone size={17} aria-hidden="true"/><span><small><Text message="Call transporter"/></small><strong dir="ltr">{phone}</strong></span></a>}
+  {whatsappHref&&<a href={whatsappHref} target="_blank" rel="noreferrer"><MessageCircle size={17} aria-hidden="true"/><span>{whatsapp!==phone?<><small><Text message="WhatsApp"/></small><strong dir="ltr">{whatsapp}</strong></>:<Text message="WhatsApp"/>}</span></a>}
+ </div>;
+}
 
 export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose,onProfile,initialScroll,onScroll,workspaceId}:{workspaceId?:string;provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void;onProfile:()=>void;initialScroll:number;onScroll:(p:{scroll:number})=>void}){
  const {t,locale}=useTranslation();
@@ -60,6 +85,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
     {inspectVehicle?<a className={s.back} href={inspectVehicle}><Text message="Vehicle details"/><ChevronRight size={15}/></a>:null}
     {(truck.routes.length>0||provider.base)&&<p className={s.muted}><Text message={truck.routes.length?'The truck pin marks its preferred corridor.':'The pin marks the transporter’s base city.'}/></p>}
    </div>}
+   {!provider.example&&<DirectoryContactActions key={provider.handle} handle={provider.handle}/>}
    <dl className={s.metrics}>
     <div><dt><Users size={15}/><Text message="Connected brokers"/></dt><dd>{provider.history.brokers.toLocaleString(locale)}</dd></div>
     <div><dt><PackageCheck size={15}/><Text message="Deliveries completed on Loadgistic"/></dt><dd>{provider.history.deliveries.toLocaleString(locale)}</dd></div>

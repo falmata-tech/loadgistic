@@ -161,10 +161,10 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   const webPage=await webContext.newPage(),nativePage=await expoContext.newPage();
   await webPage.setViewportSize({width:1440,height:900});
   await webPage.goto('/',{waitUntil:'domcontentloaded'});
-  await expect(webPage.getByRole('link',{name:'All Transporters',exact:true})).toBeVisible();
+  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toBeVisible();
   await webPage.screenshot({path:info.outputPath('example-network-desktop.png')});
   await webPage.setViewportSize({width:390,height:844});
-  await expect(webPage.getByRole('link',{name:'All Transporters',exact:true})).toBeVisible();
+  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toBeVisible();
   await webPage.screenshot({path:info.outputPath('example-network-phone.png')});
   await approveSyntheticBroker(service,actor,workspace.id);
   await webLogin(webPage,email,'customer');
@@ -181,7 +181,7 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   const expectedInvite=`${web}/signup?audience=PROVIDER`;
   if(await copied.isVisible())expect(await webPage.evaluate(()=>navigator.clipboard.readText())).toBe(expectedInvite);
   else await expect(copyable).toHaveValue(expectedInvite);
-  await expect(webPage.getByRole('link',{name:'All Transporters',exact:true})).toBeVisible();
+  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toBeVisible();
   await webPage.screenshot({path:info.outputPath('private-network-empty-phone.png')});
   await webPage.goto('/?view=private&originPlaceRef=builtin%3Aaddis+ababa&destinationPlaceRef=builtin%3Aadama');
   await webPage.locator('summary').filter({hasText:'Saved lanes'}).click();
@@ -193,7 +193,7 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await webPage.screenshot({path:info.outputPath('web-saved-lane-390.png')});
   await nativeLogin(nativePage,email);
   await nativePage.goto('/',{waitUntil:'domcontentloaded'});
-  await expect(nativePage.getByRole('tab',{name:'All Transporters',exact:true})).toBeVisible();
+  await expect(nativePage.getByRole('tab',{name:'Find Transporters',exact:true})).toBeVisible();
   await expect(nativePage.getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   const loaded=nativePage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/saved-lanes')&&response.request().method()==='GET');
   await nativePage.getByRole('button',{name:'Saved lanes',exact:true}).click();

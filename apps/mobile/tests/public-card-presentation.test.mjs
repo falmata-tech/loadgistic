@@ -1,5 +1,6 @@
 import {capacityStatusPresentation} from '../../../src/lib/capacity-status-presentation.js';
 import {profileVehicleNumber} from '../../../src/lib/vehicle-number.js';
+import {directoryContactLinks} from '../../../src/lib/directory-contact.js';
 import {vehicleConfigurationImage} from '../../../src/lib/vehicle-configurations.ts';
 import {directoryGroupKind,directoryFleet,directorySelectedTruck} from '../../../src/lib/transporter-directory.ts';
 import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
@@ -18,6 +19,26 @@ function compile(path,parameters){const parsed=ts.createSourceFile(path,readFile
 const presentation=compile('../src/components/public-card.tsx',host);
 function nodes(root){if(root===null||root===undefined||root===false)return[];if(Array.isArray(root))return root.flatMap(nodes);if(typeof root!=='object')return[{text:String(root)}];if(typeof root.type==='function')return nodes(root.type(root.props));return[root,...root.children.flatMap(nodes)];}
 function renderedText(tree){return nodes(tree).filter(node=>'text'in node).map(node=>node.text).join(' ');}
+
+test('selected directory contacts use only published links and discard a reply after leaving the card',async()=>{
+ const dto={phone:'+1 (202) 555-0120',whatsapp:'+1 202 555 0121'};
+ for(const [published,leave,expected] of [[dto,false,['tel:+12025550120','https://wa.me/12025550121']],[{},false,[]],[dto,true,[]]]){
+  let state=null,cleanup,respond;
+  const requests=[];
+  const component=compile('../src/components/transporter-directory-card.tsx',{...host,directoryContactLinks,
+   useState:()=>[state,value=>{state=value;}],useFocusEffect:fn=>{if(!cleanup)cleanup=fn();},
+   fetch:(url,options)=>{requests.push({url,options});return new Promise(resolve=>{respond=resolve;});}
+  }).DirectoryPublishedContact;
+  const props={handle:'public-fleet'};
+  assert.equal(component(props),null);
+  if(leave)cleanup();
+  respond({ok:true,json:async()=>published});await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(nodes(component(props)).filter(n=>n.type==='Link').map(n=>n.props.href),expected);
+  if(expected.length)assert.ok(nodes(component(props)).some(n=>n.text===dto.phone));
+  assert.equal(requests.length,1);assert.equal(requests[0].url,'https://local.test/api/public/transporter-directory/contact?handle=public-fleet');
+  assert.equal(requests[0].options.credentials,'omit');assert.equal(requests[0].options.signal.aborted,leave);
+ }
+});
 function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
 
 test('public card actions retain destinations and full touch targets, with bounded media',()=>{
@@ -156,7 +177,7 @@ test('signed-out example profiles disclose the preview once and send contact and
    ProfileVehicle:'ProfileVehicle',router:{push:href=>visits.push(href)},useAccount:()=>({busy:false,session:null}),
    useLocalSearchParams:()=>({handle:publicProvider.handle,truck:'00000000-0000-4000-8000-000000000001',example:'1',origin:'capacity'})}).default;
  const all=nodes(component());
- const disclosure='Explore example trucks. Create your network to see the vehicles your partners share.';
+ const disclosure='See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.';
  assert.equal(all.filter(n=>n.text===disclosure).length,1);
  assert.equal(all.some(n=>n.text==='Example account'||n.text==='Example vehicle'),false);
  assert.equal(all.some(n=>n.type==='ExternalButton'),false);
