@@ -1,5 +1,7 @@
 -- FEAT-MKT-001. Verify the new batched read against the role-scoped authority
--- and the installed pre-278 projections. Every change is rolled back.
+-- and the installed pre-278 projections. Run with the original managed fixture
+-- before the example refresh adds the synthetic location source to the map.
+-- Every change is rolled back.
 begin;
 create function pg_temp.check278(ok boolean,scenario text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'EXAMPLE_DRIVER_SCOPE %',scenario;end if;end $$;
