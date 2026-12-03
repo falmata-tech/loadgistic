@@ -29,6 +29,14 @@ test('both allowed ports keep exact path/method, strip cookies and response cook
   p.upstream.reply({statusCode:200,headers:{'set-cookie':'private-response-cookie','content-type':'application/json'},pipe(){}});assert.equal(p.output.status,200);assert.equal(p.output.headers['set-cookie'],undefined);assert.equal(p.output.headers['content-type'],'application/json');
  }
 });
+test('the isolated Tracking preview can connect only to its own loopback backend',()=>{
+ const env={LOADGISTIC_PREVIEW_BACKEND_PORT:'3110',LOADGISTIC_CONTINUITY_E2E_LOCAL_STACK:'1',LOADGISTIC_LOCAL_DB_CONTAINER:'supabase_db_loadgistic-continuity-local',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:58321'};
+ assert.equal(original.previewBackendPort(env),3110);
+ for(const key of ['LOADGISTIC_CONTINUITY_E2E_LOCAL_STACK','LOADGISTIC_LOCAL_DB_CONTAINER','NEXT_PUBLIC_SUPABASE_URL']){
+  assert.throws(()=>original.previewBackendPort({...env,[key]:''}),/LOCAL_PREVIEW_BACKEND_PORT_INVALID/);
+ }
+ assert.throws(()=>original.previewBackendPort({...env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:55321'}),/LOCAL_PREVIEW_BACKEND_PORT_INVALID/);
+});
 test('candidate routing still denies foreign hosts and wrong Tracking methods without opening an upstream connection',()=>{
  const remote=proxy('3101');assert.equal(remote.request('/api/mobile/session','GET','foreign.test').status,403);assert.equal(remote.calls.length,0);
  const wrong=proxy('3101');assert.equal(wrong.request('/api/tracking/access','GET').status,400);assert.equal(wrong.calls.length,0);

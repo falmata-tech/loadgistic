@@ -1,5 +1,26 @@
 # Architecture Decisions
 
+## ADR-096 — Negotiated GPS reporting and interruption reviews (2026-12-03)
+
+Tracking keeps the exact vehicle and GPS assignment for each unfinished
+location-sharing shipment. Capacity may use a separate location source and
+public discovery remains separate. A shipment begun from a capacity report
+can keep its linked route. A direct shipment keeps its independently agreed
+pickup and delivery without requiring a capacity report.
+
+An optional, mutually accepted reporting term sets a per-shipment window with
+a 30-minute minimum. Different shipment owners sharing one vehicle can have
+different deadlines. A case records the reporting gap and its time. Staff
+review evidence before holding new work, and an approved restoration leaves an
+audit entry. Active shipment updates and Support remain reachable. The same
+minute scheduler evaluates current interruptions when enabled.
+
+Reporting gaps neither establish fraud nor send a public message. A verified
+authority request and an approved, case-specific legal basis govern any
+disclosure. The staff review includes no automatic location export or volunteer
+dispatch. Human review and a way to challenge significant decisions are part of
+the response process. [Ethiopia Personal Data Protection Proclamation, articles 6, 7 and 31](https://pdp.eca.et/files/pdfs/pdp-proclamation/pdp_personal_data_protection_proclamation_No_1321_2024.pdf).
+
 ## ADR-095 — Transporter discovery and multiple private routes (2026-12-02)
 
 All Transporters is a separately opted-in directory. Public route markers use a

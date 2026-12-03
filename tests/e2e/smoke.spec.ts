@@ -929,7 +929,7 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   shipmentId=(await created.json()).id;
   expect(checked(await service.from('provider_shipments').select('passing_place_ref').eq('id',shipmentId).single()).passing_place_ref).toBeNull();
   await expect(page.getByText('Tracking started')).toBeVisible({timeout:10_000});
-  await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Agreement and sharing',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Copy code',exact:true})).toHaveCount(0);
   const openTracking=page.getByRole('link',{name:'Open Tracking'});
   const trackingHref=await openTracking.getAttribute('href');
@@ -1014,7 +1014,7 @@ test('assigned Driver shares only an approximate location during travel',async({
   const shipmentId=(await startResponse.json()).id;expect(shipmentId).toMatch(/^[0-9a-f-]{36}$/);
   try{
   await expect(page.getByText('Tracking started')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Agreement and sharing',exact:true})).toBeVisible();
   expect(new URL((await page.getByRole('link',{name:'Open Tracking',exact:true}).getAttribute('href'))!,page.url()).pathname.split('/').at(-1)).toBe(shipmentId);
   expect(checked(await pair.service.from('provider_shipments').select('assigned_vehicle_id,assigned_driver_user_id,tracking_mode').eq('id',shipmentId).single())).toEqual({assigned_vehicle_id:pair.vehicleId,assigned_driver_user_id:pair.actorId,tracking_mode:'LOCATION_AND_STATUS'});
   await Promise.all([

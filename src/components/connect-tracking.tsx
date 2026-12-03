@@ -9,10 +9,11 @@ import {PartialLoadWarning} from './partial-load-warning';
 import {requestStatusMessages} from '@/lib/tracking-sessions/requests';
 
 const send:SendTrackingRequest=async(command)=>{
- const {response,data}=await browserRequest<{ok:boolean;data:unknown}>('/api/tracking/requests',{
+ const path=command.action==='INBOX'?'/api/tracking/requests?terms=1':'/api/tracking/requests';
+ const {response,data}=await browserRequest<{ok:boolean;data:unknown;error?:{code?:string}}>(path,{
   method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)
  });
- if(!response.ok||!data.ok)throw Error();
+ if(!response.ok||!data.ok)throw Object.assign(new Error('TRACKING_REQUEST_FAILED'),{code:data.error?.code});
  return data.data;
 };
 
@@ -23,7 +24,7 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
  const [locationId,setLocationId]=React.useState('');
  return <section className="card stack" aria-busy={w.busy}>
   <h3><Text message={sessionId?'Request a vehicle':'Tracking requests'}/></h3>
-  {w.error?<p role="alert"><Text message="Could not load Tracking sessions. Please try again."/></p>:null}
+  {w.error?<p role="alert"><Text message={w.error}/></p>:null}
   {sessionId?<>{w.target?.selected?<p><Text message="Requested vehicle"/> · {w.target.selected}</p>:null}
    <PartialLoadWarning value={w.target?.selectedPartialLoadOwners}/>
    {message?<p role="status"><Text message={message}/></p>:null}
@@ -40,14 +41,25 @@ export function TrackingRequests({sessionId}:{sessionId?:string}){
    </>:null}
   </>:<>
    {!w.busy&&!w.error&&!w.incoming.length?<p><Text message="No pending tracking requests."/></p>:null}
-   {w.incoming.map(row=><article className="stack" key={row.id}>
+   {w.incoming.map(row=>{
+    const proposed=row.continuityTerms?.proposed;
+    return <article className="stack" key={row.id}>
     <strong>{row.broker} · {row.reference}</strong><p>{row.cargo} · {row.vehicle}</p>
     <p>{row.route.map(p=>p.label).join(' → ')}</p><p>{[row.pickupDate,row.deliveryDate].filter(Boolean).map(day=>formatWeekdayDate(day,locale)).join(' → ')}</p>
     <PartialLoadWarning value={row.partialLoadOwners}/>
-    <label><input type="checkbox" checked={locationId===row.id} onChange={e=>setLocationId(e.target.checked?row.id:'')}/> <Text message="Status and approximate location"/></label>
-    <button className="button" type="button" disabled={w.busy} onClick={()=>void w.accept(row,locationId===row.id?'LOCATION_AND_STATUS':'STATUS_ONLY')}><Text message="Accept tracking request"/></button>
+    {proposed?<div className="permission-note stack">
+     <strong><Text message="Proposed GPS reporting terms" /></strong>
+     <p className="meta"><Text message="Status and approximate location" /> · <Text message="Photos required at loading and unloading" /></p>
+     <p>{proposed.reportingWindowMinutes} <Text message="minutes without a GPS update" /></p>
+     <p><Text message={proposed.agreementText} /></p>
+     {proposed.handlingNote&&<div className="tracking-agreement-note"><strong><Text message="Handling or handover instructions" /></strong><p>{proposed.handlingNote}</p></div>}
+     {row.continuityTerms?.continuityAvailable===false&&<p><Text message="GPS reporting agreements are temporarily unavailable." /></p>}
+    </div>:<label><input type="checkbox" checked={locationId===row.id} onChange={e=>setLocationId(e.target.checked?row.id:'')}/> <Text message="Status and approximate location"/></label>}
+    <button className="button" type="button" disabled={w.busy||Boolean(proposed&&(!row.continuityTerms?.canDecide||row.continuityTerms.continuityAvailable===false))} onClick={()=>void w.accept(row,proposed||locationId===row.id?'LOCATION_AND_STATUS':'STATUS_ONLY')}>
+     <Text message={proposed?'Agree and accept tracking request':'Accept tracking request'}/>
+    </button>
     <button className="button secondary" type="button" disabled={w.busy} onClick={()=>void w.decline(row)}><Text message="Decline tracking request"/></button>
-   </article>)}
+   </article>})}
    {w.shipment?<Link className="button" href={'/app/provider-shipments/'+w.shipment}><Text message="Open Tracking"/></Link>:null}
   </>}
   {w.busy?<p role="status"><Text message="Loading Tracking"/></p>:null}

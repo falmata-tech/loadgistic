@@ -136,7 +136,7 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   stage='TRACKING_RECIPIENT';evidence();await openWorkspacePage(page,'/shipment-detail?id='+owned.shipmentId,'/api/mobile/shipments/'+owned.shipmentId);await expect(page.getByTestId('tracking-provider-workspace')).toBeVisible();
   // Provider sharing is a deliberate link action, never an email guest invite.
   const sharing=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/sessions/from-shipment'&&response.request().method()==='POST');
-  await page.getByRole('button',{name:'Share Tracking link',exact:true}).click();const shared=await sharing;expect(shared.status()).toBe(200);expect((await shared.json()).ok).toBe(true);
+  await page.getByRole('button',{name:'Agreement and sharing',exact:true}).click();const shared=await sharing;expect(shared.status()).toBe(200);expect((await shared.json()).ok).toBe(true);
   await expect(page.getByRole('button',{name:'Create Tracking link',exact:true})).toBeVisible();
   await expect(page.getByLabel('Viewer email',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:/^Remove access for /})).toHaveCount(0);

@@ -43,6 +43,7 @@ export default async function AdminReviewsPage({searchParams}:{searchParams:Prom
     <Flash error={query.error} success={query.success}/>
     <Link href="/admin/attention" className="button secondary"><Text message="Needs attention"/></Link>
     <Link href="/admin/reviews/content" className="button secondary"><Text message="Content reports"/></Link>
+    <Link href="/admin/reviews/tracking" className="button secondary"><Text message="Tracking interruption reviews"/></Link>
     <Localized as="nav" copy={["aria-label"]} className="admin-view-tabs" aria-label="Review queue">
       {allowedTabs.map(item=>{const Icon=item.icon;return <Link key={item.id} className={tab===item.id?'active':''} href={`/admin/reviews?tab=${item.id}`}><Icon aria-hidden="true"/><Text message={item.label}/></Link>;})}
     </Localized>

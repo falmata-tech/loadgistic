@@ -26,6 +26,10 @@ export async function POST(request:NextRequest){
       expectedPickupDate:text(form,'expectedPickupDate'),expectedDeliveryDate:text(form,'expectedDeliveryDate'),
       trackingMode:text(form,'trackingMode')
     });
-  }catch(error){return NextResponse.json({error:errorMessage(error)},{status:error instanceof Error&&error.message==='SUPABASE_PROVIDER_TRACKING_CREATE_FAILED'?503:400,headers:{'cache-control':'no-store'}});}
+  }catch(error){
+    const code=error instanceof Error?error.message:'';
+    const status=code==='SUPABASE_PROVIDER_TRACKING_CREATE_FAILED'?503:code==='VEHICLE_TRACKING_REVIEW_HOLD'?409:400;
+    return NextResponse.json({error:errorMessage(error)},{status,headers:{'cache-control':'no-store'}});
+  }
   return NextResponse.json(created,{status:201,headers:{'cache-control':'no-store'}});
 }

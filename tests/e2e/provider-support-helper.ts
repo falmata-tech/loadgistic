@@ -1,3 +1,4 @@
+import {isContinuityTestEndpoint} from '../../scripts/local-scenario-user.mjs';
 import {createClient} from '@supabase/supabase-js';
 import {createChunks} from '@supabase/ssr/dist/main/utils/chunker.js';
 import {checked,localAuditService,acceptAuditContentPolicy} from './audit-helpers';
@@ -12,6 +13,6 @@ export async function localSupportLogin(page:Page,id:string){
  const login=checked(await client.auth.verifyOtp({token_hash:link.properties.hashed_token,type:'magiclink'}));
  await page.context().clearCookies();
  const cookies=createChunks(`sb-${new URL(url).hostname.split('.')[0]}-auth-token`,'base64-'+Buffer.from(JSON.stringify(login.session)).toString('base64url'));
- await page.context().addCookies(cookies.map(cookie=>({...cookie,url:'http://127.0.0.1:3100',sameSite:'Lax' as const})));
+ await page.context().addCookies(cookies.map(cookie=>({...cookie,url:isContinuityTestEndpoint(url)?'http://127.0.0.1:3110':'http://127.0.0.1:3100',sameSite:'Lax' as const})));
  return ()=>client.auth.signOut({scope:'local'});
 }

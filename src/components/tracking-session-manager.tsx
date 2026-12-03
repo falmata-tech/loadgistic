@@ -14,6 +14,10 @@ import {TrackingProofLink} from './tracking-proof-link';
 import {TrackingLocationMap} from './tracking-location-map';
 import {TrackingSharing} from './tracking-sharing';
 import {SurfaceSkeleton} from './loading-state';
+import {TrackingAgreementFields} from './tracking-agreement-fields';
+import {TrackingAgreementDetails,type TrackingAgreementCommand} from './tracking-agreement-details';
+import {TrackingContinuityStatus} from './tracking-continuity-status';
+import {normalizeHandlingNote,reportingWindowFromInput} from '@/lib/tracking-sessions/agreement-draft';
 import {trackingRefreshDelay,trackingShipmentActiveStatus} from '@/lib/tracking-refresh-policy.js';
 type Business={id:string;name:string;handle:string};
 
@@ -29,7 +33,7 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[]}:{se
  const load=React.useCallback(async(signal?:AbortSignal)=>{
   const version=++loadSequence.current;setRefreshing(true);
   const current=()=>!signal?.aborted&&version===loadSequence.current&&scopeRef.current===scopeKey;
-  try{const {response,data:body}=await browserRequest<Reply>(path+`?view=manager${workspaceId?`&workspaceId=${encodeURIComponent(workspaceId)}`:''}`,{headers:{accept:'application/json'},cache:'no-store',signal});if(!response.ok||body.ok!==true){if(current()&&[401,403,404,410].includes(response.status)){setIssued(null);setSaved(null);setLoadedScope('');}throw Error();}const result=trackingSessionViewSchema.parse(body.data);if(result.id!==sessionId)throw Error();if(!current())return false;setLoadedScope(scopeKey);setSaved(result);setError('');setUncertain(false);return true;}
+  try{const {response,data:body}=await browserRequest<Reply>(path+`?view=manager&terms=1${workspaceId?`&workspaceId=${encodeURIComponent(workspaceId)}`:''}`,{headers:{accept:'application/json'},cache:'no-store',signal});if(!response.ok||body.ok!==true){if(current()&&[401,403,404,410].includes(response.status)){setIssued(null);setSaved(null);setLoadedScope('');}throw Error();}const result=trackingSessionViewSchema.parse(body.data);if(result.id!==sessionId)throw Error();if(!current())return false;setLoadedScope(scopeKey);setSaved(result);setError('');setUncertain(false);return true;}
   catch{if(current()){setUncertain(true);setError('Could not load Tracking. Please refresh and try again.');}return false;}
   finally{if(current())setRefreshing(false);}
  },[path,workspaceId,sessionId,scopeKey]);
@@ -56,16 +60,37 @@ export function TrackingSessionManager({sessionId,workspaceId,businesses=[]}:{se
   }catch{if(scopeRef.current===operationScope){setUncertain(true);setError('The result could not be confirmed. Refresh to check saved links before making another change.');}}
   finally{if(scopeRef.current===operationScope){lock.current=false;setBusy(false);}}
  }
+ async function changeAgreement(command:TrackingAgreementCommand){
+  if(lock.current||uncertain||command.sessionId!==sessionId)return false;
+  lock.current=true;
+  setBusy(true);
+  setError('');
+  try{
+   const {response,data:reply}=await browserRequest<Reply>('/api/tracking/requests',{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command),
+   });
+   if(!response.ok||reply.ok!==true)throw new Error('TRACKING_AGREEMENT_NOT_SAVED');
+   if(scopeRef.current!==scopeKey)return false;
+   return await load();
+  }catch{
+   if(scopeRef.current===scopeKey){setUncertain(true);setError('Refresh Tracking to confirm the reporting terms before trying again.');}
+   return false;
+  }finally{
+   if(scopeRef.current===scopeKey){lock.current=false;setBusy(false);}
+  }
+ }
  async function copy(value:string){try{await navigator.clipboard.writeText(value);setCopied('Copied');}catch{setCopied('Copy is unavailable. Select the link or code to copy it.');}}
  return <section className="stack" style={{minHeight:240}} aria-busy={busy||refreshing}>
   <div className="actions"><button type="button" className="button secondary" disabled={busy||refreshing} onClick={()=>void load()}><Text message="Refresh Tracking"/></button>{refreshing&&data?<p role="status"><Text message="Refreshing…"/></p>:null}</div>
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
   {!data&&!error?<SurfaceSkeleton kind="map" label="Loading Tracking"/>:null}
+  {data?.continuityTerms?.accepted&&<TrackingContinuityStatus key={data.id} session={data}/>}
   {data?<><h3>{data.reference}</h3>{data.brokerReference?<p><Text message="Your shipment reference"/> · {data.brokerReference}</p>:null}<p>{data.cargoSummary}</p><PartialLoadWarning value={data.partialLoadOwners}/><p><Text message={data.requestExpired?'This tracking request has expired.':data.state==='PENDING_PROVIDER'?'Waiting for a Transport Provider to connect. No vehicle location is shared yet.':data.state==='CANCELLED'?'Tracking cancelled':'Provider connected'}/></p>{data.state==='PENDING_PROVIDER'&&data.capabilities.canIssueLink?<TrackingRequests key={data.id} sessionId={data.id}/>:null}<TrackingLocationMap showProgress={Boolean(data.tracking)} shipment={{route:data.route,location:data.tracking?.location||null,truck:null,status:data.tracking?.status||'CREATED',trackingMode:data.tracking?.trackingMode||'STATUS_ONLY',recordedStatuses:data.tracking?.events.map(event=>event.status)||[]}}/>{data.tracking?<section className="stack"><h4><Text message="Shipment progress"/></h4>{data.tracking.events.map(event=><div key={event.id}><strong><Text message={trackingStatusLabels[event.status]||'Tracking update'}/></strong><p><DisplayDate value={event.createdAt} time/></p>{event.note?<p>{event.note}</p>:null}{data.capabilities.canReadProof&&event.hasProof?<TrackingProofLink shipmentId={data.shipmentId||data.id} eventId={event.id} endpoint={`${path}/proof/${event.id}`}/>:null}</div>)}</section>:null}
    {issued?<section className="stack permission-note"><h4><Text message="Save this link and code"/></h4><p><Text message="They are shown once. Share both privately with the intended person."/></p><label><Text message="Tracking link"/><input readOnly value={issued.link.url}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.url)}><Text message="Copy link"/></button><button type="button" className="button secondary" onClick={()=>{const id=trackingLinkToken(issued.link.url,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test');if(id)void copy(id);}}><Text message="Copy tracking ID"/></button><label><Text message="Tracking code"/><input readOnly value={issued.link.code}/></label><button type="button" className="button secondary" onClick={()=>void copy(issued.link.code)}><Text message="Copy code"/></button><p><Text message="Expires"/>: <DisplayDate value={issued.link.expiresAt} time/></p>{copied?<p role="status">{t(copied)}</p>:null}</section>:null}
    {data.capabilities.canIssueLink?<form method="post" action={`${path}/links`} className="stack" onSubmit={event=>{event.preventDefault();void change('ISSUE');}}><label htmlFor={expirySelectId}><Text message="Link expiry"/></label><select id={expirySelectId} value={days} disabled={busy||uncertain} onChange={event=>setDays(Number(event.target.value))}>{[1,7,14,30].map(day=><option key={day} value={day}>{day} {t('days')}</option>)}</select><label><input type="checkbox" checked={allowLocation} disabled={busy||uncertain} onChange={event=>setAllowLocation(event.target.checked)}/><Text message="Include approximate location when the provider has enabled it."/></label><button className="button" disabled={busy||uncertain}><Text message="Create Tracking link"/></button></form>:null}
    <section className="stack"><h4><Text message="Saved links"/></h4>{!data.links.length?<p className="meta"><Text message="No links created yet."/></p>:data.links.map(link=><div key={link.id}><p><Text message={link.revokedAt?'Revoked':'Expires'}/>: <DisplayDate value={link.revokedAt||link.expiresAt} time/></p>{data.capabilities.canRevokeLink&&!link.revokedAt?<button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void change('REVOKE',link.id)}><Text message="Revoke link"/></button>:null}</div>)}</section>
 
+   <TrackingAgreementDetails key={data.id} session={data} disabled={busy||uncertain} onChange={changeAgreement}/>
    {data.workspaceId===null&&data.shipmentId&&data.capabilities.canManageTeam===true&&businesses.length?<TrackingSharing shipmentId={data.shipmentId} businesses={businesses} endpoint={`${path}/sharing`}/>:null}
    {data.capabilities.canApprove?<section className="stack"><p><Text message="Check the unloading proof before approving. Your approval completes the shipment."/></p><button className="button" disabled={busy||uncertain} onClick={()=>void change('APPROVE')}><Text message="Approve unloading"/></button></section>:null}
    {data.tracking?.review?<section className="stack"><h4><Text message="Your review"/></h4><p>{data.tracking.review.rating} / 5</p>{data.tracking.review.note?<p>{data.tracking.review.note}</p>:null}</section>:data.capabilities.canReview?<form method="post" action={`${path}/review`} className="stack" onSubmit={event=>{event.preventDefault();void change('REVIEW');}}><label htmlFor={ratingSelectId}><Text message="Rating"/></label><select id={ratingSelectId} value={rating} disabled={busy||uncertain} onChange={event=>setRating(Number(event.target.value))}>{[5,4,3,2,1].map(value=><option key={value} value={value}>{value}</option>)}</select><label><Text message="Comment (optional)"/><textarea maxLength={1000} value={reviewNote} disabled={busy||uncertain} onChange={event=>setReviewNote(event.target.value)}/></label><label><input type="checkbox" required checked={reviewTerms} disabled={busy||uncertain} onChange={event=>setReviewTerms(event.target.checked)}/><Text message="I agree to the Terms and content rules."/></label><button className="button" disabled={busy||uncertain||!reviewTerms}><Text message="Publish review"/></button></form>:null}
@@ -85,9 +110,16 @@ export function CreateTrackingSession({workspaceId,onCreated,onCancel}:{workspac
    return;
   }
   const route=[placeRef('pickupPlace'),...(stop?[stop]:[]),placeRef('deliveryPlace')].map(ref=>({placeRef:ref}));
+  const windowValue=fields.get('reportingWindowMinutes');
+  const reportingWindowMinutes=typeof windowValue==='string'?reportingWindowFromInput(windowValue):null;
+  if(windowValue!==null&&reportingWindowMinutes===null){
+   setError('Enter at least 30 whole minutes for the GPS reporting window.');
+   return;
+  }
   const parsed=trackingSessionCreate.safeParse({
    workspaceId,route,brokerReference:String(fields.get('brokerReference')||''),
-   cargoDescription:fields.get('cargo'),pickupDate:fields.get('pickup')||'',deliveryDate:fields.get('delivery')||''
+   cargoDescription:fields.get('cargo'),pickupDate:fields.get('pickup')||'',deliveryDate:fields.get('delivery')||'',
+   ...(reportingWindowMinutes!==null?{continuityTerms:{reportingWindowMinutes,handlingNote:normalizeHandlingNote(String(fields.get('handlingNote')||''))}}:{})
   });
   if(!parsed.success){setError('Check the cities, cargo and delivery date.');return;}
   lock.current=true;setBusy(true);setError('');
@@ -109,6 +141,7 @@ export function CreateTrackingSession({workspaceId,onCreated,onCancel}:{workspac
    <label><Text message="Your shipment reference (optional)"/><input name="brokerReference" maxLength={80}/></label>
    <label><Text message="Cargo"/><input name="cargo" required minLength={3} maxLength={500}/></label>
    <DatePicker name="pickup" label="Expected pickup"/><DatePicker name="delivery" label="Expected delivery" required/>
+   <TrackingAgreementFields/>
    <button className="button"><Text message="Create Tracking session"/></button>
   </fieldset>
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
@@ -120,7 +153,7 @@ export function TrackingShipmentLinks({shipmentId,workspaceId,businesses=[]}:{sh
  const [session,setSession]:[TrackingSessionView|null,(value:TrackingSessionView|null)=>void]=React.useState(null);
  const [busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),[uncertain,setUncertain]=React.useState(false),lock=React.useRef(false);
  async function open(){if(lock.current||uncertain)return;lock.current=true;setBusy(true);setError('');try{const {response,data}=await browserRequest<Reply>('/api/tracking/sessions/from-shipment',{method:'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({shipmentId,...workspaceId?{workspaceId}:{}})});if(!response.ok||data.ok!==true)throw Error();setSession(trackingSessionViewSchema.parse(data.data));}catch{setUncertain(true);setError('Could not confirm sharing setup. Refresh the shipment before trying again.');}finally{lock.current=false;setBusy(false);}}
- return session?<TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} businesses={businesses}/>:<section className="stack"><button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void open()}><Text message={busy?'Loading sharing…':'Share Tracking link'}/></button>{error?<p role="alert"><Text message={error}/></p>:null}</section>;
+ return session?<TrackingSessionManager key={session.id} sessionId={session.id} workspaceId={workspaceId} businesses={businesses}/>:<section className="stack"><button type="button" className="button secondary" disabled={busy||uncertain} onClick={()=>void open()}><Text message={busy?'Loading sharing…':'Agreement and sharing'}/></button>{error?<p role="alert"><Text message={error}/></p>:null}</section>;
 }
 type SessionListProps={workspaceId?:string;canCreate?:boolean;businesses?:Business[]};
 

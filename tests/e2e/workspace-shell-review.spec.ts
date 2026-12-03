@@ -108,7 +108,7 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await page.getByLabel('Shipper or broker account email',{exact:true}).fill(ownerEmail);
   await page.getByLabel('Status and approximate location').check();
   await page.getByRole('button',{name:'Start Tracking'}).click();
-  await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Agreement and sharing',exact:true})).toBeVisible();
   const tracking=page.getByRole('link',{name:'Open Tracking'}),trackingPath=await tracking.getAttribute('href');
   expect(trackingPath).toMatch(/^\/app\/provider-shipments\/[a-f0-9-]{36}$/);
   shipmentId=trackingPath!.split('/').at(-1)!;

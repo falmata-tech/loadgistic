@@ -1,3 +1,4 @@
+import {isContinuityTestEndpoint} from '../../scripts/local-scenario-user.mjs';
 import {randomUUID} from 'node:crypto';
 import {createProviderShipment} from '../../src/lib/provider-tracking.js';
 import {createAuditUser,checked,localAuditService} from './audit-helpers';
@@ -7,7 +8,7 @@ import {expect} from './browser-test';
 const createdOwners=new Map<string,string>();
 function local(service:any){
  const endpoint=new URL(service.supabaseUrl);
- if(!['127.0.0.1','localhost'].includes(endpoint.hostname)||endpoint.port!=='55321')throw Error('LOCAL_TRACKING_FIXTURE_REQUIRED');
+ if(!['127.0.0.1','localhost'].includes(endpoint.hostname)||(endpoint.port!=='55321'&&!isContinuityTestEndpoint(endpoint)))throw Error('LOCAL_TRACKING_FIXTURE_REQUIRED');
 }
 export async function registeredTrackingOwner(service:any,emailValue:string){
  local(service);const email=String(emailValue||'').trim().toLowerCase();
@@ -41,7 +42,7 @@ export async function issueTrackingFixtureLink(page:any,sessionId:string,allowLo
  const response=await page.request.post(`/api/tracking/sessions/${sessionId}/links`,{data:{expiresInDays:1,allowLocation}});
  expect(response.status()).toBe(201);const result=await response.json();expect(result.ok).toBe(true);
  const link=result.data.link,url=new URL(link.url);
- if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||!['3100','3101'].includes(url.port)
+ if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||!(isContinuityTestEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)?url.origin==='http://127.0.0.1:3110':['3100','3101'].includes(url.port))
   ||url.search||url.hash||url.username||url.password||!/^\/track\/[A-Za-z0-9_-]{43}$/.test(url.pathname))throw Error('LOCAL_TRACKING_LINK_REQUIRED');
  expect(link.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
  return link;
@@ -49,7 +50,7 @@ export async function issueTrackingFixtureLink(page:any,sessionId:string,allowLo
 
 export async function openTrackingFixtureLink(page:any,link:{url:string;code:string},entry:"link"|"id"="link"){
  const url=new URL(link.url);
- if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||!['3100','3101'].includes(url.port))throw Error('LOCAL_TRACKING_LINK_REQUIRED');
+ if(url.protocol!=='http:'||!['127.0.0.1','localhost'].includes(url.hostname)||!(isContinuityTestEndpoint(process.env.NEXT_PUBLIC_SUPABASE_URL!)?url.origin==='http://127.0.0.1:3110':['3100','3101'].includes(url.port)))throw Error('LOCAL_TRACKING_LINK_REQUIRED');
  // Compile the POST-only route before timing the browser's actual unlock.
  const preflight=await page.request.get(new URL('/api/tracking/access',url).href,{timeout:45000});
  expect(preflight.status()).toBe(405);

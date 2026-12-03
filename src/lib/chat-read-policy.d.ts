@@ -1,7 +1,8 @@
-import type {ChatReadState,ChatAlertSnapshot,ChatAlertItem} from './chat-alert-contract';
+import type {ChatReadState,ChatAlertSnapshot,ChatAlertItem,ContinuityUpdates} from './chat-alert-contract';
 export function chatReadInput(value:unknown):{throughSequence:number;assignmentVersion:number};
 export function chatConversationId(value:unknown):string;
 export function chatReadState(value:unknown):ChatReadState;
+export function continuityUpdateSnapshot(value:unknown):ContinuityUpdates;
 export function chatAlertSnapshot(value:unknown):ChatAlertSnapshot;
 export function chatAlertChanges(previous:ChatAlertSnapshot|null,next:ChatAlertSnapshot):{item:ChatAlertItem;event:'MESSAGE'|'ASSIGNED'|'JOINED'|'QUEUED'|'ENDED'|'RESOLVED'}[];
 export function chatAlertHref(item:ChatAlertItem):string;

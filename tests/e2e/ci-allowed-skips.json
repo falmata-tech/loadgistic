@@ -337,6 +337,26 @@
       "project": "mobile-chromium"
     },
     {
+      "file": "tracking-continuity-trust.spec.ts",
+      "title": "Trust staff can place and restore a vehicle hold or dismiss a separate interruption while ordinary staff see no case data",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "tracking-continuity-trust.spec.ts",
+      "title": "Trust staff can place and restore a vehicle hold or dismiss a separate interruption while ordinary staff see no case data",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "tracking-continuity.spec.ts",
+      "title": "owner and transporter agree to a custom GPS window, amend it and see only their private case",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "tracking-continuity.spec.ts",
+      "title": "owner and transporter agree to a custom GPS window, amend it and see only their private case",
+      "project": "mobile-chromium"
+    },
+    {
       "file": "truck-regular-editors.spec.ts",
       "title": "Expo selected fleet corridor route saves updates removes without changing another vehicle or planned capacity",
       "project": "desktop-chromium"

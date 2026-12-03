@@ -7,6 +7,26 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 3 negotiated GPS reporting
+
+Development is on `feat/tracking-continuity`. This change is separate from
+the Transport Network release. Migrations 305–308 and their role tests passed
+on disposable local databases. Two unfinished shipments pinned one GPS
+assignment until both resolved. The independent agreements used different
+reporting windows. Tests covered private case access, false or simulated
+updates, the human review hold and restoration, and database security.
+
+Web and Android allow the shipment owner to propose a reporting window of at
+least 30 minutes. The transporter accepts the exact version, with the route,
+cargo, dates, location sharing, photo requirements and any handling instructions
+in view. Either side can propose an amendment after connection. Private outage
+updates and the Support link work from Tracking. Trust staff have a dedicated
+review queue. The scheduler is opt-in with
+`LOADGISTIC_TRACKING_CONTINUITY_ENABLED`. It uses the existing minute function.
+The Updates feed passed the database and API role tests. Browser qualification
+is underway. Location disclosure to law enforcement and volunteer outreach
+require a separately authorized process.
+
 ## December 3 transport network navigation
 
 The public navigation item is Transport Network. Find Transporters opens the

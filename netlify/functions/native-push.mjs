@@ -1,6 +1,7 @@
 import {dispatchNativePush} from '../../src/lib/native-push-dispatch.js';
 import {dispatchAccessEmailRetry} from '../../src/lib/netlify-dispatch/access-email-retry.mjs';
 import {dispatchManagedOperations} from '../../src/lib/netlify-dispatch/managed-operations.mjs';
+import {dispatchTrackingContinuity} from '../../src/lib/tracking-sessions/dispatch-continuity.js';
 
 // Netlify supplies the following invocation's time. Subtract one interval so a
 // late start still runs the work due for the minute that was actually scheduled.
@@ -24,10 +25,13 @@ export function dueNativeOperations(slot){
 export async function executeNativePushSchedule(request,{
   now=Date.now(),environment=process.env,fetchImpl=fetch,
   push=dispatchNativePush,accessEmail=dispatchAccessEmailRetry,
-  managedOperations=dispatchManagedOperations
+  managedOperations=dispatchManagedOperations,trackingContinuity=dispatchTrackingContinuity
 }={}){
   const due=dueNativeOperations(await scheduledMinute(request,now));
   const jobs=[['native-push',()=>push()]];
+  if(environment.LOADGISTIC_TRACKING_CONTINUITY_ENABLED==='true'){
+    jobs.push(['tracking-continuity',()=>trackingContinuity({environment})]);
+  }
   if(due.accessEmail)jobs.push(['access-email-retry',()=>accessEmail({
     invocationUrl:request?.url,environment,fetchImpl,now
   })]);
@@ -44,6 +48,12 @@ export async function executeNativePushSchedule(request,{
       console.info(JSON.stringify({event:'scheduled-work',job,ok:true,
         enabled:result.enabled===true,claimed:Math.max(0,Number(result.claimed)||0),
         sent:Math.max(0,Number(result.sent)||0),failed:Math.max(0,Number(result.failed)||0)
+      }));
+    }else if(job==='tracking-continuity'){
+      const result=outcome.value||{};
+      console.info(JSON.stringify({event:'scheduled-work',job,ok:true,
+        opened:Number(result.opened)||0,recovered:Number(result.recovered)||0,
+        ended:Number(result.ended)||0,busy:result.busy===true
       }));
     }else{
       console.info(JSON.stringify({event:'scheduled-work',job,ok:true,
