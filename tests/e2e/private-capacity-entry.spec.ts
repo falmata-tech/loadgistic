@@ -1,5 +1,5 @@
 import {test,expect} from './browser-test';
-import type {DirectoryProvider} from '../../src/lib/transporter-directory';
+import {directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
 
 test('discover a transporter, inspect its fleet and try the private workspace before signup',async({page,context},info)=>{
  test.setTimeout(180_000);await context.clearCookies();
@@ -83,5 +83,46 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
   checked(await db.from('audit_logs').delete().eq('actor_user_id',owner.id));
   checked(await db.auth.admin.deleteUser(owner.id));
   checked(await db.from('organizations').delete().eq('id',owner.organization_id));
+ }
+});
+
+test('a shared city identifies every fleet and independent driver in its chooser',async({page},info)=>{
+ test.setTimeout(120_000);
+ const rows=await readDirectory('',async path=>{
+  const response=await page.request.get(path);
+  expect(response.ok()).toBe(true);
+  return response.json();
+ });
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ const directory=page.getByTestId('transporter-directory');
+ for(const operator of ['','Fleet operator','Independent driver']){
+  if(operator){
+   await directory.getByRole('button',{name:/^Filter/}).click();
+   await directory.getByLabel('Transporter type').selectOption(operator);
+   await directory.getByRole('button',{name:/^Show results/}).click();
+  }
+  const matches=filterDirectory(rows,{...emptyDirectoryFilters,operator},'');
+  const group=directoryGroups(directoryMarkers(matches)).find(members=>members.length>1&&(operator||members.some(m=>m.company)&&members.some(m=>!m.company)));
+  expect(group,'seeded directory has colocated transporters for this filter').toBeDefined();
+  const marker=directory.getByTitle(group!.map(directoryMarkerLabel).join(' / '),{exact:true});
+  await marker.click({timeout:40000});
+  const panel=directory.getByRole('region',{name:'Transporter details'});
+  for(const member of group!){
+   const row=panel.getByRole('button',{name:directoryMarkerLabel(member),exact:true});
+   await expect(row).toBeVisible();
+   await expect(row).toContainText(member.provider.name);
+   await expect(row).toContainText(member.company?'Fleet operator':'Independent driver');
+   const artwork=row.locator('[aria-hidden="true"]').first();
+   await expect(artwork).toBeVisible();
+   if(member.company){
+    await expect(artwork.locator('svg[viewBox="0 0 48 40"]')).toHaveCount(1);
+   }else{
+    await expect.poll(()=>artwork.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0&&img.clientWidth>0)).toBe(true);
+    await expect(artwork.locator('svg[viewBox="0 0 28 28"]')).toHaveCount(1);
+   }
+   expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  if(!operator)await page.screenshot({path:info.outputPath('shared-city-transporters.png')});
+  await panel.getByRole('button',{name:'Close',exact:true}).click();
  }
 });

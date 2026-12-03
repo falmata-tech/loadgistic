@@ -24,7 +24,7 @@ function harness(name){
   useEffect(create,deps){const index=effectIndex++,previous=effects[index];if(!previous||deps.some((value,position)=>!Object.is(value,previous.deps[position])))effects[index]={deps,create,cleanup:previous?.cleanup,pending:true};}
  };
  const node=(type,props,key)=>({type,props:props||{},key}),simple=new Proxy({},{get:(_target,key)=>key});
- const imports={'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
+ const imports={'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
   '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
   '@/lib/transporter-search.js':searchContract,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
   '@/lib/capacity-map-loading.js':{capacityVehicleIdentity,currentCapacitySelection,loadCapacityMapWindow:()=>{throw Error('Unexpected map fetch');},reconcileCapacityMapWindow:()=>{throw Error('Unexpected map reconciliation');}},

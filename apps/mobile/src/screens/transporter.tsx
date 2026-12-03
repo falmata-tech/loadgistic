@@ -4,7 +4,7 @@ import {apiOrigin} from '../api/http';
 import {ProfileVehicle} from '../components/profile-vehicle';
 import {ProviderFleetMap} from './capacity';
 import {ContentSafety} from '../components/content-safety';
-import { useLocalSearchParams } from 'expo-router';
+import { router,useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { usePublicQuery } from '../hooks/public-query';
 import type { PublicProvider } from '../api/public-content';
@@ -47,13 +47,13 @@ function CoverVideo({videoId,poster}:{videoId:string;poster:string}){
  </View>;
 }
 
-export default function TransporterScreen(){const {handle,truck,example}=useLocalSearchParams<{handle:string;truck?:string;example?:string}>();return <Profile truck={typeof truck==='string'&&/^[0-9a-f-]{36}$/i.test(truck)?truck:''} example={example==='1'} key={String(handle)} handle={typeof handle==='string'?handle:''}/>;}
-function Profile({handle,truck,example}:{handle:string;truck:string;example:boolean}){
+export default function TransporterScreen(){const {handle,truck,example,origin}=useLocalSearchParams<{handle:string;truck?:string;example?:string;origin?:string}>();return <Profile origin={origin==='directory'||origin==='capacity'||origin==='tracking'?origin:null} truck={typeof truck==='string'&&/^[0-9a-f-]{36}$/i.test(truck)?truck:''} example={example==='1'} key={String(handle)} handle={typeof handle==='string'?handle:''}/>;}
+function Profile({handle,truck,example,origin}:{handle:string;truck:string;example:boolean;origin:'directory'|'capacity'|'tracking'|null}){
  const {t}=useLanguage();
  const {height,width}=useWindowDimensions();
  const query=usePublicQuery<PublicProvider>(`/api/mobile/public/providers/${encodeURIComponent(handle)}?view=map`),provider=query.data;
  const poster=provider?.youtubeId?coverPosterPath(provider.youtubeId):null;
- return <Page><View style={styles.workspace}><ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
+ return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'All Transporters',capacity:'Your Private Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}<ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
  {provider&&<ContentSafety handle={provider.handle}>
  {!!truck&&<ProfileVehicle handle={provider.handle} id={truck} example={example}/>}
  <PublicCard>

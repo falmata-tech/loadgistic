@@ -1,3 +1,4 @@
+import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {capacityMapColors,capacityStatusPresentation} from '../../src/lib/capacity-status-presentation.js';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
@@ -583,10 +584,9 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-truck-map-marker.selected img')).toHaveAttribute('src',/\/vehicle-configurations\/.+\.(?:jpg|png)$/);
   await expect(page.locator('.capacity-truck-map-marker.selected strong')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',/Available space/);
-  const markerShape=await page.locator('.capacity-truck-map-marker.selected').evaluate((element:any)=>({tailWidth:getComputedStyle(element,'::after').borderTopWidth,tailColor:getComputedStyle(element,'::after').borderTopColor,ring:getComputedStyle(element.querySelector('.vehicle-marker-image')).backgroundColor}));
-  expect(markerShape.tailWidth).not.toBe('0px');
-  expect(markerShape.tailColor).not.toBe('rgba(0, 0, 0, 0)');
-  expect(markerShape.ring).toBe('rgb(35, 54, 88)');
+  const selectedMarker=page.locator('.capacity-truck-map-marker.selected');
+  await expectGeographicCallout(selectedMarker);
+  expect(await selectedMarker.locator('.vehicle-marker-image').evaluate((frame:Element)=>getComputedStyle(frame).backgroundColor)).toBe('rgb(35, 54, 88)');
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bpartial\b/);
   const selectedMarkerFit=await page.locator('.capacity-truck-map-marker.selected').evaluate((element:any)=>{const image=element.querySelector('img').getBoundingClientRect();const content=element.querySelector('.vehicle-marker-content').getBoundingClientRect();return {imageWidth:image.width,imageHeight:image.height,contentWidth:content.width,contentHeight:content.height};});
   expect(selectedMarkerFit.imageWidth).toBeGreaterThan(80);
@@ -731,9 +731,24 @@ test('denied visitor location keeps the map usable and exposes a real retry',asy
 });
 
 test('provider directory search reaches a transporter’s profile and reviewed public truck details',async({page}:{page:any})=>{
-  await page.goto('/providers?q=BlueLine');
+  await page.goto('/providers?q=BlueLine',{waitUntil:'domcontentloaded'});
   await expect(page).toHaveURL((url:URL)=>url.searchParams.get('view')==='directory'&&url.searchParams.get('q')==='BlueLine');
   const directory=page.getByTestId('transporter-directory');
+  await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
+  await directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
+  const publicFleet=directory.getByTestId('directory-fleet-list');
+  const publicTruck=publicFleet.getByRole('button').first();
+  await expect(publicTruck.locator('img[src^="/vehicle-configurations/"]')).toBeVisible();
+  const publicNumber=(await publicTruck.locator('small').innerText()).split(' · ')[0];
+  await publicTruck.click();
+  await expect(directory.getByTestId('directory-provider-card')).toContainText(publicNumber);
+  await page.goBack();
+  await expect(publicFleet).toBeVisible();
+  await page.goForward();
+  await expect(directory.getByTestId('directory-provider-card')).toContainText(publicNumber);
+  await directory.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+  await expect(publicFleet).toBeVisible();
+  await directory.getByRole('button',{name:'Show all transporters'}).click();
   await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
   await directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
   const profile=directory.getByRole('link',{name:'View transporter profile'});
@@ -758,6 +773,12 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.locator('.provider-microsite')).not.toContainText('null → null');
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
+  await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+  await expect(fleet).toBeVisible();
+  await page.locator('.provider-site-back').getByRole('link',{name:'All Transporters'}).click();
+  await expect(publicFleet).toBeVisible();
+  await directory.getByRole('button',{name:'Show all transporters'}).click();
+  await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
 });
 
 test('transporter map action keeps its trucks visible after visitor location refresh',async({page,context}:{page:any;context:any})=>{

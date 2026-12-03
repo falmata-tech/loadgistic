@@ -7,6 +7,21 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 2 broker map navigation
+
+The local All Transporters directory counts providers first. Opening a fleet
+keeps the company in view while its vehicle numbers distinguish similarly named
+trucks. The directory readback found 143 distinct vehicles across 30 providers.
+The private map now has a single Trip schedule entry. The schedule compares
+current availability with two dated future reservations. Each trip opens its
+own details and photo. Vehicle and driver contains identity and contact actions.
+
+The local example refresh generated 143 distinct current reports and two
+future trips for each. Chrome on desktop and a 320-pixel phone layout exercised
+Kalkidan's vehicle identity, all three rows, photo scope and return focus.
+The UI skill records how to compare discovery, selection and Back on populated
+screens and links to the research behind the workflow.
+
 ## December 2 full example generation and freight catalog
 
 The latest local generation refreshed 143 active example trucks and scheduled

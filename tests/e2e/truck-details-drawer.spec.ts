@@ -74,15 +74,15 @@ test('selected truck has centered readable modals and a separate attached exit r
  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(truck.id)}`);
  const drawer=page.locator('#capacity-filter-drawer'),card=page.locator('.capacity-info-card'),marker=page.locator('.capacity-truck-map-marker.selected'),exit=page.locator('.capacity-truck-exit');
  await expect(marker).toBeVisible({timeout:30000});await expect(drawer).toBeHidden();await expect(card).toHaveCount(0);
- const truckControl=page.locator('.map-info-bubble.truck'),location=page.locator('.map-info-bubble.location'),regular=page.locator('.map-info-bubble.regular'),capacity=page.locator('.map-info-bubble.partial');
+ const truckControl=page.locator('.map-info-bubble.truck'),location=page.locator('.map-info-bubble.location'),regular=page.locator('.map-info-bubble.regular'),capacity=page.getByRole('button',{name:'Trip schedule',exact:true});
  const before=await cameraView(page);
  await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'View truck profile',exact:true})).toHaveCount(1);
  await expect(card).toHaveAttribute('open','');await expect(card).toHaveRole('dialog');
  await expect(card).not.toContainText('share private capacity with your email');
- await expect(card).toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');
+ await expect(card).not.toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');
  await page.screenshot({path:info.outputPath('truck-modal.png')});
  await page.keyboard.press('Escape');await expect(card).toHaveCount(0);await expect(truckControl).toBeFocused();await expect(marker).toBeVisible();
- await capacity.click();await expect(card.locator('.signal-route-stops li')).toHaveCount(2);await expect(card).toContainText('Available space: 45%');
+ await capacity.click();await card.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();await expect(card.locator('.signal-route-stops li')).toHaveCount(2);await expect(card).toContainText('Available space: 45%');
  const bounds=await card.boundingBox(),mapBox=await page.locator('.public-capacity-map').boundingBox();
  expect(Math.abs(bounds.x+bounds.width/2-mapBox.x-mapBox.width/2)).toBeLessThan(2);
  expect(Math.abs(bounds.y+bounds.height/2-mapBox.y-mapBox.height/2)).toBeLessThan(2);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {corridorMidpoint,directoryCorridorLabels,directoryVehicleRows,directoryMarkers,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
+import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directorySelectedTruck,directoryVehicleRows,directoryMarkers,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
 const stop=(label,x)=>({label,point:[x,0]});
 const route=[stop('A',0),stop('B',1),stop('C',10)];
 const box={id:'box',name:'Box',number:'1',configuration:'Box',licence:false,ownership:false,permission:false,routes:[route]};
@@ -18,6 +18,29 @@ test('combined directory filters match one vehicle and one preferred corridor, i
  const match=filterDirectory([fleet],{...emptyDirectoryFilters,from:'C',to:'A',equipment:'Box'},'fleet');
  assert.deepEqual(match[0].trucks,[box]);assert.equal(directoryMarkers(match)[0].company,true);
  for(const filters of [{equipment:'Box',proof:'Verified operating licence'},{from:'A',to:'E'},{base:'Other'}])assert.equal(filterDirectory([fleet],{...emptyDirectoryFilters,...filters},'').length,0);
+});
+test('companies stay at their base with one truck; an independent truck keeps its own corridor pin',()=>{
+ const company={...fleet,trucks:[box]},independent={...company,name:'Owner',handle:'owner',company:false,trucks:[{...box,id:'owner-truck',number:'2'}]};
+ const [companyPin,ownerPin]=directoryMarkers([company,independent]);
+ assert.deepEqual(companyPin.point,company.base);assert.equal(companyPin.company,true);assert.equal(companyPin.truck,undefined);
+ assert.equal(directorySelectedTruck(company,''),undefined);assert.equal(directorySelectedTruck(company,box.id),box);
+ assert.equal(directorySelectedTruck(company,independent.trucks[0].id),undefined);
+ assert.deepEqual(directoryMarkers([company],company,independent.trucks[0]),[]);
+ assert.deepEqual(ownerPin.point,[5,0]);assert.equal(ownerPin.company,false);assert.equal(directorySelectedTruck(independent,''),independent.trucks[0]);
+ assert.equal(directoryMarkerLabel(companyPin),'Fleet · @fleet');assert.equal(directoryMarkerLabel(ownerPin),'Owner · Box · 2');
+ assert.deepEqual([[companyPin],[ownerPin],[companyPin,ownerPin],[ownerPin,companyPin]].map(directoryGroupKind),['company','truck','mixed','mixed']);
+ assert.equal(directoryMarkers([{...independent,trucks:[]}])[0].company,false);
+ const personalFleet={...fleet,company:false};
+ const [filtered]=filterDirectory([personalFleet],{...emptyDirectoryFilters,operator:'Fleet operator',equipment:'Box'},'');
+ assert.equal(directoryFleet(filtered),true);assert.equal(directorySelectedTruck(filtered,''),undefined);
+ assert.equal(filterDirectory([filtered],{...emptyDirectoryFilters,from:'A'},'')[0].totalTrucks,2);
+});
+test('overlapping fleet trucks with identical makes have distinct identities within one transporter',()=>{
+ const company={...fleet,trucks:[box,{...box,id:'second',number:'2'}]};
+ const root=directoryMarkers([company]);assert.equal(root.length,1);assert.equal(root[0].provider,company);
+ const [cluster]=directoryGroups(directoryMarkers([company],company));
+ assert.deepEqual(cluster.map(directoryMarkerLabel),['Fleet · Box · 1','Fleet · Box · 2']);
+ assert.deepEqual(cluster.map(marker=>marker.key),['box','second']);assert.ok(cluster.every(marker=>marker.provider===company));
 });
 test('directory walks every bounded page and refuses a stuck cursor',async()=>{
  let calls=0;assert.equal((await readDirectory('',async()=>++calls===1?{items:[fleet],next:'fleet'}:{items:[{...fleet,handle:'two'}],next:null})).length,2);

@@ -1,7 +1,8 @@
 'use client';
 
+import {ProfileOriginLink} from './profile-origin-navigation';
 import {capacitySharingLabel} from '@/lib/capacity-sharing';
-import {Building2, CalendarClock, MapPinned, Phone, Route} from 'lucide-react';
+import {Building2, CalendarClock, MapPinned, Phone} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {localizedUpdateLabel,localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {PartialLoadWarning} from './partial-load-warning';
@@ -9,7 +10,7 @@ import {capacityMatchMessages} from '@/lib/capacity-offer-decision.js';
 import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
 import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
-import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime} from '@/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel} from '@/lib/capacity-space-estimate.js';
 import {TruckDocumentSummary} from './truck-document-summary';
 import type {VerificationBadge} from './verification-badges';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
@@ -19,7 +20,7 @@ import {ExampleCargoPhoto} from './example-cargo-photo';
 import {BusinessCargoSpacePhoto} from './cargo-space-photo-panel';
 
 export type TruckDetails = {
-  id?:string;platform_number?:string;
+  id?:string;vehicle_id?:string;platform_number?:string;
   provider_name: string; provider_handle: string; account_is_demo?:boolean;
   vehicle_make?: string; vehicle_model?: string; cargo_configuration?: string;
   status: string; sharing_mode?: string; assigned_driver_first_name?: string; assigned_driver_phone?: string | null;
@@ -38,7 +39,7 @@ export type TruckDetails = {
 };
 
 export function MapTruckDetails({truck,compact=false,privatePhoto,examplePhoto=false,examplesDisclosed=false}:{compact?:boolean;examplePhoto?:boolean;truck:TruckDetails;privatePhoto?:{workspaceId:string;vehicleId:string};examplesDisclosed?:boolean}) {
-  const {t,locale}=useTranslation();
+  const {t}=useTranslation();
   const percent=availableSpacePercent(truck.status,truck.available_percent,truck.available_percent_reported_at);
   const loadLabel=emptyShipmentPreferenceLabel(percent,capacityLoadPreference(truck.status,truck.accepts_full_load,truck.accepts_partial_load));
   const visible=truck.current_signal_geometry_visible!==false;
@@ -47,8 +48,6 @@ export function MapTruckDetails({truck,compact=false,privatePhoto,examplePhoto=f
   const providerPhone=example?null:truck.contact_phone;
   const hasLocation=Number.isFinite(truck.location_lat)&&Number.isFinite(truck.location_lng);
   const planned=visible?capacityCoverageLabel('planned',truck.availability_geometry,truck.availability_geometry==='ROUTE'?truck.current_route_points:truck.capacity_area_boundary):null;
-  const currentReportTime=compact&&percent!==null&&truck.status==='PARTIAL'?routeReportTime(truck.available_percent_reported_at,locale):'';
-  const currentStops=planned==='Planned route'?(truck.current_route_points||[]).map(point=>point&&typeof point==='object'&&'label' in point&&typeof point.label==='string'?point.label:''):[];
   const regular=truck.recurring_corridors?.[0];
   const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
   const summaryLabel=t('{name} vehicle summary',{name:truck.provider_name});
@@ -60,15 +59,8 @@ export function MapTruckDetails({truck,compact=false,privatePhoto,examplePhoto=f
        <span>{[truck.assigned_driver_first_name,truck.provider_name].filter(Boolean).join(' · ')}</span>
       </div>
     </header>
-    {currentStops.length>=2&&currentStops.every(Boolean)&&<div className="truck-compact-route"><Route aria-hidden="true"/><p className="truck-current-route"><strong><Text message="Current route"/></strong><span>{currentStops.join(' → ')}</span></p></div>}
-    <div className="truck-space-estimate"><strong>{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</strong>
-      {percent!==null&&<span className="truck-space-track" aria-hidden="true"><span style={{width:percent+'%'}}/></span>}
-      {loadLabel?<small className="truck-load-preference"><Text message={loadLabel}/></small>:null}
-      <small className="meta">{currentReportTime?t('Estimate updated {time} EAT',{time:currentReportTime}):localizedUpdateLabel(truck.capacity_updated_label,t)}</small></div>
-    {truck.capacity_confirmation_needed?<p className="meta"><Text message="Confirm availability directly."/></p>:null}
-    {truck.status==='PARTIAL'?<PartialLoadWarning value={truck.partial_load_owners} example={example}/>:null}
-    {privatePhoto?<BusinessCargoSpacePhoto key={privatePhoto.workspaceId+privatePhoto.vehicleId} {...privatePhoto}/>:examplePhoto&&example?<ExampleCargoPhoto/>:null}
-    <div className="truck-inspection-person-actions"><a className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+'?truck='+encodeURIComponent(truck.id||'')+(examplePhoto?'&example=1':'')+'#vehicle'}><Text message="View truck profile"/></a>
+    {privatePhoto?<BusinessCargoSpacePhoto key={privatePhoto.workspaceId+privatePhoto.vehicleId} {...privatePhoto}/>:null}
+    <div className="truck-inspection-person-actions"><ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+'?truck='+encodeURIComponent(truck.id||'')+(examplePhoto?'&example=1':'')+'#vehicle'}><Text message="View truck profile"/></ProfileOriginLink>
     {driverPhone||providerPhone?<a className="button secondary small" href={'tel:'+(driverPhone||providerPhone)}><Text message={driverPhone?'Call driver':'Call'}/></a>:null}</div>
   </section>;
   return <section className="map-capacity-sheet truck-inspection" aria-label={example&&examplesDisclosed?`${summaryLabel} · ${t('Example vehicle')}`:summaryLabel}>

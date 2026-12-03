@@ -60,7 +60,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       if(new Set(entries.map(([key])=>key)).size!==entries.length)return unavailable;
       for(const [key,value]of entries){
         if(key==='q'&&value.length<=120)params.set('q',value);
-        else if(key==='view'&&value==='private')params.set('view','private');
+        else if(key==='view'&&(value==='private'||value==='directory'))params.set('view',value);
         else if(key==='provider'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{1,63}$/.test(value))params.set('provider',value);
         else if(key==='truck'&&uuid.test(value))params.set('truck',value);
         else return unavailable;

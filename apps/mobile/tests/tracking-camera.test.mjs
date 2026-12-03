@@ -26,6 +26,7 @@ function trackingMap(initial){
  const dependencies={
   react,'react/jsx-runtime':{jsx:node,jsxs:node},
   'react-native':{Image:'Image',Text:'Text',View:'View'},
+  './marker-callout':{MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',MapCalloutLeaders:'MapCalloutLeaders',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}})},
   './map-platform':{Map:'Map',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker'},
   './map-style':{mapStyle:{}},'../location/tracking-area':{trackingAreaGeometry},
   './ui':{Copy:'Copy',ErrorText:'ErrorText'},'../map/coverage-preview':{canonicalRouteGeometry,coverageBounds,coverageGeometry},

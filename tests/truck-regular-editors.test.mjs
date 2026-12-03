@@ -20,7 +20,7 @@ import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plann
 function renderer(){
  const stores=new Map();let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
- const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){},useTransition:()=>[false,callback=>callback()]};Object.assign(React,hooks);
+ const hooks={useId:()=>':test-heading:',useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){},useTransition:()=>[false,callback=>callback()]};Object.assign(React,hooks);
  function compile(path,values){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const id=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(id)||[];stores.set(id,slots);cursor=0;return resolve(tree.type(tree.props),`${id}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  return{compile,resolve,render:(component,props)=>resolve(React.createElement(component,props))};
@@ -39,7 +39,7 @@ test('preferred route denials name the saved preference and its recovery action'
 const corridor=(vehicle_id=vehicleA,driver_user_id=driverA)=>({id:vehicle_id,vehicle_id,driver_user_id,geometry:'ROUTE',route_points:[point('Adama'),point('Addis Ababa')],area_boundary:[]});
 const vehicle=(id=vehicleA,driverId=driverA)=>({id,label:id,make:'Local',model:'Truck',cargoConfiguration:'Cargo van',plate:'LOCAL',driver:driverId?{id:driverId,name:'Assigned driver'}:null,driverLocation:{lat:9,lng:38.7,radius:20,area:'Adama',updatedAt:'2026-10-13'},current:{status:'EMPTY',availability_geometry:'ROUTE',current_route_points:[point('Adama'),point('Addis Ababa')]}});
 const hosts=Object.fromEntries(['Text','Localized','Image','Link','Boxes','Gauge','MapPinned','RefreshCw','Repeat2','Route','Save','Shield','Truck','CircleDotDashed','MapPin','Plus','Trash2','CapacityLocationMap','CapacityMarketPlanning','CapacityEditDialog','CapacitySignalEditor','ProviderCargoSpacePhoto','EthiopiaPlaceInput','SubjectDocuments','PageHeader','Flash','AlignLeft','Building2','Eye','ExternalLink','ImageIcon','Mail','MessageCircle','MessageSquare','Phone','Upload'].map(name=>[name,name]));
-const common={capacityMarkerLabel,capacityClusterLabel,routeReportTime,plannedSpaceSummary,ownerMapRoutes:()=>[],TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,capacityMatchMessages,capacityJourneyInput,capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,LocateFixed:'LocateFixed',locationRadiusMinimumZoom,capacityVehicleIdentity,PublicIdentityImage:'PublicIdentityImage',WorkspaceTaskDialog:'WorkspaceTaskDialog',PublicHandleInput:'PublicHandleInput',styles:new Proxy({},{get:(_target,key)=>key}),useTranslation:()=>({t:value=>value}),useRouter:()=>({refresh(){}}),capacitySharingLabel:value=>value,capacitySharingMode:()=> 'PUBLIC',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,vehicleConfigurationImage:()=>'/truck.jpg',capacityPrivacyRadii:()=>[20],relativeTime:()=> 'Today',capacityLoadPreference:()=> 'FTL',capacityLoadLabel:value=>value,readDriverLocation:async()=>{},saveDriverLocation:async()=>{}};
+const common={ProfileOriginLink:'a',MapPointMarker:'MapPointMarker',leafletCalloutIcon:props=>({options:{iconAnchor:props.placement.anchor}}),leafletMarkerPlacement:()=>({anchor:[0,0],offset:[0,0],edge:[0,0]}),BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',ExampleCargoPhoto:'ExampleCargoPhoto',CalendarClock:'CalendarClock',ArrowLeft:'ArrowLeft',ChevronRight:'ChevronRight',capacityMarkerLabel,capacityClusterLabel,routeReportTime,plannedSpaceSummary,ownerMapRoutes:()=>[],TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,capacityMatchMessages,capacityJourneyInput,capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,LocateFixed:'LocateFixed',locationRadiusMinimumZoom,capacityVehicleIdentity,PublicIdentityImage:'PublicIdentityImage',WorkspaceTaskDialog:'WorkspaceTaskDialog',PublicHandleInput:'PublicHandleInput',styles:new Proxy({},{get:(_target,key)=>key}),useTranslation:()=>({t:value=>value}),useRouter:()=>({refresh(){}}),capacitySharingLabel:value=>value,capacitySharingMode:()=> 'PUBLIC',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,vehicleConfigurationImage:()=>'/truck.jpg',capacityPrivacyRadii:()=>[20],relativeTime:()=> 'Today',capacityLoadPreference:()=> 'FTL',capacityLoadLabel:value=>value,readDriverLocation:async()=>{},saveDriverLocation:async()=>{}};
 
 test('web selected truck regular map and editor ignore provider-wide and other-pair routes',()=>{
  const view=renderer(),component=view.compile('../src/components/capacity-form.tsx',common).CapacityForm,props={vehicles:[vehicle(),vehicle(vehicleB,driverB)],preferredCoverage:[{...corridor(),vehicle_id:undefined,driver_user_id:undefined,id:'legacy'},corridor(vehicleA,driverB),corridor(),corridor(vehicleB,driverB)],canManagePreferredCoverage:true,renderedAt:1};
@@ -178,29 +178,45 @@ test('public legacy Planned area omits the area and any invented vehicle point',
 test('public map names planned and preferred coverage separately while retaining geometry and location privacy',()=>{
  for(const plannedGeometry of ['ROUTE'])for(const preferredGeometry of ['ROUTE','RADIUS']){
   const view=renderer(),map={getZoom:()=>6,getBounds:()=>({pad:()=>({contains:()=>true})})};
-  const component=view.compile('../src/components/public-capacity-map-leaflet.tsx',{...common,Localized:({as,...props})=>({type:as||'div',props}),MapContainer:'MapContainer',Circle:'Circle',CircleMarker:'CircleMarker',Tooltip:'Tooltip',Marker:'Marker',Popup:'Popup',BaseMapTiles:'BaseMapTiles',OffsetPolyline:'OffsetPolyline',isTrailerVehicleConfiguration:()=>false,L:{divIcon:()=>({}),latLng:(lat,lng)=>({lat,lng,distanceTo:other=>Math.hypot(lat-other.lat,lng-other.lng)})},capacityTripSummary,capacityJourneyInput:value=>value||'',useMap:()=>map,useMapEvents(){},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,capacityStatusPresentation,capacityMapColors,localizedUpdateLabel:value=>value||'Reported earlier'}).PublicCapacityMapLeaflet;
+  const component=view.compile('../src/components/public-capacity-map-leaflet.tsx',{...common,Localized:({as,...props})=>({type:as||'div',props}),MapContainer:'MapContainer',Circle:'Circle',CircleMarker:'CircleMarker',Tooltip:'Tooltip',Marker:'Marker',Popup:'Popup',BaseMapTiles:'BaseMapTiles',OffsetPolyline:'OffsetPolyline',isTrailerVehicleConfiguration:()=>false,L:{divIcon:()=>({}),point:([x,y])=>({x,y}),latLng:(lat,lng)=>({lat,lng,distanceTo:other=>Math.hypot(lat-other.lat,lng-other.lng)})},capacityTripSummary,capacityJourneyInput:value=>value||'',useMap:()=>map,useMapEvents(){},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,capacityStatusPresentation,capacityMapColors,localizedUpdateLabel:value=>value||'Reported earlier'}).PublicCapacityMapLeaflet;
   const boundary=[{...point('Sululta'),lat:9.18,lng:38.75},{...point('Bishoftu'),lat:8.75,lng:38.98},{...point('Sebeta'),lat:8.91,lng:38.62}],route=[{...point('Addis Ababa'),lat:9.03,lng:38.75},{...point('Adama'),lat:8.54,lng:39.27}];
-  const item={id:'planned-preferred',provider_name:'Synthetic provider',status:'EMPTY',availability_geometry:plannedGeometry,current_signal_geometry_visible:true,location_lat:null,location_lng:null,capacity_area_boundary:boundary,current_route_points:route,recurring_corridors:[{id:'regular',geometry:preferredGeometry,route_points:route,area_boundary:boundary}]},original=structuredClone(item);
-  const props={items:[item],viewer:null,selectedId:item.id,onSelect(){},onDeselect(){}},planned=plannedGeometry==='ROUTE'?'Current route':'Planned area',preferred=preferredGeometry==='ROUTE'?'Preferred route':'Preferred area';let tree=view.render(component,props);
+  const item={id:'planned-preferred',vehicle_id:vehicleA,current_route_id:driverA,provider_name:'Synthetic provider',status:'EMPTY',availability_geometry:plannedGeometry,current_signal_geometry_visible:true,location_lat:null,location_lng:null,capacity_area_boundary:boundary,current_route_points:route,recurring_corridors:[{id:'regular',geometry:preferredGeometry,route_points:route,area_boundary:boundary}]},original=structuredClone(item);
+  const props={items:[item],viewer:null,selectedId:item.id,workspaceId:driverB,onSelect(){},onDeselect(){}},planned=plannedGeometry==='ROUTE'?'Current route':'Planned area',preferred=preferredGeometry==='ROUTE'?'Preferred route':'Preferred area';let tree=view.render(component,props);
   for(const label of [planned,preferred]){
-   const action=find(tree,'button',node=>node.props['aria-label']===label);assert.ok(action,label);action.props.onClick();tree=view.render(component,props);
-   const dialog=find(tree,'dialog');assert.equal(dialog.props['aria-label'],label);assert.ok(find(dialog,'Text',node=>node.props.message===label));
-   if(label==='Current route')assert.equal(nodes(find(dialog,'ol')).filter(node=>node.type==='li').length,2);
+   const action=find(tree,'button',node=>node.props['aria-label']===(label===planned?'Trip schedule':label));assert.ok(action,label);action.props.onClick();tree=view.render(component,props);
+   if(label===planned){
+    const schedule=find(tree,'nav',n=>n.props['aria-label']==='Trip schedule');
+    const row=find(schedule,'button',n=>n.props['data-trip']?.includes(':route:'));
+    assert.ok(row,'one current trip appears in the schedule');row.props.onClick();tree=view.render(component,props);
+   }
+   const dialog=find(tree,'dialog'),heading=find(dialog,'h3',node=>node.props.children.includes(label));assert.ok(heading);assert.equal(dialog.props['aria-labelledby'],heading.props.id);
+   if(label==='Current route'){
+    assert.equal(nodes(find(dialog,'ol')).filter(node=>node.type==='li').length,2);
+    assert.equal(find(dialog,'BusinessCargoSpacePhoto').props.routeId,driverA);
+   }else assert.equal(find(dialog,'BusinessCargoSpacePhoto'),undefined);
    if(label.endsWith('area'))assert.equal(nodes(find(dialog,'ul')).filter(node=>node.type==='li').length,3);
    if(label==='Preferred route')assert.ok(find(dialog,'Text',node=>node.props.message==='Both directions'));
   }
   assert.equal(find(tree,'Circle'),undefined);assert.equal(find(tree,'button',node=>node.props['aria-label']==='Location'),undefined);
   assert.deepEqual(item,original,'presentation cannot rewrite a saved offer or reported position');
   const hidden=view.render(component,{...props,items:[{...item,current_signal_geometry_visible:false}]});
-  assert.equal(find(hidden,'button',node=>node.props['aria-label']===planned),undefined,'hidden planned geometry remains hidden');assert.ok(find(hidden,'button',node=>node.props['aria-label']===preferred));
+  assert.equal(find(hidden,'button',node=>node.props['aria-label']==='Trip schedule'),undefined,'hidden planned geometry remains hidden');assert.ok(find(hidden,'button',node=>node.props['aria-label']===preferred));
   if(preferredGeometry==='ROUTE'){
    const first={route_id:vehicleA,route_points:route,reserved:100,inquiries:false},second={route_id:vehicleB,route_points:[...route].reverse(),reserved:null,inquiries:true};
    const refresh=legs=>view.render(component,{...props,items:[{...item,planned_legs:legs}]});
-   const action=find(refresh([first,second]),'button',node=>node.props['aria-label']?.startsWith('Planned route 1'));
-   action.props.onClick();
+   find(refresh([first,second]),'button',node=>node.props['aria-label']==='Trip schedule').props.onClick();
+   const list=find(refresh([first,second]),'nav',node=>node.props['aria-label']==='Trip schedule');
+   const firstTrip=find(list,'button',node=>node.props['data-trip']?.endsWith(':leg:'+vehicleA));assert.ok(firstTrip);
+   firstTrip.props.onClick();
    const report=find(refresh([second,first]),'dialog');
    assert.ok(find(report,'strong',node=>node.props.children.includes('Fully reserved')),'a reorder preserves the route under inspection');
-   assert.equal(find(refresh([second]),'dialog'),undefined,'a removed route cannot switch the open photo or estimate to another trip');
+   assert.equal(find(report,'BusinessCargoSpacePhoto').props.routeId,vehicleA,'photo proof follows the same route ID after reordering');
+   const fallback=find(refresh([second]),'dialog');
+   assert.ok(find(fallback,'nav',node=>node.props['aria-label']==='Trip schedule'),'a removed leg returns to available trips');
+   assert.equal(find(fallback,'strong',node=>node.props.children.includes('Fully reserved')),undefined,'the removed estimate is gone');
+   assert.equal(find(fallback,'BusinessCargoSpacePhoto'),undefined,'no replacement proof can open without selecting a trip');
+   const empty=view.render(component,{...props,items:[{...item,current_route_points:[],planned_legs:[]}]});
+   assert.equal(find(empty,'dialog'),undefined,'losing every trip closes the schedule');
   }
  }
 });

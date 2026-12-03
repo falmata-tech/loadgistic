@@ -57,16 +57,13 @@ test('vehicle confirmation notice fits the screen around the map centre',async({
  // This is a layout variant of the real public projection, not a saved-state test.
  await page.route('**/api/public/capacity?**',(route:any)=>route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}}));
  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(truck.id)}`,{waitUntil:'domcontentloaded'});
- await page.locator('.map-info-bubble.truck').click({timeout:30000});
- const modal=page.locator('dialog.capacity-info-card.truck'),content=modal.locator('.capacity-info-content');
- await expect(content).toContainText('Confirm availability directly.');
+ await page.getByRole('button',{name:'Trip schedule',exact:true}).click({timeout:30000});
+ await page.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();
+ const modal=page.getByRole('dialog',{name:'Current route'}),content=modal.locator('.capacity-info-content');
+ const notice=content.getByText('Confirm availability directly.',{exact:true});
+ await expect(notice).toBeVisible();
  await expect.poll(()=>content.evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
- // The chosen live fixture may have more tags or evidence rows than the
- // compact example. Long cards must remain reachable inside the bounded dialog.
- if(await content.evaluate((el:HTMLElement)=>el.scrollHeight>el.clientHeight)){
-  await content.evaluate((el:HTMLElement)=>{el.scrollTop=el.scrollHeight;});
-  await expect(content.getByRole('link',{name:'View truck profile',exact:true})).toBeInViewport({ratio:0.1});
- }
+ await notice.scrollIntoViewIfNeeded();await expect(notice).toBeInViewport();
  await page.screenshot({path:info.outputPath('vehicle-confirmation-fits.png')});
  const viewports=info.project.name.includes('mobile')?[{width:320,height:640},{width:390,height:844},{width:412,height:839}]:[{width:1280,height:720},{width:1280,height:560}];
  for(const viewport of viewports){
@@ -101,4 +98,41 @@ test('long names stay bounded and the example preview keeps phone details off th
  const profile=sheet.getByRole('link',{name:'View truck profile',exact:true});
  await profile.scrollIntoViewIfNeeded();await expect(profile).toBeInViewport();
  await page.getByRole('button',{name:'Close map signal details'}).click();await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
+});
+
+test('signed-out trip photos belong to the current example route and never send a real photo request',async({page},info)=>{
+ test.setTimeout(100_000);
+ const response=await page.request.get('/api/public/capacity?routeScope=PLANNED&exampleLocations=1');
+ expect(response.ok()).toBe(true);
+ const {items}=await response.json();
+ const sample=items.find((row:{account_is_demo?:boolean;planned_legs?:unknown[];current_route_points?:unknown[]})=>
+   row.account_is_demo===true&&row.planned_legs?.length&&row.current_route_points&&row.current_route_points.length>=2);
+ expect(sample,'A signed-out itinerary must have a usable current trip and a separately identified planned trip').toBeTruthy();
+ const sends:string[]=[];
+ page.on('request',req=>{if(req.method()!=='GET'&&req.url().includes('photo-requests'))sends.push(req.url());});
+ await page.setViewportSize(info.project.name==='mobile-chromium'?{width:320,height:700}:{width:1280,height:820});
+ await page.goto('/?view=private&truck='+encodeURIComponent(sample.id),{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
+ const vehicle=page.getByRole('dialog',{name:'Vehicle and driver',exact:true});
+ await expect(vehicle).toContainText(sample.provider_name);
+ await expect(vehicle.getByRole('button',{name:'View example photo'})).toHaveCount(0);
+ await expect(vehicle.getByText('Current trip photo')).toHaveCount(0);
+ await vehicle.getByRole('button',{name:'Close map signal details'}).click();
+ await page.getByRole('button',{name:'Trip schedule',exact:true}).click();
+ const schedule=page.getByRole('navigation',{name:'Trip schedule'});
+ await schedule.getByRole('button',{name:/Current route/}).click();
+ const current=page.getByRole('dialog',{name:'Current route',exact:true});
+ await current.getByRole('button',{name:'View example photo',exact:true}).click();
+ const photo=current.getByRole('img',{name:'Example cargo space',exact:true});
+ await expect(photo).toHaveAttribute('src','/marketing/example-cargo-space.jpg');
+ await expect.poll(()=>photo.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
+ await current.getByRole('button',{name:'Try requesting a new photo',exact:true}).click();
+ await expect(current.getByRole('status')).toContainText('Example request recorded.');
+ await current.getByRole('button',{name:'Trip schedule',exact:true}).click();
+ await schedule.getByRole('button',{name:/Scheduled trip 1/}).click();
+ const future=page.getByRole('dialog',{name:'Scheduled trip 1',exact:true});
+ await expect(future.getByRole('button',{name:'View example photo'})).toHaveCount(0);
+ await expect(future.getByText('Example request recorded.',{exact:false})).toHaveCount(0);
+ await expect(future.locator('.signal-route-stops li')).toHaveCount(sample.planned_legs[0].route_points.length);
+ expect(sends).toEqual([]);
 });

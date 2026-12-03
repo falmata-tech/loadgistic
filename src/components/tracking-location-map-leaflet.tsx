@@ -4,13 +4,14 @@ import {capacityMapColors} from '@/lib/capacity-status-presentation';
 
 import {Text,useTranslation} from '@/components/localization';
 import React from 'react';
-import {Circle,CircleMarker,MapContainer,Marker,Polyline,Tooltip,ZoomControl,useMap} from 'react-leaflet';
+import {Circle,MapContainer,Polyline,Tooltip,ZoomControl,useMap} from 'react-leaflet';
 import L from 'leaflet';
 import { BaseMapTiles } from '@/components/base-map-tiles';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
 import type {TrackingRoutePoint,TrackingReportedLocation,TrackingPublicTruck} from './tracking-map-data';
 import {locationSourceLabel,locationSourceColor,locationSourceSvg} from '@/lib/location-source.js';
 import sourceStyles from './location-source-badge.module.css';
+import {MapPointMarker,MapCalloutMarker} from './map-marker-callout-leaflet';
 import markerStyles from './tracking-location-map.module.css';
 
 // Only known artwork and normalized published provenance enter this markup.
@@ -40,17 +41,16 @@ export default function TrackingLocationMapLeaflet({route,location,truck,onTruck
   const positions=route.map(point=>[point.coordinate[1],point.coordinate[0]] as [number,number]);
   const publishedSource=locationSourceLabel(location?.source);
   const markerLabel=[t('Reported vehicle area'),publishedSource?t(publishedSource):'',location?.demo===true?t('Demo location'):''].filter(Boolean).join(' · ');
-  const icon=React.useMemo(()=>L.divIcon({className:`tracking-truck-marker ${markerStyles.marker}`,html:trackingMarkerContent(truck?.configuration,location?.source,t),iconSize:[68,76],iconAnchor:[34,68]}),[truck?.configuration,location?.source,t]);
   return <div className="tracking-location-map"><MapContainer center={positions[0]} zoom={7} minZoom={2} maxZoom={13} scrollWheelZoom={false} attributionControl zoomControl={false}>
     <BaseMapTiles/>
     <ZoomControl position="bottomright"/>
     <FitShipment route={route} location={location}/>
     <Polyline positions={positions} pathOptions={{className:'tracking-planned-route',color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
-    {route.map((point,index)=><CircleMarker key={`${point.placeRef}-${index}`} center={positions[index]} radius={8} pathOptions={{className:'tracking-city-marker',color:'#fff',weight:3,fillColor:index===route.length-1?'#f2b01e':'#155eef',fillOpacity:1}}><Tooltip direction="top" permanent><span className="tracking-city-label">{index+1}. {point.label}</span></Tooltip></CircleMarker>)}
+    {route.map((point,index)=><MapPointMarker key={`${point.placeRef}-${index}`} position={positions[index]} radius={8} className="tracking-city-marker" label={point.label} fill={index===route.length-1?'#f2b01e':'#155eef'} spread={[0,1]}><Tooltip direction="bottom" permanent><span className="tracking-city-label">{index+1}. {point.label}</span></Tooltip></MapPointMarker>)}
     {location?<Circle center={[location.coordinate[1],location.coordinate[0]]} radius={location.radiusKm*1000} pathOptions={{className:'tracking-approximate-circle',color:capacityMapColors.location,weight:3,dashArray:'8 7',fillColor:capacityMapColors.location,fillOpacity:.1}}><Tooltip direction="top"><strong>{location.label}</strong><br/><Text message="Within {radius} km" values={{radius:location.radiusKm}}/></Tooltip></Circle>:null}
-    {location&&!truck&&publishedSource?<CircleMarker center={[location.coordinate[1],location.coordinate[0]]} radius={6} pathOptions={{className:'tracking-reported-center',color:'#fff',weight:2,fillColor:capacityMapColors.location,fillOpacity:1}}>
+    {location&&!truck&&publishedSource?<MapPointMarker position={[location.coordinate[1],location.coordinate[0]]} radius={6} className="tracking-reported-center" label={markerLabel} fill={capacityMapColors.location} weight={2}>
       <Tooltip direction="top"><Text message="Reported vehicle area"/><br/><Text message={publishedSource}/></Tooltip>
-    </CircleMarker>:null}
-    {location&&truck?<Marker position={[location.coordinate[1],location.coordinate[0]]} icon={icon} alt={markerLabel} title={markerLabel} keyboard eventHandlers={{click:onTruckClick}}><Tooltip direction="top"><Text message="Reported vehicle area"/>{publishedSource?<><br/><Text message={publishedSource}/></>:null}{location.demo===true?<><br/><Text message="Demo location"/></>:null}{location.updatedAt?<><br/>{new Date(location.updatedAt).toLocaleString()}</>:null}</Tooltip></Marker>:null}
+    </MapPointMarker>:null}
+    {location&&truck?<MapCalloutMarker position={[location.coordinate[1],location.coordinate[0]]} size={[64,64]} className={`tracking-truck-marker ${markerStyles.marker}`} html={trackingMarkerContent(truck.configuration,location.source,t)} label={markerLabel} onClick={onTruckClick}><Tooltip direction="top"><Text message="Reported vehicle area"/>{publishedSource?<><br/><Text message={publishedSource}/></>:null}{location.demo===true?<><br/><Text message="Demo location"/></>:null}{location.updatedAt?<><br/>{new Date(location.updatedAt).toLocaleString()}</>:null}</Tooltip></MapCalloutMarker>:null}
   </MapContainer></div>;
 }

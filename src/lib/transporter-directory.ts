@@ -37,18 +37,39 @@ export function corridorMidpoint(route?:{point:Point}[]):Point|null{
  }
  return null;
 }
+export function directoryFleet(provider:DirectoryProvider){
+ return provider.company||(provider.totalTrucks??provider.trucks.length)>1;
+}
+
+export function directorySelectedTruck(provider:DirectoryProvider|undefined,id:string){
+ if(!provider)return undefined;
+ if(id)return provider.trucks.find(truck=>truck.id===id);
+ return directoryFleet(provider)?undefined:provider.trucks[0];
+}
+
+export function directoryMarkerLabel(marker:DirectoryMarker){
+ if(!marker.truck)return marker.provider.name+' · @'+marker.provider.handle;
+ return [marker.provider.name,marker.truck.name,marker.truck.number].filter(Boolean).join(' · ');
+}
+
+export function directoryGroupKind(group:Pick<DirectoryMarker,'company'>[]){
+ const company=group[0]?.company;
+ if(group.some(marker=>marker.company!==company))return 'mixed';
+ return company?'company':'truck';
+}
+
 export function directoryMarkers(providers:DirectoryProvider[],fleet?:DirectoryProvider,selectedTruck?:DirectoryTruck){
  const items:DirectoryMarker[]=[];
  if(fleet){
-  if(!fleet.trucks.length&&fleet.base)items.push({key:fleet.handle,name:fleet.name,point:fleet.base,company:true,provider:fleet});
-  for(const truck of selectedTruck?[selectedTruck]:fleet.trucks){
+  if(!fleet.trucks.length&&fleet.base)items.push({key:fleet.handle,name:fleet.name,point:fleet.base,company:directoryFleet(fleet),provider:fleet});
+  for(const truck of selectedTruck?fleet.trucks.filter(vehicle=>vehicle.id===selectedTruck.id):fleet.trucks){
    const point=corridorMidpoint(truck.routes[0])||fleet.base;
    if(point)items.push({key:truck.id,name:truck.name,point,company:false,provider:fleet,truck});
   }
  }else for(const provider of providers){
-  const single=(provider.totalTrucks??provider.trucks.length)===1?provider.trucks[0]:undefined;
+  const single=directorySelectedTruck(provider,'');
   const point=corridorMidpoint(single?.routes[0])||provider.base;
-  if(point)items.push({key:provider.handle,name:provider.name,point,company:!single,provider,truck:single});
+  if(point)items.push({key:provider.handle,name:provider.name,point,company:directoryFleet(provider),provider,truck:single});
  }
  return items;
 }
@@ -94,11 +115,11 @@ export function directoryOptions(rows:DirectoryProvider[],key:DirectoryFilterKey
 export function filterDirectory(rows:DirectoryProvider[],filters:DirectoryFilters,query:string){
  return rows.flatMap(p=>{
   if(!directoryMatches(p,query)||filters.base&&p.city!==filters.base||
-    filters.operator&&(p.company?'Fleet operator':'Independent driver')!==filters.operator)return [];
+    filters.operator&&(directoryFleet(p)?'Fleet operator':'Independent driver')!==filters.operator)return [];
   if(!filters.equipment&&!filters.proof&&!filters.from&&!filters.to)return [p];
   const trucks=p.trucks.filter(v=>(!filters.equipment||v.configuration===filters.equipment)&&(!filters.proof||directoryFacts(v).includes(filters.proof))&&
    ((!filters.from&&!filters.to)||v.routes.some(route=>(!filters.from||route.some(s=>s.label===filters.from))&&(!filters.to||route.some(s=>s.label===filters.to)))));
-  return trucks.length?[{...p,trucks,totalTrucks:p.trucks.length}]:[];
+  return trucks.length?[{...p,trucks,totalTrucks:p.totalTrucks??p.trucks.length}]:[];
  });
 }
 

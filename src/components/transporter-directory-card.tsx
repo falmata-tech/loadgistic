@@ -1,11 +1,14 @@
 'use client';
 import React from 'react';
-import {ArrowUpRight,Building2,ChevronLeft,ChevronRight,MapPin,Maximize2,Minimize2,Network,PackageCheck,Route,ShieldCheck,Truck,Users,X} from 'lucide-react';
+import {ArrowUpRight,ChevronLeft,ChevronRight,MapPin,Maximize2,Minimize2,Network,PackageCheck,Route,ShieldCheck,Truck,Users,X} from 'lucide-react';
+import {ProfileOriginLink} from './profile-origin-navigation';
+import {DirectoryRowArt} from './directory-marker-art';
+import {directoryEntryArt} from '@/lib/directory-marker-art';
 import {Text,useTranslation} from './localization';
-import {directoryCorridorLabels,directoryFacts,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '@/lib/transporter-directory';
+import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '@/lib/transporter-directory';
 import s from './transporter-directory.module.css';
 
-export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void}){
+export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose,onProfile,initialScroll,onScroll}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void;onProfile:()=>void;initialScroll:number;onScroll:(p:{scroll:number})=>void}){
  const {t,locale}=useTranslation();
  const [expanded,setExpanded]=React.useState(false);
  const dialog=React.useRef(null as HTMLDialogElement|null),trigger=React.useRef(null as HTMLButtonElement|null),wasExpanded=React.useRef(false);
@@ -13,19 +16,20 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
   if(expanded){if(dialog.current&&!dialog.current.open)dialog.current.showModal();wasExpanded.current=true;}
   else if(wasExpanded.current){trigger.current?.focus();wasExpanded.current=false;}
  },[expanded]);
- const fleet=(provider.totalTrucks??provider.trucks.length)>1;
+ const body=React.useRef(null as HTMLDivElement|null);
+ React.useLayoutEffect(()=>{if(body.current)body.current.scrollTop=initialScroll;},[initialScroll,truck?.id,expanded]);
+ const fleet=directoryFleet(provider);
  const facts=truck?directoryFacts(truck):[];
- const Icon=provider.company?Building2:Truck;
  const network=business?'/app/network?q='+encodeURIComponent(provider.handle):'/signup?audience=BUSINESS';
  const baseCity=provider.city?<div className={s.city}><MapPin size={15}/><span>{t('Based in {city}',{city:provider.city})}</span></div>:null;
  const card=<section className={[s.panel,expanded?s.expanded:''].join(' ')} aria-label={t('Transporter details')} data-testid="directory-provider-card">
   <div className={s.cardHead}>
-   <span className={s.identityIcon}><Icon size={21}/></span>
-   <div className={s.identity}><span>{t(provider.company?'Fleet operator':'Independent driver')}{provider.example===true&&<> · <Text message="Example profile"/></>}</span><h2>{provider.name}</h2></div>
+   <DirectoryRowArt marker={directoryEntryArt(provider)}/>
+   <div className={s.identity}><span>{t(fleet?'Fleet operator':'Independent driver')}{provider.example===true&&<> · <Text message="Example profile"/></>}</span><h2>{provider.name}</h2></div>
    <button ref={trigger} className={s.expand} type="button" aria-label={t(expanded?'Collapse details':'Expand details')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
    {(!handle||truck&&fleet)&&<button type="button" className={s.dismiss} aria-label={t('Close')} onClick={close}><X size={19}/></button>}
   </div>
-  <div className={s.cardBody}>
+  <div className={s.cardBody} ref={body} onScroll={e=>onScroll({scroll:e.currentTarget.scrollTop})}>
    {!truck&&baseCity}
    {truck&&<div className={s.vehicle}>
     {fleet&&<button className={s.back} type="button" onClick={()=>choose('')}><ChevronLeft size={15}/><Text message="Fleet vehicles"/></button>}
@@ -43,14 +47,14 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    </dl>
    {!truck&&<section data-testid="directory-fleet-list"><div className={s.fleetHeading}><h3><Text message="Fleet vehicles"/></h3><span>{provider.trucks.length}</span></div>
     {directoryVehicleRows(provider.trucks).map(v=><button className={s.vehicleRow} type="button" key={v.id} onClick={()=>choose(v.id)}>
-      <span className={s.rowIcon}><Truck size={17}/></span><span className={s.vehicleText}><strong>{v.name}</strong><small>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</small></span>
+      <DirectoryRowArt marker={directoryEntryArt(provider,v)}/><span className={s.vehicleText}><strong>{v.name}</strong><small>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</small></span>
       {directoryFacts(v).length>0&&<ShieldCheck className={s.reviewedIcon} size={16} aria-label={t('Reviewed documents')}/>}<ChevronRight size={16}/>
     </button>)}
     {!provider.trucks.length&&<p className={s.muted}><Text message="No public vehicles yet."/></p>}
    </section>}
   </div>
   {(!handle||business||!signedIn)&&<div className={s.cardActions}>
-    {!handle&&<a className={s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle}><ArrowUpRight size={16}/><span><Text message="View profile"/></span></a>}
+    {!handle&&<ProfileOriginLink origin="directory" onClick={onProfile} className={s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle}><ArrowUpRight size={16}/><span><Text message="View profile"/></span></ProfileOriginLink>}
     {(business||!signedIn)&&<a className={s.networkAction} href={network}><Network size={16}/><span><Text message="Add to your network"/></span></a>}
   </div>}
  </section>;

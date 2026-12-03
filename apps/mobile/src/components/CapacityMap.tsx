@@ -1,5 +1,6 @@
-import {capacityJourneyInput} from '../../../../src/lib/capacity-journey.js';
 import {CapacityTruckContact,CapacityTruckDetails} from './capacity-truck-details';
+import {MapCalloutLeaders,MapCalloutViewport,MarkerCallout,useCalloutViewport} from './marker-callout';
+import {PartialLoadWarning} from './partial-load-warning';
 import {ExampleCargoPhoto} from './example-cargo-photo';
 import {BusinessCargoSpacePhoto} from './business-cargo-space-photo';
 import {capacityDetailFrame} from '../map/capacity-detail-frame';
@@ -13,7 +14,7 @@ import {AppIcon} from './app-icon';
 import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../../../src/lib/location-source.js';
 import { memo,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
 import { FlatList,Modal,useWindowDimensions,Image,Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
-import { Map,Camera,GeoJSONSource,Layer,Marker,type CameraRef,type GeoJSONSourceRef,type MapRef,type ViewState } from './map-platform';
+import { Map,Camera,GeoJSONSource,Layer,type CameraRef,type GeoJSONSourceRef,type MapRef,type ViewState } from './map-platform';
 import type { FeatureCollection,LineString,Polygon } from 'geojson';
 import type { CapacitySignal } from '../api/public-capacity';
 import { markerLocation,signalBounds,signalPaths } from '../map/capacity-geometry';
@@ -27,7 +28,7 @@ import {palette} from './ui';
 import {capacityMapColors,capacityStatusPresentation,capacityMarkerLabel,capacityClusterLabel} from '../theme/capacity-status-presentation';
 import {localizedUpdateLabel} from '../../../../src/lib/i18n/update-label.js';
 type VisiblePoint=MapPoint;
-const colors={truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,current:capacityMapColors.planned,leg:'#087b75',regular:capacityMapColors.selectedPreferred};
+const colors={schedule:capacityMapColors.planned,truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,current:capacityMapColors.planned,leg:'#087b75',regular:capacityMapColors.selectedPreferred};
 const EXPO_CAPACITY_CAMERA={...DEFAULT_CAPACITY_CAMERA,zoom:DEFAULT_CAPACITY_CAMERA.zoom-1};
 const INFO_CONTROL_WIDTH=116;
 const INFO_CONTROL_RIGHT=8;
@@ -50,6 +51,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const [picker,setPicker]=useState<ClusterPicker|null>(null);
  const [legendOpen,setLegendOpen]=useState(false);
  const camera=useRef<CameraRef>(null),emptySource=useRef<GeoJSONSourceRef>(null),partialSource=useRef<GeoJSONSourceRef>(null),ownEmptySource=useRef<GeoJSONSourceRef>(null),ownPartialSource=useRef<GeoJSONSourceRef>(null),fullSource=useRef<GeoJSONSourceRef>(null),ownFullSource=useRef<GeoJSONSourceRef>(null),map=useRef<MapRef>(null);
+ const callouts=useCalloutViewport(map);
  const sources={EMPTY:emptySource,PARTIAL:partialSource,FULL:fullSource};
  const ownSources={EMPTY:ownEmptySource,PARTIAL:ownPartialSource,FULL:ownFullSource};
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[zoom,setZoom]=useState(5),[visible,setVisible]=useState<VisiblePoint[]>([]);
@@ -172,37 +174,39 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   }
   latestView.current=view;
  };
+ const tripChoices=paths.flatMap((path,index)=>path.kind==='current'||path.kind==='leg'?[{kind:path.kind,index,key:path.key}]:[]);
+ const openSchedule=()=>setInfo(selectedIdentity&&tripChoices.length?{id:selectedIdentity,kind:'schedule',key:'schedule'}:null);
  const activePathIndex=info?paths.findIndex(path=>path.key===info.key):-1;
- const active=info?.id===selectedIdentity&&info&&(info.kind==='truck'||activePathIndex>=0)?{...info,index:activePathIndex}:null;
- const showingTrip=active?.kind==='current'||active?.kind==='leg';
- const detailFrame=active?.kind==='truck'||showingTrip?capacityDetailFrame(modalFrame,windowSize):modalFrame;
+ const showingTrip=info?.kind==='current'||info?.kind==='leg';
+ if(info?.id===selectedIdentity&&info&&((showingTrip&&activePathIndex<0)||(info.kind==='schedule'&&!tripChoices.length)))openSchedule();
+ const active=info&&info.id===selectedIdentity&&(info.kind==='truck'||info.kind==='schedule'||activePathIndex>=0)?{...info,index:activePathIndex}:null;
+ const detailFrame=active?.kind==='truck'||active?.kind==='schedule'||showingTrip?capacityDetailFrame(modalFrame,windowSize):modalFrame;
  const measureModal=useCallback(()=>host.current?.measureInWindow((left,top,width,height)=>{if(width&&height)setModalFrame({left,top,width,height});}),[]);
  const activeKey=active?.key;
  useEffect(()=>{if(activeKey)measureModal();},[activeKey,measureModal,windowSize.width,windowSize.height]);
- const label=(kind:InfoKind,index=active?.index??-1)=>kind==='truck'?'Vehicle details':kind==='location'?(selected?.locationIsLastReported?'Last reported area':'Approximate location'):kind==='leg'?'Planned route':kind==='regular'?(selected?.regular[paths[index]?.routeIndex??0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):'Current route';
- const choices: {kind:InfoKind;index:number;key:string}[]=selected?[{kind:'truck',index:-1,key:'truck'},...paths.map((path,index)=>({kind:path.kind,index,key:path.key}))]:[];
- const tripChoices=choices.filter(choice=>choice.kind==='current'||choice.kind==='leg');
- const showTripOverview=showingTrip&&tripChoices.length>1;
+ const label=(kind:InfoKind,index=active?.index??-1)=>kind==='schedule'?'Trip schedule':kind==='truck'?'Vehicle and driver':kind==='location'?(selected?.locationIsLastReported?'Last reported area':'Approximate location'):kind==='leg'?'Planned route':kind==='regular'?(selected?.regular[paths[index]?.routeIndex??0]?.geometry==='RADIUS'?'Preferred area':'Preferred route'):'Current route';
+ const choices:{kind:InfoKind;index:number;key:string}[]=selected?[...(tripChoices.length?[{kind:'schedule' as const,index:-1,key:'schedule'}]:[]),{kind:'truck',index:-1,key:'truck'},...paths.flatMap((path,index)=>path.kind==='location'||path.kind==='regular'?[{kind:path.kind,index,key:path.key}]:[])]:[];
  const actionLabel=(kind:InfoKind,index:number)=>{
   const title=t(kind==='truck'?'Vehicle and driver':label(kind,index));
   const routeIndex=paths[index]?.routeIndex??0;
-  if(kind==='leg'||(kind==='regular'&&(selected?.regular.length||0)>1)){
-   const points=kind==='leg'?selected?.plannedLegs?.[routeIndex]?.points:selected?.regular[routeIndex]?.points;
-   return title+' '+(routeIndex+1)+(points?.length?' · '+points[0].label.split(',')[0]+(kind==='leg'?' → ':' ↔ ')+points.at(-1)?.label.split(',')[0]:'');
+  if(kind==='regular'&&(selected?.regular.length||0)>1){
+   const points=selected?.regular[routeIndex]?.points;
+   return title+' '+(routeIndex+1)+(points?.length?' · '+points[0].label.split(',')[0]+' ↔ '+points.at(-1)?.label.split(',')[0]:'');
   }
   return title;
  };
  const selectedSpace=availableSpacePercent(selected?.status,selected?.availablePercent,selected?.availablePercentReportedAt);
- const choiceMatches=(index:number)=>Boolean(paths[index]&&pathMatches(paths[index]));
+ const currentLoad=emptyShipmentPreferenceLabel(selectedSpace,selected?.acceptedLoads);
+ const choiceMatches=(choice:typeof choices[number])=>Boolean(paths[choice.index]&&pathMatches(paths[choice.index]));
  const regular=active?.kind==='regular';
  const regularSignal=regular?selected?.regular[paths[active.index]?.routeIndex??0]:null;
  const area=regular?regularSignal?.geometry==='RADIUS':false;
  const leg=active?.kind==='leg'?selected?.plannedLegs?.[paths[active.index]?.routeIndex??0]:null;
- const reportedAt=leg?routeReportTime(leg.spaceUpdatedAt,locale):'';
+ const reportedAt=routeReportTime(leg?leg.spaceUpdatedAt:active?.kind==='current'&&selected?.status==='PARTIAL'?selected.availablePercentReportedAt:null,locale);
  const photoRouteId=active?.kind==='leg'?leg?.routeId:active?.kind==='current'?selected?.currentRouteId:undefined;
  const routeNames=leg?leg.points:regular?regularSignal?.points:selected?.currentPoints;
- return <View ref={host} collapsable={false} onLayout={measureModal} onTouchStart={()=>cameraIntent.current?.gesture()} onPointerDown={()=>cameraIntent.current?.gesture()} style={styles.map}>
- <Map ref={map} style={styles.map} mapStyle={mapStyle} attribution onPress={()=>setPicker(null)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onDidFinishLoadingMap={()=>{setReady(true);setError('');}} onDidFinishRenderingFrame={()=>void refreshVisible()} onRegionIsChanging={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);visibleQuery.current?.moving();}} onRegionDidChange={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);setZoom(event.nativeEvent.zoom);visibleQuery.current?.settled();}}>
+ return <MapCalloutViewport value={callouts.value}><View ref={host} collapsable={false} onLayout={event=>{measureModal();callouts.onLayout(event);}} onTouchStart={()=>cameraIntent.current?.gesture()} onPointerDown={()=>cameraIntent.current?.gesture()} style={styles.map}>
+ <Map ref={map} style={styles.map} mapStyle={mapStyle} attribution onPress={()=>setPicker(null)} onDidFailLoadingMap={()=>setError('The map could not load. Check your connection.')} onDidFinishLoadingMap={()=>{setReady(true);setError('');}} onDidFinishRenderingFrame={()=>void refreshVisible()} onRegionIsChanging={event=>{observeView(event.nativeEvent,event.nativeEvent.userInteraction);visibleQuery.current?.moving();}} onRegionDidChange={event=>{callouts.onRegionDidChange(event);observeView(event.nativeEvent,event.nativeEvent.userInteraction);setZoom(event.nativeEvent.zoom);visibleQuery.current?.settled();}}>
  <Camera ref={camera} initialViewState={{center:[initialCamera.longitude,initialCamera.latitude],zoom:initialCamera.zoom}} maxZoom={MAX_CAPACITY_ZOOM}/>
  <GeoJSONSource id="location-radius-fill" data={radiusData}>
   <Layer id="location-radius-shade" type="fill" paint={{'fill-color':colors.location,'fill-opacity':.09,'fill-antialias':false}}/>
@@ -221,6 +225,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  <Layer id={ownLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
  <Layer id={ownLayerIds(status)[1]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['!',['has','point_count']]} paint={{'circle-radius':27,'circle-opacity':0}}/>
  </GeoJSONSource>)}
+ <MapCalloutLeaders/>
    {displayPoints.map(point=>{
     const item=selected||items.find(candidate=>candidate.id===point.itemId);
     if(point.cluster===null&&!item)return null;
@@ -235,7 +240,8 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
         ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(capacityMarkerLabel(status))})}`
         : clusterLabel(status,point.count,isOwn))
       : `${isOwn?t('Your vehicle')+', ':''}${item!.accountIsDemo&&!examplesDisclosed?t('Example vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${item!.matchedRoutes?.length||item!.plannedLegs?.length?t('Current route')+', ':''}${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${source?', '+t(source):''}${simulatedDevice?', '+t('Demo location'):''}`;
-    return <Marker key={point.key} id={point.key} lngLat={point.coordinate} offset={!selected?(offsets[point.key]||[0,0]):[0,0]} onPress={()=>void showPoint(point)}>
+    const dimension=point.cluster!==null?58:selected?78:isOwn?64:54;
+    return <MarkerCallout key={point.key} id={point.key} lngLat={point.coordinate} size={[dimension,dimension]} spread={!selected?offsets[point.key]:undefined} onPress={()=>void showPoint(point)}>
      <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:capacityColors[status]},isOwn&&styles.ownCluster]:styles.markerContents}>
       {point.cluster!==null?<>
        <Text style={[styles.count,{color:'#fff'}]}>{point.count}</Text>
@@ -253,7 +259,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
        {percent!==null&&<View pointerEvents="none" aria-hidden style={styles.spaceBadge}><Text style={styles.spaceBadgeText}>{percent}%</Text></View>}
       </View>}
      </View>
-    </Marker>;
+    </MarkerCallout>;
    })}
  </Map>
  {!selected&&<View style={[styles.mapKey,{bottom:bottomInset+4,maxHeight:Math.max(80,windowSize.height-topInset-bottomInset-80)}]}>
@@ -269,7 +275,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
    <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferred}/><Text style={styles.mapKeyText}>{t('Preferred route')}</Text></View>
   </ScrollView>}
  </View>}
- {!!selected&&<ScrollView style={[styles.infoControls,{top:topInset,bottom:bottomInset}]} contentContainerStyle={{gap:6}} showsVerticalScrollIndicator={false}>{choices.map(choice=><Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={[actionLabel(choice.kind,choice.index),choiceMatches(choice.index)&&t('Matches filters')].filter(Boolean).join(' · ')} accessibilityState={{selected:active?.kind===choice.kind&&active.index===choice.index}} onPress={()=>setInfo({id:selectedIdentity!,...choice})} style={[styles.infoControl,{borderLeftColor:colors[choice.kind]},(choice.kind==='truck'||choice.kind==='location')&&styles.neutralControl,active?.kind===choice.kind&&active.index===choice.index&&{backgroundColor:palette.blueSoft,borderColor:colors[choice.kind]}]}><View style={{flexShrink:1}}><Text style={styles.controlLabel}>{actionLabel(choice.kind,choice.index)}</Text>{choiceMatches(choice.index)&&<Text style={styles.matchLabel}>{t('Matches filters')}</Text>}</View>{choice.kind==='truck'?<AppIcon name="truck" size={16} color={palette.ink}/>:choice.kind==='location'?<AppIcon name="location" size={16} color={colors.location}/>:<Text style={{fontSize:18,fontWeight:'700',color:colors[choice.kind]}}>…</Text>}</Pressable>)}</ScrollView>}
+ {!!selected&&<ScrollView style={[styles.infoControls,{top:topInset,bottom:bottomInset}]} contentContainerStyle={{gap:6}} showsVerticalScrollIndicator={false}>{choices.map(choice=><Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={[actionLabel(choice.kind,choice.index),choiceMatches(choice)&&t('Matches filters')].filter(Boolean).join(' · ')} accessibilityState={{selected:active?.kind===choice.kind&&active.index===choice.index}} onPress={()=>setInfo({id:selectedIdentity!,...choice})} style={[styles.infoControl,{borderLeftColor:colors[choice.kind]},(choice.kind==='truck'||choice.kind==='location')&&styles.neutralControl,active?.kind===choice.kind&&active.index===choice.index&&{backgroundColor:palette.blueSoft,borderColor:colors[choice.kind]}]}><View style={{flexShrink:1}}><Text style={styles.controlLabel}>{actionLabel(choice.kind,choice.index)}</Text>{choiceMatches(choice)&&<Text style={styles.matchLabel}>{t('Matches filters')}</Text>}</View>{choice.kind==='schedule'?<AppIcon name="calendar" size={16} color={colors.schedule}/>:choice.kind==='truck'?<AppIcon name="truck" size={16} color={palette.ink}/>:choice.kind==='location'?<AppIcon name="location" size={16} color={colors.location}/>:<Text style={{fontSize:18,fontWeight:'700',color:colors[choice.kind]}}>…</Text>}</Pressable>)}</ScrollView>}
  {/* Android resolves overlapping native marker rectangles before React handlers. */}
  {!!selected&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back to map')} onPress={()=>{setInfo(null);onDeselect();}} style={[styles.selectionExit,{position:'absolute',left:12,top:topInset}]}><Text style={{fontSize:28,color:'#155eef'}}>×</Text></Pressable>}
  {!!error&&<Text accessibilityRole="alert" style={[styles.error,{top:topInset+(selected?50:0),right:selected?INFO_CONTROL_CLEARANCE:16}]}>{error}</Text>}
@@ -297,43 +303,45 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
    </View>
   </View>
  </Modal>}
- {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal accessibilityLabel={active.kind==='truck'&&selected.accountIsDemo&&examplesDisclosed?t('Example vehicle'):undefined} style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:colors[active.kind]}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView testID={active.kind==='truck'?'vehicle-overview-content':undefined} style={{flexGrow:0,flexShrink:1}} contentContainerStyle={active.kind==='truck'?{padding:10,gap:7}:{padding:14,gap:12}}>
- {active.kind==='truck'&&tripChoices.length>0?<Pressable accessibilityRole="button" accessibilityLabel={t('Trip schedule')} onPress={()=>setInfo({id:selectedIdentity!,kind:tripChoices[0].kind,key:tripChoices[0].key})} style={styles.openTrips}><AppIcon name="route" size={16} color={palette.blue}/><Text style={styles.tripTitle}>{t('Trip schedule')}</Text><Text style={styles.tripMeta}>{tripChoices.length}</Text></Pressable>:null}
- {showTripOverview?<View accessibilityLabel={t('Trip schedule')} style={styles.tripList}>{tripChoices.map(choice=>{
+ {selected&&active&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={()=>showingTrip?openSchedule():setInfo(null)}><View style={styles.modalBackdrop}><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} style={StyleSheet.absoluteFill} onPress={()=>setInfo(null)}/><View pointerEvents="box-none" style={[styles.modalPosition,detailFrame]}><View accessibilityViewIsModal accessibilityLabel={active.kind==='truck'&&selected.accountIsDemo&&examplesDisclosed?t('Example vehicle'):undefined} style={[styles.infoCard,active.kind==='truck'&&{maxWidth:540}]}><View style={styles.infoHeader}><View style={styles.infoHeading}>{showingTrip&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={openSchedule} style={styles.tripBack}><AppIcon name="back" size={17} color={palette.blue}/><Text style={styles.tripTitle}>{t('Back')}</Text></Pressable>}<View style={[styles.infoAccent,{backgroundColor:colors[active.kind]}]}/><Text accessibilityRole="header" style={styles.infoTitle}>{active.kind==='leg'?t('Scheduled trip {number}',{number:(paths[active.index]?.routeIndex??0)+1}):t(label(active.kind))}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><Text style={{fontSize:25,color:'#0b1d3a'}}>×</Text></Pressable></View><ScrollView testID={active.kind==='truck'?'vehicle-overview-content':undefined} style={{flexGrow:0,flexShrink:1}} contentContainerStyle={active.kind==='truck'?{padding:10,gap:7}:{padding:14,gap:12}}>
+ {active.kind==='schedule'?<View testID="trip-schedule-list" style={styles.tripList}>{tripChoices.map(choice=>{
   const current=choice.kind==='current',number=(paths[choice.index]?.routeIndex??0)+1;
   const scheduled=current?undefined:selected.plannedLegs?.[number-1];
   const summary=capacityTripSummary({current,number,points:current?selected.currentPoints:scheduled?.points||[],starts:current?selected.journeyStartAt:scheduled?.starts,ends:current?selected.journeyEndAt:scheduled?.ends,space:current?selectedSpace:scheduled?.reserved,locale,t});
-  const pressed=active.key===choice.key;
-  return <Pressable key={choice.key} accessibilityRole="button" accessibilityState={{selected:pressed}} accessibilityLabel={[summary.title,summary.endpoints,summary.when,summary.space].join(' · ')} onPress={()=>setInfo({id:selectedIdentity!,kind:choice.kind,key:choice.key})} style={[styles.tripRow,pressed&&styles.selectedTrip]}>
-   <View style={styles.tripRowTitle}><Text style={styles.tripTitle}>{summary.title}</Text><Text style={styles.tripEndpoints}>{summary.endpoints}</Text></View>
-   <Text style={styles.tripMeta}>{summary.when}</Text><Text style={styles.tripSpace}>{summary.space}</Text>
+  const matched=choiceMatches(choice);
+  return <Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={[summary.title,summary.endpoints,summary.when,summary.space,matched&&t('Matches filters')].filter(Boolean).join(' · ')} onPress={()=>setInfo({id:selectedIdentity!,kind:choice.kind,key:choice.key})} style={styles.tripRow}>
+   <View style={styles.tripRowTitle}><Text style={styles.tripTitle}>{summary.title}</Text>{matched&&<Text style={styles.matchLabel}>{t('Matches filters')}</Text>}<AppIcon name="next" size={16} color={palette.muted}/></View>
+   <Text style={styles.tripEndpoints}>{summary.endpoints}</Text><Text style={styles.tripMeta}>{summary.when}</Text><Text style={styles.tripSpace}>{summary.space}</Text>
   </Pressable>;
  })}</View>:null}
- {active.kind==='truck'?<CapacityTruckDetails compact={Boolean(privatePhotoWorkspaceId||examplePhoto)} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:examplePhoto&&selected.accountIsDemo?<ExampleCargoPhoto key={selected.id}/>:null}/>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo&&selected.locationSource!=='EXAMPLE'?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
+ {active.kind==='schedule'?null:active.kind==='truck'?<CapacityTruckDetails compact={Boolean(privatePhotoWorkspaceId||examplePhoto)} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId}/>:null}/>:active.kind==='location'?<><Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text><Text style={styles.infoText}>{t('Approximate, not live')}</Text>{locationSourceLabel(selected.locationSource)&&<Text style={styles.infoText}>{t(locationSourceLabel(selected.locationSource))}</Text>}<Text style={styles.update}>{selected.locationIsDemo&&selected.locationSource!=='EXAMPLE'?t('Demo location')+' · ':''}{localizedUpdateLabel(selected.locationAge,t,'location')}</Text></>:<>
  {regular&&!area&&<Text style={styles.summary}>{t('Both directions')}</Text>}
- {active?.kind==='current'&&selected?.journeyStartAt?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(selected.journeyStartAt).replace('T',' ')})}</Text>:null}
- {active?.kind==='current'&&selected?.journeyEndAt?<Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(selected.journeyEndAt).replace('T',' ')})}</Text>:null}
- {leg&&<>{!showTripOverview||leg.reserved===100?<Text style={styles.summary}>{plannedSpaceSummary(leg.reserved,t)}</Text>:null}{Boolean(reportedAt)&&<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>}<Text style={styles.infoText}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>{leg.starts&&leg.ends?<><Text style={styles.infoText}>{t('Departs {time} EAT',{time:capacityJourneyInput(leg.starts).replace('T',' ')})}</Text><Text style={styles.infoText}>{t('Arrives {time} EAT',{time:capacityJourneyInput(leg.ends).replace('T',' ')})}</Text></>:<Text style={styles.infoText}>{t('Dates not provided')}</Text>}</>}
- {!showTripOverview&&!leg&&!regular&&!selected.journeyStartAt&&!selected.journeyEndAt&&<Text style={styles.infoText}>{t('Dates not provided')}</Text>}
- {!showTripOverview&&!leg&&!regular&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
+ {active?.kind==='current'&&selected?.journeyStartAt?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:routeReportTime(selected.journeyStartAt,locale)})}</Text>:null}
+ {active?.kind==='current'&&selected?.journeyEndAt?<Text style={styles.infoText}>{t('Arrives {time} EAT',{time:routeReportTime(selected.journeyEndAt,locale)})}</Text>:null}
+ {leg&&<><Text style={styles.summary}>{plannedSpaceSummary(leg.reserved,t)}</Text>{Boolean(reportedAt)&&<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>}<Text style={styles.infoText}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>{leg.starts?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:routeReportTime(leg.starts,locale)})}</Text>:null}{leg.ends?<Text style={styles.infoText}>{t('Arrives {time} EAT',{time:routeReportTime(leg.ends,locale)})}</Text>:null}{!leg.starts&&!leg.ends?<Text style={styles.infoText}>{t('Dates not provided')}</Text>:null}</>}
+ {active.kind==='current'&&!selected.journeyStartAt&&!selected.journeyEndAt&&<Text style={styles.infoText}>{t('Dates not provided')}</Text>}
+ {active.kind==='current'&&<Text style={styles.infoText}>{selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>}
+ {active.kind==='current'&&Boolean(reportedAt)&&<Text style={styles.tripMeta}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>}
+ {active.kind==='current'&&currentLoad?<Text style={styles.tripSpace}>{t(currentLoad)}</Text>:null}
+ {active.kind==='current'&&selected.capacityConfirmationNeeded&&<Text style={styles.infoText}>{t('Confirm availability directly.')}</Text>}
+ {active.kind==='current'&&selected.status==='PARTIAL'&&<PartialLoadWarning value={selected.partialLoadOwners} example={selected.accountIsDemo===true}/>}
  {regular&&!area?<Text style={styles.infoText}>{routeNames?.map(point=>point.label).join(' ↔ ')}</Text>:<View style={area?styles.areaPlaces:undefined}>{routeNames?.map((point,index)=>area?<Text key={index} style={styles.areaPlace}>{point.label}</Text>:<View key={index}><View style={styles.stop}><Text style={[styles.stopNumber,{borderColor:colors[active.kind]}]}>{index+1}</Text><Text style={[styles.infoText,{flex:1,fontWeight:'600'}]}>{point.label}</Text></View>{index<(routeNames?.length||0)-1&&<Text style={[styles.direction,{color:colors[active.kind]}]}>↓</Text>}</View>)}</View>}
- {privatePhotoWorkspaceId&&selected.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId}/>:null}
- {!regular&&!leg&&<Text style={styles.update}>{localizedUpdateLabel(selected.capacityAge,t)}</Text>}
+ {privatePhotoWorkspaceId&&selected.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId}/>:examplePhoto&&selected.accountIsDemo&&active.kind==='current'?<ExampleCargoPhoto key={selected.id+active.key}/>:null}
+ {active.kind==='current'&&!reportedAt&&<Text style={styles.update}>{localizedUpdateLabel(selected.capacityAge,t)}</Text>}
  </>}
 
- </ScrollView>{active.kind==='truck'&&<CapacityTruckContact profile={Boolean(privatePhotoWorkspaceId||examplePhoto)} example={examplePhoto} truck={selected}/>}</View></View></View></Modal>}
- </View>;
+ </ScrollView>{active.kind==='truck'&&<CapacityTruckContact profile={Boolean(privatePhotoWorkspaceId||examplePhoto)} example={examplePhoto} truck={selected} onOpenProfile={()=>setInfo(null)}/>}</View></View></View></Modal>}
+ </View></MapCalloutViewport>;
 }
 const styles=StyleSheet.create({
- tripList:{gap:4},
- tripRow:{borderWidth:1,borderColor:palette.borderSoft,borderRadius:7,paddingVertical:5,paddingHorizontal:8,gap:2,backgroundColor:'#fff',minHeight:44},
- selectedTrip:{borderColor:palette.blue,backgroundColor:palette.blueSoft},
- tripRowTitle:{flexDirection:'row',alignItems:'baseline',flexWrap:'wrap',gap:4},
+ tripList:{gap:8},
+ tripRow:{borderWidth:1,borderColor:palette.borderSoft,borderRadius:8,paddingVertical:8,paddingHorizontal:10,gap:3,backgroundColor:'#fff',minHeight:44},
+ tripBack:{minHeight:44,flexDirection:'row',alignItems:'center',gap:4,paddingRight:5},
+ tripRowTitle:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:4},
  tripTitle:{fontSize:12,lineHeight:16,color:palette.blue,fontWeight:'700'},
  tripEndpoints:{flexShrink:1,fontSize:13,lineHeight:17,color:palette.ink,fontWeight:'700'},
  tripMeta:{fontSize:12,lineHeight:16,color:palette.muted},
  tripSpace:{fontSize:12,lineHeight:16,color:palette.ink,fontWeight:'600'},
- openTrips:{minHeight:44,borderRadius:7,borderWidth:1,borderColor:palette.borderSoft,flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:10},
 
  matchLabel:{fontSize:11,fontWeight:'700',color:'#05605b',marginTop:3},
  mapKey:{position:'absolute',left:12,maxWidth:230,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:'#fff',overflow:'hidden'},
@@ -342,7 +350,7 @@ const styles=StyleSheet.create({
  mapKeyDot:{width:13,height:13,borderRadius:7},mapKeyLocation:{width:16,height:16,borderRadius:8,borderWidth:1,backgroundColor:palette.blueSoft,borderColor:colors.location},
  mapKeyArea:{width:16,height:13,borderWidth:2,borderColor:colors.current},mapKeyRoute:{width:18,height:0,borderTopWidth:3,borderColor:colors.current},mapKeyPreferredArea:{width:16,height:13,borderWidth:2,borderStyle:'dashed',borderColor:colors.regular},mapKeyPreferred:{width:18,height:0,borderTopWidth:3,borderStyle:'dashed',borderColor:colors.regular},
  truckWrap:{position:'relative'},ownTruckWrap:{borderWidth:3,borderColor:'#0b1d3a',borderRadius:38,padding:2,backgroundColor:'#fff'},ownBadge:{position:'absolute',top:-8,right:-8,width:22,height:22,borderRadius:11,borderWidth:2,borderColor:'#fff',backgroundColor:'#0b1d3a',alignItems:'center',justifyContent:'center'},ownBadgeText:{color:'#fff',fontSize:12,lineHeight:16},sourceBadge:{position:'absolute',top:-4,left:-4,width:22,height:22,borderRadius:11,borderWidth:1.5,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'},
- markerContents:{alignItems:'center',width:96},clusterStatus:{fontSize:10,lineHeight:14,fontWeight:'700'},
+ markerContents:{alignItems:'center'},clusterStatus:{fontSize:10,lineHeight:14,fontWeight:'700'},
  spaceBadge:{position:'absolute',right:-9,bottom:-3,minWidth:28,minHeight:20,paddingHorizontal:4,borderRadius:6,borderWidth:1,borderColor:capacityColors.PARTIAL,backgroundColor:'#fff',alignItems:'center',justifyContent:'center',elevation:2},
  spaceBadgeText:{fontSize:11,lineHeight:15,fontWeight:'800',color:palette.ink,fontVariant:['tabular-nums']},
  truckStatusLine:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6},truckLoadPreference:{fontSize:11,lineHeight:16,fontWeight:'700',color:'#243b63',backgroundColor:'#edf3ff',borderRadius:6,paddingHorizontal:7,paddingVertical:4},truckFacts:{flexDirection:'row',flexWrap:'wrap',gap:6},truckFact:{fontSize:12,lineHeight:18,color:palette.muted,backgroundColor:palette.canvas,borderRadius:6,paddingHorizontal:8,paddingVertical:5},

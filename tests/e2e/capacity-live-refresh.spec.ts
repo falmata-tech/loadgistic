@@ -41,7 +41,8 @@ test('selected Capacity follows a new publication and disappears when sharing be
   await standardMarker.click();
   const marker=page.locator('.capacity-truck-map-marker.selected'),card=page.locator('.capacity-info-card');
   await expect(marker).toBeVisible({timeout:30_000});
-  await page.locator('.map-info-bubble.truck').click();
+  await page.getByRole('button',{name:'Trip schedule',exact:true}).click();
+  await page.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();
   await expect(card).toContainText('Available space: 80%');
   await expect(card).not.toContainText('Example account');
   await page.screenshot({path:info.outputPath('selected-before-publication.png')});
@@ -56,7 +57,8 @@ test('selected Capacity follows a new publication and disappears when sharing be
   await page.screenshot({path:info.outputPath('selected-after-publication.png')});
   await page.goto(`/?provider=live-refresh-${actor.suffix}&truck=${encodeURIComponent(original.id)}`,{waitUntil:'domcontentloaded'});
   await expect(marker).toBeVisible({timeout:30_000});
-  await page.locator('.map-info-bubble.truck').click();
+  await page.getByRole('button',{name:'Trip schedule',exact:true}).click();
+  await page.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();
   await expect(card).toContainText('Available space: 60%');
   expect(checked(await db.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PRIVATE'}))).toBe('PRIVATE');
   expect(await current()).toHaveLength(0);

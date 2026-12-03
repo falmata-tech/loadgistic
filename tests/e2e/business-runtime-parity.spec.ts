@@ -1,3 +1,4 @@
+import {expectGeographicCallout} from './map-marker-placement-helper';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner} from './tracking-session-fixtures';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -336,7 +337,11 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await ownerWeb.locator('.capacity-truck-map-marker').first().click();
   await ownerWeb.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
   await expect(ownerWeb.locator('.truck-inspection')).toBeVisible();
-  await expect(ownerWeb.getByText('Other tracked loads on this truck have verified shipment owners.')).toBeVisible();
+  await expect(ownerWeb.locator('.truck-inspection')).not.toContainText('Other tracked loads on this truck have verified shipment owners.');
+  await ownerWeb.getByRole('button',{name:'Close map signal details'}).click();
+  await ownerWeb.getByRole('button',{name:'Trip schedule',exact:true}).click();
+  await ownerWeb.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();
+  await expect(ownerWeb.getByRole('dialog',{name:'Current route'}).getByText('Other tracked loads on this truck have verified shipment owners.')).toBeVisible();
   await expect(ownerWeb.getByText('Confirm availability directly.',{exact:true})).toBeVisible();
   await ownerWeb.getByRole('button',{name:'Close map signal details'}).click();
   await ownerWeb.getByRole('button',{name:/Vehicle filters/}).click();
@@ -386,7 +391,12 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerExpo.getByRole('button',{name:/Isuzu Journey/})).toBeVisible();
   await ownerExpo.getByRole('button',{name:/Isuzu Journey/}).click();
   await ownerExpo.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  await expect(ownerExpo.getByRole('heading',{name:'Vehicle details',exact:true})).toBeVisible();
+  await expect(ownerExpo.getByRole('heading',{name:'Vehicle and driver',exact:true})).toBeVisible();
+  await expect(ownerExpo.getByTestId('business-cargo-space-photo').getByRole('heading',{name:'General vehicle photo'})).toBeVisible();
+  await expect(ownerExpo.getByText('Other tracked loads on this truck have verified shipment owners.')).toHaveCount(0);
+  await ownerExpo.getByRole('button',{name:'Close map signal details'}).last().click();
+  await ownerExpo.getByRole('button',{name:'Trip schedule',exact:true}).click();
+  await ownerExpo.getByTestId('trip-schedule-list').getByRole('button',{name:/Current route/}).click();
   await expect(ownerExpo.getByText('Other tracked loads on this truck have verified shipment owners.')).toBeVisible();
   await expect(ownerExpo.getByText('Confirm availability directly.',{exact:true})).toBeVisible();
   await ownerExpo.getByRole('button',{name:'Close map signal details'}).last().click();
@@ -510,8 +520,9 @@ test('a private broker sees current space and the reserved estimate on the match
   await setProviderVehiclePublication(provider,vehicle.id,'LIVE');
   const [a,b,c]=await Promise.all(['addis ababa','adama','dire dawa'].map(place));
   const points=(...refs:string[])=>refs.map(placeRef=>({placeRef}));
-  await publishProviderCapacity(provider,{vehicleId:vehicle.id,status:'PARTIAL',availablePercent:40,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',visibility:'PRIVATE',
-   locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces:points(a,b,c)});
+  const reportInput={vehicleId:vehicle.id,status:'PARTIAL',availablePercent:40,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',visibility:'PRIVATE',
+   locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces:points(a,b,c)};
+  await publishProviderCapacity(provider,reportInput);
   const trip={actor_user_id:provider.id,vehicle:vehicle.id};
   const plan=checked(await service.rpc('vehicle_trip_workspace',trip));
   const hourAhead=(hours:number)=>new Date(Date.now()+hours*3_600_000).toISOString();
@@ -534,44 +545,75 @@ test('a private broker sees current space and the reserved estimate on the match
   await expect(page).toHaveURL(url=>url.searchParams.get('routeScope')==='PLANNED'&&url.searchParams.get('status')==='FULL');
   const marker=page.locator('.capacity-truck-map-marker').first();
   await expect(marker).toHaveAccessibleName(/Available space: 40%/);await marker.click();
-  const panel=page.getByRole('group',{name:'Map details'});const matching=panel.getByRole('button',{name:/Planned route 1.*Matches filters/});
-  await expect(matching).toBeVisible();await expect(panel.getByRole('button',{name:/Planned route 2/})).not.toHaveAccessibleName(/Matches filters/);
+  await expectGeographicCallout(page.locator('.capacity-truck-map-marker.selected'));
+  const panel=page.getByRole('group',{name:'Map details'}),schedule=panel.getByRole('button',{name:'Trip schedule',exact:true});
+  await expect(schedule).toBeVisible();
+  await expect(panel.getByText('Matches filters',{exact:true})).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
-  await page.screenshot({path:info.outputPath('matched-route-selection.png')});
   const currentPath=page.locator('.map-current-route').first(),reversePath=page.locator('.map-planned-leg').first();
   expect(await currentPath.getAttribute('d')).not.toEqual(await reversePath.getAttribute('d'));
-  const open=async(button:ReturnType<typeof panel.getByRole>)=>{await button.click();return page.locator('dialog.capacity-info-card[open]');};
-  const close=async()=>page.getByRole('button',{name:'Close map signal details',exact:true}).click();
-  const summary=await open(panel.getByRole('button',{name:'Vehicle and driver'}));
-  await expect(summary.locator('.truck-current-route')).toContainText(item.current_route_points.map((p:{label:string})=>p.label).join(' → '));
-  await expect(summary).toContainText('Available space: 40%');await close();
-  const report=await open(matching);await expect(report).toContainText('Fully reserved');await expect(report).toContainText('Estimate updated');
-  const itinerary=report.getByRole('navigation',{name:'Trip schedule'});
+  const dialog=page.locator('dialog.capacity-info-card[open]');
+  const close=async()=>dialog.getByRole('button',{name:'Close map signal details',exact:true}).click();
+  await panel.getByRole('button',{name:'Vehicle and driver'}).click();
+  await expect(dialog).toContainText('Isuzu Route tester');
+  await expect(dialog).not.toContainText('Available space: 40%');
+  const savedMap=new URL(page.url());
+  const detailLink=dialog.getByRole('link',{name:'View truck profile',exact:true});
+  await expect(detailLink).toHaveAttribute('href',`/@${item.provider_handle}?truck=${item.id}#vehicle`);
+  await detailLink.click();
+  const backToNetwork=page.locator('.provider-site-back').getByRole('link',{name:'Your Private Network',exact:true});
+  await expect(backToNetwork).toBeVisible({timeout:45_000});
+  // The selected report ID can change while the user inspects the profile.
+  // A return must resolve the same authorized truck and keep its filtered map.
+  await publishProviderCapacity(provider,reportInput);
+  const fresh=await page.request.get(endpoint+'?routeScope=PLANNED&status=FULL');
+  expect(fresh.ok()).toBe(true);
+  const newReport=(await fresh.json()).items.find((row:{vehicle_id:string})=>row.vehicle_id===vehicle.id);
+  expect(newReport.id).not.toBe(item.id);
+  await backToNetwork.click();
+  await expect(page).toHaveURL((url:URL)=>url.pathname===savedMap.pathname&&url.searchParams.get('status')==='FULL'&&url.searchParams.get('routeScope')==='PLANNED');
+  await expect(dialog).toHaveAccessibleName('Vehicle and driver',{timeout:45_000});
+  await expect(dialog.getByRole('link',{name:'View truck profile',exact:true})).toHaveAttribute('href',`/@${item.provider_handle}?truck=${newReport.id}#vehicle`);
+  await close();
+  await schedule.click();
+  const itinerary=dialog.getByRole('navigation',{name:'Trip schedule'});
   await expect(itinerary.getByRole('button')).toHaveCount(3);
-  await expect(itinerary.getByRole('button',{name:/Current route/})).toContainText('40%');
-  await expect(itinerary.getByRole('button',{name:/Scheduled trip 1/})).toContainText('100% reserved · 0% available');
-  const secondScheduled=itinerary.getByRole('button',{name:/Scheduled trip 2/});
-  await expect(secondScheduled).toContainText('EAT');
-  await expect(secondScheduled).toContainText('Reserved space not reported');
-  await secondScheduled.click();await expect(secondScheduled).toHaveAttribute('aria-pressed','true');
-  await itinerary.getByRole('button',{name:/Scheduled trip 1/}).click();
-  expect(await report.locator('ol li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[0].route_points.map((p:{label:string})=>p.label));
-  expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  await expect(report.getByText('Loading photo',{exact:true})).toHaveCount(0);
-  await page.screenshot({path:info.outputPath('route-capacity-map.png')});await close();
-  await expect(await open(panel.getByRole('button',{name:/Planned route 2/}))).toContainText('Reserved space not reported');await close();
-  const preferred=await open(panel.getByRole('button',{name:'Preferred route',exact:true}));
-  await expect(preferred).toContainText('Both directions');await expect(preferred).not.toContainText(/%|reserved|available space/i);await close();
+  const currentTrip=itinerary.getByRole('button',{name:/Current route/});
+  const firstTrip=itinerary.getByRole('button',{name:/Scheduled trip 1/});
+  const secondTrip=itinerary.getByRole('button',{name:/Scheduled trip 2/});
+  await expect(currentTrip).toContainText('40%');await expect(currentTrip).not.toContainText('Matches filters');
+  await expect(firstTrip).toContainText('100% reserved · 0% available');await expect(firstTrip).toContainText('Matches filters');
+  await expect(secondTrip).toContainText('EAT');await expect(secondTrip).toContainText('Reserved space not reported');await expect(secondTrip).not.toContainText('Matches filters');
+  await page.screenshot({path:info.outputPath('matched-route-selection.png')});
+  await currentTrip.click();
+  await expect(dialog).toHaveAccessibleName('Current route');
+  await expect(dialog).toContainText('Available space: 40%');
+  expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.current_route_points.map((p:{label:string})=>p.label));
+  const back=dialog.getByRole('button',{name:'Trip schedule',exact:true});
+  await back.click();await firstTrip.click();
+  await expect(dialog).toHaveAccessibleName('Scheduled trip 1');
+  await expect(dialog).toContainText('Fully reserved');await expect(dialog).toContainText('Estimate updated');
+  expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[0].route_points.map((p:{label:string})=>p.label));
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await expect(dialog.getByText('Loading photo',{exact:true})).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('route-capacity-map.png')});
+  await back.click();await secondTrip.click();await expect(dialog).toHaveAccessibleName('Scheduled trip 2');await expect(dialog).toContainText('Reserved space not reported');
+  expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[1].route_points.map((p:{label:string})=>p.label));
+  await close();
+  await panel.getByRole('button',{name:'Preferred route',exact:true}).click();
+  await expect(dialog).toContainText('Both directions');await expect(dialog).not.toContainText(/%|reserved|available space/i);await close();
 
   if(info.project.name==='mobile-chromium'){
    for(const locale of ['am','om','so']){
     const messages=JSON.parse(readFileSync('src/lib/i18n/messages/'+locale+'.json','utf8'));
     await page.locator('header select').first().selectOption(locale);
-    const matched=page.locator('.map-info-bubble.leg').filter({hasText:messages['Matches filters']});await matched.click();
-    const translated=page.locator('dialog.capacity-info-card[open]');
-    await expect(translated).toContainText(messages['Fully reserved']);
-    await expect.poll(()=>translated.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-    await translated.getByRole('button',{name:messages['Close map signal details'],exact:true}).click();
+    await panel.getByRole('button',{name:messages['Trip schedule'],exact:true}).click();
+    const localized=dialog.getByRole('navigation',{name:messages['Trip schedule']});
+    const matched=localized.getByRole('button').filter({hasText:messages['Matches filters']});
+    await expect(matched).toHaveCount(1);await matched.click();
+    await expect(dialog).toContainText(messages['Fully reserved']);
+    await expect.poll(()=>dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await dialog.getByRole('button',{name:messages['Close map signal details'],exact:true}).click();
    }
   }
   if(process.env.LOADGISTIC_E2E_ROUTE_EXPO==='1'&&info.project.name==='desktop-chromium'){
@@ -586,7 +628,11 @@ test('a private broker sees current space and the reserved estimate on the match
    await page.getByRole('button',{name:'Show vehicles',exact:true}).click();
    const nativeTruck=page.getByRole('button',{name:/Isuzu Route tester.*Available space: 40%/});
    await expect(nativeTruck).toBeVisible();await nativeTruck.click();
-   await page.getByRole('button',{name:/Planned route 1.*Matches filters/}).click();
+   await page.getByRole('button',{name:'Trip schedule',exact:true}).click();
+   const nativeSchedule=page.getByTestId('trip-schedule-list');
+   await expect(nativeSchedule.getByRole('button')).toHaveCount(3);
+   await expect(page.getByTestId('business-cargo-space-photo')).toHaveCount(0);
+   await nativeSchedule.getByRole('button',{name:/Scheduled trip 1.*Matches filters/}).click();
    const reserved=page.getByText('Fully reserved',{exact:true});
    await expect(reserved).toBeVisible();
    await expect(page.getByText('No photo yet',{exact:true})).toBeVisible();
@@ -597,11 +643,13 @@ test('a private broker sees current space and the reserved estimate on the match
    await page.screenshot({path:info.outputPath('expo-route-capacity-map.png'),animations:'disabled'});
    const requestPhoto=page.getByTestId('business-cargo-space-photo').getByRole('button',{name:'Request photo',exact:true});
    await requestPhoto.scrollIntoViewIfNeeded();await expect(requestPhoto).toBeInViewport();
-   await page.getByRole('button',{name:'Close map signal details'}).last().click();
-   await page.getByRole('button',{name:/Planned route 2/}).click();
+   await page.getByRole('button',{name:'Back',exact:true}).click();
+   await expect(nativeSchedule).toBeVisible();
+   await nativeSchedule.getByRole('button',{name:/Scheduled trip 2/}).click();
    await expect(page.getByText('Reserved space not reported',{exact:true})).toBeVisible();
   }
  }finally{
+  writeFileSync(info.outputPath('private-route-fixture.json'),JSON.stringify({handle,corridorId,...owned}),{mode:0o600});
   if(corridorId)checked(await service.from('profile_routes').delete().eq('id',corridorId).eq('created_by',owned.providerId).eq('organization_id',owned.organizationId));
   if(owned.workspaceId)cleanupLocalBusinessWorkspace(owned,handle);
   if(owned.vehicleId){checked(await service.from('audit_logs').delete().eq('entity_id',owned.vehicleId));checked(await auditDeleteVehicles(service,'id',owned.vehicleId));}

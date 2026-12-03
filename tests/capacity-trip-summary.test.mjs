@@ -8,7 +8,8 @@ const base={current:false,number:2,points,starts:'2026-12-05T06:00:00Z',ends:'20
 test('each trip keeps its own clock, direction and space estimate',()=>{
  const future=capacityTripSummary({...base,space:65});
  assert.equal(future.title,'Scheduled trip 2');assert.equal(future.endpoints,'Alpha → Bravo');
- assert.match(future.when,/09:00.*15:00 EAT/);
+ assert.match(future.when,/Dec 5, 09:00 → 15:00 EAT/);
+ assert.match(capacityTripSummary({...base,ends:'2026-12-05T22:00:00Z'}).when,/Dec 5, 09:00 → Dec 6, 01:00 EAT/);
  assert.equal(future.space,'About 65% reserved · 35% available');
  assert.equal(capacityTripSummary({...base,current:true,space:65}).space,'Available space: 65%');
  assert.equal(capacityTripSummary({...base,space:100}).space,'About 100% reserved · 0% available');

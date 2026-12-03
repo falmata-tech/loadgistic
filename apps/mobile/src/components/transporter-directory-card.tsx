@@ -1,29 +1,33 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Link} from 'expo-router';
 import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
-import {directoryCorridorLabels,directoryFacts,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
+import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryVehicleRows,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
+import {DirectoryMarkerArt} from './directory-marker-art';
+import {directoryEntryArt} from '../../../../src/lib/directory-marker-art';
 import {useLanguage} from '../localization/provider';
 import {AppIcon,type IconName} from './app-icon';
 
-export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose,wide}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void;wide:boolean}){
+export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose,wide,onProfile,initialScroll,onScroll}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void;wide:boolean;onProfile:()=>void;initialScroll:number;onScroll:(p:{scroll:number})=>void}){
  const {t,locale}=useLanguage(),insets=useSafeAreaInsets();
  const [expanded,setExpanded]=useState(false);
- const fleet=(provider.totalTrucks??provider.trucks.length)>1;
+ const body=useRef<ScrollView>(null);
+ useEffect(()=>{body.current?.scrollTo({y:initialScroll,animated:false});},[initialScroll,truck?.id,expanded]);
+ const fleet=directoryFleet(provider);
  const actions=!handle||business||!signedIn;
  const number=(n:number)=>n.toLocaleString(locale);
  const icon=(name:IconName,size=16,color='#466782')=><AppIcon name={name} size={size} color={color}/>;
- const link=(href:string,label:string,primary:boolean)=><Link href={href} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{icon(primary?'network':'external',16,primary?'white':'#244768')}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
+ const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={!primary?onProfile:undefined} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{icon(primary?'network':'external',16,primary?'white':'#244768')}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
  function stat(value:number,label:string,symbol:IconName,first=false){
   return <View accessible accessibilityLabel={t(label)+' · '+number(value)} style={[s.stat,first&&s.first]}><Text style={s.statValue}>{number(value)}</Text><View style={s.statLine}>{icon(symbol,14)}<Text style={s.statLabel}>{t(label)}</Text></View></View>;
  }
  const card=<View style={[s.panel,expanded?s.expanded:wide?s.wide:s.phone]} testID="directory-provider-card">
-  <View style={s.head}><View style={s.iconBox}>{icon(provider.company?'profile':'truck',21,'#1557b7')}</View>
-   <View style={s.identity}><Text style={s.kind}>{t(provider.company?'Fleet operator':'Independent driver')}{provider.example===true?' · '+t('Example profile'):''}</Text><Text accessibilityRole="header" style={s.name}>{provider.name}</Text></View>
+  <View style={s.head}><DirectoryMarkerArt group={[directoryEntryArt(provider)]} compact/>
+   <View style={s.identity}><Text style={s.kind}>{t(fleet?'Fleet operator':'Independent driver')}{provider.example===true?' · '+t('Example profile'):''}</Text><Text accessibilityRole="header" style={s.name}>{provider.name}</Text></View>
    {(!wide||expanded)&&<Pressable accessibilityRole="button" accessibilityLabel={t(expanded?'Collapse details':'Expand details')} onPress={()=>setExpanded(!expanded)} style={s.dismiss}>{icon(expanded?'chevronDown':'chevronUp',20)}</Pressable>}
    {Boolean(!handle||truck&&fleet)&&<Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={close} style={s.dismiss}>{icon('close',19)}</Pressable>}
   </View>
-  <ScrollView style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+  <ScrollView ref={body} scrollEventThrottle={100} onScroll={e=>onScroll({scroll:e.nativeEvent.contentOffset.y})} style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
    {!!provider.city&&<View style={s.city}>{icon('pin',15)}<Text style={s.cityText}>{t('Based in {city}',{city:provider.city})}</Text></View>}
    {truck&&<View>
     {fleet&&<Pressable accessibilityRole="button" style={s.back} onPress={()=>choose('')}>{icon('back',15)}<Text style={s.backText}>{t('Fleet vehicles')}</Text></Pressable>}
@@ -37,13 +41,13 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    <View style={s.metrics}>{stat(provider.history.brokers,'Connected brokers','users',true)}{stat(provider.history.deliveries,'Deliveries completed on Loadgistic','tracking')}</View>
    {!truck&&<View><View style={s.fleetHeader}><Text style={s.sectionTitle}>{t('Fleet vehicles')}</Text><Text style={s.meta}>{number(provider.trucks.length)}</Text></View>
     {directoryVehicleRows(provider.trucks).map(v=><Pressable accessibilityRole="button" key={v.id} onPress={()=>choose(v.id)} style={s.vehicleRow}>
-     <View style={s.rowIcon}>{icon('truck',17,'#1557b7')}</View><View style={s.vehicleText}><Text style={s.rowName}>{v.name}</Text><Text style={s.meta}>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</Text></View>
+     <DirectoryMarkerArt group={[directoryEntryArt(provider,v)]} compact/><View style={s.vehicleText}><Text style={s.rowName}>{v.name}</Text><Text style={s.meta}>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</Text></View>
      {directoryFacts(v).length>0&&<View accessible accessibilityLabel={t('Reviewed documents')}>{icon('shield',16,'#174c92')}</View>}{icon('next',16)}
     </Pressable>)}
     {!provider.trucks.length&&<Text style={s.meta}>{t('No public vehicles yet.')}</Text>}
    </View>}
   </ScrollView>
-  {actions&&<View style={s.actions}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle),'View transporter profile',false)}
+  {actions&&<View style={s.actions}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
    {(business||!signedIn)&&link(business?'/directory?q='+encodeURIComponent(provider.handle):'/signup?setup=business','Add to your network',true)}</View>}
  </View>;
  return expanded?<Modal transparent animationType="slide" visible onRequestClose={()=>setExpanded(false)}>
@@ -55,7 +59,6 @@ const s=StyleSheet.create({
  expanded:{height:'85%',borderTopLeftRadius:14,borderTopRightRadius:14,overflow:'hidden'},backdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#142c468c'},
  panel:{backgroundColor:'white',borderColor:'#a7bbce',minHeight:0},wide:{width:350,borderLeftWidth:1},phone:{maxHeight:'62%',borderTopWidth:1,flexShrink:1},
  head:{flexDirection:'row',alignItems:'center',gap:9,paddingVertical:7,paddingHorizontal:11,borderBottomWidth:1,borderColor:'#dbe4ed'},
- iconBox:{width:36,height:36,alignItems:'center',justifyContent:'center',backgroundColor:'#eaf1ff',borderRadius:8},
  identity:{flex:1,minWidth:0},kind:{color:'#42617d',fontSize:12,fontWeight:'600'},name:{color:'#142b48',fontSize:18,fontWeight:'700',lineHeight:21},
  dismiss:{width:42,height:42,alignItems:'center',justifyContent:'center'},body:{flexGrow:1,flexShrink:1,minHeight:0},bodyContent:{paddingVertical:9,paddingHorizontal:12,gap:5},
  city:{flexDirection:'row',alignItems:'center',gap:5},cityText:{color:'#48647a',fontSize:13,flexShrink:1},
@@ -67,7 +70,7 @@ const s=StyleSheet.create({
  stat:{flex:1,paddingHorizontal:8,gap:3},first:{borderRightWidth:1,borderColor:'#dbe5ee',paddingLeft:0},
  statValue:{fontSize:19,lineHeight:22,color:'#183653',fontWeight:'700'},statLine:{flexDirection:'row',alignItems:'flex-start',gap:4},statLabel:{flex:1,color:'#4a6177',fontSize:12,lineHeight:15},
  fleetHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:5},vehicleRow:{flexDirection:'row',minHeight:46,alignItems:'center',gap:8,paddingVertical:6,borderBottomWidth:1,borderColor:'#e2e9f0'},
- rowIcon:{width:32,height:32,borderRadius:7,backgroundColor:'#eaf1ff',alignItems:'center',justifyContent:'center'},vehicleText:{flex:1,gap:2},rowName:{fontSize:14,fontWeight:'700',color:'#193652'},
+ vehicleText:{flex:1,gap:2},rowName:{fontSize:14,fontWeight:'700',color:'#193652'},
  back:{flexDirection:'row',alignItems:'center',gap:3,minHeight:36,alignSelf:'flex-start'},backText:{fontSize:13,fontWeight:'700',color:'#1659a4'},
  actions:{flexDirection:'row',alignItems:'stretch',gap:7,paddingVertical:7,paddingHorizontal:10,borderTopWidth:1,borderColor:'#d6e2ed'},
  action:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,paddingVertical:6,paddingHorizontal:6,minHeight:44,borderWidth:1,borderColor:'#a8bbd1',borderRadius:7,backgroundColor:'white'},

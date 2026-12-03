@@ -163,8 +163,8 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspa
    setError(status===429?'A new photo was requested recently.':'Could not request a photo. Please try again.');
   }finally{locked.current=false;setBusy(false);}
  }
- return <section className="cargo-photo-panel cargo-photo-inline" aria-label={t(routeId?'Route photo':'Cargo space photo')}>
-  <h4><Camera aria-hidden="true"/><Text message={routeId?'Route photo':'Cargo space photo'}/></h4>
+ return <section className="cargo-photo-panel cargo-photo-inline" aria-label={t(routeId?'Route photo':'General vehicle photo')}>
+  <h4><Camera aria-hidden="true"/><Text message={routeId?'Route photo':'General vehicle photo'}/></h4>
   <div className="cargo-photo-panel-body" aria-busy={loading||busy}>
    {!state&&loading?<p role="status" className="meta"><Text message="Loading photo"/></p>:null}
    {failed?<div className="cargo-photo-retry"><p role="alert" className="meta"><Text message="Cargo space photo is unavailable."/></p><button type="button" className="button secondary" onClick={()=>void refresh()}><Text message="Try again"/></button></div>:null}

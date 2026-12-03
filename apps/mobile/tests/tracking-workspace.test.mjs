@@ -27,7 +27,7 @@ const modal=tree=>find(tree,item=>item.type==='Modal');
 test('truck profile navigation dismisses its overlay before leaving Tracking',()=>{
  const view=workspace();button(view.render(),'Vehicle details').props.onPress();
  let tree=view.render();assert.equal(modal(tree).props.visible,true);
- const profile=find(tree,item=>item.type==='Link'&&item.props.href?.pathname==='/transporter');assert.ok(profile);
+ const profile=find(tree,item=>item.type==='Link'&&item.props.href?.pathname==='/transporter');assert.ok(profile);assert.equal(profile.props.href.params.origin,'tracking');
  profile.props.onPress();assert.equal(modal(view.render()).props.visible,false);
 });
 test('route blur and background close Tracking overlays before another screen is visible',()=>{

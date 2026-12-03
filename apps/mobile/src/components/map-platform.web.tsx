@@ -10,7 +10,7 @@ import {loadBrowserRaster,rasterProtocol} from '../map/browser-raster-request';
 type Coordinate=[number,number];
 export type ViewState={center:Coordinate;zoom:number;bearing:number;pitch:number;userInteraction?:boolean};
 type RegionEvent={nativeEvent:ViewState};
-export type MapRef={queryRenderedFeatures:(options:{layers:string[]})=>Promise<Feature[]>};
+export type MapRef={unproject:(point:Coordinate)=>Promise<Coordinate>;project:(coordinate:Coordinate)=>Promise<Coordinate>;queryRenderedFeatures:(options:{layers:string[]})=>Promise<Feature[]>};
 export type CameraRef={fitBounds:(bounds:[number,number,number,number],options:FitBoundsOptions)=>void;jumpTo:(options:CameraOptions)=>void;easeTo:(options:EaseToOptions)=>void};
 export type GeoJSONSourceRef={getClusterExpansionZoom:(id:number)=>Promise<number>;getClusterLeaves:(id:number,limit:number,offset:number)=>Promise<Feature[]>};
 type PressEvent={nativeEvent:{features:Feature[]};stopPropagation:()=>void};
@@ -22,7 +22,13 @@ export const Map=forwardRef<MapRef,MapProps>(function BrowserMapView(props,ref){
  const node=useRef<HTMLDivElement>(null),instance=useRef<BrowserMap|null>(null),latest=useRef(props);
  useLayoutEffect(()=>{latest.current=props;},[props]);
  const [ready,setReady]=useState<BrowserMap|null>(null);
- useImperativeHandle(ref,()=>({queryRenderedFeatures:async({layers})=>{
+ useImperativeHandle(ref,()=>({unproject:async point=>{
+  const map=instance.current;if(!map)throw Error('Map not ready');
+  return map.unproject(point).toArray() as Coordinate;
+ },project:async coordinate=>{
+  const map=instance.current;if(!map)throw Error('Map not ready');
+  const point=map.project(coordinate);return [point.x,point.y];
+ },queryRenderedFeatures:async({layers})=>{
   const map=instance.current;if(!map)return [];
   return map.queryRenderedFeatures(undefined,{layers:layers.filter(id=>Boolean(map.getLayer(id)))});
  }}),[]);

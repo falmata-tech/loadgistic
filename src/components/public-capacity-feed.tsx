@@ -19,6 +19,7 @@ import {
   Truck,
   X
 } from 'lucide-react';
+import {returnedFromProfile} from './profile-origin-navigation';
 import React from 'react';
 import {useBlockedProviders} from './content-safety';
 import {loadCapacityMapWindow,reconcileCapacityMapWindow,capacityVehicleIdentity,currentCapacitySelection} from '@/lib/capacity-map-loading.js';
@@ -105,11 +106,13 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   const [locationFeedback,setLocationFeedback]=React.useState('');
   const [filterOpen,setFilterOpen]=React.useState(false);
   const [controlsReady,setControlsReady]=React.useState(false);
+  const [profileReturn,setProfileReturn]=React.useState(null as ReturnType<typeof returnedFromProfile>);
   const drawerTrigger=React.useRef(null as HTMLButtonElement|null);
   const drawer=React.useRef(null as HTMLElement|null);
   const resultsScroll=React.useRef(null as HTMLDivElement|null);
   const savedResultsScroll=React.useRef(0);
   function selectTruck(id:string|null){
+    setProfileReturn(null);
     selectedRef.current=id;
     selectedVehicle.current=capacityVehicleIdentity(allItems.find((item:any)=>item.id===id));
     if(id){if(!selectedId)savedResultsScroll.current=resultsScroll.current?.scrollTop||0;search.pause();setSelectedId(id);}
@@ -124,7 +127,16 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   }
   const swipeStart=React.useRef(null as {x:number;y:number}|null);
   const swipeOpened=React.useRef(false);
-  React.useEffect(()=>{setControlsReady(true);},[]);
+  React.useEffect(()=>{
+    setControlsReady(true);
+    const returned=returnedFromProfile('capacity');
+    if(returned?.recordId){
+      selectedRef.current=returned.recordId;
+      selectedVehicle.current=returned.vehicleId||null;
+      setSelectedId(returned.recordId);
+      setProfileReturn(returned);
+    }
+  },[]);
   function closeDrawer(){search.pause();requestAnimationFrame(()=>drawerTrigger.current?.focus());}
   function openDrawer(){setDrawerOpen(true);requestAnimationFrame(()=>drawer.current?.focus());}
   function startSwipe(event:React.PointerEvent<HTMLElement>){
@@ -356,7 +368,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   </div></form>;
 
   const mapSurface=<section id="capacity-map-view" className="public-map-shell">
-        <div className="public-map-canvas"><PublicCapacityMap workspaceId={businessWorkspaceId} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>setSelectedId(null)} onExplore={explore} truckDetails={selected?<MapTruckDetails compact={Boolean(businessWorkspaceId||preview)} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={businessWorkspaceId&&selected.vehicle_id?{workspaceId:businessWorkspaceId,vehicleId:selected.vehicle_id}:undefined}/>:null}/></div>
+        <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>setSelectedId(null)} onExplore={explore} truckDetails={selected?<MapTruckDetails compact={Boolean(businessWorkspaceId||preview)} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed} privatePhoto={businessWorkspaceId&&selected.vehicle_id?{workspaceId:businessWorkspaceId,vehicleId:selected.vehicle_id}:undefined}/>:null}/></div>
         {feedback}
       </section>;
   if(profileMap)return <div className="provider-map-workbench capacity-drawer-workbench">{mapSurface}</div>;

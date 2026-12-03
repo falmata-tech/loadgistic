@@ -114,7 +114,7 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
       const point=geometry.target[key];
       if(info.project.name.includes('mobile'))await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
       const panel=page.getByRole('dialog');
-      await expect(panel.locator('header>strong')).toHaveText(label);
+      await expect(panel.getByRole('heading',{level:3})).toHaveText(label);
       await panel.getByRole('button',{name:'Close map signal details'}).click();
       await expect(page.locator('.leaflet-proxy'),'signal inspection must not become a double-tap zoom').toHaveAttribute('style',cameraBefore!);
       await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);

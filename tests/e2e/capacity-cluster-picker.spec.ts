@@ -1,3 +1,4 @@
+import {expectGeographicCallout} from './map-marker-placement-helper';
 import {test,expect} from './browser-test';
 import {closeCapacityFilters} from './capacity-drawer-helper';
 import {randomUUID} from 'node:crypto';
@@ -7,6 +8,7 @@ test('public entry keeps ordinary vehicle markers round with compact location ba
  test.setTimeout(90_000);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded',timeout:45_000});
  await expect(page.locator('.capacity-map-cluster').first()).toBeVisible({timeout:30_000});
+ await expectGeographicCallout(page.locator('.capacity-map-cluster').first());
  const readMarkers=()=>page.evaluate(()=>{
   return [...document.querySelectorAll<HTMLElement>('.capacity-truck-map-marker:not(.selected) .vehicle-marker-image')].flatMap(frame=>{
    const badge=frame.querySelector<HTMLElement>(':scope > [title]');

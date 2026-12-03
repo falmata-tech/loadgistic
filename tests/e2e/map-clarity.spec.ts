@@ -1,3 +1,4 @@
+import {expectGeographicCallout} from './map-marker-placement-helper';
 import {openCapacityFilters,openCapacityFilterDialog,closeCapacityFilters} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
@@ -96,6 +97,7 @@ test('modal scroll leaves camera still and map zoom resumes after dismissal',asy
  await expect(radius).toHaveAttribute('stroke-width','2');
  await expect(radius).toHaveAttribute('fill-opacity','0.09');
  await expect(radius).not.toHaveClass(/leaflet-interactive/);
+ await expectGeographicCallout(page.locator('.capacity-truck-map-marker.selected'),radius);
  await page.screenshot({path:info.outputPath('radius-close.png'),scale:'css'});
  await expect(location).toBeVisible();await location.focus();await expect(panel).toHaveCount(0);
  await page.keyboard.press('Enter');await expect(panel).toBeVisible();

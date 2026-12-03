@@ -127,7 +127,7 @@ async function openPrivatePanel(page:Page,workspaceId:string,vehicleId:string){
  await page.goto(`/?view=private&truck=${item!.id}`,{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
  const sheet=page.locator('.truck-inspection');await expect(sheet).toBeVisible();
- const panel=sheet.getByRole('region',{name:'Cargo space photo'});
+ const panel=sheet.getByRole('region',{name:'General vehicle photo',exact:true});
  await expect(panel).toBeVisible();
  return panel;
 }
@@ -215,11 +215,17 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const filteredHref=filtersPage.url();
   await filtersPage.close();
   const brokerPanel=await openPrivatePanel(brokerPage,owned.workspaceId,owned.vehicleId);
-  await expect(brokerPage.locator('.truck-inspection').getByText('Available space: 65%',{exact:true})).toBeVisible();
-  const summary=brokerPage.locator('.truck-inspection');
-  await expect(summary.getByText('Current route',{exact:true})).toBeVisible();
-  await expect(summary).toContainText('Estimate updated');
+  await expect(brokerPage.locator('.truck-inspection')).not.toContainText('Available space: 65%');
+  await brokerPage.getByRole('button',{name:'Close map signal details'}).click();
+  await brokerPage.getByRole('button',{name:'Trip schedule',exact:true}).click();
+  await brokerPage.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Current route/}).click();
+  const currentTrip=brokerPage.getByRole('dialog',{name:'Current route',exact:true});
+  await expect(currentTrip.getByText('Available space: 65%',{exact:true})).toBeVisible();
+  await expect(currentTrip).toContainText('Estimate updated');
+  await expect(currentTrip.getByRole('region',{name:'Route photo',exact:true})).toBeVisible();
+  await currentTrip.getByRole('button',{name:'Close map signal details'}).click();
   await expect(brokerPage.getByRole('button',{name:'Approximate location',exact:true})).toHaveCount(1);
+  await brokerPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
   await expect(brokerPanel.getByText('No photo yet',{exact:true})).toBeVisible({timeout:35000});
   const requestResponse=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photo-requests')&&response.request().method()==='POST');
   await brokerPanel.getByRole('button',{name:'Request photo',exact:true}).click();
@@ -320,10 +326,9 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
    if(role==='STAFF'){businessContexts.push(page.context());await localSupportLogin(page,userId);}
    const received=page.waitForResponse(response=>{
     const url=new URL(response.url());
-    return url.pathname===`/api/business-workspaces/${owned.workspaceId}/capacity/photos`&&url.searchParams.get('vehicleId')===owned.vehicleId;
+    return url.pathname===`/api/business-workspaces/${owned.workspaceId}/capacity/photos`&&url.searchParams.get('vehicleId')===owned.vehicleId&&!url.searchParams.has('routeId');
    });
-   const panel=role==='OWNER'?brokerPanel:await openPrivatePanel(page,owned.workspaceId,owned.vehicleId);
-   if(role==='OWNER')await panel.getByRole('button',{name:'Refresh',exact:true}).click();
+   const panel=await openPrivatePanel(page,owned.workspaceId,owned.vehicleId);
    const summary=await received;
    expect(summary.status()).toBe(200);
    expect((await summary.json() as {photo:{id:string;contentPath:string}}).photo).toMatchObject({id:owned.photoId,contentPath:filePath});
@@ -363,7 +368,8 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const routeId=plan.legs[0].route_id;
   await brokerPage.reload({waitUntil:'domcontentloaded'});
   const routeSummary=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photos')&&new URL(response.url()).searchParams.get('routeId')===routeId,{timeout:45000});
-  await brokerPage.locator('.map-info-bubble.leg').click();
+  await brokerPage.getByRole('button',{name:'Trip schedule',exact:true}).click();
+  await brokerPage.getByRole('navigation',{name:'Trip schedule'}).getByRole('button',{name:/Scheduled trip 1/}).click();
   const scopedSummary=await routeSummary;expect(scopedSummary.status()).toBe(200);
   expect((await scopedSummary.json()).photo).toBeNull();
   const routePanel=brokerPage.getByRole('region',{name:'Route photo',exact:true});

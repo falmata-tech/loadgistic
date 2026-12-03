@@ -7,7 +7,7 @@ import {externalDestination,type PublicBadge} from '../api/public-content';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {capacitySharingLabel} from '../../../../src/lib/capacity-sharing';
-import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../../../src/lib/capacity-space-estimate.js';
 import {vehicleConfigurationImage} from '../../../../src/lib/vehicle-configurations';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
 import {AppIcon} from './app-icon';
@@ -48,14 +48,14 @@ export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
 }
 
 /** Keep the two main actions reachable while the evidence is expanded. */
-export function CapacityTruckContact({truck,profile=false,example=false}:{truck:CapacitySignal;profile?:boolean;example?:boolean}){
+export function CapacityTruckContact({truck,profile=false,example=false,onOpenProfile}:{truck:CapacitySignal;profile?:boolean;example?:boolean;onOpenProfile:()=>void}){
  const {t}=useLanguage(),[error,setError]=useState('');
  const destination=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone||truck.providerPhone}`);
  if(!destination&&!truck.handle)return null;
  return <View style={styles.contact}>
   <View style={styles.contactRow}>
-   {!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,...(profile?{truck:truck.id,...(example?{example:'1'}:{})}:{})}}} asChild>
-    <Pressable accessibilityRole="link" style={styles.profile}><Text style={styles.actionText}>{t(profile?'View truck profile':'Profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
+   {!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{truck:truck.id,...(example?{example:'1'}:{})}:{})}}} asChild>
+    <Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.profile}><Text style={styles.actionText}>{t(profile?'View truck profile':'Profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
    </Link>}
    {!!destination&&<Pressable accessibilityRole="button" onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={styles.call}>
     <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(truck.driverPhone?'Call driver':'Call')}</Text>
@@ -65,10 +65,9 @@ export function CapacityTruckContact({truck,profile=false,example=false}:{truck:
 }
 
 export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesDisclosed=false}:{compact?:boolean;truck:CapacitySignal;privatePhoto?:ReactNode;examplesDisclosed?:boolean}){
- const {t,locale}=useLanguage();
+ const {t}=useLanguage();
  const percent=availableSpacePercent(truck.status,truck.availablePercent,truck.availablePercentReportedAt);
  const load=emptyShipmentPreferenceLabel(percent,truck.acceptedLoads);
- const currentReportTime=compact&&percent!==null&&truck.status==='PARTIAL'?routeReportTime(truck.availablePercentReportedAt,locale):'';
  const planned=truck.currentVisible?capacityCoverageLabel('planned',truck.geometry,truck.currentPoints):null;
  const regular=truck.regular?.[0];
  const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.points);
@@ -76,12 +75,13 @@ export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesD
   <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:48}}/></View>
    <View style={styles.identity}><Text style={styles.name}>{truck.truck}</Text><Text style={styles.meta}>{t(truck.configuration)}</Text><Text style={styles.personName}>{[truck.driver,truck.provider].filter(Boolean).join(' · ')}</Text></View>
   </View>
-  {planned==='Planned route'&&truck.currentPoints.every(point=>point.label)&&<View style={styles.compactRoute}><AppIcon name="route" size={18} color={palette.blue}/><View style={styles.identity}><Text style={styles.meta}>{t('Current route')}</Text><Text style={styles.personName}>{truck.currentPoints.map(point=>point.label).join(' → ')}</Text></View></View>}
-  <View style={{gap:5}}><Text style={styles.personName}>{percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}</Text>
-   {percent!==null&&<View style={styles.meter}><View style={[styles.fill,{width:`${percent}%`}]}/></View>}
-   <Text style={styles.meta}>{currentReportTime?t('Estimate updated {time} EAT',{time:currentReportTime}):localizedUpdateLabel(truck.capacityAge,t)}</Text></View>
-  {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t('Confirm availability directly.')}</Text>}
-  {truck.status==='PARTIAL'&&<PartialLoadWarning value={truck.partialLoadOwners} example={truck.accountIsDemo===true}/>}
+  {planned!=='Planned route'&&truck.currentVisible&&<>
+   <Text style={styles.personName}>{percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}</Text>
+   {load?<Text style={styles.meta}>{t(load)}</Text>:null}
+   <Text style={styles.meta}>{localizedUpdateLabel(truck.capacityAge,t)}</Text>
+   {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t('Confirm availability directly.')}</Text>}
+   {truck.status==='PARTIAL'&&<PartialLoadWarning value={truck.partialLoadOwners} example={truck.accountIsDemo===true}/>}
+  </>}
   {privatePhoto}</View>;
  return <>
   <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:50}}/></View><View style={styles.identity}>
@@ -130,8 +130,6 @@ export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesD
 }
 
 const styles=StyleSheet.create({
- compactRoute:{flexDirection:'row',gap:7,padding:9,borderRadius:8,backgroundColor:palette.blueSoft},
- meter:{height:5,borderRadius:4,backgroundColor:palette.borderSoft,overflow:'hidden'},fill:{height:5,backgroundColor:'#174c92'},
  hero:{flexDirection:'row',alignItems:'center',gap:10},
  illustration:{width:64,height:56,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,backgroundColor:palette.canvas,justifyContent:'center'},
  name:{fontSize:17,lineHeight:21,fontWeight:'700',color:palette.ink},

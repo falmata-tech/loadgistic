@@ -1,9 +1,10 @@
 "use client";
 
 
-import {Text} from '@/components/localization';
+import {MapPointMarker} from './map-marker-callout-leaflet';
+import {Text,useTranslation} from '@/components/localization';
 import React from 'react';
-import { CircleMarker, MapContainer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { MapPin, Navigation } from 'lucide-react';
 import { BaseMapTiles } from '@/components/base-map-tiles';
 
@@ -21,6 +22,7 @@ function PointCapture({mode,onPoint}:{mode:'pickup'|'dropoff';onPoint:(point:Poi
 }
 
 export function LeafletLocalLoadMapPicker({center}:{center?:Point|null}) {
+  const {t}=useTranslation();
   const mapCenter=center||{lat:9.03,lng:38.74};
   const [mode,setMode]=React.useState('pickup' as 'pickup'|'dropoff');
   const [pickup,setPickup]=React.useState(null as Point|null);
@@ -56,8 +58,8 @@ export function LeafletLocalLoadMapPicker({center}:{center?:Point|null}) {
         <BaseMapTiles/>
         <MapCenter center={currentPoint||mapCenter}/>
         <PointCapture mode={mode} onPoint={capture}/>
-        {pickup?<CircleMarker center={[pickup.lat,pickup.lng]} radius={9} pathOptions={{color:'#155eef',fillColor:'#155eef',fillOpacity:.9}}><Tooltip permanent direction="top"><Text message="Pickup"/></Tooltip></CircleMarker>:null}
-        {dropoff?<CircleMarker center={[dropoff.lat,dropoff.lng]} radius={9} pathOptions={{color:'#c45116',fillColor:'#c45116',fillOpacity:.9}}><Tooltip permanent direction="top"><Text message="Drop-off"/></Tooltip></CircleMarker>:null}
+        {pickup?<MapPointMarker position={[pickup.lat,pickup.lng]} radius={9} fill="#155eef" label={t('Pickup')} interactive={false}><Tooltip permanent direction="top"><Text message="Pickup"/></Tooltip></MapPointMarker>:null}
+        {dropoff?<MapPointMarker position={[dropoff.lat,dropoff.lng]} radius={9} fill="#c45116" label={t('Drop-off')} interactive={false}><Tooltip permanent direction="top"><Text message="Drop-off"/></Tooltip></MapPointMarker>:null}
       </MapContainer>
     </div>
     {locationStatus==='error'?<p className="alert warning"><Text message="Current location was unavailable. You can still place the selected pin on the map."/></p>:null}

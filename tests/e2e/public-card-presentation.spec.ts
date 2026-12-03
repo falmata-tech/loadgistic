@@ -90,7 +90,7 @@ test('native Capacity facts remain readable while details close and selected exi
  for(const width of info.project.name==='mobile-chromium'?[390,320]:[1280]){
   await page.setViewportSize({width,height:width===320?640:width===1280?900:844});const params=new URLSearchParams({truck:signal.id});await page.goto(`${preview}/?${params}`);await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
   await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:signal.cargo_configuration,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
-  const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===signal.cargo_configuration;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();expect((await applied).ok()).toBe(true);await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
+  const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===signal.cargo_configuration;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();const filterResponse=await applied;expect(filterResponse.status(),`Capacity filter HTTP status at ${width}px`).toBe(200);await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(signal.account_is_demo?1:0);
   const marker=page.locator('[data-marker-id]').getByRole('button',{name:new RegExp(percent===null?'Available space not reported':`Available space: ${percent}%`)});
   await expect(marker).toBeVisible();
@@ -98,7 +98,7 @@ test('native Capacity facts remain readable while details close and selected exi
   if(percent!==null)await expect(marker).toContainText(`${percent}%`);
   await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
   await settledNativeModal(page);
-  const title=page.getByRole('heading',{name:'Vehicle details',exact:true});
+  const title=page.getByRole('heading',{name:'Vehicle and driver',exact:true});
   await expect(title).toBeVisible();
   await bounded(page,title);
   await expect(page.getByText(`${signal.assigned_driver_first_name} · ${signal.provider_name}`,{exact:true})).toBeVisible();
@@ -107,14 +107,25 @@ test('native Capacity facts remain readable while details close and selected exi
   expect(profileURL.pathname).toBe('/transporter');
   expect(profileURL.searchParams.get('handle')).toBe(signal.provider_handle);
   expect(profileURL.searchParams.get('truck')).toBe(signal.id);
+  expect(profileURL.searchParams.get('origin')).toBe('capacity');
   await profile.click({trial:true});
   await page.screenshot({path:info.outputPath(`native-truck-details-${width}.png`),scale:'css'});
   const confirmation=page.getByText('Confirm availability directly.',{exact:true});
-  await expect(confirmation).toHaveCount(signal.capacity_confirmation_needed?1:0);
+  await expect(confirmation).toHaveCount(signal.availability_geometry!=='ROUTE'&&signal.capacity_confirmation_needed?1:0);
   if(signal.account_is_demo){await expect(page.getByText('Example vehicle',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Call driver',exact:true})).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}
   await page.screenshot({path:info.outputPath(`native-truck-updates-${width}.png`),scale:'css'});
   await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();await expect(title).toHaveCount(0);await expect(page.getByRole('button',{name:'Back to map',exact:true})).toBeVisible();
-  if(signal.availability_geometry==='ROUTE'){await page.getByRole('button',{name:/^Current route/}).click();await settledNativeModal(page);for(const point of signal.current_route_points)await expect(page.getByText(point.label,{exact:true}).last()).toBeVisible();await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();}
+  if(signal.availability_geometry==='ROUTE'){
+   await page.getByRole('button',{name:'Trip schedule',exact:true}).click();const schedule=page.getByTestId('trip-schedule-list');
+   await expect(schedule).toBeVisible();await expect(page.getByRole('button',{name:'View example photo',exact:true})).toHaveCount(0);
+   await page.screenshot({path:info.outputPath(`native-trip-schedule-${width}.png`),scale:'css'});
+   await schedule.getByRole('button',{name:/^Current route/}).click();await settledNativeModal(page);
+   for(const point of signal.current_route_points)await expect(page.getByText(point.label,{exact:true}).last()).toBeVisible();
+   if(signal.capacity_confirmation_needed)await expect(confirmation).toBeVisible();
+   if(signal.account_is_demo)await expect(page.getByRole('button',{name:'View example photo',exact:true})).toBeVisible();
+   await page.getByRole('button',{name:'Back',exact:true}).click();await expect(schedule).toBeVisible();
+   await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();
+  }
   await page.getByRole('button',{name:'Back to map',exact:true}).click();await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);await expect(page.locator('.maplibregl-canvas').first()).toBeVisible();
   await page.getByRole('button',{name:/^Vehicle filters/}).click();await expect(page.getByRole('button',{name:signal.cargo_configuration,exact:true})).toBeVisible();await page.getByRole('button',{name:'Close filters',exact:true}).click();
   await page.goto(`${preview}/transporter?handle=${encodeURIComponent(signal.provider_handle)}`);

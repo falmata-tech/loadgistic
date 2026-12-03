@@ -12,6 +12,7 @@ import {localizedSavedUpdate,localizedUpdateLabel} from '../src/lib/i18n/update-
 
 const t=(message,values={})=>message.replace(/\{([^}]+)\}/g,(_,key)=>String(values[key]??''));
 const dependencies={
+ './profile-origin-navigation':{ProfileOriginLink:({href,children})=>jsxRuntime.jsx('a',{href,children})},
  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'./capacity-coverage-indicators':{CapacityCoverageIndicators:()=>null},
  'react/jsx-runtime':jsxRuntime,'next/link':{__esModule:true,default:'a'},
  'lucide-react':{Building2:()=>null,CalendarClock:()=>null,MapPinned:()=>null,Phone:()=>null},

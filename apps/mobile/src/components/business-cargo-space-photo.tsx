@@ -50,7 +50,7 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspa
 
  const received=photo?.receivedAt?routeReportTime(photo.receivedAt,locale)+' EAT':'';
  return <Card><View testID="business-cargo-space-photo" style={{gap:10}}>
-  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><AppIcon name="camera" size={18} color={palette.blue}/><Text accessibilityRole="header" style={{fontSize:16,fontWeight:'700',color:palette.ink}}>{t(routeId?'Route photo':'Cargo space photo')}</Text></View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><AppIcon name="camera" size={18} color={palette.blue}/><Text accessibilityRole="header" style={{fontSize:16,fontWeight:'700',color:palette.ink}}>{t(routeId?'Route photo':'General vehicle photo')}</Text></View>
   {query.loading&&<LoadingSpinner accessibilityLabel={t('Loading photo')}/>}
   <ErrorText message={query.error?t(query.error):''}/>
   {!!query.error&&<Button secondary message="Refresh" onPress={()=>{void query.reload();}}/>}

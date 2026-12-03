@@ -11,6 +11,8 @@ test('known public and protected destinations preserve identifiers without grant
   }
   for (const route of ['shipment-detail','shipment-manage','visitor-shipment','support-chat']) assert.equal(normalize(`loadgistic://${route}?id=${id}`),`/${route}?id=${id}`);
   assert.equal(normalize('loadgistic:///account'),'/account');
+  assert.equal(normalize('loadgistic:///?view=directory&q=Awash'),'/?view=directory&q=Awash');
+  assert.equal(normalize('loadgistic:///?view=unpublished'),'/link-unavailable');
 });
 test('the website Tracking entry opens link-and-code entry without granting access',()=>{
  for(const path of ['/track','/track/','https://loadgistic.com/track','https://www.loadgistic.com/track','loadgistic://track']){

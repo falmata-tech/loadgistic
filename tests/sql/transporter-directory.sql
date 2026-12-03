@@ -1,5 +1,26 @@
 -- Opt-in, withdrawal, row minimization and public/private independence.
 begin;
+do $affiliation$
+declare listing jsonb; previous_handle text:=''; next_handle text; seen uuid[]:=array[]::uuid[]; vehicle_id uuid;
+begin
+ loop
+  next_handle:=previous_handle;
+  for listing in select * from public.transporter_directory_page(previous_handle,'') loop
+   next_handle:=listing->>'handle';
+   for vehicle_id in select (truck->>'id')::uuid from jsonb_array_elements(listing->'trucks') truck loop
+    if vehicle_id=any(seen) then raise exception 'VEHICLE_LISTED_UNDER_MULTIPLE_ACCOUNTS';end if;
+    if not exists(select from public.vehicles v
+      left join public.organizations o on o.id=v.organization_id
+      left join public.provider_profiles p on p.id=v.provider_profile_id
+      where v.id=vehicle_id and (v.organization_id is not null)=(listing->>'company')::boolean
+       and coalesce(o.handle,p.handle)=next_handle) then raise exception 'WRONG_DIRECTORY_OPERATOR';end if;
+    seen:=array_append(seen,vehicle_id);
+   end loop;
+  end loop;
+  exit when next_handle=previous_handle;
+  previous_handle:=next_handle;
+ end loop;
+end $affiliation$;
 do $test$
 declare owner_id uuid; profile_id uuid; account_handle text; result jsonb; truck jsonb; original jsonb;
 begin

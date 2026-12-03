@@ -48,6 +48,27 @@ feature, data change, phone session, release or deployment.
   meanings truthful. Any unsaved route/area illustration must be clearly marked
   as a preview and must not look published.
 
+## Review the navigation before adding a control
+
+Write a task in the user's words without naming the button. Walk the current
+screen and predict what each plausible entry opens. If two entries promise the
+same answer, choose the place that owns it and retire the competing entry as
+part of the feature. A shortcut such as tapping a drawn route can open the same
+trip detail directly. It should never create another version of the schedule.
+
+On directory maps the thing being counted, pictured and named must agree.
+A fleet owns vehicles. Show the fleet at discovery level and identify the fleet
+when the user opens its vehicles. Two trucks of the same make need distinct
+vehicle numbers. In a private schedule the trip owns departure, space and
+route evidence. Show the facts needed to compare trips together. Opening one
+trip should reveal just that trip and provide a predictable return.
+
+Exercise the journey with a one-truck fleet, two similarly named vehicles and
+a private truck with both a current and a future estimate. Record what each
+click opened, what Back restored and where any ambiguity remained. A simulated
+walkthrough is an engineering check. Only observations with actual participants
+can establish which labels and groupings real brokers or drivers understand.
+
 ## Design for language and place
 
 - Write for the specific role and task, not for an assumed generic "African
@@ -116,3 +137,9 @@ Research behind these conventions:
   icon-only interface.
 - [W3C WAI guidance on accessible names](https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/)
   calls for concise names that communicate an interactive control's purpose.
+
+- [Nielsen Norman Group on mental models](https://www.nngroup.com/articles/mental-models/) explains how prior experience shapes what users expect a control to do.
+- [Nielsen Norman Group on tree testing](https://www.nngroup.com/articles/tree-testing/) describes how to test whether people can find an answer using task prompts and labels.
+- [Ben Shneiderman on information visualization](https://drum.lib.umd.edu/items/155a868e-fb83-4115-9899-9187ea8c0498) describes moving from an overview through filtering to details for the selected item.
+- [Android list-detail guidance](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) describes how selection and back navigation work when only one pane fits.
+- [GOV.UK guidance on accordions](https://design-system.service.gov.uk/components/accordion/) explains why information everyone needs to see should stay visible.

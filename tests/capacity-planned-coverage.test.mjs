@@ -19,7 +19,7 @@ function load(file,extra={}){
  const node=(type,props)=>({type,props:props||{}}),react={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:initial=>({current:initial}),useMemo:fn=>fn(),useEffect(){},useTransition:()=>[false,()=>{}]};
  const icons=new Proxy({},{get:(_value,key)=>key});
  const ports={'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
-  'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
+  './map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
   'next/image':{__esModule:true,default:'Image'},'next/link':{__esModule:true,default:'Link'},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':icons,
   '@/components/localization':{Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',useTranslation:()=>({t:message=>message})},
   '@/components/base-map-tiles':{BaseMapTiles:'Tiles'},'@/lib/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors},'@/components/offset-signal-polyline':{OffsetSignalPolyline:'OffsetPolyline'},
@@ -35,7 +35,7 @@ test('saved Planned/Preferred coverage renders without inventing a reported vehi
  const render=load('src/components/capacity-location-map-leaflet.tsx').CapacityLocationMapLeaflet;
  const tree=render({center:null,radiusKm:5,routePoints:route,regularSignals:[preferred]});
  const all=nodes(tree);assert.equal(all.filter(node=>node.type==='OffsetPolyline').length,2);
- assert.equal(all.filter(node=>node.type==='Circle'||node.type==='CircleMarker').length,0,'No GPS/phone/manual point or uncertainty circle is fabricated');
+ assert.equal(all.filter(node=>node.type==='Circle'||node.type==='MapPointMarker').length,0,'No GPS/phone/manual point or uncertainty circle is fabricated');
  assert.deepEqual(all.find(node=>node.type==='MapContainer').props.center,[9,38]);
  assert.equal(all.some(node=>node.props.message==='Planned route'),true);
  assert.equal(all.some(node=>node.props.message==='Preferred route'),true);
@@ -46,6 +46,7 @@ test('reported location keeps its separate uncertainty circle alongside Planned 
  const all=nodes(render({center:point(8,37,'Reported'),radiusKm:5,routePoints:route,regularSignals:[preferred]}));
  assert.equal(all.filter(node=>node.type==='Circle').length,1);
  assert.deepEqual(all.find(node=>node.type==='Circle').props.center,[8,37]);
+ assert.deepEqual(all.find(node=>node.type==='MapPointMarker').props.position,[8,37]);
  assert.equal(all.find(node=>node.type==='Circle').props.radius,5000);
  assert.equal(all.filter(node=>node.type==='OffsetPolyline').length,2);
 });

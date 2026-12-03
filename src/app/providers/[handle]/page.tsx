@@ -3,7 +3,8 @@ import {publicPageMetadata} from '@/lib/seo.js';
 
 import {Text,Localized} from '@/components/localization';
 import {notFound} from 'next/navigation';
-import {ArrowLeft,ExternalLink,FileCheck2,Mail,MapPin,MessageCircle,Phone,Truck} from 'lucide-react';
+import {ProfileReturnLink} from '@/components/profile-origin-navigation';
+import {ExternalLink,FileCheck2,Mail,MapPin,MessageCircle,Phone,Truck} from 'lucide-react';
 import {PublicHeader} from '@/components/public-header';
 import {ProviderIntroVideo} from '@/components/provider-intro-video';
 import {MapTruckDetails,type TruckDetails} from '@/components/map-truck-details';
@@ -48,7 +49,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
   const videoId=provider.cover_video_id===undefined&&isCompany?provider.youtube_video_id:provider.cover_video_id;
   // The provider policy belongs to this document. Leaving the profile loads the destination's policy.
   return <><PublicHeader user={viewer} documentNavigation/><ContentSafety handle={provider.handle}><main className="provider-microsite provider-microsite-v2 provider-map-profile">
-    <div className="container provider-site-back"><a href={marketHref}><ArrowLeft aria-hidden="true"/><Text message="All Transporters"/></a></div>
+    <div className="container provider-site-back"><ProfileReturnLink fallback={marketHref}/></div>
     <section className="container provider-site-hero">
       <div className="provider-site-hero-grid">
         <div className="provider-profile-main">

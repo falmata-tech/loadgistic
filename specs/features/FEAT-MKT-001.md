@@ -9,6 +9,39 @@ observability: [public_workspace_navigation, public_capacity_query, public_track
 rollout: Release the public capacity surface with retired-route redirects, purge fake local demand records, and require a backup plus operator approval before any destructive cloud purge.
 ---
 
+
+## Broker map navigation
+
+A visitor looking for a transporter sees one result per public provider. A
+fleet with one published truck still has a company marker at its published
+base. Opening a fleet scopes the map to that fleet's vehicles. Its name and
+each vehicle's number distinguish similar vehicles. An independent driver
+appears under their own transporter identity. Returning to discovery preserves
+the search and filters.
+
+Directory vehicle markers and shared-city chooser rows use configuration-specific
+vehicle artwork with a driver-at-the-wheel badge. Fleet operators use a garage
+symbol. A mixed group identifies multiple providers, and each row displays the
+symbol for that particular result. A small leader connects each displaced pin to
+its original published coordinate. A city label, corridor midpoint and private
+reported position retain their distinct geographic meanings across zoom levels.
+
+The visible Back control and system Back return a selected fleet vehicle to its
+fleet and the fleet to its originating directory view. A transporter profile
+opened from private Tracking returns to that record without carrying its access
+parameters onto the public profile. Direct profile visitors can open the public
+directory.
+
+A broker checking a selected vehicle's trips opens **Trip schedule**. The
+overview presents the current report and up to two scheduled trips without
+preselecting a row. Each row identifies its endpoints, departure window when
+reported, filter match and current availability or estimated future reservation.
+Selecting a row or its route line opens that trip's stops, timing, evidence
+and space. Returning shows the schedule. Vehicle and driver holds identity,
+contact, profile and any authorized general vehicle photo. The current trip's
+photo and warnings belong to its detail. Preferred corridors describe where
+the provider works and carry no trip estimate.
+
 ## Directory discovery and private map preview — December 2
 
 Given an ordinary transporter has published a truck and a public profile, when
@@ -22,7 +55,17 @@ a marked example with an open report, a current driver and a valid planned route
 Given a transporter publishes their profile and opts into the public map, when
 a visitor selects the transporter, they can open the published profile, choose
 a fleet truck, and inspect preferred routes and current reviewed credentials.
-A single truck appears at the midpoint of its first published preferred route.
+A fleet company has one directory marker at its base city, including when it
+has just one published vehicle or the search shows one matching vehicle. A
+single-truck independent operator appears at the midpoint of the first published
+preferred route. Selecting a fleet opens its own vehicle map. Each vehicle
+shows its platform number, including in a group of overlapping markers. Visitors
+can return to the fleet and their previous directory search, filters and map
+position using the visible controls or system Back. A profile opened from the
+directory returns to the same selected transporter or vehicle. The directory uses
+the Capacity vehicle illustration with a driver-and-wheel badge and a garage
+with trucks for fleet operators. Each chooser row identifies its own transporter
+or fleet vehicle. A leader links the artwork to the published city or corridor.
 The base city is the labeled fallback. No GPS or phone fix, planned journey,
 load state, available space, customer or cargo photo enters this directory.
 Withdrawing the listing removes the entire account from the next read.

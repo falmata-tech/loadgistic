@@ -10,8 +10,14 @@
 .tools svg,.cardHead svg,.vehicleRow svg,.routeTitle svg,.proofs svg,.metrics svg,.city svg,.cardActions svg{flex-shrink:0}
 .status{position:absolute;z-index:500;left:10px;top:60px;max-width:calc(100% - 20px);padding:8px 12px;border:1px solid #b9c8d7;border-radius:8px;background:#fff;font-size:14px}
 .status button{margin-inline-start:8px}
-.marker{display:grid;place-items:center;background:#fff;border:2px solid #155eef;border-radius:11px;color:#144a83;box-shadow:0 2px 4px #19334e36}
-.marker b{position:absolute;right:-6px;top:-6px;padding:0 4px;background:#173e67;border-radius:12px;color:white;font:700 10px/17px sans-serif}
+.marker{background:transparent;border:0}
+.map .pinNumber{position:absolute;top:0;left:50%;transform:translateX(-50%);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#1d3e63;background:#fff;border:1px solid #a8bbcf;border-radius:4px;padding:0 3px;font:700 9px/12px system-ui;font-variant-numeric:tabular-nums}
+.artFace{display:grid;place-items:center;position:relative;width:100%;height:100%;isolation:isolate}
+.artMain{position:relative;display:block;width:83%;height:83%;overflow:hidden;border:2px solid #245582;border-radius:50%;background:#fff;box-shadow:0 1px 3px #17314926}
+.artFace .artMain svg,.artFace .artMain img,.map .artFace .artMain img{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:90%;height:90%;object-fit:contain}
+.driverBadge{position:absolute;left:0;bottom:0;width:42%;height:42%}.driverBadge svg{display:block;width:100%;height:100%}
+.artCount{position:absolute;right:0;top:0;display:grid;place-items:center;min-width:21px;height:21px;padding:0 3px;border:2px solid white;border-radius:12px;background:#193e65;color:white;font:700 11px/16px system-ui}
+.rowArt{display:inline-block;width:36px;height:36px;flex:none}.rowArt .artMain{border-width:1px}
 .panel{display:flex;flex:0 0 clamp(300px,33%,375px);flex-direction:column;min-height:0;min-width:0;overflow:hidden;border-left:1px solid #b6c7d9;background:white;color:#142943;font-size:14px;line-height:1.35}
 .head,.cardHead,.cardActions{display:flex;flex-shrink:0;align-items:center;gap:10px;padding:12px 15px}
 .head,.cardHead{border-bottom:1px solid #dbe4ed}
@@ -24,8 +30,6 @@
 .searchInput{width:calc(100% - 28px);margin:12px 14px 6px;flex-shrink:0}
 .row,.vehicleRow{display:flex;width:100%;align-items:center;gap:9px;min-height:45px;padding:8px 0;border:0;border-bottom:1px solid #e2e9f0;background:white;color:#20456d;text-align:left}
 .row:hover,.vehicleRow:hover{background:#f0f5fc}
-.identityIcon,.rowIcon{display:grid;place-items:center;flex:none;color:#1557b7;background:#eaf1ff;border-radius:9px}
-.identityIcon{width:40px;height:40px}
 .identity{flex:1;min-width:0}.identity>span{color:#42617d;font-size:12px;font-weight:650}.identity h2{margin:2px 0 0;font-size:19px;line-height:1.18;letter-spacing:-.02em;overflow-wrap:anywhere;color:#102842}
 .dismiss,.head button.dismiss{border:0;background:transparent;color:#405c79;display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;padding:0;border-radius:8px}
 .dismiss:hover{background:#eef3f9}
@@ -44,7 +48,7 @@
 .metrics>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:3px;padding-inline:9px}
 .metrics>div:first-child{padding-inline-start:0;border-right:1px solid #dbe5ee}.metrics dt{align-items:flex-start;gap:4px;color:#4a6177;font-size:12px;line-height:1.22}.metrics dd{margin:0;font-weight:750;font-size:19px;color:#183653;line-height:1}
 .fleetHeading{justify-content:space-between;margin:12px 0 1px}.fleetHeading h3{margin:0;font-size:14px}.fleetHeading span{font-size:12px;color:#4b667e}
-.rowIcon{width:32px;height:32px}.vehicleText{min-width:0;flex:1;display:grid;gap:2px}.vehicleText strong{color:#193652;font-size:14px;overflow-wrap:anywhere}.vehicleText small{color:#50667a;font-size:12px;overflow-wrap:anywhere}.reviewedIcon{color:#174c92}
+.vehicleText{min-width:0;flex:1;display:grid;gap:2px}.vehicleText strong{color:#193652;font-size:14px;overflow-wrap:anywhere}.vehicleText small{color:#50667a;font-size:12px;overflow-wrap:anywhere}.reviewedIcon{color:#174c92}
 .back{background:transparent;border:0;padding:4px 0 7px;color:#1659a4;font-size:13px;font-weight:650;min-height:34px}
 .cardActions{border-top:1px solid #d6e2ed;gap:7px;padding:10px 13px}
 .cardActions a{display:flex;flex:1;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:6px 8px;border-radius:7px;text-align:center;text-decoration:none;font-size:13px;font-weight:700;line-height:1.2}
@@ -53,7 +57,7 @@
  .stage{flex-direction:column}
  .panel{flex:0 1 auto;max-height:62%;min-height:0;border-left:0;border-top:1px solid #9eb2c7}
  .canvas{min-height:108px}
- .cardHead,.head{padding:7px 10px}.identityIcon{width:34px;height:34px}.identity h2{font-size:17px}
+ .cardHead,.head{padding:7px 10px}.identity h2{font-size:17px}
  .cardBody{padding:8px 12px}.cardActions{padding:7px 10px}
  .city{margin-bottom:6px}.metrics{margin-top:8px}.tools{top:7px;left:7px}
 }

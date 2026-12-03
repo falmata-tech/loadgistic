@@ -98,7 +98,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         if(info.project.name.includes('mobile'))await page.touchscreen.tap(point!.x,point!.y);
         else await page.mouse.click(point!.x,point!.y);
         const panel=page.getByRole('dialog');
-        await expect(panel.locator('header>strong'),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
+        await expect(panel.getByRole('heading',{level:3}),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
         await panel.getByRole('button',{name:'Close map signal details'}).click();
         await signal.focus();await page.keyboard.press('Enter');await expect(panel).toBeVisible();
         await panel.getByRole('button',{name:'Close map signal details'}).click();
