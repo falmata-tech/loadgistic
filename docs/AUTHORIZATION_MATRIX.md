@@ -1,6 +1,6 @@
 # Authorization matrix
 
-## Current authority — reconciled November12
+## Current authority — local candidate, December 2
 
 This older inventory contains retired email-only Capacity, guest Support,
 Loadgistic audience and subscription rules. Those entries are historical; they
@@ -11,10 +11,14 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 
 | Current action | Current boundary |
 | --- | --- |
-| Browse public discovery | Account-free; current public projection and eligibility only. |
-| Read private Capacity | Signed-in Shipper / broker account or authorized team member with a current vehicle grant; email-only Capacity OTP is retired. |
-| Read public-link shipment Tracking | Independent recipient/email authorization and short verified session; Capacity/account rules do not grant shipment access. |
+| Browse the Example Network | Account-free. Public Capacity requires operator-managed example provenance and the current public projection rules. |
+| Find transporters and request a connection | Signed-in enterprise or currently licensed freight broker with workspace authority. The transporter approves and chooses which vehicles to share. |
+| Read private Capacity | Eligible enterprise or currently licensed brokerage, with the user's workspace permission and a current grant for the exact vehicle. |
+| Start Tracking | An eligible shipment owner with Tracking permission may request a session for a vehicle they can currently access. A transporter or assigned driver may start Tracking under their own vehicle authority. Pickup and delivery are required, with an optional intermediate city. |
+| Read the partial-load warning | Authorized private Capacity and Tracking participants receive only the verification state of other current tracked loads. |
+| Read shipment Tracking from a guest link | Exact per-shipment link and separate code, with short-lived viewing authority. |
 | Use software Support | Authenticated customer/provider workspace; platform Brokerage and guest intake are retired. |
+| Read example activity | Active platform administrator. The service-only read reports synthetic worker status without write controls. |
 | Activate provider vehicles | Any provider owner may keep multiple Draft vehicles; one unreviewed Live vehicle, with exact qualifying ownership/financed-licence authority for additional Live vehicles. Employees act only within current assignments and explicit permissions. |
 | Subscription/payment access | No current commercial enforcement; do not revive old plan denial branches from this matrix. |
 
@@ -22,6 +26,10 @@ Use [PROGRESS](PROGRESS.md) for observed schema/release evidence. A metadata rea
 is not a full live role/write regression.
 
 ## Historical authorization inventory
+
+This inventory documents past releases. Use the current table and linked
+feature specs for active roles and data access. Historical records are retained
+under their current authorization rules.
 
 ## Audit boundaries (090–095 applied locally; SQL/concurrency/browser verified)
 
@@ -41,7 +49,8 @@ values in intermediate responses, including development RSC debug data.
 | Private viewport/detail | Current email grant or Operations authority in SQL on every page | All filters precede bounded pagination; invalid bounds do not broaden |
 | Unchanged Support response | Current member/assigned-team/guest scope verified before ETag comparison | No transcript or file metadata in revision; revoked access never receives 304 |
 
-The active product is supply-first. Capacity seekers are anonymous visitors; only transport providers and platform-team users authenticate.
+At this historical checkpoint, Capacity seekers were anonymous visitors and
+authenticated users were transport providers or platform team members.
 
 | Action | Allowed actor and scope | Denial behavior |
 |---|---|---|

@@ -21,7 +21,7 @@ function compile(path,ports){
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;
 }
 const contracts=compile('src/lib/tracking-sessions/contracts.ts',{z,dateOnly});
-const requestSchemas=compile('src/lib/tracking-sessions/requests.ts',{z,id:contracts.trackingSessionId});
+const requestSchemas=compile('src/lib/tracking-sessions/requests.ts',{z,id:contracts.trackingSessionId,partialLoadOwnersSchema:contracts.partialLoadOwnersSchema});
 const {trackingSessionService,TrackingSessionError}=compile('src/lib/tracking-sessions/supabase.ts',{
  z,...contracts,...requestSchemas,trackingMapLocation,createSupabaseAdminClient(){throw Error('Tests require an injected RPC port');}
 });

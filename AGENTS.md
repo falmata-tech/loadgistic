@@ -2,7 +2,7 @@
 
 ## Product invariant
 
-Loadgistic helps fleets and independent drivers share capacity signals with Shippers and brokers, or with the open market. Transport Providers provide private shipment tracking to Shippers, brokers, receivers or their customers after agreeing the work. Optional document review helps people seeking transport assess providers; it is not a service guarantee. Keep this positioning concise in product copy. Public discovery remains account-free; Loadgistic does not publish demand or handle transactions.
+Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. All Transporters is an opt-in public directory with base-city and preferred-corridor markers. Your Private Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 
@@ -83,6 +83,30 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   states at relevant desktop and phone sizes. A page rendering or a passing
   component test is not evidence that a person can complete the promised task.
 
+## Example data and visual review
+
+- When a change affects a marketplace field, filter, marker, profile, permission or
+  workflow, update its example data in the same change. Refresh the existing
+  operator-owned records in place. Include a complete, coherent example for
+  each affected role and keep separate, intentional first-use and missing-data
+  cases. Give directory visitors and signed-in partners records they can
+  actually find using the changed filters.
+- For an existing example that stops qualifying, repair its authored scenario
+  and read the result back through the public or private projection.
+  Preserve ordinary accounts, private grants and intentional Off Duty choices.
+  Verify that applying the refresh twice keeps identities, trips, history
+  and photos stable. Include the scoped hosted example refresh in the release
+  with the schema and clients it depends on.
+- Use the Loadgistic UI/UX skill while building. Inspect a populated screen
+  before editing and after each material change at desktop and phone widths,
+  then exercise the affected Expo or native screen. On a map, select a real
+  example truck and fleet. Check the marker, selected card, information
+  hierarchy, icons, actions, and the return to the map with its filters intact.
+- Delegate independent data, interface and verification tasks to subagents
+  when a change spans those areas. Give shared fixtures and each emulator
+  session one owner. The primary agent reviews the integrated result with the
+  refreshed examples and records local and hosted readback separately.
+
 ## Commands
 
 ```bash
@@ -162,9 +186,10 @@ Before major authentication, authorization, workflow, public-data, file, schema,
 1. Keep state transitions explicit in `domain.js`.
 2. Authorize every mutation in server-side application services and PostgreSQL commands.
 3. Do not expose proof files without shipment authorization.
-4. Do not show full or Off Duty capacity in marketplace discovery. An older
-   Empty or Partial signal may remain visible only with explicit capacity and
-   location age labels that tell visitors to confirm availability directly.
+4. The public directory shows transporter identities and preferred coverage. Capacity
+   belongs to a planned route shared with a trusted network. Show Full privately
+   with zero space. Off Duty removes capacity from discovery. Show report age
+   and location age separately, and ask users to confirm older estimates.
 5. Use ETB or Quote Requested; do not introduce USD marketplace prices.
 6. Show only data derived from actual records or verified inputs.
 7. Preserve mobile-first simplicity. Owner decision October14 supersedes the
@@ -186,6 +211,15 @@ Before major authentication, authorization, workflow, public-data, file, schema,
     only sanitized status/count evidence; never print mailbox bodies, OTPs,
     callback secrets, tokens, or customer contact data.
 
+
+## Visual review during implementation
+
+Build new controls with the existing web and mobile typography, contrast, spacing,
+icons, touch targets and action hierarchy. Exercise them while implementing the
+feature with realistic names and values, including a narrow phone. Check focus,
+scrolling, empty and full states, loading and recoverable failures. Correct
+clipping or ambiguous labels before moving on. Use the emulator when native
+layout, navigation or map behavior matters and close the session after checking.
 
 ## Local visual review before UI deployment
 

@@ -1,15 +1,53 @@
 ---
 id: FEAT-CAP-001
-title: Public truck-capacity signals and provider publication
+title: Example capacity and private vehicle publication
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-FLT-001, FEAT-GEO-001, FEAT-MAT-001, FEAT-MKT-001, FEAT-PRV-001, FEAT-SHR-001]
-problem: Capacity seekers need immediate, public, location-relevant truck discovery while transport providers need a small set of honest availability signals they can keep current.
-behavior: Providers publish one latest Empty or Partial signal with public or explicitly shared account visibility. Planned routes and Preferred routes/areas are OR availability offers within the same vehicle, permission and status filters; reported approximate location is separate. Published Planned routes support optional journey timestamps. Area queries compare advertised routes and areas; older visible signals carry honest capacity/location ages for either audience. Migrations211/213/217 are recorded on the hosted ledger through220; ledger presence does not establish current end-to-end qualification. No email guest Capacity or exact-coordinate disclosure is supported.
+problem: Shipment owners need current, location-relevant truck availability from their own transport networks. Visitors need an example of how that network works.
+behavior: Providers publish one latest Empty, Partial or Full signal and share each vehicle explicitly with partners. Public Example Network only contains inventory from operator-managed example accounts. Capacity matches require a valid planned route. Preferred service belongs to transporter discovery. Approximate vehicle location is separate. Planned routes support optional journey timestamps. Older signals carry separate capacity and location ages. Email guest Capacity and exact-coordinate disclosure are unavailable.
 contracts: [CurrentCapacitySignal, CapacityStatus, AvailabilityGeometry, CapacityPlaceSequence, CapacityAreaBoundary, RegularCapacitySignal, CapacityFreshnessStage, CapacityFreshnessPresentation, PublicCapacityProjection, PublicMicrositeTruckProjection, CapacityCursorPage, VisitorLocationQuery, CapacityMapProjection, CapacityProof, DutyCommand]
 observability: [capacity_audit, capacity_route_audit, public_capacity_query, cursor_outcome, location_query_outcome, freshness]
 rollout: Apply the additive journey migration after testing publication and search on a local restore. Retain historical Planned area data while limiting active publication to ordered routes. Roll back by restoring the previous publication and discovery functions while preserving capacity, journey and audit history. Use the managed backend for the entire workflow.
 ---
 
-# Public truck-capacity signals
+# Example capacity and private vehicle publication
+
+## Multiple routes per truck
+
+Given a driver or fleet owner with existing capacity publishing authority,
+when they add a planned route, they select two to five different cities in
+travel order. They can add unrelated routes, a route in reverse, or routes
+with intermediate cities. A complete time window is optional. Dated routes
+may overlap and may be entered in any order. Arrival must follow departure on each dated route. Undated routes can match a corridor search. A dated search tests
+the dates and direction of the same route.
+
+Each planned route has an optional transporter estimate of reserved space and
+its own freight inquiry preference. A blank estimate stays unknown. An explicit
+start with confirmed free space moves one route to current, preserving its ID
+and associated photos. A clock, inquiry or tracking event cannot start a trip. A broker selects the route
+to see its stops, dates and inquiry status. Current free space and tracking
+warnings remain on the vehicle. Display offsets distinguish coincident lines
+and preserve the source geometry and the provider's location privacy radius.
+Off Duty clears additional plans. Reassignment scopes reads and writes to the
+new vehicle–driver pairing. Concurrent changes require the editor to reload.
+
+## Example inventory and current reports
+
+Given the Example Network includes trusted examples\
+When a visitor opens the map or a vehicle marker on web or Android\
+Then the public map shows one inventory notice. A vehicle in authorized private
+results carries the example disclosure when it has trusted example provenance.
+The vehicle uses the usual Profile action and the profile identifies its account.
+The server projects no example callback into public or authorized shared
+Capacity. Public example profiles omit outbound contact fields. Private Capacity
+uses current partner grants and contact preferences.
+
+Given a current Capacity projection with separate availability and location ages\
+When either client displays vehicle details\
+Then capacity confirmation and last-reported location follow the independent
+server flags. Missing position and missing route dates have explicit states.
+Capacity age describes the report. Location age describes the position.
+Verify the public example-only boundary, independent freshness flags, and private
+access with the existing read and browser regressions.
 
 ## Planned routes and optional journey times — November 23 owner decision
 
@@ -1487,3 +1525,63 @@ And the selected vehicle keeps its availability color inside a white gap and sof
 And GPS and phone use distinct icons and labels on neutral badges \
 And public and private tracking maps use the same approximate-location color. \
 No changes to status visibility, location precision, storage or permissions.
+## Pilot decision support and saved lanes
+
+Given a Partial offer with a saved percentage, its space report age is distinct
+from the itinerary and the location. When an authorized publisher explicitly
+confirms the same percentage, the new report time is saved. Ordinary route and
+sharing edits preserve the old report time. A stale estimate requires confirmation
+even when the rest of the offer was just edited.
+
+Given matching search geometry, the vehicle card identifies Planned route,
+Preferred route, or Preferred area. The reason follows the existing matching
+and audience rules. Extra pickup and drop preferences communicate willingness.
+The percentage is a rough estimate for the broker to confirm with the provider.
+
+Given an authorized broker workspace member, saving a lane stores the person's
+applied filters. Opening it runs a fresh search in the original market view.
+Lane data grants no access to a vehicle or private partner. Removal of workspace
+access ends lane reads and writes.
+
+On both clients vehicle setup names the next required action using current
+assignment, publish authority, selected source, and location state. An independent
+driver or driving owner sees actions for their own vehicle and phone.
+
+## Example Network and private Capacity
+
+Given independently sampled normal and operator-marked example accounts have live offers,
+when the public map, nearby clusters, transporter search or a direct vehicle URL is read,
+then only trusted examples can return Capacity. One ordinary co-owner prevents an
+organization from qualifying. Public example records use visibly illustrative load
+owners and existing simulator sources. This does not give public customers a way to
+publish their own offers.
+
+Given a real transporter saves Capacity or an old client submits public sharing,
+when the vehicle has only public history, private publication does not revive suspended
+partner grants. An existing explicitly shared vehicle remains visible to authorized
+partners. The Example Network uses the existing simulator controls.
+
+Given a signed-in Freight Broker or Enterprise opens Capacity,
+then the workspace lands on its own Private Network. New accounts see an empty map
+and actions to invite or find transporters.
+
+Given Loading creates a review on a vehicle shared with a business, its private
+map prompts the partner to confirm availability. The last reported space and
+time remain visible. The prompt contains no shipment, event or customer identity.
+Given a publisher confirms the available space, an outdated event, a reassigned
+review or a form opened before the review cannot renew the estimate or change
+the offer as a confirmation. The current recipient can confirm the current review.
+Age-based confirmation still applies independently after a review clears.
+
+The public headline and store description describe collaborating with real
+transporters. Sample labels belong on the public map and the records it shows.
+The About action leads brokers and enterprises to business signup on both clients.
+
+### Visibility reminders and inactivity email
+
+Contracts are `provider_visibility_snapshot`, the versioned Updates response, and the leased managed reminder delivery. Access and data minimization follow BASE-BE-001 and FEAT-PRV-001.
+
+- Given a transporter who enabled listing and cannot be placed on the public map, opening Updates offers the profile editor. A hidden listing or a usable single-truck corridor produces no reminder.
+- Given an actively shared vehicle with a current pairing, a missing first report, missing planned route, ended current route, or stale Partial report produces a truck-specific task for its authorized publisher. A fleet driver with tracking-only permission leaves this work with the owner. A provider who manages their own truck acts directly. An open Loading review takes precedence.
+- Given an explicit email opt-in, an absence of seven days and a private issue overdue for one day, the managed worker claims one message, checks the current recipient again, and records the lease outcome. Withdrawing consent or solving the issue before delivery suppresses it. Directory-only recommendations and demo accounts never qualify. One absence produces one message, and a later absence can generate another only after 30 days.
+- Given the same saved issue on repeated reads, the same item links to the same editor. Grant removal, corrected data and account reassignment change the next read. Legacy handover-only and capacity-review-only app versions retain their supported response kinds.

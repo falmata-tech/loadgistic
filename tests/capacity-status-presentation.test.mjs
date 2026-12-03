@@ -32,7 +32,7 @@ test('status and map colors have distinct meanings and readable foregrounds', ()
   for (const color of [selection,planned,selectedLocation,selectedPreferred]) {
     assert.ok(contrast('#e5e5e5',color)>=3, `Selected outline ${color} against a typical light map tile`);
   }
-  assert.match(mobileTokens,/export \{capacityMapColors,capacityStatusPresentation\} from .*capacity-status-presentation\.js/);
+  assert.match(mobileTokens,/export \{capacityMapColors,capacityStatusPresentation,capacityMarkerLabel,capacityClusterLabel\} from .*capacity-status-presentation\.js/);
 });
 
 test('web maps, filters, cards and map keys use the shared theme colors', () => {
@@ -46,6 +46,9 @@ test('web maps, filters, cards and map keys use the shared theme colors', () => 
     '--capacity-planned': capacityMapColors.planned,
     '--capacity-selected-location': capacityMapColors.selectedLocation,
     '--capacity-selected-preferred': capacityMapColors.selectedPreferred,
+    '--capacity-full': capacityStatusPresentation.FULL.color,
+    '--capacity-full-soft': capacityStatusPresentation.FULL.soft,
+    '--capacity-full-text': capacityStatusPresentation.FULL.text,
     '--capacity-partial': capacityStatusPresentation.PARTIAL.color,
     '--capacity-partial-soft': capacityStatusPresentation.PARTIAL.soft,
     '--capacity-partial-text': capacityStatusPresentation.PARTIAL.text,
@@ -63,8 +66,8 @@ test('web maps, filters, cards and map keys use the shared theme colors', () => 
   ]) assert.match(css, new RegExp(`${selector.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\{[^}]*var\\(--capacity-partial`));
 });
 
-test('selection preserves availability and both status markers keep one vehicle shape',()=>{
-  const selected=css.match(/vehicle-image-marker\.selected:is\(\.empty,\.partial\) \.vehicle-marker-image\{([^}]+)\}/)?.[1]||'';
+test('selection preserves availability and all on-duty markers keep one vehicle shape',()=>{
+  const selected=css.match(/vehicle-image-marker\.selected:is\(\.empty,\.partial,\.full\) \.vehicle-marker-image\{([^}]+)\}/)?.[1]||'';
   assert.match(selected,/outline:2px solid var\(--capacity-selection\)/);
   assert.doesNotMatch(selected,/background/);
   assert.match(css,/\.vehicle-image-marker \.vehicle-marker-image\{[^}]*border-radius:50%/);

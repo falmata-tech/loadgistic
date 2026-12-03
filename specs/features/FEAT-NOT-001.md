@@ -291,3 +291,17 @@ October 8 acceptance is owned by `tests/handover-browser-alerts.test.mjs`,
 an isolated current Chromium headless context with automation-granted permission, actual
 service-worker notification records and exact disposable local fixtures. It is
 not evidence of a physical phone notification or an OS banner seen by the owner.
+## Capacity review notifications and email
+
+Given a committed Loading event for a published vehicle, the current Capacity
+publisher sees a task in Updates even with browser or Android permission off.
+An opted-in browser with Loadgistic open can deliver the task through its worker.
+New Android installations opt into the Capacity event when they register. The
+existing Expo and Firebase path rechecks the task and recipient before sending.
+The message contains generic copy and opens the authorized vehicle. Opening it
+leaves the task available until Capacity is confirmed or withdrawn.
+
+Use email for verified account access, explicit invitations and Tracking access,
+and the completed shipment record. These messages reach people who may be away
+from the app. Keep routine driver status, Capacity reviews, staff queue changes,
+and location updates in Updates. Do not send a second copy of existing invitations.

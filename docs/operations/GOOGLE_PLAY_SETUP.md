@@ -1,5 +1,11 @@
 # Loadgistic Google Play setup
 
+## November 30 pilot release
+
+The release handoff records Android 1.2.0 (12) available on Internal testing. Closed Alpha for Ethiopia and the United States and five English listing updates had been submitted to Google for review. The closed track used the existing twelve-account tester list. Individual enrollment and installation on the owner’s phone still needed confirmation. The December 2 local development changes require a newer release. [Internal testing link](https://play.google.com/apps/internaltest/4700942405023499701) · [Merged pilot release](https://github.com/falmata-tech/loadgistic/pull/48)
+
+## Earlier candidates and track history
+
 For the November14 **local native-QA1.2.0/code10 APK**, see the
 [native device-testing runbook](ANDROID_DEVICE_TESTING.md). It uses a newly
 generated disposable debug certificate and is not Play-ready or uploaded.

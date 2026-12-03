@@ -11,6 +11,20 @@ rollout: Qualify228 and229 locally with permission, state-transition, file, web 
 
 # Guest tracking
 
+## Direct trips and optional stops
+
+Given a provider or broker can start Tracking for the agreed work\
+When they choose distinct pickup and delivery cities in the approved catalog\
+Then they can save a direct shipment with or without a registered owner.
+An optional passing-through city must be distinct and stays between the
+endpoints. A typed web stop requires a selected catalog result.
+Previously installed clients that omit a stop may create a direct trip under
+normal authority. Three-stop clients and saved routes keep their current order.
+Migration 248 changes only the registered-owner route wrapper. The existing
+owner, consent, vehicle and Tracking permissions remain in force. Roll back the
+UI or restore the checked previous function when needed, retaining saved trips.
+
+
 Given an eligible broker page is visible while the Tracking workspace is
 hydrating\
 When the create action has no attached handler yet\
@@ -850,7 +864,9 @@ the completed Tracking record. Approval already completes Tracking; there is no
 second driver completion action. Viewing or dismissing the alert changes only its
 private acknowledgement and never approval, proof, location or chat read state.
 
-### October13 rollout compatibility: installed two-city clients
+### Historical October13 rollout compatibility: installed two-city clients
+
+The November 30 direct-trip contract above supersedes this rollout denial.
 
 Given an authenticated installed client that cannot send a passing-city field
 When it attempts a new shipment after the three-city contract is released
@@ -876,3 +892,41 @@ verification boundary; recovery never extends or bypasses the five-minute grant.
 Regression: `tests/e2e/mobile-runtime-recovery.spec.ts` reproduced the missing
 retry control after the new map-first layout; owner review/release must wait for
 both phone and desktop recovery cases to pass.
+## Capacity review after Loading
+
+Given a live vehicle with a current Empty or Partial offer, when the authorized
+Tracking actor saves Loading with proof, the same transaction records one
+current Capacity review for that vehicle. The assigned publisher who recorded
+the update receives it directly. If a fleet driver only manages Tracking,
+current owners who can publish see the task. A self-managed driver and a driving
+owner use their own vehicle workflow. Current authority is checked on reads,
+notification dispatch, and actions.
+
+Given a newer Loading event, an already-open form cannot dismiss its review by
+confirming an older event. A confirmed edit can close the exact review. Off Duty
+withdraws the offer and clears the outstanding review. Location updates, normal
+route edits, and opening or dismissing a notification preserve the review.
+Loading never changes the advertised space by inference.
+
+## Other loads on the requested vehicle
+
+Given the current offer is Partial, an authorized requesting workspace and the
+provider considering acceptance may see a coarse warning when other loads have
+unverified owners. Current verified workspace ownership can establish that the
+other tracked owners on the vehicle are verified. When the records cannot
+confirm ownership, the warning says so. The UI advises trusting the driver or
+transport provider. The signal follows the agreement into active, connected
+Tracking and shipments shared with a workspace. It excludes the current load and
+shows only the combined verification state of other tracked loads. Guest links
+and completed or cancelled Tracking omit the warning.
+
+Given a provider starts Tracking with a registered owner, when the owner shares
+that shipment with their licensed workspace, assess the current sharing record
+and the captured owner. Detaching, revocation or licence expiry removes that
+assurance on the next read. A business-requested load uses its agreed workspace.
+
+Given two shipment owners on a Partial truck, accepting the second agreement
+leaves the space report and first load unchanged. A problem before pickup does
+not count as cargo aboard. After Loading, each agreement sees only the combined
+state of the other onboard loads. Completing or cancelling a load removes it
+from that assessment. The truck's space estimate still requires a human report.

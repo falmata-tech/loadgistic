@@ -348,6 +348,12 @@ list/usage check. Closing the browser or logging out **does not stop billing**;
 frontend inactivity does not protect CLI-started instances. Preserve stop
 evidence if the test fails or the session ends unexpectedly.
 
+## A previous phone session is still disconnecting
+
+On the December 2 local Android run, a driver signed in successfully and opened their assigned truck, planned routes, and cargo photos. Home also reported a pending disconnection from a previous phone session. The phone keeps location sharing paused while this warning is visible.
+
+Check that the app is connected to the backend that issued the previous binding. On that backend, release needs the matching installation secret, binding ID, and revision. A network timeout or a generic 403 cannot establish whether that binding is still in use. The server can extend a binding's expiration on renewal without changing the revision, so the expiry cached on the phone cannot settle this either. Retry with the issuing backend when it is reachable. If the issuing backend is unavailable, record the blocked phone tracking check and investigate the binding with the backend operator before resuming location reporting. Keep the saved revocation intact.
+
 ## Native acceptance and honest boundaries
 
 Only exact operator-marked/approved synthetic demo accounts and vehicles may be

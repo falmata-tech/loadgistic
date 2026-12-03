@@ -9,7 +9,7 @@ import { trackingNextStatuses, trackingProgress } from '../src/lib/tracking-prog
 import {trackingRoute,trackingMapLocation,trackingPublicTruck} from '../src/lib/tracking-map.js';
 const source = readFileSync(new URL('../src/lib/mobile/tracking-contract.ts', import.meta.url), 'utf8').replace("import { z } from 'zod';", '').replace("import {dateOnly} from '../date-calendar.js';",'').replace("import {trackingRoute,trackingMapLocation,trackingPublicTruck} from '../tracking-map.js';",'').replace("import {phoneInstallationProof} from '../phone-location-contract.js';",'').replaceAll('export ', '');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-const { createTracking, needsTrackingRouteUpdate,trackingCommand, trackingDetail, trackingRecovery } = new Function('phoneInstallationProof','z','dateOnly','trackingRoute','trackingMapLocation','trackingPublicTruck', compiled + '; return { createTracking,needsTrackingRouteUpdate, trackingCommand, trackingDetail, trackingRecovery };')(phoneInstallationProof,z,dateOnly,trackingRoute,trackingMapLocation,trackingPublicTruck);
+const { createTracking, trackingCommand, trackingDetail, trackingRecovery } = new Function('phoneInstallationProof','z','dateOnly','trackingRoute','trackingMapLocation','trackingPublicTruck', compiled + '; return { createTracking, trackingCommand, trackingDetail, trackingRecovery };')(phoneInstallationProof,z,dateOnly,trackingRoute,trackingMapLocation,trackingPublicTruck);
 const id = '00000000-0000-4000-8000-000000000001';
 test('new Tracking fixes cap at10 without relabelling a historical20-km observation',()=>{
  const command={action:'LOCATION',location:{approximateLat:9,approximateLng:38,locationPrecisionKm:10}};
@@ -20,11 +20,9 @@ test('new Tracking fixes cap at10 without relabelling a historical20-km observat
 test('tracking inputs reject spoofed authority, secrets, exact location and unsupported commands', () => {
  const input = { vehicleId: id, originPlaceRef: 'origin', passingPlaceRef:'passing',destinationPlaceRef: 'destination', cargoSummary: 'Cargo', customerEmail: 'test@loadgistic.local', trackingMode: 'STATUS_ONLY',expectedDeliveryDate:'2026-10-12' };
  assert.equal(createTracking.safeParse(input).success, true);
- assert.equal(createTracking.safeParse({...input,passingPlaceRef:undefined}).success,false);
- const {passingPlaceRef:unused,...legacy}=input;
- assert.equal(needsTrackingRouteUpdate(legacy),true);
- assert.equal(needsTrackingRouteUpdate(input),false);
- for(const changed of [{actor_user_id:id},{customerEmail:'invalid'},{destinationPlaceRef:'origin'},{passingPlaceRef:'origin'}])assert.equal(needsTrackingRouteUpdate({...legacy,...changed}),false);
+ const {passingPlaceRef:unused,...direct}=input;
+ assert.equal(createTracking.safeParse(direct).success,true);
+ for(const changed of [{actor_user_id:id},{customerEmail:'invalid'},{destinationPlaceRef:'origin'},{passingPlaceRef:'origin'},{passingPlaceRef:''}])assert.equal(createTracking.safeParse({...direct,...changed}).success,false);
  assert.equal(createTracking.safeParse({...input,passingPlaceRef:'origin'}).success,false);
  for (const extra of [{ actor_user_id: id }, { trackingCode: 'secret' }, { trackingMode: 'INVALID' }]) assert.equal(createTracking.safeParse({ ...input, ...extra }).success, false);
  const command = { action: 'STATUS', nextStatus: 'LOADING' };

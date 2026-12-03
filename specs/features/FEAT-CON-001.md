@@ -3,7 +3,7 @@ id: FEAT-CON-001
 title: Account directory, connections and shared capacity
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-ENT-001, FEAT-SHR-001, FEAT-FLT-001, FEAT-VER-001, FEAT-FTR-001, FEAT-UIX-001, FEAT-TRK-001]
 problem: People need one clear place to find transport accounts and manage connections, plus a Capacity map that can show only the vehicles shared with them. Email-only private Capacity makes the boundary and team experience unclear.
-behavior: Directory requires an active signed-in account and holds discovery, requests and connection management. Capacity remains one destination with a map switch between public signals and current vehicle grants to the signed-in account or workspace. The shared view requires sign-in. Public Capacity and authorized public-link Tracking remain available without an account. Account and driver labels derive from current relationships and reviewed evidence, never a selected signup category. Featured rotates eligible provider accounts rather than vehicle-type days.
+behavior: Enterprises and currently licensed freight broker workspaces can find transporters and request connections. Transporters receive requests and manage vehicle grants. The signed-in capacity map opens to Private Network with exact vehicle grants. The Example Network and authorized public-link Tracking remain available to visitors. Account and driver labels derive from current relationships and reviewed evidence. Featured rotates eligible provider accounts.
 contracts: [AccountDirectory, ConnectionRequest, ConnectionDecision, AccountCapacityGrant, DriverVehicleShare, SharedCapacityProjection, AccountStatusBadge, ProviderFeaturedRound]
 observability: [connection_requested, connection_approved, connection_declined, connection_revoked, account_capacity_denied, directory_count_visibility_changed, provider_featured_selected]
 rollout: Introduce account-bound grants and requests. Remove obsolete demo email Capacity grants, challenges and their delivery jobs; constrain those legacy tables against new email access and exclude that path from private Capacity reads. Keep the visitor's Shared with you entry as a sign-in invitation; it never opens private rows anonymously. Keep public Tracking untouched. Convert Featured selection only after account eligibility, history and saved/manual-day rehearsals pass. Back up and rehearse the demo-data removal before any hosted rollout; roll back UI and new commands without deleting account request, grant or roster history. Never expose private rows through public discovery.
@@ -205,3 +205,11 @@ Tests: `tests/account-shared-capacity.test.mjs`,
 `tests/account-directory.test.mjs`,
 `tests/sql/featured-provider-rounds.sql` and affected web/Expo E2E journeys.
 These are required evidence targets, not a claim that they already exist.
+
+## Freight Broker and Enterprise networks
+
+Given an eligible Enterprise or a Freight Broker with current workspace-specific
+broker licence review, its authorized team may use the signed-in transporter
+directory and network. A pending broker may set up its workspace and submit a
+licence. Existing Tracking and workspace documents remain accessible while licence
+review is pending. A legacy receiver can still receive Tracking.

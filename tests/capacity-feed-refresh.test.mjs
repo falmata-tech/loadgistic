@@ -57,7 +57,7 @@ function web({apiPath='/api/public/capacity',initialItems=[row('old')],query={}}
  const document={visibilityState:'visible',addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');listeners.add(fn);},removeEventListener:(_name,fn)=>listeners.delete(fn)};
  const Component=componentPrefix('src/components/public-capacity-feed.tsx','CapacityFeedState',source=>source.startsWith('function useMyLocation'),
   '{items,selectedId,loading,error,loadWindow,explore,selectTruck}',
-  {React:runtime.react,window:time,document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,requestAnimationFrame:fn=>fn()});
+  {React:runtime.react,useTranslation:()=>({t:message=>message}),window:time,document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,requestAnimationFrame:fn=>fn()});
  let props={apiPath,initial:{items:initialItems},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},visibility(value){document.visibilityState=value;for(const listener of listeners)listener();},close:()=>runtime.close()};
 }

@@ -73,6 +73,17 @@ feature, data change, phone session, release or deployment.
   UI context and intended meaning to a fluent local reviewer. Use user testing
   to settle uncertainty rather than guessing from a broad regional identity.
 
+## Review populated designs while building
+
+Open the actual populated example account or public marker before changing it.
+Identify the first fact and action the user needs. Use the existing type scale,
+icon system, spacing and surface borders to make those facts readable. Review
+a truck and a fleet separately, with a long real route, proof labels, and real
+numbers from the correct projection. Check the signed-in counterpart with its
+private data and a first-use account with an empty map. Inspect the result as
+each material change lands. Save before/after views with the route and viewport
+so another agent can independently review the same interaction.
+
 ## Verify the experience
 
 - Inspect all affected web and Expo surfaces, then exercise real tasks in actual

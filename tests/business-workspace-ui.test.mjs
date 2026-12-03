@@ -127,8 +127,9 @@ test('demand-side labels distinguish Shippers/brokers from receivers across navi
  const adminDetail=readFileSync('src/app/admin/operations/[view]/[id]/page.tsx','utf8');
  const documents=readFileSync('src/app/app/more/page.tsx','utf8');
  const vehicleDetails=readFileSync('src/components/map-truck-details.tsx','utf8');
- assert.match(choice,/value:'SHIPPER',label:'Shipper'/);
- assert.match(choice,/value:'RECEIVER',label:'Receiver'/);
+ assert.match(choice,/value:'SHIPPER',label:'Enterprise'/);
+ assert.match(choice,/value:'BROKER',label:'Freight broker'/);
+ assert.doesNotMatch(choice,/value:'RECEIVER'/);
  assert.match(navigation,/href:'\/app\/network',label:'Network'/);
  assert.match(account,/message="Workspace details"/);
  assert.match(admin,/label:'Workspaces'/);

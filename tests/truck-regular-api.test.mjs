@@ -86,3 +86,16 @@ test('Supabase adapter sends scoped regular commands and never sends retired Ser
  await profile.updateSupabaseCompanyPage(actor,{about:'Updated About',services:'OLD-CLIENT-OVERWRITE'});
  assert.equal(calls[3][0],'update_provider_profile_page');assert.equal(calls[3][1].command.about,'Updated About');assert.equal('services' in calls[3][1].command,false);
 });
+
+test('web and mobile report writes preserve the stored sharing policy, including old client defaults',async()=>{
+ const calls=[];
+ const client={rpc:async(name,args)=>{calls.push([name,args]);return {data:routeId,error:null};}};
+ const capacity=load('src/lib/provider-capacity/supabase.js',{'../capacity-journey.js':journey,'../private-capacity-contact.js':{},'../security.js':{},'../domain.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../independent-driver.js':{},'../phone-location-command.js':{},'../provider-authority.js':{}});
+ for(const legacy of [{},{visibility:'PRIVATE',sharingMode:'PRIVATE'},{visibility:'OPEN',sharingMode:'PUBLIC'}]){
+  await capacity.publishSupabaseProviderCapacity({id:'actor'},{...legacy,vehicleId,status:'PARTIAL',availablePercent:45,availabilityGeometry:'ROUTE',expectedReportId:routeId});
+ }
+ for(const [method,args] of calls){
+  assert.equal(method,'publish_provider_capacity');assert.equal(args.command.expected_report_id,routeId);
+  assert.equal(args.command.available_percent,45);assert.ok(!('sharing_mode' in args.command));assert.ok(!('visibility' in args.command));
+ }
+});

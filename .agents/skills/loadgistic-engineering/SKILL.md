@@ -28,6 +28,14 @@ For user-visible screen, workflow, navigation or localization changes, also use
 fit and desktop/phone experience checks. Keep its product-specific design detail
 there instead of expanding this general engineering skill.
 
+For marketplace and workflow changes, keep the example-data contract with the
+changed behavior. Refresh the operator-controlled examples in place, including
+existing rows that would otherwise disappear. Reconcile the authored records
+against actual directory, private Capacity and role-workspace results.
+Exercise each new filter with a positive and an intentional negative case.
+Include a second run to detect duplicate trucks, grants, route instances or
+history. Coordinate independent implementation and review with subagents.
+
 Choose evidence by the changed boundary:
 
 - Pure logic: focused input/output and negative cases.

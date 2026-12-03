@@ -48,7 +48,48 @@ and preserves existing covers. Mixed-owner and ordinary profiles remain
 outside the plan. An altered scope aborts. Reverse only the reviewed
 unchanged seeded covers from the before-state if needed.
 
+## Marketplace example refresh
+
+Given a marketplace or workspace change introduces a field, filter or new
+relationship, the example catalog includes a coherent populated scenario in
+each affected audience. Public directory search finds the expected provider by
+its public equipment, proof or preferred corridor. A connected shipment owner
+can filter its granted trucks on their planned trips and see the matching space
+estimate. The driver sees the same trip and can update it under their current
+assignment. Keep genuine first-use, deliberately unknown and Off Duty examples
+available for the corresponding user journeys.
+
+Given an existing operator-controlled example truck has an on-duty report with
+no qualifying planned trip, refreshing the catalog supplies its authored
+planned journey. Its preferred service coverage stays a distinct fact. Repeating
+the same refresh preserves the trip identity, related photos, grants and
+shipment counts. Apply changes only to the named example actors and vehicles
+under current trusted ownership. A real account, mixed ownership, a moved
+truck or a record changed since preflight is outside that write.
+
+Given the release includes these examples, the operator verifies the target
+schema and bindings, rehearses the data change, and reads populated and empty
+states back through the deployed directory and private network before recording
+the result. Production privileged accounts and normal partner networks retain
+their existing access. Local role examples are the place to exercise privileged
+tasks requiring credentials.
+
 ## Example account identity and contacts — November 24
+
+### Pilot example visibility and operator readback — November 30
+
+Given a registered example is visible on the map or transporter profile\
+When a visitor inspects it\
+Then published inventory and vehicle presentation identify it as an example
+and offer its profile. Existing synthetic contact storage is kept for guarded
+operations. The public profile and Capacity projections omit outbound contacts.
+
+Given an active platform administrator opens **Example activity**\
+When the backend reads the synthetic worker status\
+Then it reports the Capacity scenario, last successful update, any pause
+reason, due time and location source from existing control and receipt rows.
+Staff and ordinary accounts cannot invoke the RPC or open the page.
+Rollback can remove the read surface without changing worker state.
 
 Given an active individual whose verified Auth app metadata identifies a Loadgistic
 fixture or the existing synthetic production pilot\

@@ -15,7 +15,7 @@ function load(file,ports){
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/page.tsx',{
-  Text:'Text',Localized:'Localized',PublicHeader:'PublicHeader',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
+  TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
   getCurrentUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,
   capacityIntroduction:{title:'Capacity',webDescription:'Capacity overview'},redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
   listPublicCapacityCursor:async(...args)=>{calls.push(['public',...args]);return feed;},
@@ -23,10 +23,10 @@ function page(user){
  });return{module,calls};
 }
 
-test('anonymous Private view stays selected and calls no public/private Capacity data port',async()=>{
+test('anonymous Private view stays selected and uses only the trusted sample Capacity port',async()=>{
  const h=page(null),tree=await h.module.default({searchParams:Promise.resolve({view:'private'})});
- assert.deepEqual(h.calls,[]);assert.equal(nodes(tree).filter(value=>value.type==='PrivateCapacityEntry').length,1);
- assert.equal(nodes(tree).some(value=>value.type==='PublicCapacityFeed'),false);
+ assert.deepEqual(h.calls.map(call=>call[0]),['public']);assert.equal(nodes(tree).filter(value=>value.type==='PrivateCapacityEntry').length,1);
+ assert.equal(nodes(tree).some(value=>value.type==='PublicCapacityFeed'&&value.props.preview),true);
  const selected=nodes(tree).find(value=>value.type==='a'&&value.props.href==='/?view=private');assert.equal(selected.props['aria-current'],'page');
  assert.equal(nodes(tree).find(value=>value.type==='PublicHeader').props.user,null);
  const metadata=await h.module.generateMetadata({searchParams:Promise.resolve({view:'private'})});assert.equal(metadata.privateView,true);
@@ -34,7 +34,7 @@ test('anonymous Private view stays selected and calls no public/private Capacity
 
 test('public map and authorized business Private map retain their existing data/identity scopes',async()=>{
  const publicPage=page(null),publicTree=await publicPage.module.default({searchParams:Promise.resolve({})});
- assert.deepEqual(publicPage.calls.map(value=>value[0]),['public']);assert.equal(nodes(publicTree).some(value=>value.type==='PrivateCapacityEntry'),false);
+ assert.deepEqual(publicPage.calls,[]);assert.ok(nodes(publicTree).some(value=>value.type==='Directory'));assert.equal(nodes(publicTree).some(value=>value.type==='PrivateCapacityEntry'),false);
  const user={id:'synthetic-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'synthetic-workspace',membershipRevision:4,permissions:{capacity:true}}};
  const privatePage=page(user),privateTree=await privatePage.module.default({searchParams:Promise.resolve({view:'private'})});
  assert.equal(privatePage.calls.length,1);assert.deepEqual(privatePage.calls[0].slice(0,3),['private',user.id,user.selected_business_workspace.id]);
@@ -44,11 +44,20 @@ test('public map and authorized business Private map retain their existing data/
  assert.equal(denied.calls.some(value=>value[0]==='private'),false);
 });
 
-test('Private entry has explicit account actions and a record-free basemap instead of a feed',()=>{
- const component=load('src/components/private-capacity-entry.tsx',{Link:'Link',Text:'Text',TrackingEntryMap:'TrackingEntryMap',styles:{workspace:'workspace',card:'card',actions:'actions'}});
- const tree=component.PrivateCapacityEntry(),all=nodes(tree),map=all.find(value=>value.type==='TrackingEntryMap');assert.deepEqual(map.props,{});
+test('Private preview contains the interactive sample and two explicit account actions',()=>{
+ const component=load('src/components/private-capacity-entry.tsx',{Link:'Link',Text:'Text',styles:{}});
+ const tree=component.PrivateCapacityEntry({children:node('SampleFeed')}),all=nodes(tree);
+ assert.ok(all.some(value=>value.type==='SampleFeed'));
  assert.deepEqual(all.filter(value=>value.type==='Link').map(value=>value.props.href),['/login?from=shared-capacity','/signup?audience=BUSINESS']);
- assert.deepEqual(all.filter(value=>value.type==='Text').map(value=>value.props.message),['Private Network','Sign in to see vehicles your transport partners share with you.','Sign in','Sign up']);
- assert.equal(all.find(value=>value.type==='section').props['aria-labelledby'],'private-capacity-entry-title');
- assert.doesNotMatch(readFileSync('src/components/private-capacity-entry.tsx','utf8'),/PublicCapacityFeed|fetch\(|apiPath|latitude|longitude/);
+});
+
+test('a signed-in broker goes directly to Private Network and sees licence guidance while review is pending',async()=>{
+ const broker={id:'broker-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind:'BROKER',permissions:{capacity:false}}};
+ const entry=page(broker);
+ await assert.rejects(entry.module.default({searchParams:Promise.resolve({q:'partial'})}),/REDIRECT:\/\?view=private&q=partial/);
+ assert.deepEqual(entry.calls,[['redirect','/?view=private&q=partial']]);
+ const pending=page(broker),tree=await pending.module.default({searchParams:Promise.resolve({view:'private'})});
+ assert.deepEqual(pending.calls,[]);
+ assert.ok(nodes(tree).some(value=>value.props.message==='Submit your freight broker licence to activate your network.'));
+ assert.ok(!nodes(tree).some(value=>value.type==='PublicCapacityFeed'||value.props.message==='Example Network'));
 });

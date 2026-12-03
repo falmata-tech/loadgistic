@@ -15,7 +15,7 @@ test('brief capacity heading and the fuller About story are localized across web
   for(const file of ['src/app/page.tsx','apps/mobile/src/screens/capacity.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
     assert.match(source,/capacityIntroduction\.title/);assert.doesNotMatch(source,/capacityIntroduction\.body/);
-    assert.match(source,/Open Market/);assert.match(source,/Private Network/);
+    assert.match(source,/All Transporters/);assert.match(source,/Your Private Network/);
   }
   for(const file of ['src/components/about-audiences.tsx','apps/mobile/src/screens/about.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
@@ -26,7 +26,7 @@ test('brief capacity heading and the fuller About story are localized across web
 test('signup benefits match the actual two account jobs across web and native',()=>{
   assert.equal(signupBenefits.business.length,3);
   assert.equal(signupBenefits.provider.length,3);
-  assert.match(signupBenefits.business.join(' '),/your transporters share.*Private Network.*agreed shipments.*Open Market/i);
+  assert.match(signupBenefits.business.join(' '),/your transporters share.*Private Network.*agreed shipments.*connect with transporters/i);
   assert.match(signupBenefits.provider.join(' '),/one vehicle.*permission to operate.*available space.*phone location.*GPS/i);
   for(const file of ['src/app/signup/page.tsx','apps/mobile/src/screens/account.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
@@ -37,10 +37,10 @@ test('signup benefits match the actual two account jobs across web and native',(
 
 test('the homepage leads with network coordination and About explains each audience’s work',()=>{
   assert.equal(capacityIntroduction.title,'Plan freight with your transporters. Keep your customers informed');
-  assert.match(capacityIntroduction.webDescription,/vehicles have space.*where they’re headed.*transport partners.*Open Market/i);
+  assert.match(capacityIntroduction.webDescription,/trucks have room.*routes you need.*pickup to delivery/i);
   assert.match(platformAbout.body,/a truck with room to spare on a route you need.*manages the vehicle and driver.*decides who sees.*follow the shipment once both sides agree/i);
   assert.deepEqual(platformAbout.audiences.map(audience=>audience.id),['shipping','individual','company']);
-  assert.match(platformAbout.audiences[0].facts[2][1],/Open Market.*route.*vehicle type.*Confirm availability/);
+  assert.match(platformAbout.audiences[0].facts[2][1],/Find transporters.*invite the ones you already work with/);
   assert.match(platformAbout.audiences[0].facts[0][1],/shares a vehicle with your business.*authorized teammates.*Private Network/);
   assert.match(platformAbout.audiences[0].facts[1][1],/Brokers.*expiring tracking link and code/);
   assert.match(platformAbout.audiences[1].facts[0][1],/available space.*routes.*permission to operate/);
@@ -57,11 +57,12 @@ test('the homepage leads with network coordination and About explains each audie
 test('customer-facing app and campaign copy excludes implementation and priority notes',()=>{
   const listing=JSON.parse(readFileSync(new URL('../resources/marketing/google-play/listing-en-US.json',import.meta.url),'utf8'));
   const campaign=JSON.parse(readFileSync(new URL('../resources/marketing/prelaunch/campaign.json',import.meta.url),'utf8'));
-  assert.equal(campaign.coreMessage,`${capacityIntroduction.title}.`);
+  assert.match(campaign.coreMessage,/Plan freight with your transporters/);
   assert.equal(listing.shortDescription,campaign.coreMessage);
-  assert.ok(listing.fullDescription.startsWith(capacityIntroduction.webDescription+'\n\n'));
-  const customerFields=[capacityIntroduction.title,platformAbout.title,platformAbout.body,...audienceMessages(),listing.appName,listing.shortDescription,listing.fullDescription,...listing.phoneScreenshots.map(row=>row.title),campaign.profileBio,...campaign.formats.flatMap(row=>[...row.headline,row.status]),...Object.values(campaign.captions).flatMap(row=>Object.values(row))];
+  assert.ok(listing.fullDescription.startsWith(capacityIntroduction.webDescription));
+  assert.doesNotMatch(listing.fullDescription,/Open Market/i);
+  const customerFields=[capacityIntroduction.webDescription,listing.releaseNotes.text,capacityIntroduction.title,platformAbout.title,platformAbout.body,...audienceMessages(),listing.appName,listing.shortDescription,listing.fullDescription,...listing.phoneScreenshots.map(row=>row.title),campaign.profileBio,...campaign.formats.flatMap(row=>[...row.headline,row.status]),...Object.values(campaign.captions).flatMap(row=>Object.values(row))];
   const internalNote=/capacity, routes and availability first|tracking after agreement\.|tracking is secondary|owner approval|release gates|FEAT-[A-Z]|source commit|implementation plan/i;
-  for(const text of customerFields)assert.doesNotMatch(text,internalNote);
+  for(const text of customerFields){assert.doesNotMatch(text,internalNote);assert.doesNotMatch(text,/example (network|truck|capacity)|open market|public capacity/i);}
   assert.match('Capacity, routes and availability first. Tracking after agreement.',internalNote);
 });

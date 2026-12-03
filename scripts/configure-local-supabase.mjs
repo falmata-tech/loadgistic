@@ -97,6 +97,8 @@ if(options.has('--verify')){
   runScript('scripts/verify-supabase-support.mjs');
   runScript('scripts/verify-supabase-platform-admin.mjs');
 }
+// Run the populated workflows after the base verifiers exercise their initial state.
+if(options.has('--fixtures'))runScript('scripts/refresh-example-network-local.mjs',['--apply-local']);
 if(options.has('--verify-signup'))runScript('scripts/verify-supabase-provider-signup.mjs');
 if(options.has('--verify-support'))runScript('scripts/verify-supabase-support.mjs');
 if(options.has('--verify-fleet'))runScript('scripts/verify-supabase-workspace-fleet.mjs');

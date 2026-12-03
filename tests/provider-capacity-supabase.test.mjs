@@ -44,7 +44,7 @@ test('Draft and additional-truck denials remain actionable rather than becoming 
   const previous={fetch:globalThis.fetch,log:console.error,url:process.env.NEXT_PUBLIC_SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY};
   const logs=[];process.env.NEXT_PUBLIC_SUPABASE_URL='https://capacity-test.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='test-key';console.error=(...values)=>logs.push(values);
   try{
-    for(const code of ['TRUCK_NOT_LIVE','PROVIDER_VERIFICATION_REQUIRED']){
+    for(const code of ['TRUCK_NOT_LIVE','PROVIDER_VERIFICATION_REQUIRED','CAPACITY_REVIEW_CHANGED']){
       globalThis.fetch=async()=>new Response(JSON.stringify({code:'P0001',message:code,details:'Private submitted details'}),{status:400,headers:{'Content-Type':'application/json'}});
       await assert.rejects(()=>publishSupabaseProviderCapacity({id:'test-user'},{vehicleId:'test-vehicle',status:'EMPTY',availabilityGeometry:'ROUTE'}),error=>error.message===code);
       assert.doesNotMatch(errorMessage(new Error(code)),/Something went wrong|Private submitted|P0001/);

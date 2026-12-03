@@ -6,6 +6,7 @@ import {
   applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments,
   managedFixtureSharingPolicies,excludeRetiredGuestFixtureTables,managedFixtureFeaturedSchedule
 } from './fixture-market-policy.mjs';
+import {importableFixtureCapacity} from './fixture-capacity-plans.mjs';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
 import {readFixtureSchema} from './lib/fixture-schema.mjs';
 import {exampleCover} from '../src/lib/provider-cover-video.js';
@@ -52,9 +53,15 @@ if(fixtureDocument.schema_version!==1||!fixtureDocument.tables||!fixtureDocument
 const fixtureAnchor=Date.parse(fixtureDocument.captured_at);
 if(!Number.isFinite(fixtureAnchor))throw new Error('MANAGED_FIXTURE_ANCHOR_INVALID');
 const fixtureOffset=Date.now()-fixtureAnchor;
+const {applyLocalBrokerPilot}=await import('./fixture-broker-pilot.mjs');
+const brokerPilot=JSON.parse(fs.readFileSync(path.join(process.cwd(),'resources','fixtures','local-broker-pilot.json'),'utf8'));
+const pilotTables=applyLocalBrokerPilot(excludeRetiredGuestFixtureTables(fixtureDocument.tables),brokerPilot);
 
 function rebaseFixtureRow(row){
   return Object.fromEntries(Object.entries(row).map(([key,value])=>{
+    if(key==='expires_on'&&row.id==='pilot-fleet-07-15-expired-licence'){
+      return [key,new Date(Date.parse(value)+fixtureOffset).toISOString().slice(0,10)];
+    }
     // Keep the authored report time used to distinguish simulator seeds from live reports.
     if(value&&key.endsWith('_at')&&key!=='available_percent_reported_at'){
       const parsed=Date.parse(String(value));
@@ -64,7 +71,7 @@ function rebaseFixtureRow(row){
   }));
 }
 
-const rebasedTables=Object.fromEntries(Object.entries(excludeRetiredGuestFixtureTables(fixtureDocument.tables))
+const rebasedTables=Object.fromEntries(Object.entries(pilotTables)
   .map(([table,rows])=>[table,Array.isArray(rows)?rows.map(rebaseFixtureRow):[]]));
 const authorityManifest=JSON.parse(fs.readFileSync(path.join(process.cwd(),'resources','fixtures','provider-authority.json'),'utf8'));
 const authorityPlan=prepareProviderAuthorityFixtures({...fixtureDocument,tables:rebasedTables},authorityManifest);
@@ -80,7 +87,7 @@ fixtureTables.driver_vehicle_assignments=ensureIndependentVehicleAssignments(
 fixtureTables.vehicles=applyManagedFixtureVehicleCatalog(
   fixtureTables.vehicles||[],fixtureTables.driver_vehicle_assignments||[],fixtureTables.users||[]
 );
-fixtureTables.capacities=applyManagedFixtureMarketPolicy(fixtureTables.capacities||[],fixtureTables.vehicles||[]);
+fixtureTables.capacities=applyManagedFixtureMarketPolicy(fixtureTables.capacities||[],fixtureTables.vehicles||[]).map(importableFixtureCapacity);
 
 function buildFeaturedFixtureTables(){
   const iso=new Date().toISOString();

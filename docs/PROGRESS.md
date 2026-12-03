@@ -1,11 +1,219 @@
 # Current work and release status
 
-Updated 2026-11-29. Start with the [product brief](PRODUCT_MASTER_PROMPT.md),
+Updated 2026-12-02. Start with the [product brief](PRODUCT_MASTER_PROMPT.md),
 [feature/test index](../specs/TRACEABILITY.md) and [local setup](LOCAL_SETUP.md).
 The [preserved November 11 checklist](PROGRESS_HISTORY_20261112.md) retains the
 original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
+
+## December 2 populated examples and design review
+
+The in-place local refresh repaired all 30 existing on-duty examples with missing
+planned routes. The public directory now has a populated fleet and independent
+operator with fleet-wide and individual preferred corridors. The signed-in
+broker and enterprise have separate grants to four example trucks. They cover
+Empty, Full and Partial, unknown or fully reserved future space, verified and
+unverified shared loads and a route with no photo. The six sample tracking
+agreements produce genuine workflow history inside the local demo. A broker
+opened the two stored photos on their respective current and upcoming trips.
+New customer workspaces retain the normal invitation experience. The refresh
+commands and local role accounts are in [Local setup](LOCAL_SETUP.md).
+
+The directory selection places the profile, truck, verification, preferred
+corridors and earned history in their own sections. Desktop, phone-width
+Chromium, Expo and an installed 320px Android emulator exercised the selected
+card. Staff opened a waiting case from Needs attention. A driver opened planned
+trips, viewed a saved cargo photo and launched the Android system camera.
+The pending phone-device release stays queued when the backend cannot confirm
+ownership of the prior session. [Android device checks](operations/ANDROID_DEVICE_TESTING.md)
+
+Read-only production checks found schema 247 and 143 known operator trucks.
+There are 26 on-duty example reports to repair, including 17 Partial and nine
+Empty. Another 44 former fleet trucks are now independent-driver vehicles.
+The release fixture binds the current owner, assignment, report and public
+profile, then verifies its outputs through the directory and trip APIs. The
+separate Play reviewer broker has no approved licence. Its restricted workspace
+and private vehicles must stay isolated from public operator examples. Version
+12 remains the separate previously published Android build.
+
+## December 2 owner-request reconciliation
+
+This is the local development candidate on `fix/pilot-product-consistency`.
+Remote `main` and `production` both pointed to `e8c85c4` at the December 2
+Git readback. Neither remote branch contains the changes summarized here.
+The earlier local verification covered migrations 248–278. The November handoff and the
+earlier sections below describe the versions they tested.
+
+| Owner request | Current decision and evidence |
+| --- | --- |
+| Public marketing, directory and private map | Marketing describes working with trusted transporters. **All Transporters** is opted-in discovery with its own filters, public contact, fleet or truck markers, verification and aggregate history. It uses base cities or published corridor midpoints. **Your Private Network** shows operator examples before signup and a broker's own shared vehicles after login. An empty network offers discovery and invitations. Ordinary transporters cannot publish actual capacity to visitors. |
+| Markets and roles | Enterprises and eligible licensed freight brokers build networks. Forwarders and logistics service providers are outside the current signup and marketing audience. Signed-out people can open an opted-in profile and use published contact details. Adding a partner requires the appropriate account and acceptance. Fleet owners can scope preferred corridors to all or selected vehicles. Independent operators use their own authority. Employed drivers see their assigned truck and delegated permissions. Platform administration and staff queues remain web-only. |
+| Current and planned space | Each on-duty report requires an explicit planned route. Search applies direction, dates and estimated space to one trip. Multiple independent trips can overlap or run in opposite directions. A transporter can enter an approximate reservation or leave it unknown. The earlier broker-booking proposal was superseded. Starting one trip requires a new current estimate and keeps that trip’s identity. A previously opened editor cannot replace the new report. |
+| Tracking and cargo evidence | Starting or accepting Tracking creates no capacity reservation. Loading prompts the authorized publisher for a review. Private shared-load context comes from actual tracked agreements and shows an aggregate trust warning. In the signed-out preview, visitors can open a fictional current-trip photo and try a simulated request. In an authorized private network, brokers can see the latest photo and its timestamp for each trip and request a new one. Rollback tests cover replacement, trip start and grant revocation. |
+| Realistic examples and incomplete records | The initial local audit found 17 Partial and 13 Empty examples without usable planned routes. The in-place refresh above repaired all 30. The first example capacity page returned 17 vehicles and zero invalid routes. Fresh imports assign an explicit fictional itinerary to archived example trucks that previously only had a service area. Real records never inherit a preferred route as a trip. |
+| Reminders and email | Updates prompts the listing owner when directory placement is missing. For shared trucks, it flags a missing first report or planned route, a stale Partial estimate, or a trip past its planned arrival. Independent operators act themselves. An assigned fleet driver with permission to publish capacity receives the truck reminder. Otherwise, the fleet owner receives it. Loading reviews take precedence. The provider may opt into a single inactivity email for unresolved work affecting a shared truck. Directory maintenance stays in the app. Eligibility, exact timing, device behavior and email limits are documented in [Pilot workflows and alerts](PILOT_WORKFLOW_ALERTS.md). |
+| Ship, test and operate | Local Chrome, installed emulator, server tests, migrations and hosted releases each have separate evidence. Use the emulator for native interactions and material visual changes and shut it down afterward. The November 30 handoff records Android 1.2.0 (12) available to Internal testers and submitted to Closed Alpha and listing review for Ethiopia and the United States with the twelve-account list. This candidate needs a newer build. Individual enrollment, phone installation, moving-phone GPS and tracker hardware still need verification. [Pilot release](https://github.com/falmata-tech/loadgistic/pull/48) · [Play history](operations/GOOGLE_PLAY_SETUP.md) |
+| Technical viability | The setup, role audit, access decisions, public copy and store tracks already have dated records. Current local workflows can support a supervised pilot. The number of registered customers alone does not establish concurrent capacity, mobile background reliability or monthly provider cost. The seven database queries in the 5,000-truck benchmark took 0.70–2.31 seconds locally. The public directory paginates by 40 providers, and the client collects the pages. One listed fleet with 5,015 trucks returned 1,013,502 uncompressed JSON bytes. Large-fleet expansion and weak-phone-network response still need a dedicated pilot check. |
+
+**December 2 verification**
+
+- The repository quality gate passed with 1,726 of 1,727 tests run. The opt-in
+  email delivery test also passed separately against the local Mailpit inbox.
+  All 477 mobile tests passed. Both TypeScript checks and mobile lint passed.
+  The production web build generated all 174 static pages. The build reported
+  CSS compatibility warnings for existing alignment rules. The migration 278
+  database security gate and 297 combined public/private filter checks passed.
+- An installed Android driver opened Updates and changed the reminder preference.
+  The database reflected both choices. The test account was removed and the
+  emulator was shut down. Desktop and phone-width browsers also followed
+  the reminder to the relevant editor and checked that resolving it cleared it.
+- A broker saw 40% free on the current trip. Filtering for fully reserved future
+  trips selected the right trip even when it ran back along the same corridor.
+  A third trip showed that its estimate was unknown. Chrome and the Expo web app
+  verified the route selection and photo control. Amharic, Afaan Oromo and Somali
+  fit the 320-pixel browser layout.
+- A driver uploaded a real test photo to a specific trip. The connected broker
+  opened it and lost access after the grant was revoked. Database tests also
+  exercised starting a photographed trip and removing a route during an upload.
+- Desktop and phone-width Chromium completed the four provider workflows. A
+  driver published Empty on a real planned route, reported 65% free, then went
+  Off Duty. Another driver started a fully reserved future trip at a fresh 35%
+  estimate and retained the other trip. Both clients saved and removed a
+  truck-specific preferred corridor. Text-only web saves use native form
+  encoding and keep repeated city fields in order.
+- A malformed viewport uncovered by the SQL regression suites now returns no
+  matches. The three discovery parity suites passed after migration 277.
+- Earlier runs exceeded the five-second limit. After migration 278, the
+  5,000-truck database fixture returned all expected rows. Transporter search
+  took 2.31 s, the provider map 0.80 s, route matching 1.99 s and the overview
+  1.49 s. Initial, filtered and continuation pages took 0.70–0.85 s. Exact
+  driver eligibility and ordered results matched the previous projection.
+  The benchmark transaction rolled back all test trucks and drivers.
+
+**What still needs a pilot or a separate release decision**
+
+- Android 1.2.0 (12) was available to Internal testers at the November 30
+  release handoff. Closed Alpha and five English listing updates had been sent
+  to Google for review. The twelve invited accounts and the two selected
+  countries establish eligibility. Individual enrollment, retention and
+  installation remain unverified. The directory, private route estimates and
+  reminders in this candidate need a newer signed build and matching screenshots.
+  [Internal testing link](https://play.google.com/apps/internaltest/4700942405023499701) · [Release record](https://github.com/falmata-tech/loadgistic/pull/48)
+- The phone supplies location for most pilot drivers. An emulator can exercise
+  permission, consent and navigation. A moving phone with the app backgrounded,
+  a closed-app notification on a physical device and a physical tracker still
+  require real devices. See [mobile qualification](operations/ANDROID_DEVICE_TESTING.md).
+- Desktop/mobile role reviews and SQL checks cover operational boundaries.
+  Staff work includes the existing Trust and Operations queues and scoped access.
+  New tracking requests and shipment issues are candidates for an additional
+  operational alert if pilot users miss those handoffs. Optional route photos,
+  optional undated plans and directory opt-out create no reminder obligation.
+- Public narrative uses geography-neutral language. City names on actual maps,
+  operator examples and the company's factual office address are retained.
+  The **Independent drivers** label covers owner-operators and self-managed
+  drivers. Ownership and permission remain facts about the individual vehicle.
+
+**Reusable role-audit prompt for another app**
+
+> Act as a real customer, every role that serves that customer, and the technical
+> lead deciding whether to launch. Read the app's current role and permission
+> model. Create disposable accounts with realistic records in an isolated
+> environment. Pick a complete customer job. Perform it through each role’s
+> ordinary screens on web and mobile, including the handoffs, and verify the
+> saved result from the receiving role. Exercise empty and populated states,
+> stale edits, retries, permission changes, denied actions and notification
+> delivery. Check the labels and evidence that a customer uses to make decisions.
+> Record what you actually did, where it failed and the user impact. Prioritize
+> fixes for the intended audience and budget. Identify checks that still need
+> a real device, provider integration or release. Keep a decision log when later
+> instructions replace earlier ones.
+
+## December 2 Tracking and Capacity integration audit
+
+The local database is at migration 259. The audit reproduced an incorrect load
+owner assessment after team attachment and stale confirmations that could change
+the published percentage after another load or a transfer of driver authority.
+The private map now prompts partners to confirm space while the transporter has
+a pending review. The decision and recovery notes are in [ADR-094](DECISIONS.md#adr-094--capacity-during-shared-load-tracking-2026-12-02).
+
+Rollback tests used a licensed broker and a separate enterprise with two
+shipments on one truck. They exercised request, acceptance, issues before and
+after Loading, mixed ownership, team attachment and detachment, licence expiry,
+delivery approval and cancellation. The stored estimate stayed at 40% until an
+authorized publisher changed it. Separate tests rejected stale confirmation
+with the previous estimate and review intact. Thirteen local SQL suites and
+the database security gate passed.
+
+A disposable broker, transporter and staff member exercised private vehicle
+sharing, Loading, team access, private-map confirmation and authorized Tracking
+in Chrome and Expo. The fixture cleanup completed. Desktop and phone Chrome
+also exercised the Tracking request and progress flows. Four-language marketing
+checks covered the restored headline and About-to-business-signup action.
+The installed Android development client showed the headline above the sample
+map, opened the Private Network entry and reached signup. The task emulator was
+shut down. The website, app, and Google Play listing source are local candidates.
+
+The final repository quality check passed all 1,717 tests and type checking.
+Mobile lint, type checking and all 469 tests passed. Both client suites now
+exercise a capacity form kept open as a second loading event arrives.
+
+## December 2 Example and Private Network candidate
+
+The local migration ledger includes 252–255. Public Capacity uses trusted example
+inventory. Eligible enterprises and licensed freight brokers land in their own
+Private Network and can find or invite transporters. Real vehicles are shared by
+explicit partner grant. Partial Capacity and Tracking show the status of other
+tracked load owners and guidance on trusting the transporter.
+
+The repository quality gate passed 1,715 tests. Mobile lint, type checking, and
+468 tests passed. The local SQL checks covered public isolation, broker licence
+expiry, exact vehicle grants, warning privacy, and map/search regressions.
+Chrome and Expo exercised the empty network, saved lanes, broker connection,
+transporter vehicle grant, partial-load notice, and staff access. The Android 35
+emulator opened the native share sheet with the transporter signup URL. The
+temporary emulator was shut down after verification.
+
+This candidate remains local. [ADR-093](DECISIONS.md#adr-093--example-and-private-networks-2026-12-02)
+covers rollout and recovery.
+
+## December 1 broker and fleet workflow candidate
+
+Local migrations 250 and 251 add a Capacity review on committed Loading,
+explicit confirmation of an unchanged estimate, private saved broker lanes,
+and scoped staff work queues. The [pilot workflow and alert notes](PILOT_WORKFLOW_ALERTS.md)
+record the role rules, delivery channels, and qualification evidence.
+
+## November 30 pilot consistency candidate
+
+The [product audit](PRODUCT_CONSISTENCY_AUDIT_2026-11-30.md) identified the
+example marketplace, independent report freshness, direct trips and proof
+labels as the first pilot changes. The local candidate projects no example
+callbacks, labels example signals and profiles, and uses the same Capacity and
+location freshness flags on web and Android. The broker's Network links to a
+connected provider's shared vehicles.
+
+The local migration ledger includes 248 for optional stops with a registered
+Tracking owner and 249 for the administrator's read-only Example activity page.
+The [local pilot fixture overlay](../resources/fixtures/local-broker-pilot.json)
+adds dated Planned offers, pending and expired evidence, and constrained driver
+access during fresh local fixture imports. Hosted migrations and app publication
+have their own release gates.
+
+Local readback checked all 88 example vehicles across seven pages and one
+example profile for contact removal. Chrome verified a transporter-created
+two-city shipment through guest access and the read-only admin status at
+desktop and phone widths. The broker rehearsal covered the scoped **Shared
+vehicles** link, staff read and write boundaries, and Tracking in Chrome and
+Expo. The Android 35 dev client displayed the example inventory label. Its
+vehicle selection ran into a loading timeout in the emulator. The same public
+loader completed in a local process, and the capacity detail was exercised in
+Expo. The task emulator was shut down after the check.
+
+The final local quality gate passed 1,710 repository tests. Mobile lint,
+type checking, and 466 mobile tests passed. Eight phone-width browser tests
+and four desktop workflows passed. The Tracking and platform-control SQL tests
+ran in rollback transactions, and the database security check passed.
 
 ## November 29 production and handoff
 

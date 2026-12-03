@@ -1,5 +1,78 @@
 # Architecture Decisions
 
+## ADR-095 — Transporter discovery and multiple private routes (2026-12-02)
+
+All Transporters is a separately opted-in directory. Public route markers use a
+published corridor's geometric midpoint or a published base city. The fleet pin
+uses its base city. Tracking, available space, planned routes and cargo photos
+are available through their existing private permissions. The signed-out private
+map uses operator-managed examples and a simulated photo request.
+
+A preferred corridor describes regular service in either direction. Owners can
+apply several to a fleet or a selection of vehicles. A planned route has an
+ordered set of cities. Its start and end are independent of other routes. Time
+windows are optional and may overlap between trips. A transporter may report
+an approximate reserved percentage for each future trip, including zero or
+100. Blank means unknown. An inquiry creates no booking. On starting a trip,
+the transporter confirms actual estimated space. Only then does the current
+marker change. Search checks the dates, direction and space on the same trip.
+Preferred routes describe service coverage and never establish availability. Vehicle reassignment and Off Duty retire the old assignment's plans.
+
+Apply the directory, route, evidence and reminder migrations before the clients. A withdrawn directory listing
+drops out on the next read. A private truck profile rechecks the selected
+workspace grant each time it opens. Rollback preserves saved routes by
+rolling clients back first and leaving the additive tables in place.
+
+## ADR-094 — Capacity during shared-load Tracking (2026-12-02)
+
+An agreement can be made before the truck reaches pickup. Loading opens one
+space review for the vehicle. Shared-map users see the last reported space with
+a prompt to confirm it directly. Only the current review recipient can renew
+that estimate against the current event. Normal edits, location updates and
+Tracking milestones retain their separate meanings.
+
+A broker-requested shipment derives its workspace from the agreement. A
+provider-started shipment derives its business from the registered owner's
+active sharing decision. Check the captured owner and current licence on each
+assessment. Other customers see a combined state for onboard loads, with their
+own shipment excluded from Tracking detail. The public sample message can
+illustrate the feature. A private result always uses the assessed records.
+
+Apply migrations 256–259 before the clients. A vehicle index bounds the search
+for onboard loads as shipment history grows. These migrations change read projections and
+confirmation validation without rewriting historical loads or estimates. For
+recovery, keep the database guards and roll the compatible clients back first.
+Observe stale confirmations through the Capacity conflict response. The focused
+rollback regressions are in `example-private-network.sql` and `capacity-reported-space.sql`.
+
+## ADR-093 — Example and Private Networks (2026-12-02)
+
+Migrations 252–255 make public Capacity an operator-managed Example Network. The
+public map, search, and vehicle reads require trusted example-account provenance.
+Real transporters publish privately and explicitly share each vehicle. Existing
+partner grants from the old combined mode remain valid. Legacy public-only
+vehicles become unshared until the provider saves private sharing and grants access.
+
+Enterprises and freight brokers land in Private Network. New brokers activate
+network access through a current, approved freight broker licence for their exact
+workspace. A licence reviewed under the older generic document category requires
+a new freight broker licence review. Transporters handle incoming requests and
+select which vehicles to share. Historical shipment participants retain their
+authorized Tracking. New signup offers Freight Broker and Enterprise.
+
+The partial-capacity warning reports whether current other Tracking loads have
+verified shipment owners. A shipment owner qualifies through an active, approved
+business licence for the workspace. The warning has an explicit unconfirmed
+state and advises users to work with a transporter they trust. It excludes the
+current shipment and exposes no other shipment details. Example Network shows
+this scenario as an illustration. The signed-in map starts with live private
+data or an invitation guide when empty.
+
+Apply schema 252–255 before publishing clients that use the new contracts. Retain
+vehicle, connection, and Tracking history during recovery. Resolve a rejected
+rollout with a forward migration that keeps the example-only public boundary.
+See [current release status](PROGRESS.md) for local and hosted evidence.
+
 ## ADR-092 — Public provider fleet maps and video covers
 
 The provider profile uses the public Capacity feed filtered by its canonical handle, including all cursor pages. The fleet directory retains entries without a public map location. Independent and fleet owners can explicitly attach a YouTube cover. A separate optional ID preserves the privacy of historical personal media. Migration 237 adds that field to the existing profile commands.
@@ -2499,3 +2572,13 @@ Web and Expo continue to call the same no-argument public identity RPC. Migratio
 235 runs that entry point with the caller’s privileges and confines its privileged
 read to the unexposed loadgistic_identity schema. The underlying projection still
 resolves account and organization from the authenticated session. See FEAT-SEC-001.
+
+## December 1 — Capacity confirmation and broker lanes
+
+Create a vehicle-scoped Capacity review in the Loading transaction and resolve
+the current authorized publisher when reading or dispatching it. A review can
+prompt users to check the offer. An explicit confirmation updates the reported
+estimate time and can clear only the matching review. Keep saved broker searches
+private to the member and workspace, and re-run them against current grants.
+Reuse Updates and opt-in notification delivery for immediate work. Keep email
+for access and shipment records. See [pilot workflows and alerts](PILOT_WORKFLOW_ALERTS.md).

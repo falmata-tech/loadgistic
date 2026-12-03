@@ -3,11 +3,34 @@ id: FEAT-MKT-001
 title: Frictionless public capacity marketplace
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-CAP-001, FEAT-FTR-001, FEAT-PRV-001, FEAT-SPN-001, FEAT-TRK-001, FEAT-VER-001]
 problem: Manufacturers, workshops, growers, producers, and other capacity seekers need to discover legitimate road-freight options immediately without creating an account or posting demand.
-behavior: A persistent public application shell gives each primary visitor task its own route-level workspace. `/` is the canonical capacity map with Open Market selected by default; `/?view=private` uses the same page with a record-free map and a sign-in action for visitors; `/shared-capacity` redirects to that private view, `/track` is private shipment Tracking after a direct agreement, `/featured` is the seven-day Daily Featured Trucks programme, and About retains its own route. Together they present Loadgistic as a transport-capacity sharing and shipment-tracking platform without exposing internal product terminology in interface copy. Public navigation uses Capacity, Track, Featured, then About. One introduction and an Open Market / Private Network selector sit above the map. Transporter signup remains directly available from Login without consuming a primary navigation destination. The Market and Featured data trees are not rendered together. Transporter search identifies public profiles backed by eligible assigned trucks; an explicit Show trucks action applies the chosen profile to the map while truck filters remain separate. Truck configurations, current load, published location source, stops and freshness support several alternative choices within each group; separate groups and all selected reviewed-document requirements still combine. The driver-selected full/shared load preference remains part of capacity matching, while the separate visitor Space needed control is absent. There is no separate Provider Market or provider map. Detailed product education lives on About. Shipment-demand posting, a public Shipment Board, and capacity-seeker signup are absent.
+behavior: The public transporter directory shows opt-in profiles, fleets at their published base city, and single trucks at the midpoint of their preferred city corridor. Visitors can open public contact methods. Signed-out Private Network demonstrates example capacity and photo requests. Signed-in enterprises and licensed brokers see their own private vehicles and can discover or invite new partners.
 contracts: [PublicAppShell, PublicWorkspaceNavigation, PublicMarketplaceView, PublicCapacityProjection, PublicTrackingEntry, LocationConsentPrompt, ProgressiveCapacityMap]
 observability: [public_workspace_navigation, public_capacity_query, public_tracking_entry, location_consent_outcome, anonymous_projection_review]
 rollout: Release the public capacity surface with retired-route redirects, purge fake local demand records, and require a backup plus operator approval before any destructive cloud purge.
 ---
+
+## Directory discovery and private map preview — December 2
+
+Given a transporter publishes their profile and opts into the public map, when
+a visitor selects the transporter, they can open the published profile, choose
+a fleet truck, and inspect preferred routes and current reviewed credentials.
+A single truck appears at the midpoint of its first published preferred route.
+The base city is the labeled fallback. No GPS or phone fix, planned journey,
+load state, available space, customer or cargo photo enters this directory.
+Withdrawing the listing removes the entire account from the next read.
+
+Given the owner saves multiple ordered corridors for the whole fleet or selected vehicles, a new fleet vehicle inherits the fleet-wide corridors. A vehicle keeps its own scoped corridors across driver reassignment. Existing driver-pair preferences retain their assignment checks. Each matching private vehicle exposes all its preferred corridors independently of its planned trip.
+
+When people compare transporters, the directory can filter by operator type, base, equipment, two cities on one preferred route and current reviewed evidence on that same truck. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. An operator-managed example has one label on its selected profile card. The server verifies ownership before setting that flag. A selected directory card keeps the map, transporter identity and profile/network actions accessible while the visitor scrolls fleet vehicles, reviewed vehicle evidence and bidirectional preferred corridors. On compact screens the card can expand for a longer route or vehicle list and return to the same selection. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
+
+Given a visitor wants a relationship, their network action opens business signup.
+An eligible signed-in business can request the selected transporter through its
+ordinary Network permissions. The transporter retains control of vehicle sharing.
+
+Given a visitor opens Private Network, they can interact with operator-managed
+examples, inspect an illustrative cargo photo and try requesting an update.
+The preview cannot write a real request or notify a driver. The signup and sign-in
+actions remain reachable below the map. Authenticated private maps use real grants.
 
 ## Visible Capacity freshness — November13 owner direction
 
@@ -327,17 +350,44 @@ Verification: `tests/sql/public-map-assigned-driver-cost.sql`, required by the
 CI SQL loop, `tests/e2e/mobile-transporter-search.spec.ts`, and the additional
 unscoped initial/filter/continuation calls in `scripts/market-scale-audit.mjs`.
 
-Given at least 5,000 disposable, eligible vehicles with distinct assigned Drivers under
-one published provider\
-When the real Transporter search requests their shared first-name term\
-Then its first page contains 15 profiles, its total includes every synthetic Driver
-and the provider, and its response stays bounded\
+Given at least 5,000 disposable, explicitly shared vehicles with distinct assigned
+drivers under one published, reviewed, operator-designated example fleet\
+When Transporter search requests that fleet's handle\
+Then the result contains one company, its matching-truck count includes all
+5,000 synthetic vehicles, and its response stays bounded\
 And the normal no-text vehicle-map page and route-filtered page for the
 selected provider, plus the map overview, remain bounded and complete\
 And provider-scoped map optimization preserves the exact vehicle rows, order,
 public fields, publication eligibility, sharing rules and cursor behavior\
 And each measured query stays within the existing five-second scale limit\
 And all synthetic vehicles and identities are rolled back afterward.
+
+The seven timed calls cover company search, its vehicle page, its route-filtered
+vehicle page, overview clusters, and the initial, filtered and continuation pages
+of the unscoped map. A failed timing still reports all completed measurements
+and post-rollback fixture counts. To investigate, set `MARKET_SCALE_DIAGNOSTICS`
+to a measured path (`profile`, `map`, `route`, `overview`, `initial`, `filtered`,
+or `continuation`) or `all`. The optional replay runs after the timed calls and
+saves the installed SQL plans and helper timings under the ignored `.local` directory.
+A fleet that already opted into the public directory also has its single-provider
+response size and latency observed after the seven gates. That observation has
+a 30-second diagnostic limit and never changes directory consent.
+
+On December 2, 2026, local migration 278 passed exact ordered map-page,
+profile-search and cluster parity, fleet and independent driver authorization
+checks, and all seven measurements. The 5,000-truck fixture measured 2.311 s
+for company search, 0.804 s for its vehicle page, 1.990 s for its route search,
+1.486 s for overview, and 0.704, 0.854 and 0.767 s for the unscoped initial,
+filtered and continuation pages. The cluster counted all 5,000 synthetic
+trucks and every vehicle page returned 15 rows. The rollback left zero
+synthetic trucks or identities. In the same run the batched lookup emitted
+5,088 authorized pairs in about 99 ms. Checking the previous scalar helper
+on the 5,000 fixture vehicles took 2.883 s.
+
+The listed fleet's optional directory result included 5,015 trucks, took
+0.700 s in PostgreSQL and occupied 1,013,502 bytes before compression. This
+measures the database response. Cellular transfer, Android rendering and
+multi-user concurrency require separate evidence.
 
 `scripts/market-scale-audit.mjs` exercises the actual profile-search RPC and
 these separate map paths. Its October 19 CI run failed the older map-text search

@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "scope": "LOCAL_FIXTURES",
+  "journeys": [
+    {
+      "id": "cap-public-102",
+      "vehicle_id": "veh-public-fleet-01-3",
+      "journey_start_at": "2026-09-05T04:00:00Z",
+      "journey_end_at": "2026-09-05T16:00:00Z"
+    },
+    {
+      "id": "cap-public-109",
+      "vehicle_id": "veh-public-fleet-01-10",
+      "journey_start_at": "2026-09-06T06:00:00Z",
+      "journey_end_at": "2026-09-06T08:00:00Z"
+    }
+  ],
+  "documents": [
+    {
+      "subject_type": "VEHICLE",
+      "file_path": "fixture/verification-document.jpg",
+      "mime_type": "image/jpeg",
+      "submitted_by": "user-public-fleet-07",
+      "submitted_at": "2026-09-03T08:00:00Z",
+      "id": "pilot-fleet-07-14-pending-ownership",
+      "subject_id": "veh-public-fleet-07-14",
+      "verification_type": "VEHICLE_OWNERSHIP",
+      "document_name": "Vehicle ownership submitted for review",
+      "original_name": "Example vehicle ownership.jpg",
+      "status": "PENDING"
+    },
+    {
+      "subject_type": "VEHICLE",
+      "file_path": "fixture/verification-document.jpg",
+      "mime_type": "image/jpeg",
+      "submitted_by": "user-public-fleet-07",
+      "submitted_at": "2026-07-04T08:00:00Z",
+      "id": "pilot-fleet-07-15-expired-licence",
+      "subject_id": "veh-public-fleet-07-15",
+      "verification_type": "VEHICLE_OPERATING_LICENSE",
+      "document_name": "Expired example operating licence",
+      "original_name": "Example expired operating licence.jpg",
+      "status": "APPROVED",
+      "expires_on": "2026-07-31",
+      "reviewed_by": "user-admin",
+      "reviewed_at": "2026-07-05T13:00:00Z",
+      "review_note": "Example of a previously reviewed licence that requires renewal."
+    }
+  ],
+  "driverAccess": [
+    {
+      "vehicleId": "veh-public-fleet-07-14",
+      "userId": "user-public-fleet-driver-104",
+      "canManageCapacity": 0,
+      "canManageTracking": 1
+    }
+  ]
+}

@@ -7,7 +7,8 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {capacityLoadPreference} from '../src/lib/capacity-load-preferences.js';
 import * as capacitySpace from '../src/lib/capacity-space-estimate.js';
-import {localizedUpdateLabel} from '../src/lib/i18n/update-label.js';
+import {capacityMatchMessages} from '../src/lib/capacity-offer-decision.js';
+import {localizedSavedUpdate,localizedUpdateLabel} from '../src/lib/i18n/update-label.js';
 
 const t=(message,values={})=>message.replace(/\{([^}]+)\}/g,(_,key)=>String(values[key]??''));
 const dependencies={
@@ -15,14 +16,14 @@ const dependencies={
  'react/jsx-runtime':jsxRuntime,'next/link':{__esModule:true,default:'a'},
  'lucide-react':{Building2:()=>null,CalendarClock:()=>null,MapPinned:()=>null,Phone:()=>null},
  './localization':{Text:({message,values})=>t(message,values),useTranslation:()=>({t})},
- '@/lib/capacity-sharing':{capacitySharingLabel:()=>''},'@/lib/i18n/update-label.js':{localizedUpdateLabel},
+ '@/lib/capacity-sharing':{capacitySharingLabel:()=>''},'@/lib/i18n/update-label.js':{localizedUpdateLabel,localizedSavedUpdate},'@/lib/capacity-offer-decision.js':{capacityMatchMessages},
  '@/lib/capacity-load-preferences':{capacityLoadPreference},'@/lib/capacity-space-estimate.js':capacitySpace,
  './truck-document-summary':{TruckDocumentSummary:()=>null},
  '@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle-configurations/cargo-van.jpg'},
  './public-truck-presentation.module.css':{__esModule:true,default:{summary:'summary'}},
  './public-identity-image':{PublicIdentityImage:()=>null},
  './public-identity-image.module.css':{__esModule:true,default:{mapPerson:'person'}},
- './truck-authority':{TruckAuthorityBadges:()=>null},'./cargo-space-photo-panel':{BusinessCargoSpacePhoto:()=>null}
+ './partial-load-warning':{PartialLoadWarning:()=>null},'./truck-authority':{TruckAuthorityBadges:()=>null},'./example-cargo-photo':{ExampleCargoPhoto:()=>null},'./cargo-space-photo-panel':{BusinessCargoSpacePhoto:()=>null}
 };
 const compiled=ts.transpileModule(readFileSync('src/components/map-truck-details.tsx','utf8'),{
  compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
@@ -33,13 +34,31 @@ new Function('require','exports',compiled)(name=>{
 },exported);
 const base={provider_name:'Public provider',provider_handle:'public-provider',status:'EMPTY',assigned_driver_first_name:'Assigned',capacity_updated_label:'Updated today',location_updated_label:'Location updated today'};
 
-test('web details display trusted Example account separately from a saved synthetic location',()=>{
- const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,account_is_demo:true,location_is_demo:false}}));
- assert.match(html,/Example account/);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
+test('web details label example vehicles and suppress their contact actions',()=>{
+ const contacts={assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'};
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
+ assert.match(html,/>Example vehicle</);assert.match(html,/>Profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
+ assert.doesNotMatch(html,/tel:|1202555010[01]/);
+ const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
+ assert.doesNotMatch(disclosed,/>Example vehicle</);
+ assert.match(disclosed,/vehicle summary · Example vehicle/);
+ assert.doesNotMatch(disclosed,/tel:/);
  for(const account_is_demo of [false,undefined,null,'true',1]){
-  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
-  assert.doesNotMatch(normal,/Example account/);
+  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
+  assert.doesNotMatch(normal,/Example vehicle/);
+  assert.match(normal,/href="tel:\+12025550100"/);
  }
+});
+
+test('web details distinguish capacity freshness, last reported area, and missing location',()=>{
+ const read=truck=>renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...truck}}));
+ const old=read({capacity_confirmation_needed:true,location_is_last_reported:true,location_lat:9,location_lng:38});
+ assert.match(old,/Confirm availability directly/);
+ assert.match(old,/Last reported area/);
+ const fresh=read({capacity_confirmation_needed:false,location_is_last_reported:false,location_lat:9,location_lng:38});
+ assert.doesNotMatch(fresh,/Confirm availability directly|Last reported area|Location unavailable/);
+ assert.match(read({location_lat:null,location_lng:null}),/Location unavailable/);
+ assert.doesNotMatch(read({current_signal_geometry_visible:false}),/Location unavailable/);
 });
 
 test('only the two trusted fixture namespaces identify an example account',async()=>{

@@ -7,13 +7,14 @@ import {dateOnly} from '../src/lib/date-calendar.js';
 import {trackingRoute,trackingMapLocation,trackingPublicTruck} from '../src/lib/tracking-map.js';
 import {phoneInstallationProof} from '../src/lib/phone-location-contract.js';
 import {providerTrackingRecipientDigest} from '../src/lib/security.js';
+import {partialLoadOwnerStates} from '../src/lib/partial-load-owners.js';
 const id='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002',staff='00000000-0000-4000-8000-000000000003';
 function compile(path,ports){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))));
  const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText,exports={};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;}
 const tracking=compile('src/lib/mobile/tracking-contract.ts',{z,dateOnly,trackingRoute,trackingMapLocation,trackingPublicTruck,phoneInstallationProof});
-const domain=compile('src/lib/tracking-sharing/domain.ts',{z,guestTrackingDetail:tracking.guestTrackingDetail,trackingSummary:tracking.trackingSummary});
+const domain=compile('src/lib/tracking-sharing/domain.ts',{z,partialLoadOwnersSchema:z.enum(partialLoadOwnerStates),guestTrackingDetail:tracking.guestTrackingDetail,trackingSummary:tracking.trackingSummary});
 const {trackingSharingService}=compile('src/lib/tracking-sharing/server.ts',{...domain,providerTrackingRecipientDigest,createSupabaseAdminClient(){throw Error('Tests must inject the bounded RPC port');}});
 const {accountOwnerVerification}=compile('src/lib/tracking-sharing/account-owner.ts',{providerTrackingRecipientDigest,TrackingSharingError:domain.TrackingSharingError});
 const sharing={shipmentId:id,revision:1,canInvite:true,viewers:[],business:null,staff:[]};
@@ -113,8 +114,11 @@ test('workspace proof read denies staff before private file access',async()=>{
  assert.equal(response.status,200);assert.deepEqual(await response.json(),{base64:'cHJvb2Y=',mimeType:'image/png'});assert.equal(reads,1);
 });
 test('business detail minimizes private data and rejects a hidden position or delegated approval',()=>{
- const input=raw();input.shipment.privateToken='PRIVATE';input.shipment.latest_location={location_lat:1,location_lng:2};input.shipment.events[0].proof_url='PRIVATE';input.shipment.events[0].location_lat=1;
+ const input=raw();input.shipment.privateToken='PRIVATE';input.shipment.partial_load_owners='UNCONFIRMED';input.shipment.latest_location={location_lat:1,location_lng:2};input.shipment.events[0].proof_url='PRIVATE';input.shipment.events[0].location_lat=1;
  const result=domain.businessTrackingProjection(input,other,id),serialized=JSON.stringify(result);
+ assert.equal(result.partialLoadOwners,'UNCONFIRMED');
+ input.shipment.partial_load_owners={ownerId:'PRIVATE'};
+ assert.equal(domain.businessTrackingProjection(input,other,id).partialLoadOwners,undefined);
  assert.equal(result.shipment.current_location,null);assert.equal(result.shipment.can_view_location,false);assert.equal(serialized.includes('PRIVATE'),false);assert.equal(serialized.includes('latest_location'),false);assert.equal(serialized.includes('proof_url'),false);assert.equal(serialized.includes('location_lat'),false);
  for(const patch of [{current_location:{location_lat:1,location_lng:2}},{can_approve:true},{can_share:true},{recipient_role:'OWNER'}])assert.throws(()=>domain.businessTrackingProjection({...raw(),shipment:{...raw().shipment,...patch}},other,id),/TRACKING_UNAVAILABLE/);
  assert.throws(()=>domain.businessTrackingProjection(raw(),id,id),/TRACKING_UNAVAILABLE/);
