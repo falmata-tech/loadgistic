@@ -147,7 +147,7 @@ function CreateTrackingSession({workspaceId,onCreated,onCancel}:{workspaceId:str
   <Copy message="Save the route, then choose a vehicle to invite." />
   <PlacePicker label="Pickup city" value={pickup} onChange={setPickup} disabled={disabled} />
   <PlacePicker label="Passing through city (optional)" value={passing} onChange={setPassing} disabled={disabled} />
-  {passing.placeRef&&<Button secondary message="Remove stop" disabled={disabled} onPress={()=>setPassing(emptyPlace())} />}
+  {Boolean(passing.placeRef)&&<Button secondary message="Remove stop" disabled={disabled} onPress={()=>setPassing(emptyPlace())} />}
   <PlacePicker label="Delivery city" value={delivery} onChange={setDelivery} disabled={disabled} />
   <Field message="Your shipment reference (optional)" value={brokerReference} onChangeText={setBrokerReference} maxLength={80} editable={!disabled} />
   <Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!disabled} />
