@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {BackHandler,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
-import {useFocusEffect} from 'expo-router';
+import {useFocusEffect,useIsFocused} from 'expo-router';
 import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
 import {Map,Camera,GeoJSONSource,Layer,type CameraRef,type MapRef} from './map-platform';
 import {mapStyle} from './map-style';
@@ -19,6 +19,7 @@ import {directoryGroupLabel,directoryFleet,directoryGroups,directoryMarkerLabel,
 
 const directoryMaxZoom=20;
 export function TransporterDirectory({handle='',business=false,signedIn=false,initialQuery=''}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string}){
+ const focused=useIsFocused();
  const {t}=useLanguage(),{blocked}=useBlockedProviders(),cam=useRef<CameraRef>(null);
  const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
  const cameraState=useRef<{zoom:number;target:number|null;settleBy:number}>({zoom:5,target:null,settleBy:0});
@@ -60,13 +61,13 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  const viewport=callouts.value;
  useEffect(()=>{
   const instance=map.current;
-  if(!instance||!ready||!viewport.size)return;
+  if(!focused||!instance||!ready||!viewport.size)return;
   let active=true;
   void Promise.all(groups.map(group=>instance.project(group[0].point))).then(points=>{
    if(active)setProjected({source:groups,points});
   }).catch(()=>{if(active)setProjected(null);});
   return ()=>{active=false;};
- },[groups,ready,viewport.camera,viewport.size]);
+ },[focused,groups,ready,viewport.camera,viewport.size]);
  const {slots,overflow,tray}=useMemo(()=>{
   if(!viewport.size||projected?.source!==groups)return {slots:[],overflow:[],tray:null};
   const [width,height]=viewport.size;
@@ -84,7 +85,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   if(bounds[0]===bounds[2]&&bounds[1]===bounds[3])cam.current.easeTo({center:[bounds[0],bounds[1]],zoom:8,duration:0});
   else cam.current.fitBounds(bounds,{padding:{top:48,right:36,bottom:64,left:36},duration:0});
  },[frame,restoredCamera]);
- useEffect(()=>{if(ready)fit();},[ready,fit]);
+ useEffect(()=>{if(focused&&ready)fit();},[focused,ready,fit]);
  function select(p:DirectoryProvider,v?:DirectoryTruck){nav.select(p.handle,v&&directoryFleet(p)?v.id:'');setFilterOpen(false);}
  function openPin(members:DirectoryMarker[],points:Point[],now:number){
   const action=directoryClusterTap(members,cameraState.current,now,directoryMaxZoom,viewport.size?{points,viewport:viewport.size}:undefined);

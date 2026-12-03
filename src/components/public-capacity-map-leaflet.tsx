@@ -13,6 +13,7 @@ import { isTrailerVehicleConfiguration, vehicleConfigurationImage } from '@/lib/
 import { BaseMapTiles } from '@/components/base-map-tiles';
 import { buildCapacityMarkerGroups } from '@/lib/capacity-map-clustering';
 import {capacityHoverPlacement} from '@/lib/capacity-hover-placement.js';
+import {capacityClusterCallouts} from '@/lib/capacity-cluster-callouts.js';
 import {capacityLeafletPaint,capacityRouteStyle} from '@/lib/capacity-route-style.js';
 import {RouteStops} from './route-stops';
 import {CapacityRouteKey} from '@/components/capacity-route-key';
@@ -366,7 +367,7 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
   // Leave room for the toolbar, attribution and popup chrome. The scrollable
   // list still shows one full touch target on the shortest map.
   const pickerListHeight=pickerMapSize?Math.min(136,Math.max(44,pickerMapSize.y-(shortPicker?134:180))):0;
-  type MarkerGroup={key:string;status:'EMPTY'|'PARTIAL';memberIds:string[];anchor:{lat:number;lng:number};visualOffset:{x:number;y:number}};
+  type MarkerGroup={key:string;status:'EMPTY'|'PARTIAL'|'FULL';memberIds:string[];anchor:{lat:number;lng:number};visualOffset:{x:number;y:number}};
   const clusteredGroups:MarkerGroup[]=React.useMemo(()=>{
     if(selected)return [] as MarkerGroup[];
     const entries=items.flatMap(item=>{
@@ -381,6 +382,14 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
     const renderBounds=map.getBounds().pad(.35);
     return clusteredGroups.filter(group=>renderBounds.contains([group.anchor.lat,group.anchor.lng]));
   },[clusteredGroups,map,revision]) as MarkerGroup[];
+  const callouts=React.useMemo(()=>{
+    const frame=map.getSize();
+    const records=groups.filter(group=>group.memberIds.length>1).map(group=>{
+      const p=map.latLngToContainerPoint([group.anchor.lat,group.anchor.lng]);
+      return {key:group.key,status:group.status,point:[p.x,p.y],spread:[group.visualOffset.x,group.visualOffset.y]};
+    });
+    return capacityClusterCallouts(records,[frame.x,frame.y]);
+  },[groups,map,revision]);
   const itemById:Map<string,Signal>=React.useMemo(()=>new Map(items.map(item=>[item.id,item])),[items]) as Map<string,Signal>;
   const tooltipopen=(event:L.TooltipEvent)=>fitMarkerTooltip(map,event);
   const singleMarker=(item:Signal,key:string,position:[number,number],visualOffset:[number,number])=>{
@@ -411,7 +420,7 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
     const statusLabel=capacityMarkerLabel(group.status);
     const statusClass=statusLabel.toLowerCase();
     const isOwn=groupItems.some(item=>ownSignalIds.has(item.id));
-    const icon=leafletCalloutIcon({className:`capacity-map-cluster ${statusClass}${isOwn?' own-vehicle':''}`,html:`<span>${groupItems.length}</span><small>${String(t(statusLabel)).replace(/[&<>]/g,(char:string)=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;' } as Record<string,string>)[char])}</small>${isOwn?'<b class="own-vehicle-mark" aria-hidden="true">★</b>':''}`,size:[58,58],placement:leafletMarkerPlacement(map,groupPoint,[58,58],visualOffset)});
+    const icon=leafletCalloutIcon({className:`capacity-map-cluster ${statusClass}${isOwn?' own-vehicle':''}`,html:`<span>${groupItems.length}</span><small>${String(t(statusLabel)).replace(/[&<>]/g,(char:string)=>({ '&':'&amp;', '<':'&lt;', '>':'&gt;' } as Record<string,string>)[char])}</small>${isOwn?'<b class="own-vehicle-mark" aria-hidden="true">★</b>':''}`,size:[58,58],placement:leafletMarkerPlacement(map,groupPoint,[58,58],visualOffset,[58,58],callouts.get(group.key) as [number,number])});
     const countLabel=`${isOwn?t('Your vehicles')+' · ':''}${t(capacityClusterLabel(group.status),{count:groupItems.length})}`;
     const eventHandlers=canZoom
       ? markerActivation(()=>map.setView(groupPoint,Math.min(MAX_CAPACITY_ZOOM,zoom+2),{animate:false}))

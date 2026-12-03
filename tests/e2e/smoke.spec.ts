@@ -508,16 +508,15 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible({timeout:30_000});
   const initialClusters=page.locator('.capacity-map-cluster:visible');
   if(await initialClusters.count()){
-    const clusterStatuses=await initialClusters.evaluateAll((clusters:any[])=>clusters.map(cluster=>({empty:cluster.classList.contains('empty'),partial:cluster.classList.contains('partial'),label:cluster.textContent?.trim()})));
-    expect(clusterStatuses.every((cluster:{empty:boolean;partial:boolean;label?:string})=>cluster.empty!==cluster.partial)).toBe(true);
-    expect(clusterStatuses.every((cluster:{empty:boolean;partial:boolean;label?:string})=>/Empty|Partial/.test(cluster.label||''))).toBe(true);
+    const clusterStatuses=await initialClusters.evaluateAll((clusters:HTMLElement[])=>clusters.map(cluster=>({states:['empty','partial','full'].filter(status=>cluster.classList.contains(status)),label:cluster.textContent?.trim()})));
+    expect(clusterStatuses.every((cluster:{states:string[];label?:string})=>cluster.states.length===1&&cluster.label?.toLowerCase().endsWith(cluster.states[0]))).toBe(true);
     expect(clusterStatuses.every((cluster:{label?:string})=>Number.parseInt(cluster.label||'0',10)<=8)).toBe(true);
   }
   // Assert settled labels after automatic viewport loading.
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
   await expect(page.getByText('Loading vehicles in this map area…',{exact:true})).toHaveCount(0,{timeout:20000});
   await expect.poll(async()=>{
-    const labels=await page.locator('.capacity-map-cluster small:visible').evaluateAll((elements:any[])=>elements.map(label=>{const box=label.getBoundingClientRect();const marker=label.closest('.capacity-map-cluster');return{status:marker?.classList.contains('partial')?'PARTIAL':'EMPTY',left:box.left,right:box.right,top:box.top,bottom:box.bottom};}));
+    const labels=await page.locator('.capacity-map-cluster small:visible').evaluateAll((elements:any[])=>elements.map(label=>{const box=label.getBoundingClientRect();const marker=label.closest('.capacity-map-cluster');return{status:['empty','partial','full'].find(status=>marker?.classList.contains(status)),left:box.left,right:box.right,top:box.top,bottom:box.bottom};}));
     return labels.every((label:any,index:number)=>labels.slice(index+1).every((other:any)=>label.status===other.status||label.right<=other.left||other.right<=label.left||label.bottom<=other.top||other.bottom<=label.top));
   },{timeout:10000}).toBe(true);
   await expect(page.locator('.ethiopia-map-label')).toHaveCount(0);

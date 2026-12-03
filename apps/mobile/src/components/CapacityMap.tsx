@@ -59,9 +59,11 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const ownSources={EMPTY:ownEmptySource,PARTIAL:ownPartialSource,FULL:ownFullSource};
  const [error,setError]=useState(''),[ready,setReady]=useState(false),[zoom,setZoom]=useState(5),[visible,setVisible]=useState<VisiblePoint[]>([]);
  const fitted=useRef(false),signature=useRef('');
+ const showingSelection=Boolean(selected);
  const visibleQuery=useRef<ReturnType<typeof createVisibleQuery<VisiblePoint[]>>|null>(null);
  useEffect(()=>{
   const query=createVisibleQuery(async()=>{
+   if(showingSelection||!map.current)return [];
    const groups=await Promise.all(capacityStatuses.flatMap(status=>[false,true].map(async mine=>renderedCapacityPoints(await map.current?.queryRenderedFeatures({layers:mine?ownLayerIds(status):capacityLayerIds(status)})||[],status,mine))));
    const unique=new globalThis.Map<string,VisiblePoint>();
    for(const point of groups.flat())unique.set(point.key,point);
@@ -69,7 +71,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   },values=>{const next=JSON.stringify(values);if(signature.current!==next){signature.current=next;setVisible(values);}});
   visibleQuery.current=query;
   return()=>{query.close();visibleQuery.current=null;};
- },[]);
+ },[showingSelection]);
  const ownIds=useMemo(()=>new Set(ownSignalIds),[ownSignalIds]);
  const data=useMemo(()=>capacityMapData(items.filter(item=>!ownIds.has(item.id))),[items,ownIds]);
  const ownData=useMemo(()=>capacityMapData(items.filter(item=>ownIds.has(item.id))),[items,ownIds]);
