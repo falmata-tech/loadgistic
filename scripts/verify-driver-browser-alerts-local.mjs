@@ -1,3 +1,4 @@
+import {createAuditUser} from './local-scenario-user.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -16,7 +17,7 @@ const browser=await chromium.launch({headless:true,channel:'chromium'}),expect=b
 let stage='setup',currentPage,shipmentId,vehicleId,providerId,chatId;
 const checked=result=>{if(result.error)throw Error('LOCAL_FIXTURE_OPERATION_FAILED');return result.data;};
 const rpc=async(name,args)=>checked(await db.rpc(name,args));
-async function identity(label){const email=`alert-audit-${label}-${suffix}@example.test`,user=checked(await db.auth.admin.createUser({email,email_confirm:true})).user;users.push(user.id);return {...user,email};}
+async function identity(label){const email=`alert-audit-${label}-${suffix}@example.test`,user=checked(await createAuditUser(db,{email,email_confirm:true})).user;users.push(user.id);return {...user,email};}
 async function login(user){const generated=checked(await db.auth.admin.generateLink({type:'magiclink',email:user.email})),client=createClient('http://127.0.0.1:55321',anon,{auth:{persistSession:false,autoRefreshToken:false}});clients.push(client);return checked(await client.auth.verifyOtp({type:'magiclink',token_hash:generated.properties.hashed_token})).session;}
 async function context(){const value=await browser.newContext({viewport:{width:412,height:915},permissions:['notifications'],extraHTTPHeaders:{'x-forwarded-for':'127.0.0.248'}});contexts.push(value);return value;}
 async function webPage(user){const c=await context(),session=await login(user);await c.addCookies(createChunks('sb-127-auth-token','base64-'+Buffer.from(JSON.stringify(session)).toString('base64url')).map(cookie=>({...cookie,url:web,sameSite:'Lax'})));const page=await c.newPage();page.on('pageerror',error=>errors.push(error.name));return page;}

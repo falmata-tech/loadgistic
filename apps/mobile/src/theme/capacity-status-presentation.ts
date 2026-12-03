@@ -1,1 +1,1 @@
-export {capacityMapColors,capacityStatusPresentation} from '../../../../src/lib/capacity-status-presentation.js';
+export {capacityMapColors,capacityStatusPresentation,capacityMarkerLabel,capacityClusterLabel} from '../../../../src/lib/capacity-status-presentation.js';

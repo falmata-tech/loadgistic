@@ -50,3 +50,14 @@ test('mobile workspace does not launder an old manual report into a current Phon
   assert.equal(Object.hasOwn(truck,'canSetManualLocation'),false);
  }
 });
+test('a change of selected source preserves the provenance of the displayed fix until a newer fix wins',async()=>{
+ const {selectedCapacityFix}=await import('../src/lib/capacity-location-selection.js');
+ const published={updatedAt:'2026-01-02T10:00:00Z',lat:9,lng:38};
+ const phone={updatedAt:'2026-01-02T11:00:00Z',lat:10,lng:38};
+ const input={published,publishedSource:'TELEMATICS',selection:{source:'MOBILE',selectedAt:'2026-01-02T10:30:00Z'}};
+ assert.equal(selectedCapacityFix(input).source,'TELEMATICS');
+ assert.equal(selectedCapacityFix({...input,phone}).source,'MOBILE');
+ assert.equal(selectedCapacityFix({...input,selection:{source:'GPS'},phone}).source,'TELEMATICS');
+ assert.equal(selectedCapacityFix({...input,selection:{source:'NONE'},phone}).source,null);
+ assert.equal(selectedCapacityFix({...input,publishedSource:null}).source,null);
+});

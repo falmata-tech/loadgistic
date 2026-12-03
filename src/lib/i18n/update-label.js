@@ -11,7 +11,7 @@ export function localizedUpdateLabel(label, t, kind = 'capacity') {
     : value === `${subject} updated within the past month` ? t('Past month')
     : value === `${subject} last updated over a month ago` ? t('Over a month')
     : t('Time unknown');
-  return t(kind === 'location' ? 'Location updated: {age}' : 'Capacity updated: {age}', {age});
+  return t(kind === 'location' ? 'Location updated: {age}' : kind === 'space' ? 'Space reported · {age}' : 'Capacity updated: {age}', {age});
 }
 
 /** Format a timestamp that is already available in an authorized workspace. */

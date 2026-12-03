@@ -1,3 +1,4 @@
+import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {expect,test} from './browser-test';
 import {auditDeleteVehicles,auditFleetDriver,auditFleetProvider,auditLogin,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
@@ -27,6 +28,7 @@ test('truck management names its Driver and verification stays optional',async({
   const expectedDriver=await page.locator('#driver-access h2').innerText();
   await page.locator('#driver-access').getByRole('link',{name:'View vehicle',exact:true}).click();
   await page.getByRole('navigation',{name:'Vehicle'}).getByRole('link',{name:'Vehicle details'}).click();
+  await expect(page).toHaveURL((url:URL)=>url.pathname===`/app/fleet/${vehicleId}`&&url.searchParams.get('view')==='details',{timeout:20000});
   await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(expectedDriver);
   await expect(page.getByRole('link',{name:'Manage driver'})).toHaveAttribute('href',`/app/home/vehicles?view=drivers&vehicle=${vehicleId}&driver=${driverId}`);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -37,14 +39,18 @@ test('truck management names its Driver and verification stays optional',async({
   });
 });
 
-test('selected public truck separates Driver and truck review categories',async({page,request}:{page:any;request:any},testInfo:any)=>{
+test('shared vehicle separates driver and vehicle review categories',async({page,request}:{page:any;request:any},testInfo:any)=>{
   const response=await request.get('/api/public/capacity');
   expect(response.ok()).toBe(true);
   const truck=(await response.json()).items[0];
   expect(truck.assigned_driver_first_name).toBeTruthy();
-  await page.goto(`/?truck=${encodeURIComponent(truck.id)}`);
-  await page.locator('.map-info-bubble.truck').click();
-  const sheet=page.locator('.map-capacity-sheet');
+  const viewer=await privateCapacityViewer(page,truck.vehicle_id);
+  try{
+  await page.goto(`/?view=private&truck=${encodeURIComponent(truck.id)}`);
+  await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
+  await page.getByRole('dialog',{name:'Vehicle and driver',exact:true}).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+  await page.locator('#vehicle').getByRole('button',{name:'Vehicle and driver',exact:true}).click();
+  const sheet=page.getByRole('dialog',{name:'Vehicle and driver',exact:true});
   await expect(sheet.locator('.truck-inspection-person.driver')).toContainText(truck.assigned_driver_first_name);
   for(const [label,key] of [['Driver documents','driver_verification_badges'],['Vehicle documents','truck_verification_badges']]){
     const badges=truck[key]||[];
@@ -57,6 +63,7 @@ test('selected public truck separates Driver and truck review categories',async(
   }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('truck-review-categories.png')});
+  }finally{await viewer.cleanup();}
 });
 
 test('Fleet keeps add, contact and remove actions distinct and responsive',async({page}:{page:any},info:any)=>{

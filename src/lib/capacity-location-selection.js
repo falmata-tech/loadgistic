@@ -24,3 +24,15 @@ export function selectedCapacityLocation({selection=null,published=null,phone=nu
   return [published,...eligible].filter(Boolean).reduce((latest,point)=>
     !latest || Date.parse(point.updatedAt)>(Date.parse(latest.updatedAt)||0) ? point : latest,null);
 }
+
+/** A newly chosen phone source can retain an older GPS fix (and conversely).
+ * Attribute the coordinates actually selected, independently of the desired mode.
+ * @template {{updatedAt:string}} T
+ * @param {{selection?:{source?:unknown,selectedAt?:unknown}|null,published?:T|null,phone?:T|null,captured?:T|null,publishedSource?:unknown,exampleSource?:unknown,simulated?:boolean}} input
+ */
+export function selectedCapacityFix(input){
+ const location=selectedCapacityLocation(input);
+ const published=location&&location===input.published;
+ return {location,source:location?(published?input.publishedSource:'MOBILE'):null,
+  exampleSource:published?input.exampleSource:null,simulated:Boolean(published&&input.simulated)};
+}

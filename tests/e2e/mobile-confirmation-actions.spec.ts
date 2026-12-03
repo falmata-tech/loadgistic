@@ -5,7 +5,7 @@ import type {Page} from 'playwright-core';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
-import {auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
+import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {addFleetDriver,inviteFleetDriver} from '../../src/lib/fleet-driver-management';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
@@ -107,12 +107,12 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   stage='SETUP_ASSIGNMENT';evidence();await updateFleetDriverAccess(actor,actor.id,{vehicleId:owned.vehicleId,canManageCapacity:true,canManageTracking:true});
   stage='SETUP_PUBLICATION';evidence();await setProviderVehiclePublication(actor,owned.vehicleId,'LIVE');
   stage='SETUP_GRANT';evidence();
-  owned.brokerId=checked(await db.auth.admin.createUser({email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
+  owned.brokerId=checked(await createAuditUser(db,{email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic'}).eq('id',owned.brokerId));
-  owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'BROKER'}})).id;manifest();
+  owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'SHIPPER'}})).id;manifest();
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',actor.organization_id));
-  owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:actor.id,target_kind:'BUSINESS',target_id:owned.brokerWorkspaceId})).id;manifest();
-  checked(await db.rpc('decide_account_connection',{actor_user_id:owned.brokerId,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
+  owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:owned.brokerId,target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;manifest();
+  checked(await db.rpc('decide_account_connection',{actor_user_id:actor.id,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
   owned.grantId=checked(await db.rpc('grant_account_capacity_access',{actor_user_id:actor.id,target_connection_id:owned.connectionId,target_vehicle_id:owned.vehicleId})).id;manifest();
   const city=async(name:string)=>checked(await db.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
   stage='SETUP_SHIPMENT';evidence();owned.shipmentId=(await createProviderShipment(actor,{vehicleId:owned.vehicleId,originPlaceRef:await city('addis ababa'),passingPlaceRef:await city('adama'),destinationPlaceRef:await city('dire dawa'),expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),cargoSummary:'Synthetic confirmation workflow',customerEmail:`customer-${nonce}@example.test`,trackingMode:'STATUS_ONLY'})).id;manifest();
@@ -130,7 +130,9 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   await page.getByRole('button',{name:'Share with connection',exact:true}).click();
   const contact=page.getByText('Synthetic broker desk',{exact:true}).last();await expect(contact).toBeVisible();
   await decide(()=>contact.locator('..').getByRole('button',{name:'Remove',exact:true}).click(),'Remove capacity access?','Keep access','Remove access',async()=>!!checked(await db.from('account_capacity_grants').select('revoked_at').eq('id',owned.grantId).single()).revoked_at,'REVOKE');
-  await expect(contact).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Remove',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Share with connection',exact:true}).click();
+  await expect(page.getByRole('radio',{name:'Synthetic broker desk',exact:true})).toBeVisible();
   stage='TRACKING_RECIPIENT';evidence();await openWorkspacePage(page,'/shipment-detail?id='+owned.shipmentId,'/api/mobile/shipments/'+owned.shipmentId);await expect(page.getByTestId('tracking-provider-workspace')).toBeVisible();
   // Provider sharing is a deliberate link action, never an email guest invite.
   const sharing=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/sessions/from-shipment'&&response.request().method()==='POST');
@@ -147,7 +149,7 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   expect(checked(await db.from('provider_shipment_events').select('id').eq('shipment_id',owned.shipmentId)).length).toBeGreaterThan(0);
   expect(errors).toEqual([]);stage='COMPLETE';evidence();
  }catch(error){primaryError=error;evidence();}
- if(primaryError)throw new AggregateError([primaryError],'MOBILE_CONFIRMATION_FAILED: '+stage);
+ if(primaryError)throw new Error('MOBILE_CONFIRMATION_FAILED: '+stage,{cause:primaryError});
 });
 
 test.afterEach(async({page})=>{await cleanupNativeTrackingFixtures(page);});

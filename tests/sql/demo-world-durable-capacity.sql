@@ -8,7 +8,7 @@ declare
  replacement_token uuid;v_actor_id uuid;v_vehicle_id uuid;before_count bigint;after_count bigint;
  outcome jsonb;refused boolean;claimed record;constraint_name text;
  saved public.capacities%rowtype;receipt public.demo_world_receipts%rowtype;projection jsonb;
- expected_id uuid;expected_driver uuid;expected_actor uuid;target_row public.demo_world_targets%rowtype;
+ expected_id uuid;expected_driver uuid;expected_actor uuid;old_report uuid;refreshed uuid;report_columns text;target_row public.demo_world_targets%rowtype;
 begin
  if current_database() not in('loadgistic_demo_world_185_ci','loadgistic_telematics_ci')
    then raise exception 'ISOLATED_DEMO_TEST_DATABASE_REQUIRED';end if;
@@ -163,6 +163,25 @@ begin
  begin perform public.demo_world_execute_capacity_step(first_step,first_token);
  exception when others then refused:=sqlerrm='DEMO_WORLD_LEASE_REFUSED';end;
  if not refused then raise exception 'DEMO_WORLD_STALE_LEASE_ACCEPTED';end if;
+ -- A release confirmation of the exact same offer keeps an already claimed
+ -- simulator job valid. A different location or offer cannot stand in for it.
+ select expected_capacity_id into strict old_report from public.demo_world_steps where id=first_step;
+ refreshed:=gen_random_uuid();
+ select string_agg(quote_ident(attname),',' order by attnum) into report_columns from pg_attribute
+ where attrelid='public.capacities'::regclass and attnum>0 and not attisdropped and attgenerated='' and attidentity='';
+ execute format('insert into public.capacities(%1$s) select %1$s from jsonb_populate_record(null::public.capacities,$1)',report_columns)
+ using (select to_jsonb(c)||jsonb_build_object('id',refreshed,'updated_at',clock_timestamp()) from public.capacities c where c.id=old_report);
+ insert into public.example_capacity_refresh_checkpoints(report_id,predecessor_id) values(refreshed,old_report);
+ if not public.demo_world_capacity_checkpoint(refreshed,old_report) or public.demo_world_capacity_checkpoint(refreshed,gen_random_uuid())
+  or has_function_privilege('service_role','public.demo_world_capacity_checkpoint(uuid,uuid)','EXECUTE')
+  or has_table_privilege('service_role','public.example_capacity_refresh_checkpoints','INSERT')
+ then raise exception 'DEMO_REFRESH_CHECKPOINT_BOUNDARY';end if;
+ begin
+  update public.capacities set location_lng=location_lng+0.02 where id=refreshed;
+  if public.demo_world_capacity_checkpoint(refreshed,old_report) then raise exception 'DEMO_REFRESH_DIFFERENT_POSITION_ACCEPTED';end if;
+  raise exception 'ROLLBACK_CHECKPOINT_LOCATION';
+ exception when raise_exception then if sqlerrm<>'ROLLBACK_CHECKPOINT_LOCATION' then raise;end if;end;
+ before_count:=before_count+1;
  outcome:=public.demo_world_execute_capacity_step(first_step,replacement_token);
  if outcome->>'result'<>'APPLIED' then raise exception 'DEMO_WORLD_VALID_STEP_NOT_APPLIED';end if;
  if (select count(*) from public.demo_world_receipts where step_id=first_step)<>1
@@ -170,7 +189,7 @@ begin
   then raise exception 'DEMO_WORLD_ATOMIC_RECEIPT_MISSING';end if;
  select * into receipt from public.demo_world_receipts where step_id=first_step;
  select * into saved from public.capacities where id=receipt.capacity_id;
- if saved.status<>'PARTIAL' or saved.available_percent<>80 or saved.available_percent_reported_at is null
+ if receipt.previous_capacity_id is distinct from refreshed or saved.status<>'PARTIAL' or saved.available_percent<>80 or saved.available_percent_reported_at is null
   or saved.available_percent_reported_by<>v_actor_id
   or receipt.completed_at is distinct from(select completed_at from public.demo_world_steps where id=first_step)
   or receipt.applied_at is distinct from saved.updated_at or receipt.completed_at<receipt.applied_at
@@ -199,7 +218,7 @@ begin
   select capacity_id,actor_id into expected_id,expected_actor from public.demo_world_receipts where vehicle_id=target_row.vehicle_id;
   select * into saved from public.capacities where id=expected_id;
   select driver_user_id into expected_driver from public.driver_vehicle_assignments where vehicle_id=target_row.vehicle_id and active;
-  if saved.status<>'PARTIAL' or saved.available_percent<>80 or saved.available_percent_reported_at is null
+  if receipt.previous_capacity_id is distinct from refreshed or saved.status<>'PARTIAL' or saved.available_percent<>80 or saved.available_percent_reported_at is null
    or saved.available_percent_reported_by<>expected_actor or saved.available_percent_reported_driver_id<>expected_driver
    then raise exception 'DEMO_WORLD_BOOTSTRAP_PERCENT_OR_ATTRIBUTION_MISSING';end if;
   if target_row.expected_sharing_mode<>'PRIVATE' then

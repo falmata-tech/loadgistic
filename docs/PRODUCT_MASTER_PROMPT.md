@@ -9,34 +9,50 @@ they do not override the current specs or latest owner decisions.
 
 ## Purpose and people
 
-Loadgistic helps transport providers share vehicle capacity, routes and
-availability with brokers, shippers and receivers they work with, or with the
-open market. Recipients can keep a useful view of their transport network,
-contact providers and coordinate agreed shipments. Loadgistic does not own this
-fleet, publish customer demand or guarantee availability or service.
+Loadgistic helps transport providers share vehicle capacity and routes with
+the enterprises and licensed freight brokers they work with. Shipment owners
+build private transport networks and follow agreed shipments. Visitors can see
+how a network works through operator-managed examples. Loadgistic does not own
+the fleet, publish customer demand or guarantee availability or service.
+Public marketing leads with planning freight with transporters and keeping
+customers informed. Label example inventory where people actually browse it.
 
-- Visitors use public Capacity, Transporter search, Featured and About without
-  an account. Private Network invites visitors to sign in or create a
-  business account. Guest Tracking uses a per-load link and separate code.
+- A brokerage or enterprise chooses one business @username during setup.
+  Owners, admins and invited members sign in privately and work under that
+  workspace identity. Permissions and shipment history follow each person's
+  stable membership. When a person also operates a transporter, their
+  transporter identity applies in that workspace.
+- Visitors discover opted-in transporters on Find Transporters. Fleet pins use
+  the published base city. A single truck uses a preferred corridor midpoint
+  or its published base city. Private Capacity Network opens an interactive
+  example workspace for visitors and the team's own vehicle grants after sign-in. Guest Tracking uses a per-load link and separate code.
 - Transport Provider owners manage their vehicles, drivers, capacity, sharing,
   devices and Tracking. Locally qualified work-first Home (FEAT-UIX/MOB-001)
   opens My capacity when driving, otherwise Manage vehicles when authorized.
-  Analyze the Market follows those work tabs and
-  highlights only their matching public vehicles. Explicit market search and
-  provider/vehicle links retain Market intent. Pressing Home within any current
+  Find Transporters follows those work tabs. Explicit transporter search and
+  provider/vehicle links retain browsing intent. Pressing Home within any current
   Home tab preserves it. Phone controls evenly fill their row and wrap labels;
   desktop tabs align with the page content.
-- Shippers and brokers use private Capacity through vehicle grants to their
-  registered account and its explicitly authorized team. An email address alone
-  cannot receive private Capacity access. Tracking has separate permissions.
+- Enterprises and licensed freight brokers open Manage partners on Private Capacity
+  Network to find accounts and review incoming, outgoing and accepted connections.
+  Owners and workspace admins can send and decide requests. A signup link helps a
+  new transporter register, then the business can find the account and connect.
+  A transporter chooses each vehicle to share after accepting the relationship.
+  Transport providers manage those shares in their own Network screen.
+- Open Tracking on a shared route carries its vehicle and route into the
+  authorized workspace. Open Tracking from an accepted transporter starts with
+  that partner. The shipment owner chooses a shipment and confirms a tracking
+  request. The transporter then decides whether to accept and which location
+  permission to give. Changes to capacity estimates leave those agreements intact.
+  Partial capacity shows the verification state of other current tracked loads.
 - Platform administrators and assigned software staff manage customer accounts,
   software Support, document review and operational tools on the web. These are
   not customer-team roles and do not gain blanket private-location access.
 
 One application shell keeps public navigation available and adds role-appropriate
 menus after sign-in. Providers use Home tabs for their driving controls, managed
-vehicles and public market; shippers/brokers use Capacity with Open Market and
-Private Network views. Group related management within the relevant record or Account;
+vehicles and example inventory. Enterprises and freight brokers open their
+Private Network after sign-in. Group related management within the relevant record or Account;
 avoid turning every database resource into another menu item. Web desktop, phone
 web and Android preserve the same task structure, essential labels, icon meanings
 and feature outcomes in layouts suited to each device. Admin and platform-staff
@@ -50,8 +66,7 @@ company details remain in About. FEAT-UIX-001 controls the current local candida
 the release checkpoint records publication separately.
 
 The homepage leads with “Plan freight with your transporters. Keep your customers
-informed” and lets visitors choose between the Open Market and their Private
-Network. About uses a truck with room on a route the reader needs to show how
+informed” and lets visitors choose Find Transporters or Private Capacity Network. About uses a truck with room on a route the reader needs to show how
 transporters share available space and routes, and how brokers and shipping teams
 plan freight and follow agreed shipments. Signup explains each role’s work. Use
 location-neutral phrasing in public positioning, examples, metadata and campaign
@@ -73,28 +88,35 @@ under FEAT-MOB-001; use PROGRESS for exact source, schema and artifact status.
 
 ## Discovery and identity
 
-Vehicle filters narrow the map. Independent Transporter search finds public
-account names, unique handles and the account manager's first name; private
-identity is not searchable. Selecting a result can deliberately show that
-provider's vehicles. Changing vehicle filters does not silently narrow profile
-search. Companies appear as profiles, never company map markers.
+In Find Transporters, visitors can search by account name, handle, city or
+vehicle type. Filter by provider type, base city, current reviewed provider
+documents, listed fleet size, connected licensed brokers and completed tracked
+deliveries. To find service between two cities, match both on one published
+preferred corridor in either direction. A fleet-wide corridor or a listed
+vehicle’s corridor can qualify the transporter. Vehicle types offered are a
+secondary filter. The separate signed-in network
+finder also supports a published manager's first name. Selecting a transporter
+opens its public card. Find Transporters shows a fleet marker at the published base city and
+lets people open its profile or explore its vehicles. An account with one listed
+vehicle shows a truck marker on a preferred corridor or at the published base city.
 
-Map signals represent eligible current vehicle/driver combinations. Full and
-Off Duty signals are excluded from discovery. Older Empty/Partial signals require
-truthful capacity/location age labels. Accepted-load preference remains a vehicle
-detail; the separate Space needed filter is removed. Courier cars are
-supported alongside vans, pickups and heavier vehicles. Use “vehicle” for
-shared UI wording rather than implying every configuration is a truck.
+Private capacity markers show the latest eligible on-duty vehicle and driver
+report, including Empty, Partial and Full. Going Off Duty removes the truck
+from the private capacity map. A future trip can be fully reserved while the
+current marker still shows room. The public directory shows service corridors
+independently of each truck's current space. Capacity and location retain their
+own age labels. Load preference and cargo photos belong to the selected route. Future trips
+show reserved space, while the current route shows available space. The freight
+catalog offers vans, pickups and cargo-appropriate heavy vehicles. Historical
+equipment keeps its recorded identity. Use “vehicle” in shared UI copy.
 
-The current Capacity presentation names the vehicle's current/next-work
-Empty/Partial offer Planned capacity, with Planned area or Planned route where
-geometry matters. Preferred corridor/area is its separate regular coverage.
+The vehicle's current or next-work Empty or Partial offer uses a Planned route
+of two to five catalog stops. Preferred route and Preferred area describe its
+separate regular coverage. Older Planned areas remain in saved history.
 Map and private Capacity return a vehicle matching any complete offer once,
 while its other selected vehicle, status, permission and document filters still
-apply. Hosted migrations 209–217 are recorded installed; complete runtime
-filter-matrix acceptance remains separate. Both Empty and Partial may use Area or
-Route. A route is ordered travel; an area is service coverage, and
-the reported GPS/phone/manual position remains independent. There is no separate
+apply. A route is ordered travel. An area is service coverage. The reported
+GPS or Phone position has its own source, age and uncertainty radius. There is no separate
 search mode that excludes Preferred availability by default. FEAT-CAP/GEO-001
 own the acceptance and public/private consistency checks. An Area search compares
 both advertised route points and area coverage within the chosen distance;
@@ -104,17 +126,22 @@ position, source or uncertainty circle at a coverage city. Current local source
 and Chrome/Expo qualification, physical-device limits and remaining rollout
 steps are recorded in PROGRESS and traceability.
 
-The public provider-profile producer applies the accepted Planned/
+Historically, the public provider-profile producer applied Planned/
 Preferred geography and Empty/Partial eligibility rules through migration 217.
 Its focused dispatcher/profile regressions, exact recovery, local postchecks and
 canonical scale gate are recorded in traceability; hosted installation through 217
-is independently confirmed in PROGRESS. The bounded
-compiled-preview broker walkthrough also confirms a matching public account for
+is independently confirmed in PROGRESS. The historical bounded
+compiled-preview broker walkthrough confirmed a matching public account for
 Partial Area search, plus representative private searches and permission denial.
 It does not qualify the complete filter cross-product or independent Preferred-
 only matching where Planned coverage overlaps. Public profile result counts are
 accounts; matching vehicle counts remain separate. Private business profile
 search intentionally remains text/page discovery, independent of map filters.
+
+The December directory and route decision supersedes the historical matching
+behavior above. The public discovery map describes preferred service. In a
+private capacity workspace, a current or future space estimate belongs to a
+single planned trip. Search cannot use another route’s time or percentage.
 
 Public capacity and reported-location ages use the existing bounded localization
 helper. Final web am/om320/390 freshness checks pass; Expo Map/Location/Vehicle
@@ -157,9 +184,10 @@ More info/Rejected, replacement, review and expiry/revocation have real private
 file and authorization workflows. Business verification concerns the business,
 manager and address; it cannot establish vehicle ownership.
 
-Capacity location may come from the selected GPS device, phone installation or
-manual report. Markers show the actual saved source; a dated manual point is not
-live device movement. Public/shared locations use the configured privacy area.
+New Capacity location reports come from the selected GPS device or Phone
+installation. Historical Manual reports remain in the record. Markers show
+the actual saved source for eligible reports. Public and shared locations use
+the configured privacy area.
 Source changes must not relabel old reports. Phone installation IDs and tracker
 identifiers are private. Demo movement is confined to registered synthetic
 accounts, with real-device takeover; it must not alter customer records.
@@ -171,8 +199,9 @@ hardware safeguards and separately authorized commissioning.
 
 ## Tracking and Featured
 
-Provider-created Tracking names one shipment-owner email and an origin,
-intermediate city and destination. The authorized owner and explicitly permitted
+Provider-created Tracking requires pickup and delivery cities. A passing-through
+city and a registered shipment owner can be added when applicable. The
+authorized owner and explicitly permitted
 staff can view the selected location source on the map, with its actual privacy
 radius and age. Invited route/status viewers cannot receive the moving vehicle's
 location. Membership alone does not authorize it. Loading/unloading proof,
@@ -229,7 +258,7 @@ Paid Transport Provider and Shipper / broker workspaces are a future commercial 
 payment and store-policy choices are not implemented and must not be advertised
 as available. Keep the existing no-plan access and retired-payment denial rules.
 
-English, Afaan Oromo and Amharic are the supported UI languages. Write natural
+English, Afaan Oromo, Amharic and Somali are the supported UI languages. Write natural
 local phrasing around the task and audience, not literal translations or internal
 implementation notes. Keep screens compact, saved records readable, edits
 intentional and maps large. User-generated content, privacy/deletion, reporting,
@@ -247,7 +276,7 @@ paths; loading, errors, retry and saved outcomes are part of the experience.
 Icons support recognition but do not replace labels when the action would be
 ambiguous. Apply the same care to public, provider, driver, business-team,
 Support, staff and administrator workflows on web and Expo. Validate translated
-intent, fit and task completion in English, Amharic and Afaan Oromo.
+intent, fit and task completion in English, Amharic, Afaan Oromo and Somali.
 
 For shared workflows, phone use is the stricter design case: deliberately place
 the primary task, touch targets, navigation, map overlays and return paths for a

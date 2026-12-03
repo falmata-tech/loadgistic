@@ -1,3 +1,7 @@
+import * as partnerWorkspace from '../../../src/lib/partner-workspace.js';
+import * as networkReturn from '../../../src/lib/network-return-intent.js';
+import {formatDeviceDate} from '../src/localization/device-date.ts';
+import {savedLaneFilters} from '../../../src/lib/broker-saved-lanes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -23,7 +27,7 @@ function renderer(){
  function compile(path,dependencies,extra=''){
   const source=readFileSync(new URL(path,import.meta.url),'utf8');
   const compiled=ts.transpileModule(`${source}\n${extra}`,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
-  const imports={react:hooks,'react/jsx-runtime':{jsx:node,jsxs:node},...dependencies},exports={};
+  const imports={'../localization/device-date':{formatDeviceDate},react:hooks,'react/jsx-runtime':{jsx:node,jsxs:node},...dependencies},exports={};
   new Function('require','exports',compiled)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports);
   return exports;
  }
@@ -116,16 +120,17 @@ test('checking an exact-session resume and background pause retain the neutral m
 function capacityScreen(){
  const render=renderer(),visitor={ready:true,snapshot:{foreground:true,capacity:null},controller:{touch:async()=>{},request:async()=>{},clear:async()=>{}}};
  const screen=render.compile('../src/screens/capacity.tsx',{
-  'react-native':{...native,Keyboard:{dismiss(){}}},'expo-router':{Link:'Link',useLocalSearchParams:()=>({}),useFocusEffect:()=>{}},
+  '../components/transporter-directory':{TransporterDirectory:'Directory'},
+  'react-native':{...native,Keyboard:{dismiss(){}}},'expo-router':{Link:'Link',useLocalSearchParams:()=>({view:'private'}),useFocusEffect:()=>{}},
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:2})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked:[]})},
   '../localization/provider':language,'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:null,busy:false})},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},
   '../components/app-link':{AppLink:'AppLink'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://127.0.0.1',apiRequest:async()=>{}},
-  '../api/discovery':discovery,'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},
+  '../api/discovery':discovery,'../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},
   '../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},
   '../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},
   '../api/public-capacity':{loadCapacity:async()=>{},loadSharedCapacity:async()=>{}},'../../../../src/lib/transporter-search.js':transporterSearch,
   '../map/capacity-refresh':capacityRefresh,
-  '../navigation/destinations':navigation,
+  '../components/business-partners':{BusinessPartners:'BusinessPartners'},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../navigation/network-return':{},'../navigation/destinations':navigation,
   '../api/business-workspaces':{loadBusinessCapacity:()=>{throw Error('business-only loader used by public Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/ui':ui
  });

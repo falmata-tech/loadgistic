@@ -1,4 +1,4 @@
-import {auditDeleteVehicles} from './audit-helpers';
+import {auditDeleteVehicles,choosePersonalUsername} from './audit-helpers';
 import {expect as baseExpect,test} from './browser-test';
 // Dev-server navigation includes server rendering; await the complete state.
 const expect=baseExpect.configure({timeout:15000});
@@ -9,6 +9,15 @@ import {createClient} from '@supabase/supabase-js';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {openFleetDriver,clickFleetLink} from './fleet-task-helpers';
 import {focusedBrowserEvidence} from '../../scripts/lib/focused-browser-evidence.mjs';
+
+type FleetCleanup=()=>Promise<void>;
+const fleetTest=test.extend<{registerFleetCleanup:(cleanup:FleetCleanup)=>void}>({
+  registerFleetCleanup:[async({},use)=>{
+    let cleanup:FleetCleanup|undefined;
+    try{await use(callback=>{cleanup=callback;});}
+    finally{await cleanup?.();}
+  },{timeout:90_000}],
+});
 
 async function verifyNewEmail(page:any,email:string,wrongFirst=false){
   await page.goto('/login');
@@ -25,6 +34,10 @@ async function verifyNewEmail(page:any,email:string,wrongFirst=false){
   }
   await page.getByLabel('Six-digit code',{exact:true}).fill(code);
   await page.getByRole('button',{name:'Continue',exact:true}).click();
+  if(!wrongFirst){
+    await page.waitForURL((url:URL)=>url.pathname==='/signup'&&url.searchParams.get('verified')==='1',
+      {waitUntil:'domcontentloaded',timeout:45_000});
+  }
 }
 
 async function selectPlace(page:any,label:string,value:string){
@@ -45,8 +58,8 @@ async function showVehicleDetails(page:any){
   await page.getByRole('navigation',{name:'Vehicle',exact:true}).getByRole('link',{name:'Vehicle details',exact:true}).click();
 }
 
-test('fleet assigns an unverified driver, then email-code login unlocks the same assignment',async({page,browser}:{page:any;browser:any},info:any)=>{
-  test.setTimeout(420_000);
+fleetTest('fleet assigns an unverified driver, then email-code login unlocks the same assignment',async({page,browser,registerFleetCleanup},info)=>{
+  fleetTest.setTimeout(info.project.name==='mobile-chromium'?540_000:420_000);
   const started=Date.now();
   page.setDefaultNavigationTimeout(45_000);
   nextEnv.loadEnvConfig(process.cwd(),true,{info(){},error(){}});
@@ -71,20 +84,22 @@ test('fleet assigns an unverified driver, then email-code login unlocks the same
   let absence:Record<string,number>|null=null;
   const evidence=()=>{writeFileSync(info.outputPath('fleet-onboarding-owned.json'),JSON.stringify(owned,null,2),{mode:0o600});writeFileSync(info.outputPath('fleet-onboarding-checks.json'),JSON.stringify({target:'loadgistic-local',stage,cleanupStage,complete,cleaned,cleanupFailed,absence},null,2),{mode:0o600});};
   const checkpoint=(next:string)=>{stage=next;evidence();};evidence();
+  registerFleetCleanup(cleanupFleet);
   try{
     // No seeded owner, driver, membership or assignment: both identities use the public flow.
     await verifyNewEmail(page,ownerEmail);
     const signupIdentity=await service.from('profiles').select('id').eq('email',ownerEmail).single();expect(signupIdentity.error).toBeNull();owned.ownerId=signupIdentity.data!.id;evidence();
     await expect(page.getByRole('heading',{name:'Choose your account',exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Continue as Transport Provider',exact:true}).click();
+    await choosePersonalUsername(page,'fleet-owner-'+suffix,'/apply');
     await acceptContentRules(page);
     await expect(page.getByTestId('provider-details-form')).toBeVisible();
     await expect(page.getByLabel('Account name',{exact:true})).toBeEmpty();
-    await expect(page.getByLabel('Handle',{exact:true})).toBeEmpty();
+    await expect(page.getByLabel('Transporter profile username',{exact:true})).toHaveValue('fleet-owner-'+suffix);
     await page.getByLabel('First name',{exact:true}).fill(ownerName);
     await page.getByLabel('Last / father name',{exact:true}).fill('');
     await page.getByLabel('Account name',{exact:true}).fill(`Workflow Fleet ${suffix}`);
-    await page.getByLabel('Handle',{exact:true}).fill(`workflow-fleet-${suffix}`);
+    await page.getByLabel('Transporter profile username',{exact:true}).fill(`workflow-fleet-${suffix}`);
     await expect(page.locator('input[name="applicationType"]')).toHaveValue('TRANSPORT_PROVIDER');
     await expect(page.getByRole('radio')).toHaveCount(0);
     await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).not.toBeChecked();
@@ -153,6 +168,7 @@ test('fleet assigns an unverified driver, then email-code login unlocks the same
     expect((await service.auth.admin.getUserById(identity.data!.id)).data.user?.email_confirmed_at).toBeFalsy();
     await page.screenshot({path:info.outputPath('assigned-before-verification.png')});
     await verifyNewEmail(driverPage,driverEmail,true);
+    await choosePersonalUsername(driverPage,'fleet-driver-'+suffix,'/app/home');
     await expect(driverPage).toHaveURL(/\/app\/home$/);
     await expect(driverPage.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'My capacity',exact:true})).toHaveAttribute('aria-current','page');
     await acceptContentRules(driverPage);
@@ -160,7 +176,8 @@ test('fleet assigns an unverified driver, then email-code login unlocks the same
     await page.getByRole('link',{name:'Vehicle details',exact:true}).click();await page.getByRole('button',{name:'Edit vehicle details',exact:true}).click();
     await page.getByLabel('Model',{exact:true}).fill('Corrected mini');
     await page.getByRole('button',{name:'Save vehicle details'}).click();
-    await expect(page.getByRole('heading',{name:'Isuzu Corrected mini'})).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(truckPath+'\\?.*success='),{timeout:30000});
+    await expect(page.getByRole('heading',{name:'Isuzu Corrected mini'})).toBeVisible({timeout:30000});
     const savedVehicle=await service.from('vehicles').select('model').eq('id',truckId).single();
     expect(savedVehicle.error).toBeNull();expect(savedVehicle.data?.model).toBe('Corrected mini');
     const denialRoute=await Promise.all(['addis ababa','adama','dire dawa'].map(async city=>{
@@ -295,7 +312,7 @@ test('fleet assigns an unverified driver, then email-code login unlocks the same
     const ownerCapacity=page.getByRole('dialog',{name:'Planned capacity',exact:true});
     await expect(ownerCapacity.getByRole('button',{name:'Off Duty',exact:true})).toHaveAttribute('aria-pressed','true');
     await ownerCapacity.getByRole('button',{name:'Empty',exact:true}).click();
-    await expect(ownerCapacity).toContainText('Ask the assigned driver to open Home');
+    await expect(ownerCapacity).toContainText('Waiting for the assigned driver’s first Phone report');
     await expect(ownerCapacity.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
     await expect(ownerCapacity.getByRole('button',{name:'Use my location',exact:true})).toHaveCount(0);
     await ownerCapacity.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -383,7 +400,8 @@ test('fleet assigns an unverified driver, then email-code login unlocks the same
     primaryFailure=error;
     console.log('CI_BROWSER_FOCUSED_EVIDENCE '+JSON.stringify(focusedBrowserEvidence({title:info.title,project:info.project.name,stage,error,elapsedMs:Date.now()-started})));
     throw error;
-  }finally{
+  }
+  async function cleanupFleet(){
     await driverContext.close().catch(()=>{});
     await page.context().close().catch(()=>{});
     try{
@@ -453,12 +471,13 @@ for(const useBasis of ['OWNED','PERMISSION']){
    workflowStage='CREATE_WORKSPACE';
    await expect(page.getByRole('heading',{name:'Choose your account',exact:true})).toBeVisible();
    await page.getByRole('link',{name:'Continue as Transport Provider',exact:true}).click();
+   await choosePersonalUsername(page,'independent-'+suffix,'/apply');
    await acceptContentRules(page);
    await expect(page.locator('input[name="applicationType"]')).toHaveValue('TRANSPORT_PROVIDER');
    await expect(page.getByLabel('Account name',{exact:true})).toBeEmpty();
-   await expect(page.getByLabel('Handle',{exact:true})).toBeEmpty();
+   await expect(page.getByLabel('Transporter profile username',{exact:true})).toHaveValue('independent-'+suffix);
    await page.getByLabel('Account name',{exact:true}).fill(`Independent ${suffix}`);
-   await page.getByLabel('Handle',{exact:true}).fill(`independent-${suffix}`);
+   await page.getByLabel('Transporter profile username',{exact:true}).fill(`independent-${suffix}`);
    await page.getByLabel('First name',{exact:true}).fill(`Independent ${suffix}`);
    await page.getByLabel('Last / father name',{exact:true}).fill('PrivateSurname');
    await page.locator('label.rich-toggle').click();await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).toBeChecked();

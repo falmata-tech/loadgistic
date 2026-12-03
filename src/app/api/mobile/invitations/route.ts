@@ -7,7 +7,9 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const user = await mobileVerifiedIdentity(request), body = await mobileBody(request);
+    const user = await mobileVerifiedIdentity(request);
+    if(user.username_chosen!==true)throw new MobileError(403,'USERNAME_REQUIRED','Choose your username to continue.');
+    const body = await mobileBody(request);
     if (typeof body.invitationId !== 'string' || !/^[0-9a-f-]{36}$/i.test(body.invitationId)) throw new MobileError(400, 'INVALID_INPUT', 'Choose a valid invitation.');
     const invitations = await identityFleetInvitations(user.id);
     if (!invitations.some(item => item.id === body.invitationId && item.can_accept)) throw new MobileError(403, 'INVITATION_UNAVAILABLE', 'This invitation is no longer available.');

@@ -11,6 +11,7 @@ begin
   (provider_id,'provider-'||provider_id||'@example.invalid',now(),'{}'),
   (broker_id,'broker-'||broker_id||'@example.invalid',now(),'{}'),
   (foreign_id,'foreign-'||foreign_id||'@example.invalid',now(),'{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=provider_id;
  update profiles set role='DRIVER',active=true,drives_truck=true where id=provider_id;
  update profiles set role='SHIPPER',active=true where id in(broker_id,foreign_id);
  insert into provider_profiles(id,user_id,business_name,handle)
@@ -27,17 +28,20 @@ begin
   'approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20,
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)));
  capacity_id:=publish_provider_capacity(provider_id,command||'{"sharing_mode":"PUBLIC"}');
- broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Sharing broker','handle','sharing-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Sharing broker','handle','sharing-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign shipper','handle','sharing-foreign-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
- result:=request_account_connection(provider_id,'BUSINESS',broker_workspace);
+ result:=request_account_connection(broker_id,'PROVIDER_PROFILE',profile_id);
  connection_id:=(result->>'id')::uuid;
- perform decide_account_connection(broker_id,connection_id,'ACCEPT');
+ perform decide_account_connection(provider_id,connection_id,'ACCEPT');
  if exists(select 1 from account_capacity_filtered_page(broker_id,digest))
  then raise exception 'CONNECTION_CREATED_CAPACITY_GRANT';end if;
  result:=grant_account_capacity_access(provider_id,connection_id,vehicle_id);grant_id:=(result->>'id')::uuid;
  if capacity_sharing_mode(vehicle_id)<>'BOTH' then raise exception 'GRANT_DID_NOT_ENABLE_PRIVATE';end if;
  foreach mode_value in array array['PUBLIC','PRIVATE','BOTH'] loop
-  capacity_id:=publish_provider_capacity(provider_id,command||jsonb_build_object('sharing_mode',mode_value));
+  perform set_provider_capacity_sharing(provider_id,vehicle_id,mode_value);
+  capacity_id:=publish_provider_capacity(provider_id,command||jsonb_build_object('visibility',case when mode_value='PRIVATE' then 'OPEN' else 'PRIVATE' end));
+  if capacity_sharing_mode(vehicle_id)<>mode_value or (select c.visibility::text from capacities c where c.id=capacity_id)<>(case when mode_value='PRIVATE' then 'PRIVATE' else 'OPEN' end)
+    then raise exception 'REPORT_CHANGED_CONFIGURED_AUDIENCE: %',mode_value;end if;
   update capacities set updated_at=clock_timestamp() where id=capacity_id;
   expected_public:=mode_value in('PUBLIC','BOTH');expected_private:=mode_value in('PRIVATE','BOTH');
   if exists(select 1 from public_capacity_page(jsonb_build_object('vehicle_ids',jsonb_build_array(vehicle_id)),null,null,14))<>expected_public

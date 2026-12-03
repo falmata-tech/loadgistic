@@ -1,5 +1,11 @@
 # Loadgistic Google Play setup
 
+## November 30 pilot release
+
+The release handoff records Android 1.2.0 (12) available on Internal testing. Closed Alpha for Ethiopia and the United States and five English listing updates had been submitted to Google for review. The closed track used the existing twelve-account tester list. Individual enrollment and installation on the owner’s phone still needed confirmation. The December 2 local development changes require a newer release. [Internal testing link](https://play.google.com/apps/internaltest/4700942405023499701) · [Merged pilot release](https://github.com/falmata-tech/loadgistic/pull/48)
+
+## Earlier candidates and track history
+
 For the November14 **local native-QA1.2.0/code10 APK**, see the
 [native device-testing runbook](ANDROID_DEVICE_TESTING.md). It uses a newly
 generated disposable debug certificate and is not Play-ready or uploaded.
@@ -595,6 +601,22 @@ hosted reviewers pass normal login and scope verification; their reusable
 credentials remain only in the protected local credentials file. The browser
 location view is informational; it is not evidence
 of Android's pre-permission dialog, closed-phone tracking or the required video.
+
+After the private Enterprise reviewer setup is applied, the registered independent
+reviewer can open **Account → Switch workspace → Private review Enterprise**
+to see two privately shared trucks. One belongs to the synthetic fleet and the
+other to the independent reviewer. The independent truck's planned stops are
+authored sample data. The existing broker shows the ordinary licence requirement.
+Use **Account → Switch workspace → Transport Provider** to return to the driver view.
+
+The operator compiles the inspected private binding receipt with
+`node scripts/compile-play-review-enterprise.mjs <receipt> --rehearse`.
+The resulting SQL checks the original workspace selection, active assignments,
+exact report timestamps and publisher eligibility, then rolls back. After a
+successful rehearsal, `--apply` compiles the committing transaction. Both
+verify the private feed contains exactly the two expected trucks and check for
+outbound email or push writes. Keep the receipt and compiled files in the
+protected release directory.
 
 The owner approved these screens on October 9. Full local quality 488/488,
 native 127/127, Doctor 21/21, all 52 SQL suites, affected phone workflows, actual

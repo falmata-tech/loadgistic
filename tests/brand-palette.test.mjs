@@ -56,7 +56,7 @@ function hasLegacyGreenHue(red, green, blue) {
   else if (max === g) hue = (b - r) / chroma + 2;
   else hue = (r - g) / chroma + 4;
   hue = (hue * 60 + 360) % 360;
-  return hue >= 75 && hue <= 175;
+  return hue >= 75 && (hue <= 175 || hue <= 196 && chroma / max >= 0.15);
 }
 
 function findLegacyColors(source) {
@@ -75,7 +75,7 @@ function findLegacyColors(source) {
   }
   for (const match of source.matchAll(/hsla?\(\s*([\d.]+)(?:deg)?\s*[, ]\s*[\d.]+%\s*[, ]\s*[\d.]+%(?:\s*[,/]\s*[\d.]+%?)?\s*\)/gi)) {
     const hue = Number(match[1]) % 360;
-    if (hue >= 75 && hue <= 175) colors.push(match[0]);
+    if (hue >= 75 && hue <= 196) colors.push(match[0]);
   }
   const colorProperties = /(?:^|[;{,])\s*(?:color|background(?:-color|Color)?|border(?:-[\w-]+|Color)?)\s*:\s*([^;},]+)/gi;
   const legacyNamedColor = /\b(?:lime|green|teal|olive|chartreuse|springgreen|mediumspringgreen|lightgreen|yellowgreen|seagreen|mediumseagreen|darkgreen|forestgreen|limegreen|turquoise|aquamarine|cadetblue)\b/i;
@@ -143,4 +143,15 @@ test('Play uses the approved app icon and the same accent in the feature wordmar
   const accent=artwork.match(/>Load<tspan fill="(#[\da-f]{6})">gistic<\/tspan>/i)?.[1];
   assert.ok(accent&&icon.includes(`fill="${accent}"`));
   assert.doesNotMatch(artwork,/<path\b|<image\b/);
+});
+
+test('route strokes use the established web palette',async()=>{
+ const {capacityRouteStyle}=await import('../src/lib/capacity-route-style.js');
+ const css=readFileSync('src/app/globals.css','utf8');
+ const token=name=>new RegExp('--'+name+':\\s*(#[0-9a-f]{6})','i').exec(css)?.[1];
+ assert.equal(capacityRouteStyle('current').color,token('blue'));
+ assert.equal(capacityRouteStyle('leg',0).color,token('capacity-partial'));
+ assert.equal(capacityRouteStyle('leg',1).color,token('capacity-empty-text'));
+ assert.equal(capacityRouteStyle('regular').color,token('capacity-selected-preferred'));
+ assert.notDeepEqual(capacityRouteStyle('leg',0).dash,capacityRouteStyle('leg',1).dash);
 });

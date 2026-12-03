@@ -26,7 +26,7 @@ test('existing local numbered and legacy null-number trucks keep a usable profil
    await page.setViewportSize({width,height:900});
    const response=await page.goto(`/@${encodeURIComponent(fleet.handle)}`);
    expect(response?.status()).toBe(200);
-   await expect(page.locator('.provider-map-workbench .leaflet-container')).toBeVisible();
+   await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
    await expect(page.locator('.provider-fleet-disclosure,.provider-truck-map-panel')).toHaveCount(0);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }

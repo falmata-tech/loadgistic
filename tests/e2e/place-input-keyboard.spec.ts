@@ -3,7 +3,7 @@ import {openCapacityFilterDialog} from './capacity-drawer-helper';
 
 test('place keyboard selection preserves the filter form and submits canonical route references only on Show vehicles',async({page})=>{
  test.setTimeout(90000);
- await page.goto('/',{waitUntil:'domcontentloaded'});
+ await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  const dialog=await openCapacityFilterDialog(page,'availability');
  await dialog.getByRole('button',{name:'Route',exact:true}).click();
  const origin=dialog.getByRole('combobox',{name:'Origin (optional)',exact:true});

@@ -1,3 +1,4 @@
+import {fleetReturnPath} from '../src/lib/fleet-navigation.js';
 import * as journey from '../src/lib/capacity-journey.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,15 +63,23 @@ test('web regular forms retain exact truck context and reject repeated or missin
  let actor={id:'owner'};const calls=[];
  const route=load('src/app/api/capacity/corridors/route.ts',{
   'next/server.js':{NextResponse:{json:(value,init)=>Response.json(value,init),redirect:(url,status)=>new Response(null,{status,headers:{Location:String(url)}})}},
+  '@/lib/fleet-navigation.js':{fleetReturnPath},
   '@/lib/auth':{getCurrentUser:async()=>actor},'@/lib/provider-capacity.js':{addProviderRegularCapacity:async(...args)=>calls.push(['save',...args]),removeProviderRegularCapacity:async(...args)=>calls.push(['remove',...args])},
-  '@/lib/mobile/regular-contract':regular(),'@/lib/errors':{errorMessage:error=>error.message},'@/lib/redirects':{text:(form,key)=>String(form.get(key)||''),redirectWith:()=>new Response(null,{status:303})},
+  '@/lib/mobile/regular-contract':regular(),'@/lib/errors':{errorMessage:error=>error.message},'@/lib/redirects':{text:(form,key)=>String(form.get(key)||''),redirectWith:(_request,path)=>new Response(null,{status:303,headers:{Location:path}})},
  });
  const request=(values,duplicate=false)=>{const form=new FormData();for(const [key,value]of Object.entries(values))form.append(key,value);if(duplicate)form.append('vehicleId',vehicleId);return new Request('http://localhost/api/capacity/corridors',{method:'POST',headers:{Accept:'application/json'},body:form});};
  const input={vehicleId,expectedDriverId,action:'UPDATE',id:routeId,geometry:'ROUTE',returnTo:'/app/fleet/current'};
  assert.equal((await route.POST(request(input))).status,200);assert.equal(calls[0][2].vehicleId,vehicleId);assert.equal(calls[0][2].expectedDriverId,expectedDriverId);assert.equal(calls[0][3],routeId);
  assert.equal((await route.POST(request({...input,action:'REMOVE'}))).status,200);assert.deepEqual(calls[1][3],{vehicleId,expectedDriverId});
  assert.equal((await route.POST(request(input,true))).status,400);assert.equal((await route.POST(request({action:'ADD',geometry:'ROUTE'}))).status,400);assert.equal(calls.length,2);
- actor=null;assert.equal((await route.POST(request(input))).status,401);assert.equal(calls.length,2);
+ for(const [returnTo,destination]of [
+  ['/app/fleet/'+vehicleId+'?view=signals','/app/fleet/'+vehicleId+'?view=signals'],
+  ['/app/../admin','/app/home'],['/app/support?token=private','/app/home'],['//outside.example.test','/app/home']]){
+  const form=new URLSearchParams({...input,returnTo});
+  const saved=await route.POST(new Request('http://localhost/api/capacity/corridors',{method:'POST',body:form}));
+  assert.equal(saved.status,303);assert.equal(saved.headers.get('location'),destination);
+ }
+ actor=null;assert.equal((await route.POST(request(input))).status,401);assert.equal(calls.length,6);
 });
 test('Supabase adapter sends scoped regular commands and never sends retired Services',async()=>{
  const calls=[],client={rpc:async(name,args)=>{calls.push([name,args]);return {data:routeId,error:null};}};
@@ -85,4 +94,17 @@ test('Supabase adapter sends scoped regular commands and never sends retired Ser
  const profile=load('src/lib/provider-profile/supabase.js',{'../provider-cover-video.js':{youtubeCoverId},'../private-upload-commit.js':{},'../private-storage.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../provider-public-identity.js':{normalizePublicAccountIdentity}});
  await profile.updateSupabaseCompanyPage(actor,{about:'Updated About',services:'OLD-CLIENT-OVERWRITE'});
  assert.equal(calls[3][0],'update_provider_profile_page');assert.equal(calls[3][1].command.about,'Updated About');assert.equal('services' in calls[3][1].command,false);
+});
+
+test('web and mobile report writes preserve the stored sharing policy, including old client defaults',async()=>{
+ const calls=[];
+ const client={rpc:async(name,args)=>{calls.push([name,args]);return {data:routeId,error:null};}};
+ const capacity=load('src/lib/provider-capacity/supabase.js',{'../capacity-journey.js':journey,'../private-capacity-contact.js':{},'../security.js':{},'../domain.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'../independent-driver.js':{},'../phone-location-command.js':{},'../provider-authority.js':{}});
+ for(const legacy of [{},{visibility:'PRIVATE',sharingMode:'PRIVATE'},{visibility:'OPEN',sharingMode:'PUBLIC'}]){
+  await capacity.publishSupabaseProviderCapacity({id:'actor'},{...legacy,vehicleId,status:'PARTIAL',availablePercent:45,availabilityGeometry:'ROUTE',expectedReportId:routeId});
+ }
+ for(const [method,args] of calls){
+  assert.equal(method,'publish_provider_capacity');assert.equal(args.command.expected_report_id,routeId);
+  assert.equal(args.command.available_percent,45);assert.ok(!('sharing_mode' in args.command));assert.ok(!('visibility' in args.command));
+ }
 });

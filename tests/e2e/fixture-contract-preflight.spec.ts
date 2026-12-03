@@ -22,12 +22,20 @@ test('synthetic provider setup follows current driver and publication rules',asy
 
   const rows=checked(await db.from('place_catalog').select('id,normalized_name').in('normalized_name',['addis ababa','adama']));
   const place=(name:string)=>{const found=rows.find((row:{normalized_name:string})=>row.normalized_name===name);expect(found).toBeTruthy();return found.id;};
+  expect(checked(await db.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PRIVATE'}))).toBe('PRIVATE');
+  // An older client can submit OPEN. A report must preserve the transporter’s chosen audience.
   await publishProviderCapacity(actor,{vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'OPEN',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces:[{placeRef:place('addis ababa')},{placeRef:place('adama')}]});
-  const saved=checked(await db.from('capacities').select('market_status,vehicle_id').eq('vehicle_id',vehicleId).eq('market_status','EMPTY').single());
-  expect(saved).toMatchObject({market_status:'EMPTY',vehicle_id:vehicleId});
+  const saved=checked(await db.from('capacities').select('market_status,vehicle_id,visibility,current_route_points_json').eq('vehicle_id',vehicleId).eq('market_status','EMPTY').single());
+  expect(saved).toMatchObject({market_status:'EMPTY',vehicle_id:vehicleId,visibility:'PRIVATE'});
+  expect(saved.current_route_points_json).toHaveLength(2);
   const response=await page.request.get(`/api/public/capacity?provider=${encodeURIComponent(`fixture-preflight-${actor.suffix}`)}&status=EMPTY`);
-  expect(response.status(),'Public Capacity must return the new provider through the real API').toBe(200);
-  expect((await response.json()).items.some((item:{vehicle_id:string})=>item.vehicle_id===vehicleId)).toBe(true);
+  expect(response.status()).toBe(200);
+  expect((await response.json()).items.map((item:{vehicle_id:string})=>item.vehicle_id)).not.toContain(vehicleId);
+  const preview=await page.request.get('/api/public/capacity?status=EMPTY');
+  expect(preview.ok()).toBe(true);
+  const {items}=await preview.json();
+  expect(items.length).toBeGreaterThan(0);
+  expect(items.every((item:{account_is_demo:boolean})=>item.account_is_demo===true)).toBe(true);
  }finally{
   if(vehicleId){
    const capacities=checked(await db.from('capacities').select('id').eq('vehicle_id',vehicleId));

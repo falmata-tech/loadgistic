@@ -32,6 +32,11 @@ export async function photoRequestInput(request:Request){
  return await businessBody(request);
 }
 export function photoService(){return cargoPhotoService();}
+export function photoScope(request:Request):[string, ...string[]]{
+ const params=new URL(request.url).searchParams;
+ if(params.getAll('vehicleId').length!==1||params.getAll('routeId').length>1)throw new CargoPhotoError('CARGO_PHOTO_INVALID');
+ return [oneId(params.get('vehicleId')),...params.getAll('routeId')];
+}
 export function oneId(value:string|null){
  if(!value)throw new BusinessHttpError(400,'INVALID_BUSINESS_INPUT');
  return value;

@@ -48,6 +48,52 @@ feature, data change, phone session, release or deployment.
   meanings truthful. Any unsaved route/area illustration must be clearly marked
   as a preview and must not look published.
 
+## Review the navigation before adding a control
+
+Write a task in the user's words without naming the button. Walk the current
+screen and predict what each plausible entry opens. If two entries promise the
+same answer, choose the place that owns it and retire the competing entry as
+part of the feature. A shortcut such as tapping a drawn route can open the same
+trip detail directly. It should never create another version of the schedule.
+
+Use the existing Loadgistic palette for every authored route line, marker,
+button, status and surface on both clients. Use the published navy, cobalt and
+cool neutrals for directory and capacity interactions. Choose shape, text,
+numbers and dash patterns to distinguish meanings. Read the shared route and
+capacity colors before editing an inspector, legend or map. Use established
+semantic accents for their existing roles. Check native and browser colors
+together against the product tokens.
+
+On directory maps the thing being counted, pictured and named must agree.
+A fleet owns vehicles. Show the fleet at discovery level and identify the fleet
+when the user opens its vehicles. Two trucks of the same make need distinct
+vehicle numbers. In a private schedule the trip owns departure, space and
+route evidence. Show the facts needed to compare trips together. Opening one
+trip should reveal just that trip and provide a predictable return.
+
+On each map, carry the category's existing color from the count marker to the
+individual marker. A rim or compact accent around the artwork is sufficient.
+Check the transition visually at both zoom levels, including selection.
+When a marker represents several vehicles, use the capacity map's count marker.
+Show each vehicle's actual configuration only on its own marker or chooser row.
+Keep independent drivers and fleet organizations in separate groups through zoom,
+filtering and compact-screen overflow. Give each operator type a distinct treatment
+and a visible role cue that survives grayscale. Check the count, the shape, the chooser
+contents and the transition back to a single vehicle on web and native.
+
+For marker changes, inspect the existing Capacity pin first. Keep its vehicle
+face, status ring and short attached triangular point. Turn the point toward
+the mapped location and move the face just far enough to clear the place name.
+Check the tip where it meets the rim, a crowded city, and a pin near the edge
+of a phone screen. A directory result should use the same artwork in its map
+marker and chooser row.
+
+Exercise the journey with a one-truck fleet, two similarly named vehicles and
+a private truck with both a current and a future estimate. Record what each
+click opened, what Back restored and where any ambiguity remained. A simulated
+walkthrough is an engineering check. Only observations with actual participants
+can establish which labels and groupings real brokers or drivers understand.
+
 ## Design for language and place
 
 - Write for the specific role and task, not for an assumed generic "African
@@ -72,6 +118,17 @@ feature, data change, phone session, release or deployment.
 - When wording is consequential or culturally ambiguous, provide the string's
   UI context and intended meaning to a fluent local reviewer. Use user testing
   to settle uncertainty rather than guessing from a broad regional identity.
+
+## Review populated designs while building
+
+Open the actual populated example account or public marker before changing it.
+Identify the first fact and action the user needs. Use the existing type scale,
+icon system, spacing and surface borders to make those facts readable. Review
+a truck and a fleet separately, with a long real route, proof labels, and real
+numbers from the correct projection. Check the signed-in counterpart with its
+private data and a first-use account with an empty map. Inspect the result as
+each material change lands. Save before/after views with the route and viewport
+so another agent can independently review the same interaction.
 
 ## Verify the experience
 
@@ -105,3 +162,9 @@ Research behind these conventions:
   icon-only interface.
 - [W3C WAI guidance on accessible names](https://www.w3.org/WAI/ARIA/apg/practices/names-and-descriptions/)
   calls for concise names that communicate an interactive control's purpose.
+
+- [Nielsen Norman Group on mental models](https://www.nngroup.com/articles/mental-models/) explains how prior experience shapes what users expect a control to do.
+- [Nielsen Norman Group on tree testing](https://www.nngroup.com/articles/tree-testing/) describes how to test whether people can find an answer using task prompts and labels.
+- [Ben Shneiderman on information visualization](https://drum.lib.umd.edu/items/155a868e-fb83-4115-9899-9187ea8c0498) describes moving from an overview through filtering to details for the selected item.
+- [Android list-detail guidance](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) describes how selection and back navigation work when only one pane fits.
+- [GOV.UK guidance on accordions](https://design-system.service.gov.uk/components/accordion/) explains why information everyone needs to see should stay visible.

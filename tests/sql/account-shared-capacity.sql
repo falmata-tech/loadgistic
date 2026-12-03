@@ -32,12 +32,12 @@ begin
  perform public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',vehicle_id,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- recipient_workspace:=(public.business_workspace_create(recipient_id,jsonb_build_object('name','Synthetic recipient','handle','account-recipient-'||substr(recipient_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
+ recipient_workspace:=(public.business_workspace_create(recipient_id,jsonb_build_object('name','Synthetic recipient','handle','account-recipient-'||substr(recipient_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic foreign','handle','account-foreign-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  perform pg_temp.assert_account_capacity((select count(*)=0 from public.account_capacity_filtered_page(recipient_id,digest)),'UNSHARED_CAPACITY_VISIBLE');
- saved:=public.request_account_connection(owner_id,'BUSINESS',recipient_workspace);
+ saved:=public.request_account_connection(recipient_id,'PROVIDER_PROFILE',provider_id);
  connection_id:=(saved->>'id')::uuid;
- perform public.decide_account_connection(recipient_id,connection_id,'ACCEPT');
+ perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
  saved:=public.grant_account_capacity_access(owner_id,connection_id,vehicle_id);
  grant_id:=(saved->>'id')::uuid;
  perform pg_temp.assert_account_capacity((select count(*)=1 from public.account_capacity_filtered_page(recipient_id,digest)),'ACCOUNT_GRANT_MISSING');

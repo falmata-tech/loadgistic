@@ -23,7 +23,7 @@ export function businessFailure(error:unknown):Response {
  }
  return businessJson({error:{code:'BUSINESS_UNAVAILABLE',message:'This workspace is temporarily unavailable. Please try again.'}},503);
 }
-const messages:Record<string,string>={SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
+const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
  INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That handle is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a shipper or broker workspace.',
  BUSINESS_REVISION_CONFLICT:'This workspace changed. Refresh before saving.',BUSINESS_HANDLE_UNAVAILABLE:'That workspace handle is already in use.',
  BUSINESS_OWNER_HANDOVER_REQUIRED:'Transfer ownership or archive the workspace before leaving.',BUSINESS_INVITATION_UNAVAILABLE:'This invitation is no longer available.',
@@ -37,13 +37,15 @@ export async function businessActorIdentity(request:Request):Promise<{id:string;
   client=createClient(url,publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{headers:{Authorization:`Bearer ${match[1]}`}}});
  }else client=await createSupabaseServerClient();
  const {data,error}=await client.auth.getUser();
+ if(error?.status===429)throw new BusinessHttpError(429,'RATE_LIMITED');
+ if(error&&((error.status??0)>=500||error.name==='AuthRetryableFetchError'))throw new BusinessHttpError(503,'BUSINESS_UNAVAILABLE');
  if(error||!data.user)throw new BusinessHttpError(401,'SIGN_IN_REQUIRED');
  if(!data.user.email||!data.user.email_confirmed_at)throw new BusinessHttpError(403,'VERIFIED_EMAIL_REQUIRED');
  if(data.user.app_metadata?.loadgistic_review===true&&!await reviewAccountAllowed(data.user.id))throw new BusinessHttpError(403,'BUSINESS_IDENTITY_REQUIRED');
  if(!['GET','HEAD'].includes(request.method)){
   if(!mutationOriginAllowed(request.headers,request.url))throw new BusinessHttpError(403,'INVALID_ORIGIN');
   if(!await contentPolicyAccepted(data.user.id))throw new BusinessHttpError(403,'POLICY_REQUIRED');
- }
+  }
  return {id:data.user.id,email:data.user.email.trim().toLowerCase()};
 }
 export async function businessActor(request:Request):Promise<string>{return (await businessActorIdentity(request)).id;}

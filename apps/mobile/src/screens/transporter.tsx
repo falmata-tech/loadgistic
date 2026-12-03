@@ -1,15 +1,21 @@
+import {networkVehicleIntent} from '../../../../src/lib/network-return-intent.js';
+import {withNetworkReturn} from '../navigation/network-return';
+import {AppLink} from '../components/app-link';
+import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {useEffect,useState} from 'react';
 import {coverPlayerTimeoutMs,coverPosterPath} from '../../../../src/lib/provider-cover-video.js';
 import {apiOrigin} from '../api/http';
+import {ProfileVehicle} from '../components/profile-vehicle';
 import {ProviderFleetMap} from './capacity';
 import {ContentSafety} from '../components/content-safety';
-import { useLocalSearchParams } from 'expo-router';
+import { router,useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ImageBackground, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { usePublicQuery } from '../hooks/public-query';
 import type { PublicProvider } from '../api/public-content';
 import { Page, Copy, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
 import { PublicBadges,ExternalButton } from '../components/public-details';
 import {PublicCard,PublicCardHeading,PublicCardImage} from '../components/public-card';
+import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
 import {CoverVideoPlayer} from '../components/cover-video-player';
 
@@ -46,14 +52,25 @@ function CoverVideo({videoId,poster}:{videoId:string;poster:string}){
  </View>;
 }
 
-export default function TransporterScreen(){const {handle}=useLocalSearchParams<{handle:string}>();return <Profile key={String(handle)} handle={typeof handle==='string'?handle:''}/>;}
-function Profile({handle}:{handle:string}){
+export default function TransporterScreen(){
+ const {handle,truck,vehicle,origin,example}=useLocalSearchParams<{handle:string;truck?:string;vehicle?:string;origin?:string;example?:string}>();
+ const report=typeof truck==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(truck)?truck:'';
+ return <Profile origin={origin==='directory'||origin==='capacity'||origin==='tracking'?origin:null} truck={vehicle?'':report} vehicle={vehicle?profileVehicleNumber(vehicle):''} vehicleRequested={example!=='1'&&Boolean((vehicle||report)&&!(vehicle&&truck))} key={String(handle)} handle={typeof handle==='string'?handle:''}/>;
+}
+function Profile({handle,truck,vehicle,vehicleRequested,origin}:{handle:string;truck:string;vehicle:string;vehicleRequested:boolean;origin:'directory'|'capacity'|'tracking'|null}){
  const {t}=useLanguage();
  const {height,width}=useWindowDimensions();
+ const account=useAccount();
  const query=usePublicQuery<PublicProvider>(`/api/mobile/public/providers/${encodeURIComponent(handle)}?view=map`),provider=query.data;
+ const preview=!account.busy&&!account.session&&provider?.exampleAccount===true;
  const poster=provider?.youtubeId?coverPosterPath(provider.youtubeId):null;
- return <Page><View style={styles.workspace}><ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
+ const session=account.session;
+ const intent=vehicleRequested?networkVehicleIntent(handle,vehicle,truck):'';
+ const guidance=intent&&!account.busy?<View style={styles.main}><Copy message={session?'This vehicle is no longer available in your workspace.':'Sign in to see vehicles your transport partners share with you.'}/>{session?<AppLink replace href={withNetworkReturn('/workspaces',intent)} message="Switch workspace"/>:<AppLink replace href={withNetworkReturn('/account?from=capacity',intent)} message="Sign in"/>}</View>:null;
+ const privateVehicle=!account.busy&&Boolean(intent)&&vehicleRequested&&!!(vehicle||truck)&&session?.state==='ACTIVE'&&session.user.role==='CUSTOMER'&&session.user.selectedBusinessWorkspace?.permissions.capacity===true;
+ const publicProfile=<><ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
  {provider&&<ContentSafety handle={provider.handle}>
+ {provider.exampleAccount&&<Copy message="Explore this sample transporter’s vehicles and shipment history to see how a partner profile works."/>}
  <PublicCard>
   <View style={[styles.hero,poster&&width>=760?styles.heroWide:undefined]}>
    <View style={styles.main}>
@@ -63,13 +80,13 @@ function Profile({handle}:{handle:string}){
       <Text style={styles.kind}>{t('Transport Provider')}</Text>
       <Text accessibilityRole="header" style={styles.title}>{provider.accountName||provider.name}</Text>
       <Text style={styles.caption}>@{provider.handle}</Text>
-      {provider.exampleAccount===true&&<Text style={styles.caption}>{t('Example account')}</Text>}
+      {provider.directoryHistory&&<><Text>{t('Connected brokers')} · {provider.directoryHistory.brokers}</Text><Text>{t('Deliveries completed on Loadgistic')} · {provider.directoryHistory.deliveries}</Text></>}
      </View>
     </View>
     {!!provider.headline&&<Text style={styles.introduction}>{provider.headline}</Text>}
     {!!provider.city&&<Text style={styles.caption}>{provider.city}</Text>}
     {!!provider.managerName&&<Text style={styles.caption}>{t('Account manager')} · {provider.managerName}</Text>}
-    {(provider.contacts.phone||provider.contacts.whatsapp||provider.contacts.email||provider.contacts.website)?<View style={styles.contacts}>
+    {preview?<View style={styles.contacts}><View style={styles.contact}><Button secondary message="Contact" onPress={()=>router.push('/signup?from=capacity&setup=business')}/></View><View style={styles.contact}><Button secondary message="Add to your network" onPress={()=>router.push('/signup?from=capacity&setup=business')}/></View></View>:!provider.exampleAccount&&(provider.contacts.phone||provider.contacts.whatsapp||provider.contacts.email||provider.contacts.website)?<View style={styles.contacts}>
      {!!provider.contacts.phone&&<View style={styles.contact}><ExternalButton label={t('Call transporter')} url={`tel:${provider.contacts.phone}`}/></View>}
      {!!provider.contacts.whatsapp&&<View style={styles.contact}><ExternalButton label={t('WhatsApp')} url={`https://wa.me/${provider.contacts.whatsapp.replace(/\D/g,'')}`}/></View>}
      {!!provider.contacts.email&&<View style={styles.contact}><ExternalButton label={t('Email transporter')} url={`mailto:${provider.contacts.email}`}/></View>}
@@ -85,16 +102,12 @@ function Profile({handle}:{handle:string}){
  </PublicCard>
  <PublicCard>
   {!!provider.about&&<View style={styles.about}><PublicCardHeading message="About this transporter"/><Copy>{provider.about}</Copy></View>}
-  <PublicCardHeading message="Verified shipment reviews"/>
-  {provider.reviewCount>0&&<Text style={styles.rating}>{t('{rating} / 5 · {count} reviews',{rating:provider.averageRating??'—',count:provider.reviewCount})}</Text>}
-  {!provider.reviews.length&&<Copy message="No verified shipment reviews yet."/>}
-  {provider.reviews.map((review,index)=><View key={index} style={styles.review}>
-   <Text style={styles.caption}>{review.rating} / 5 · {review.createdAt.slice(0,10)}{review.disputed?' · '+t('Under dispute'):''}</Text>
-   <Copy>{review.note}</Copy>{!!review.id&&<ContentSafety handle={handle} reviewId={review.id}/>}
-  </View>)}
+  <PublicCardHeading message={provider.exampleAccount?"Shipment ratings":"Verified shipment reviews"}/>
+  {provider.reviewCount>0?<><Text style={styles.rating}>★ {provider.averageRating} / 5</Text><Text style={styles.caption}>{t(provider.exampleAccount?(provider.reviewCount===1?'Based on 1 shipment rating.':'Based on the latest {count} shipment ratings.'):(provider.reviewCount===1?'Based on 1 verified shipment rating.':'Based on the latest {count} verified shipment ratings.'),{count:provider.reviewCount})}</Text></>:<Copy message={provider.exampleAccount?"No shipment ratings yet.":"No verified shipment reviews yet."}/>}
  </PublicCard>
  <View testID="profile-fleet-map" style={[styles.map,{height:Math.max(360,Math.min(690,height*.62))}]}><ProviderFleetMap handle={provider.handle}/></View>
- </ContentSafety>}
+ </ContentSafety>}</>;
+ return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'Find Transporters',capacity:'Private Capacity Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}{privateVehicle?<ProfileVehicle handle={handle.toLowerCase()} id={truck} vehicle={vehicle} unavailable={guidance}>{publicProfile}</ProfileVehicle>:<>{guidance}{publicProfile}</>}
  </View></Page>;
 }
 const styles=StyleSheet.create({

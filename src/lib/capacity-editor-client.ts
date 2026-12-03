@@ -27,7 +27,15 @@ export async function submitCapacityForm(form:HTMLFormElement){
   // A hidden input named "action" shadows HTMLFormElement.action.
   const endpoint=form.getAttribute('action');
   if(!endpoint)throw new Error('This editor cannot save right now. Please reload it.');
-  const {response,data:result}=await capacityRequest<{ok?:boolean;error?:string}>(endpoint,{method:'POST',headers:{Accept:'application/json'},body:new FormData(form)});
+  const fields=new FormData(form);
+  // Capacity and corridor editors normally contain only text. Send them like
+  // native HTML forms, preserving repeated city fields and their order.
+  let body:FormData|URLSearchParams=new URLSearchParams();
+  for(const [name,value] of fields){
+    if(typeof value!=='string'){body=fields;break;}
+    body.append(name,value);
+  }
+  const {response,data:result}=await capacityRequest<{ok?:boolean;error?:string}>(endpoint,{method:'POST',headers:{Accept:'application/json'},body});
   if(!response.ok||!result.ok)throw new Error(result.error||'Changes could not be saved. Please try again.');
 }
 

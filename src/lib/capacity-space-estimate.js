@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from './date-calendar.js';
 import {capacityLoadLabel} from './capacity-load-preferences.js';
 
 /**
@@ -15,7 +16,7 @@ export function reportedSpacePercent(status,percent,reportedAt){
  * @param {string | null | undefined} reportedAt
  */
 export function availableSpacePercent(status,percent,reportedAt){
- return status==='EMPTY'?100:reportedSpacePercent(status,percent,reportedAt);
+ return status==='FULL'?0:status==='EMPTY'?100:reportedSpacePercent(status,percent,reportedAt);
 }
 
 /** @param {number | null} percent
@@ -23,4 +24,16 @@ export function availableSpacePercent(status,percent,reportedAt){
  */
 export function emptyShipmentPreferenceLabel(percent,preference){
  return percent===100?capacityLoadLabel(preference):null;
+}
+
+/** A transporter can update reserved space independently for each planned route. */
+export function plannedSpaceSummary(reserved,t){
+ if(!Number.isInteger(reserved)||reserved<0||reserved>100)return t('Reserved space not reported');
+ if(reserved===100)return t('Fully reserved');
+ return t('About {reserved}% reserved · {free}% available',{reserved,free:100-reserved});
+}
+
+export function routeReportTime(timestamp,locale){
+ if(typeof timestamp!=='string'||!Number.isFinite(Date.parse(timestamp)))return '';
+ return formatWeekdayDate(timestamp,locale,{time:true});
 }

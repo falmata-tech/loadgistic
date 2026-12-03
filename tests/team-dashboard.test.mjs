@@ -1,3 +1,4 @@
+import {workspaceUsername} from '../src/lib/account-username.js';
 import {supportCategoryName} from '../src/lib/support-policy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ const all=(tree,type)=>nodes(tree).filter(node=>node.type===type);
 const id='11111111-1111-4111-8111-111111111111';
 function load(file,ports={}){
  const element=(type,props)=>({type,props:props||{}}),simple=new Proxy({},{get:(_target,key)=>key});
- const imports={'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
+ const imports={'@/lib/account-username.js':{workspaceUsername},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
   'next/navigation':{usePathname:()=>'/support/'+id,useSearchParams:()=>new URLSearchParams(),redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},
   '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized',LanguagePicker:'LanguagePicker',useTranslation:()=>({t:value=>value})},
   '@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'@/components/page-header':{PageHeader:'Header'},'@/components/flash':{Flash:'Flash'},'@/components/pagination':{Pagination:'Pagination'},'@/components/status-pill':{StatusPill:'Status'},'@/components/support-refresh':{SupportRefresh:'Refresh'},'./workspace-shell.module.css':{__esModule:true,default:simple},

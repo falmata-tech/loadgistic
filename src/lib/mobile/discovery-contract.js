@@ -2,6 +2,7 @@ import {contentBlocks} from '../content-blocks.js';
 import {CAPACITY_FILTER_CHOICES,capacityFilterValue,canonicalCapacityFilters} from '../capacity-filter-values.js';
 const choices = {
  directionMode: ['', 'DIRECT', 'EITHER'],
+ exampleLocations: ['0','1'],
 };
 const documents = { ownerDocs: ['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'], driverDocs: ['IDENTITY','DRIVER_IDENTITY'], truckDocs: ['VEHICLE_OWNERSHIP','VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE'] };
 const strings = ['q','provider','truck','truckCityPlaceRef','currentAreaPlaceRef','originPlaceRef','destinationPlaceRef','departAfter','arriveBy'];

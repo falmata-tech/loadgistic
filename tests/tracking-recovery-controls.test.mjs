@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const element=(type,props)=>({type,props:props||{}});
 const ports={
- 'react/jsx-runtime':{jsx:element,jsxs:element},
+ '@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},
  '@/components/date-picker':{DatePicker:'DatePicker'},
  '@/components/localization':{Text:'Text',Localized:'Localized'},
  './ethiopia-place-input':{EthiopiaPlaceInput:'EthiopiaPlaceInput'},'./workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'lucide-react':{ArrowLeftRight:'ArrowLeftRight',Pencil:'Pencil',XCircle:'XCircle'},'./tracking-record.module.css':{default:{actions:'actions'}}

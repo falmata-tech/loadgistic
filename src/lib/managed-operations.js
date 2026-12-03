@@ -1,3 +1,4 @@
+import {deliverProviderReminderEmails} from './provider-reminder-email.js';
 import {cleanupSupportAttachments} from './support-attachments.js';
 import {deliverPendingAccessEmails,deliverPendingShipmentEmails} from './email-delivery.js';
 import {purgeExpiredSharedCapacityAccess} from './access-email.js';
@@ -40,7 +41,7 @@ function operationResult(name,result){
 }
 
 const operationNames=new Set([
-  'tracking-email','access-email','tracking-guest-cleanup','shared-capacity-cleanup','rate-limit-cleanup','featured-rosters','driver-portrait-cleanup','support-attachment-cleanup'
+  'tracking-email','access-email','capacity-reminder-email','tracking-guest-cleanup','shared-capacity-cleanup','rate-limit-cleanup','featured-rosters','driver-portrait-cleanup','support-attachment-cleanup'
 ]);
 
 export function managedOperationsSummary(result){
@@ -58,6 +59,7 @@ export async function runManagedOperations({
   emailLimit=25,cleanupLimit=100,
   deliverShipment=deliverPendingShipmentEmails,
   deliverAccess=deliverPendingAccessEmails,
+  deliverReminders=deliverProviderReminderEmails,
   purgeGuests=purgeExpiredProviderShipmentGuests,
   purgeSharedCapacity=purgeExpiredSharedCapacityAccess,
   purgeRateLimits=purgeExpiredRateLimits,
@@ -75,5 +77,6 @@ export async function runManagedOperations({
   operations.push(await run('featured-rosters',()=>prepareFeatured()));
   operations.push(await run('driver-portrait-cleanup',()=>purgePortraits(boundedCleanup)));
   operations.push(await run('support-attachment-cleanup',()=>purgeAttachments(20)));
+  operations.push(await run('capacity-reminder-email',()=>deliverReminders(boundedEmail)));
   return managedOperationsSummary({ok:operations.every(operation=>operation.ok),operations});
 }

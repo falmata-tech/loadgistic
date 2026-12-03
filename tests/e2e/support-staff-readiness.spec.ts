@@ -1,7 +1,7 @@
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {randomUUID} from 'node:crypto';
-import {localAuditService} from './audit-helpers';
+import {createAuditUser,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 
 function checked<T=unknown>(result:{data:unknown;error:unknown}):T{
@@ -24,7 +24,7 @@ test('retired guest staff pages expose no assignment before or after hydration',
  page.on('pageerror',error=>errors.push(error.name));
  try{
   const admin=checked<{id:string}>(await db.from('profiles').select('id').eq('role','ADMIN').eq('active',true).limit(1).single());
-  const identity=await db.auth.admin.createUser({email:`support-ready-${id}@example.test`,email_confirm:true});
+  const identity=await createAuditUser(db,{email:`support-ready-${id}@example.test`,email_confirm:true});
   if(identity.error||!identity.data.user)throw Error('LOCAL_SUPPORT_READINESS_FIXTURE_FAILED');
   agentId=identity.data.user.id;
   checked(await db.from('profiles').update({active:true,role:'SUPPORT',full_name:'Synthetic readiness Support'}).eq('id',agentId));

@@ -36,17 +36,18 @@ const {data:vehicleCatalog,error:vehicleCatalogError}=await service.from('vehicl
   .select('id,cargo_configuration,trailer_interchangeable,supported_trailer_configurations').eq('active',true);
 if(vehicleCatalogError||vehicleCatalog.length!==143)throw new Error('SUPABASE_FIXTURE_VERIFY_VEHICLE_CATALOG_READ_FAILED');
 const vehicleCount=configuration=>vehicleCatalog.filter(vehicle=>vehicle.cargo_configuration===configuration).length;
-if(vehicleCount('Courier car')!==12||vehicleCount('Courier motorcycle')!==0
+if(vehicleCount('Courier car')!==0||vehicleCount('Courier motorcycle')!==0
   ||vehicleCount('Heavy Rigid Stake Body Truck')!==2
   ||vehicleCount('Heavy Rigid Stake Body Truck + Trailer')!==2
-  ||vehicleCount('Tractor + Container Trailer')!==2
-  ||vehicleCount('Tractor + Dry Van Trailer')!==2
-  ||vehicleCount('Tractor + Heavy Equipment Trailer')!==2){
+  ||vehicleCount('Tractor + Container Trailer')!==0
+  ||vehicleCount('Tractor + Dry Van Trailer')!==6
+  ||vehicleCount('Tractor + Heavy Equipment Trailer')!==0){
   throw new Error('SUPABASE_FIXTURE_VERIFY_VEHICLE_CATALOG_MIX_FAILED');
 }
 const tractors=vehicleCatalog.filter(vehicle=>String(vehicle.cargo_configuration).startsWith('Tractor + '));
 if(tractors.some(vehicle=>!vehicle.trailer_interchangeable
   ||!Array.isArray(vehicle.supported_trailer_configurations)
+  ||vehicle.supported_trailer_configurations.length!==1
   ||!vehicle.supported_trailer_configurations.includes(vehicle.cargo_configuration))){
   throw new Error('SUPABASE_FIXTURE_VERIFY_TRACTOR_CONFIGURATION_FAILED');
 }
@@ -229,13 +230,15 @@ try{
 
 for(const handle of ['blueline-transport','abebe-owner-operator']){
   const provider=await getSupabasePublicProvider(handle);
-  if(!provider||!provider.trucks.length||provider.trucks.some(truck=>
-    !Array.isArray(truck.driver_verification_badges)||!Array.isArray(truck.truck_verification_badges))){
+  if(!provider||provider.handle!==handle||!provider.vehicles.length
+    ||provider.fleet_page.total<provider.vehicles.length){
     throw new Error(`SUPABASE_FIXTURE_VERIFY_PROVIDER_PROJECTION_FAILED:${handle}`);
   }
+  for(const vehicle of provider.vehicles)assertPublicFixtureVehicleDocumentBadges(vehicle.truck_verification_badges);
   if(provider.services!==''||provider.regular_service!==null)throw new Error('SUPABASE_FIXTURE_VERIFY_RETIRED_PROVIDER_FIELDS_EXPOSED');
-  if(provider.trucks.some(truck=>truck.capacity&&(!truck.assigned_driver_first_name||!truck.driver_kind_label))){
-    throw new Error(`SUPABASE_FIXTURE_VERIFY_PROVIDER_DRIVER_FAILED:${handle}`);
+  if(provider.capacities.length||provider.reviews.length||provider.trucks.some(vehicle=>
+    vehicle.capacity!==null||'assigned_driver_first_name' in vehicle||'driver_verification_badges' in vehicle)){
+    throw new Error(`SUPABASE_FIXTURE_VERIFY_PROVIDER_PRIVATE_DETAILS_EXPOSED:${handle}`);
   }
 }
 if(await getSupabasePublicProvider('unknown-provider-handle')!==null){

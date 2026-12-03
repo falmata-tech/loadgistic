@@ -7,7 +7,7 @@ const heading=capacityIntroduction.title;
 
 test('introduction stays above a usable map across screen sizes and languages',async({page}:{page:Page},info:{project:{name:string};outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);
- await page.goto('/');await expect(page.locator('.language-picker select:visible')).toBeEnabled();
+ await page.goto('/?view=private');await expect(page.locator('.language-picker select:visible')).toBeEnabled();
  const mobile=info.project.name.includes('mobile');
  const sizes=mobile?[[320,640],[390,844],[760,900]]:[[761,900],[1024,768],[1280,800],[1920,1080]];
  for(const [width,height] of sizes){
@@ -17,7 +17,10 @@ test('introduction stays above a usable map across screen sizes and languages',a
   await expect(page.locator('.leaflet-container')).toBeVisible();
   const intro=await page.locator('.market-introduction').boundingBox(),map=await page.locator('.public-map-shell').boundingBox();
   expect(intro).not.toBeNull();expect(map!.y).toBeGreaterThanOrEqual(intro!.y+intro!.height);
-  expect(map!.height).toBeGreaterThanOrEqual(width<=760?320:360);
+  const signup=await page.getByTestId('private-capacity-entry').locator(':scope > section').boundingBox();
+  expect(signup).not.toBeNull();
+  expect(map!.y+map!.height).toBeLessThanOrEqual(signup!.y+2);
+  expect(map!.height).toBeGreaterThanOrEqual(Math.min(width<=760?320:360,height*.37));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`introduction-${width}.png`)});
   await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);
@@ -57,7 +60,7 @@ test('server response contains the introduction and search metadata before JavaS
   await expect(page.locator('.market-introduction h1')).toHaveText(heading);
   await expect(page.locator('.market-introduction p')).toHaveCount(1);
   await expect(page.locator('.market-introduction p')).toHaveText(capacityIntroduction.webDescription);
-  await expect(page).toHaveTitle('Freight Collaboration and Transport Networks | Loadgistic');
-  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',capacityIntroduction.webDescription);
+  await expect(page).toHaveTitle('Find Transporters & Build Your Freight Network | Loadgistic');
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content','Discover transporters, connect with partners and build a private capacity network. Plan freight and follow agreed shipments with Loadgistic.');
  }finally{await context.close();}
 });

@@ -1,3 +1,5 @@
+export const metadata={"title":"Add vehicle","description":"Register a vehicle you own or have permission to operate.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';

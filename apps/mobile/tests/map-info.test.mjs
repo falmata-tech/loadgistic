@@ -6,3 +6,41 @@ test('hidden current geometry cannot produce a location bubble, truck coordinate
  const item=parseCapacityPage({items:[{id:'private-only',status:'EMPTY',assigned_driver_first_name:'Driver',current_signal_geometry_visible:false,location_lat:9,location_lng:38,location_precision_km:20,recurring_corridors:[{geometry:'ROUTE',route_points:[{lat:9,lng:38,label:'A'},{lat:10,lng:39,label:'B'}]}]}],hasMore:false}).items[0];
  assert.equal(markerLocation(item),null);assert.deepEqual(locationRing(item),[]);assert.deepEqual(signalPaths(item,8).map(p=>p.kind),['regular']);
 });
+
+test('independent plans keep their direction, optional dates and separate selectable geometry',()=>{
+ const a={lat:9,lng:38,label:'A'},b={lat:10,lng:39,label:'B'},c={lat:10.5,lng:41,label:'C'};
+ const raw={id:'private',status:'PARTIAL',assigned_driver_first_name:'Driver',availability_geometry:'ROUTE',current_route_points:[a,b],
+  planned_legs:[{route_points:[b,a],starts:null,ends:null,inquiries:true},{route_points:[c,b],starts:'2027-01-01T08:00:00Z',ends:'2027-01-02T09:00:00Z',inquiries:false}]};
+ const read=row=>parseCapacityPage({items:[row],hasMore:false},true).items[0];
+ assert.deepEqual(parseCapacityPage({items:[raw],hasMore:false}).items[0].plannedLegs,[]);
+ const item=read(raw),paths=signalPaths(item,12);
+ assert.deepEqual(paths.map(p=>p.kind),['current','leg','leg']);
+ assert.deepEqual(item.plannedLegs.map(l=>l.points.map(p=>p.label)),[['B','A'],['C','B']]);
+ assert.deepEqual(item.plannedLegs.map(l=>l.inquiries),[true,false]);
+ assert.notDeepEqual(paths[0].points,[...paths[1].points].reverse());
+ assert.deepEqual(signalPaths(read({...raw,current_signal_geometry_visible:false}),12),[]);
+});
+
+test('a planned-route match preserves the current Full marker and independent reserved estimates',async()=>{
+ const {plannedSpaceSummary,availableSpacePercent,routeReportTime}=await import('../../../src/lib/capacity-space-estimate.js');
+ const a={lat:9,lng:38,label:'A'},b={lat:10,lng:39,label:'B'};
+ const ids=Array.from({length:4},(_,i)=>'aa000000-0000-4000-8000-'+String(i+1).padStart(12,'0'));
+ const stamp='2026-12-02T13:45:00.123456+00:00';
+ const raw={id:'private',status:'FULL',assigned_driver_first_name:'Driver',availability_geometry:'ROUTE',current_route_id:ids[0],current_route_points:[a,b],
+  matched_routes:[ids[2],'current','unrecognized',null],planned_legs:[0,100,null].map((reserved,i)=>({route_id:ids[i+1],route_points:[b,a],reserved,space_updated_at:reserved===null?null:stamp}))};
+ const page={items:[raw],hasMore:false};
+ assert.deepEqual(parseCapacityPage(page).items,[]);
+ const [preview]=parseCapacityPage({items:[{...raw,account_is_demo:true,example_itinerary:true}],hasMore:false}).items;
+ assert.equal(preview.status,'FULL');assert.deepEqual(preview.plannedLegs.map(leg=>leg.reserved),[0,100,null]);
+ assert.deepEqual(preview.matchedRoutes,[ids[2],'current']);
+ const [truck]=parseCapacityPage(page,true).items;
+ assert.equal(truck.currentRouteId,ids[0]);assert.deepEqual(truck.matchedRoutes,[ids[2],'current']);
+ assert.equal(availableSpacePercent(truck.status,truck.availablePercent,truck.availablePercentReportedAt),0);
+ assert.deepEqual(truck.plannedLegs.map(leg=>[leg.routeId,leg.reserved,leg.spaceUpdatedAt]),[[ids[1],0,stamp],[ids[2],100,stamp],[ids[3],null,'']]);
+ const describe=(message,values={})=>message.replace(/\{(\w+)\}/g,(_,key)=>values[key]);
+ assert.deepEqual([0,35,100,null,undefined,101,-1,'0'].map(reserved=>plannedSpaceSummary(reserved,describe)),[
+  'About 0% reserved · 100% available','About 35% reserved · 65% available','Fully reserved',...Array(5).fill('Reserved space not reported')]);
+ assert.ok(routeReportTime(stamp,'en'));assert.equal(routeReportTime(null,'en'),'');
+ const [hidden]=parseCapacityPage({hasMore:false,items:[{...raw,current_signal_geometry_visible:false}]},true).items;
+ assert.deepEqual([hidden.currentRouteId,hidden.matchedRoutes,hidden.plannedLegs],['',[],[]]);
+});

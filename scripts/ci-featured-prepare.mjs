@@ -1,6 +1,7 @@
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {failedBrowserCaseDiagnostics} from './ci-browser-shard.mjs';
 
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
 const cases=Object.freeze({
@@ -19,6 +20,13 @@ export function inspectFeaturedPrepareResult(processResult,report,expectedFile){
     return 'TWO_PROJECT_PASSES_ZERO_SKIPS_REQUIRED';
   }
   return null;
+}
+
+export function featuredFailureLocations(report,expectedFile){
+  return failedBrowserCaseDiagnostics(report)
+    .filter(row=>row.file===path.basename(expectedFile))
+    .slice(0,2)
+    .map(({file,project,category,line})=>`CI_FEATURED_CASE file=${file} project=${project} category=${category} line=${line??'unknown'}`);
 }
 
 function main(){
@@ -43,6 +51,7 @@ function main(){
   const failure=inspectFeaturedPrepareResult(result,report,cases[choice]);
   if(failure){
     process.stderr.write(`CI_FEATURED_PREPARE_${failure}\n`);
+    for(const location of featuredFailureLocations(report,cases[choice]))process.stderr.write(location+'\n');
     process.exitCode=1;
     return;
   }

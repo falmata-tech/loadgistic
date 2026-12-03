@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {dateOnly} from '../date-calendar.js';
 
+export const partialLoadOwnersSchema=z.enum(['VERIFIED','UNVERIFIED','UNCONFIRMED']);
 export const trackingSessionId=z.string().uuid();
 export const trackingLinkToken=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const trackingLinkCode=z.string().trim().toUpperCase().transform(value=>value.replace(/-/g,''))
@@ -11,6 +12,7 @@ export const trackingRoutePoint=z.object({placeRef:z.string().min(1).max(150),la
 export const trackingSessionLink=z.object({id:trackingSessionId,createdAt:z.string(),expiresAt:z.string(),revokedAt:z.string().nullable(),allowLocation:z.boolean()}).strict();
 const location=z.object({coordinate:trackingRoutePoint.shape.coordinate,radiusKm:z.number().positive().max(20),label:z.string(),updatedAt:z.string(),source:z.enum(['GPS','MOBILE']),demo:z.literal(true).optional()}).strict();
 export const trackingSessionView=z.object({
+ partialLoadOwners:partialLoadOwnersSchema.nullish(),
  id:trackingSessionId,reference:z.string(),brokerReference:brokerReference.optional(),requestExpired:z.boolean().optional(),state:z.enum(['PENDING_PROVIDER','CONNECTED','CANCELLED']),revision:z.number().int().nonnegative(),
  workspaceId:trackingSessionId.nullable(),shipmentId:trackingSessionId.nullable(),route:z.array(trackingRoutePoint).min(2).max(3),cargoSummary:z.string(),pickupDate:date,deliveryDate:date,
  capabilities:z.object({canIssueLink:z.boolean(),canRevokeLink:z.boolean(),canAcceptProvider:z.boolean(),canApprove:z.boolean().optional(),canReadProof:z.boolean().optional(),canReview:z.boolean().optional(),canManageTeam:z.boolean().optional()}).strict(),links:z.array(trackingSessionLink).max(100),

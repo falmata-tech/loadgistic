@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.loadgistic.app",
+      "sha256_cert_fingerprints": [
+        "01:EA:00:12:12:E8:1C:12:6F:A4:1A:CD:86:4E:AB:DF:0A:35:66:3A:65:FC:0B:6F:41:AC:7A:2E:47:57:01:24"
+      ]
+    }
+  }
+]

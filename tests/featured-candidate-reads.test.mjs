@@ -31,8 +31,8 @@ function fixture(count, failTable='') {
     providers:[{provider_profile_id:'owner',eligible:true,provider_kind:'INDEPENDENT_DRIVER'}]};
 }
 
-test('cars and vans join Tuesday only with authoritative current driver links and eligible provider',async()=>{
- const f=fixture(5),types=['Courier car','Courier motorcycle','Cargo van','Courier car','Courier motorcycle'];
+test('cargo vans join Tuesday only with authoritative current driver links and eligible provider',async()=>{
+ const f=fixture(5),types=['Cargo van','Courier car','Cargo van','Cargo van','Courier motorcycle'];
  f.tables.vehicles.forEach((vehicle,index)=>{vehicle.cargo_configuration=types[index];});
  f.tables.assignments=f.tables.assignments.filter(link=>link.vehicle_id!==f.tables.vehicles[3].id);
  f.tables.vehicles[4].active=false;

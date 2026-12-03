@@ -44,7 +44,7 @@ try{
     ['support_agent_profiles',[{user_id:supportId,active:true,available:false,max_open_conversations:3,
       can_manage_customers:true,can_manage_operations:false,can_manage_trust:false,can_manage_billing:false,can_manage_support:false}]],
     ['vehicles',[{id:vehicleId,organization_id:organizationId,label:'Managed verifier truck',category:'LIGHT_TRUCK',
-      make:'Isuzu',model:'NPR',cargo_configuration:'Light stake body truck',platform_number:`LG-VERIFY-${suffix}`,active:true}]],
+      make:'Isuzu',model:'NPR',cargo_configuration:'Light stake body truck',platform_number:`LG-VEH-VERIFY-${suffix}`,active:true}]],
     ['profile_routes',[{id:routeId,organization_id:organizationId,origin:'Addis Ababa, Ethiopia',destination:'Bishoftu, Ethiopia',
       created_by:customerId,geometry:'ROUTE',route_points_json:[
         {place_ref:'builtin:addis ababa',label:'Addis Ababa, Ethiopia',lat:9.03,lng:38.74},

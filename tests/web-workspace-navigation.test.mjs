@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {workspaceUsername} from '../src/lib/account-username.js';
 import {getManagedWorkspaceAccess} from '../src/lib/identity/workspace-access.js';
 import {providerWorkspaceCapabilities} from '../src/lib/provider-workspace.js';
 import * as navigation from '../src/components/site-navigation.ts';
@@ -37,10 +38,10 @@ test('personal account stays signed in in the actual header and can reach the or
   const user={id:'synthetic-owner',name:'Synthetic owner',role,platform_role:role,active:true},state={current:user};
   const auth=sourceModule('src/lib/auth.ts',{createSupabaseServerClient:async()=>({auth:{getUser:async()=>({data:{user:{id:user.id}},error:null})}}),getManagedCurrentUser:async()=>state.current,getManagedWorkspaceAccess});
   assert.equal(await auth.getCurrentUser(),user);
-  const header=sourceModule('src/components/public-header.tsx',{getCurrentUser:auth.getCurrentUser,providerWorkspaceCapabilities,SiteTopbar:'SiteTopbar',PublicMobileNav:'PublicMobileNav'});
+  const header=sourceModule('src/components/public-header.tsx',{getCurrentUser:auth.getCurrentUser,providerWorkspaceCapabilities,workspaceUsername,SiteTopbar:'SiteTopbar',PublicMobileNav:'PublicMobileNav'});
   const actualHeader=await header.PublicHeader();
   for(const item of nodes(actualHeader).filter(item=>['SiteTopbar','PublicMobileNav'].includes(item.type))){assert.equal(item.props.user.id,user.id);assert.equal(item.props.user.platformRole,role);}
-  const shell=sourceModule('src/components/app-shell.tsx',{providerWorkspaceCapabilities,SiteTopbar:'SiteTopbar',PublicMobileNav:'PublicMobileNav',ContentPolicyConsent:'ContentPolicyConsent',WorkspaceBackButton:'WorkspaceBackButton'});
+  const shell=sourceModule('src/components/app-shell.tsx',{providerWorkspaceCapabilities,workspaceUsername,SiteTopbar:'SiteTopbar',PublicMobileNav:'PublicMobileNav',ContentPolicyConsent:'ContentPolicyConsent',WorkspaceBackButton:'WorkspaceBackButton'});
   assert.equal(nodes(shell.AppShell({user,children:'Saved shipment'})).filter(item=>item.type==='ContentPolicyConsent'&&item.props.actorId===user.id).length,1);
   assert.equal(nodes(shell.AppShell({user:{...user,platform_role:'ADMIN'},children:null})).some(item=>item.type==='ContentPolicyConsent'),false);
   state.current={...user,active:false};assert.equal(await auth.getCurrentUser(),null);
@@ -59,7 +60,7 @@ test('personal ACCOUNT_ACCESS cannot open the Shared Capacity data port without 
 
 test('one public shell gains account destinations after sign-in',()=>{
  assert.deepEqual(visitorDestinations.map(item=>[item.label,item.href]),[
-  ['Capacity','/'],['Track','/track'],['Featured','/featured'],['About','/about']
+  ['Transport Network','/'],['Track','/track'],['Featured','/featured'],['About','/about']
  ]);
  assert.deepEqual(publicDestinations.map(item=>item.href),['/','/featured']);
  assert.deepEqual(memberDestinations(null),[]);
@@ -68,7 +69,7 @@ test('one public shell gains account destinations after sign-in',()=>{
  ]);
  assert.deepEqual(memberDestinations(provider).map(item=>item.label),['Home','Network','Tracking','Support','Account']);
  assert.deepEqual(phonePrimaryDestinations(provider).map(item=>item.label),['Home','Network','Tracking']);
- assert.deepEqual(phonePrimaryDestinations(null).map(item=>item.label),['Capacity','Track','Featured','About']);
+ assert.deepEqual(phonePrimaryDestinations(null).map(item=>item.label),['Transport Network','Track','Featured','About']);
  assert.equal(memberDestinations(driver).some(item=>item.href==='/app/fleet'),false);
  assert.equal(memberDestinations(driver).some(item=>item.href==='/app/home'),true);
  assert.equal(accountHref(null),'/login');
@@ -77,9 +78,9 @@ test('one public shell gains account destinations after sign-in',()=>{
 
 test('shipper and broker teams reach their network and permitted tracking',()=>{
  const user={id:'shipper',role:'CUSTOMER',name:'Shipper',trackingAllowed:true};
- assert.deepEqual(phonePrimaryDestinations(user).map(item=>item.href),['/','/app/network','/app/business/tracking']);
+ assert.deepEqual(phonePrimaryDestinations(user).map(item=>item.href),['/','/app/business/tracking']);
  assert.deepEqual(memberDestinations(user).map(item=>item.href),[
-  '/app/network','/app/business/tracking','/app/business/account'
+  '/app/business/tracking','/app/business/account'
  ]);
  assert.deepEqual(publicDestinations.map(item=>item.href),['/','/featured']);
  assert.equal(activeSiteDestination('/app/shared-capacity',user),'capacity');

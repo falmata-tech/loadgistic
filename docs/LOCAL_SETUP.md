@@ -237,6 +237,32 @@ imports credential-free synthetic supply, creates local Auth fixture identities,
 uploads the private fixture and runs the managed verifiers.
 Never print its key values, fixture passwords or email codes.
 
+After a marketplace change, refresh the examples on the existing stack. A fresh
+`npm run supabase:local:configure` also installs them.
+
+```bash
+npm run db:examples:check
+npm run db:examples:refresh
+```
+
+The first command rolls back its rehearsal. The second publishes fresh reports
+for every eligible synthetic truck and checks the public directory and private
+feeds. Local `npm run dev` also refreshes an installed development dataset once
+per source revision and UTC day. Local role accounts and existing historical
+records remain available across refreshes.
+
+The directory includes fleet-wide and truck-specific preferred corridors.
+In the visitor preview, each eligible example shows its current route and two scheduled trips.
+Editing its itinerary, changing its driver or withdrawing public sharing
+removes that revision from the preview.
+
+For populated private networks, sign in locally as `network-broker@loadgistic.local`
+or `network-enterprise@loadgistic.local`. The broker sees Sheger F0102 and
+Fikru O05. The enterprise sees Sheger F0106 and F0108. F0102 has a photo for
+its current trip and another for its next trip. Other trips cover missing
+photos, an unknown estimate and fully reserved space. A new customer workspace
+starts empty. See the [example refresh runbook](operations/EXAMPLE_NETWORK_REFRESH.md).
+
 The explicit PostGIS owner-security step matches clean CI and is fixed to
 `supabase_db_loadgistic-local`; it does not connect to a hosted project. Keep the
 catalog/role guard independent of the PostgREST request guard.
@@ -270,6 +296,16 @@ does not make it an available customer login option.
 ## Resume an existing preview without losing its history
 
 For a local stack, start its existing Docker/Supabase services and `npm run dev`.
+
+Fresh local fixture imports include the [broker pilot examples](../resources/fixtures/local-broker-pilot.json).
+They add dated Planned offers, pending ownership evidence, a reviewed but expired
+operating licence, and a fleet driver with Tracking access and restricted
+Capacity access. The date fields are relative to the fixture import. A public
+example can be inspected and opened as a profile. An approved real contact is
+available only through the normal provider publication controls.
+Use the [broker workflow regression](../tests/e2e/business-runtime-parity.spec.ts)
+to rehearse a broker workspace, a connected fleet, scoped vehicle access and
+Tracking with isolated signed-in accounts.
 For a managed branch, retain its existing branch and private environment; start
 the Node app without Docker. Verify the app,
 process ownership, database project and current installed schema before testing.
@@ -309,6 +345,7 @@ npm run preview:web
 Open `http://localhost:8084`. The allowlisted preview proxy forwards only the
 existing app routes to 3100. Verify the actual Metro JavaScript bundle and visible
 screen after starting/restarting; listening ports and HTTP 200 HTML are not enough.
+When starting Metro with `CI=1`, restart the preview after a source change. CI mode disables automatic reloads and an existing tab may keep showing the earlier bundle.
 This preview exercises the Expo interface, not the Next.js phone layout.
 Local browser sessions are tab-scoped and clear on sign-out/closing the tab.
 

@@ -2,10 +2,10 @@ import {randomUUID,createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import type {Page} from 'playwright-core';
 import {test,expect as baseExpect} from './browser-test';
-import {auditFleetProvider,auditDeleteVehicles,checked as checkedResult,localAuditService} from './audit-helpers';
+import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked as checkedResult,localAuditService} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
-import {calendarDay} from '../../src/lib/date-calendar';
+import {calendarDay,formatWeekdayDate} from '../../src/lib/date-calendar';
 
 // Actual local Auth, UI date selection, Storage and review commands. These are
 // synthetic test records, not installed Android or hosted-release evidence.
@@ -89,7 +89,7 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
   await checkpoint('WEB_LICENCE_UPLOAD');await page.getByLabel('Document name',{exact:true}).fill(`Financed licence ${nonce}`);await page.locator('input[name="file"]').setInputFiles({name:'synthetic-financed-licence.png',mimeType:'image/png',buffer:bytes});await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   const licence=await storedRequest(owner.id,truck,`Financed licence ${nonce}`);expect(licence).toMatchObject({subject_type:'VEHICLE',subject_id:truck,related_vehicle_id:truck,verification_type:'VEHICLE_OPERATING_LICENSE',expires_on:expiry,status:'PENDING'});
   await checkpoint('WEB_LICENCE_PENDING');await expect(page.locator('.request-history-row').filter({hasText:`Financed licence ${nonce}`}).locator('.status.pending')).toBeVisible();await page.screenshot({path:info.outputPath('provider-licence-pending.png'),fullPage:true});
-  await checkpoint('CREATE_TRUST_IDENTITY');trustId=checked(await service.auth.admin.createUser({email:`expiry-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
+  await checkpoint('CREATE_TRUST_IDENTITY');trustId=checked(await createAuditUser(service,{email:`expiry-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
   await checkpoint('TRUST_PROFILE_UPDATE');checked(await service.from('profiles').update({active:true,role:'SUPPORT',full_name:'Synthetic expiry reviewer'}).eq('id',trustId));
   await checkpoint('TRUST_PERMISSION_UPDATE');checked(await service.from('support_agent_profiles').insert({user_id:trustId,active:true,available:false,can_manage_support:false,can_manage_brokerage:false,can_manage_customers:false,can_manage_operations:false,can_manage_featured:false,can_manage_billing:false,can_manage_trust:true}));
   await checkpoint('TRUST_LOGIN');await webLogin(staff,`expiry-trust-${nonce}@loadgistic.local`,'/admin/reviews');
@@ -107,7 +107,7 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
   await checkpoint('WEB_FINANCED_BADGE');await page.goto(`/app/fleet/${truck}`,{waitUntil:'domcontentloaded'});
   const detailsReady=page.waitForURL(url=>url.pathname===`/app/fleet/${truck}`&&url.searchParams.get('view')==='details',{waitUntil:'domcontentloaded'});
   await page.getByRole('navigation',{name:'Vehicle',exact:true}).getByRole('link',{name:'Vehicle details',exact:true}).click();await detailsReady;
-  await expect(page.getByText('Financed · licence reviewed',{exact:true})).toBeVisible();await expect(page.getByText('Ownership verified',{exact:true})).toHaveCount(0);const financedSummary=page.locator('summary').filter({has:page.getByText('Financed · licence reviewed',{exact:true})});await financedSummary.click();await expect(financedSummary.locator('..').getByText('Expires '+expiry,{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('provider-financed-licence-reviewed.png'),fullPage:true});
+  await expect(page.getByText('Financed · licence reviewed',{exact:true})).toBeVisible();await expect(page.getByText('Ownership verified',{exact:true})).toHaveCount(0);const financedSummary=page.locator('summary').filter({has:page.getByText('Financed · licence reviewed',{exact:true})});await financedSummary.click();await expect(financedSummary.locator('..').getByText('Expires '+formatWeekdayDate(expiry,'en'),{exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('provider-financed-licence-reviewed.png'),fullPage:true});
   if(info.project.name==='mobile-chromium'){
    await checkpoint('EXPO_SETUP');const nativeOwner=await auditFleetProvider(service,'expiry-native');actors.push(nativeOwner);evidence();const nativeTruck=await makeTruck(nativeOwner,'PERMISSION'),permissionName=`Native permission ${nonce}`;
    nativeContext=await browser.newContext({baseURL:preview,viewport:{width:390,height:844},isMobile:true,hasTouch:true,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.249'}});boundActions(nativeContext);const native=await nativeContext.newPage();await checkpoint('EXPO_LOGIN');await nativeLogin(native,nativeOwner.email);

@@ -43,9 +43,9 @@ try{
  insert into driver_permissions(user_id,can_manage_tracking) values(${literal(oldDriver)},true),(${literal(newDriver)},true);
  insert into subscriptions(organization_id,plan_id,status,billing_model,starts_at) select ${literal(org)},id,'SPONSORED','SPONSORED_FREE',now() from plans where audience='TRANSPORTER' and active limit 1;
  insert into provider_profiles(id,user_id,business_name,handle) values(${literal(provider)},${literal(closing)},'Audit closing provider',${literal('audit-closing-'+suffix)});
- insert into vehicles(id,organization_id,label,category,make,model,cargo_configuration,plate,platform_number,active) values
- (${literal(truck1)},${literal(org)},'Audit first','Pickup truck','Toyota','First','Pickup truck',${literal('AUDIT-A-'+suffix)},${literal('AUDIT-A-'+suffix)},true),
- (${literal(truck2)},${literal(org)},'Audit second','Pickup truck','Toyota','Second','Pickup truck',${literal('AUDIT-B-'+suffix)},${literal('AUDIT-B-'+suffix)},true);
+ insert into vehicles(id,organization_id,label,category,make,model,cargo_configuration,plate,active) values
+ (${literal(truck1)},${literal(org)},'Audit first','Pickup truck','Toyota','First','Pickup truck',${literal('AUDIT-A-'+suffix)},true),
+ (${literal(truck2)},${literal(org)},'Audit second','Pickup truck','Toyota','Second','Pickup truck',${literal('AUDIT-B-'+suffix)},true);
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by) values(${literal(oldDriver)},${literal(truck1)},${literal(owner)}),(${literal(newDriver)},${literal(truck2)},${literal(owner)});
  select create_provider_tracking_with_recipients(${literal(owner)},jsonb_build_object('id',${literal(tracking)},'code',${literal('LGX-'+suffix.toUpperCase())},'vehicle_id',${literal(truck1)},
  'origin_place_ref',(select id from place_catalog where normalized_name='addis ababa' limit 1),'destination_place_ref',(select id from place_catalog where normalized_name='adama' limit 1),'passing_place_ref',(select id from place_catalog where normalized_name='dire dawa' limit 1),
@@ -63,7 +63,7 @@ try{
  assert.equal(await sql(`select count(*) from provider_shipment_events where shipment_id=${literal(tracking)} and created_by=${literal(oldDriver)};`),'0');
  for(const kind of ['truck','support']){
   await sql(`update profiles set active=true,account_deactivated_at=null where id=${literal(closing)};`);
-  const insert=kind==='truck'?`insert into vehicles(provider_profile_id,label,category,platform_number,active) values(${literal(provider)},'Rejected concurrent truck','Pickup truck',${literal('AUDIT-C-'+suffix)},true)`:
+  const insert=kind==='truck'?`insert into vehicles(provider_profile_id,label,category,active) values(${literal(provider)},'Rejected concurrent truck','Pickup truck',true)`:
    `insert into support_conversations(customer_user_id,category,status) values(${literal(closing)},'ACCOUNT','WAITING')`;
   await queued(insert,`select deactivate_own_account(${literal(closing)},'DEACTIVATE')`,`select 1`,kind==='truck'?'VEHICLE_OWNER_INACTIVE':'FORBIDDEN');
   console.log('Concurrent '+kind+' creation denied after account closure.');

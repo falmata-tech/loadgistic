@@ -16,11 +16,11 @@ test('personal profile commands preserve omitted historic descriptions and conta
   });
   assert.deepEqual(providerProfileCommand({contactPhone:'',showContactPhone:false,published:false}),{contact_phone:'',show_contact_phone:false,published:false});
 });
-test('native personal profile omits extra personal facts while keeping separate driver portraits and company facts',()=>{
+test('native personal profile omits extra personal facts and employee portraits while keeping published company facts',()=>{
   const portrait='/api/public/driver-portraits/10000000-0000-4000-8000-000000000001';
   const personal=nativePublicProvider({name:'Aster Hana',provider_kind:'SELF_MANAGED_DRIVER',headline:'PRIVATE',about:'PRIVATE',city:'PRIVATE',contact_email:'private@example.test',contact_website:'https://private.example.test',contact_whatsapp:'+251900000000',youtube_video_id:'abcdefghijk',trucks:[{assigned_driver_first_name:'Aster Hana',assigned_driver_portrait_url:portrait}]});
   assert.equal(JSON.stringify(personal).includes('PRIVATE'),false);assert.equal(personal.contacts.email,'');assert.equal(personal.contacts.website,'');assert.equal(personal.contacts.whatsapp,'');
-  assert.equal(personal.trucks[0].portrait,portrait);assert.equal(personal.isCompany,false);
+  assert.equal(personal.trucks[0].portrait,'');assert.equal(personal.isCompany,false);
   const company=nativePublicProvider({name:'Company Business',provider_kind:'FLEET_TRANSPORTER',headline:'Company headline',about:'Company About',city:'Company city',contact_email:'public@example.test'});
   assert.equal(company.about,'Company About');assert.equal(company.city,'Company city');assert.equal(company.contacts.email,'public@example.test');assert.equal(company.isCompany,true);
 });
@@ -39,10 +39,10 @@ test('signup and account phones round-trip common punctuation and require seven 
     assert.equal(normalizeProviderSignupInput({firstName:'Aster',lastName:'',phone:value,applicationType:'SELF_MANAGED_DRIVER'}).ok,false);
   }
 });
-test('public mobile profile and truck callbacks retain accepted dotted formatting without unsafe destinations',()=>{
+test('public mobile provider callback retains safe punctuation and does not publish employee numbers',()=>{
   const phone='+1.612.555.0100';
   const personal=nativePublicProvider({name:'Aster',provider_kind:'SELF_MANAGED_DRIVER',contact_phone:phone,trucks:[{assigned_driver_phone:phone}]});
-  assert.equal(personal.contacts.phone,phone);assert.equal(personal.trucks[0].phone,phone);
+  assert.equal(personal.contacts.phone,phone);assert.equal(personal.trucks[0].phone,'');
   assert.equal(nativePublicProvider({provider_kind:'FLEET_TRANSPORTER',contact_phone:'123456'}).contacts.phone,'123456');
   for(const value of ['tel:1234567','12a345678','1234567\u0000','1234567\n','.......']){
     const projected=nativePublicProvider({provider_kind:'SELF_MANAGED_DRIVER',contact_phone:value,trucks:[{assigned_driver_phone:value}]});

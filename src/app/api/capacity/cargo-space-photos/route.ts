@@ -1,12 +1,11 @@
-import {photoActor,photoFailure,photoService,photoUploadInput,businessJson,oneId} from '@/lib/cargo-space-photo/http';
+import {photoActor,photoFailure,photoService,photoUploadInput,businessJson,photoScope} from '@/lib/cargo-space-photo/http';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 
 export async function GET(request:Request){
  try{
   const actor=await photoActor(request,'cargo-photo-provider-read',90);
-  const vehicleId=oneId(new URL(request.url).searchParams.get('vehicleId'));
-  return businessJson(await photoService().providerState(actor,vehicleId));
+  return businessJson(await photoService().providerState(actor,...photoScope(request)));
  }catch(error){return photoFailure(error);}
 }
 

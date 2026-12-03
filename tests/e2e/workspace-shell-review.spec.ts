@@ -101,7 +101,7 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await page.getByLabel('Vehicle',{exact:true}).selectOption(vehicleId);
   await page.getByLabel('Cargo summary').fill('Workshop steel inputs');
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
-  await choosePlace(page,'Passing through city','Adama',/Adama, Ethiopia/i);
+  await choosePlace(page,'Passing through city (optional)','Adama',/Adama, Ethiopia/i);
   await choosePlace(page,'Destination','Dire Dawa',/Dire Dawa, Ethiopia/i);
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
   ownerEmail=`shell-review-${actor.suffix}@example.test`;await registeredTrackingOwner(service,ownerEmail);

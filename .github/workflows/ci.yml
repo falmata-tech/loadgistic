@@ -144,7 +144,7 @@ jobs:
         run: node scripts/verify-database-security-gate.mjs
 
       - name: Import and verify managed fixtures
-        run: npm run supabase:local:configure
+        run: npm run supabase:local:configure -- --prepare-simulator-baseline
 
       - name: Install server-matched PostgreSQL host client for disposable GPS clone
         run: |
@@ -531,6 +531,15 @@ jobs:
           LOADGISTIC_TEST_DATABASE: loadgistic_telematics_ci
         run: node scripts/ci-disposable-gps-database.mjs remove
 
+      - name: Compare map driver scope with the historical projections
+        run: |
+          for suite in example-map-driver-scope public-map-assigned-driver-cost; do
+            docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "tests/sql/$suite.sql"
+          done
+
+      - name: Refresh and verify the full application example generation
+        run: npm run db:examples:refresh
+
       - name: Verify exact Featured migration bootstrap with rolled-back fixtures
         run: node scripts/verify-featured-bootstrap-local.mjs
 
@@ -549,16 +558,24 @@ jobs:
       - name: Verify planned journey timing and access with rollback
         run: docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/capacity-journey-times.sql
 
+      - name: Rehearse the private Play reviewer Enterprise and its two private grants
+        run: |
+          cat scripts/play-review-enterprise.sql tests/sql/play-review-enterprise.sql |
+            docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1'
+
+      - name: Verify the two-upcoming-route limit and preserve historical private plans
+        run: docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1' < tests/sql/two-upcoming-routes.sql
+
       - name: Verify audit authorization and privacy regressions with rollback
         run: |
-          for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space cargo-space-photos cargo-space-photo-filter example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \
+          for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space pilot-operations example-private-network provider-visibility-reminders transporter-directory cargo-space-photos cargo-space-photo-filter route-cargo-photos example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \
             independent-single-truck provider-owner-fleets provider-vehicle-authority provider-live-publication-limit provider-publication-owner-scope provider-authority-recovery provider-authority-command-denials provider-authority-search-path provider-authority-erasure provider-driving-intent provider-fleet-erasure provider-billing-retired capacity-search-metadata-cost capacity-multiple-options telematics telematics-account-privacy security-boundaries browser-boundaries account-details account-security capacity-viewport driver-portraits tracking-route-map \
             fleet-driver-onboarding driver-location-bootstrap driver-preverification dashboard-activity admin-service-geometry lifecycle-recovery public-provider-paging \
-            public-provider-privacy support-attachments support-history support-polling chat-read-receipts driver-handover-alerts native-push-outbox tracking-proof-access tracking-email-session truck-document-alternatives capacity-ranked-search profile-search-page-cost public-provider-map-page-cost public-map-assigned-driver-cost personal-fleet-capacity-sharing featured-operation-status featured-team-permission featured-broadcast-window featured-tiktok-broadcast-state provider-only-support freight-vehicle-catalogue \
+            public-provider-privacy support-attachments support-history support-polling chat-read-receipts driver-handover-alerts native-push-outbox tracking-proof-access tracking-email-session truck-document-alternatives capacity-ranked-search profile-search-page-cost public-provider-map-page-cost personal-fleet-capacity-sharing featured-operation-status featured-team-permission featured-broadcast-window featured-tiktok-broadcast-state provider-only-support freight-vehicle-catalogue \
             account-deletion public-content-safety content-policy-acceptance app-review-accounts play-scope-safeguards play-review-business-isolation public-capacity-policy-scope \
-            truck-regular-service-scope personal-public-identity staff-active-permission-preservation review-moderation-restrictions support-waiting-claim-eligibility \
+            truck-regular-service-scope personal-public-identity staff-active-permission-preservation review-moderation-restrictions provider-rating-window public-provider-sitemap admin-business-identities admin-business-handle-search support-waiting-claim-eligibility \
             platform-brokerage-retirement customer-business-workspaces business-capacity-sharing tracking-owner-delegation tracking-session-links tracking-single-partner location-radius-choices tracking-selected-sources \
-            phone-location-installations business-support-alerts business-native-push provider-public-account-identity business-directory-verification business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
+            phone-location-installations business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity example-location-source-scenarios business-directory-verification business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
             account-shared-capacity account-connections account-directory-status account-network-visibility account-capacity-search account-first-provider-search account-only-private-capacity featured-provider-rounds featured-evening-window featured-save-eligibility-once; do
             echo "::group::SQL regression: $suite"
             docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "tests/sql/$suite.sql"

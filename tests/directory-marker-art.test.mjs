@@ -1,0 +1,40 @@
+import * as colors from '../src/lib/capacity-status-presentation.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import * as directory from '../src/lib/transporter-directory.ts';
+import * as configurations from '../src/lib/vehicle-configurations.ts';
+
+function load(file,imports){
+ const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+ const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const exports={};new Function('require','exports',code)(name=>{assert.ok(name in imports,name);return imports[name];},exports);return exports;
+}
+const art=load('src/lib/directory-marker-art.ts',{'./capacity-status-presentation.js':colors,'./transporter-directory':directory,'./vehicle-configurations':configurations});
+const {directoryMarkerHtml}=load('src/components/directory-marker-art.tsx',{'@/lib/directory-marker-art':art,'react/jsx-runtime':{},'./transporter-directory.module.css':{default:new Proxy({},{get:(_,k)=>k})}});
+const box={company:false,truck:{configuration:'Mini Box Truck'}},cargo={company:false,truck:{configuration:'Small Cargo Van'}},fleet={company:true};
+
+test('one vehicle uses its own image; independent and in-fleet groups show only their count',()=>{
+ const single=directoryMarkerHtml([box]);assert.match(single,/mini-box-truck/);assert.match(single,/driverBadge/);
+ for(const vehicles of [[box,cargo],[cargo,box],[box,box]]){
+  assert.deepEqual(art.directoryMarkerArt(vehicles),{vehicleCluster:true,garage:false,driver:false,image:null});
+  const pin=directoryMarkerHtml(vehicles);
+  assert.match(pin,/vehicleCluster/);assert.match(pin,/<b>2<\/b><small>Drivers<\/small>/);
+  assert.doesNotMatch(pin,/<img|<svg|driverBadge|vehicle-configurations/);
+ }
+ const garages=directoryMarkerHtml([fleet,fleet]);
+ assert.match(garages,/fleetCluster/);assert.match(garages,/<b>2<\/b><small>Fleets<\/small>/);
+ assert.match(directoryMarkerHtml([box,cargo],true),/<small>Vehicles<\/small>/);
+ assert.notEqual(art.directoryClusterStyle(true).fill,art.directoryClusterStyle(false).fill);
+ assert.match(directoryMarkerHtml([box,cargo],false,()=>'<script>'),/<small><svg/);
+ assert.doesNotMatch(garages,/vehicleCluster|driverBadge|<img/);
+});
+
+test('fleet, driver and fleet vehicle singleton rims use their counted category color',()=>{
+ for(const [entry,inside] of [[fleet,false],[box,false],[box,true]]){
+  const color=art.directoryClusterStyle(entry.company,inside).fill;
+  assert.ok(directoryMarkerHtml([entry],inside).includes('--directory-accent:'+color));
+  assert.ok(directoryMarkerHtml([entry,entry],inside).includes('--cluster-fill:'+color));
+ }
+});

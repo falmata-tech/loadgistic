@@ -58,7 +58,7 @@ export function BusinessAccount({initial,name,email,firstName,lastName,phone,exa
    <div className={styles.accountIdentity}>
     <span className={styles.accountMark}><Building2 aria-hidden="true"/></span>
     <div>
-     <span className={styles.accountKind}><Text message={workspace.kind==='BROKER'?'Broker':workspace.kind==='SHIPPER'?'Shipper':'Receiver'}/></span>
+     <span className={styles.accountKind}><Text message={workspace.kind==='BROKER'?'Freight broker':workspace.kind==='SHIPPER'?'Enterprise':'Receiver'}/></span>
      <h2>{workspace.name}</h2>
      <div className={styles.accountFacts}>
       <span>@{workspace.handle}</span>
@@ -73,7 +73,7 @@ export function BusinessAccount({initial,name,email,firstName,lastName,phone,exa
    <section className={styles.accountCard}>
     <div className={styles.sectionHeading}><h2><Building2 aria-hidden="true"/> <Text message="Workspace details"/></h2></div>
     {workspace.permissions.owner?<NetworkVisibility key={workspace.id} workspaceId={workspace.id}/>:null}
-    <BusinessDocuments key={workspace.id+workspace.membershipRole} workspaceId={workspace.id} canManage={workspace.permissions.owner}/>
+    <div id="business-documents">{workspace.kind==='BROKER'?<p className="meta"><Text message="For your business licence, submit the document that authorizes freight brokerage."/></p>:null}<BusinessDocuments key={workspace.id+workspace.membershipRole} workspaceId={workspace.id} canManage={workspace.permissions.owner}/></div>
     <div className={styles.accountLinks}>{workspace.permissions.owner?<button type="button" className="button secondary small" onClick={()=>setTask({kind:'ARCHIVE'})}><Text message="Archive workspace"/></button>:<button type="button" className="button secondary small" onClick={()=>setTask({kind:'LEAVE'})}><Text message="Leave workspace"/></button>}</div>
    </section>
    <section className={styles.accountCard}>

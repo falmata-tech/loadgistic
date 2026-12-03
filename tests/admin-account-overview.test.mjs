@@ -7,7 +7,10 @@ import {adminAccountReturnPath,adminOperationReturnPath,adminOperationListReturn
 
 const actorId='00000000-0000-4000-8000-000000000001',userId='00000000-0000-4000-8000-000000000002',orgId='00000000-0000-4000-8000-000000000003',truckId='00000000-0000-4000-8000-000000000004',otherTruck='00000000-0000-4000-8000-000000000005',otherDriver='00000000-0000-4000-8000-000000000006';
 const stamp='2026-10-15T00:00:00Z';
-function harness({role='SUPPORT',owner=false,permissions=['CUSTOMERS','OPERATIONS','TRUST','SUPPORT'],onQuery=()=>{},onPermission=()=>{},persistedRole=role,workspaceMismatch=false}={}){
+const compile=path=>ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const accountModule=compile('../src/lib/platform-admin/account.ts');
+const supportRevisionModule=compile('../src/lib/support/revision.js');
+function harness({role='SUPPORT',owner=false,permissions=['CUSTOMERS','OPERATIONS','TRUST','SUPPORT'],onQuery=()=>{},onPermission=()=>{},persistedRole=role,workspaceMismatch=false,supportReadError=()=>null}={}){
  const reads=[],rpcs=[],records=[];const authority={role:persistedRole,active:true};const grants=new Set(permissions);
  const actor={id:actorId,role,can_manage_customers:grants.has('CUSTOMERS'),can_manage_operations:grants.has('OPERATIONS'),can_manage_trust:grants.has('TRUST'),can_manage_support:grants.has('SUPPORT')};
  const membership={user_id:userId,organization_id:orgId,membership_role:owner?'OWNER':'DRIVER'};
@@ -19,7 +22,7 @@ function harness({role='SUPPORT',owner=false,permissions=['CUSTOMERS','OPERATION
   verification_requests:[{id:truckId,submitted_by:userId,document_name:'Synthetic document',subject_type:'DRIVER',subject_id:userId,related_vehicle_id:truckId,verification_type:'IDENTITY',status:'PENDING',submitted_at:stamp,expires_on:null,review_note:null,storage_path:'PRIVATE_FILE_SENTINEL'}],
   support_conversations:[{id:truckId,customer_user_id:userId,assigned_agent_user_id:actorId,category:'ACCOUNT',status:'OPEN',updated_at:stamp},{id:otherTruck,customer_user_id:userId,assigned_agent_user_id:otherDriver,category:'ACCOUNT',status:'OPEN',updated_at:stamp}],
   telematics_devices:[{id:truckId,organization_id:orgId,provider_profile_id:null,label:'Tracker',protocol:'gt06',active:true,last_seen_at:stamp,imei:'PRIVATE_DEVICE_SENTINEL',raw_lat:1.2345}]};
- const client={rpc:async(name,args)=>{rpcs.push({name,args});onPermission(name,args,grants);if(name==='managed_actor_has_permission')return{data:grants.has(args.permission_name),error:null};if(name==='support_actor_can_read')return{data:true,error:null};throw Error('UNEXPECTED_RPC');},
+ const client={rpc:async(name,args)=>{rpcs.push({name,args});onPermission(name,args,grants);if(name==='managed_actor_has_permission')return{data:grants.has(args.permission_name),error:null};if(name==='admin_account_businesses')return{data:{items:[],total:0,page:1,pageCount:1},error:null};if(name==='support_conversation_revision')return{data:'synthetic-revision',error:supportReadError(args)};throw Error('UNEXPECTED_RPC');},
   from(table){let fields='',filters=[],start=0,end=Infinity;return new class{
    select(value){fields=value;assert.notEqual(value,'*');return this;}or(value){filters.push({kind:'or',value});return this;}eq(key,value){filters.push({kind:'eq',key,value});return this;}in(key,value){filters.push({kind:'in',key,value});return this;}order(){return this;}limit(n){end=n-1;return this;}range(a,b){start=a;end=b;return this;}
    then(resolve,reject){return Promise.resolve().then(()=>{reads.push({table,fields,filters});onQuery(table,grants,membership,tables,authority);let data=tables[table].filter(row=>filters.every(filter=>filter.kind==='eq'?row[filter.key]===filter.value:filter.kind==='in'?filter.value.includes(row[filter.key]):row.subject_type==='VEHICLE'&&row.subject_id===truckId||row.related_vehicle_id===truckId));const count=data.length;data=data.slice(start,end+1).map(row=>Object.fromEntries(fields.split(',').map(field=>[field,row[field]])));return{data,error:null,count};}).then(resolve,reject);}
@@ -29,9 +32,11 @@ function harness({role='SUPPORT',owner=false,permissions=['CUSTOMERS','OPERATION
   if(view==='WORKSPACES')return{id:workspaceMismatch?otherTruck:orgId,record_kind:kind||'ORGANIZATION',type:'TRANSPORT_COMPANY',name:'Provider',city:'Adama',handle:'provider',truck_count:2,tracking_count:2};
   if(view==='TRUCKS'){if(!grants.has('OPERATIONS'))throw Error('FORBIDDEN');return{id};}
   if(view==='DRIVERS')return owner?null:{id:userId,owner_id:orgId,owner_name:'Provider',vehicle_id:truckId,platform_number:'LG-0',can_manage_capacity:true,can_manage_tracking:false};throw Error('UNEXPECTED_RECORD');};
- const source=ts.transpileModule(readFileSync(new URL('../src/lib/platform-admin/account.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const ports={zod:{z},'../supabase-adapter.js':{createSupabaseAdminClient:()=>client},'./supabase.js':{getAdminOperationRecord:getRecord,hasPlatformPermission:(value,p)=>value.role==='ADMIN'||Boolean(value[{CUSTOMERS:'can_manage_customers',OPERATIONS:'can_manage_operations',TRUST:'can_manage_trust',SUPPORT:'can_manage_support'}[p]])}};
- const exports={};new Function('require','exports',source)(name=>{assert.ok(name in ports);return ports[name];},exports);
+ const requirePort=name=>{assert.ok(name in ports);return ports[name];};
+ const supportExports={};new Function('require','exports',supportRevisionModule)(requirePort,supportExports);
+ ports['../support/revision.js']=supportExports;
+ const exports={};new Function('require','exports',accountModule)(requirePort,exports);
  return{read:options=>exports.getAdminAccountOverview(actor,userId,options),readDocuments:(view,id,kind,page)=>exports.getAdminRecordDocuments(actor,view,id,kind,page),reads,rpcs,records,grants,membership,tables,authority};
 }
 test('missing independent responsibilities make no protected section query',async()=>{
@@ -80,6 +85,17 @@ test('cached admin status cannot expose admin-only devices or unassigned support
 test('a personal provider employee has an exact DRIVER relationship and no inherited ownership',async()=>{
  const h=harness();h.tables.organization_members=[];h.tables.drivers=[{user_id:userId,organization_id:null,provider_profile_id:orgId,active:true}];h.tables.vehicles.forEach(row=>{row.organization_id=null;row.provider_profile_id=orgId;});h.tables.provider_shipments.forEach(row=>{row.provider_organization_id=null;row.provider_profile_id=orgId;});
  const view=await h.read();assert.equal(view.selectedProvider.kind,'PROVIDER_PROFILE');assert.equal(view.selectedProvider.relationship,'DRIVER');assert.equal(view.fleet.total,1);assert.equal(view.tracking.total,1);
+});
+
+test('account Support summaries recheck access without opening or marking chat read',async()=>{
+ let probes=0;
+ const h=harness({supportReadError:()=>++probes===2?{code:'P0001',message:'NOT_FOUND'}:null});
+ const view=await h.read();
+ assert.deepEqual(view.support.items,[]);
+ assert.deepEqual(h.rpcs.filter(rpc=>rpc.name==='support_conversation_revision').map(rpc=>rpc.args),
+  Array(2).fill({actor_user_id:actorId,target_id:truckId,guest:false,requested_digest:null,mark_read:false}));
+ const failed=harness({supportReadError:()=>({code:'XX000',message:'Database unavailable'})});
+ await assert.rejects(()=>failed.read(),/ADMIN_ACCOUNT_AUTHORITY_UNAVAILABLE/);
 });
 test('document, support and device pages are bounded and show accurate totals',async()=>{
  const h=harness({role:'ADMIN',owner:true});for(const table of['verification_requests','support_conversations','telematics_devices']){const original={...h.tables[table][0]};h.tables[table]=Array.from({length:8},(_,i)=>({...original,id:`10000000-0000-4000-8000-${String(i).padStart(12,'0')}`}));}

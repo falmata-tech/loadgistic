@@ -1,14 +1,17 @@
+import {capacitySourceResponse} from '../src/lib/capacity-source-response.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {capacityFilterParams} from '../src/lib/capacity-filter-values.js';
+import {capacityDatabaseFilters} from '../src/lib/capacity-viewport.js';
 
 const member={id:'member-1',email:'member@example.invalid',active:true,role:'CUSTOMER'};
 function route(path,{user=member,fail=false}={}){
  const calls=[];
  class MobileError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
  const imports={
+  '@/lib/capacity-source-response':{capacitySourceResponse},
   'next/server.js':{NextResponse:{json:(body,options={})=>({body,status:options.status||200,headers:options.headers||{}})}},
   '@/lib/auth':{getCurrentUser:async()=>user,getSharedCapacitySession:async()=>null},
   '@/lib/private-capacity.js':{listAccountCapacity:async(...args)=>{calls.push(args);if(fail)throw Error('PRIVATE_DATABASE_DETAILS');return {items:[],hasMore:false,nextCursor:null,pageSize:100};}},
@@ -87,13 +90,21 @@ test('account profile search uses the account-authorized database projection',as
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const output={};
  const imports={
+  '@/lib/capacity-source-response':{capacitySourceResponse},
   './supabase-adapter.js':{createSupabaseAdminClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return{data:{items:[],total:0,page:1,pageSize:15,hasMore:false},error:null};}})},
-  './capacity-viewport.js':{capacityDatabaseFilters:filters=>filters},
-  './capacity-filter-places.js':{resolveCapacityFilterPlaces:async()=>({places:{}})}
+  './capacity-viewport.js':{capacityDatabaseFilters},
+  './capacity-filter-places.js':{resolveCapacityFilterPlaces:async()=>({places:[]})}
  };
  new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name];},output);
  await output.searchCapacity({q:'Sheger',page:'2'},{audience:'ACCOUNT',actorId:member.id,digest:'verified-digest'});
  assert.equal(calls.length,1);
  assert.equal(calls[0].name,'account_capacity_search_results');
- assert.deepEqual(calls[0].args,{actor_user_id:member.id,recipient_digest:'verified-digest',query:{q:'Sheger',page:'2'},requested_page:2});
+ assert.deepEqual(calls[0].args,{actor_user_id:member.id,recipient_digest:'verified-digest',query:capacityDatabaseFilters({q:'Sheger'}),requested_page:2});
+ for(const audience of ['ACCOUNT','PUBLIC']){
+  const scope={audience,actorId:member.id,digest:'verified-digest'};
+  await output.searchCapacity({locationSource:'GPS'},scope);
+  assert.equal(calls.at(-1).args.query.observed_source_only,true);
+  await output.searchCapacity({locationSource:'GPS',exampleLocations:'1'},scope);
+  assert.equal(calls.at(-1).args.query.observed_source_only,undefined);
+ }
 });

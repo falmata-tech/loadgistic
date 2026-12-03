@@ -47,6 +47,19 @@ function capacityPlan(capacity,resolve,scale){
   local_place_ref:null,local_place_label:null,local_center_lat:null,local_center_lng:null,local_radius_km:null,work_radius_km:null,...emptyArea};
 }
 
+// The archived local seed includes area-only offers. Give those fictional trucks
+// explicit scenario trips when building a fresh development database.
+export function importableFixtureCapacity(capacity){
+ const status=capacity.market_status||capacity.status;
+ if(!['EMPTY','PARTIAL','FULL'].includes(status))return capacity;
+ const input=capacity.current_route_points_json;
+ const stops=typeof input==='string'?JSON.parse(input):input;
+ if(capacity.availability_geometry==='ROUTE'&&Array.isArray(stops)&&stops.length>=2&&stops.length<=5
+   &&new Set(stops.map(p=>p.place_ref)).size===stops.length
+   &&stops.every(p=>p.place_ref&&p.label&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)))return capacity;
+ return capacityPlan(capacity,point=>point,'long');
+}
+
 function preferredPlan(route,capacity,resolve,scale){
  const record={id:`preferred:${route.id}:${route.assigned_vehicle_id}`,location_lat:capacity?.location_lat,
   location_lng:capacity?.location_lng,location_place_ref:capacity?.location_place_ref};

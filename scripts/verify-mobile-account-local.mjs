@@ -311,7 +311,7 @@ try {
  assert.equal((await call('fleet', { ...retire, active: true }, company.accessToken)).status, 200);
  assert.ok((await call('fleet', undefined, company.accessToken)).value.vehicles.some(item => item.id === companyTruck.value.id));
  const retained = await call(path, undefined, company.accessToken); assert.equal(retained.value.status, 'COMPLETED'); assert.deepEqual(retained.value.events.map(item => item.id).sort(), completed.value.events.map(item => item.id).sort(), 'Retirement and restoration retain every historical event');
- const trailer = await call('fleet', { action: 'ADD_TRUCK', make: 'Volvo', model: 'FH', plate: 'TRLR-' + String(Date.now()).slice(-6), cargoConfiguration: 'Tractor + Container Trailer', trailerInterchangeable: true, supportedTrailerConfigurations: ['Tractor + Container Trailer', 'Tractor + Dry Van Trailer'] }, company.accessToken); assert.equal(trailer.status, 200);
+ const trailer = await call('fleet', { action: 'ADD_TRUCK', make: 'Volvo', model: 'FH', plate: 'TRLR-' + String(Date.now()).slice(-6), cargoConfiguration: 'Tractor + Dry Van Trailer', trailerInterchangeable: true, supportedTrailerConfigurations: ['Tractor + Dry Van Trailer'] }, company.accessToken); assert.equal(trailer.status, 200);
  const attach = { action: 'TRAILER', vehicleId: trailer.value.id, cargoConfiguration: 'Tractor + Dry Van Trailer' };
  assert.equal((await call('fleet', attach, driver.accessToken)).status, 403); assert.equal((await call('fleet', attach, session.accessToken)).status, 403);
  assert.equal((await call('fleet', { ...attach, cargoConfiguration: 'Tractor + Heavy Equipment Trailer' }, company.accessToken)).status, 400);

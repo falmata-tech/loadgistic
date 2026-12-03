@@ -27,7 +27,7 @@ async function exercise(page:any,info:any,path:string,api:string){
   page.setDefaultTimeout(15000);
   const windows:string[]=[];
   page.on('request',(r:any)=>{const u=new URL(r.url());if(u.pathname===api&&u.searchParams.has('viewport'))windows.push(u.searchParams.get('viewport')!);});
-  await page.goto(path,{waitUntil:'domcontentloaded',timeout:30_000});
+  await page.goto(path==='/'?'/?view=private':path,{waitUntil:'domcontentloaded',timeout:30_000});
   await expect(page.locator('.leaflet-container')).toBeVisible({timeout:30_000});
   const mobile=info.project.name.includes('mobile');
   await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible();
@@ -139,7 +139,7 @@ async function exercise(page:any,info:any,path:string,api:string){
   await expect(dialog.getByLabel('In or near a city',{exact:true})).toHaveValue(/Addis Ababa/);
   await expect(dialog.locator('input[type="hidden"][name="locationSource"]')).toHaveValue('MOBILE');
   if(path==='/')await expect(dialog.locator('input[type="hidden"][name="ownerDocs"]')).toHaveValue('BUSINESS_LICENSE');
-  await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(new RegExp(`${path==='/'?'/$':'/\\?view=private$'}`));
+  await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.toString()==='view=private');
   await openDrawer(page);
   await expect(dialog.locator('input[type="hidden"][name="status"]')).toHaveValue('');
   if(path==='/')await expect(dialog.locator('input[type="hidden"][name="ownerDocs"]')).toHaveValue('');
@@ -163,7 +163,7 @@ test('private Capacity entry has no email-code drawer',async({page}:{page:any})=
 });
 
 test('Area and Route query drafts stay editable but only the applied shape reaches the map',async({page})=>{
- await page.goto('/');const dialog=await openCapacityFilterDialog(page,'availability');
+ await page.goto('/?view=private');const dialog=await openCapacityFilterDialog(page,'availability');
  await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveAttribute('aria-pressed','true');
  await dialog.getByRole('combobox',{name:'Area',exact:true}).fill('Addis Ababa');
  const choices=dialog.locator('#capacity-area-city-results');await expect(choices).toBeVisible();

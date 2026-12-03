@@ -67,7 +67,8 @@ owner's photo.
 
 Given the business workspace selects the optional private-map photo filter
 Then `photoPresent` matches only a currently visible photo, and `photoMaxAgeHours` compares server `receivedAt` with the server clock
-And the filter composes with the existing vehicle and route matching before pagination; device camera time never qualifies freshness.
+And the filter composes with the existing vehicle and route matching before pagination, using server time for freshness
+And opening the filtered private map URL restores the same photo filter and matching vehicles.
 The private Capacity query accepts `photoPresent=true` and the optional server-age choices `12`, `24`, `72`, or `168` hours. An age choice implies photo presence. These fields never enter public Capacity queries or payloads.
 
 Given a photo cannot be decoded, exceeds the size/pixel limit, has unsupported image content, or its object write fails
@@ -85,10 +86,18 @@ and a separate `LOADGISTIC_CARGO_PHOTO_WORKER_SECRET` of at least 32 characters.
 Its signed background request cleans at most five due photos every 15 minutes;
 monitor due-row age before increasing that batch or scheduling frequency.
 
+## Photos for a planned route
+
+A driver can choose the current route, an upcoming route, or a general vehicle photo from the cargo-photo action. The same action supports a fleet-controlled driver who cannot edit capacity and an owner who personally drives the assigned vehicle. Each route retains its latest image and server receipt time. A broker can open the route on the private map to inspect it or request another photo. Percentages remain the transporter's estimates.
+
+A request flags its route in the driver's chooser. The next upload for that route fulfills it. Repeating the same request is idempotent. A workspace can make one fresh request per route in six hours, up to three across the vehicle in that window. Starting a planned route preserves its photo. Removing or replacing the route retires its images, cancels outstanding route requests, and queues private object cleanup.
+
+Combining a route search with the photo filter requires a recent enough image on the same matching route. A standalone photo filter may also find a general vehicle photo. General photos remain available under Vehicle and driver, and preferred corridors have no photo controls.
+
 ## Transport and verification
 
-Web image reads use a private, no-store API response; native reads use the same live authorization with a bounded base64 response under Bearer authentication. Neither exposes a Storage reference or signed URL to the client. Upload and request commands accept both current web session and native Bearer identity through the established server authentication path. Upload uses bounded multipart `command` JSON (`vehicleId`, `source`, optional `cameraCapturedAt`) and `file` fields. Photo metadata gives a same-origin `contentPath`; the native client must fetch that path with its Bearer token and `format=base64`, not load it as a cookie-only image URL.
+Web image reads use a private, no-store API response; native reads use the same live authorization with a bounded base64 response under Bearer authentication. Neither exposes a Storage reference or signed URL to the client. Upload and request commands accept both current web session and native Bearer identity through the established server authentication path. Upload uses bounded multipart `command` JSON (`vehicleId`, `source`, optional `routeId` and `cameraCapturedAt`) and `file` fields. Photo metadata gives a same-origin `contentPath`; the native client must fetch that path with its Bearer token and `format=base64`, not load it as a cookie-only image URL.
 
 Tests must cover assignment and owner authority, current and revoked grants, business team permission, review isolation, public/anonymous denial, request idempotency/rate limits, upload sanitization, stale assignment between reservation and activation, no-store reads, and private-only photo filtering. Do not call a photo verified cargo-space proof or infer fit from it.
 
-Tests: `tests/cargo-space-photo.test.mjs`, `tests/cargo-space-photo-routes.test.mjs`, `tests/cargo-photo-worker.test.mjs`, `tests/private-cargo-photo-filter.test.mjs`, `tests/sql/cargo-space-photos.sql`, `tests/sql/cargo-space-photo-filter.sql`, `tests/e2e/cargo-photo-business-reads.spec.ts`, `apps/mobile/tests/cargo-space-photo-camera.test.mjs`, focused web/Expo photo and private-map filter workflows after the UI integration. Native camera capture and upload still require an installed-device test before claiming that capability verified.
+Tests: `tests/cargo-space-photo.test.mjs`, `tests/cargo-space-photo-routes.test.mjs`, `tests/cargo-photo-worker.test.mjs`, `tests/private-cargo-photo-filter.test.mjs`, `tests/sql/cargo-space-photos.sql`, `tests/sql/cargo-space-photo-filter.sql`, `tests/sql/route-cargo-photos.sql`, `tests/e2e/cargo-photo-business-reads.spec.ts`, `apps/mobile/tests/cargo-space-photo-camera.test.mjs`, focused web/Expo photo and private-map filter workflows after the UI integration. Native camera capture and upload still require an installed-device test before claiming that capability verified.

@@ -13,7 +13,7 @@ end $$;
 do $test$
 declare provider_owner uuid:=gen_random_uuid();business_owner uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();
  provider_id uuid:=gen_random_uuid();workspace_fixture_id uuid:=gen_random_uuid();org_id uuid:=gen_random_uuid();vehicle_fixture_id uuid:=gen_random_uuid();
- connection_id uuid;request_result jsonb;business_page jsonb;driver_page jsonb;driver_connection uuid;vehicle_grant jsonb;
+ alternate_workspace uuid:=gen_random_uuid();other_relation uuid;connection_id uuid;request_result jsonb;provider_page jsonb;driver_connection uuid;vehicle_grant jsonb;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
   (provider_owner,'provider-'||provider_owner||'@example.invalid',now(),'{}'),
@@ -28,7 +28,7 @@ begin
  values(provider_id,provider_owner,'Synthetic hauler','directory-provider-'||substr(provider_owner::text,1,8));
  insert into company_pages(provider_profile_id,published,account_name) values(provider_id,true,'Synthetic hauler');
  insert into business_workspaces(id,name,handle,kind,city) values
-  (workspace_fixture_id,'Synthetic cargo desk','directory-cargo-'||substr(business_owner::text,1,8),'BROKER','Adama');
+ (workspace_fixture_id,'Synthetic cargo desk','directory-cargo-'||substr(business_owner::text,1,8),'SHIPPER','Adama');
  insert into business_workspace_members(workspace_id,user_id,role,can_view_capacity) values
   (workspace_fixture_id,business_owner,'OWNER',true),(workspace_fixture_id,staff_id,'STAFF',true);
  insert into organizations(id,name,handle,type) values(org_id,'Synthetic fleet','directory-fleet-'||substr(org_id::text,1,8),'TRANSPORT_COMPANY');
@@ -40,35 +40,34 @@ begin
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by,active)
  values(driver_id,vehicle_fixture_id,provider_owner,true);
 
- select payload into business_page from account_directory_page(provider_owner,'Synthetic cargo',0,12) limit 1;
- perform pg_temp.assert_connection(business_page->>'id'=workspace_fixture_id::text and business_page->>'kind'='BUSINESS'
-  and business_page->>'managerName'='Hana' and business_page::text not like '%@example.invalid%','BUSINESS_DIRECTORY_IDENTITY');
+ select payload into provider_page from account_directory_page(business_owner,'Synthetic hauler',0,12) limit 1;
+ perform pg_temp.assert_connection(provider_page->>'id'=provider_id::text and provider_page->>'kind'='PROVIDER_PROFILE'
+  and provider_page->>'managerName'='Amina' and provider_page::text not like '%@example.invalid%','PROVIDER_DIRECTORY_IDENTITY');
  perform pg_temp.assert_connection((select count(*)=0 from account_directory_page(business_owner,'Tarek',0,12)),'EMPLOYED_DRIVER_NOT_STANDALONE_FIND');
- perform pg_temp.assert_connection((select count(*)=0 from account_directory_page(provider_owner,'directory-provider-',0,12)),'SELF_DIRECTORY_VISIBLE');
+ perform pg_temp.connection_denied(format('select * from public.account_directory_page(%L)',provider_owner));
+ perform pg_temp.connection_denied(format('select public.request_account_connection(%L,%L,%L)',provider_owner,'BUSINESS',workspace_fixture_id));
  perform pg_temp.connection_denied(format('select * from public.account_directory_page(%L)',outsider));
  perform pg_temp.connection_denied(format('select public.request_account_connection(%L,%L,%L)',staff_id,'PROVIDER_PROFILE',provider_id));
 
- request_result:=request_account_connection(provider_owner,'BUSINESS',workspace_fixture_id);
+ request_result:=request_account_connection(business_owner,'PROVIDER_PROFILE',provider_id);
  connection_id:=(request_result->>'id')::uuid;
  perform pg_temp.assert_connection(request_result->>'status'='PENDING' and request_result->>'created'='true','REQUEST_NOT_PENDING');
- select payload into business_page from account_directory_page(provider_owner,'Synthetic cargo',0,12) limit 1;
- perform pg_temp.assert_connection(business_page->>'connectionStatus'='PENDING' and business_page->>'connectionDirection'='OUTGOING','PENDING_CARD_STATE');
- request_result:=request_account_connection(provider_owner,'BUSINESS',workspace_fixture_id);
- perform pg_temp.assert_connection(request_result->>'id'=connection_id::text and request_result->>'created'='false','DUPLICATE_REQUEST');
+ select payload into provider_page from account_directory_page(business_owner,'Synthetic hauler',0,12) limit 1;
+ perform pg_temp.assert_connection(provider_page->>'connectionStatus'='PENDING' and provider_page->>'connectionDirection'='OUTGOING','PENDING_CARD_STATE');
  request_result:=request_account_connection(business_owner,'PROVIDER_PROFILE',provider_id);
- perform pg_temp.assert_connection(request_result->>'id'=connection_id::text,'RECIPROCAL_REQUEST_DUPLICATE');
+ perform pg_temp.assert_connection(request_result->>'id'=connection_id::text and request_result->>'created'='false','DUPLICATE_REQUEST');
  perform pg_temp.assert_connection((select count(*)=0 from business_capacity_grants where workspace_id=workspace_fixture_id)
   and (select count(*)=0 from capacity_access_grants where vehicle_id=vehicle_fixture_id),'REQUEST_CREATED_CAPACITY_GRANT');
- perform pg_temp.connection_denied(format('select public.decide_account_connection(%L,%L,%L)',provider_owner,connection_id,'ACCEPT'));
+ perform pg_temp.connection_denied(format('select public.decide_account_connection(%L,%L,%L)',business_owner,connection_id,'ACCEPT'));
  perform pg_temp.connection_denied(format('select public.decide_account_connection(%L,%L,%L)',staff_id,connection_id,'ACCEPT'));
- request_result:=decide_account_connection(business_owner,connection_id,'ACCEPT');
+ request_result:=decide_account_connection(provider_owner,connection_id,'ACCEPT');
  perform pg_temp.assert_connection(request_result->>'status'='ACCEPTED','RECIPIENT_ACCEPTANCE');
- select payload into business_page from account_directory_page(provider_owner,'Synthetic cargo',0,12) limit 1;
- perform pg_temp.assert_connection(business_page->>'connectionStatus'='ACCEPTED','ACCEPTED_CARD_STATE');
+ select payload into provider_page from account_directory_page(business_owner,'Synthetic hauler',0,12) limit 1;
+ perform pg_temp.assert_connection(provider_page->>'connectionStatus'='ACCEPTED','ACCEPTED_CARD_STATE');
  perform pg_temp.assert_connection((select count(*)=0 from business_capacity_grants where workspace_id=workspace_fixture_id)
   and (select count(*)=0 from capacity_access_grants where vehicle_id=vehicle_fixture_id),'ACCEPTANCE_CREATED_CAPACITY_GRANT');
  perform pg_temp.assert_connection((select count(*)=1 from account_connection_list(staff_id)
-  where payload->>'status'='ACCEPTED' and payload->>'direction'='INCOMING' and payload->>'canManage'='false'),'STAFF_RELATIONSHIP_READ');
+  where payload->>'status'='ACCEPTED' and payload->>'direction'='OUTGOING' and payload->>'canManage'='false'),'STAFF_RELATIONSHIP_READ');
 
  request_result:=request_account_connection(business_owner,'DRIVER',driver_id);
  perform pg_temp.assert_connection(request_result->>'status'='PENDING','DRIVER_REQUEST');
@@ -101,6 +100,28 @@ begin
  perform pg_temp.assert_connection(not public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'REASSIGNED_DRIVER_GRANT_HIDDEN');
  perform pg_temp.assert_connection(not directory_account_visible('DRIVER',driver_id),'UNASSIGNED_DRIVER_VISIBLE');
  perform pg_temp.connection_denied(format('select public.decide_account_connection(%L,%L,%L)',driver_id,(request_result->>'id')::uuid,'ACCEPT'));
+ -- A second tab selected B. Both explicit readers and commands must retain their own scope.
+ insert into business_workspaces(id,name,handle,kind) values(alternate_workspace,'Alternate desk','alternate-desk-'||substr(alternate_workspace::text,1,8),'SHIPPER');
+ insert into business_workspace_members(workspace_id,user_id,role,can_view_capacity) values(alternate_workspace,business_owner,'OWNER',true);
+ perform public.business_workspace_select(business_owner,alternate_workspace);
+ perform pg_temp.assert_connection(exists(select from public.workspace_account_connection_list(business_owner,workspace_fixture_id,1) where payload->>'id'=connection_id::text)
+   and not exists(select from public.workspace_account_connection_list(business_owner,alternate_workspace,1)), 'SCOPED_RELATIONSHIPS_CROSSED_TABS');
+ other_relation:=(public.workspace_request_account_connection(business_owner,alternate_workspace,1,'PROVIDER_PROFILE',provider_id)->>'id')::uuid;
+ perform pg_temp.assert_connection(other_relation<>connection_id and exists(select from public.workspace_account_directory_page(business_owner,workspace_fixture_id,1,'Synthetic hauler',0,12) where payload->>'connectionStatus'='ACCEPTED')
+  and exists(select from public.workspace_account_directory_page(business_owner,alternate_workspace,1,'Synthetic hauler',0,12) where payload->>'connectionStatus'='PENDING'),'SCOPED_DISCOVERY_OR_COMMAND');
+ perform pg_temp.connection_denied(format('select public.workspace_decide_account_connection(%L,%L,1,%L,%L)',business_owner,workspace_fixture_id,other_relation,'CANCEL'));
+ perform pg_temp.connection_denied(format('select public.workspace_request_account_connection(%L,%L,1,%L,%L)',staff_id,workspace_fixture_id,'PROVIDER_PROFILE',provider_id));
+ perform pg_temp.connection_denied(format('select * from public.workspace_account_connection_list(%L,%L,1)',outsider,workspace_fixture_id));
+ perform pg_temp.assert_connection(exists(select from public.workspace_account_connection_list(business_owner,null,null) where payload->>'id'=other_relation::text),'LEGACY_BUSINESS_READ');
+ begin perform public.workspace_decide_account_connection(business_owner,null,null,other_relation,'CANCEL');
+  raise exception 'UNBOUND_BUSINESS_WRITE_ACCEPTED';exception when others then if sqlerrm<>'DIRECTORY_WORKSPACE_REQUIRED' then raise;end if;end;
+ begin perform public.workspace_decide_account_connection(business_owner,alternate_workspace,2,other_relation,'CANCEL');
+  raise exception 'STALE_MEMBERSHIP_ACCEPTED';exception when others then if sqlerrm<>'DIRECTORY_REVISION_CONFLICT' then raise;end if;end;
+ perform pg_temp.assert_connection((public.workspace_decide_account_connection(business_owner,alternate_workspace,1,other_relation,'CANCEL')->>'status')='CANCELLED'
+  and exists(select from public.workspace_account_connection_list(provider_owner,null,null) where payload->>'id'=connection_id::text)
+  and (select workspace_id=alternate_workspace from business_workspace_selections where actor_user_id=business_owner),'LEGACY_PROVIDER_OR_SELECTION_CHANGED');
+ perform pg_temp.assert_connection(not has_function_privilege('authenticated','public.workspace_request_account_connection(uuid,uuid,bigint,text,uuid)','EXECUTE')
+  and not has_function_privilege('service_role','loadgistic_identity.partner_actor(uuid,uuid,bigint,boolean)','EXECUTE'),'PARTNER_DIRECT_PRIVILEGES');
  update auth.users set email_confirmed_at=null where id=business_owner;
  perform pg_temp.connection_denied(format('select * from public.account_directory_page(%L)',business_owner));
  perform pg_temp.assert_connection(not has_function_privilege('anon','public.account_directory_page(uuid,text,integer,integer)','EXECUTE')

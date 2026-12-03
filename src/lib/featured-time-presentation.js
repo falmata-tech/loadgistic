@@ -1,20 +1,8 @@
-const ethiopiaClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Addis_Ababa',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-const clockPattern=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
-const zonedIsoPattern=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i;
+import {formatClockTime} from './date-calendar.js';
 
-/** Display only. The schedule, API and editor keep their canonical 24-hour values. */
+// The scheduling service uses 24:00 for the end of a broadcast day.
 export function featuredClock(value){
- if(typeof value!=='string')return '';
- let clock=value;
- if(zonedIsoPattern.test(value)){
-  const instant=Date.parse(value);if(!Number.isFinite(instant))return '';
-  const parts=Object.fromEntries(ethiopiaClock.formatToParts(new Date(instant)).map(part=>[part.type,part.value]));
-  clock=`${parts.hour}:${parts.minute}`;
- }
- if(clock==='24:00')clock='00:00';
- if(!clockPattern.test(clock))return '';
- const hour=Number(clock.slice(0,2)),minute=clock.slice(3);
- return `${hour%12||12}:${minute}${hour<12?'AM':'PM'}`;
+ return formatClockTime(value==='24:00'||value==='24:00:00'?'00:00':value);
 }
 
 export function featuredRange(start,end){

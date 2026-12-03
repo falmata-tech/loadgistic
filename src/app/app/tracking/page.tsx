@@ -1,3 +1,5 @@
+export const metadata={"title":"Shipment tracking","description":"Follow agreed shipments, review progress and manage tracking access.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {redirect} from 'next/navigation';
 import {requireUser} from '@/lib/auth';
 import {managedBusinessContext} from '@/lib/identity/business-context.js';

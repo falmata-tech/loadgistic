@@ -22,7 +22,7 @@ declare provider_id uuid;broker_id uuid:=gen_random_uuid();real_id uuid:=gen_ran
  workspace_id uuid;other_workspace_id uuid;result jsonb;
  grant_job bigint;grant_token uuid;revoke_job bigint;revoke_token uuid;
  grant_id uuid;grant_revision integer;capacity_id uuid;source_value text;status_value text;
- before_email_count integer;before_access_email_count integer;other_grant_revision_sum bigint;
+ before_email_count integer;before_access_email_count integer;other_grant_revision_sum bigint;reviewer uuid;licence uuid;
 begin
  select id into strict provider_id from auth.users
  where raw_app_meta_data->>'fixture_source'='loadgistic'
@@ -51,11 +51,19 @@ begin
  values(broker_id,'broker-scenario@loadgistic.local',clock_timestamp(),
   '{"fixture_source":"loadgistic"}'::jsonb,'{"fixture_key":"user-sim-broker"}'::jsonb),
  (real_id,'real-marker-absent@example.test',clock_timestamp(),'{}'::jsonb,'{}'::jsonb);
- update public.profiles set role='SHIPPER',active=true where id in(broker_id,real_id);
+ update public.profiles set role='SHIPPER',active=true,first_name='Scenario',last_name='Broker' where id in(broker_id,real_id);
  workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object(
   'name','Scenario broker','handle','scenario-broker-190','kind','BROKER'))->>'id')::uuid;
  other_workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object(
   'name','Unrelated broker','handle','other-broker-190','kind','BROKER'))->>'id')::uuid;
+ select id into strict reviewer from public.profiles where role='ADMIN' and active limit 1;
+ for licence in select public.submit_managed_verification(broker_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE',
+  'subject_id',workspace,'verification_type','BUSINESS_LICENSE','document_name','Scenario freight broker licence',
+  'storage_path','supabase://verification/verification/scenario-190-'||workspace||'.pdf',
+  'original_name','licence.pdf','mime_type','application/pdf'))
+  from unnest(array[workspace_id,other_workspace_id]) as workspace loop
+  perform public.review_managed_verification(reviewer,licence,'APPROVED','Synthetic scenario licence verified.');
+ end loop;
  perform pg_temp.assert_demo_share(public.business_workspace_permission(broker_id,workspace_id,'CAPACITY'),
   'BROKER_PERMISSION_MISSING');
 

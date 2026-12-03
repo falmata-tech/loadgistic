@@ -11,7 +11,7 @@ const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value
 async function render(items,{available=true,openCount=0,limit=3,page=1,total=items.length}={}){
  const calls=[];
  const ports={
-  'react/jsx-runtime':{jsx:element,jsxs:element},
+  '@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},
   'next/link':{__esModule:true,default:'Link'},
   'next/navigation':{redirect(){throw Error('UNEXPECTED_REDIRECT');},notFound(){throw Error('UNEXPECTED_NOT_FOUND');}},
   'lucide-react':new Proxy({},{get:(_,name)=>String(name)}),

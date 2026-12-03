@@ -1,3 +1,5 @@
+import {hasChosenPersonalUsername} from '@/lib/identity/chosen-username';
+import {usernameOnboardingUrl} from '@/lib/account-username.js';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {createSupabaseRouteClient} from '@/lib/supabase/route';
 import {acceptFleetInvitation} from '@/lib/fleet-driver-management';
@@ -12,6 +14,7 @@ export async function POST(request:NextRequest){
   const {data,error}=await client.auth.getUser();
   if(error||!data.user){response.headers.set('Location',redirectUrl(request,'/login').toString());return response;}
   try{
+    if(!await hasChosenPersonalUsername(client,data.user.id)){response.headers.set('Location',redirectUrl(request,usernameOnboardingUrl('/join-fleet')).toString());return response;}
     await acceptFleetInvitation(data.user.id,text(await request.formData(),'invitationId'));
     response.cookies.set(MANAGED_SIGNUP_COOKIE,'',{path:'/',maxAge:0,httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production'});
     response.headers.set('Location',redirectUrl(request,'/app/home').toString());

@@ -1,3 +1,6 @@
+export const metadata={"title":"Your document reviews","description":"Submit and manage document reviews for your account, drivers and vehicles.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
+import {DisplayDate} from '@/components/display-date';
 
 import {Text} from '@/components/localization';
 import { requireUser } from '@/lib/auth';
@@ -47,7 +50,7 @@ export default async function VerificationPage({searchParams}:{searchParams:Prom
         </section>
         <VerificationForm subjects={formSubjects} initialTruckId={query.truck}/>
       </div>
-      <aside className="card verification-history"><h2><Text message="Request history"/></h2><div className="stack">{requestResult.items.map((request:any)=><div className="request-history-row" key={request.id}><div><strong>{request.document_name}</strong><div className="meta"><Text message={verificationLabels[request.verification_type]||request.verification_type.replaceAll('_',' ')}/> · {new Date(request.submitted_at).toLocaleString()}{request.expires_on?` · expires ${request.expires_on}`:''}</div></div><StatusPill status={request.status}/>{request.review_note?<p>{request.review_note}</p>:null}<a href={`/api/files/verification/${request.id}`} target="_blank"><Text message="Open document"/></a></div>)}{!requestResult.items.length?<p className="muted"><Text message="No verification requests submitted yet."/></p>:null}</div><Pagination path="/app/verification" query={{subjectPage:query.subjectPage}} page={requestResult.page} pageCount={requestResult.pageCount} total={requestResult.total} pageParam="requestPage"/></aside>
+      <aside className="card verification-history"><h2><Text message="Request history"/></h2><div className="stack">{requestResult.items.map((request:any)=><div className="request-history-row" key={request.id}><div><strong>{request.document_name}</strong><div className="meta"><Text message={verificationLabels[request.verification_type]||request.verification_type.replaceAll('_',' ')}/> · <DisplayDate value={request.submitted_at} time/>{request.expires_on?<> · <Text message="Expires "/><DisplayDate value={request.expires_on}/></>:null}</div></div><StatusPill status={request.status}/>{request.review_note?<p>{request.review_note}</p>:null}<a href={`/api/files/verification/${request.id}`} target="_blank"><Text message="Open document"/></a></div>)}{!requestResult.items.length?<p className="muted"><Text message="No verification requests submitted yet."/></p>:null}</div><Pagination path="/app/verification" query={{subjectPage:query.subjectPage}} page={requestResult.page} pageCount={requestResult.pageCount} total={requestResult.total} pageParam="requestPage"/></aside>
     </div>
   </div>;
 }

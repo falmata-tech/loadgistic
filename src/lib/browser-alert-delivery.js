@@ -2,7 +2,7 @@
 export function safeNotificationPath(value){
  if(typeof value!=='string'||value.length>160)return null;
  const id='[0-9a-f-]{36}';
- return new RegExp('^(?:/support(?:\\?view=WAITING|/'+id+')?|/app/support\\?conversation='+id+'|/app/provider-shipments/'+id+'|/support-chat\\?id='+id+'|/shipment-detail\\?id='+id+')$','i').test(value)?value:null;
+ return new RegExp('^(?:/support(?:\\?view=WAITING|/'+id+')?|/app/support\\?conversation='+id+'|/app/company-page|/profile|/app/capacity-update/'+id+'|/app/capacity-review/'+id+'|/manage-capacity\\?vehicleId='+id+'|/app/provider-shipments/'+id+'|/support-chat\\?id='+id+'|/shipment-detail\\?id='+id+')$','i').test(value)?value:null;
 }
 export function createBrowserAlertDelivery(identity){
  let enabled=false,disposed=false,registration=null,key='',status='OFF';
@@ -26,7 +26,15 @@ export function createBrowserAlertDelivery(identity){
     await worker();if(disposed)return status;enabled=true;saved(true);return status='ON';
    }catch{enabled=false;return status='UNAVAILABLE';}},
   enabled(){return enabled&&supported()&&Notification.permission==='granted'&&!disposed;},
-  status(){if(!supported())return 'UNSUPPORTED';if(Notification.permission!=='granted'){enabled=false;return status=Notification.permission==='denied'?'DENIED':'OFF';}return status;},
+  status(){
+   if(!supported())return 'UNSUPPORTED';
+   if(Notification.permission!=='granted'){
+    enabled=false;
+    return status=Notification.permission==='denied'?'DENIED':'OFF';
+   }
+   if(status==='DENIED')status='OFF';
+   return status;
+  },
   async reconcile(category,hrefs){if(!this.enabled()||!['chat','handover'].includes(category))return;try{const current=registration||await navigator.serviceWorker.getRegistration('/_loadgistic-alerts/');for(const item of await current?.getNotifications()||[])if(item.tag.startsWith(key+':')&&item.data?.category===category&&!hrefs.includes(item.data?.href))item.close();}catch{/* Stale-delivery cleanup is independent of unread authority. */}},
   async deliver({eventKey,body,href}){
    if(!this.enabled())return false;const path=safeNotificationPath(href);if(!path||typeof eventKey!=='string'||typeof body!=='string')return false;

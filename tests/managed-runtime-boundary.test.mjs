@@ -40,9 +40,9 @@ test('retired authenticated Directory redirects safely and exposes no repository
   assert.match(search,/DIRECTORY_RETIRED/);
   assert.match(search,/status:410/);
   assert.match(nextConfig,/source:'\/app\/providers',destination:'\/'/);
-  assert.match(nextConfig,/source:'\/app\/providers\/:handle',destination:'\/providers\/:handle'/);
+  assert.match(nextConfig,/source:'\/app\/providers\/:handle',destination:'\/@:handle'/);
   assert.match(nextConfig,/source:'\/companies',destination:'\/'/);
-  assert.match(nextConfig,/source:'\/companies\/:handle',destination:'\/providers\/:handle'/);
+  assert.match(nextConfig,/source:'\/companies\/:handle',destination:'\/@:handle'/);
   for(const source of [collection,detail,companies,company,search]){
     assert.doesNotMatch(source,/repository\.js|listDirectoryProfiles|searchDirectory|getPublicCompany/);
   }

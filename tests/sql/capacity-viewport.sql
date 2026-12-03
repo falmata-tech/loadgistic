@@ -4,13 +4,14 @@ do $test$
 declare item jsonb; route jsonb:='[{"lat":9,"lng":38,"label":"A"},{"lat":10,"lng":39,"label":"B"}]';
  area jsonb:='[{"lat":8,"lng":37,"label":"A"},{"lat":8,"lng":40,"label":"B"},{"lat":11,"lng":40,"label":"C"},{"lat":11,"lng":37,"label":"D"}]';
  actor uuid; provider uuid; source public.capacities%rowtype;
+ planned jsonb:=public.provider_capacity_place_points('[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:adama"}]',2,2,'FIXTURE_ROUTE_REQUIRED');
  synthetic_actor uuid;synthetic_provider uuid;synthetic_truck uuid;actors uuid[]:='{}';providers uuid[]:='{}';trucks uuid[]:='{}';
  broker_actor uuid:=gen_random_uuid();broker_workspace uuid;chosen uuid; count_rows integer; result jsonb; n integer; before_count bigint; after_count bigint; capacity_columns text;
 begin
  item:=jsonb_build_object('id',gen_random_uuid(),'status','EMPTY','provider_handle','audit','cargo_configuration','Pickup truck',
  'availability_geometry','ROUTE','current_route_points',route,'capacity_area_boundary','[]'::jsonb,'recurring_corridors',jsonb_build_array(jsonb_build_object('geometry','RADIUS','area_boundary',area)),
  'updated_at',now(),'location_lat',9,'location_lng',38,'location_precision_km',20);
- if not capacity_payload_matches(item,'{"origin_lat":9,"origin_lng":38,"destination_lat":10,"destination_lng":39,"area_lat":9,"area_lng":39,"viewport":[37,8,40,11]}'::jsonb) then raise exception 'COMBINED_MATCH_LOST';end if;
+ if not capacity_payload_matches(item,'{"origin_lat":9,"origin_lng":38,"destination_lat":10,"destination_lng":39,"area_lat":9.5,"area_lng":38.5,"viewport":[37,8,40,11]}'::jsonb) then raise exception 'COMBINED_MATCH_LOST';end if;
  if capacity_payload_matches(item,'{"origin_lat":9,"origin_lng":38,"destination_lat":14,"destination_lng":47,"origin_radius_km":5,"destination_radius_km":5}'::jsonb) then raise exception 'FAILED_ENDPOINT_BROADENED';end if;
  if capacity_payload_matches(item,'{"origin_lat":9,"origin_lng":38,"area_lat":14,"area_lng":47}'::jsonb) then raise exception 'FAILED_AREA_BROADENED';end if;
  if capacity_payload_matches(item,'{"geometry":"ROUTE","area_lat":9,"area_lng":39}'::jsonb) then raise exception 'GEOMETRY_FILTER_BYPASSED';end if;
@@ -30,7 +31,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'viewport-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update public.profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  select string_agg(quote_ident(attname),',' order by attnum) into capacity_columns from pg_attribute where attrelid='public.capacities'::regclass and attnum>0 and not attisdropped and attgenerated='';
  for n in 1..1002 loop
   -- Each synthetic provider uses its one document-free Live slot and explicitly
@@ -59,8 +60,12 @@ begin
   source.id:=gen_random_uuid();source.vehicle_id:=trucks[n];source.updated_at:=clock_timestamp();
   source.provider_organization_id:=null;source.provider_profile_id:=providers[n];source.updated_by:=actors[n];
   source.expires_at:=clock_timestamp()+interval '1 day';source.visibility:='PRIVATE';source.market_status:='EMPTY';source.status:='EMPTY';source.available_percent:=100;
-  source.availability_geometry:='RADIUS';source.work_radius_km:=10;
-  source.current_route_points_json:='[]'::jsonb;source.capacity_area_boundary_json:='[]'::jsonb;
+  source.availability_geometry:='ROUTE';source.work_radius_km:=null;
+  source.current_route_points_json:=planned;source.route_instance_id:=gen_random_uuid();source.capacity_area_boundary_json:='[]'::jsonb;
+  source.current_route_origin:=planned->0->>'label';source.current_route_destination:=planned->1->>'label';
+  source.current_origin_place_ref:=planned->0->>'place_ref';source.current_destination_place_ref:=planned->1->>'place_ref';
+  source.current_origin_lat:=(planned->0->>'lat')::float8;source.current_origin_lng:=(planned->0->>'lng')::float8;
+  source.current_destination_lat:=(planned->1->>'lat')::float8;source.current_destination_lng:=(planned->1->>'lng')::float8;
   source.location_lat:=case when n=1002 then 14 else 9 end;source.location_lng:=case when n=1002 then 47 else 38 end;
   source.location_updated_at:=source.updated_at;source.location_precision_km:=20;source.location_source:='DEVICE_OBSCURED';
   if source.updated_at<=provider_capacity_pair_started_at(source.vehicle_id) then raise exception 'FIXTURE_CAPACITY_PRECEDES_ASSIGNMENT';end if;

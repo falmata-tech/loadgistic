@@ -1,3 +1,6 @@
+import {nativeNetworkDestination,withNetworkReturn} from '../navigation/network-return';
+import {privatePartnersHref} from '../../../../src/lib/partner-workspace.js';
+import {networkReturnIntent} from '../../../../src/lib/network-return-intent.js';
 import {useRef,useState} from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {Redirect,router} from 'expo-router';
@@ -11,25 +14,39 @@ import {WorkspaceTaskHeader} from '../components/workspace-task';
 import {parseBusinessContext,type BusinessWorkspaceContext} from '../api/business-workspaces';
 
 export function businessHome(workspace:{permissions:{capacity:boolean;tracking:boolean}}|null|undefined){return workspace?.permissions.capacity?'/business-capacity':workspace?.permissions.tracking?'/business-tracking':'/business-account';}
-export default function BusinessWorkspaces({startBusiness=false}:{startBusiness?:boolean}={}){
+export default function BusinessWorkspaces({startBusiness=false,continuation}:{startBusiness?:boolean;continuation?:unknown}={}){
  const account=useAccount();
  if(account.busy)return <Page><LoadingSpinner/></Page>;
- if(!account.session)return <Redirect href="/account?from=workspaces"/>;
- return <WorkspaceChoice key={account.session.user.id} startBusiness={startBusiness}/>;
+ if(!account.session)return <Redirect href={continuation&&networkReturnIntent(continuation)?withNetworkReturn('/account?from=capacity',continuation):startBusiness?'/account?from=business-setup':'/account?from=workspaces'}/>;
+ return <WorkspaceChoice key={account.session.user.id} startBusiness={startBusiness} continuation={networkReturnIntent(continuation)}/>;
 }
-function WorkspaceChoice({startBusiness}:{startBusiness:boolean}){
+function WorkspaceChoice({startBusiness,continuation}:{startBusiness:boolean;continuation:string}){
  const account=useAccount(),session=account.session!,{t}=useLanguage(),query=useAccountQuery<BusinessWorkspaceContext>('/api/business-workspaces'),eligibility=useAccountQuery<{canCreateProvider:boolean}>('/api/mobile/onboarding');
  const [creating,setCreating]=useState(startBusiness),[name,setName]=useState(''),[handle,setHandle]=useState(''),[city,setCity]=useState(''),[kind,setKind]=useState('BROKER'),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const [saved,setSaved]=useState(false),lock=useRef(false);
+ const [saved,setSaved]=useState(false),lock=useRef(false),expectedSelection=useRef<{id:string|null;createdBroker:boolean}|null>(null);
  let data:BusinessWorkspaceContext|null=null;try{if(query.data)data=parseBusinessContext(query.data,session.user.id);}catch{/* Never present unvalidated or foreign context as a workspace. */}
  async function change(path:string,body:unknown){
   if(lock.current)return;lock.current=true;setBusy(true);setError('');
   try{
-   if(!saved){await account.request(path,body);setSaved(true);}
+   if(!saved){
+    const result=await account.request(path,body);
+    const selected=body&&typeof body==='object'&&'workspaceId' in body?body.workspaceId:result&&typeof result==='object'&&'id' in result?result.id:undefined;
+    const createdBroker=Boolean(body&&typeof body==='object'&&'action' in body&&body.action==='CREATE'&&'kind' in body&&body.kind==='BROKER');
+    expectedSelection.current=selected===null||typeof selected==='string'?{id:selected,createdBroker}:null;
+    setSaved(true);
+   }
    const updated=await account.reload();
-   if(!updated)throw Error(t('Please sign in again.'));
+   if(!updated||updated.user.id!==session.user.id)throw Error(t('Please sign in again.'));
    setSaved(false);
-   if(updated.user.role==='CUSTOMER'&&updated.user.selectedBusinessWorkspace)router.replace(businessHome(updated.user.selectedBusinessWorkspace));
+   if(expectedSelection.current&&expectedSelection.current.id!==(updated.user.selectedBusinessWorkspace?.id??null)){
+    expectedSelection.current=null;setCreating(false);await query.reload();throw Error(t('This workspace changed. Refresh before saving.'));
+   }
+   const createdBroker=expectedSelection.current?.createdBroker;
+   expectedSelection.current=null;
+   const target=continuation?nativeNetworkDestination(updated,continuation):'';
+   if(target)router.replace(target);
+   else if(createdBroker&&updated.user.selectedBusinessWorkspace)router.replace(privatePartnersHref('find','',updated.user.selectedBusinessWorkspace.id));
+   else if(updated.user.role==='CUSTOMER'&&updated.user.selectedBusinessWorkspace)router.replace(businessHome(updated.user.selectedBusinessWorkspace));
    else if(updated.state==='ACTIVE'&&updated.user.providerWorkspaceAvailable)router.replace('/account');
    else{await query.reload();setCreating(false);}
   }catch(error){setError(error instanceof Error?error.message:t('Could not save changes.'));}
@@ -40,9 +57,9 @@ function WorkspaceChoice({startBusiness}:{startBusiness:boolean}){
   <ErrorText message={error||query.error||(invalid?t('Could not load this workspace. Please try again.'):'')}/>
   {saved?<><Copy message="Your account is saved. Try again to open your workspace."/><Button message="Try again" busy={busy} onPress={()=>{void change('',{});}}/></>:creating?<>
    <Field message="Account name" value={name} onChangeText={setName} maxLength={100} autoComplete="organization" editable={!busy}/>
-   <Field message="Handle" value={handle} onChangeText={setHandle} maxLength={60} autoCapitalize="none" autoCorrect={false} editable={!busy}/>
+   <Field message="Workspace username" value={'@'+handle} onChangeText={value=>setHandle(value.toLowerCase().replace(/^@/,''))} maxLength={61} autoCapitalize="none" autoCorrect={false} editable={!busy}/>
    <Copy message="Use letters, numbers, underscores or hyphens."/>
-   <Copy message="Which best describes your work?"/><Choices value={kind} options={['Broker','Shipper','Receiver'].map(label=>({id:label.toUpperCase(),label:t(label)}))} onChange={setKind} disabled={busy}/>
+   <Copy message="Which best describes your work?"/><Choices value={kind} options={[{id:'BROKER',label:t('Freight broker')},{id:'SHIPPER',label:t('Enterprise')}]} onChange={setKind} disabled={busy}/>
    <Field message="Office city" value={city} onChangeText={setCity} maxLength={100} editable={!busy}/>
    <Button message="Create workspace" busy={busy} disabled={name.trim().length<2||!/^[a-z0-9][a-z0-9_-]{2,59}$/.test(handle)} onPress={()=>{void change('/api/business-workspaces',{action:'CREATE',name,handle,kind,city:city.trim()||null});}}/>
    <Button secondary message="Cancel" disabled={busy} onPress={()=>setCreating(false)}/>
@@ -52,7 +69,7 @@ function WorkspaceChoice({startBusiness}:{startBusiness:boolean}){
    {session.user.providerWorkspaceAvailable&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>{void change('/api/business-workspaces',{action:'SELECT',workspaceId:null});}} style={styles.row}><AppIcon name="truck" color={palette.blue}/><View style={styles.text}><Text style={styles.name}>{t('Transport Provider')}</Text><Text style={styles.detail}>{t('Your vehicles, drivers and capacity')}</Text></View><AppIcon name="next"/></Pressable>}
    {data?.workspaces.map(workspace=><Pressable key={workspace.id} accessibilityRole="button" disabled={busy} onPress={()=>{void change('/api/business-workspaces',{action:'SELECT',workspaceId:workspace.id});}} style={styles.row}><AppIcon name="profile" color={palette.blue}/><View style={styles.text}><Text style={styles.name}>{workspace.name}</Text><Text style={styles.detail}>@{workspace.handle} · {t(workspace.membershipRole==='OWNER'?'Owner':workspace.membershipRole==='ADMIN'?'Workspace admin':'Team member')}</Text></View>{workspace.id===data.selectedWorkspaceId?<AppIcon name="check" color={palette.blue}/>:<AppIcon name="next"/>}</Pressable>)}
    {!session.user.providerWorkspaceAvailable&&eligibility.data?.canCreateProvider&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>router.push({pathname:'/account',params:{setup:'provider'}})} style={styles.choice}><AppIcon name="truck" color={palette.blue}/><Text style={styles.name}>{t('Transport Provider')}</Text><Copy message="Manage your vehicles and share their capacity with customers."/></Pressable>}
-   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>setCreating(true)} style={styles.choice}><AppIcon name="profile" color={palette.blue}/><Text style={styles.name}>{t('Shipper / broker workspace')}</Text><Copy message="Keep your transport network and shipments in view with your team."/></Pressable>
+   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>setCreating(true)} style={styles.choice}><AppIcon name="profile" color={palette.blue}/><Text style={styles.name}>{t('Freight broker or enterprise')}</Text><Copy message="Keep your transport network and shipments in view with your team."/></Pressable>
    {!!(query.error||invalid)&&<Button secondary message="Refresh" busy={query.loading} onPress={()=>{void query.reload();}}/>}
   </>}
  </Page>;

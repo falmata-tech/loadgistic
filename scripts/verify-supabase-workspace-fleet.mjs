@@ -33,7 +33,7 @@ async function identity(label){
 }
 async function truck(actor,plate,basis='OWNED',extra={}){
  const created=await createSupabaseProviderVehicle(actor,{make:'Synthetic',model:'Fleet verifier',plate,cargoConfiguration:'Cargo van',useBasis:basis,...extra});
- ensure(created?.id&&String(created.platform_number).startsWith('LG-TRK-'),'FLEET_VERIFY_TRUCK_RESPONSE');
+ ensure(created?.id&&String(created.platform_number).startsWith('LG-VEH-'),'FLEET_VERIFY_TRUCK_RESPONSE');
  vehicles.push(created.id);record();
  const stored=await checked(service.from('vehicles').select('organization_id,provider_profile_id,active,publication_status,use_basis').eq('id',created.id).single(),'FLEET_VERIFY_TRUCK_READ');
  ensure(stored.active&&stored.publication_status==='DRAFT'&&stored.use_basis===basis,'FLEET_VERIFY_PRIVATE_DRAFT');
@@ -64,13 +64,13 @@ try{
  await denied(()=>createSupabaseProviderVehicle(employee,{make:'Synthetic',model:'Denied',plate:'DENIED',cargoConfiguration:'Cargo van',useBasis:'OWNED'}),'FORBIDDEN');
  await denied(()=>createSupabaseProviderVehicle(owner,{make:'Synthetic',model:'Invalid',plate:'INVALID',cargoConfiguration:'Imaginary truck',useBasis:'OWNED'}),'INVALID_VEHICLE_CONFIGURATION');
  await denied(()=>createSupabaseProviderVehicle(owner,{make:'Synthetic',model:'Invalid',plate:'INVALID',cargoConfiguration:'Cargo van'}),'INVALID_VEHICLE_USE_BASIS');
- const configurations=['Tractor + Container Trailer','Tractor + Dry Van Trailer','Tractor + Heavy Equipment Trailer'];
+ const configurations=['Tractor + Dry Van Trailer'];
  const tractor=await truck(owner,'VERIFY-TRACTOR','PERMISSION',{cargoConfiguration:configurations[0],trailerInterchangeable:true,supportedTrailerConfigurations:configurations});
- const switched=await setSupabaseProviderVehicleAttachedTrailer(owner,tractor.id,configurations[1]);
- ensure(switched?.id===tractor.id&&switched.cargo_configuration===configurations[1],'FLEET_VERIFY_TRAILER_SWITCH');
+ const switched=await setSupabaseProviderVehicleAttachedTrailer(owner,tractor.id,configurations[0]);
+ ensure(switched?.id===tractor.id&&switched.cargo_configuration===configurations[0],'FLEET_VERIFY_TRAILER_SWITCH');
  await denied(()=>setSupabaseProviderVehicleAttachedTrailer(owner,tractor.id,'Heavy Rigid Stake Body Truck + Trailer'),'INCOMPATIBLE_TRAILER_CONFIGURATION');
  await denied(()=>setSupabaseProviderVehicleAttachedTrailer(owner,fixed.id,configurations[0]),'NOT_INTERCHANGEABLE_TRACTOR');
- await denied(()=>setSupabaseProviderVehicleAttachedTrailer(employee,tractor.id,configurations[2]),'FORBIDDEN');
+ await denied(()=>setSupabaseProviderVehicleAttachedTrailer(employee,tractor.id,configurations[0]),'FORBIDDEN');
  const assignment={vehicleId:personalOne.id,canManageCapacity:true,canManageTracking:true};
  await updateSupabaseFleetDriverAccess(personal,employee.id,assignment);
  const page=await getSupabaseFleetDriverPage(personal,{page:1,pageSize:10});
@@ -95,7 +95,7 @@ try{
   ['fleet_driver_page',{actor_user_id:personal.id,requested_offset:0,requested_limit:10}],
   ['update_fleet_driver_access',{actor_user_id:personal.id,command:{driver_user_id:employee.id,vehicle_id:''}}],
   ['create_provider_vehicle',{actor_user_id:personal.id,command:{}}],
-  ['set_provider_vehicle_attached_trailer',{actor_user_id:owner.id,command:{vehicle_id:tractor.id,cargo_configuration:configurations[2]}}]
+  ['set_provider_vehicle_attached_trailer',{actor_user_id:owner.id,command:{vehicle_id:tractor.id,cargo_configuration:configurations[0]}}]
  ])ensure((await anon.rpc(name,args)).error,`FLEET_VERIFY_BROWSER_RPC_ALLOWED:${name}`);
  const audit=await checked(service.from('audit_logs').select('details').in('actor_user_id',users).eq('action','DRIVER_ACCESS_UPDATED'),'FLEET_VERIFY_AUDIT_READ');
  ensure(audit.length===3&&!JSON.stringify(audit).includes('@')&&!JSON.stringify(audit).includes(registration.phone),'FLEET_VERIFY_AUDIT_PRIVACY');

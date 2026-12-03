@@ -34,7 +34,8 @@ test('a future export containing retired queues cannot reintroduce them while cu
 
 test('local importer excludes retired tables before rebasing, authority preparation and any reset',()=>{
  const source=readFileSync(new URL('../scripts/import-supabase-fixtures.mjs',import.meta.url),'utf8');
- const policy=source.indexOf('Object.entries(excludeRetiredGuestFixtureTables(fixtureDocument.tables))');assert.ok(policy>0);
+ const policy=source.indexOf('excludeRetiredGuestFixtureTables(fixtureDocument.tables)');assert.ok(policy>0);
+ assert.match(source,/applyLocalBrokerPilot\(excludeRetiredGuestFixtureTables\(fixtureDocument\.tables\),brokerPilot\)/);
  assert.ok(policy<source.indexOf('prepareProviderAuthorityFixtures({...fixtureDocument'));
  assert.ok(policy<source.indexOf('await deleteLocalFixtures()'));
  assert.match(source.slice(0,policy),/assertLocalAuthorityFixtureTarget\(url\)/);

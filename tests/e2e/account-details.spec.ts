@@ -3,9 +3,10 @@ const expect=baseExpect.configure({timeout:15000});
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {acceptAuditContentPolicy} from './audit-helpers';
+import {createAuditUser,acceptAuditContentPolicy} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 
 function localService(){
@@ -52,7 +53,7 @@ test('providers and Company drivers save private account phones even with limite
   try{
     for(const kind of ['owner','company','independent']){
       const email=`account-${kind}-${suffix}@loadgistic.local`;
-      const created=await service.auth.admin.createUser({email,password:'Loadgistic123!',email_confirm:true});
+      const created=await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true});
       expect(created.error).toBeNull();const id=created.data.user!.id;identities.push({id,email,kind});
       expect((await service.from('profiles').update({role:kind==='owner'?'TRANSPORTER':'DRIVER',active:true,drives_truck:kind!=='owner',full_name:`Account ${kind}`,phone:'+251900000010'}).eq('id',id)).error).toBeNull();
     }
@@ -139,4 +140,70 @@ test('providers and Company drivers save private account phones even with limite
     if(orgId)expect((await service.from('organizations').delete().eq('id',orgId)).error).toBeNull();
     for(const id of ids)expect((await service.auth.admin.deleteUser(id)).error).toBeNull();
   }
+});
+
+test('a verified broker chooses only the business username and opens the private workspace',async({page,browser})=>{
+ test.setTimeout(120000);
+ const db=localService(),suffix=randomUUID().slice(0,12),handle='broker-ui-'+suffix;
+ const email=handle+'@example.test';
+ const result=await db.auth.admin.createUser({email,email_confirm:true});expect(result.error).toBeNull();
+ const id=result.data.user!.id;
+ const guest=await browser.newContext({baseURL:'http://127.0.0.1:3100'});
+ try{
+  await localSupportLogin(page,id);
+  await acceptAuditContentPolicy(db,id);
+  const before=await db.rpc('user_username_state',{actor_user_id:id});
+  expect(before.error).toBeNull();expect(before.data.username_chosen).toBe(false);
+  await page.goto('/signup?audience=BUSINESS');
+  await expect(page).toHaveURL(url=>url.pathname==='/workspaces'&&url.searchParams.get('start')==='business');
+  await expect(page.getByRole('heading',{name:'Create a freight broker or enterprise workspace'})).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Username',exact:true})).toHaveCount(0);
+  await page.getByLabel('Account name',{exact:true}).fill('Synthetic Freight Desk');
+  const field=page.getByRole('textbox',{name:'Workspace username',exact:true});
+  await field.fill('sheger-freight-network-01');
+  const duplicate=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Create workspace'}).click();expect((await duplicate).status()).toBe(409);
+  await expect(page.getByRole('alert').filter({hasText:'That handle is already in use.'})).toHaveText('That handle is already in use. Choose another.');
+  await field.fill('@'+handle.toUpperCase());await expect(field).toHaveValue(handle);
+  const saving=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
+  await page.getByRole('button',{name:'Create workspace'}).click();
+  const saved=await saving;expect(saved.status()).toBe(201);const workspace=await saved.json();
+  expect(workspace).toMatchObject({actorId:id,membershipRole:'OWNER',handle});
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&url.searchParams.get('partners')==='find'&&url.searchParams.get('workspace')===workspace.id);
+  await page.goto('/app/business/account');
+  const businessAccount=page.getByRole('main');
+  await expect(businessAccount.getByRole('heading',{name:'Synthetic Freight Desk',exact:true})).toBeVisible();
+  await expect(businessAccount.getByRole('paragraph').filter({hasText:new RegExp('^@'+handle+'$')})).toBeVisible();
+  expect(before.data.username).toEqual(expect.any(String));
+  await expect(page.getByText('@'+before.data.username,{exact:true})).toHaveCount(0);
+  await page.goto('/?view=private');await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private');
+  const privateNetwork=page.getByRole('region',{name:'Private Capacity Network',exact:true});
+  await expect(privateNetwork).toBeVisible();
+  await expect(privateNetwork).toContainText('Submit your business licence to activate your network.');
+  await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');
+  await expect(privateNetwork.getByRole('link',{name:'Open documents',exact:true})).toHaveAttribute('href','/app/business/account');
+  expect((await page.request.get('/api/business-workspaces/'+workspace.id)).status()).toBe(200);
+  const after=await db.rpc('user_username_state',{actor_user_id:id});expect(after.error).toBeNull();expect(after.data).toEqual(before.data);
+  expect((await guest.request.get('/@'+handle)).status()).toBe(404);
+  expect((await guest.request.get('/@'+before.data.username)).status()).toBe(404);
+ }finally{
+  await guest.close();
+  // Exact generated handle + authenticated owner must agree before removing
+  // this workspace. Its workflow tables are not writable over the service API.
+  if(!/^broker-ui-[0-9a-f-]{12}$/.test(handle)||!/^[-a-f0-9]{36}$/.test(id))throw Error('LOCAL_BROKER_FIXTURE_INVALID');
+  const cleanup=`do $cleanup$ declare w uuid;begin
+   select id into w from public.business_workspaces where handle='${handle}';
+   if w is null then return;end if;
+   if not exists(select 1 from public.business_workspace_members where workspace_id=w and user_id='${id}' and role='OWNER')
+    or exists(select 1 from public.business_workspace_members where workspace_id=w and user_id<>'${id}') then raise exception 'LOCAL_BROKER_WORKSPACE_SCOPE';end if;
+   delete from public.business_workspace_selections where workspace_id=w and actor_user_id='${id}';
+   delete from public.business_workspace_audit where workspace_id=w and actor_user_id='${id}';
+   delete from public.business_workspace_members where workspace_id=w and user_id='${id}';
+   delete from public.business_workspaces where id=w and handle='${handle}';
+   delete from public.account_public_handles where subject_kind='BUSINESS' and subject_id=w and handle='${handle}';
+  end $cleanup$;`;
+  execFileSync('docker',['exec','-i','supabase_db_loadgistic-local','psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{input:cleanup,stdio:['pipe','pipe','pipe']});
+  expect((await db.from('audit_logs').delete().eq('actor_user_id',id)).error).toBeNull();
+  expect((await db.auth.admin.deleteUser(id)).error).toBeNull();
+ }
 });

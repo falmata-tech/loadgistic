@@ -4,7 +4,7 @@ create function pg_temp.assert_business_capacity(ok boolean,label text) returns 
 create function pg_temp.capacity_business_denied(statement text,code text) returns void language plpgsql as $$begin begin execute statement;exception when others then if position(code in sqlerrm)>0 then return;end if;raise;end;raise exception 'EXPECTED_CAPACITY_DENIAL:%',code;end$$;
 do $test$
 declare provider_id uuid:=gen_random_uuid();owner_id uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();foreign_id uuid:=gen_random_uuid();uid uuid;
- profile_id uuid:=gen_random_uuid();truck uuid;workspace uuid;other_workspace uuid;grant_id uuid;invitation uuid;
+ profile_id uuid:=gen_random_uuid();truck uuid;workspace uuid;other_workspace uuid;second_workspace uuid;grant_id uuid;invitation uuid;
  origin_ref text;destination_ref text;version_value bigint;result jsonb;payload jsonb;capacity uuid;
  owner_email text:='owner-'||owner_id||'@example.invalid';digest text:=encode(gen_random_bytes(32),'hex');
 begin
@@ -24,7 +24,7 @@ begin
  capacity:=publish_provider_capacity(provider_id,jsonb_build_object('vehicle_id',truck,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- workspace:=(business_workspace_create(owner_id,jsonb_build_object('name','Synthetic capacity broker','handle','capacity161-'||substr(owner_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(owner_id,jsonb_build_object('name','Synthetic capacity broker','handle','capacity161-'||substr(owner_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
  other_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic other shipper','handle','capacity161-'||substr(foreign_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
  perform pg_temp.assert_business_capacity(jsonb_array_length(business_workspace_search(provider_id,'Synthetic capacity broker',10))=1,'UNREVIEWED_RECIPIENT_NOT_SEARCHABLE');
  perform pg_temp.assert_business_capacity((select count(*)=0 from business_capacity_filtered_page(owner_id,workspace)),'UNSHARED_TRUCK_VISIBLE');
@@ -36,6 +36,15 @@ begin
  perform pg_temp.assert_business_capacity(payload->>'assigned_driver_first_name'='Synthetic' and payload->>'cargo_configuration'='Mini Box Truck','EXISTING_SAFE_PROJECTION_LOST');
  perform pg_temp.assert_business_capacity((select count(*)=0 from business_capacity_filtered_page(foreign_id,other_workspace)),'FOREIGN_TEAM_INHERITED_SHARE');
  perform pg_temp.capacity_business_denied(format('select * from business_capacity_filtered_page(%L,%L)',foreign_id,workspace),'BUSINESS_FORBIDDEN');
+ -- One person can select a second workspace while an already-open tab still
+ -- reads the first. Each result must derive from the explicitly requested grant.
+ second_workspace:=(business_workspace_create(owner_id,jsonb_build_object('name','Second network','handle','other161-'||substr(owner_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ perform pg_temp.assert_business_capacity((business_workspace_context(owner_id)->>'selectedWorkspaceId')::uuid=second_workspace,'SELECTED_SECOND_WORKSPACE');
+ perform pg_temp.assert_business_capacity((select count(*)=0 from business_capacity_filtered_page(owner_id,second_workspace))
+  and (business_capacity_search(owner_id,second_workspace,'Synthetic',1)->>'total')::int=0,'SECOND_WORKSPACE_INHERITED_GRANT');
+ perform pg_temp.assert_business_capacity((select count(*)=1 from business_capacity_filtered_page(owner_id,workspace) page where page.payload->>'vehicle_id'=truck::text),'ORIGINAL_WORKSPACE_TAB_LOST_OWN_GRANT');
+ perform business_workspace_select(owner_id,workspace);
+ perform pg_temp.assert_business_capacity((business_workspace_context(owner_id)->>'selectedWorkspaceId')::uuid=workspace,'RESTORED_FIRST_WORKSPACE');
  perform pg_temp.assert_business_capacity((select count(*)=0 from business_capacity_filtered_page(owner_id,workspace,null,null,100,'{"vehicle_category":"Cargo van"}')),'TRUCK_FILTER_IGNORED');
  perform pg_temp.assert_business_capacity((select count(*)=1 from business_capacity_filtered_page(owner_id,workspace,null,null,100,'{"vehicle_category":"Cargo van,Mini Box Truck","status":"EMPTY,PARTIAL"}')),'MULTI_FILTER_MATCH_LOST');
  perform pg_temp.assert_business_capacity((business_capacity_search(owner_id,workspace,'Synthetic',1)->>'total')::integer=1,'BUSINESS_TRANSPORTER_SEARCH_MISSING');

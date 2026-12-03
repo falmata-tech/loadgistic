@@ -1,5 +1,4 @@
 export const VEHICLE_CONFIGURATIONS = [
-  { name: 'Courier car', image: '/vehicle-configurations/courier-car.jpg' },
   { name: 'Cargo van', image: '/vehicle-configurations/cargo-van.jpg' },
   { name: 'Pickup truck', image: '/vehicle-configurations/pickup-truck.jpg' },
   { name: 'Pickup stake body', image: '/vehicle-configurations/pickup-stake-body.jpg' },
@@ -12,9 +11,7 @@ export const VEHICLE_CONFIGURATIONS = [
   { name: 'Medium Box Truck', image: '/vehicle-configurations/medium-box-truck.jpg' },
   { name: 'Heavy Rigid Stake Body Truck', image: '/vehicle-configurations/heavy-rigid-stake-body-truck.jpg' },
   { name: 'Heavy Rigid Stake Body Truck + Trailer', image: '/vehicle-configurations/heavy-rigid-stake-body-truck-trailer.jpg' },
-  { name: 'Tractor + Container Trailer', image: '/vehicle-configurations/tractor-container-flatbed.jpg' },
   { name: 'Tractor + Dry Van Trailer', image: '/vehicle-configurations/tractor-dry-van-trailer.jpg' },
-  { name: 'Tractor + Heavy Equipment Trailer', image: '/vehicle-configurations/tractor-heavy-equipment-trailer.jpg' }
 ] as const;
 
 export const TRACTOR_TRAILER_CONFIGURATIONS = VEHICLE_CONFIGURATIONS.filter(configuration =>
@@ -30,6 +27,12 @@ export function isTrailerVehicleConfiguration(name?: string | null) {
 }
 
 export function vehicleConfigurationImage(name?: string | null) {
+  const historicalImages:Record<string,string>={
+    'Courier car':'/vehicle-configurations/courier-car.jpg',
+    'Courier motorcycle':'/vehicle-configurations/courier-motorcycle.jpg',
+    'Tractor + Container Trailer':'/vehicle-configurations/tractor-container-flatbed.jpg',
+    'Tractor + Heavy Equipment Trailer':'/vehicle-configurations/tractor-heavy-equipment-trailer.jpg'
+  };
   return VEHICLE_CONFIGURATIONS.find((configuration) => configuration.name === name)?.image
-    || '/vehicle-configurations/medium-box-truck.jpg';
+    || historicalImages[name||''] || '/vehicle-configurations/medium-box-truck.jpg';
 }

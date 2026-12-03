@@ -1,3 +1,4 @@
+import {networkReturnIntent} from '@/lib/network-return-intent.js';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {
   MANAGED_AUTH_CODE_SENT,MANAGED_AUTH_UNAVAILABLE,managedAuthCallbackUrl,normalizeManagedAuthEmail
@@ -13,11 +14,12 @@ import {signupAudience,signupEntry} from '@/lib/signup-audience.js';
 
 export const runtime='nodejs';
 
-function redirectAccess(request:NextRequest,key:'error'|'success',message:string,step='',audience='EXISTING',from=''){
+function redirectAccess(request:NextRequest,key:'error'|'success',message:string,step='',audience='EXISTING',from='',continuation=''){
   const location=redirectUrl(request,audience==='EXISTING'?'/login':'/signup');
   if(step)location.searchParams.set('step',step);
   if(audience!=='EXISTING')location.searchParams.set('audience',audience);
   if(from)location.searchParams.set('from',from);
+  if(continuation)location.searchParams.set('continue',continuation);
   location.searchParams.set(key,message);
   const response=NextResponse.redirect(location,303);
   response.headers.set('Cache-Control','no-store');
@@ -29,18 +31,19 @@ export async function POST(request:NextRequest){
   const email=normalizeManagedAuthEmail(text(form,'email'));
   const audience=signupAudience(text(form,'audience'));
   const from=signupEntry(text(form,'from'));
-  if(!email)return redirectAccess(request,'error','Enter a valid email address.','',audience,from);
+  const continuation=audience==='EXISTING'&&from==='shared-capacity'?networkReturnIntent(text(form,'continue')):'';
+  if(!email)return redirectAccess(request,'error','Enter a valid email address.','',audience,from,continuation);
   const clientRate=await checkRateLimit(requestKey(request,'managed-account-email-request'),10,10*60_000);
   const accountRate=await checkRateLimit(`managed-account-email-request:${email}`,5,10*60_000);
   if(!clientRate.allowed||!accountRate.allowed){
     const seconds=Math.max(clientRate.retryAfterSeconds,accountRate.retryAfterSeconds);
     const minutes=Math.max(1,Math.ceil(seconds/60));
-    return redirectAccess(request,'error',`Too many code requests. Try again in about ${minutes} minute${minutes===1?'':'s'}.`,'',audience,from);
+    return redirectAccess(request,'error',`Too many code requests. Try again in about ${minutes} minute${minutes===1?'':'s'}.`,'',audience,from,continuation);
   }
   const callbackUrl=managedAuthCallbackUrl({requestUrl:redirectUrl(request,'/').toString()});
-  if(!callbackUrl)return redirectAccess(request,'error',MANAGED_AUTH_UNAVAILABLE,'',audience,from);
+  if(!callbackUrl)return redirectAccess(request,'error',MANAGED_AUTH_UNAVAILABLE,'',audience,from,continuation);
 
-  const response=redirectAccess(request,'success',MANAGED_AUTH_CODE_SENT,'code',audience,from);
+  const response=redirectAccess(request,'success',MANAGED_AUTH_CODE_SENT,'code',audience,from,continuation);
   response.cookies.set(MANAGED_SIGNUP_COOKIE,createProviderSignupHandoff(email),{
     httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',
     maxAge:MANAGED_SIGNUP_MAX_AGE_SECONDS

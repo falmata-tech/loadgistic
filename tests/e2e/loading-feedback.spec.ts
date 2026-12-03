@@ -22,7 +22,7 @@ test('map loading placeholder resembles the map before its client code arrives',
   const ready=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/_next/static/chunks/*.js',async(route:any)=>{await ready;await route.continue();});
   try{
-    await page.goto('/',{waitUntil:'commit'});
+    await page.goto('/?view=private',{waitUntil:'commit'});
     const skeleton=page.locator('.surface-skeleton.skeleton-map:visible');
     await expect(skeleton).toBeVisible({timeout:30000});
     await expect(skeleton).toHaveAttribute('aria-busy','true');
@@ -43,7 +43,7 @@ test('map loading placeholder resembles the map before its client code arrives',
 test('map refresh uses a horizontal activity bar without hiding controls or announcing a percentage',async({page}:{page:any},info:any)=>{
   test.setTimeout(60000);mkdirSync(folder,{recursive:true});
   const initialCapacity=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/public/capacity');
-  await page.goto('/');
+  await page.goto('/?view=private');
   await initialCapacity;
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
   const originalMap=await page.locator('.leaflet-container').elementHandle();
@@ -80,7 +80,7 @@ test('map refresh uses a horizontal activity bar without hiding controls or anno
 test('map failure, retry and empty responses retain the map and footer geometry',async({page}:{page:any},info:any)=>{
   test.setTimeout(60000);
   const initial=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity');
-  await page.goto('/');await initial;
+  await page.goto('/?view=private');await initial;
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
   const map=page.locator('.leaflet-container');
   const originalMap=await map.elementHandle(),frame=await mapFrame(page);
@@ -118,7 +118,7 @@ test('map failure, retry and empty responses retain the map and footer geometry'
 
 test('search and place lookups show activity while preserving editable inputs',async({page}:{page:any},info:any)=>{
   test.setTimeout(60000);mkdirSync(folder,{recursive:true});
-  await page.goto('/');
+  await page.goto('/?view=private');
   await expect(page.locator('.leaflet-container')).toBeVisible();
   let release:()=>void=()=>{};
   const ready=new Promise<void>(resolve=>{release=resolve;});

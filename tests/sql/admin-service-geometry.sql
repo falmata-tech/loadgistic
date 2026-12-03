@@ -1,6 +1,6 @@
 begin;
 do $test$
-declare admin_id uuid; outsider uuid; route_id uuid; original_geometry text; result jsonb; detail jsonb;
+declare admin_id uuid; outsider uuid; route_id uuid; result jsonb; detail jsonb;
 begin
   select p.id into strict admin_id from profiles p join auth.users u on u.id=p.id
     where u.raw_app_meta_data->>'fixture_source'='loadgistic'
@@ -8,7 +8,8 @@ begin
   select p.id into strict outsider from profiles p join auth.users u on u.id=p.id
     where u.raw_app_meta_data->>'fixture_source'='loadgistic'
       and u.raw_user_meta_data->>'fixture_key'='user-transporter';
-  select id,geometry into strict route_id,original_geometry from profile_routes order by id limit 1;
+  -- Only the legacy service-area model can switch between an area and a route.
+  select id into strict route_id from profile_routes where not provider_corridor order by id limit 1;
   update profile_routes set geometry='RADIUS',origin='AUDIT-GEOMETRY-AREA',destination='AUDIT-GEOMETRY-AREA' where id=route_id;
   select payload into strict result from managed_admin_operations_page(admin_id,'ROUTES','AUDIT-GEOMETRY-AREA',0,20) where payload->>'id'=route_id::text;
   if result->>'geometry' is distinct from 'RADIUS' then raise exception 'AREA_DISCRIMINATOR_MISSING';end if;

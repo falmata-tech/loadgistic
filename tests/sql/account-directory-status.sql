@@ -30,6 +30,27 @@ begin
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  perform pg_temp.assert_status(public.directory_account_status('PROVIDER_PROFILE',provider_id)='SELF_MANAGED','SELF_MANAGED_STYLE');
+ -- A real published operator can show the truck on their profile even before
+ -- choosing to appear on the directory map. Their report is still private.
+ update public.company_pages set base_region_code='OROMIA' where provider_profile_id=provider_id;
+ perform pg_temp.assert_status(public.public_provider_vehicle_visible(fixture_vehicle_id)
+  and (public.public_provider_fleet_page(null,provider_id,1)->'items'->0->>'id')=fixture_vehicle_id::text,
+  'PUBLISHED_ORDINARY_TRUCK_MISSING');
+ perform pg_temp.assert_status(exists(select 1 from public.public_featured_provider_candidates(array['OROMIA']) entry
+  where entry->>'provider_profile_id'=provider_id::text and entry->>'fleet_size'='1' and entry->>'active_capacity_count'='0'),
+  'ORDINARY_FEATURED_IDENTITY_OR_PRIVATE_SPACE');
+ perform pg_temp.assert_status(not exists(select 1 from public.public_capacity_page(
+  jsonb_build_object('vehicle_ids',jsonb_build_array(fixture_vehicle_id)),null,null,12)), 'ORDINARY_CAPACITY_PUBLIC');
+ update public.provider_profiles set content_hidden=true where id=provider_id;
+ perform pg_temp.assert_status(not public.public_provider_vehicle_visible(fixture_vehicle_id)
+  and public.public_provider_fleet_page(null,provider_id,1) is null,'MODERATED_TRUCK_VISIBLE');
+ update public.provider_profiles set content_hidden=false,review_workspace=true where id=provider_id;
+ perform pg_temp.assert_status(not public.public_provider_vehicle_visible(fixture_vehicle_id),'REVIEW_TRUCK_VISIBLE');
+ update public.provider_profiles set review_workspace=false,public_visibility='PRIVATE' where id=provider_id;
+ perform pg_temp.assert_status(not public.public_provider_vehicle_visible(fixture_vehicle_id),'PRIVATE_PROFILE_TRUCK_VISIBLE');
+ update public.provider_profiles set public_visibility='PUBLIC' where id=provider_id;
+ perform pg_temp.assert_status(not has_function_privilege('service_role','public.public_provider_vehicle_visible(uuid)','EXECUTE')
+  and not has_function_privilege('anon','public.public_provider_vehicle_visible(uuid)','EXECUTE'),'IDENTITY_HELPER_EXPOSED');
  update public.driver_vehicle_assignments set active=false where driver_user_id=owner_id and vehicle_id=fixture_vehicle_id;
  perform pg_temp.assert_status(public.directory_account_status('PROVIDER_PROFILE',provider_id)='ACCOUNT_MANAGED','ASSIGNMENT_STATUS_NOT_REVALIDATED');
  perform pg_temp.assert_status(not has_function_privilege('anon','public.account_directory_statuses(uuid,text[],uuid[])','EXECUTE')

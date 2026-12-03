@@ -1,0 +1,83 @@
+'use client';
+import React from 'react';
+import {CalendarDays, MapPin, Route} from 'lucide-react';
+import {useRouter} from 'next/navigation';
+import {Text,useTranslation} from './localization';
+import {EthiopiaPlaceInput} from './ethiopia-place-input';
+import {RouteStops} from './route-stops';
+import {routeReportTime} from '@/lib/capacity-space-estimate.js';
+import {DateTimePicker} from './date-picker';
+import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripLegInput,tripPlanPath,startTripCommand,validSpaceEstimate,type TripPlan,type TripPlace,type TripLeg} from '@/lib/trip-plan';
+import {capacityJourneyInput} from '@/lib/capacity-journey.js';
+
+export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>void}){
+ const router=useRouter();
+ const {t,locale}=useTranslation(),[open,setOpen]=React.useState(false),[data,setData]=React.useState(null as TripPlan|null);
+ const [index,setIndex]=React.useState(null as number|null),[points,setPoints]=React.useState([] as Partial<TripPlace>[]),[starts,setStarts]=React.useState(''),[ends,setEnds]=React.useState(''),[inquiries,setInquiries]=React.useState(false);
+ const [reserved,setReserved]=React.useState('');
+ const [remove,setRemove]=React.useState(-1),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),lock=React.useRef(false);
+ const [starting,setStarting]=React.useState(''),[free,setFree]=React.useState(''),[loadType,setLoadType]=React.useState('');
+ const url=tripPlanPath(vehicle);
+ async function start(){
+  if(!data||lock.current||!validSpaceEstimate(free)||(free==='100'&&!loadType))return;
+  lock.current=true;setBusy(true);setError('');
+  try{
+   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(startTripCommand(data,starting,free,loadType))});
+   const value=await res.json();if(!res.ok)throw Error(value.error?.message);
+   setData(value);setStarting('');onStart();
+  }catch(e){setError(e instanceof Error?e.message:'Could not load the trip plan.');}finally{lock.current=false;setBusy(false);}
+ }
+ async function load(){setBusy(true);setError('');try{const res=await fetch(url,{cache:'no-store'});const value=await res.json();if(!res.ok)throw Error(value.error?.message);setData(value);setStarting('');setIndex(null);}catch(e){setError(e instanceof Error?e.message:'Could not load the trip plan.');}finally{setBusy(false);}}
+ function edit(i:number){
+  const plan=data as TripPlan,saved=plan.legs[i];
+  setIndex(i);setPoints(saved?.route_points||[{},{}]);
+  setReserved(saved?.reserved==null?'':String(saved.reserved));setStarts(capacityJourneyInput(saved?.starts));setEnds(capacityJourneyInput(saved?.ends));setInquiries(saved?.inquiries||false);setRemove(-1);setError('');
+ }
+ async function save(del?:number){
+  if(!data||lock.current)return;lock.current=true;setBusy(true);setError('');
+  try{const legs=(data as TripPlan).legs.map(tripLegInput);
+   if(del!==undefined)legs.splice(del,1);else legs.splice(index,index<legs.length?1:0,{route_id:legs[index]?.route_id,reserved:reserved.trim()===''?null:Number(reserved),confirm_estimate:true,points:(points as Partial<TripPlace>[]).map(p=>({placeRef:p.place_ref||''})),starts,ends,inquiries});
+   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assignment:data.assignment,revision:data.revision,legs})});
+   const value=await res.json();if(!res.ok)throw Error(value.error?.message);setData(value);setIndex(null);setRemove(-1);router.refresh();
+  }catch(e){setError(e instanceof Error?e.message:'Could not load the trip plan.');}finally{lock.current=false;setBusy(false);}
+ }
+ const startingIndex=data?.legs.findIndex((leg:TripLeg)=>leg.route_id===starting)??-1;
+ const startingLeg=data?.legs[startingIndex];
+ if(!open)return <button type="button" className="button secondary" onClick={()=>{setOpen(true);void load();}}><Text message="Manage planned routes"/></button>;
+ return <section className="trip-plan-panel capacity-signal-dialog-body"><h3><Text message="Planned routes"/></h3>
+ {error&&<p role="alert">{t(error)} <button type="button" onClick={()=>void load()}><Text message="Refresh"/></button></p>}
+ {busy&&!data&&<p className="trip-route-loading" role="status"><Text message="Loading…"/></p>}
+ {data&&index===null&&!starting&&<>
+  {data.primary.length>1&&<article className="trip-route-row trip-route-current">
+   <small className="trip-route-kind"><MapPin aria-hidden="true"/><Text message="Current route"/></small>
+   <RouteStops kind="current" labels={data.primary.map((p:TripPlace)=>p.label)}/>
+   <button type="button" className="button secondary small" onClick={()=>setOpen(false)}><Text message="Edit current route"/></button>
+  </article>}
+  {data.legs.map((leg:TripLeg,i:number)=><article key={leg.route_id||i} className="trip-route-row">
+   <small className="trip-route-kind"><Route aria-hidden="true"/><Text message="Planned route"/></small>
+   <RouteStops kind="leg" routeIndex={i} labels={leg.route_points.map(p=>p.label)}/>
+   <p className="trip-route-date"><CalendarDays aria-hidden="true"/>{leg.starts&&leg.ends?routeReportTime(leg.starts,locale)+' – '+routeReportTime(leg.ends,locale)+' EAT':t('Dates not provided')}</p>
+   <div className="trip-route-estimate">
+    <small>{leg.reserved==null?t('Reservation estimate not reported'):t('About {reserved}% reserved · {free}% available',{reserved:leg.reserved,free:100-leg.reserved})}</small>
+    {leg.reserved!=null&&<span className="truck-space-track" aria-hidden="true"><span style={{width:(100-leg.reserved)+'%'}}/></span>}
+   </div>
+   <small>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</small>
+   <div className="trip-route-actions">
+    {leg.route_id&&<button type="button" disabled={busy} className="button secondary small" onClick={()=>{setStarting(leg.route_id!);setFree('');setLoadType('');setError('');}}><Text message="Start route"/></button>}
+    <button type="button" disabled={busy} className="button secondary small" onClick={()=>edit(i)}><Text message="Edit"/></button>
+   </div>
+  </article>)}
+  {data.legs.length<MAX_UPCOMING_ROUTES?<button type="button" disabled={busy} className="button secondary small" onClick={()=>edit(data.legs.length)}><Text message="Add planned route"/></button>:<small>{t(ROUTE_LIMIT_MESSAGE)}</small>}
+ </>}
+ {data&&starting&&startingLeg&&<fieldset className="stack" disabled={busy}><legend><Text message="Start route"/></legend><RouteStops kind="leg" routeIndex={startingIndex} labels={startingLeg.route_points.map((p:TripPlace)=>p.label)}/>
+ <label><Text message="Space available now (%)"/><input type="number" min="0" max="100" step="1" inputMode="numeric" placeholder="0–100" value={free} onChange={e=>setFree(e.target.value)}/></label><small><Text message="This estimate replaces the current capacity on your network map."/></small>
+ {free==='100'&&<label><Text message="Accepted loads"/><select value={loadType} onChange={e=>setLoadType(e.target.value)}><option value="">{t('Choose')}</option><option value="FTL">{t('Full truckload')}</option><option value="PTL">{t('Partial load')}</option><option value="BOTH">{t('Both')}</option></select></label>}
+ <div><button className="button small" type="button" disabled={!validSpaceEstimate(free)||(free==='100'&&!loadType)} onClick={()=>void start()}><Text message="Confirm and start route"/></button> <button className="button secondary small" type="button" onClick={()=>setStarting('')}><Text message="Cancel"/></button></div></fieldset>}
+ {data&&index!==null&&<fieldset className="stack" disabled={busy}><legend><Text message="Planned route"/></legend>{(points as Partial<TripPlace>[]).map((p,i)=><label key={i}>{t('Route city')} {i+1}<EthiopiaPlaceInput id={'trip-leg-city-'+i} defaultPlaceRef={p.place_ref} defaultValue={p.label} onChange={()=>setPoints((old:TripPlace[])=>old.map((v,n)=>n===i?{}:v))} onPlaceSelect={v=>setPoints((old:TripPlace[])=>old.map((place,n)=>n===i?{place_ref:v.id,label:v.display_name}:place))}/></label>)}
+ {points.length<5&&<button type="button" onClick={()=>setPoints([...points,{}])}><Text message="Add city"/></button>}{points.length>2&&<button type="button" onClick={()=>setPoints(points.slice(0,-1))}><Text message="Remove last city"/></button>}
+ <small><Text message="Journey times (optional)"/></small><DateTimePicker label="Departure (EAT)" value={starts} onChange={setStarts}/><DateTimePicker label="Arrival (EAT)" value={ends} onChange={setEnds}/>
+ <label><Text message="Estimated space reserved (%)"/><input type="number" min="0" max="100" step="1" inputMode="numeric" placeholder="0–100" value={reserved} onChange={e=>setReserved(e.target.value)}/><small><Text message="Leave blank if unknown. Update your estimate whenever plans change."/></small></label>
+ <label><input type="checkbox" checked={inquiries} onChange={e=>setInquiries(e.target.checked)}/> <Text message="Open to freight inquiries"/></label><div><button type="button" className="button small" disabled={(reserved!==''&&!/^(100|[1-9]?[0-9])$/.test(reserved))||Boolean(starts)!==Boolean(ends)||capacityJourneyInput(starts)!==starts||capacityJourneyInput(ends)!==ends||points.some((p:Partial<TripPlace>)=>!p.place_ref)} onClick={()=>void save()}><Text message="Save planned route"/></button> <button type="button" className="button secondary small" onClick={()=>setIndex(null)}><Text message="Cancel"/></button></div>
+ {index<data.legs.length&&<button type="button" className="button secondary small trip-remove" onClick={()=>remove===index?void save(index):setRemove(index)}><Text message={remove===index?'Confirm removal':'Remove'}/></button>}</fieldset>}
+ <button type="button" disabled={busy} className="button secondary small" onClick={()=>{setIndex(null);setOpen(false);}}><Text message="Close"/></button></section>;
+}

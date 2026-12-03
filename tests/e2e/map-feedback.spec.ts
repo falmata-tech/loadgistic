@@ -48,7 +48,7 @@ test('selected truck feedback stays readable through location denial and refresh
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
     getCurrentPosition:(_success:unknown,failure:(error:object)=>void)=>failure({code:1,PERMISSION_DENIED:1,TIMEOUT:3,POSITION_UNAVAILABLE:2}),
   }}));
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   await closeCapacityFilters(page);await selectVisibleVehicle(page);
   await expect(page.locator('.map-info-bubble.truck')).toBeVisible({timeout:30000});
   await openCapacityFilters(page);await page.getByRole('button',{name:'Use my location',exact:true}).click();
@@ -116,7 +116,7 @@ test('selected truck feedback stays readable through location denial and refresh
 
 test('an open Map key leaves the map clear during a viewport refresh',async({page},info)=>{
   test.setTimeout(90000);
-  await page.goto('/');
+  await page.goto('/?view=private');
   const legend=page.locator('.public-map-legend');
   await expect(legend).toBeVisible();
   await expect(page.locator('.public-feed-overlay.loading')).toHaveCount(0,{timeout:30000});

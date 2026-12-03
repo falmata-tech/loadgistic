@@ -1,3 +1,4 @@
+import {createAuditUser} from './local-scenario-user.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {randomUUID,randomBytes} from 'node:crypto';
@@ -19,7 +20,7 @@ const users=[],clients=[],contexts=[],installations=[],chats=[],requests=[],brow
 let stage='setup',currentPage;
 const checked=result=>{if(result.error)throw Error('LOCAL_PUSH_FIXTURE_FAILED');return result.data;};
 const rpc=async(name,args)=>checked(await db.rpc(name,args));
-async function identity(label){const email=`push-audit-${label}-${suffix}@example.test`,user=checked(await db.auth.admin.createUser({email,email_confirm:true})).user;users.push(user.id);return {...user,email};}
+async function identity(label){const email=`push-audit-${label}-${suffix}@example.test`,user=checked(await createAuditUser(db,{email,email_confirm:true})).user;users.push(user.id);return {...user,email};}
 async function login(user){const link=checked(await db.auth.admin.generateLink({type:'magiclink',email:user.email})),client=createClient('http://127.0.0.1:55321',anon,{auth:{persistSession:false,autoRefreshToken:false}});clients.push(client);return checked(await client.auth.verifyOtp({type:'magiclink',token_hash:link.properties.hashed_token})).session;}
 async function api(path,token,body,status=200){const response=await fetch(web+path,{method:body===undefined?'GET':'POST',headers:{Accept:'application/json','x-forwarded-for':'127.0.0.247',...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(60000)});assert.equal(response.status,status,stage+' HTTP status');return response.json();}
 async function staffPage(user){const context=await browser.newContext({viewport:{width:412,height:915},extraHTTPHeaders:{'x-forwarded-for':'127.0.0.247'}});contexts.push(context);const session=await login(user);await context.addCookies(createChunks('sb-127-auth-token','base64-'+Buffer.from(JSON.stringify(session)).toString('base64url')).map(cookie=>({...cookie,url:web,sameSite:'Lax'})));return context.newPage();}

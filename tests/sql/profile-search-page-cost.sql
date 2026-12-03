@@ -8,9 +8,10 @@ declare definition text;anchor text;start_at integer;end_at integer;
 begin
  if (select md5(prosrc) from pg_proc where oid='public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure)<>'ae6155282f29ad40f599798657b4477a'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_matches(jsonb,jsonb)'::regprocedure)<>'7a4ca944e31f1989d522e11d4f1d8f52'
-  -- Both current producers apply the journey filter installed by migration 244.
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'a05a35dd2bb86806e6ae1a869c938413'
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_profile_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'f16fb60e7ac2d4059890f2093454f080'
+  -- Both producers filter the saved report's device evidence. Only the full
+  -- map row includes the explicitly authored example source in its output.
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'2e59ad70d568dce738b89cabaa297244'
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_profile_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'d70dda747d08c0b935a20079a01a3bf2'
   then raise exception 'CURRENT_ACCOUNT_REFERENCE_SOURCE_DRIFT';end if;
  definition:=pg_get_functiondef('public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure);
  anchor:='public.capacity_search_public_profile_rows(';
@@ -159,7 +160,8 @@ begin
  loop
   truncate pg_temp.search177_query_rows;
   insert into pg_temp.search177_query_rows(payload,helper_item)
-  select r.payload,jsonb_build_object('location_source',c.location_source,
+  select r.payload,jsonb_build_object('location_source',c.location_source,'example_location_source',c.example_location_source,
+   'location_lat',c.location_lat,'location_lng',c.location_lng,
    'provider_handle',r.payload->>'provider_handle','provider_organization_id',c.provider_organization_id,
    'provider_profile_id',c.provider_profile_id,'vehicle_id',c.vehicle_id)
   from public.capacity_search_public_profile_rows(query,null,null,14) r
@@ -222,10 +224,16 @@ begin
     from public.capacity_search_public_rows('{}'))
   is distinct from
   (select jsonb_agg(payload||jsonb_build_object(
+    'example_location_source',case when capacity.visibility='OPEN' and capacity.location_source='EXAMPLE' then capacity.example_location_source end,
     'availability_geometry',case when payload->>'availability_geometry'='ROUTE' then 'ROUTE' end,
     'capacity_area_center_place_ref',null,'capacity_area_center_label',null,
     'capacity_area_center_lat',null,'capacity_area_center_lng',null,'capacity_area_boundary','[]'::jsonb
-   ) order by payload->>'id') from public.capacity_search_public_rows_pre_perf177('{}'))
+   )||case when capacity.location_source='EXAMPLE'
+     then '{"location_source":"EXAMPLE","location_is_demo":true}'::jsonb
+     else '{}'::jsonb end
+   order by payload->>'id')
+   from public.capacity_search_public_rows_pre_perf177('{}') legacy
+   left join public.capacities capacity on capacity.id=(legacy.payload->>'id')::uuid)
   then raise exception 'PROFILE_SEARCH_MAP_PROJECTION_DRIFT';end if;
  -- An unknown private recipient stays denied; the old private query remains the
  -- implementation for EMAIL and does not acquire the public fast path.

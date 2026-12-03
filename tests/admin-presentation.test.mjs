@@ -21,17 +21,21 @@ const user={id,role:'ADMIN',can_manage_support:true};
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(typeof tree.type==='function'?tree.type(tree.props):tree.props?.children)];
 const text=tree=>tree===undefined||tree===null||typeof tree==='boolean'?'':typeof tree==='string'||typeof tree==='number'?String(tree):Array.isArray(tree)?tree.map(text).join(' '):tree?.type==='Text'?tree.props.message:text(tree?.props?.children);
 const all=(tree,type)=>nodes(tree).filter(n=>n.type===type);
+const adminUsernames=async(_actor,selection)=>{
+ const row=(user_id)=>({user_id,username:user_id===id?'current-admin':'synthetic-member',username_chosen:true});
+ return selection.ids?selection.ids.map(row):[row(selection.username==='@current-admin'?id:vehicle)];
+};
 function load(file,overrides={}){
  const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
  const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  const node=(type,props)=>({type,props:props||{}}),simple=new Proxy({},{get:(_target,key)=>key});
  const imports={
-  'react/jsx-runtime':{jsx:node,jsxs:node},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,'zod':{z},
+  '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:node,jsxs:node},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,'zod':{z},
   'next/navigation':{redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},
   '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized'},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'StatusPill'},'@/components/pagination':{Pagination:'Pagination'},
   '@/components/transport-request-queue-summary':{TransportRequestQueueSummary:'TransportSummary'},'@/components/lifecycle-controls':{TrackingRecoveryControls:'Recovery'},'@/components/tracking-location-map':{TrackingLocationMap:'TrackingMap'},'@/components/tracking-proof-link':{TrackingProofLink:'Proof'},
   '@/components/demo-tracking-label':{DemoTrackingLabel:'DemoTrackingLabel'},'@/lib/demo-tracking-identity.js':demoTrackingIdentity,
-  '@/components/provider-authority-review':{ProviderAuthorityReview:'AuthorityReview'},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/lib/admin-account-navigation.js':accountNavigation,'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},'@/lib/platform-admin/account':{getAdminAccountOverview:async()=>{throw Error('UNEXPECTED_ACCOUNT_OVERVIEW');},getAdminRecordDocuments:async()=>({permitted:false,items:[],total:0,page:1,pageCount:1})},
+  '@/components/provider-authority-review':{ProviderAuthorityReview:'AuthorityReview'},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/lib/admin-account-navigation.js':accountNavigation,'@/components/admin-broker-work':{AdminBrokerWork:'BrokerWork'},'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>{throw Error('UNEXPECTED_ACCOUNT_OVERVIEW');},getAdminRecordDocuments:async()=>({permitted:false,items:[],total:0,page:1,pageCount:1})},
   '@/components/tracking-map-data':{trackingMapData:()=>{throw Error('Unexpected map projection without authorized test data');}},
   '@/lib/auth':{requireUser:async()=>user},'@/lib/ui':{displayStatus:statusLabel,relativeTime:()=> '1h ago'},
   '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS',TRUST:'TRUST'},getAdminOperations:async()=>({items:[],counts:{},pagination:{page:1,pageCount:1,total:0}})},
@@ -57,14 +61,14 @@ test('record rows open details without entering edit mode or offering destructiv
   assert.ok(row);const group=nodes(row).find(n=>n.props?.className==='rowActions');assert.ok(group,'actions must be grouped for '+view);
   assert.equal(all(group,'form').length,0,'commands belong to the deliberate detail task for '+view);
   assert.equal(all(group,'details').length,0,'records are not editing accordions');
-  assert.ok(all(group,'Link').some(n=>n.props.href.startsWith(`/admin/operations/${view.toLowerCase()}/${id}`)));
+  assert.ok(all(group,'Link').some(n=>n.props.href.startsWith(`/admin/operations/${view.toLowerCase()}/${view==='USERS'?'@current-admin':id}`)));
  }
 });
 test('Capacity details humanize enum display while preserving status and Off Duty command',async()=>{
  const record={id,view:'CAPACITY',platform_number:'LG-002',status:'PARTIAL',visibility:'PRIVATE_NETWORK',availability_geometry:'ROUTE',make:'Make',model:'Model',owner_name:'Fleet'};
  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record}});
  const tree=await page({params:Promise.resolve({view:'capacity',id}),searchParams:Promise.resolve({})});
- assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Private Network'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
+ assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Private Capacity Network'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
  const form=all(tree,'form').find(n=>n.props.action===`/api/admin/records/capacity/${id}`);assert.ok(form);assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='OFF_DUTY'));
 });
 test('Driver Open owner names the exact organization kind missing from the bounded Driver projection',async()=>{
@@ -100,7 +104,7 @@ for(const queue of boundedQueues){
    const form=all(tree,'form')[0];assert.equal(form.props.action,queue.table==='content_reports'?`/api/admin/content/${id}`:`/api/admin/privacy/${id}`);
    if(queue.table==='content_reports')assert.deepEqual(all(form,'button').map(node=>node.props.value),['HIDE','DISMISS']);
    else{
-    assert.ok(all(tree,'Link').some(node=>node.props.href===`/admin/operations/users/${vehicle}`));
+    assert.ok(all(tree,'Link').some(node=>node.props.href==='/admin/operations/users/@synthetic-member'));
     assert.ok(all(form,'input').some(node=>node.props.name==='reviewed'&&node.props.required));
     assert.ok(all(form,'input').some(node=>node.props.name==='confirmation'&&node.props.pattern==='DELETE'&&node.props.required));
    }
@@ -192,7 +196,7 @@ test('Featured overview retains seven day links, account rotation and manual dis
  assert.ok(text(tree).includes('Every 15 minutes'));assert.ok(text(tree).includes('Saved days stay unchanged.'));assert.ok(text(tree).includes('Manual drafts stay private until published.'));
  assert.ok(text(tree).includes('Transport Providers who have not appeared in this round go first.'));assert.ok(text(tree).includes('A new round starts after every eligible account has had a turn.'));
  const window=all(tree,'Text').find(node=>node.props.message?.startsWith('Up to eight different Transport Providers appear during {time}.'));
- assert.equal(window?.props.values.time,'10:30PM–11:59PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
+ assert.equal(window?.props.values.time,'10:30 PM–11:59 PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
 });
 test('retired platform Brokerage queue denies access without reading requests',async()=>{
  let reads=0;
@@ -221,11 +225,11 @@ test('Featured day starts read-only and the complete editor requires the explici
 });
 
 for(const targetRole of ['ADMIN','SUPPORT','TRANSPORTER'])test(`account access controls reflect current authority for ${targetRole} targets`,async()=>{
- for(const active of [true,false])for(const actorIsAdmin of [true,false]){
-  const account={account:{id:vehicle,name:'Synthetic account',email:'synthetic@example.invalid',phone:null,role:targetRole,active,created_at:'2026-10-15T00:00:00Z'},actorIsAdmin};
+ for(const active of [true,false])for(const actorIsAdmin of [true,false])for(const subject of ['@synthetic-member','%40synthetic-member']){
+  const account={fleet:{items:[]},account:{id:vehicle,name:'Synthetic account',email:'synthetic@example.invalid',phone:null,role:targetRole,active,created_at:'2026-10-15T00:00:00Z'},actorIsAdmin};
   // Cached ADMIN must not retain protected controls after a persisted downgrade.
-  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},'@/lib/platform-admin/account':{getAdminAccountOverview:async()=>account},'@/lib/auth':{requireUser:async()=>({...user,role:actorIsAdmin?'SUPPORT':'ADMIN'})}});
-  const tree=await page({params:Promise.resolve({view:'users',id:vehicle}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;
+  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>account},'@/lib/auth':{requireUser:async()=>({...user,role:actorIsAdmin?'SUPPORT':'ADMIN'})}});
+  const tree=await page({params:Promise.resolve({view:'users',id:subject}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;
   const permitted=actorIsAdmin||targetRole==='TRANSPORTER';
   assert.equal(all(actions,'form').length,permitted?1:0);assert.equal(all(actions,'TaskDialog').length,permitted?1:0);
   if(permitted){const form=all(actions,'form')[0];assert.equal(form.props.action,`/api/admin/records/user/${vehicle}`);assert.equal(all(actions,'TaskDialog')[0].props.triggerLabel,active?'Suspend account':'Restore account');}
@@ -234,6 +238,36 @@ for(const targetRole of ['ADMIN','SUPPORT','TRANSPORTER'])test(`account access c
  }
 });
 test('the current account retains its disabled self-suspension control',async()=>{
- const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},'@/lib/platform-admin/account':{getAdminAccountOverview:async()=>({account:{...user,name:'Current admin',active:true},actorIsAdmin:true})}});
- const tree=await page({params:Promise.resolve({view:'users',id}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;assert.equal(all(actions,'TaskDialog')[0].props.disabled,true);assert.equal(all(actions,'TaskDialog')[0].props.triggerLabel,'Current account');assert.equal(all(actions,'form')[0].props.action,`/api/admin/records/user/${id}`);
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>({fleet:{items:[]},account:{...user,name:'Current admin',active:true},actorIsAdmin:true})}});
+ const tree=await page({params:Promise.resolve({view:'users',id:'@current-admin'}),searchParams:Promise.resolve({})}),actions=all(tree,'AccountOverview')[0].props.actions;assert.equal(all(actions,'TaskDialog')[0].props.disabled,true);assert.equal(all(actions,'TaskDialog')[0].props.triggerLabel,'Current account');assert.equal(all(actions,'form')[0].props.action,`/api/admin/records/user/${id}`);
+});
+
+for(const role of ['CUSTOMER','SHIPPER','RECEIVER'])test(`business member ${role} opens a private account without a personal username`,async()=>{
+ let aliasReads=0;
+ const account={fleet:{items:[]},account:{id:vehicle,name:'Business administrator',email:'synthetic@example.invalid',phone:null,role,active:true,created_at:'2026-10-15T00:00:00Z'},actorIsAdmin:true};
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{
+  '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS'}},
+  '@/lib/platform-admin/account':{adminUsernames:async(...args)=>{aliasReads++;return adminUsernames(...args);},getAdminAccountOverview:async()=>account}
+ });
+ const tree=await page({params:Promise.resolve({view:'users',id:vehicle}),searchParams:Promise.resolve({})});
+ const overview=all(tree,'AccountOverview')[0];assert.deepEqual(overview.props.usernames,{});assert.equal(aliasReads,0);
+ const forms=all(overview.props.actions,'form');assert.equal(forms[0].props.action,`/api/admin/records/user/${vehicle}`);
+ assert.ok(all(forms[0],'input').some(input=>input.props.name==='returnTo'&&input.props.value===`/admin/operations/users/${vehicle}`));
+ await assert.rejects(page({params:Promise.resolve({view:'users',id:'@synthetic-member'}),searchParams:Promise.resolve({})}),new RegExp('REDIRECT:/admin/operations/users/'+vehicle));
+ assert.equal(aliasReads,1);
+});
+test('staff business identity shows the workspace handle while omitting a legacy personal username',()=>{
+ const {AdminAccountOverviewView:component}=load('src/components/admin-account-overview.tsx',{
+  './page-header':{PageHeader:'PageHeader'},'./status-pill':{StatusPill:'StatusPill'},
+  './workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'./pagination':{Pagination:'Pagination'},
+  './admin-account-overview.module.css':{__esModule:true,default:{}}
+ });
+ const empty={permitted:false,items:[],total:0,page:1,pageCount:1};
+ const data={account:{id:vehicle,role:'CUSTOMER',name:'Business administrator',email:'synthetic@example.invalid',active:true,created_at:'2026-12-03'},providers:[],selectedProvider:null,driver:null,fleet:empty,tracking:empty,documents:empty,support:empty,devices:empty,
+  businessAccounts:{...empty,permitted:true,total:1,items:[{id,handle:'business-handle',name:'Synthetic business',kind:'BROKER',active:true,memberRole:'OWNER',memberActive:true}]}};
+ const tree=component({data,actions:null,usernames:{[vehicle]:'legacy-private-name'}});
+ assert.equal(JSON.stringify(tree).includes('legacy-private-name'),false);
+ assert.equal(all(tree,'Text').some(n=>n.props.message==='Username'),false);
+ assert.match(text(tree),/@\s+business-handle/);
+ assert.ok(all(tree,'Pagination').some(n=>n.props.pageParam==='businessPage'&&n.props.path===`/admin/operations/users/${vehicle}`));
 });

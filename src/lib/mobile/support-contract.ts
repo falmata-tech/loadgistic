@@ -1,7 +1,8 @@
 import { z } from 'zod';
 export const supportTopics = ['ACCOUNT', 'PAYMENT', 'VERIFICATION', 'LOAD_TRACKING', 'CAPACITY', 'GPS_SETUP', 'OTHER'] as const;
 const body = z.string().trim().min(1).max(2000);
-export const startSupport = z.object({ category: z.enum(supportTopics), body }).strict();
+export const startSupport = z.object({ category: z.enum(supportTopics), body }).strict()
+ .transform(({category,body})=>({category:category==='PAYMENT'?'OTHER':category,body}));
 export const supportCommand = z.discriminatedUnion('action', [
  z.object({ action: z.literal('SEND'), body }).strict(),
  z.object({ action: z.literal('END'), confirm: z.literal(true) }).strict(),

@@ -188,7 +188,7 @@ test('Expo Web provider reads the saved spare, assignment, source and command li
   await expect(devices.getByRole('button',{name:'View GPS device: Demo GPS 02'})).toBeVisible({timeout:20000});
   await devices.getByRole('button',{name:'View GPS device: Demo GPS 02'}).click();
   await expect(page.getByText('Demo GPS device',{exact:true}).first()).toBeVisible();
-  await expect(page.getByRole('button',{name:/LG-TRK-4841B152BB/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/LG-VEH-4841B152BB/})).toBeVisible();
   const image=`${directory}/provider-expo-web-390.png`;await page.screenshot({path:image});chmodSync(image,0o600);
   await page.getByRole('tab',{name:'Location source',exact:true}).click();
   await expect(page.getByText('GPS device',{exact:true}).first()).toBeVisible();
@@ -227,7 +227,7 @@ test('guarded Expo Web provider reassigns only the saved Demo spare',async({brow
   const workspace=page.getByRole('region',{name:'GPS devices',exact:true}).filter({visible:true});
   await expect(workspace.getByRole('button',{name:'View GPS device: Demo GPS 02'})).toBeVisible({timeout:20000});
   await workspace.getByRole('button',{name:'View GPS device: Demo GPS 02'}).click();
-  await page.getByRole('button',{name:/LG-TRK-4841B152BB/}).click();
+  await page.getByRole('button',{name:/LG-VEH-4841B152BB/}).click();
   await page.getByRole('radio',{name:'Not assigned to a vehicle'}).click();
   const unassign=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet/devices'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Save assignment'}).click();expect((await unassign).status()).toBe(200);detached=true;
@@ -235,10 +235,10 @@ test('guarded Expo Web provider reassigns only the saved Demo spare',async({brow
   const afterDetach=await service.from('telematics_device_assignments').select('vehicle_id').eq('device_id',device.data!.id).is('ended_at',null);
   expect(afterDetach.error).toBeNull();expect(afterDetach.data).toHaveLength(0);
   await page.getByRole('button',{name:'Not assigned to a vehicle'}).click();
-  await page.getByRole('radio',{name:/LG-TRK-4841B152BB/}).click();
+  await page.getByRole('radio',{name:/LG-VEH-4841B152BB/}).click();
   const reassign=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet/devices'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Save assignment'}).click();expect((await reassign).status()).toBe(200);detached=false;
-  await expect(page.getByRole('button',{name:/LG-TRK-4841B152BB/})).toBeVisible({timeout:20000});
+  await expect(page.getByRole('button',{name:/LG-VEH-4841B152BB/})).toBeVisible({timeout:20000});
   const final=await service.from('telematics_device_assignments').select('vehicle_id').eq('device_id',device.data!.id).is('ended_at',null).single();
   expect(final.error).toBeNull();expect(final.data?.vehicle_id).toBe(truckId);
   const finalSource=await service.from('telematics_location_sources').select('source,revision').eq('vehicle_id',truckId).single();

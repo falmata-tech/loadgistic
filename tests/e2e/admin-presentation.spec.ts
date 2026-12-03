@@ -77,8 +77,14 @@ test('admin team controls and review queues retain their bounded forms and navig
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await capture(page,info,`admin-team-form-${width}.png`);
   await page.getByRole('dialog',{name:'Add member',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();
-  for(const [path,title]of [['/admin/reviews?status=ALL','Review Center'],['/admin/reviews/content','Content reports'],['/admin/privacy','Account deletion requests']]){
+  for(const [path,title]of [['/admin/reviews?status=ALL','Review Center'],['/admin/reviews/content','Content reports'],['/admin/privacy','Account deletion requests'],['/admin/demo','Example activity']]){
    const response=await page.goto(path);expect(response?.status()).toBe(200);await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+   if(path==='/admin/demo'){
+    await expect(page.getByRole('heading',{name:'Example Capacity',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Example location',exact:true})).toBeVisible();
+    await expect(page.getByText(/Last successful update/).first()).toBeVisible();
+    await expect(page.getByRole('link',{name:'Example operations guide',exact:true})).toBeVisible();
+   }
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
    await capture(page,info,`admin-${title.replaceAll(' ','-').toLowerCase()}-${width}.png`);
   }
@@ -116,11 +122,17 @@ test('staff Featured and sponsor controls remain usable while platform brokerage
 });
 
 test('administrator Overview final copy and settled phone Featured capture',async({page},info)=>{
- test.setTimeout(90000);
+ test.setTimeout(150000);
  await auditLogin(page,'admin@loadgistic.local');await page.setViewportSize({width:1440,height:900});await page.goto('/admin');
  const overview=page.locator('.admin-overview-page');await expect(overview.getByText('People and provider accounts',{exact:true})).toBeVisible();
  await expect(overview.getByText('Registered vehicles',{exact:true})).toBeVisible();await expect(overview.getByText('Shipments and progress updates',{exact:true})).toBeVisible();
  await capture(page,info,'admin-overview-1440-final.png');
+ await overview.getByRole('link',{name:/^Needs attention/}).click();
+ await expect(page.getByRole('heading',{name:'Needs attention',exact:true})).toBeVisible({timeout:30000});
+ await capture(page,info,'admin-needs-attention-1440.png');
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await capture(page,info,'admin-needs-attention-390.png');
  await page.setViewportSize({width:320,height:900});await page.goto('/admin/featured',{waitUntil:'domcontentloaded',timeout:60000});await expect(page.getByRole('heading',{name:'Daily Featured on TikTok LIVE',exact:true})).toBeVisible({timeout:30000});
  await capture(page,info,'admin-featured-320-settled.png');
 });

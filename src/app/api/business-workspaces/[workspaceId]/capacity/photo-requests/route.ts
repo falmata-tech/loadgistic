@@ -6,7 +6,7 @@ export async function POST(request:Request,{params}:{params:Promise<{workspaceId
   const actor=await photoActor(request,'cargo-photo-request',10);
   const body=await photoRequestInput(request);
   const value=await photoService().request(actor,(await params).workspaceId,
-   body.vehicleId as string,body.idempotencyKey as string);
+   body.vehicleId as string,body.idempotencyKey as string,...(body.routeId===undefined?[]:[body.routeId as string]));
   return businessJson(value,value.created?201:200);
  }catch(error){return photoFailure(error);}
 }

@@ -39,7 +39,7 @@ test('Featured explains automatic operation and persists a manual draft and publ
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('edit')==='day',{timeout:20000});
   await expect(editor).toBeVisible({timeout:20000});
-  await editor.getByRole('button',{name:'Manual',exact:true}).click();await expect(editor.getByLabel('Starts',{exact:true})).toBeVisible();
+  await editor.getByRole('button',{name:'Manual',exact:true}).click();await expect(editor.getByRole('group',{name:'Starts',exact:true}).first().getByLabel('AM/PM')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('featured-manual-day.png'),fullPage:true});
  }finally{
   if(client)await client.auth.signOut({scope:'local'});
@@ -77,7 +77,7 @@ test('copy polish keeps admin, member and transporter profile controls usable',a
   const org=checked(await service.from('organizations').select('id,handle').eq('handle','blueline-transport').single());
   expect(checked(await service.from('company_pages').select('published').eq('organization_id',org.id).single()).published).toBe(true);
   await page.goto(`/@${org.handle}`);
-  await expect(page.locator('.provider-map-workbench .leaflet-container')).toBeVisible();
+  await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
   await expect(page.locator('.provider-fleet-disclosure')).toHaveCount(0);
   await expect(page.getByText('Active fleet',{exact:true})).toHaveCount(0);
   await expect(page.locator('.ethiopia-map-label')).toHaveCount(0);

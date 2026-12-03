@@ -38,9 +38,12 @@ alternates that the application does not serve.
 
 Given a search engine reads sitemap.xml\
 When it receives the sitemap\
-Then only the small explicit public page allowlist is returned in Production\
-And no database enumeration, provider demo fixtures, personal emails, shipment
-IDs, private feeds, search results, filters, staff or application URLs are included\
+Then the explicit public page allowlist and deliberately published real
+transporter handles are returned in Production\
+And the identity-only provider query repeats directory publication, visibility,
+current provider eligibility and owner checks, excludes managed examples and
+reviewers, and returns no contacts, personal emails, shipment IDs, private feeds,
+search results, filters, staff or application URLs\
 And local/preview environments publish no indexable sitemap entries.
 
 Given a route is authenticated, email-private, Tracking, API or account access\
@@ -94,3 +97,33 @@ public/private response-header checks after integration. Actual receipts:
 real loaded map, ordinary navigation, no overflow/page errors, private/filtered
 noindex and preview sitemap exclusions). Full quality, build,
 release and remote checks remain outside this focused implementation pass.
+
+## December 3 page identity and social presentation
+
+Given someone opens a public directory, About, Featured, install or policy page\
+When its document or link preview loads\
+Then the page has its own accurate title and description, one canonical HTTPS
+URL, Open Graph and Twitter large-image metadata using the branded 1200×630
+social asset, and the published site name and icon\
+And the root document identifies the real website without fabricated reviews,
+offers, service guarantees or alternate-language URLs that do not exist.
+
+Given a person opens an account, workspace, staff or private vehicle page\
+When the browser tab or metadata renders\
+Then its title describes the current task without exposing record identifiers,
+private customer names, route details or submitted query values\
+And private pages remain noindex and do not advertise private data in social
+metadata, including vehicle queries on an otherwise public transporter URL.
+
+Given a real provider withdraws directory publication or loses eligibility\
+When the next sitemap generation runs (at most five-minute server revalidation)\
+Then its handle is omitted, while the public profile independently enforces
+current visibility on every request\
+And malformed, repeating or out-of-order sitemap cursors fail safely rather
+than creating duplicate entries or exposing another query projection.
+
+Local review and full release gates remain pending for this increment. Review
+Google Search Central's [title guidance](https://developers.google.com/search/docs/appearance/title-link)
+and [supported meta tags](https://developers.google.com/search/docs/crawling-indexing/special-tags)
+alongside the installed Next Metadata declarations. Metadata is a presentation
+signal and does not promise indexing, a chosen snippet or ranking.

@@ -7,6 +7,7 @@ const source = readFileSync('src/lib/mobile/support-contract.ts', 'utf8').replac
 const { startSupport, supportCommand, supportQuery, supportCursor, supportSummary, supportThread } = new Function('z', ts.transpile(source) + ';return {startSupport,supportCommand,supportQuery,supportCursor,supportSummary,supportThread};')(z);
 test('member support accepts only bounded topics/messages and explicit closure', () => {
  assert.equal(startSupport.safeParse({category:'CAPACITY',body:' Help with my truck '}).data.body,'Help with my truck');
+ assert.deepEqual(startSupport.parse({category:'PAYMENT',body:'Help with my account'}),{category:'OTHER',body:'Help with my account'});
  for(const input of [{category:'STAFF',body:'Help'},{category:'ACCOUNT',body:' '},{category:'ACCOUNT',body:'a'.repeat(2001)},{category:'ACCOUNT',body:'Help',actorId:'another'}]) assert.equal(startSupport.safeParse(input).success,false);
  assert.equal(supportCommand.safeParse({action:'END',confirm:true}).success,true);
  for(const input of [{action:'END',confirm:false},{action:'END'},{action:'CLAIM'},{action:'SEND',body:'Reply',assignedAgent:'forged'}]) assert.equal(supportCommand.safeParse(input).success,false);

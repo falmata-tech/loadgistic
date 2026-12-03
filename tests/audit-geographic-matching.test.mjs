@@ -12,11 +12,11 @@ const filters={originRadiusKm:5,destinationRadiusKm:5,currentAreaRadiusKm:5,near
 test('match reasons distinguish Planned routes from Preferred coverage without substituting a reported point',()=>{
  const planned=match(truck,filters,a,b);assert.equal(planned.matched,true);assert.match(planned.label,/^Planned route aligns/);
  const preferred=match({...truck,current_route_points:[],recurring_corridors:[{geometry:'ROUTE',route_points:route}]},filters,a,b);
- assert.equal(preferred.matched,true);assert.match(preferred.label,/^Preferred route aligns/);
+ assert.deepEqual(preferred,{matched:false,label:null});
  const plannedArea=match({status:'PARTIAL',availability_geometry:'RADIUS',capacity_area_boundary:area},filters,a,b);
  assert.deepEqual(plannedArea,{matched:false,label:null});
  const preferredArea=match({status:'PARTIAL',recurring_corridors:[{geometry:'RADIUS',area_boundary:area}]},filters,a,b);
- assert.equal(preferredArea.matched,true);assert.match(preferredArea.label,/^Preferred area covers both/);
+ assert.deepEqual(preferredArea,{matched:false,label:null});
  assert.deepEqual(match({...truck,current_route_points:[],location_lat:a.center_lat,location_lng:a.center_lng},filters,a,b),{matched:false,label:null});
 });
 
@@ -37,11 +37,11 @@ test('shipment endpoints and independent area filter are conjunctive',()=>{
   assert.equal(match(empty,{...filters,geometry:'ROUTE'},a,b,a).matched,true);
 });
 
-test('direction, every route segment, and Preferred areas are retained',()=>{
+test('direction, every route segment, and Preferred area exclusion',()=>{
   assert.equal(match(truck,filters,b,a).matched,false);
   assert.equal(match(truck,{...filters,directionMode:'EITHER'},b,a).matched,true);
   const regular={...truck,current_route_points:[],recurring_corridors:[{geometry:'ROUTE',route_points:route}]};
-  assert.equal(match(regular,filters,b,a).matched,true);
+  assert.equal(match(regular,filters,b,a).matched,false);
   const multi={...truck,current_route_points:[{lat:8,lng:37},...route,{lat:10,lng:39}]};
   assert.equal(match(multi,filters,a,b).matched,true);
   const areaTruck={status:'EMPTY',availability_geometry:'RADIUS',capacity_area_boundary:area};
@@ -51,12 +51,12 @@ test('direction, every route segment, and Preferred areas are retained',()=>{
   assert.equal(match({...truck,recurring_corridors:[{geometry:'RADIUS',area_boundary:area}]},filters,a,far).matched,false);
 });
 
-test('Planned capacity and Preferred coverage match independently without splitting two endpoints',()=>{
+test('Only Planned capacity qualifies without splitting two endpoints',()=>{
   const distantArea=[{lat:11.95,lng:40.95},{lat:12.15,lng:40.95},{lat:12.15,lng:41.15},{lat:11.95,lng:41.15}];
   const item={...truck,recurring_corridors:[{geometry:'RADIUS',area_boundary:distantArea}]};
   const nearPreferred=place(12,41);
   assert.equal(match(item,filters,a,b).matched,true);
-  assert.equal(match(item,filters,nearPreferred,nearPreferred).matched,true);
+  assert.equal(match(item,filters,nearPreferred,nearPreferred).matched,false);
   assert.equal(match(item,filters,a,nearPreferred).matched,false);
 });
 
@@ -78,35 +78,35 @@ for(const status of ['EMPTY','PARTIAL'])for(const source of ['current','Preferre
     test(`Area query matches ${status} ${source} Route ${position} using the single-endpoint radius`,()=>{
       const item=areaQueryItem(status,source);
       const result=match(item,filters,null,null,queryPlace);
-      assert.equal(result.matched,true);
+      assert.equal(result.matched,source==='current');
       assert.equal(result.label,match(item,filters,queryPlace).label);
-      assert.match(result.label,source==='current'?/^Planned route passes within /:/^Preferred route passes within /);
+      if(source==='current')assert.match(result.label,/^Planned route passes within /);else assert.equal(result.label,null);
     });
   }
   test(`Area query excludes ${status} ${source} Route outside the chosen radius`,()=>{
     const item=areaQueryItem(status,source),outside=place(9.06,38.5);
     assert.deepEqual(match(item,filters,null,null,outside),{matched:false,label:null});
-    assert.equal(match(item,{...filters,currentAreaRadiusKm:10},null,null,outside).matched,true);
+    assert.equal(match(item,{...filters,currentAreaRadiusKm:10},null,null,outside).matched,source==='current');
   });
 }
 
-test('Area query cannot expose hidden current Route but can match a visible Preferred Route',()=>{
+test('Area query cannot expose hidden current Route even when a Preferred route is visible',()=>{
   const hidden={...areaQueryItem('PARTIAL','current'),current_signal_geometry_visible:false};
   assert.deepEqual(match(hidden,filters,null,null,place(9,38)),{matched:false,label:null});
   const preferred={...hidden,recurring_corridors:[{geometry:'ROUTE',route_points:[{lat:12,lng:41},{lat:12,lng:42}]}]};
   assert.deepEqual(match(preferred,filters,null,null,place(9,38)),{matched:false,label:null});
-  assert.equal(match(preferred,filters,null,null,place(12,41.5)).matched,true);
+  assert.equal(match(preferred,filters,null,null,place(12,41.5)).matched,false);
 });
 
 test('Area query retains explicit legacy geometry constraints on current and Preferred offers',()=>{
   for(const source of ['current','Preferred']){
     const item=areaQueryItem('PARTIAL',source);
-    assert.equal(match(item,{...filters,geometry:'ROUTE'},null,null,place(9,38.5)).matched,true);
+    assert.equal(match(item,{...filters,geometry:'ROUTE'},null,null,place(9,38.5)).matched,source==='current');
     assert.deepEqual(match(item,{...filters,geometry:'RADIUS'},null,null,place(9,38.5)),{matched:false,label:null});
   }
   const areaOnly={status:'PARTIAL',availability_geometry:'RADIUS',current_signal_geometry_visible:true,capacity_area_boundary:area,recurring_corridors:[]};
   assert.equal(match(areaOnly,{...filters,geometry:'RADIUS'},null,null,a).matched,false);
-  assert.equal(match({...areaOnly,recurring_corridors:[{geometry:'RADIUS',area_boundary:area}]},{...filters,geometry:'RADIUS'},null,null,a).matched,true);
+  assert.equal(match({...areaOnly,recurring_corridors:[{geometry:'RADIUS',area_boundary:area}]},{...filters,geometry:'RADIUS'},null,null,a).matched,false);
   assert.deepEqual(match(areaOnly,{...filters,geometry:'ROUTE'},null,null,a),{matched:false,label:null});
 });
 
@@ -114,7 +114,7 @@ test('a matching Area query cannot rescue paired endpoints split across current 
   const item={...areaQueryItem('EMPTY','current'),recurring_corridors:[{geometry:'ROUTE',route_points:[{lat:12,lng:41},{lat:12,lng:42}]}]};
   const nearCurrent=place(9,38),nearPreferred=place(12,41);
   assert.equal(match(item,filters,null,null,nearCurrent).matched,true);
-  assert.equal(match(item,filters,null,null,nearPreferred).matched,true);
+  assert.equal(match(item,filters,null,null,nearPreferred).matched,false);
   assert.deepEqual(match(item,filters,nearCurrent,nearPreferred,nearCurrent),{matched:false,label:null});
   assert.deepEqual(match(item,filters,nearCurrent,nearPreferred,nearPreferred),{matched:false,label:null});
 });
@@ -130,6 +130,6 @@ test('journey time and both endpoints match the same visible Planned route',()=>
   assert.equal(match({...dated,current_signal_geometry_visible:false},window,a,b).matched,false);
   const matchingPreferred={...dated,current_route_points:[{lat:12,lng:41},{lat:12,lng:42}],
     recurring_corridors:[{geometry:'ROUTE',route_points:route}]};
-  assert.equal(match(matchingPreferred,filters,a,b).matched,true);
+  assert.equal(match(matchingPreferred,filters,a,b).matched,false);
   assert.equal(match(matchingPreferred,window,a,b).matched,false);
 });

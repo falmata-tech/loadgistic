@@ -1,3 +1,5 @@
+import {privatePartnersHref} from '../src/lib/partner-workspace.js';
+import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -12,7 +14,7 @@ function harness(file,name,props,{respond}={}){
  let cursor=0;const state=[],effects=[],requests=[],destinations=[];
  const element=(type,props)=>({type,props:props||{}});
  const react={useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>state[index]=typeof value==='function'?value(state[index]):value]},useRef(value){const index=cursor++;if(!(index in state))state[index]={current:value};return state[index]},useEffect(effect){effects.push(effect)}};
- const imports={'react/jsx-runtime':{jsx:element,jsxs:element},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'a'},'next/navigation':{useRouter:()=>({push:path=>destinations.push(path),refresh:()=>destinations.push('REFRESH')})},'./localization':{Text:'Text'},'./account-details-form':{AccountDetailsForm:'AccountDetailsForm'},'./business-documents':{BusinessDocuments:'BusinessDocuments'},'./business-workspace.module.css':{__esModule:true,default:{}},'./business-workspace-choice':{businessRequest:async(path,body)=>{requests.push({path,body});return {delivery:'SENT'};}}};
+ const imports={'@/lib/partner-workspace.js':{privatePartnersHref},'@/lib/network-return-intent.js':networkReturn,'react/jsx-runtime':{jsx:element,jsxs:element},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'a'},'next/navigation':{useRouter:()=>({push:path=>destinations.push(path),refresh:()=>destinations.push('REFRESH')})},'./localization':{Text:'Text'},'./account-details-form':{AccountDetailsForm:'AccountDetailsForm'},'./business-documents':{BusinessDocuments:'BusinessDocuments'},'./business-workspace.module.css':{__esModule:true,default:{}},'./business-workspace-choice':{businessRequest:async(path,body)=>{requests.push({path,body});return {delivery:'SENT'};}}};
  imports['lucide-react']=new Proxy({},{get:(_,key)=>key});
  imports['@/lib/privacy/content-policy-intent.js']={contentConsentForActor};
  const compiled=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name]},exports);
@@ -83,7 +85,7 @@ test('new broker opens partner discovery after the workspace is saved',async()=>
   h.render().find(node=>node.type==='form'&&node.props.onSubmit).props.onSubmit({preventDefault(){},currentTarget:{name:'Trial broker',handle:'trial-broker',kind:'BROKER'}});
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.deepEqual(JSON.parse(h.requests[0].options.body),{action:'CREATE',name:'Trial broker',handle:'trial-broker',kind:'BROKER',city:null});
-  assert.equal(h.destinations[0],'/app/network?start=broker');
+  assert.equal(h.destinations[0],'/?view=private&partners=find&workspace='+workspace.id);
  }finally{h.restore();}
 });
 
@@ -127,8 +129,9 @@ test('demand-side labels distinguish Shippers/brokers from receivers across navi
  const adminDetail=readFileSync('src/app/admin/operations/[view]/[id]/page.tsx','utf8');
  const documents=readFileSync('src/app/app/more/page.tsx','utf8');
  const vehicleDetails=readFileSync('src/components/map-truck-details.tsx','utf8');
- assert.match(choice,/value:'SHIPPER',label:'Shipper'/);
- assert.match(choice,/value:'RECEIVER',label:'Receiver'/);
+ assert.match(choice,/value:'SHIPPER',label:'Enterprise'/);
+ assert.match(choice,/value:'BROKER',label:'Freight broker'/);
+ assert.doesNotMatch(choice,/value:'RECEIVER'/);
  assert.match(navigation,/href:'\/app\/network',label:'Network'/);
  assert.match(account,/message="Workspace details"/);
  assert.match(admin,/label:'Workspaces'/);

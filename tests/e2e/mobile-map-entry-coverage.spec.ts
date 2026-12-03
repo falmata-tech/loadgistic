@@ -17,13 +17,14 @@ async function paintedMap(page:Page){
 test('Expo Capacity keeps full map and search controls without retired transport chat',async({page},info)=>{
  test.skip(info.project.name!=='mobile-chromium','Phone Expo browser workflow');test.setTimeout(120000);
  for(const width of [390,320]){
-  await page.setViewportSize({width,height:width===320?640:844});await page.goto(preview+'/');
+  await page.setViewportSize({width,height:width===320?640:844});await page.goto(preview+'/?view=private');
   await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible({timeout:30000});
   await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30000});
   const map=await paintedMap(page),chat=page.getByRole('link',{name:'Need help with transport?',exact:true});
-  const [frame,tabs,attribution]=await Promise.all([map.boundingBox(),page.getByRole('tab',{name:'Capacity',exact:true}).boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox()]);
-  expect(frame&&tabs&&attribution).toBeTruthy();
-  expect(Math.abs(frame!.y+frame!.height-tabs!.y)).toBeLessThan(12);
+  const [frame,tabs,attribution,signup]=await Promise.all([map.boundingBox(),page.getByRole('tab',{name:'Transport Network',exact:true}).boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox(),page.getByRole('link',{name:'Build your network',exact:true}).boundingBox()]);
+  expect(frame&&tabs&&attribution&&signup).toBeTruthy();
+  expect(frame!.y+frame!.height).toBeLessThanOrEqual(signup!.y);
+  expect(signup!.y+signup!.height).toBeLessThanOrEqual(tabs!.y);
   const search=page.getByRole('button',{name:'Search transporters',exact:true});
   const filters=page.getByRole('button',{name:'Vehicle filters',exact:true});
   const [searchBox,filterBox]=await Promise.all([search.boundingBox(),filters.boundingBox()]);

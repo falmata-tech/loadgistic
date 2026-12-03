@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {checked} from './audit-helpers';
+import {createAuditUser,checked} from './audit-helpers';
 
 // A local-only owner fixture for workflows that need more than one Live
 // vehicle. The second Live vehicle must be unlocked through the same reviewed
@@ -14,7 +14,7 @@ export function localFleetPublication(db:SupabaseClient,owner:{id:string}){
  let qualified=false;
  async function qualify(firstVehicleId:string){
   if(qualified)return;
-  const reviewer=checked(await db.auth.admin.createUser({email:`publication-review-${randomUUID()}@example.test`,email_confirm:true})).user.id;
+  const reviewer=checked(await createAuditUser(db,{email:`publication-review-${randomUUID()}@example.test`,email_confirm:true})).user.id;
   identities.push(reviewer);
   checked(await db.from('profiles').update({role:'ADMIN',active:true,full_name:'Synthetic Trust reviewer'}).eq('id',reviewer));
   const proofPath=`verification/synthetic-e2e-publication/${randomUUID()}.png`;

@@ -66,7 +66,7 @@ test('a fixed truck detail keeps map tools but omits its redundant selected-truc
   assert.match(detail,/showTruckIdentity=\{false\}/);
 });
 
-test('the public catalogue includes courier configurations and distinct trailers',()=>{
+test('freight choices preserve artwork for historical cargo and vehicle records',()=>{
   const catalog=fs.readFileSync(path.join(root,'src/lib/vehicle-configurations.ts'),'utf8');
   const registration=fs.readFileSync(path.join(root,'src/components/vehicle-registration-fields.tsx'),'utf8');
   for(const [name,file] of [
@@ -81,7 +81,7 @@ test('the public catalogue includes courier configurations and distinct trailers
   assert.match(registration,/Interchangeable tractor/);
   assert.match(registration,/Compatible trailers/);
   assert.match(registration,/Currently attached trailer/);
-  assert.match(catalog,/Courier car/);assert.doesNotMatch(catalog,/Courier motorcycle/);
+  assert.doesNotMatch(catalog,/name: 'Courier (?:car|motorcycle)'/);
 });
 
 test('fleet pages expose add and detail destinations while company drivers are filtered out',()=>{

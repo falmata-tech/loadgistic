@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createClient} from '@supabase/supabase-js';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
+import {requireFixtureUsernameSchema,seedAuthoredFixtureUsernames} from './fixture-usernames.mjs';
 import {applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments,managedFixtureFeaturedSchedule} from './fixture-market-policy.mjs';
 import {
   PRODUCTION_PILOT_SOURCE,assertPilotRouteBindingReady,pilotEmail,pilotUuid,validateProductionPilotTarget
@@ -107,7 +108,7 @@ const openApiResponse=await fetch(`${url}/rest/v1/`,{headers:{apikey:serviceRole
 if(!openApiResponse.ok)throw new Error(`PRODUCTION_PILOT_SCHEMA_READ_FAILED:${openApiResponse.status}`);
 const openApi=await openApiResponse.json();const definitions=openApi.definitions||openApi.components?.schemas||{};
 if(!definitions.profiles?.properties?.driver_portrait_preset)throw new Error('PRODUCTION_PILOT_DRIVER_PORTRAIT_MIGRATION_REQUIRED');
-if(!rollbackRequested)assertPilotRouteBindingReady(definitions,fixtureTables.profile_routes);
+if(!rollbackRequested){assertPilotRouteBindingReady(definitions,fixtureTables.profile_routes);requireFixtureUsernameSchema(openApi);}
 
 async function listAllAuthUsers(){
   const users=[];let page=1;
@@ -269,4 +270,5 @@ for(const [sourceTable,targetTable] of plan){
   for(let index=0;index<rows.length;index+=200){const {error}=await supabase.from(targetTable).upsert(rows.slice(index,index+200),{onConflict:targetTable==='driver_permissions'?'user_id':'id'});if(error)throw new Error(`PRODUCTION_PILOT_IMPORT_FAILED:${targetTable}:${error.message}`);}
   counts[targetTable]=rows.length;
 }
+await seedAuthoredFixtureUsernames(supabase,sourceUsers,userIds);
 process.stdout.write(JSON.stringify({operation:'additive-import',projectRef:target.projectRef,places:places.length,...counts})+'\n');

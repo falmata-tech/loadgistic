@@ -51,7 +51,7 @@ export function providerProfileCommand(input){
   for(const [source,target] of Object.entries({headline:'headline',about:'about',basePlaceRef:'base_place_ref',baseRegionCode:'base_region_code',contactPhone:'contact_phone',contactWhatsapp:'contact_whatsapp',contactEmail:'contact_email',contactWebsite:'contact_website'})){
     if(Object.hasOwn(input,source))command[target]=String(input[source]||'');
   }
-  for(const [source,target] of Object.entries({showContactPhone:'show_contact_phone',showContactWhatsapp:'show_contact_whatsapp',showContactEmail:'show_contact_email',showContactWebsite:'show_contact_website',published:'published'})){
+  for(const [source,target] of Object.entries({showContactPhone:'show_contact_phone',showContactWhatsapp:'show_contact_whatsapp',showContactEmail:'show_contact_email',showContactWebsite:'show_contact_website',published:'published',directoryListed:'directory_listed'})){
     if(Object.hasOwn(input,source))command[target]=Boolean(input[source]);
   }
   return command;

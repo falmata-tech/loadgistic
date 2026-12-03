@@ -144,3 +144,29 @@ test('status separation checks final positions when opposite display offsets cro
   assert.ok(groups.every(g=>Math.hypot(g.visualOffset.x,g.visualOffset.y)<=MAX_VISUAL_OFFSET_PX+1e-9));
   assert.deepEqual(buildCapacityMarkerGroups([...entries].reverse(),6),groups);
 });
+
+test('three current states at one stop keep distinct anchors on screen',()=>{
+ const groups=buildCapacityMarkerGroups(['EMPTY','PARTIAL','FULL','OFF_DUTY'].map(status=>marker(status,status,100,100)),8);
+ assert.deepEqual(groups.map(group=>group.status).sort(),['EMPTY','FULL','PARTIAL']);
+ assert.equal(new Set(groups.map(group=>JSON.stringify(group.visualOffset))).size,3);
+ assert.equal(new Set(groups.map(group=>JSON.stringify(group.anchor))).size,1);
+});
+
+test('nearby counted statuses retain their true points and separated labels after converting to attached pins',async()=>{
+ const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
+ const rows=[
+  {key:'empty',status:'EMPTY',point:[156,159],spread:[-18,-20]},
+  {key:'partial',status:'PARTIAL',point:[165,160],spread:[18,-20]},
+  {key:'full',status:'FULL',point:[162,158],spread:[0,-28]},
+  {key:'edge',status:'EMPTY',point:[51,28],spread:[0,-32]},
+ ];
+ const input=structuredClone(rows);
+ for(const viewport of [[320,260],[1280,720]]){
+  const offsets=capacityClusterCallouts(rows,viewport),centers=rows.map(r=>r.point.map((v,i)=>v+offsets.get(r.key)[i]));
+  for(let i=0;i<rows.length;i++){
+   assert.ok(Math.hypot(...offsets.get(rows[i].key))<=44);
+   for(let j=i+1;j<rows.length;j++)assert.ok(Math.abs(centers[i][0]-centers[j][0])>=48||Math.abs(centers[i][1]-centers[j][1])>=18);
+  }
+ }
+ assert.deepEqual(rows,input);
+});

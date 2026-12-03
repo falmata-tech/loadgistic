@@ -1,3 +1,4 @@
+import {createAuditUser} from './local-scenario-user.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -39,7 +40,7 @@ function trackedIds(){const ids=[];Object.defineProperty(ids,'push',{value:(...v
 saveOwnership();
 function checked(result){if(result.error){const code=String(result.error.code||'UNKNOWN');throw Error('LOCAL_FIXTURE_FAILED_'+(/^[A-Z0-9_]{1,32}$/.test(code)?code:'UNKNOWN'));}return result.data;}
 async function rpc(name,args){return checked(await db.rpc(name,args));}
-async function identity(label){const slug=label.toLowerCase().replace(/[^a-z0-9]+/g,'-'),email=`chat-audit-${slug}-${suffix}@example.test`,user=checked(await db.auth.admin.createUser({email,email_confirm:true})).user;users.push(user.id);return {id:user.id,email,name:`Audit ${label} ${suffix}`};}
+async function identity(label){const slug=label.toLowerCase().replace(/[^a-z0-9]+/g,'-'),email=`chat-audit-${slug}-${suffix}@example.test`,user=checked(await createAuditUser(db,{email,email_confirm:true})).user;users.push(user.id);return {id:user.id,email,name:`Audit ${label} ${suffix}`};}
 async function staff(_admin,label,capability){
  const user=await identity(label);
  // Staff provisioning has its own UI/authorization tests. This chat fixture

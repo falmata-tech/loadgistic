@@ -126,7 +126,7 @@ test('managed import assigns every independent truck to its owning Driver and su
   }
 });
 
-test('managed vehicle policy restores twelve exact courier fixtures and preserves the six tractors',()=>{
+test('managed fixture policy replaces the former cars and non-freight trailers in place',()=>{
   const fixture=JSON.parse(fs.readFileSync(path.join(root,'resources','fixtures','managed-market.json'),'utf8'));
   const users=assignFixtureDriverPortraits(fixture.tables.users);
   const assignments=ensureIndependentVehicleAssignments(
@@ -139,32 +139,25 @@ test('managed vehicle policy restores twelve exact courier fixtures and preserve
   const assignmentByVehicle=new Map(assignments.filter(row=>Number(row.active)!==0)
     .map(row=>[row.vehicle_id,row.driver_user_id]));
   const userById=new Map(users.map(user=>[user.id,user]));
-  const courier=vehicles.filter(vehicle=>vehicle.cargo_configuration==='Courier car');
+  const replacements=vehicles.filter(vehicle=>MANAGED_COURIER_FIXTURE_VEHICLES.some(row=>row.id===vehicle.id));
   const tractors=vehicles.filter(vehicle=>String(vehicle.cargo_configuration).startsWith('Tractor + '));
 
   assert.equal(vehicles.length,143);
-  assert.equal(courier.length,12);
-  assert.equal((counts['Courier car']||[]).length,12);
+  assert.ok(replacements.every(row=>['Cargo van','Pickup truck'].includes(row.cargo_configuration)));
+  assert.equal((counts['Courier car']||[]).length,0);
   assert.equal((counts['Courier motorcycle']||[]).length,0);
   assert.equal(tractors.length,6);
   assert.equal((counts['Cargo van']||[]).length+(counts['Pickup truck']||[]).length
     +(counts['Pickup stake body']||[]).length+(counts['Mini Open Body Truck']||[]).length
-    +(counts['Mini Stake Body Truck']||[]).length+(counts['Mini Box Truck']||[]).length,94);
+    +(counts['Mini Stake Body Truck']||[]).length+(counts['Mini Box Truck']||[]).length,106);
   assert.equal((counts['Light Box Truck']||[]).length+(counts['Light Stake Body Truck']||[]).length,18);
   assert.equal((counts['Medium Box Truck']||[]).length+(counts['Medium Stake Body Truck']||[]).length,9);
   assert.equal((counts['Heavy Rigid Stake Body Truck']||[]).length,2);
   assert.equal((counts['Heavy Rigid Stake Body Truck + Trailer']||[]).length,2);
-  assert.equal((counts['Tractor + Container Trailer']||[]).length,2);
-  assert.equal((counts['Tractor + Dry Van Trailer']||[]).length,2);
-  assert.equal((counts['Tractor + Heavy Equipment Trailer']||[]).length,2);
-  assert.deepEqual(tractors.map(vehicle=>[vehicle.id,vehicle.cargo_configuration]),[
-    ['veh-public-owner-02','Tractor + Container Trailer'],
-    ['veh-public-owner-03','Tractor + Heavy Equipment Trailer'],
-    ['veh-public-owner-08','Tractor + Heavy Equipment Trailer'],
-    ['veh-public-owner-14','Tractor + Container Trailer'],
-    ['veh-public-owner-16','Tractor + Dry Van Trailer'],
-    ['veh-public-owner-18','Tractor + Dry Van Trailer']
-  ]);
+  assert.equal((counts['Tractor + Container Trailer']||[]).length,0);
+  assert.equal((counts['Tractor + Dry Van Trailer']||[]).length,6);
+  assert.equal((counts['Tractor + Heavy Equipment Trailer']||[]).length,0);
+  assert.ok(tractors.every(vehicle=>JSON.stringify(vehicle.supported_trailer_configurations)===JSON.stringify(['Tractor + Dry Van Trailer'])));
   assert.equal(tractors.every(vehicle=>!userById.get(assignmentByVehicle.get(vehicle.id))
     ?.driver_portrait_preset),true);
   assert.equal(tractors.every(vehicle=>vehicle.trailer_interchangeable===true),true);
@@ -173,7 +166,7 @@ test('managed vehicle policy restores twelve exact courier fixtures and preserve
   assert.equal(vehicles.filter(vehicle=>!tractors.includes(vehicle))
     .every(vehicle=>vehicle.trailer_interchangeable===false
       &&vehicle.supported_trailer_configurations.length===0),true);
-  assert.deepEqual(courier.map(vehicle=>vehicle.id).sort(),MANAGED_COURIER_FIXTURE_VEHICLES.map(vehicle=>vehicle.id).sort());
+  assert.deepEqual(replacements.map(vehicle=>vehicle.id).sort(),MANAGED_COURIER_FIXTURE_VEHICLES.map(vehicle=>vehicle.id).sort());
   for(const id of ['veh-trans-1','veh-trans-2','veh-driver-1']){
     assert.equal(vehicles.find(vehicle=>vehicle.id===id).cargo_configuration,originalById.get(id).cargo_configuration,id);
   }

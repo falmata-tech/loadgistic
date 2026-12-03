@@ -1,3 +1,5 @@
+export const metadata={"title":"Create shipment tracking","description":"Set up tracking for freight you have agreed to move.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 
 import {Text} from '@/components/localization';
 import Link from 'next/link';

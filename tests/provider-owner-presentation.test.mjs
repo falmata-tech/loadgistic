@@ -1,3 +1,5 @@
+import {formatWeekdayDate,shiftDate,todayDate} from '../src/lib/date-calendar.js';
+import {capacitySetupSteps,nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
 import test from 'node:test';
@@ -10,8 +12,8 @@ import {fleetDriverEditorKey} from '../apps/mobile/src/navigation/current-drivin
 import {currentCapacityLocation} from '../apps/mobile/src/api/capacity.ts';
 import {providerHomeTab,providerHomeTabs,providerWorkspaceCapabilities} from '../src/lib/provider-workspace.js';
 import {paginateResults} from '../src/lib/pagination.js';
-import {capacityLocationSource,selectedCapacityLocation} from '../src/lib/capacity-location-selection.js';
-import {locationSourceLabel} from '../src/lib/location-source.js';
+import {capacityLocationSource,selectedCapacityLocation,selectedCapacityFix} from '../src/lib/capacity-location-selection.js';
+import {locationSourceLabel,capacityPositionSourceLabel} from '../src/lib/location-source.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../src/lib/capacity-space-estimate.js';
 import {capacityLoadPreference} from '../src/lib/capacity-load-preferences.js';
 import {CAPACITY_FILTER_CHOICES,capacityFilterRecord,canonicalCapacityFilters} from '../src/lib/capacity-filter-values.js';
@@ -23,8 +25,8 @@ function runtime(){
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useEffect(){},useId:()=> 'scoped-field'};
  Object.assign(React,hooks);
- const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
- const common={capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
+ const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','FileText','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
+ const common={DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
  function compile(path,ports={}){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={},args={...common,...ports};if(/\bconst styles\s*=/.test(source))delete args.styles;new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/children`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  common.WorkspaceTaskPane=compile('apps/mobile/src/components/workspace-task.tsx',{useEffect:callback=>callback()}).WorkspaceTaskPane;
@@ -44,7 +46,7 @@ test('provider Home puts authorized work first and keeps Market last with explic
   [{drivesTruck:false,canManageFleet:false},['market'],'market'],
  ]){
   assert.deepEqual(providerHomeTabs(capabilities).map(tab=>tab.id),ids);
-  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Analyze the Market');
+  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Find Transporters');
   assert.equal(providerHomeTab(capabilities),work);
   assert.equal(providerHomeTab(capabilities,'unknown'),work);
   for(const id of ids)assert.equal(providerHomeTab(capabilities,id),id);
@@ -63,9 +65,9 @@ test('web permits one unreviewed Live truck, gates additional trucks and keeps w
 });
 test('truck badges follow reviewed facts rather than declared use, and financing never claims ownership',()=>{
  const view=runtime(),ui=view.compile('src/components/truck-authority.tsx');
- let tree=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:{...blank,holderBasis:'FINANCED'},useBasis:'OWNED'}});assert.ok(find(tree,'Text',node=>node.props.message==='Not yet verified'));assert.equal(find(tree,'Text',node=>node.props.message==='Ownership verified'),undefined);assert.equal(find(tree,'Text',node=>node.props.message==='Permission verified'),undefined);
+ let tree=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:{...blank,holderBasis:'FINANCED'},useBasis:'OWNED'}});assert.ok(find(tree,'Text',node=>node.props.message==='Vehicle authority not verified'));assert.ok(find(tree,'FileText'));assert.equal(find(tree,'ShieldCheck'),undefined);assert.equal(find(tree,'Text',node=>node.props.message==='Ownership verified'),undefined);assert.equal(find(tree,'Text',node=>node.props.message==='Permission to use verified'),undefined);
  tree=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:{verified:true,reviewedAt:'2026-10-14',expiresOn:'2027-10-14',holderBasis:'FINANCED'}}});assert.ok(find(tree,'Text',node=>node.props.message==='Financed · licence reviewed'));assert.equal(find(tree,'Text',node=>node.props.message==='Ownership verified'),undefined);
- tree=view.render(ui.TruckAuthorityBadges,{authority:{ownership:{...blank,verified:true},permission:{...blank,verified:true},operatingLicence:blank}});assert.ok(find(tree,'Text',node=>node.props.message==='Ownership verified'));assert.ok(find(tree,'Text',node=>node.props.message==='Permission verified'));
+ tree=view.render(ui.TruckAuthorityBadges,{authority:{ownership:{...blank,verified:true},permission:{...blank,verified:true},operatingLicence:blank}});assert.ok(find(tree,'Text',node=>node.props.message==='Ownership verified'));assert.ok(find(tree,'Text',node=>node.props.message==='Permission to use verified'));
 });
 test('profile summary consumes full authoritative counts and does not add financing twice',()=>{
  const view=runtime(),ui=view.compile('src/components/truck-authority.tsx'),summary={total:7,ownershipVerified:2,operatingLicenceVerified:2,permissionVerified:1,notYetVerified:2,financedVerified:1};
@@ -85,7 +87,7 @@ test('native publication distinguishes the single unreviewed truck from a paused
  tree=view.render(ui.TruckPublicationControl,{...props,state:'DRAFT',publication});assert.equal(find(tree,'Button').props.disabled,true);
  tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',publication});assert.equal(find(tree,'Button').props.disabled,false);assert.equal(find(tree,'Copy').props.message,'Capacity follows the sharing settings you choose.');
  tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',publication:{...publication,liveTruckCount:2}});assert.equal(find(tree,'Button').props.disabled,false);assert.equal(find(tree,'Copy').props.message,'Visibility is paused. Keep one vehicle live or complete verification.');
- let badge=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:blank}});assert.ok(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Not yet verified')));assert.equal(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Ownership verified')),false);
+ let badge=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:blank}});assert.ok(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Vehicle authority not verified')));assert.equal(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Ownership verified')),false);
  badge=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:{verified:true,reviewedAt:'2026-10-14',expiresOn:'2027-10-14',holderBasis:'FINANCED'}}});assert.ok(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Financed · licence reviewed')));assert.equal(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Ownership verified')),false);
 });
 test('native publication denial remains an error and does not claim the truck went live',async()=>{
@@ -123,23 +125,19 @@ test('native self-assignment preserves owner authority and omits employee remova
 test('web driving-owner Home selects their exact driver assignment while fleet-only owners retain the fleet Home',async()=>{
  const view=runtime();let user={id:'owner',active:true,role:'TRANSPORTER',organization_id:'fleet',owns_provider_account:true,can_manage_fleet:true,drives_truck:true,current_driver_id:'owner',current_driven_vehicle_id:'mine'};
  const vehicles=[{id:'employee-truck',assigned_driver:{id:'employee'}},{id:'mine',assigned_driver:{id:'owner'}}],capacities=vehicles.map(vehicle=>({vehicle_id:vehicle.id})),preferredCoverage=vehicles.map(vehicle=>({vehicle_id:vehicle.id}));
- const screen=view.compile('src/components/provider-home.tsx',{providerWorkspaceCapabilities,providerHomeTab,providerHomeTabs,requireUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),getProviderCapacityWorkspace:async()=>({vehicles,capacities,preferredCoverage,access:{kind:'OWNER',can_manage_capacity:true}}),DriverCapacityHome:'DriverCapacityHome',FleetWorkspace:'FleetWorkspace',redirect(){throw Error('REDIRECT');}}).ProviderHome;
+ const screen=view.compile('src/components/provider-home.tsx',{providerWorkspaceCapabilities,providerHomeTab,providerHomeTabs,readCapacityReviews:async()=>[],requireUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),getProviderCapacityWorkspace:async()=>({vehicles,capacities,preferredCoverage,access:{kind:'OWNER',can_manage_capacity:true}}),DriverCapacityHome:'DriverCapacityHome',FleetWorkspace:'FleetWorkspace',redirect(){throw Error('REDIRECT');}}).ProviderHome;
  let tree=await screen({searchParams:Promise.resolve({})}),panel=find(tree,'DriverCapacityHome');assert.ok(panel);assert.deepEqual(panel.props.vehicles.map(vehicle=>vehicle.id),['mine']);assert.deepEqual(panel.props.capacities.map(capacity=>capacity.vehicle_id),['mine']);assert.deepEqual(panel.props.preferredCoverage.map(corridor=>corridor.vehicle_id),['mine']);assert.equal(panel.props.ownsFleet,true);
  vehicles[1].assigned_driver.id='someone-else';tree=await screen({searchParams:Promise.resolve({})});panel=find(tree,'DriverCapacityHome');assert.deepEqual(panel.props.vehicles,[],'a stale current-truck ID cannot replace proof of the current assigned driver');
  user={...user,drives_truck:false,current_driver_id:null,current_driven_vehicle_id:null};await assert.rejects(screen({searchParams:Promise.resolve({})}),/REDIRECT/);tree=await screen({requested:'vehicles',searchParams:Promise.resolve({})});assert.ok(find(tree,'FleetWorkspace'));
 });
-test('existing provider Home market highlights only matching public signals without adding owned private, Draft or Off Duty records',async()=>{
+test('provider discovery opens the directory independently of private fleet capacity',async()=>{
  const view=runtime(),user={id:'owner',active:true,role:'TRANSPORTER',organization_id:'fleet',drives_truck:true};
- const owned=['own-public-match','own-other-route','own-private','own-draft','own-off-duty'],publicMatches=[{id:'own-public-match'},{id:'other-public-match'}],calls=[];
- const screen=view.compile('src/components/provider-home.tsx',{providerWorkspaceCapabilities,providerHomeTab,providerHomeTabs,CAPACITY_FILTER_CHOICES,capacityFilterRecord,requireUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),getProviderCapacityWorkspace:async()=>({capacities:owned.map(id=>({id}))}),listPublicCapacityCursor:async query=>{calls.push(query);return{items:publicMatches,hasMore:false,nextCursor:null,pageSize:14};},PublicCapacityFeed:'Feed',redirect(){throw Error('REDIRECT');}}).ProviderHome;
- const tree=await screen({requested:'market',searchParams:Promise.resolve({status:'EMPTY',provider:'matching-public-provider'})}),feed=find(tree,'Feed');
- assert.equal(tree.props['data-view'],'market');assert.equal(calls.length,1);assert.equal(calls[0].provider,'matching-public-provider');assert.deepEqual(feed.props.initial.items,publicMatches);assert.deepEqual(feed.props.ownSignalIds,owned);assert.equal(feed.props.searchPath,'/app/home/market');
- assert.deepEqual(feed.props.initial.items.filter(row=>feed.props.ownSignalIds.includes(row.id)).map(row=>row.id),['own-public-match']);
- for(const query of [{status:['EMPTY','PARTIAL']},{vehicleCategory:['Cargo van','Mini Box Truck']},{q:['first','second']},{ownerDocs:['APPROVED','MISSING']}]){
-  const denied=await screen({requested:'market',searchParams:Promise.resolve(query)}),feed=find(denied,'Feed');assert.equal(calls.length,1);assert.deepEqual(feed.props.initial.items,[]);assert.ok(feed.props.initial.filterError);
-  assert.throws(()=>canonicalCapacityFilters(feed.props.query),/INVALID_CAPACITY_FILTER/,'hydration must retain the same invalid-array denial as the public root');
- }
+ const screen=view.compile('src/components/provider-home.tsx',{providerWorkspaceCapabilities,providerHomeTab,providerHomeTabs,CAPACITY_FILTER_CHOICES,capacityFilterRecord,requireUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),TransporterDirectory:'Directory',redirect(){throw Error('REDIRECT');}}).ProviderHome;
+ const tree=await screen({requested:'market',searchParams:Promise.resolve({})});
+ assert.equal(find(tree,'Directory').props.signedIn,true);
+ assert.equal(find(tree,'Feed'),undefined);
 });
+
 test('web personal-provider fleet lists multiple trucks and opens self-assignment only in its chosen task',async()=>{
  const {selectedCapacityLocation}=await import('../src/lib/capacity-location-selection.js');
  let detailError='NOT_FOUND';
@@ -176,7 +174,7 @@ test('native fleet separates tasks and opens saved details before any editor',()
 });
 
 test('restricted web employees keep a map with duty/location actions and no capacity editor',()=>{
- const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,relativeTime:()=> 'Today'}).DriverCapacityHome;
+ const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,selectedCapacityLocation,locationSourceLabel,capacityPositionSourceLabel,relativeTime:()=> 'Today'}).DriverCapacityHome;
  const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},driver_location:{lat:9,lng:39,radius:20,area:'Approximate area',updatedAt:'2026-10-15'}};
  let tree=view.render(screen,{vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'OFF_DUTY'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0});
  assert.ok(find(tree,'section',node=>node.props['data-testid']==='restricted-driver-map'));assert.ok(find(tree,'CapacityLocationMap'));assert.equal(find(tree,'CapacityForm'),undefined);assert.equal(find(tree,'button',node=>node.props['aria-label']==='Available').props.disabled,true);assert.ok(find(tree,'Localized',node=>node.props.as==='button'&&node.props['aria-label']==='Edit capacity location'));
@@ -185,7 +183,7 @@ test('restricted web employees keep a map with duty/location actions and no capa
 });
 
 test('retired Manual is unselected, hides its point and cannot resume duty without GPS or Phone',()=>{
- const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,relativeTime:()=> 'Earlier'}).DriverCapacityHome;
+ const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,selectedCapacityLocation,locationSourceLabel,capacityPositionSourceLabel,relativeTime:()=> 'Earlier'}).DriverCapacityHome;
  for(const source of ['MANUAL','MANUAL_ADMIN',null]){
   const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},duty_configuration_available:true,location_selection:{source}};
   const tree=view.render(screen,{vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'OFF_DUTY',location_source:'MANUAL_ADMIN',location_lat:40,location_lng:-105,location_precision_km:5,location_updated_at:'2026-10-15'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0});

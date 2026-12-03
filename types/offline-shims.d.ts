@@ -2,7 +2,12 @@ declare const process: any;
 declare const Buffer: any;
 declare namespace React { type ReactNode = any; }
 declare namespace JSX { interface IntrinsicElements { [elemName: string]: any } }
-declare module 'react' { export type ReactNode = any; const React: any; export default React; }
+declare module 'react' {
+  export type ReactNode = any;
+  export function cache<Args extends unknown[], Result>(fn: (...args: Args) => Result): (...args: Args) => Result;
+  const React: any;
+  export default React;
+}
 declare module 'react/jsx-runtime' { export const jsx: any; export const jsxs: any; export const Fragment: any; }
 declare module 'next' { export type Metadata = any; }
 declare module 'next/link' { const Link: any; export default Link; }

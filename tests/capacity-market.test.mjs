@@ -57,12 +57,10 @@ test('managed fixture presents a busy, supply-only Ethiopian freight market',()=
   assert.equal(tables.capacities.every(capacity=>['OPEN','SAVED_PARTNERS'].includes(capacity.visibility)),true);
 });
 
-test('compact freight leads a mixed market with restored couriers and ten heavy pairs',()=>{
+test('compact freight leads a mixed market with vans, pickups, rigid trucks and dry vans',()=>{
   const small=tables.vehicles.filter(vehicle=>smallVehicleTypes.has(vehicle.cargo_configuration));
-  const courier=tables.vehicles.filter(vehicle=>vehicle.cargo_configuration==='Courier car');
-  assert.equal(small.length,94);
-  assert.equal(courier.length,12);
-  assert.ok((small.length+courier.length)/tables.vehicles.length>=2/3);
+  assert.equal(small.length,106);
+  assert.ok(small.length/tables.vehicles.length>=2/3);
   for(const type of smallVehicleTypes){
     assert.ok(small.some(vehicle=>vehicle.cargo_configuration===type),type);
   }
@@ -72,11 +70,11 @@ test('compact freight leads a mixed market with restored couriers and ten heavy 
   assert.equal((counts['Medium Stake Body Truck']||0)+(counts['Medium Box Truck']||0),9);
   assert.equal(counts['Heavy Rigid Stake Body Truck'],2);
   assert.equal(counts['Heavy Rigid Stake Body Truck + Trailer'],2);
-  assert.equal(counts['Tractor + Container Trailer'],2);
-  assert.equal(counts['Tractor + Dry Van Trailer'],2);
-  assert.equal(counts['Tractor + Heavy Equipment Trailer'],2);
+  assert.equal(counts['Tractor + Container Trailer'],undefined);
+  assert.equal(counts['Tractor + Dry Van Trailer'],6);
+  assert.equal(counts['Tractor + Heavy Equipment Trailer'],undefined);
   assert.equal(counts['Courier motorcycle'],undefined);
-  assert.equal(counts['Courier car'],12);
+  assert.equal(counts['Courier car'],undefined);
   assert.equal(tables.vehicles.filter(vehicle=>vehicle.trailer_interchangeable).every(vehicle=>
     /^(FAW J6P|Shacman X3000|Sinotruk HOWO)$/.test(`${vehicle.make} ${vehicle.model}`)
   ),true);

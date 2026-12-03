@@ -1,3 +1,7 @@
+export const metadata={"title":"Join your fleet","description":"Join the transport provider that invited you and access the vehicle and duties assigned to you.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
+import {getManagedCurrentUser} from '@/lib/identity/supabase';
+import {usernameOnboardingUrl} from '@/lib/account-username.js';
 
 import {Text} from '@/components/localization';
 import Link from 'next/link';
@@ -12,7 +16,9 @@ export default async function JoinFleetPage({searchParams}:{searchParams:Promise
   const client=await createSupabaseServerClient();
   const {data,error}=await client.auth.getUser();
   if(error||!data.user)redirect('/login');
-  const invitations=await identityFleetInvitations(data.user.id);
+  const user=await getManagedCurrentUser(client,data.user);
+ if(user?.username_chosen===false)redirect(usernameOnboardingUrl('/join-fleet'));
+ const invitations=await identityFleetInvitations(data.user.id);
   const query=await searchParams;
   return <><PublicHeader/><main className="container fleet-join-page">
     <header><UserRound aria-hidden="true"/><h1 className="page-title"><Text message="Join your fleet"/></h1><p><Text message="Signed in as "/>{data.user.email}</p></header>

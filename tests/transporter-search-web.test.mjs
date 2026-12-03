@@ -6,6 +6,8 @@ import ts from 'typescript';
 import * as searchContract from '../src/lib/transporter-search.js';
 import * as filterPresentation from '../src/lib/capacity-filter-presentation.ts';
 import {capacityVehicleIdentity,currentCapacitySelection} from '../src/lib/capacity-map-loading.js';
+import {matchesProfileVehicle,profileVehicleNumber} from '../src/lib/vehicle-number.js';
+import {privatePartnersHref} from '../src/lib/partner-workspace.js';
 const {CAPACITY_FILTER_PRESENTATION}=filterPresentation;
 
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
@@ -24,18 +26,20 @@ function harness(name){
   useEffect(create,deps){const index=effectIndex++,previous=effects[index];if(!previous||deps.some((value,position)=>!Object.is(value,previous.deps[position])))effects[index]={deps,create,cleanup:previous?.cleanup,pending:true};}
  };
  const node=(type,props,key)=>({type,props:props||{},key}),simple=new Proxy({},{get:(_target,key)=>key});
- const imports={'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
-  '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized'},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
+ const imports={'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
+  '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
   '@/lib/transporter-search.js':searchContract,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
+  '@/lib/partner-workspace.js':{privatePartnersHref},
+  '@/lib/vehicle-number.js':{matchesProfileVehicle,profileVehicleNumber},
   '@/lib/capacity-map-loading.js':{capacityVehicleIdentity,currentCapacitySelection,loadCapacityMapWindow:()=>{throw Error('Unexpected map fetch');},reconcileCapacityMapWindow:()=>{throw Error('Unexpected map reconciliation');}},
   '@/lib/location-privacy.js':{BUSINESS_SEARCH_PRIVACY_KM:20,obscureCoordinate:()=>{throw Error('Unexpected location');},isValidCoordinate:()=>true},
   './capacity-configuration-picker':{CapacityConfigurationPicker:'Configuration'},'./capacity-multi-options':{CapacityMultiOptions:'Options'},'./ethiopia-place-input':{EthiopiaPlaceInput:'Place'},
-  './public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckDetails:'Details'},'./loading-state':{LoadingIndicator:'Loading'},
+  './date-picker':{DateTimePicker:'DateTimePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckDetails:'Details'},'./loading-state':{LoadingIndicator:'Loading'},
   './capacity-search-results':{CapacitySearchResults:'Results',CapacityDocumentFilters:'Documents'}
  };
  const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
- const browser={setTimeout:clock.setTimeout,setInterval:()=>0,clearInterval(){},isSecureContext:true};
+ const browser={addEventListener(){},removeEventListener(){},setTimeout:clock.setTimeout,setInterval:()=>0,clearInterval(){},isSecureContext:true};
  const document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
  const exports={};new Function('require','exports','window','document',compiled)(key=>{assert.ok(key in imports,'Unexpected dependency '+key);return imports[key];},exports,browser,document);
  let props,tree,childKey,hasChild=false;
@@ -142,6 +146,14 @@ test('query change resets bounded result pagination to page one',async()=>{
   find(tree,'button',node=>text(node)==='Next').props.onClick();tree=view.render();assert.equal(new URL(view.requests[1].url,'http://localhost').searchParams.get('page'),'2');
   view.requests[1].resolve({ok:true,json:async()=>payload('Page two')});await settle();tree=view.render();
   tree=view.render({query:{q:'Second'},view:'open',searchPath:'/'});assert.equal(new URL(view.requests.at(-1).url,'http://localhost').searchParams.get('page'),'1');assert.ok(!text(tree).includes('First match'));
+ }finally{view.close();}
+});
+
+test('web profile search advertises illustrative source support with the selected device filter',()=>{
+ const view=harness('capacity-search-results');try{
+  view.render({query:{q:'Operator',locationSource:'GPS'},view:'open',searchPath:'/'});
+  const params=new URL(view.requests[0].url,'http://localhost').searchParams;
+  assert.equal(params.get('locationSource'),'GPS');assert.equal(params.get('exampleLocations'),'1');
  }finally{view.close();}
 });
 

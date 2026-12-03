@@ -33,6 +33,7 @@ begin
  values(owner_id,'journey-owner-'||owner_id||'@example.invalid',now(),'{}'),
        (broker_id,'journey-broker-'||broker_id||'@example.invalid',now(),'{}'),
        (stranger_id,'journey-stranger-'||stranger_id||'@example.invalid',now(),'{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=owner_id;
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=owner_id;
  update public.profiles set role='SHIPPER',active=true where id=broker_id;
  insert into public.provider_profiles(id,user_id,business_name,handle)
@@ -105,10 +106,10 @@ begin
  perform pg_temp.journey_assert(exists(select 1 from public.public_capacity_page(exact_query)),
   'failed publication keeps the last saved signal and journey');
  workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object(
-  'name','Journey broker','handle','journey-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
- connection:=public.request_account_connection(owner_id,'BUSINESS',workspace_id);
+  'name','Journey broker','handle','journey-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ connection:=public.request_account_connection(broker_id,'PROVIDER_PROFILE',provider_id);
  connection_id:=(connection->>'id')::uuid;
- perform public.decide_account_connection(broker_id,connection_id,'ACCEPT');
+ perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
  perform public.grant_account_capacity_access(owner_id,connection_id,vehicle_id);
  signal_id:=public.publish_provider_capacity(owner_id,(command-'journey_start_at'-'journey_end_at')
   ||'{"sharing_mode":"PRIVATE","visibility":"PRIVATE"}');

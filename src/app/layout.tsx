@@ -4,7 +4,7 @@ import {LOCALE_COOKIE,supportedLocale} from '@/lib/i18n/core.js';
 import {loadMessages,type Locale} from '@/lib/i18n/catalogs';
 import type { Metadata } from 'next';
 import './globals.css';
-import {PUBLIC_SITE_ORIGIN,searchRobots} from '@/lib/seo.js';
+import {PLATFORM_DESCRIPTION,PUBLIC_SITE_ORIGIN,searchRobots} from '@/lib/seo.js';
 import {NativeFormFeedback} from '@/components/native-form-feedback';
 import {SiteCopyright} from '@/components/site-copyright';
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase:new URL(PUBLIC_SITE_ORIGIN),
   robots:searchRobots(),
   title: { default: 'Loadgistic', template: '%s | Loadgistic' },
-  description: 'Plan freight with the transporters you work with. See their latest capacity, find other options in the Open Market, and follow agreed shipments.',
+  description: PLATFORM_DESCRIPTION,
   manifest: '/manifest.webmanifest',
   applicationName: 'Loadgistic',
   icons: {

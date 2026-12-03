@@ -214,7 +214,7 @@ begin
  perform pg_temp.assert_business_verification(exists(select 1 from public.business_workspace_audit where workspace_id=workspace),'ERASURE_DELETED_BUSINESS_AUDIT_HISTORY');
 
  -- A reused private path must be held for manual review, never queued for delete.
- held_workspace:=(public.business_workspace_create(held_owner,jsonb_build_object('name','Synthetic shared-path company','handle','dir-held-'||substr(token,1,16),'kind','RECEIVER'))->>'id')::uuid;
+ held_workspace:=(public.business_workspace_create(held_owner,jsonb_build_object('name','Synthetic shared-path company','handle','dir-held-'||substr(token,1,16),'kind','SHIPPER'))->>'id')::uuid;
  held_proof:=public.submit_managed_verification(held_owner,pg_temp.business_document_command(held_workspace,'IDENTITY',token||'-shared-path'));
  command:=pg_temp.business_document_command(held_workspace,'DRIVER_IDENTITY',token||'-shared-path')||jsonb_build_object('subject_type','PROVIDER_PROFILE','subject_id',provider_profile);
  shared_request:=public.submit_managed_verification(provider_id,command);

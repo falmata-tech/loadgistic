@@ -8,7 +8,7 @@ test('public account access stays unified and follows session state',async({page
   const desktop=(page.viewportSize()?.width||0)>760;
   const publicNavigation=page.getByRole('navigation',{name:desktop?'Site navigation':'Mobile navigation'});
   const signIn=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});await expect(signIn).toBeVisible();await expect(signIn).toHaveAttribute('href','/login');
-  await expect(publicNavigation.getByRole('link',{name:'Capacity',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(publicNavigation.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
   await expect(publicNavigation.getByRole('link',{name:'Home',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
 

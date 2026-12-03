@@ -114,12 +114,17 @@ test('every current Operations inventory opens a real bounded record detail',asy
     const detailLink=page.locator(`.admin-record-list a[href^="/admin/operations/${view.toLowerCase()}/"]`).first();
     await expect(detailLink,`${view} did not expose a detail destination`).toBeVisible();
     timing.task('OPEN_DETAIL',view);
-    const destination=new RegExp(`/admin/operations/${view.toLowerCase()}/[0-9a-f-]+`);
+    const destination=new URL((await detailLink.getAttribute('href'))!,page.url());
+    const recordPath=(url:URL)=>url.pathname.replace(/(\/users\/)%40/i,'$1@');
+    const uuid='[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+    const identifier=view==='USERS'? `(?:${uuid}|@[a-z0-9][a-z0-9_-]+)` : uuid;
+    expect(recordPath(destination)).toMatch(new RegExp(`^/admin/operations/${view.toLowerCase()}/${identifier}$`));
+    const matchesDestination=(url:URL)=>url.origin===destination.origin&&recordPath(url)===recordPath(destination)&&url.search===destination.search;
     await Promise.all([
-      page.waitForURL(destination,{waitUntil:'domcontentloaded',timeout:20000}),
+      page.waitForURL(matchesDestination,{waitUntil:'domcontentloaded',timeout:20000}),
       detailLink.click()
     ]);
-    await expect(page).toHaveURL(destination,{timeout:20000});
+    await expect(page).toHaveURL(matchesDestination,{timeout:20000});
     const detail=page.locator('.admin-operation-record-page');
     if(view==='USERS'){
       await expect(detail.getByRole('region',{name:'Account details',exact:true})).toBeVisible();

@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createClient} from '@supabase/supabase-js';
-import {localAuditService,checked} from './audit-helpers';
+import {createAuditUser,localAuditService,checked} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 import type {Page,Browser,BrowserContext} from 'playwright-core';
 
@@ -24,7 +24,7 @@ apiTest('valid local staff web bearers retain positive Auth and receive mobile W
   for(const role of ['ADMIN','SUPPORT']){
    diagnostics.stage='CREATE_'+role;
    const email=`staff-web-only-${randomUUID()}@example.test`;
-   const id=checked(await db.auth.admin.createUser({email,email_confirm:true})).user.id;ids.push(id);
+   const id=checked(await createAuditUser(db,{email,email_confirm:true})).user.id;ids.push(id);
    checked(await db.from('profiles').update({role,active:true,full_name:`Synthetic ${role.toLowerCase()} reviewer`}).eq('id',id));
    if(role==='SUPPORT')checked(await db.from('support_agent_profiles').insert({user_id:id,active:true,available:false,can_manage_support:true}));
    const actor=checked(await db.from('profiles').select('id,email,role,active').eq('id',id).single());
@@ -65,7 +65,19 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
  const db=localAuditService(),ids:string[]=[],contexts:BrowserContext[]=[];let stage='LOCAL_PREFLIGHT';
  const diagnostics={createdStaffIds:ids,failureStage:'',failureClass:'',cleanupFailure:'',cleanupCode:'',suspension:null as null|{status:number;restoreButtons:number;suspendButtons:number;userActive:boolean;staffActive:boolean;flagsPreserved:boolean},reads:[] as {stage:string;status:number;expected:number}[]};
  let ownerEmail='';let owner:{id:string;role:string;active:boolean}|null=null;
- async function status(p:Page,url:string,expected:number){const response=await p.request.get(url,{maxRedirects:0});diagnostics.reads.push({stage,status:response.status(),expected});expect(response.status()).toBe(expected);}
+ async function status(p:Page,url:string,expected:number){
+  let response;
+  // Featured renders the admin workspace. Locally it can take nearly 15s
+  // while the API-only permission probes still complete independently.
+  try{response=await p.request.get(url,{maxRedirects:0,maxRetries:1,timeout:url==='/admin/featured'?30000:15000});}
+  catch(error){
+   const message=error instanceof Error?error.message:'';
+   diagnostics.failureClass=message.match(/^BROWSER_API_REQUEST_GET_FAILED_[A-Z_]+$/)?.[0]||'UNCLASSIFIED_READ_FAILURE';
+   throw error;
+  }
+  diagnostics.reads.push({stage,status:response.status(),expected});
+  expect(response.status()).toBe(expected);
+ }
  async function preflight(){
   for(const table of ['support_conversations']){
    const queued=await db.from(table).select('id',{count:'exact',head:true}).eq('status','WAITING').is('assigned_agent_user_id',null);
@@ -74,18 +86,24 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
  }
  async function ownerLogin(){
   stage='OWNER_SETUP';ownerEmail=`staff-maintenance-owner-${randomUUID()}@example.test`;
-  const id=checked(await db.auth.admin.createUser({email:ownerEmail,email_confirm:true})).user.id;ids.push(id);
+  const id=checked(await createAuditUser(db,{email:ownerEmail,email_confirm:true})).user.id;ids.push(id);
   checked(await db.from('profiles').update({role:'ADMIN',active:true,full_name:'Synthetic platform administrator'}).eq('id',id));
   owner=checked(await db.from('profiles').select('id,role,active').eq('id',id).single());
   if(!owner||owner.role!=='ADMIN'||owner.active!==true)throw Error('LOCAL_ADMIN_FIXTURE_REQUIRED');
   await webLogin(page,ownerEmail,/\/admin$/);await page.goto('/admin/support?tab=team');await expect(page.getByRole('heading',{name:'Platform team',exact:true})).toBeVisible();
  }
- async function webLogin(p:Page,email:string,destination:RegExp){
+ async function webLogin(p:Page,email:string,destination:RegExp,firstUsername?:string){
   stage='WEB_LOGIN';
   await p.goto('/login');const requestedAt=Date.now();await p.getByTestId('email-code-request-form').getByLabel('Email',{exact:true}).fill(email);
   await p.getByRole('button',{name:'Email me a code',exact:true}).click();await expect(p.getByTestId('email-code-form')).toBeVisible();
   const code=await localMailpitNumericCode(email,requestedAt,['Your Loadgistic signup code','Your Loadgistic sign-in code']);
-  await p.getByLabel('Six-digit code',{exact:true}).fill(code);await p.getByRole('button',{name:'Continue',exact:true}).click();await expect(p).toHaveURL(destination,{timeout:30000});
+  await p.getByLabel('Six-digit code',{exact:true}).fill(code);await p.getByRole('button',{name:'Continue',exact:true}).click();
+  if(firstUsername){
+   await expect(p.getByRole('heading',{name:'Choose your username',exact:true})).toBeVisible({timeout:30000});
+   await p.getByLabel('Username',{exact:true}).fill(firstUsername);
+   await p.getByRole('button',{name:'Save username',exact:true}).click();
+  }
+  await expect(p).toHaveURL(destination,{timeout:30000});
  }
  async function assertMobileBlocked(p:Page,email:string,id:string){
   stage='MOBILE_WEB_ONLY';
@@ -165,7 +183,7 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
    const user=checked(await db.from('profiles').select('id,role,active').eq('email',email).single());ids.push(user.id);expect(user.role).toBe('SUPPORT');expect(user.active).toBe(true);
    const permissions=checked(await db.from('support_agent_profiles').select('*').eq('user_id',user.id).single());expect(permissions.can_manage_support).toBe(true);expect(permissions.can_manage_brokerage).toBe(false);
    for(const field of ['can_manage_customers','can_manage_operations','can_manage_trust','can_manage_billing','can_manage_featured'])expect(permissions[field]).toBe(false);
-   const context=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:page.viewportSize()!});contexts.push(context);const staff=await context.newPage();await webLogin(staff,email,/\/support$/);
+   const context=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:page.viewportSize()!});contexts.push(context);const staff=await context.newPage();await webLogin(staff,email,/\/support$/,'staff-'+randomUUID().slice(0,18));
    expect((await staff.request.post('/api/admin/support-agents',{form:{name:'Forbidden',email:`denied-${randomUUID()}@example.test`}})).status()).toBe(403);
    await status(staff,'/api/brokerage/updates',410);await expect(staff.locator('.sidebar-nav a[href="/brokerage"]')).toHaveCount(0);
    await checkStaffMaintenance(staff,user.id);
@@ -177,7 +195,7 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
   for(const width of [412,1440]){await page.setViewportSize({width,height:915});await page.goto('/admin/support?tab=team');await page.screenshot({path:info.outputPath(`owner-admin-${width}.png`),fullPage:true,mask:[page.locator('.admin-support-queue'),page.locator('.support-agent-list')]});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
  }
  async function run(action:()=>Promise<void>){
-  try{await action();}catch(error){diagnostics.failureStage=stage;const name=error instanceof Error?error.name:'';diagnostics.failureClass=['Error','TimeoutError','AssertionError','TypeError'].includes(name)?name:'OTHER';throw Error('Local staff maintenance failed at '+stage+'.');}
+  try{await action();}catch(error){diagnostics.failureStage=stage;const name=error instanceof Error?error.name:'';diagnostics.failureClass||=['Error','TimeoutError','AssertionError','TypeError'].includes(name)?name:'OTHER';throw Error('Local staff maintenance failed at '+stage+'.');}
   finally{
   let cleanupPhase='';
   const cleanupChecked=(result:{error:unknown})=>{if(result.error){const code=(result.error as {code?:unknown}).code;diagnostics.cleanupCode=typeof code==='string'&&/^[A-Za-z0-9_]{1,64}$/.test(code)?code:'UNCLASSIFIED';throw new Error('LOCAL_FIXTURE_CLEANUP_FAILED');}};

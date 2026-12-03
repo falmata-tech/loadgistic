@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {DatePicker} from '../components/date-picker';
 import { useRef, useState } from 'react';
 
@@ -20,7 +21,7 @@ export default function ManageShipment() {
  return <Page><Title message={"Manage shipment"}/><ErrorText message={query.error} /><Button secondary message="Reload current details" busy={query.loading} onPress={() => { void query.reload(); }} />{query.data && <RecoveryForm key={query.data.revision} data={query.data} />}</Page>;
 }
 function RecoveryForm({ data }: { data: Recovery }) {
- const account = useAccount(), lock = useRef(false),{t}=useLanguage();
+ const account = useAccount(), lock = useRef(false),{t,locale}=useLanguage();
  const [action, setAction] = useState(''), [reason, setReason] = useState(''), [cargo, setCargo] = useState(data.cargo);
  const [origin, setOrigin] = useState(data.origin), [passing,setPassing]=useState(data.passing),[destination, setDestination] = useState(data.destination);
  const [pickup, setPickup] = useState(data.pickupDate), [delivery, setDelivery] = useState(data.deliveryDate), [vehicle, setVehicle] = useState('');
@@ -43,7 +44,7 @@ function RecoveryForm({ data }: { data: Recovery }) {
  if(!actions.length)return <Copy message="No other eligible vehicle is available."/>;
  if(!action)return <Card><WorkspaceFact message="Cargo" value={data.cargo}/><WorkspaceFact message="Route" value={[data.origin.label,data.passing.label,data.destination.label].filter(Boolean).join(' → ')}/>{actions.map(item=><WorkspaceAction key={item.id} message={item.label} icon={item.icon} onPress={()=>{setError('');setReason('');setAction(item.id);}}/>)}</Card>;
  return <Card><WorkspaceTaskHeader title={t(actions.find(item=>item.id===action)?.label||'Manage shipment')} backMessage="Back to shipment actions" onBack={()=>{if(!busy)setAction('');}}/>
-  {action === 'CORRECT' && <><Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!busy} />{routeEditable ? <><PlacePicker label="Pickup city" value={origin} onChange={setOrigin} disabled={busy} /><PlacePicker label="Passing through city" value={passing} onChange={setPassing} disabled={busy}/><PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} /></> : <WorkspaceFact message="Route" value={[origin.label,passing.label,destination.label].filter(Boolean).join(' → ')}/>}<DatePicker message="Expected pickup" value={pickup} onChange={setPickup} disabled={busy} />{routeEditable?<DatePicker message="Expected delivery" value={delivery} onChange={setDelivery} disabled={busy}/>:<WorkspaceFact message="Expected delivery" value={delivery||t('Not set')}/>}</>}
+  {action === 'CORRECT' && <><Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!busy} />{routeEditable ? <><PlacePicker label="Pickup city" value={origin} onChange={setOrigin} disabled={busy} /><PlacePicker label="Passing through city" value={passing} onChange={setPassing} disabled={busy}/><PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} /></> : <WorkspaceFact message="Route" value={[origin.label,passing.label,destination.label].filter(Boolean).join(' → ')}/>}<DatePicker message="Expected pickup" value={pickup} onChange={setPickup} disabled={busy} />{routeEditable?<DatePicker message="Expected delivery" value={delivery} onChange={setDelivery} disabled={busy}/>:<WorkspaceFact message="Expected delivery" value={formatWeekdayDate(delivery,locale)||t('Not set')}/>}</>}
   {action === 'REASSIGN' && <><Copy message="The new Driver takes over. A fresh location update is needed."/><Choices value={vehicle} options={replacementVehicles} onChange={setVehicle} disabled={busy} /></>}
   {action === 'CANCEL' && <Copy message={"Cancellation ends customer access and keeps your shipment history. It cannot be undone here."}/>}
   <Field message="Reason for this change" value={reason} onChangeText={setReason} maxLength={500} multiline editable={!busy} /><ErrorText message={error} />

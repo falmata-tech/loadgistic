@@ -1,3 +1,5 @@
+export const metadata={"title":"Your account","description":"Manage your Loadgistic account, transport profile, security and preferences.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import Link from 'next/link';
 import {UserRound, ShieldCheck, FileCheck2, Building2, Camera} from 'lucide-react';
 import {LogoutButton} from '@/components/logout-button';
@@ -12,6 +14,7 @@ import {accountDeactivationBlockers} from '@/lib/identity/account-security';
 import {requireUser} from '@/lib/auth';
 import {getWorkspaceAccess} from '@/lib/workspace.js';
 import {PageHeader} from '@/components/page-header';
+import {redirect} from 'next/navigation';
 import {Flash} from '@/components/flash';
 import {AccountDetailsForm} from '@/components/account-details-form';
 import {DriverPortraitEditor} from '@/components/driver-portrait-editor';
@@ -29,6 +32,7 @@ function Fact({label,children}:{label:string;children:React.ReactNode}){
 }
 export default async function AccountPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const user=await requireUser(undefined,{allowLimited:true}),query=await searchParams;
+  if(user.role==='CUSTOMER')redirect('/app/business/account');
   const access=await getWorkspaceAccess(user),capabilities=providerWorkspaceCapabilities(user);
   const ownsProfile=access.granted&&capabilities.ownsProviderAccount,member=['TRANSPORTER','DRIVER'].includes(user.role);
   const tabs=[{id:'details',label:'Account details',Icon:UserRound},...(ownsProfile?[{id:'profile',label:'Transporter profile',Icon:Building2}]:[]),...(access.granted&&member?[{id:'documents',label:'Documents',Icon:FileCheck2}]:[]),...(member?[{id:'security',label:'Email and account security',Icon:ShieldCheck}]:[])];
@@ -42,7 +46,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<R
   ]);
   const ownDriverSubject=documents?.subjects.find((subject:{subject_type:string;subject_id:string})=>subject.subject_type==='DRIVER'&&subject.subject_id===user.id);
   const ownerSubject=ownsProfile?documents?.subjects.find((subject:{subject_type:string})=>subject.subject_type===(user.organization_id?'ORGANIZATION':'PROVIDER_PROFILE')):null;
-  return <div className={`page ${styles.page}`}><PageHeader icon={UserRound} title={<Text message="Account"/>}/><Flash error={query.error} success={query.success}/>
+  return <div className={`page ${styles.page}`}><PageHeader icon={UserRound} title={<Text message="Account"/>} subtitle={['TRANSPORTER','DRIVER','ADMIN','SUPPORT'].includes(user.role)&&user.username_chosen&&user.username?'@'+user.username:undefined}/><Flash error={query.error} success={query.success}/>
     <Localized as="nav" copy={['aria-label']} className={styles.tabs} aria-label="Account sections">{tabs.map(({id,label,Icon})=><Link key={id} href={`/app/more?tab=${id}`} aria-current={tab===id?'page':undefined} className={tab===id?styles.active:''}><Icon aria-hidden="true"/><Text message={label}/></Link>)}</Localized>
     {tab==='details'?<section className={styles.surface}><header className={styles.heading}><div><h2>{user.name}</h2><p><Text message={accountRoleLabel(user)}/></p>{user.exampleAccount?<p><Text message="Example account"/></p>:null}</div><WorkspaceTaskDialog title="Account details" triggerLabel="Edit details"><AccountDetailsForm name={user.name} firstName={user.firstName??undefined} lastName={user.lastName??''} phone={user.phone} publicCallbackPhone={user.publicCallbackPhone??''} canEditPublicContact={capabilities.drivesTruck}/></WorkspaceTaskDialog></header>
       <dl className={styles.facts}><Fact label="First name">{user.firstName||user.name.split(/\s+/)[0]}</Fact><Fact label="Last / father name">{user.lastName}</Fact><Fact label="Account email">{user.email}</Fact><Fact label="Account phone">{user.phone}</Fact>{capabilities.drivesTruck?<Fact label="Public contact phone">{user.publicCallbackPhone}</Fact>:null}</dl><p className={styles.note}><Text message="Your login email stays private."/></p>

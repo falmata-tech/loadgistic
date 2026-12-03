@@ -28,6 +28,8 @@ input equivalence and current required gates. Do not relabel receipts, rebuild
 only because tests/docs changed, or export/use a signing key without its actual
 scoped authorization. If build inputs changed, prove their effect before reuse.
 
+Include the complete example refresh, frozen release identity, marked vehicle inventory, ordinary-account exclusion and post-publication readback in each deployment.
+
 Finish stable checks and immutable packaging before refreshing short-lived
 backup/security prerequisites. Never alter freshness timestamps or suppress
 findings. For database/configuration operations, read the exact approved SQL,

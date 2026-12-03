@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 // its viewport response gets coincident geometry. No stored geography is changed.
 test('coincident Planned routes and Preferred coverage remain separately tappable through zoom',async({page}:{page:any},info:any)=>{
   test.setTimeout(90000);
-  const initial=await page.request.get('/api/public/capacity');
+  const initial=await page.request.get('/api/public/capacity?exampleLocations=1&routeScope=CURRENT');
   expect(initial.status(),'PUBLIC_CAPACITY_INITIAL_HTTP_STATUS').toBe(200);
   expect(initial.headers()['content-type']||'','PUBLIC_CAPACITY_INITIAL_CONTENT_TYPE').toContain('application/json');
   const data=await initial.json();
@@ -19,7 +19,8 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
   const rendererId=randomUUID();let routeMode=false;
   await page.route('**/api/public/capacity?**',(route:any)=>{
     const loop=[...points,points[0]],reverseLoop=[...loop].reverse();
-    const truck={...original,id:rendererId,provider_name:'Synthetic overlap renderer',status:'EMPTY',current_signal_geometry_visible:true,location_precision_km:20,work_radius_km:20,
+    const truck={...original,id:rendererId,vehicle_id:rendererId,provider_name:'Synthetic overlap renderer',status:'EMPTY',current_signal_geometry_visible:true,location_precision_km:20,work_radius_km:20,
+      planned_legs:[],matched_routes:[],
       availability_geometry:'ROUTE',current_route_points:loop,
       recurring_corridors:[{id:'overlap-renderer-fixture',geometry:routeMode?'ROUTE':'RADIUS',area_boundary:[...points].reverse(),route_points:reverseLoop,area_center_label:'Synthetic overlap test'}]};
     return route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}});
@@ -29,7 +30,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
     // A distinct renderer identity cannot reuse the initial Leaflet marker's
     // accessible marker name. Verify the viewport fixture before selecting its marker.
     const loaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity'&&response.request().method()==='GET');
-    await page.goto('/',{waitUntil:'domcontentloaded'});
+    await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
     const response=await loaded;expect(response.ok()).toBe(true);
     expect(await response.json()).toMatchObject({items:[{id:rendererId,provider_name:'Synthetic overlap renderer',availability_geometry:'ROUTE'}],hasMore:false,nextCursor:null});
     await closeCapacityFilters(page);
@@ -70,7 +71,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         await expect(pane).not.toHaveAttribute('style',before!);await expect(page.locator('.leaflet-pan-anim')).toHaveCount(0);
       }
-      for(const [selector,label] of [[current,'Planned route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','approximate location']]){
+      for(const [selector,label] of [[current,'Current route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','approximate location']]){
         const signal=page.locator(selector);
         await expect.poll(()=>signal.evaluate(async(element:SVGPathElement)=>{
           const signature=()=>{const m=element.getScreenCTM();return JSON.stringify([element.getAttribute('d'),m?.a,m?.d,m?.e,m?.f]);};
@@ -97,7 +98,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         if(info.project.name.includes('mobile'))await page.touchscreen.tap(point!.x,point!.y);
         else await page.mouse.click(point!.x,point!.y);
         const panel=page.getByRole('dialog');
-        await expect(panel.locator('header>strong'),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
+        await expect(panel.getByRole('heading',{level:3}),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
         await panel.getByRole('button',{name:'Close map signal details'}).click();
         await signal.focus();await page.keyboard.press('Enter');await expect(panel).toBeVisible();
         await panel.getByRole('button',{name:'Close map signal details'}).click();

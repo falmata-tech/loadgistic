@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs';
 import {LANGUAGES,supportedLocale,translateMessage,translateFeedback} from '../src/lib/i18n/core.js';
 import {localizedUpdateLabel} from '../src/lib/i18n/update-label.js';
 import {loadEffectiveWebCatalogs} from '../scripts/lib/effective-i18n-catalogs.mjs';
+import {vehicleConfigurationLabels} from '../src/lib/i18n/vehicle-labels.js';
+import {CAPACITY_FILTER_CHOICES,capacityFilterValues} from '../src/lib/capacity-filter-values.js';
 
 test('language preference is allowlisted and defaults to English',()=>{
  assert.deepEqual(LANGUAGES.map(l=>l.code),['en','am','om','so']);
@@ -29,6 +31,17 @@ test('feedback uses translated known errors and a localized fallback for unexpec
  assert.equal(translateFeedback(messages,'am','Untranslated GPS vendor detail',fallback),messages[fallback]);
  assert.equal(translateFeedback(messages,'en','Untranslated GPS vendor detail',fallback),'Untranslated GPS vendor detail');
  assert.equal(translateMessage(messages,'A user-written description'),'A user-written description');
+});
+test('neutral configuration labels preserve stored filters, translated labels and user-written values',()=>{
+ for(const [stored,label] of Object.entries(vehicleConfigurationLabels)){
+  assert.ok(CAPACITY_FILTER_CHOICES.vehicleCategory.includes(stored));
+  assert.deepEqual(capacityFilterValues('vehicleCategory',stored),[stored]);
+  assert.equal(translateMessage({},stored),label);
+  assert.doesNotMatch(label,/\btrucks?\b/i);
+  assert.equal(translateMessage({[stored]:'የተተረጎመ ስም'},stored),'የተተረጎመ ስም');
+ }
+ assert.equal(translateMessage({},'Hello {name}',{name:'Mini Box Truck'}),'Hello Mini Box Truck');
+ assert.equal(translateMessage({},'User’s truck service'),'User’s truck service');
 });
 test('capacity and location freshness labels keep the selected language at all ages',()=>{
  const now=new Date('2026-10-19T12:00:00Z');

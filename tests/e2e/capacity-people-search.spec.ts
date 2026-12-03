@@ -56,7 +56,7 @@ test('native Capacity preview keeps people-search requests separate from map req
   const searches:string[]=[],maps:string[]=[],tiles:number[]=[];
   page.on('response',(response:any)=>{if(new URL(response.url()).hostname==='tile.openstreetmap.org')tiles.push(response.status());});
   page.on('request',(request:any)=>{const url=new URL(request.url());if(url.pathname==='/api/mobile/public/discovery')searches.push(url.search);if(url.pathname==='/api/public/capacity')maps.push(url.search);});
-  await page.goto('http://127.0.0.1:8084/?q=Draft%20without%20map%20matches');
+  await page.goto('http://127.0.0.1:8084/?view=private&q=Draft%20without%20map%20matches');
   await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible({timeout:45000});
   await expect.poll(()=>tiles.filter(status=>status===200).length).toBeGreaterThan(0);
   await expect(page.getByText('The map could not load. Check your connection.',{exact:true})).toHaveCount(0);
@@ -84,7 +84,7 @@ test('native Capacity preview keeps people-search requests separate from map req
 test('a saved people-search draft in the URL leaves initial map discovery unfiltered',async({page}:{page:any},info:any)=>{
   test.setTimeout(60000);const draft='No profile named this draft',requests:string[]=[];
   page.on('request',(request:any)=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url.search);});
-  await page.goto(`/?q=${encodeURIComponent(draft)}`);
+  await page.goto(`/?view=private&q=${encodeURIComponent(draft)}`);
   await expect(page.locator('.leaflet-container')).toBeVisible();
   await expect.poll(()=>page.locator('.leaflet-marker-icon').count()).toBeGreaterThan(0);
   await page.getByRole('button',{name:'Search transporters',exact:true}).click();
@@ -123,7 +123,7 @@ test('native explicit profile and truck deep links initialize map filters',async
 test('US visitor location can become an obscured web truck-near filter',async({page,context}:{page:any;context:any})=>{
   test.setTimeout(60000);const fix={latitude:41.8781,longitude:-87.6298};
   await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:3100'});await context.setGeolocation(fix);
-  await page.goto('/');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
+  await page.goto('/?view=private');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location updated');
   await page.getByRole('button',{name:/Vehicle filters/}).click();const filters=page.getByRole('dialog',{name:'Vehicle filters',exact:true});
@@ -140,7 +140,7 @@ test('US visitor location can become an obscured native truck-near filter',async
   test.setTimeout(90000);const fix={latitude:41.8781,longitude:-87.6298},requests:string[]=[];
   await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:8084'});await context.setGeolocation(fix);
   page.on('request',(request:any)=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url.search);});
-  await page.goto('http://127.0.0.1:8084/');await page.getByRole('button',{name:/Vehicle filters/}).click();
+  await page.goto('http://127.0.0.1:8084/?view=private');await page.getByRole('button',{name:/Vehicle filters/}).click();
   await page.getByRole('button',{name:'Vehicle location',exact:true}).click();
   await page.getByRole('button',{name:'Use my approximate area',exact:true}).click();
   await expect(page.getByRole('button',{name:'Update my approximate area',exact:true})).toBeVisible();

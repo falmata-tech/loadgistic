@@ -1,8 +1,11 @@
 import {View} from 'react-native';
-import {Copy,Field} from './ui';
+import {DatePicker} from './date-picker';
+import {Copy} from './ui';
+import {JourneyClock} from './journey-clock';
 
 type Props={
   filtering?:boolean;
+  required?:boolean;
   departure:string;
   arrival:string;
   onDeparture:(value:string)=>void;
@@ -10,13 +13,23 @@ type Props={
   disabled?:boolean;
 };
 
-export function JourneyTimeFields({filtering=false,departure,arrival,onDeparture,onArrival,disabled}:Props){
-  return <View style={{gap:8}}>
-    <Copy message="Journey times (optional)"/>
-    <Field message={filtering?'Depart after':'Journey departure'} value={departure.replace('T',' ')} onChangeText={onDeparture}
-      placeholder="YYYY-MM-DD HH:MM" autoCapitalize="none" autoCorrect={false} editable={!disabled} maxLength={16}/>
-    <Field message={filtering?'Arrive by':'Journey arrival'} value={arrival.replace('T',' ')} onChangeText={onArrival}
-      placeholder="YYYY-MM-DD HH:MM" autoCapitalize="none" autoCorrect={false} editable={!disabled} maxLength={16}/>
+function JourneyMoment({message,departure,value,onChange,disabled,required}:{
+  message:string;departure?:boolean;value:string;onChange:(value:string)=>void;disabled?:boolean;required?:boolean;
+}){
+  const [day='',clock='']=value.split(/[T ]/);
+  return <View style={{gap:6}}>
+    <DatePicker message={message} value={day} onChange={next=>onChange(next?next+'T'+clock:'')} disabled={disabled} required={required} timeZone="Africa/Addis_Ababa"/>
+    <JourneyClock message={departure?'Departure (EAT)':'Arrival (EAT)'} value={clock} onChange={time=>onChange(day+'T'+time)} disabled={!day||disabled}/>
+  </View>;
+}
+
+export function JourneyTimeFields({filtering=false,required=false,departure,arrival,onDeparture,onArrival,disabled}:Props){
+  return <View style={{gap:12}}>
+    <Copy message={required?'Journey times':'Journey times (optional)'}/>
+    <JourneyMoment message={filtering?'Depart after':'Journey departure'} departure value={departure}
+      onChange={onDeparture} required={required} disabled={disabled}/>
+    <JourneyMoment message={filtering?'Arrive by':'Journey arrival'} value={arrival}
+      onChange={onArrival} required={required} disabled={disabled}/>
     <Copy message="Times are in Ethiopia (EAT)."/>
   </View>;
 }

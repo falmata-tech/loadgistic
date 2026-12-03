@@ -4,14 +4,15 @@ import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
 import sharp from 'sharp';
 
 const csv='Cargo van,Mini Box Truck';
+const selectedConfigurationLabels=['Cargo van','Mini box vehicle'];
 async function configs(page:Page,info?:{outputPath:(name:string)=>string}){
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
  await expect.poll(()=>page.locator('[role="checkbox"] img[src*="/vehicle-configurations/"]').evaluateAll((images,count)=>images.length===count&&images.every(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0),VEHICLE_CONFIGURATIONS.length),{timeout:30_000}).toBe(true);
- for(const name of ['Cargo van','Mini Box Truck']){const option=page.getByRole('checkbox',{name,exact:true});await option.check();await expect(option).toBeChecked();}
+ for(const name of selectedConfigurationLabels){const option=page.getByRole('checkbox',{name,exact:true});await option.check();await expect(option).toBeChecked();}
  if(info){
   for(const width of [390,320]){
    await page.setViewportSize({width,height:width===320?640:844});
-   for(const name of ['Cargo van','Mini Box Truck']){
+   for(const name of selectedConfigurationLabels){
     const option=page.getByRole('checkbox',{name,exact:true});await option.scrollIntoViewIfNeeded();await expect(option).toBeChecked();
     const box=await option.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(width);
     await page.screenshot({path:info.outputPath(`native-multiple-configuration-gallery-${width}-${name==='Cargo van'?'cargo':'box'}.png`),scale:'css'});
@@ -40,37 +41,37 @@ async function mapPainted(page:Page){
  },{timeout:30_000,message:'The map must paint before a review capture.'}).toBe(true);
 }
 
-test('Expo Courier car selection loads its photo and matching public vehicles',async({page},info)=>{
+test('Expo cargo van selection loads its photo and matching public vehicles',async({page},info)=>{
  test.setTimeout(90_000);
- await page.goto('http://localhost:8084/');
+ await page.goto('http://localhost:8084/?view=private');
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
- const car=page.getByRole('checkbox',{name:'Courier car',exact:true});
+ const car=page.getByRole('checkbox',{name:'Cargo van',exact:true});
  await car.check();
  await expect(car).toBeChecked();
- const photo=car.locator('img[src*="/vehicle-configurations/courier-car.jpg"]');
+ const photo=car.locator('img[src*="/vehicle-configurations/cargo-van.jpg"]');
  await expect.poll(()=>photo.evaluate(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0)).toBe(true);
  await car.scrollIntoViewIfNeeded();
- await page.screenshot({path:info.outputPath('expo-courier-car-selected.png'),scale:'css'});
+ await page.screenshot({path:info.outputPath('expo-cargo-van-selected.png'),scale:'css'});
  await page.getByRole('button',{name:'Close',exact:true}).click();
  const filtered=page.waitForResponse(response=>{
   const url=new URL(response.url());
-  return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')==='Courier car';
+  return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')==='Cargo van';
  });
  await page.getByRole('button',{name:'Show vehicles',exact:true}).click();
  const response=await filtered;
  expect(response.ok()).toBe(true);
  const {items}=await response.json();
  expect(items.length).toBeGreaterThan(0);
- expect(items.every((item:{cargo_configuration:string})=>item.cargo_configuration==='Courier car')).toBe(true);
+ expect(items.every((item:{cargo_configuration:string})=>item.cargo_configuration==='Cargo van')).toBe(true);
  await mapPainted(page);
- await page.screenshot({path:info.outputPath('expo-courier-car-results.png'),scale:'css'});
+ await page.screenshot({path:info.outputPath('expo-cargo-van-results.png'),scale:'css'});
 });
 
 test('Expo multi-option controls keep drafts and submit canonical groups plus document filters on narrow phones',async({page},info)=>{
  test.setTimeout(120_000);const requests:URL[]=[];
  page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?q=Preserved%20people%20draft');
+ await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?view=private&q=Preserved%20people%20draft');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();await configs(page,info);
  await page.getByRole('button',{name:'Area or route',exact:true}).click();
@@ -101,7 +102,7 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
 test('Expo route and nearby filters use the same ranges and defaults as web',async({page,context},info)=>{
  test.setTimeout(120_000);await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:8084'});await context.setGeolocation({latitude:9.03,longitude:38.74});
  const requests:URL[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/');
+ await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?view=private');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await mapPainted(page);
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'Vehicle location',exact:true}).click();

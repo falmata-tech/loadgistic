@@ -40,6 +40,7 @@ function harness({multipartReader=readMobileMultipart}={}){
  const calls=[];
  const client={auth:{getUser:async()=>({data:{user},error:authError})}};
  const businessHttp=load('src/lib/business-workspaces/http.ts',{
+  '../identity/chosen-username':{hasChosenPersonalUsername:async()=>{throw Error('UNEXPECTED_USERNAME_LOOKUP');}},
   '@supabase/supabase-js':{createClient:(_url,_key,options)=>{
    calls.push(['bearer',options.global.headers.Authorization]);
    return options.global.headers.Authorization==='Bearer invalid-token'
@@ -224,4 +225,19 @@ test('successful provider and business photo responses keep private cache header
  assert.deepEqual(calls[0],['providerState',actor,vehicle]);
  assert.deepEqual(calls[1],['businessState',actor,workspace,vehicle]);
  assert.deepEqual(calls.at(-1),['request',actor,workspace,vehicle,photo]);
+});
+
+test('route scope travels from driver and workspace reads and requests to the verified service',async()=>{
+ const h=harness(),calls=[];
+ h.setService({
+  providerState:async(...args)=>{calls.push(args);return {photo:null,requests:[]};},
+  businessState:async(...args)=>{calls.push(args);return {photo:null,request:null};},
+  request:async(...args)=>{calls.push(args);return {created:true};}
+ });
+ const routeId='16000000-0000-4000-8000-000000000006',scope=`?vehicleId=${vehicle}&routeId=${routeId}`;
+ assert.equal((await h.provider.GET(get('/api/capacity/cargo-space-photos'+scope))).status,200);
+ assert.equal((await h.business.GET(get('/api/business-workspaces/'+workspace+'/capacity/photos'+scope),context({workspaceId:workspace}))).status,200);
+ assert.equal((await h.request.POST(json('/api/business-workspaces/'+workspace+'/capacity/photo-requests',{vehicleId:vehicle,idempotencyKey:photo,routeId}),context({workspaceId:workspace}))).status,201);
+ assert.equal((await h.provider.GET(get('/api/capacity/cargo-space-photos'+scope+'&routeId='+routeId))).status,400);
+ assert.deepEqual(calls,[[actor,vehicle,routeId],[actor,workspace,vehicle,routeId],[actor,workspace,vehicle,photo,routeId]]);
 });

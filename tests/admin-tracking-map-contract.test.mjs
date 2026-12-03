@@ -96,14 +96,14 @@ function page(data){
  const simple=new Proxy({},{get:(_target,key)=>key});
  const record={id:shipmentId,view:'TRACKING',code:'SYNTHETIC-TRACKING',operational_status:'TO_PICKUP',origin:'Saved pickup',destination:'Saved delivery',events:[{id:'synthetic-event',status:'TO_PICKUP',note:'Saved event',created_at:location.updated_at}]};
  return load('src/app/admin/operations/[view]/[id]/page.tsx',{
-  'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
+  '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
   'next/navigation':{redirect:()=>{throw Error('DENIED');},notFound:()=>{throw Error('MISSING');}},
   '@/app/admin/admin-presentation.module.css':{__esModule:true,default:simple},'@/components/localization':{Text:'Text'},
   '@/components/page-header':{PageHeader:'Header'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'Status'},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},
   '@/components/lifecycle-controls':{TrackingRecoveryControls:'Recovery'},'@/components/tracking-location-map':{TrackingLocationMap:'TrackingMap'},
   '@/components/demo-tracking-label':{DemoTrackingLabel:'DemoTrackingLabel'},'@/lib/demo-tracking-identity.js':demoTrackingIdentity,
   '@/components/tracking-proof-link':{TrackingProofLink:'Proof'},'@/components/tracking-map-data':{trackingMapData:mapData},
-  '@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},
+  '@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/components/admin-broker-work':{AdminBrokerWork:'BrokerWork'},'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},
   '@/lib/platform-admin/account':{getAdminAccountOverview:async()=>null,getAdminRecordDocuments:async()=>null},'@/lib/admin-account-navigation.js':{adminAccountReturnPath:()=>null,adminOperationReturnPath:()=>null,adminOperationListReturnPath:()=>null},
   '@/lib/auth':{requireUser:async()=>actor},'@/lib/ui':{displayStatus:statusLabel},
   '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record},

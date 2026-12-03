@@ -7,7 +7,7 @@ async function drawer(page:Page){const d=page.locator('#capacity-filter-drawer')
 
 test('ranked profile results, company map scope and detailed modal filters work together',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(180000);
- await page.goto('/');const panel=await drawer(page);await expect(panel.locator('.capacity-result-card')).toHaveCount(0);
+ await page.goto('/?view=private');const panel=await drawer(page);await expect(panel.locator('.capacity-result-card')).toHaveCount(0);
  await expect(panel.getByLabel("Vehicle capacity status",{exact:true})).toHaveCount(0);
  const companies=await (await page.request.get('/api/capacity-search')).json();const company=companies.items.find((item:{kind:string})=>item.kind==='COMPANY');expect(company).toBeTruthy();expect(companies.items.every((item:{kind:string})=>item.kind!=='TRUCK')).toBe(true);
  expect(company.city).toBeTruthy();await panel.getByRole('searchbox',{name:'Search transporters'}).fill(company.city);await panel.getByRole('button',{name:'Search',exact:true}).click();
@@ -27,14 +27,16 @@ test('ranked profile results, company map scope and detailed modal filters work 
  const backdrop=await dialog.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor);expect(backdrop).toBe('rgba(11, 29, 58, 0.24)');
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();await expect(dialog).not.toBeVisible();
  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('ownerDocs')==='BUSINESS_LICENSE'&&url.searchParams.get('truckDocs')==='VEHICLE_AUTHORIZATION');
- const applied=await (await page.request.get(`/api/capacity-search${new URL(page.url()).search}`)).json();expect(applied.items.every((item:{kind:string})=>item.kind!=='TRUCK')).toBe(true);
- await page.locator('.capacity-map-controls .capacity-filter-trigger').click();await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL('http://127.0.0.1:3100/');await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
+ const mapFilters=new URL(page.url()).searchParams;mapFilters.delete('view');mapFilters.set('routeScope','CURRENT');
+ const applied=await page.request.get(`/api/public/capacity?${mapFilters}`);expect(applied.ok()).toBe(true);
+ expect((await applied.json()).items.every((item:{provider_handle:string})=>item.provider_handle===company.handle)).toBe(true);
+ await page.locator('.capacity-map-controls .capacity-filter-trigger').click();await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.toString()==='view=private');await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
  const first=await panel.locator('.capacity-result-card h3').allTextContents();await panel.getByRole('button',{name:'Next',exact:true}).click();await expect(panel.locator('.capacity-result-pagination')).toContainText('2 /');expect(await panel.locator('.capacity-result-card h3').allTextContents()).not.toEqual(first);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
 test('search retry and all language filter layouts remain usable',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(150000);await page.route('**/api/capacity-search?*',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));await page.goto('/');const panel=await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();
+ test.setTimeout(150000);await page.route('**/api/capacity-search?*',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));await page.goto('/?view=private');const panel=await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();
  await expect(panel.getByRole('alert')).toContainText('Search is temporarily unavailable. Please try again.');await page.unrouteAll({behavior:'wait'});await panel.getByRole('button',{name:'Try again',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
  for(const locale of ['am','om']){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));await page.locator('.language-picker select:visible').selectOption(locale);await page.locator('.capacity-map-controls .capacity-filter-trigger').click();const dialog=page.locator('.capacity-filter-dialog');

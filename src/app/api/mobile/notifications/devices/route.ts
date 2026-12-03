@@ -30,8 +30,8 @@ export async function POST(request:Request){
   const rate=await checkRateLimit('native-push:'+identity,30,60000);if(!rate.allowed)throw new MobileError(429,'PLEASE_WAIT','Please wait a moment.');
   const {data,error}=input.action==='REMOVE'
    ?await client.rpc('remove_native_push_binding',{installation_id:input.installationId,installation_digest:digest,remove_scope:input.scope})
-   :await client.rpc('register_native_push_binding',{installation_id:input.installationId,installation_digest:digest,push_token:input.token,preferred_locale:input.locale,
-    actor_user_id:actorId,session_id:sessionId,visitor_request_id:null,visitor_digest:null});
+   :await client.rpc('register_native_push_workflow',{installation_id:input.installationId,installation_digest:digest,push_token:input.token,preferred_locale:input.locale,
+    actor_user_id:actorId,session_id:sessionId,capacity_review_supported:input.capacityReview===true});
   if(error){if(['FORBIDDEN','PUSH_DEVICE_LIMIT'].includes(error.message))throw new MobileError(403,'FORBIDDEN','Could not confirm phone alerts.');if(error.message==='INVALID_PUSH_INPUT')throw new MobileError(400,'INVALID_INPUT','Could not confirm phone alerts.');throw Error('PUSH_REGISTRATION_UNAVAILABLE');}
   if(data!==true)throw Error('PUSH_REGISTRATION_UNAVAILABLE');
   return mobileJson({ok:true,deliveryEnabled:process.env.LOADGISTIC_NATIVE_PUSH_ENABLED==='true'});

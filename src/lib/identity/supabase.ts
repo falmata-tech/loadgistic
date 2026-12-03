@@ -25,6 +25,8 @@ export type ManagedCurrentUser = {
   email:string;
   phone:string|null;
   name:string;
+  username?:string|null;
+  username_chosen?:boolean;
   firstName?:string|null;
   lastName?:string|null;
   publicCallbackPhone?:string|null;

@@ -1,4 +1,4 @@
-import {auditDeleteVehicles,auditIdentity,auditLogin,auditProvider,auditFleetDriver,auditFleetProvider,checked,localAuditService} from './audit-helpers';
+import {auditAccountPath,auditDeleteVehicles,auditIdentity,auditLogin,auditProvider,auditFleetDriver,auditFleetProvider,checked,localAuditService} from './audit-helpers';
 import {expect,test} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import {localSupportLogin} from './provider-support-helper';
@@ -57,7 +57,9 @@ test('admin vehicle save and denied account action return to their searched inve
     await page.goto(accountList);
     const accountRow=page.locator('.admin-record-list article').filter({hasText:actor.email});
     await accountRow.getByRole('link',{name:'Open',exact:true}).click();
-    await expect(page).toHaveURL(/\/admin\/operations\/users\/[a-f0-9-]+/);
+    const administrator=await auditIdentity(client,'admin@loadgistic.local');
+    const accountPath=await auditAccountPath(client,administrator.id,actor.id);
+    await expect(page).toHaveURL((url:URL)=>decodeURIComponent(url.pathname)===accountPath);
     await expect(page.locator('.admin-operation-record-page').getByRole('link',{name:'Accounts',exact:true})).toHaveAttribute('href',accountList);
     await page.screenshot({path:info.outputPath('admin-account-detail-return.png'),fullPage:true});
     await page.getByRole('button',{name:'Suspend account',exact:true}).click();

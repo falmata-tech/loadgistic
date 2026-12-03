@@ -1,3 +1,6 @@
+import {vehicleConfigurationLabels} from '../../src/lib/i18n/vehicle-labels.js';
+import {capacityRouteStyle} from '../../src/lib/capacity-route-style.js';
+import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {capacityMapColors,capacityStatusPresentation} from '../../src/lib/capacity-status-presentation.js';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
@@ -35,7 +38,7 @@ test('Featured without sponsors keeps the provider board usable',async({page}:{p
     await expect(page.locator('.expo-sponsored-rail')).toHaveCount(0);
     const mobile=(page.viewportSize()?.width||0)<=760;
     const navigation=page.getByRole('navigation',{name:mobile?'Mobile navigation':'Site navigation'});
-    await expect(navigation.getByRole('link',{name:'Capacity',exact:true})).toBeVisible();
+    await expect(navigation.getByRole('link',{name:'Transport Network',exact:true})).toBeVisible();
   }finally{await restore();}
 });
 
@@ -99,6 +102,8 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('a[href="/featured"]:visible').first()).toHaveAttribute('href','/featured');
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
+  await expect(page.getByTestId('transporter-directory')).toBeVisible();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toBeVisible();
   const filterDialog=await openCapacityFilterDialog(page);
@@ -128,7 +133,8 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.getByRole('button',{name:'Map',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
   await expect(page.locator('.public-capacity-map')).toBeVisible();
-  await expect(page.getByRole('button',{name:/location/i})).toBeVisible();
+  await expect(drawer.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
+  await expect(page.locator('.capacity-truck-map-marker[aria-label*="Demo location · Demo location"]')).toHaveCount(0);
   await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),page.locator('a[href="/featured"]:visible').first().click()]);
   await expect(page.locator('.public-capacity-map')).toHaveCount(0);
   const currentPublicNav=(page.viewportSize()?.width||0)>760?page.getByRole('navigation',{name:'Site navigation'}):page.getByRole('navigation',{name:'Mobile navigation'});
@@ -249,7 +255,7 @@ test('public entry makes capacity immediately usable without an account',async({
 
 test('legacy capacity URL opens an independent transporter search',async({page}:{page:any})=>{
   await page.goto('/capacity?q=Fuso');
-  await expect(page).toHaveURL(/\?q=Fuso$/);
+  await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('q')==='Fuso');
   await page.locator('.capacity-drawer-handle').waitFor({state:'attached',timeout:15000});
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toHaveValue('Fuso');
@@ -266,7 +272,7 @@ test('public mobile shell keeps every visitor destination directly reachable',as
     await expect(appNav).toBeHidden();
     const workspaceNav=page.getByRole('navigation',{name:'Site navigation'});
     await expect(workspaceNav).toBeVisible();
-    await expect(workspaceNav.getByRole('link',{name:'Capacity',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(workspaceNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
     await expect(workspaceNav.getByRole('link')).toHaveCount(7);
     for(const label of ['Featured','Track','About','Install app','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
@@ -283,7 +289,7 @@ test('public mobile shell keeps every visitor destination directly reachable',as
 
   await expect(appNav).toBeVisible();
   await expect(appNav.getByRole('link')).toHaveCount(4);
-  for(const label of ['Capacity','Featured','Track','About']){
+  for(const label of ['Transport Network','Featured','Track','About']){
     const destination=appNav.getByRole('link',{name:label,exact:true});
     await expect(destination).toBeVisible();
     const box=await destination.boundingBox();
@@ -306,7 +312,7 @@ test('public mobile shell keeps every visitor destination directly reachable',as
 });
 
 test('Truck Market profile results focus the provider trucks',async({page}:{page:any})=>{
-  await page.goto('/');const drawer=await openCapacityFilters(page);
+  await page.goto('/?view=private');const drawer=await openCapacityFilters(page);
   await drawer.getByRole('searchbox',{name:'Search transporters'}).fill('BlueLine');
   await drawer.getByRole('button',{name:'Search',exact:true}).click();await openCapacityFilters(page);
   const profile=page.locator('[data-result-kind="COMPANY"]').first();await expect(profile).toBeVisible();
@@ -354,7 +360,7 @@ test('public search and filters use every multi-city route point',async({page}:{
   expect(retiredAreaResponse.ok()).toBeTruthy();
   expect((await retiredAreaResponse.json()).items.every((item:any)=>item.availability_geometry!=='RADIUS'&&!item.capacity_area_boundary?.length)).toBe(true);
 
-  await page.goto('/');
+  await page.goto('/?view=private');
   await openCapacityFilters(page);
   const search=page.locator('.market-command-column').getByRole('searchbox',{name:'Search transporters'});
   await search.fill(routeSignal.provider_name);
@@ -405,7 +411,7 @@ test('administrator can review and publish an ordered daily provider-account ros
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();
   await expect(page.locator('.featured-admin-status')).toContainText('Eligible accounts:');
   await expect(page.getByRole('heading',{name:"Choose today's Transport Providers"})).toBeVisible();
-  await expect(page.getByText('10:30PM–11:59PM EAT',{exact:true})).toBeVisible();
+  await expect(page.getByText('10:30 PM–11:59 PM EAT',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Automatic'})).toHaveClass(/active/);
   await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Sponsors'})).toBeVisible();
@@ -464,9 +470,9 @@ test('capacity Market keeps truck markers and bounded map batches alongside sear
   const filters=await openCapacityFilterDialog(page);
   const configurations=filters.getByRole('group',{name:'Vehicle type',exact:true});await configurations.locator('summary').click();
   await expect(configurations.getByRole('checkbox',{name:'Courier motorcycle',exact:true})).toHaveCount(0);
-  await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(1);
-  await expect(configurations.getByRole('checkbox',{name:'Mini Open Body Truck',exact:true})).toHaveCount(1);
-  await expect(configurations.getByRole('checkbox',{name:'Heavy Rigid Stake Body Truck + Trailer',exact:true})).toHaveCount(1);
+  await expect(configurations.getByRole('checkbox',{name:'Courier car',exact:true})).toHaveCount(0);
+  await expect(configurations.getByRole('checkbox',{name:vehicleConfigurationLabels['Mini Open Body Truck'],exact:true})).toHaveCount(1);
+  await expect(configurations.getByRole('checkbox',{name:vehicleConfigurationLabels['Heavy Rigid Stake Body Truck + Trailer'],exact:true})).toHaveCount(1);
   const response=await page.request.get('/api/public/capacity');
   expect(response.ok()).toBeTruthy();
   const result=await response.json();
@@ -503,16 +509,15 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible({timeout:30_000});
   const initialClusters=page.locator('.capacity-map-cluster:visible');
   if(await initialClusters.count()){
-    const clusterStatuses=await initialClusters.evaluateAll((clusters:any[])=>clusters.map(cluster=>({empty:cluster.classList.contains('empty'),partial:cluster.classList.contains('partial'),label:cluster.textContent?.trim()})));
-    expect(clusterStatuses.every((cluster:{empty:boolean;partial:boolean;label?:string})=>cluster.empty!==cluster.partial)).toBe(true);
-    expect(clusterStatuses.every((cluster:{empty:boolean;partial:boolean;label?:string})=>/Empty|Partial/.test(cluster.label||''))).toBe(true);
+    const clusterStatuses=await initialClusters.evaluateAll((clusters:HTMLElement[])=>clusters.map(cluster=>({states:['empty','partial','full'].filter(status=>cluster.classList.contains(status)),label:cluster.textContent?.trim()})));
+    expect(clusterStatuses.every((cluster:{states:string[];label?:string})=>cluster.states.length===1&&cluster.label?.toLowerCase().endsWith(cluster.states[0]))).toBe(true);
     expect(clusterStatuses.every((cluster:{label?:string})=>Number.parseInt(cluster.label||'0',10)<=8)).toBe(true);
   }
   // Assert settled labels after automatic viewport loading.
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
   await expect(page.getByText('Loading vehicles in this map area…',{exact:true})).toHaveCount(0,{timeout:20000});
   await expect.poll(async()=>{
-    const labels=await page.locator('.capacity-map-cluster small:visible').evaluateAll((elements:any[])=>elements.map(label=>{const box=label.getBoundingClientRect();const marker=label.closest('.capacity-map-cluster');return{status:marker?.classList.contains('partial')?'PARTIAL':'EMPTY',left:box.left,right:box.right,top:box.top,bottom:box.bottom};}));
+    const labels=await page.locator('.capacity-map-cluster small:visible').evaluateAll((elements:any[])=>elements.map(label=>{const box=label.getBoundingClientRect();const marker=label.closest('.capacity-map-cluster');return{status:['empty','partial','full'].find(status=>marker?.classList.contains(status)),left:box.left,right:box.right,top:box.top,bottom:box.bottom};}));
     return labels.every((label:any,index:number)=>labels.slice(index+1).every((other:any)=>label.status===other.status||label.right<=other.left||other.right<=label.left||label.bottom<=other.top||other.bottom<=label.top));
   },{timeout:10000}).toBe(true);
   await expect(page.locator('.ethiopia-map-label')).toHaveCount(0);
@@ -551,14 +556,16 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(legend.locator('.empty-status')).toHaveText('Empty');
   await expect(legend.locator('.partial-status')).toHaveText('Partial');
   await expect(legend.locator('.radius')).toHaveCount(0);
-  await expect(legend.locator('.current-route')).toHaveText('Planned route');
-  const legendColors=await legend.evaluate((key:HTMLElement)=>Object.fromEntries(['empty-status','partial-status','privacy','current-route','corridor'].map(className=>{const style=getComputedStyle(key.querySelector(`.${className}`)!,'::before');return [className,{background:style.backgroundColor,border:style.borderColor,borderTop:style.borderTopColor}];})));
+  await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route 1','Planned route 2','Preferred route']);
+  const legendColors=await legend.evaluate((key:HTMLElement)=>Object.fromEntries(['empty-status','partial-status','privacy'].map(className=>{const style=getComputedStyle(key.querySelector(`.${className}`)!,'::before');return [className,{background:style.backgroundColor,border:style.borderColor,borderTop:style.borderTopColor}];})));
   expect(legendColors['empty-status'].background).toBe('rgb(21, 94, 239)');
   expect(legendColors['partial-status'].background).toBe('rgb(35, 54, 88)');
   expect(legendColors.privacy.border).toContain('rgb(47, 112, 218)');
-  expect(legendColors['current-route'].borderTop).toBe('rgb(21, 94, 239)');
-  expect(legendColors.corridor.borderTop).toBe('rgb(100, 123, 152)');
-  const partialTruck=await findCapacitySignal(page,{status:'PARTIAL'},(item:any)=>item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
+  const routeKeys=legend.locator('.capacity-route-key svg path');
+  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual([capacityRouteStyle('current'),capacityRouteStyle('leg',0),capacityRouteStyle('leg',1),capacityRouteStyle('regular')].map(route=>route.color));
+  expect(new Set(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).size).toBe(4);
+  const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
+    (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2&&item.location_lat!=null);
   expect(partialTruck).toBeTruthy();
   await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(partialTruck.id)}`);
   await page.locator('.map-info-bubble.truck').click();
@@ -579,10 +586,9 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-truck-map-marker.selected img')).toHaveAttribute('src',/\/vehicle-configurations\/.+\.(?:jpg|png)$/);
   await expect(page.locator('.capacity-truck-map-marker.selected strong')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',/Available space/);
-  const markerShape=await page.locator('.capacity-truck-map-marker.selected').evaluate((element:any)=>({tailWidth:getComputedStyle(element,'::after').borderTopWidth,tailColor:getComputedStyle(element,'::after').borderTopColor,ring:getComputedStyle(element.querySelector('.vehicle-marker-image')).backgroundColor}));
-  expect(markerShape.tailWidth).not.toBe('0px');
-  expect(markerShape.tailColor).not.toBe('rgba(0, 0, 0, 0)');
-  expect(markerShape.ring).toBe('rgb(35, 54, 88)');
+  const selectedMarker=page.locator('.capacity-truck-map-marker.selected');
+  await expectGeographicCallout(selectedMarker);
+  expect(await selectedMarker.locator('.vehicle-marker-image').evaluate((frame:Element)=>getComputedStyle(frame).backgroundColor)).toBe('rgb(35, 54, 88)');
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bpartial\b/);
   const selectedMarkerFit=await page.locator('.capacity-truck-map-marker.selected').evaluate((element:any)=>{const image=element.querySelector('img').getBoundingClientRect();const content=element.querySelector('.vehicle-marker-content').getBoundingClientRect();return {imageWidth:image.width,imageHeight:image.height,contentWidth:content.width,contentHeight:content.height};});
   expect(selectedMarkerFit.imageWidth).toBeGreaterThan(80);
@@ -592,11 +598,8 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.selected-truck-label')).toHaveCount(0);
   await expect(page.locator('.capacity-map-cluster')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker:not(.selected)')).toHaveCount(0);
-  await expect(page.locator('.map-capacity-sheet').getByRole('link',{name:'Profile'})).toBeVisible();
-  const publicCall=page.locator('.map-capacity-sheet').getByRole('link',{name:/^Call(?: driver)?$/});
-  const publishedPhone=partialTruck.assigned_driver_phone||partialTruck.contact_phone;
-  if(publishedPhone)await expect(publicCall).toHaveAttribute('href',`tel:${publishedPhone}`);
-  else await expect(publicCall).toHaveCount(0);
+  await expect(selectedSheet.getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
+  await expect(selectedSheet.getByRole('link',{name:/^Call(?: driver)?$/})).toHaveCount(0);
   const sheetMetrics=await page.locator('.capacity-info-content').evaluate((element:any)=>({clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,height:element.getBoundingClientRect().height,viewport:window.innerHeight,overflow:getComputedStyle(element).overflowY}));
   expect(sheetMetrics.overflow).toBe('auto');
   // The drawer scrolls independently; it must not forward wheel input to the map.
@@ -608,8 +611,8 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(await summaryZoom()).toBe(initialZoom);
   const truckSummaryTargets=await page.locator('.map-capacity-sheet').locator('button,a').evaluateAll((elements:any[])=>elements.map(element=>{const box=element.getBoundingClientRect();return {width:box.width,height:box.height};}));
   for(const target of truckSummaryTargets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
-  await expect(page.locator('.map-info-bubble.location')).toBeVisible();
-  const partialAvailabilitySignal=page.locator('.map-interactive-signal.capacity-partial');
+  await expect(page.getByRole('dialog',{name:'Vehicle and driver'}).getByRole('button',{name:'Approximate location',exact:true})).toBeVisible();
+  const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
   await expect(partialAvailabilitySignal).toBeVisible();
   await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
   const interactiveSignal=page.locator('.map-interactive-signal').first();
@@ -645,9 +648,9 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await page.locator('.map-info-bubble.truck').click();
   await expect(page.locator('.map-capacity-sheet')).toBeVisible();
   await expect(page.locator('.public-map-legend .radius')).toHaveCount(0);
-  await expect(page.locator('.public-map-legend .current-route')).toHaveText('Planned route');
+  await expect(page.locator('.public-map-legend .capacity-route-key').first()).toHaveText('Current route');
   await expect(page.locator('.public-map-legend .preferred-area')).toHaveText('Preferred area');
-  await expect(page.locator('.public-map-legend .corridor')).toHaveText('Preferred route');
+  await expect(page.locator('.public-map-legend .capacity-route-key').last()).toHaveText('Preferred route');
   await expect(page.locator('.public-map-legend')).not.toContainText('Next trip');
   await page.screenshot({path:path.join(captures,`${info.project.name}-selected-truck.png`),scale:'css'});
   const closeCard=page.getByRole('button',{name:'Close map signal details'});
@@ -658,10 +661,11 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect.poll(async()=>page.locator('.public-map-canvas,.leaflet-container').evaluateAll((elements:any[])=>{const [map,leaflet]=elements.map(element=>element.getBoundingClientRect().width);return Math.abs(map-leaflet);})).toBeLessThanOrEqual(2);
   await expect(page.locator('.capacity-overview-cell,.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible();
 
-  const emptyTruck=await findCapacitySignal(page,{status:'EMPTY'},(item:any)=>item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
+  const emptyTruck=await findCapacitySignal(page,{status:'EMPTY',routeScope:'CURRENT'},
+    (item:any)=>item.status==='EMPTY'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
   expect(emptyTruck).toBeTruthy();
   await page.goto(`/capacity?truck=${encodeURIComponent(emptyTruck.id)}`);
-  const emptyAvailabilitySignal=page.locator('.map-interactive-signal.capacity-empty');
+  const emptyAvailabilitySignal=page.locator('.map-current-route.capacity-empty');
   await expect(emptyAvailabilitySignal).toBeVisible({timeout:30_000});
   await expect(emptyAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bempty\b/);
@@ -673,7 +677,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
 test('visitor location is requested explicitly, centers the map, and may be refreshed',async({page,context}:{page:any;context:any})=>{
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.03,longitude:38.74});
-  await page.goto('/');await openCapacityFilters(page);
+  await page.goto('/?view=private');await openCapacityFilters(page);
   await expect(page.getByTestId('visitor-location-state')).toHaveCount(0);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location updated');
@@ -716,7 +720,7 @@ test('denied visitor location keeps the map usable and exposes a real retry',asy
       getCurrentPosition:(_success:any,failure:any)=>{(window as any).__locationRequestCount+=1;failure({code:1,PERMISSION_DENIED:1,TIMEOUT:3,POSITION_UNAVAILABLE:2});}
     }});
   });
-  await page.goto('/');await openCapacityFilters(page);
+  await page.goto('/?view=private');await openCapacityFilters(page);
   await expect(page.getByTestId('visitor-location-state')).toHaveCount(0);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
@@ -728,36 +732,55 @@ test('denied visitor location keeps the map usable and exposes a real retry',asy
   await expect.poll(()=>page.evaluate(()=>(window as any).__locationRequestCount)).toBe(2);
 });
 
-test('provider-name search filters the one Truck Market and truck details reach the microsite',async({page}:{page:any})=>{
-  await page.goto('/providers?q=BlueLine');
-  await expect(page).toHaveURL(/\?q=BlueLine$/);
-  await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
-  await expect(page.locator('.public-provider-map')).toHaveCount(0);
-  await expect(page.locator('.provider-area-market-marker')).toHaveCount(0);
-  const blueLineResponse=await page.request.get('/api/public/capacity?q=BlueLine');
-  expect(blueLineResponse.ok()).toBeTruthy();
-  const blueLineTrucks=(await blueLineResponse.json()).items;
-  expect(blueLineTrucks.length).toBeGreaterThan(0);
-  expect(blueLineTrucks.every((item:any)=>item.provider_name==='BlueLine Transport PLC')).toBe(true);
-  await page.goto(`/@${blueLineTrucks[0].provider_handle}`,{waitUntil:'domcontentloaded'});
+test('provider directory search reaches a transporter’s profile and reviewed public truck details',async({page}:{page:any})=>{
+  await page.goto('/providers?q=BlueLine',{waitUntil:'domcontentloaded'});
+  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('view')==='directory'&&url.searchParams.get('q')==='BlueLine');
+  const directory=page.getByTestId('transporter-directory');
+  await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
+  await directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
+  const publicFleet=directory.getByTestId('directory-fleet-list');
+  const publicTruck=publicFleet.getByRole('button').first();
+  await expect(publicTruck.locator('img[src^="/vehicle-configurations/"]')).toBeVisible();
+  const publicNumber=(await publicTruck.locator('small').innerText()).split(' · ')[0];
+  await publicTruck.click();
+  await expect(directory.getByTestId('directory-provider-card')).toContainText(publicNumber);
+  await page.goBack();
+  await expect(publicFleet).toBeVisible();
+  await page.goForward();
+  await expect(directory.getByTestId('directory-provider-card')).toContainText(publicNumber);
+  await directory.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+  await expect(publicFleet).toBeVisible();
+  await directory.getByRole('button',{name:'Show all transporters'}).click();
+  await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
+  await directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
+  const profile=directory.getByRole('link',{name:'View transporter profile'});
+  await expect(profile).toHaveAttribute('href','/@blueline-transport');
+  await profile.click();
   await expect(page.locator('.provider-handle')).toHaveText('Transport Provider');
-  await expect(page.locator('.provider-site-identity > p').first()).toHaveText(`@${blueLineTrucks[0].provider_handle}`);
+  await expect(page.locator('.provider-site-identity > p').first()).toHaveText('@blueline-transport');
   const documents=page.locator('.provider-profile-documents');
   await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();
   await expect(documents.locator('.verification-badge').first()).toBeVisible();
-  const map=page.locator('.provider-map-workbench');
+  const map=page.getByTestId('transporter-directory');
   await expect(map.locator('.leaflet-container')).toBeVisible();
-  await expect(page.locator('.provider-fleet-disclosure,.provider-truck-card')).toHaveCount(0);
-  await map.locator('.capacity-truck-map-marker').first().click();
-  await map.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  const detail=page.getByRole('dialog',{name:'Vehicle details',exact:true});
-  await expect(detail.locator('.truck-inspection-person.driver')).toBeVisible();
-  await detail.getByRole('button',{name:'Close map signal details'}).click();
-  await expect(detail).toHaveCount(0);
-  await expect(map.locator('.leaflet-container')).toBeVisible();
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const card=map.getByTestId('directory-provider-card');
+  const fleet=card.getByTestId('directory-fleet-list');
+  const truck=fleet.getByRole('button').first();
+  const number=await truck.locator('small').textContent();
+  await truck.click();
+  await expect(card).toContainText(number!.split(' · ')[0]);
+  await expect(card.getByText('Connected brokers',{exact:true})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Fleet vehicles'})).toBeVisible();
+  await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.locator('.provider-microsite')).not.toContainText('null → null');
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
+  await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+  await expect(fleet).toBeVisible();
+  await page.locator('.provider-site-back').getByRole('link',{name:'Find Transporters'}).click();
+  await expect(publicFleet).toBeVisible();
+  await directory.getByRole('button',{name:'Show all transporters'}).click();
+  await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
 });
 
 test('transporter map action keeps its trucks visible after visitor location refresh',async({page,context}:{page:any;context:any})=>{
@@ -893,8 +916,8 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await page.getByRole('combobox',{name:'Vehicle',exact:true}).selectOption(vehicleId);
   await page.getByLabel('Cargo summary').fill('Workshop machine parts');
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
-  await choosePlace(page,'Passing through city','Dire',/Dire Dawa, Ethiopia/i);
-  await expect(page.locator('input[name="passingPlaceRef"]')).toHaveValue(/\S+/);
+  await expect(page.getByRole('combobox',{name:'Passing through city (optional)',exact:true})).not.toHaveAttribute('required','');
+  await expect(page.locator('input[name="passingPlaceRef"]')).toHaveValue('');
   await choosePlace(page,'Destination','Adama',/Adama, Ethiopia/i);
   ownerEmail=`owner-${provider.suffix}@example.test`;await registeredTrackingOwner(service,ownerEmail);
   trackingPartyEmail=`dispatch-${provider.suffix}@example.test`;
@@ -905,6 +928,7 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await page.getByRole('button',{name:'Start Tracking'}).click();
   const created=await createResponse;expect(created.status()).toBe(201);
   shipmentId=(await created.json()).id;
+  expect(checked(await service.from('provider_shipments').select('passing_place_ref').eq('id',shipmentId).single()).passing_place_ref).toBeNull();
   await expect(page.getByText('Tracking started')).toBeVisible({timeout:10_000});
   await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Copy code',exact:true})).toHaveCount(0);
@@ -940,7 +964,7 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await test.step('tracking: link guest has restricted per-load detail without an email identity',async()=>{
    await page.context().clearCookies();const shared=await openTrackingFixtureLink(page,sharedLink);
    expect(shared.tracking.shipmentId).toBe(shipmentId);expect(shared.tracking.location).toBeNull();
-   await expect(page.locator('[data-route-stop]')).toHaveCount(3);
+   await expect(page.locator('[data-route-stop]')).toHaveCount(2);
    for(const name of['Open proof','Team access','Create Tracking link','Approve unloading','Publish review'])await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0);
    expect(checked(await service.from('profiles').select('id').eq('email',trackingPartyEmail))).toHaveLength(0);
    expect(checked(await service.from('access_email_deliveries').select('id').eq('recipient_email',trackingPartyEmail))).toHaveLength(0);
@@ -979,7 +1003,7 @@ test('assigned Driver shares only an approximate location during travel',async({
   const pair=await selectFixtureDrivingVehicle(page,'driver@loadgistic.local');
   await page.getByLabel('Cargo summary').fill('Workshop steel inputs');
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
-  await choosePlace(page,'Passing through city','Dire',/Dire Dawa, Ethiopia/i);
+  await choosePlace(page,'Passing through city (optional)','Dire',/Dire Dawa, Ethiopia/i);
   await choosePlace(page,'Destination','Adama',/Adama, Ethiopia/i);
   const ownerEmail=`location.owner.${Date.now()}@example.test`;await registeredTrackingOwner(pair.service,ownerEmail);
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
@@ -1040,7 +1064,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
     const mobileNav=page.getByRole('navigation',{name:'Mobile navigation'});
     await expect(mobileNav.getByRole('link')).toHaveCount(3);
     for(const label of ['Home','Network','Tracking'])await expect(mobileNav.getByRole('link',{name:label,exact:true})).toBeVisible();
-    await expect(mobileNav.getByRole('link',{name:'Capacity',exact:true})).toHaveCount(0);
+    await expect(mobileNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveCount(0);
     await expect(mobileNav.getByRole('link',{name:'Fleet',exact:true})).toHaveCount(0);
     await mobileNav.getByRole('button',{name:'More',exact:true}).click();
     const more=page.getByRole('dialog',{name:'More navigation'});
@@ -1094,7 +1118,8 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(summary).toBeVisible();
   await expect(summary.locator('.leaflet-container')).toBeVisible();
   await expect(summary.locator('.capacity-setting-truck-marker')).toBeVisible();
-  await expect(summary.locator('.capacity-setting-truck-label')).toContainText('Vehicle area');
+  await expect(summary.locator('.capacity-setting-truck-label')).toHaveText('Driver’s phone');
+  await expect(summary.locator('.capacity-setting-truck-marker + [data-source="MOBILE"]')).toBeVisible();
   await expect(summary.locator('.capacity-summary-map-header')).toBeVisible();
   await expect(summary.getByRole('navigation',{name:'Edit capacity signals'})).toBeVisible();
   await expect(summary.locator('.capacity-map-key')).toContainText('Preferred route');
@@ -1134,7 +1159,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   const availabilityText=await availabilityControl.getAttribute('aria-label');
   const emptyAvailability=Boolean(availabilityText?.includes('Available space: 100%'));
   const expectedCapacityColor=capacityStatusPresentation[emptyAvailability?'EMPTY':'PARTIAL'].color;
-  await expect(summary.locator(`path[stroke="${expectedCapacityColor}"]`).first()).toBeVisible();
+  await expect(summary.locator('.capacity-setting-current-route')).toHaveAttribute('stroke',capacityMapColors.planned);
   await expect(summary.locator('.capacity-setting-truck-marker-halo')).toHaveAttribute('stroke',expectedCapacityColor);
   await expect(summary.locator(`path[stroke="${capacityMapColors.location}"]`).first()).toBeVisible();
   await expect(summary.locator('.capacity-map-key')).toContainText(emptyAvailability?'Empty vehicle marker':'Partial vehicle marker');
@@ -1184,10 +1209,10 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Approximate current location'})).toHaveCount(0);
   await page.goto('/app/home/market');
   await expect(page).toHaveURL(/\/app\/home\/market$/);
-  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Analyze the Market'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Find Transporters'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
-  await expect(page.locator('.public-capacity-map')).toBeVisible();
+  await expect(page.getByTestId('transporter-directory')).toBeVisible();
   }finally{
     const routeIds=checked(await service.from('profile_routes').select('id').eq('provider_profile_id',actor.provider_profile_id));
     const capacityIds=vehicleId?checked(await service.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];
@@ -1219,9 +1244,17 @@ test('retired demand URLs redirect to the public supply market',async({page,requ
 test('login page never publishes fixture credentials',async({page}:{page:any})=>{
   await page.goto('/login');
   await expect(page.getByTestId('email-code-request-form').getByLabel('Email',{exact:true})).toHaveValue('');
-  await page.locator('details.auth-fixture-login>summary').click();
-  await expect(page.getByTestId('login-form').getByLabel('Email',{exact:true})).toHaveValue('');
-  await expect(page.getByTestId('login-form').getByLabel('Password')).toHaveValue('');
+  const fixture=page.locator('details.auth-fixture-login>summary');
+  if(await fixture.count()){
+    await fixture.click();
+    await expect(page.getByTestId('login-form').getByLabel('Email',{exact:true})).toHaveValue('');
+    await expect(page.getByTestId('login-form').getByLabel('Password')).toHaveValue('');
+  }else{
+    await expect(page.getByTestId('login-form')).toHaveCount(0);
+    const disabled=await page.request.post('/api/auth/login',{maxRedirects:0,form:{}});
+    expect(disabled.status()).toBe(303);
+    expect(new URL(disabled.headers().location,'http://localhost').searchParams.get('error')).toBe('Password login is available only for local fixture testing.');
+  }
   await expect(page.getByText('@loadgistic.local')).toHaveCount(0);
   await expect(page.getByText('Loadgistic123!',{exact:false})).toHaveCount(0);
 });

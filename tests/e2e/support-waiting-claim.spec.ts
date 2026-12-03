@@ -2,7 +2,7 @@ import {test,expect} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
-import {localAuditService} from './audit-helpers';
+import {createAuditUser,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 
 test.use({trace:'off',video:'off',screenshot:'off',actionTimeout:10000,navigationTimeout:30000});
@@ -17,7 +17,7 @@ test('member Waiting offers only the authoritative FIFO claim and repeats curren
  const marker=randomUUID();let staffId='',logout:undefined|(()=>Promise<unknown>),stage='EMPTY_QUEUE_PREFLIGHT';
  const diagnostics={stage:'',failureClass:'',authIds,memberChats,guestChats,cleanupFailure:'',cleanupVerified:false,reads:[] as {stage:string;status:number;rejected:boolean}[]};
  async function identity(role:'SUPPORT'|'DRIVER',index:number){
-  const created=await db.auth.admin.createUser({email:`claim144-${marker}-${role.toLowerCase()}-${index}@example.test`,email_confirm:true,
+  const created=await createAuditUser(db,{email:`claim144-${marker}-${role.toLowerCase()}-${index}@example.test`,email_confirm:true,
    user_metadata:{full_name:role==='SUPPORT'?'Synthetic claim Support':`Synthetic claim member ${String(index).padStart(2,'0')}`},
    app_metadata:{fixture_source:'loadgistic',audit_case:'support-waiting-claim-144'}});
   if(created.error||!created.data.user)throw Error('LOCAL_CLAIM_IDENTITY_FAILED');

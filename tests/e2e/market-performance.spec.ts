@@ -8,15 +8,25 @@ test('low-end phone automatically loads viewport pages and settles after panning
   const client=await context.newCDPSession(page);
   try{
   await client.send('Emulation.setCPUThrottlingRate',{rate:6});
+  const completedViewports=new Map<string,number>();
   const viewports:string[]=[];let overviewRequests=0;const startedAt=Date.now();const responses:{status:number;elapsedMs:number;viewport:string}[]=[];let failedRequests=0;
-  page.on('response',(response:any)=>{const url=new URL(response.url());if(url.pathname==='/api/public/capacity')responses.push({status:response.status(),elapsedMs:Date.now()-startedAt,viewport:url.searchParams.get('viewport')||''});});
+  page.on('response',async(response:any)=>{
+    const url=new URL(response.url());if(url.pathname!=='/api/public/capacity')return;
+    const viewport=url.searchParams.get('viewport')||'',received=Date.now();
+    responses.push({status:response.status(),elapsedMs:received-startedAt,viewport});
+    // Rendering the first page can dismiss the placeholder while more cursor pages still load.
+    try{
+      const pageData=await response.json();
+      if(response.ok()&&pageData.hasMore===false&&!pageData.filterError)completedViewports.set(viewport,received);
+    }catch{/* A newer pan can cancel an older request before its body arrives. */}
+  });
   page.on('requestfailed',(request:any)=>{if(new URL(request.url()).pathname==='/api/public/capacity')failedRequests++;});
   page.on('request',(request:any)=>{
     const url=new URL(request.url());if(url.pathname!=='/api/public/capacity')return;
     if(url.searchParams.has('overview'))overviewRequests+=1;
     viewports.push(url.searchParams.get('viewport')||'');
   });
-  await page.goto('/');
+  await page.goto('/?view=private');
   try{await expect(page.locator('.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible({timeout:20000});}
   catch{throw new Error('MAP_STARTUP_DIAGNOSTIC '+JSON.stringify({requests:viewports.length,responses,failedRequests}));}
   // Initial server-rendered markers precede the debounced viewport fetch.
@@ -29,7 +39,8 @@ test('low-end phone automatically loads viewport pages and settles after panning
   await page.mouse.move(box!.x+box!.width*.3,box!.y+box!.height*.55,{steps:5});await page.mouse.up();
   await expect.poll(()=>viewports.at(-1),{timeout:10000}).not.toBe(before);
   expect(overviewRequests).toBe(0);
-  await expect.poll(()=>responses.filter(response=>response.viewport===viewports.at(-1)).length,{timeout:30000}).toBeGreaterThan(0);
+  const destination=viewports.at(-1)!;
+  await expect.poll(()=>completedViewports.get(destination)||0,{timeout:30000}).toBeGreaterThanOrEqual(panStartedAt);
   expect(responses.filter(response=>response.viewport===viewports.at(-1)).at(-1)?.status).toBe(200);
   await expect(page.locator('.public-feed-overlay.loading,.public-feed-overlay.error')).toHaveCount(0,{timeout:30000});
   console.info(`MAP_VIEWPORT_SETTLE_MS=${Date.now()-panStartedAt}`);

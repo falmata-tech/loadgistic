@@ -40,7 +40,7 @@ test('held duty invalid worker and malformed readonly status still fail closed',
 test('exact duty manifest matches the checked-in synthetic vehicle, assignment and migration',()=>{
   const fixture=JSON.parse(readFileSync(new URL('../resources/fixtures/managed-market.json',import.meta.url)));
   const manifest=JSON.parse(readFileSync(new URL('../resources/fixtures/demo-world-duty.json',import.meta.url)));
-  const sql=readFileSync(new URL('../supabase/migrations/198_demo_world_vehicle_duty.sql',import.meta.url),'utf8');
+  const sql=readFileSync(new URL('../supabase/migrations/198_demo_world_vehicle_duty.sql',import.meta.url),'utf8')+readFileSync(new URL('../supabase/migrations/293_vehicle_numbers.sql',import.meta.url),'utf8');
   const vehicle=fixture.tables.vehicles.find(row=>row.id===manifest.vehicle_key);
   const assignment=fixture.tables.driver_vehicle_assignments.find(row=>row.vehicle_id===vehicle.id&&row.active);
   const capacity=fixture.tables.capacities.find(row=>row.vehicle_id===vehicle.id);

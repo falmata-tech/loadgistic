@@ -68,7 +68,7 @@ begin
  perform accept_content_policy(provider_actor,'2026-10-09');perform accept_content_policy(customer,'2026-10-09');
  vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"Session truck","plate":"SESSION-229","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
- workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','BROKER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','SHIPPER'))->>'id')::uuid;
  foreign_workspace:=(business_workspace_create(outsider,jsonb_build_object('name','Synthetic foreign broker','handle','session229-'||left(outsider::text,12),'kind','BROKER'))->>'id')::uuid;
  select w.version into version from business_workspaces w where id=workspace;
  result:=business_workspace_command(customer,workspace,jsonb_build_object('action','INVITE','expectedVersion',version,'email','session229-'||staff||'@example.invalid','role','STAFF','capacity',false,'tracking',true));

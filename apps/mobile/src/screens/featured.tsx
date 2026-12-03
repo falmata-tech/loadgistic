@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {FeaturedSponsors} from '../components/featured-sponsors';
 import {useCallback,useMemo,useState} from 'react';
 import {Link,useFocusEffect} from 'expo-router';
@@ -34,7 +35,7 @@ export default function FeaturedScreen(){
  const first=feature?.programme.find(entry=>entry.slot!==null),last=[...(feature?.programme||[])].reverse().find(entry=>entry.slot!==null);
  const phase=first&&last?programmeState(first.startsAt,last.endsAt,now):'';
  const phaseLabel=phase==='Finished'?'Showcase finished':phase==='Upcoming'?'Scheduled':phase;
- const dateLabel=feature?new Intl.DateTimeFormat(locale==='am'?'am-ET':locale==='om'?'om-ET':'en-US',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric'}).format(new Date(`${feature.date}T12:00:00Z`)):'';
+ const dateLabel=feature?formatWeekdayDate(feature.date,locale,{year:false}):'';
  const curatedHeadline=curatedFeaturedHeadline(feature?.headline);
  useForegroundRefresh(query.refresh,Boolean(feature),60000);
  useFocusEffect(useCallback(()=>{setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer);},[]));

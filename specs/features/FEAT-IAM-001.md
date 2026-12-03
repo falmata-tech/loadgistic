@@ -805,3 +805,29 @@ Opening Account must exercise its embedded profile and security controls rather
 than fail because an artificial fixture skipped a required signup record.
 `tests/e2e/account-security.spec.ts` still verifies both-inbox confirmation,
 active-work blockers, forged-target denial and retained-history deactivation.
+
+
+### Business and transporter usernames
+
+A broker or enterprise chooses its workspace’s unique @username during workspace creation. Owners, admins and invited members sign in with verified email and use that workspace with their assigned permissions. The business account displays the selected workspace’s @username. An earlier personal reservation remains private, and a founder can choose that same name for their business if no other entity owns it.
+
+Transporters, fleet drivers and platform staff choose their username when entering those roles. An independent provider can also use their username as their published transporter identity. Publishing remains subject to the existing profile and directory rules. Employee identities remain private. Existing memberships, assignments and tracking history retain their original user IDs.
+
+### URL identity and record scope — December 3
+
+Given an account, vehicle or private operational record is linked\
+When a user opens its canonical or supported legacy URL\
+Then the public account uses its unique chosen @handle, vehicle references use
+the canonical LG-VEH number where a public reference is needed, and private
+records retain their immutable opaque IDs\
+And aliases resolve to the same record without replacing its UUID, assignment,
+membership, history or grants\
+And malformed encoding, external return destinations, duplicated selectors and
+cross-provider vehicle references cannot select or grant another record.
+
+Given someone knows or guesses a private record URL\
+When they open it without the current membership and exact record grant\
+Then the server denies private data independently of the URL's label, browser
+history, selected tab or supplied example flag\
+And an authorized member can retain distinct permitted workspaces in separate
+tabs without their records being combined or permissions being broadened.

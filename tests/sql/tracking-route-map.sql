@@ -13,7 +13,7 @@ begin
  end loop;
 end $registered229$;
 do $test$
-declare owner_id uuid:=gen_random_uuid();driver_id uuid;truck_id uuid;s_id uuid:=gen_random_uuid();other_id uuid:=gen_random_uuid();provider_id uuid:=gen_random_uuid();other_provider uuid:=gen_random_uuid();
+declare owner_id uuid:=gen_random_uuid();driver_id uuid;truck_id uuid;s_id uuid:=gen_random_uuid();other_id uuid:=gen_random_uuid();provider_id uuid:=gen_random_uuid();other_provider uuid:=gen_random_uuid();direct_id uuid:=gen_random_uuid();
  session_id uuid:=gen_random_uuid();installation_id uuid:=gen_random_uuid();installation_secret text:=encode(gen_random_bytes(32),'hex');lease_digest text:=encode(gen_random_bytes(32),'hex');
  cities text[];command jsonb;result jsonb;binding jsonb;recipient_digest text:=repeat('8',64);revision text;invalid_city text:='route-invalid-'||gen_random_uuid();private_name text;
 begin
@@ -34,7 +34,15 @@ begin
   'vehicle_id',truck_id,'origin_place_ref',cities[1],'passing_place_ref',cities[2],'destination_place_ref',cities[3],
   'cargo_summary','Synthetic route map regression','customer_email','route-owner@example.invalid','customer_email_digest',recipient_digest,
   'expected_delivery_date',(current_date+2)::text,'tracking_mode','LOCATION_AND_STATUS','tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex'));
- begin perform create_provider_tracking_with_recipients(owner_id,command-'passing_place_ref');raise exception 'MISSING_PASSING_CITY_ALLOWED';exception when raise_exception then if sqlerrm<>'LOCALITY_REQUIRED' then raise;end if;end;
+ perform create_provider_tracking_with_recipients(owner_id,(command-'passing_place_ref')||jsonb_build_object(
+  'id',direct_id,'code','LGX-'||upper(substr(replace(direct_id::text,'-',''),1,8)),
+  'tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex')));
+ result:=provider_guest_tracking_for_recipient(direct_id,recipient_digest);
+ if result is null or jsonb_array_length(result->'route') is distinct from 2
+  or result->'route'->0->>'placeRef' is distinct from cities[1]
+  or result->'route'->1->>'placeRef' is distinct from cities[3]
+  or (select passing_place_ref from provider_shipments where id=direct_id) is not null
+ then raise exception 'DIRECT_PROVIDER_ROUTE_NOT_PRESERVED';end if;
  begin perform create_provider_tracking_with_recipients(owner_id,command||jsonb_build_object('passing_place_ref',cities[1]));raise exception 'REPEATED_PASSING_CITY_ALLOWED';exception when raise_exception then if sqlerrm<>'ROUTE_LOCATIONS_MUST_DIFFER' then raise;end if;end;
  begin perform create_provider_tracking_with_recipients(owner_id,command||jsonb_build_object('origin_place_ref',' '||cities[2]||' '));raise exception 'PADDED_REPEATED_CITY_ALLOWED';exception when raise_exception then if sqlerrm<>'ROUTE_LOCATIONS_MUST_DIFFER' then raise;end if;end;
  begin perform create_provider_tracking_with_recipients(owner_id,command||jsonb_build_object('origin_place_ref',invalid_city));raise exception 'INVALID_ENDPOINT_CREATE_ALLOWED';exception when raise_exception then if sqlerrm<>'LOCALITY_REQUIRED' then raise;end if;end;
@@ -44,6 +52,8 @@ begin
  if jsonb_array_length(result->'route')<>3 or result->'route'->1->>'placeRef' is distinct from cities[2] then raise exception 'ORDERED_ROUTE_PROJECTION_MISSING';end if;
  if result::text like '%ROUTE-MAP-AUDIT%' or result::text like '%route-owner@example.invalid%' or result::text like '%proof_storage_path%' then raise exception 'PRIVATE_MAP_PROJECTION_LEAK';end if;
  if result->'public_truck_summary'->>'make' is distinct from 'Tracking route audit' then raise exception 'PUBLIC_TRUCK_IDENTITY_MISSING';end if;
+ if public.capacity_public_policy_allows(truck_id) or exists(select 1 from public.example_market_vehicle_ids() e where e.vehicle_id=truck_id)
+   or public.capacity_sharing_mode(truck_id)<>'PRIVATE' then raise exception 'SHIPMENT_CREATED_PUBLIC_CAPACITY';end if;
  if result->'public_truck_summary'->>'driverName' is distinct from 'Synthetic' or result->'public_truck_summary'->>'driverPhone' is not null or result->'public_truck_summary'->>'contactPhone' is not null then raise exception 'HIDDEN_CONTACT_OR_FULL_NAME_LEAK';end if;
  foreach private_name in array array[E'Synthetic\tPrivateSurname',E'  Synthetic\nPrivateSurname  '] loop
   update profiles set full_name=private_name where id=driver_id;
@@ -93,7 +103,9 @@ begin
  if result->'current_location' is distinct from 'null'::jsonb or jsonb_array_length(result->'route')<>2 then raise exception 'TERMINAL_MAP_LOCATION_OR_ROUTE';end if;
  update provider_tracking_recipients set revoked_at=clock_timestamp() where shipment_id=s_id;
  if provider_guest_tracking_for_recipient(s_id,recipient_digest) is not null then raise exception 'REVOKED_ROUTE_READ';end if;
- if has_function_privilege('anon','public.tracking_route_projection(uuid)','execute') or has_function_privilege('authenticated','public.tracking_public_truck_summary(uuid)','execute') then raise exception 'DIRECT_MAP_RPC_EXPOSURE';end if;
+ if has_function_privilege('anon','public.tracking_route_projection(uuid)','execute')
+   or exists(select 1 from unnest(array['anon','authenticated','service_role']) r
+     where has_function_privilege(r,'public.tracking_public_truck_summary(uuid)','execute')) then raise exception 'DIRECT_MAP_RPC_EXPOSURE';end if;
  raise notice 'PASS: required/distinct catalog route, ordered snapshots, legacy route, narrow identity and authorization';
 end $test$;
 rollback;

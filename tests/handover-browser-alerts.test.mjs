@@ -18,8 +18,8 @@ test('saved approval delivery is silent on baseline, deduplicated, independent f
  assert.deepEqual(tracker.next({unreadCount:0,items:[{...item,unread:false}]}),[]);tracker.reset();assert.deepEqual(tracker.next({unreadCount:1,items:[item]}),[]);
 });
 test('system clicks accept only known same-site workflows; workers cache no private traffic',()=>{
- for(const path of ['/support/'+id,'/app/provider-shipments/'+id,'/shipment-detail?id='+id])assert.equal(safeNotificationPath(path),path);
- for(const path of ['/brokerage/'+id,'/about#transport-chat','/arrange-transport','https://evil.test','//evil.test','/admin','/support/../admin','/app/provider-shipments/'+id+'?token=secret','javascript:alert(1)'])assert.equal(safeNotificationPath(path),null);
+ for(const path of ['/support/'+id,'/app/provider-shipments/'+id,'/shipment-detail?id='+id,'/app/capacity-review/'+id,'/manage-capacity?vehicleId='+id])assert.equal(safeNotificationPath(path),path);
+ for(const path of ['/brokerage/'+id,'/about#transport-chat','/arrange-transport','https://evil.test','//evil.test','/admin','/app/home','/app/fleet/'+id,'/support/../admin','/app/provider-shipments/'+id+'?token=secret','javascript:alert(1)'])assert.equal(safeNotificationPath(path),null);
  const root=readFileSync(new URL('../public/loadgistic-alerts-sw.js',import.meta.url),'utf8'),mobile=readFileSync(new URL('../apps/mobile/public/loadgistic-alerts-sw.js',import.meta.url),'utf8');assert.equal(root,mobile);assert.doesNotMatch(root,/addEventListener\(['"]fetch|caches\.|pushManager|acknowledge/);
 });
 test('unsupported browser never prevents normal alerts or requests permission',async()=>{
@@ -35,7 +35,8 @@ test('browser opt-in, cross-adapter duplicate claims, safe scope cleanup and del
  for(const name of names)Object.defineProperty(globalThis,name,{configurable:true,value:values[name]});
  try{
   const first=createBrowserAlertDelivery('same-fixture'),second=createBrowserAlertDelivery('same-fixture');assert.equal(await first.prepare(),'OFF');assert.equal(requested,0,'Mount never prompts');permission='denied';assert.equal(await first.toggle(),'DENIED');assert.equal(first.enabled(),false);
-  permission='granted';registrationFails=true;assert.equal(await first.toggle(),'UNAVAILABLE');assert.equal(first.enabled(),false);registrationFails=false;assert.equal(await first.toggle(),'ON');assert.equal(await second.prepare(),'ON');
+  permission='granted';assert.equal(first.status(),'OFF');assert.equal(first.enabled(),false);
+  registrationFails=true;assert.equal(await first.toggle(),'UNAVAILABLE');assert.equal(first.enabled(),false);registrationFails=false;assert.equal(await first.toggle(),'ON');assert.equal(await second.prepare(),'ON');
   const input={eventKey:'handover:'+id+':'+approvedAt,body:'Unloading approved · Tracking completed',href:'/app/provider-shipments/'+id};
   const delivered=await Promise.all([first.deliver(input),second.deliver(input)]);assert.deepEqual(delivered.sort(),[false,true]);assert.equal(notifications.length,1);assert.deepEqual(notifications[0].data,{href:input.href,category:'handover'});
   assert.equal(await first.deliver({...input,eventKey:'bad',href:'https://evil.test'}),false);await first.reconcile('chat',[]);assert.equal(notifications[0].closed,undefined);await first.reconcile('handover',[]);assert.equal(notifications[0].closed,true);

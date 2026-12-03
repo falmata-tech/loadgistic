@@ -31,3 +31,13 @@ test('native removal accepts only the exact authenticated provider photo path',(
   assert.throws(()=>cargoPhotoRemovePath(invalid),/Invalid photo/);
  }
 });
+
+test('route photos accept one route and one vehicle, and retain that route during camera or gallery upload',()=>{
+ const scoped=cargoPhotoCollectionPath(vehicle,photo);
+ assert.equal(cargoPhotoApiPathAllowed(scoped,'GET'),true);
+ assert.equal(cargoPhotoApiPathAllowed(scoped+'&routeId='+photo,'GET'),false);
+ assert.equal(cargoPhotoApiPathAllowed(scoped+'&workspace=other','GET'),false);
+ assert.equal(cargoPhotoApiPathAllowed(scoped.replace(photo,'invalid'),'GET'),false);
+ assert.throws(()=>cargoPhotoUploadCommand(vehicle,'UPLOAD',undefined,'not-a-route'),/Invalid route/);
+ assert.deepEqual(cargoPhotoUploadCommand(vehicle,'UPLOAD',undefined,photo),{vehicleId:vehicle,source:'UPLOAD',routeId:photo});
+});

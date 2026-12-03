@@ -1,5 +1,17 @@
 # Security failures we must not repeat
 
+## December 2 freight owner verification and Capacity review authority
+
+A provider-started shipment used a saved session workspace for other-load
+verification. The team attachment writes a separate, revocable sharing record.
+A checkout test that set the session workspace directly missed this discrepancy.
+Use the actual attach and detach commands and verify a second customer's
+readback on the same truck. A second regression moved a Loading review from a
+fleet owner to a driver: the old form could still publish as confirmed.
+The Capacity maintainer owns the current-recipient and exact-event checks in
+migrations 256–258 and the rollback regressions in FEAT-CAP/TRK-001. Repeat on
+the target ledger before release.
+
 ## November 24 profile navigation retained the previous document policy
 
 The owner's Chrome session reached `/@fikru-desta-transport` from the market.

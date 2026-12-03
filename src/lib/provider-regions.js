@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from './date-calendar.js';
 export const PROVIDER_REGIONS=Object.freeze([
   {code:'ADDIS_ABABA',label:'Addis Ababa'},
   {code:'AFAR',label:'Afar'},
@@ -50,7 +51,7 @@ export function regionalExpoWeekForDate(value){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number.isNaN(parsed.getTime()))throw new Error('FEATURED_DATE_INVALID');
   const day=parsed.getUTCDay();
   const monday=new Date(parsed);monday.setUTCDate(parsed.getUTCDate()-(day===0?6:day-1));
-  return REGIONAL_EXPO_WEEK.map((group,index)=>{const current=new Date(monday);current.setUTCDate(monday.getUTCDate()+index);return {...group,date:current.toISOString().slice(0,10),dateLabel:new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(current)};});
+  return REGIONAL_EXPO_WEEK.map((group,index)=>{const current=new Date(monday);current.setUTCDate(monday.getUTCDate()+index);return {...group,date:current.toISOString().slice(0,10),dateLabel:formatWeekdayDate(current.toISOString().slice(0,10),'en-US')};});
 }
 
 export function inferProviderRegion(placeRef,label){

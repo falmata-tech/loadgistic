@@ -102,7 +102,7 @@ test('unified account access keeps one responsive and touch-sized task',async({p
     const email=emailForm.locator('input[type="email"]');
     const emailAction=emailForm.getByRole('button',{name:/email.*code|continue.*email/i});
     const google=page.getByRole('button',{name:'Continue with Google'});
-    const back=page.getByRole('link',{name:/Back to Open Market/i});
+    const back=page.locator('main').getByRole('link',{name:'Find Transporters',exact:true});
     await expect(emailForm).toBeVisible();
     await expect(google).toHaveCount(0);
     await expect(page.locator('.auth-context-panel')).toHaveCount(0);
@@ -226,8 +226,8 @@ test('administration and support workspaces have no serious accessibility violat
   }
 });
 
-test('public filters support keyboard entry, Escape, and trigger focus restoration', async ({ page }: { page: Page }) => {
-  await page.goto('/');
+test('public preview filters support keyboard entry, Escape, and trigger focus restoration', async ({ page }: { page: Page }) => {
+  await page.goto('/?view=private');
   const trigger = page.getByRole('button', { name: /^Vehicle filters/ });
   await expect(trigger).toBeEnabled({timeout:30_000});
   await trigger.focus();

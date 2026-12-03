@@ -1,9 +1,12 @@
+export const metadata={"title":"Manage vehicle","description":"Manage this vehicle, its assigned driver, documents, capacity and location source.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import {Text,Localized} from '@/components/localization';
 import {notFound,redirect} from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import {ArrowLeft,FileCheck2,Gauge,MapPin,RefreshCw,Truck,UserRound} from 'lucide-react';
 import {requireUser} from '@/lib/auth';
+import {readCapacityReviews} from '@/lib/capacity-reviews';
 import {getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
 import {PageHeader} from '@/components/page-header';
 import {Flash} from '@/components/flash';
@@ -24,14 +27,14 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
  const user=await requireUser();
  if(!canManageProviderVehicles(user))redirect('/app/home');
  const [{id},query]=await Promise.all([params,searchParams]);
- const workspace=await getProviderCapacityWorkspace(user);
+ const [workspace,reviews]=await Promise.all([getProviderCapacityWorkspace(user),readCapacityReviews(user.id)]);
  const vehicle:any=workspace.vehicles.find((item:any)=>item.id===id);
  if(!vehicle)notFound();
  const view=['details','documents','location'].includes(query.view||'')?query.view:'signals';
  const verification=view==='documents'?await getVerificationCenter(user):null;
  const publication=view==='details'||view==='signals'?await getProviderPublication(user):null;
  const current:any=workspace.capacities.find((item:any)=>item.vehicle_id===id);
- const option={id:String(vehicle.id),label:String(vehicle.label),make:String(vehicle.make||''),model:String(vehicle.model||''),cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''),plate:String(vehicle.plate||''),platformNumber:String(vehicle.platform_number||''),driver:vehicle.assigned_driver||null,driverLocation:vehicle.driver_location||null,locationSelection:vehicle.location_selection,current:current?JSON.parse(JSON.stringify(current)):null};
+ const option={id:String(vehicle.id),label:String(vehicle.label),make:String(vehicle.make||''),model:String(vehicle.model||''),cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''),plate:String(vehicle.plate||''),platformNumber:String(vehicle.platform_number||''),driver:vehicle.assigned_driver||null,driverLocation:vehicle.driver_location||null,locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true,current:current?JSON.parse(JSON.stringify(current)):null};
  const selfAssigned=vehicle.assigned_driver?.id===user.id;
  const path='/app/fleet/'+id;
  return <div className={'page fleet-truck-detail-page '+styles.page}>
@@ -46,14 +49,14 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
   </Localized>
   {view==='signals'?<>
    {publication?<ProviderPublicationNotice publication={publication}/>:null}
-   <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={path} canManagePreferredCoverage canUploadPhoto={selfAssigned&&user.role==='DRIVER'} canRemovePhoto renderedAt={Date.now()}/></section>
+   <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={path} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
   </>:null}
   {view==='details'?<>
    <section className={styles.surface}><div className={styles.sectionHeading}><h2><Text message="Vehicle details"/></h2><TruckDetailsEditor vehicle={vehicle}/></div>
     <dl className={styles.detailFacts}><div><dt><Text message="Vehicle number"/></dt><dd>{vehicle.platform_number}</dd></div><div><dt><Text message="Plate number"/></dt><dd>{vehicle.plate||'—'}</dd></div><div><dt><Text message="Cargo configuration"/></dt><dd><Text message={vehicle.cargo_configuration||vehicle.category}/></dd></div><div><dt><Text message="How do you use this vehicle?"/></dt><dd><Text message={vehicle.use_basis==='OWNED'?'I own this vehicle':vehicle.use_basis==='FINANCED'?'I am buying this vehicle through financing':vehicle.use_basis==='PERMISSION'?'I rent it or have permission to use it':'Not set'}/></dd></div></dl>
     <Localized as="section" copy={['aria-label']} aria-label="Vehicle driver" className={styles.driverStrip}><UserRound aria-hidden="true"/><span>{vehicle.assigned_driver?.name||<Text message="No driver assigned"/>}</span><Link href={'/app/home/vehicles?view=drivers&vehicle='+id+(vehicle.assigned_driver?.id?'&driver='+vehicle.assigned_driver.id:'')}>{vehicle.assigned_driver?<Text message="Manage driver"/>:<Text message="Assign driver"/>}</Link></Localized>
     <TruckAuthorityBadges authority={vehicle.authority}/>
-    {vehicle.trailer_interchangeable?<div className={styles.sectionHeading}><div><h3><Text message="Attached trailer"/></h3><p className="meta">{vehicle.cargo_configuration}</p></div><WorkspaceTaskDialog title="Attached trailer" triggerLabel="Update trailer"><form className="stack" action={'/api/fleet/vehicles/'+id+'/trailer'} method="post"><label htmlFor="attached-trailer"><Text message="Currently attached trailer"/><select id="attached-trailer" name="cargoConfiguration" defaultValue={vehicle.cargo_configuration}>{(vehicle.supported_trailer_configurations||[]).map((configuration:string)=><option key={configuration} value={configuration}>{configuration.replace('Tractor + ','')}</option>)}</select></label><button className="button success"><RefreshCw aria-hidden="true"/><Text message="Update trailer"/></button></form></WorkspaceTaskDialog></div>:null}
+    {vehicle.trailer_interchangeable?<div className={styles.sectionHeading}><div><h3><Text message="Attached trailer"/></h3><p className="meta"><Text message={vehicle.cargo_configuration}/></p></div><WorkspaceTaskDialog title="Attached trailer" triggerLabel="Update trailer"><form className="stack" action={'/api/fleet/vehicles/'+id+'/trailer'} method="post"><label htmlFor="attached-trailer"><Text message="Currently attached trailer"/><select id="attached-trailer" name="cargoConfiguration" defaultValue={vehicle.cargo_configuration}>{(vehicle.supported_trailer_configurations||[]).map((configuration:string)=><option key={configuration} value={configuration}>{configuration.replace('Tractor + ','')}</option>)}</select></label><button className="button success"><RefreshCw aria-hidden="true"/><Text message="Update trailer"/></button></form></WorkspaceTaskDialog></div>:null}
    </section>
    {publication?<TruckPublicationControl vehicleId={id} state={vehicle.publication_status} publication={publication} returnTo={path+'?view=details'}/>:null}
    <section className={styles.lifecycle}><div><h3><Text message="Retire vehicle"/></h3><p><Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/></p></div><VehicleLifecycleControl id={id}/></section>

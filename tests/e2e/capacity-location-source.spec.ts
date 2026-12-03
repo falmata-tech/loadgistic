@@ -3,7 +3,7 @@ import {locationSourceKind} from '../../src/lib/location-source.js';
 
 test('capacity map combines location sources with load status and clears them on desktop and phone',async({page},info)=>{
   test.setTimeout(90_000);
-  await page.goto('/',{waitUntil:'domcontentloaded'});
+  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   const trigger=page.locator('.capacity-map-controls .capacity-filter-trigger');
   await expect(trigger).toBeEnabled();
   await trigger.click();
@@ -22,7 +22,7 @@ test('capacity map combines location sources with load status and clears them on
   await trigger.click();
   await expect(dialog.locator('input[name="locationSource"]')).toHaveValue('GPS,MOBILE');
   await dialog.getByRole('link',{name:'Clear',exact:true}).click();
-  await expect(page).toHaveURL(/\/$/,{timeout:20_000});
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.toString()==='view=private',{timeout:20_000});
   await trigger.click();
   await expect(dialog.locator('input[name="locationSource"]')).toHaveValue('');
   await expect(dialog.locator('input[name="status"]')).toHaveValue('');

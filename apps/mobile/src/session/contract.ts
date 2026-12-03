@@ -7,7 +7,7 @@ export type BusinessInvitationIdentity = {id:string;workspaceId:string;businessN
 export type AccountSession = {
   accessToken: string; refreshToken: string; expiresAt: number;
   state: 'ACTIVE' | 'JOIN_FLEET' | 'ONBOARDING';
-  user: { id: string; name: string; email: string; role: string; platformRole?:string;providerWorkspaceAvailable?:boolean;businessWorkspaceEligible?:boolean;businessWorkspaces?:BusinessWorkspaceIdentity[];businessInvitations?:BusinessInvitationIdentity[];selectedBusinessWorkspace?:BusinessWorkspaceIdentity|null; providerAccountName?:string|null;organizationName: string | null; businessName: string | null; operatingModel?: string | null; review?:true; ownsProviderAccount?:boolean; canManageFleet?:boolean; drivesTruck?:boolean; currentDriverId?:string|null; currentDrivenVehicleId?:string|null };
+  user: { id: string; name: string; email: string; username?:string;usernameChosen?:boolean; role: string; platformRole?:string;providerWorkspaceAvailable?:boolean;businessWorkspaceEligible?:boolean;businessWorkspaces?:BusinessWorkspaceIdentity[];businessInvitations?:BusinessInvitationIdentity[];selectedBusinessWorkspace?:BusinessWorkspaceIdentity|null; providerAccountName?:string|null;organizationName: string | null; businessName: string | null; operatingModel?: string | null; review?:true; ownsProviderAccount?:boolean; canManageFleet?:boolean; drivesTruck?:boolean; currentDriverId?:string|null; currentDrivenVehicleId?:string|null };
   access: { granted: boolean; status: string } | null;
 };
 const record = (value: unknown): Record<string, unknown> => {
@@ -26,6 +26,11 @@ export function parseSession(value: unknown): AccountSession {
   if (typeof data.expiresAt !== 'number' || !Number.isFinite(data.expiresAt) || data.expiresAt <= 0) throw new Error('Invalid sign-in response');
   const access = state === 'ACTIVE' ? record(data.access) : null;
   if (access && (typeof access.granted !== 'boolean' || typeof access.status !== 'string')) throw new Error('Invalid sign-in response');
+  // Old servers omit both fields. Keep the identity signed in and require a confirmed claim before opening the workspace.
+  const username=typeof user.username==='string'?user.username:'';
+  const usernameChosen=user.usernameChosen===true;
+  if(('username' in user||'usernameChosen' in user)&&((typeof user.username!=='string'&&user.username!==null)||typeof user.usernameChosen!=='boolean'||username.length>64||
+    usernameChosen&&!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(username)))throw new Error('Invalid sign-in response');
   const business = parseBusinessIdentity(user, text(user.id,128), role);
   const capabilities: Pick<AccountSession['user'],'ownsProviderAccount'|'canManageFleet'|'drivesTruck'|'currentDriverId'|'currentDrivenVehicleId'> = {};
   if (['ownsProviderAccount','canManageFleet','drivesTruck','currentDriverId','currentDrivenVehicleId'].some(key => key in user)) {
@@ -42,7 +47,7 @@ export function parseSession(value: unknown): AccountSession {
   return {
     accessToken: text(data.accessToken), refreshToken: text(data.refreshToken), expiresAt: data.expiresAt,
     state: state as AccountSession['state'],
-    user: { id: text(user.id, 128), name: text(user.name, 200), email: text(user.email, 254), role,...(user.providerAccountName!==undefined?{providerAccountName:optional(user.providerAccountName)}:{}), organizationName: optional(user.organizationName), businessName: optional(user.businessName), operatingModel: ['COMPANY_DRIVER','OWNER_OPERATOR','SELF_MANAGED_DRIVER','FLEET_TRANSPORTER'].includes(String(user.operatingModel)) ? String(user.operatingModel) : null,...(user.review===true?{review:true as const}:{}),...capabilities,...business },
+    user: { username,usernameChosen,id: text(user.id, 128), name: text(user.name, 200), email: text(user.email, 254), role,...(user.providerAccountName!==undefined?{providerAccountName:optional(user.providerAccountName)}:{}), organizationName: optional(user.organizationName), businessName: optional(user.businessName), operatingModel: ['COMPANY_DRIVER','OWNER_OPERATOR','SELF_MANAGED_DRIVER','FLEET_TRANSPORTER'].includes(String(user.operatingModel)) ? String(user.operatingModel) : null,...(user.review===true?{review:true as const}:{}),...capabilities,...business },
     access: access ? { granted: access.granted as boolean, status: access.status as string } : null,
   };
 }

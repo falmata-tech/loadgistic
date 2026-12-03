@@ -27,7 +27,7 @@ function migrationBuckets(){
 }
 
 function fake({occupied=false,enabled=false,catalog=2,failTable=null,places=[],databaseClockOffset=0,hideSeedCapacity=false,
-  buckets=migrationBuckets(),storageEntries={},bucketError=false,storageError=false}={}){
+  buckets=migrationBuckets(),storageEntries={},bucketError=false,storageError=false,usernameSchema=true}={}){
   const calls=[],users=[],saved=new Map();
   saved.set('place_catalog',structuredClone(places));
   const normalProviderId=randomUUID(),normalVehicleId=randomUUID();
@@ -75,6 +75,11 @@ function fake({occupied=false,enabled=false,catalog=2,failTable=null,places=[],d
   },async rpc(name,args){
     calls.push(['rpc',name,args]);
     if(name==='demo_world_status')return {data:status};
+    if(name==='seed_example_user_username'||name==='user_username_state'){
+      const user=users.find(user=>user.id===args.actor_user_id);assert.equal(user?.app_metadata?.fixture_source,'loadgistic');
+      const username=user.user_metadata.fixture_key;
+      return {data:name==='user_username_state'?{username,username_chosen:true}:username};
+    }
     if(name==='fleet_register_driver'){
       const employee=users.find(user=>user.id===args.target_user_id);
       assert.equal(employee.app_metadata.role,undefined);
@@ -114,7 +119,7 @@ function fake({occupied=false,enabled=false,catalog=2,failTable=null,places=[],d
     if(url.endsWith('/auth/v1/settings'))return Response.json({external:{email:true}});
     if(url.includes('/platform_controls?'))return Response.json([{singleton:true}]);
     assert.equal(url,`https://${developmentRef}.supabase.co/rest/v1/`);
-    return Response.json({definitions});
+    return Response.json({definitions,paths:usernameSchema?{'/rpc/seed_example_user_username':{post:{}},'/rpc/user_username_state':{post:{}}}:{}});
   };
   return {client,calls,users,saved,fetchImpl,clientFactory:(url,key,options)=>{
     assert.equal(options.db.retry,false);assert.equal(options.auth.persistSession,false);assert.equal(options.auth.autoRefreshToken,false);
@@ -250,6 +255,9 @@ test('explicit exact-project setup uses confirmed synthetic identities and ordin
   assert.ok(f.users.slice(0,3).every(user=>user.app_metadata.fixture_source==='loadgistic'&&user.app_metadata.role===undefined));
   const commands=f.calls.filter(call=>call[0]==='rpc').map(call=>call[1]);
   assert.equal(commands.filter(name=>name==='fleet_register_driver').length,1);
+  for(const name of ['seed_example_user_username','user_username_state']){
+    assert.deepEqual(f.calls.filter(row=>row[0]==='rpc'&&row[1]===name).map(row=>row[2].actor_user_id),receipt.users.map(user=>user.id),'only the three authored identities');
+  }
   assert.equal(commands.filter(name=>name==='update_fleet_driver_access').length,3);
   assert.equal(commands.filter(name=>name==='set_provider_vehicle_publication').length,2);
   assert.equal(commands.filter(name=>name==='complete_eligible_provider_signup').length,1);
@@ -309,6 +317,12 @@ test('all SDK requests retain exact target, redirect refusal and finite timeout'
   assert.equal(calls[0][1].redirect,'error');assert.ok(calls[0][1].signal);
   await assert.rejects(bounded(`https://${productionProjectRef}.supabase.co/rest/v1/profiles`),/REQUEST_TARGET_MISMATCH/);
   assert.equal(calls.length,1);
+});
+
+test('a branch missing the username migration stops before synthetic or control accounts are created',async t=>{
+ const options=setup(t),f=fake({usernameSchema:false});
+ await assert.rejects(prepareManagedDevReviewFixtures({...options,...f,applyToProject:developmentRef}),/FIXTURE_USERNAME_MIGRATION_REQUIRED/);
+ assert.equal(f.users.length,0);assert.equal(existsSync(options.receiptPath),false);
 });
 
 test('CLI has no reset, seed or implicit hosted apply and keeps failures sanitized',()=>{

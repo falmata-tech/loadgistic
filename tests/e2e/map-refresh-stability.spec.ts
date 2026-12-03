@@ -4,7 +4,7 @@ import type {Page} from 'playwright-core';
 test('visible Capacity map reloads saved signals after a minute without losing its map',async({page}:{page:Page})=>{
  await page.clock.install();
  const firstWindow=page.waitForResponse(async response=>new URL(response.url()).pathname==='/api/public/capacity'&&response.ok()&&!(await response.json()).hasMore,{timeout:30000});
- await page.goto('/');await firstWindow;
+ await page.goto('/?view=private');await firstWindow;
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const map=page.locator('.leaflet-container'),instance=await map.elementHandle();
  const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/public/capacity'&&response.ok(),{timeout:15000});
@@ -20,7 +20,7 @@ test('paginated refresh preserves markers and camera until the replacement finis
   const url=new URL(response.url());
   return url.pathname==='/api/public/capacity'&&url.searchParams.has('viewport')&&response.ok();
  },{timeout:30000});
- await page.goto('/');
+ await page.goto('/?view=private');
  await initialViewport;
  const markers=page.locator('.capacity-map-cluster,.capacity-truck-map-marker');
  await expect(markers.first()).toBeVisible({timeout:30000});

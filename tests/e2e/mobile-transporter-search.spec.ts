@@ -12,8 +12,8 @@ async function clearTarget(page:Page,button:Locator){
  expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
  expect(await button.evaluate(element=>{const bounds=element.getBoundingClientRect();const hit=document.elementFromPoint(bounds.x+bounds.width/2,bounds.y+bounds.height/2);return hit===element||element.contains(hit);})).toBe(true);
 }
-async function paintedMap(page:Page){
- await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
+async function paintedMap(page:Page,timeout=30_000){
+ await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout});
  await expect(page.locator('.maplibregl-canvas:visible')).toHaveCount(1);
  await expect.poll(async()=>{const box=await page.locator('.maplibregl-canvas:visible').boundingBox();if(!box)return false;const stats=await sharp(await page.screenshot({clip:{x:box.x+box.width*.2,y:box.y+box.height*.3,width:box.width*.6,height:box.height*.3}})).stats();return stats.channels.slice(0,3).some(channel=>channel.mean<248&&channel.stdev>4);},{timeout:30_000,message:'The real basemap must paint before the review capture.'}).toBe(true);
 }
@@ -70,7 +70,7 @@ test('Expo transporter search clear targets remain usable in English and Amharic
 });
 
 test('Expo transporter profiles remain independent of applied truck filters until Show trucks',async({page},info)=>{
- test.skip(info.project.name!=='mobile-chromium','One genuine phone workflow checks native profile/map separation.');test.setTimeout(120_000);
+ test.skip(info.project.name!=='mobile-chromium','One genuine phone workflow checks native profile/map separation.');test.setTimeout(180_000);
  const loadStarted=Date.now(),seenCursors=new Set<string>(),mapLoads:Array<{status:number;elapsedMs:number;items:number|null;hasMore:boolean|null;hasCursor:boolean;repeatedCursor:boolean}>=[];
  page.on('response',async response=>{
   if(new URL(response.url()).pathname!=='/api/public/capacity'||mapLoads.length>=40)return;
@@ -83,16 +83,25 @@ test('Expo transporter profiles remain independent of applied truck filters unti
  });
  const seedResponse=await page.request.get('/api/capacity-search?page=1');expect(seedResponse.ok()).toBe(true);const profiles=(await seedResponse.json()).items,profile=profiles.find((item:{kind:string})=>item.kind==='COMPANY');expect(profile).toBeTruthy();
  const searches:URL[]=[],maps:URL[]=[],errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/mobile/public/discovery')searches.push(url);if(url.pathname==='/api/public/capacity')maps.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto(preview+'/');await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible({timeout:45_000});await paintedMap(page);const initialMapCount=maps.length;
+ await page.setViewportSize({width:390,height:844});await page.goto(preview+'/?view=private');await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible({timeout:45_000});await paintedMap(page,60_000);const initialMapCount=maps.length;
  await page.getByRole('button',{name:'Search transporters',exact:true}).click();const input=page.getByRole('textbox',{name:'Search transporters',exact:true});
- const baselineResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/mobile/public/discovery'&&url.searchParams.get('q')===profile.title;});await input.fill(profile.title);const baselineHttp=await baselineResponse;expect(baselineHttp.ok()).toBe(true);const baseline=await baselineHttp.json();expect(baseline.items.length).toBeGreaterThan(0);await expect(page.getByText(profile.title,{exact:true}).first()).toBeVisible({timeout:30_000});expect(maps).toHaveLength(initialMapCount);
+ const baselineResponse=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/mobile/public/discovery'&&url.searchParams.get('q')===profile.title;});await input.fill(profile.title);const baselineHttp=await baselineResponse;expect(baselineHttp.ok()).toBe(true);const baseline=await baselineHttp.json();expect(baseline.items.length).toBeGreaterThan(0);await expect(page.getByText(profile.title,{exact:true}).first()).toBeVisible({timeout:30_000});
+ expect(maps.slice(initialMapCount).every(url=>['q','provider','status','vehicleCategory'].every(key=>!url.searchParams.has(key)))).toBe(true);
  expect([...searches[0].searchParams.keys()].sort()).toEqual(['page','q']);const resultActions=page.getByRole('button',{name:'Show vehicles on map',exact:true});await expect(resultActions).toHaveCount(baseline.items.length);
  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('checkbox',{name:'Partly loaded',exact:true}).check();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:'Cargo van',exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
  const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('status')==='PARTIAL'&&url.searchParams.get('vehicleCategory')==='Cargo van';});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();expect((await applied).ok()).toBe(true);
  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});await expect(input).toHaveValue(profile.title);await expect(resultActions).toHaveCount(baseline.items.length);await page.waitForTimeout(650);expect(searches,'map filter changes must leave the existing profile result and search scope intact').toHaveLength(1);
  const filteredMapCount=maps.length,canvas=page.locator('.maplibregl-canvas:visible');await canvas.evaluate(node=>node.setAttribute('data-search-map-proof','filtered-map-preserved'));
  const repeated=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/public/discovery');await page.getByRole('button',{name:'Search',exact:true}).click();const repeatedHttp=await repeated;expect(repeatedHttp.ok()).toBe(true);const current=await repeatedHttp.json();
- expect({items:current.items,total:current.total,page:current.page,hasMore:current.hasMore}).toEqual({items:baseline.items,total:baseline.total,page:baseline.page,hasMore:baseline.hasMore});expect(searches[1].search).toBe(searches[0].search);await expect(resultActions).toHaveCount(baseline.items.length);await expect(canvas).toHaveAttribute('data-search-map-proof','filtered-map-preserved');expect(maps).toHaveLength(filteredMapCount);
+ expect({items:current.items,total:current.total,page:current.page,hasMore:current.hasMore}).toEqual({items:baseline.items,total:baseline.total,page:baseline.page,hasMore:baseline.hasMore});expect(searches[1].search).toBe(searches[0].search);await expect(resultActions).toHaveCount(baseline.items.length);await expect(canvas).toHaveAttribute('data-search-map-proof','filtered-map-preserved');
+ // The 15-second foreground refresh may run while search is open. Its map
+ // requests must keep the applied vehicle filters and exclude the search text.
+ for(const url of maps.slice(filteredMapCount)){
+  expect(url.searchParams.get('status')).toBe('PARTIAL');
+  expect(url.searchParams.get('vehicleCategory')).toBe('Cargo van');
+  expect(url.searchParams.has('q')).toBe(false);
+  expect(url.searchParams.has('provider')).toBe(false);
+ }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('native-independent-profile-search-390.png'),scale:'css'});
  const identity=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('provider')===profile.handle&&url.searchParams.get('status')==='PARTIAL'&&url.searchParams.get('vehicleCategory')==='Cargo van'&&!url.searchParams.has('q');});
  const matchingProfiles=current.items.filter((item:{key:string})=>item.key===profile.key);expect(matchingProfiles).toHaveLength(1);

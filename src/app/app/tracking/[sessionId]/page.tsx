@@ -1,3 +1,5 @@
+export const metadata={"title":"Shipment tracking details","description":"Follow this agreed shipment and manage its authorized tracking updates.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import Link from 'next/link';
 import {requireUser} from '@/lib/auth';
 import {trackingSessionId} from '@/lib/tracking-sessions/contracts';

@@ -1,3 +1,6 @@
+import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
+import {nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {networkReturnIntent} from '../../../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,25 +14,26 @@ function renderer(){
  const stores=new Map();let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){}};
- function compile(path,values){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
+ function compile(path,values){values={nativeNetworkDestination,withNetworkReturn,networkReturnIntent,privatePartnersHref,...values};const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const id=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(id)||[];stores.set(id,slots);cursor=0;return resolve(tree.type(tree.props),`${id}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  return{compile,render:(component,props={})=>resolve(React.createElement(component,props))};
 }
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const find=(tree,type,match=()=>true)=>nodes(tree).find(node=>node.type===type&&match(node));
 const settle=async()=>{for(let index=0;index<8;index++)await Promise.resolve();};
-const native=Object.fromEntries(['ActivityIndicator','LoadingSpinner','Redirect','Page','Title','Copy','Card','Button','ErrorText','View','Text','Pressable','Image','Field','Security','Profile','WorkspaceSection','WorkspaceFact','WorkspaceTaskHeader','WorkspaceTaskPane','WorkspaceAction','AppIcon','PublicImage','PublicCardImage','FilePicker','Switch'].map(name=>[name,name]));
+const nativeComponents=Object.fromEntries(['ProviderCorridors','ActivityIndicator','LoadingSpinner','Redirect','Page','Title','Copy','Card','Button','ErrorText','View','Text','Pressable','Image','Field','Security','Profile','WorkspaceSection','WorkspaceFact','WorkspaceTaskHeader','WorkspaceTaskPane','WorkspaceAction','AppIcon','PublicImage','PublicCardImage','FilePicker','Switch'].map(name=>[name,name]));
+const native={...nativeComponents,useLocalSearchParams:()=>({})};
 class ApiError extends Error{constructor(status){super('Synthetic access response');this.status=status;}}
-const common={...native,useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
+const common={...native,useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
 
 test('native onboarding submits structured private identity and one Transport Provider category',async()=>{
- const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider'}},request:async(path,body)=>{requests.push({path,body});},reload:async()=>account.session};
+ const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider',username:'abdi-deliveries',usernameChosen:true}},request:async(path,body)=>{requests.push({path,body});},reload:async()=>account.session};
  const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account}).default;let tree=view.render(screen);
- find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Abdi Deliveries');find(tree,'Field',node=>node.props.message==='Handle').props.onChangeText('@Abdi-deliveries');find(tree,'Field',node=>node.props.message==='First name').props.onChangeText('Abdi Ali');find(tree,'Field',node=>node.props.message==='Last / father name').props.onChangeText('Private Father');find(tree,'Field',node=>node.props.message==='Phone number').props.onChangeText('0911000000');
+ find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Abdi Deliveries');assert.equal(find(tree,'Field',node=>node.props.message==='Transporter profile username'),undefined);find(tree,'Field',node=>node.props.message==='First name').props.onChangeText('Abdi Ali');find(tree,'Field',node=>node.props.message==='Last / father name').props.onChangeText('Private Father');find(tree,'Field',node=>node.props.message==='Phone number').props.onChangeText('0911000000');
  tree=view.render(screen);assert.equal(find(tree,'Button',node=>node.props.label==='Independent driver'),undefined);find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();assert.deepEqual(requests[0],{path:'/api/mobile/onboarding',body:{firstName:'Abdi Ali',lastName:'Private Father',phone:'0911000000',accountName:'Abdi Deliveries',handle:'abdi-deliveries',drivesTruck:false,applicationType:'TRANSPORT_PROVIDER'}});
 });
 test('native signup keeps chosen account identity independent of legal business category',async()=>{
- const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider'}},request:async(path,body)=>requests.push(body),reload:async()=>account.session};const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account}).default;
+ const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider',username:'abdi-deliveries',usernameChosen:true}},request:async(path,body)=>requests.push(body),reload:async()=>account.session};const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account}).default;
  let tree=view.render(screen);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Company draft');find(tree,'Switch').props.onValueChange(true);tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Company draft');find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();assert.equal(requests[0].accountName,'Company draft');assert.equal('businessName'in requests[0],false);assert.equal(requests[0].drivesTruck,true);assert.equal(requests[0].applicationType,'TRANSPORT_PROVIDER');
 });
 test('saved native signup survives busy and stale-session refresh; retries read without provisioning twice',async()=>{
@@ -95,7 +99,7 @@ test('native provider profiles display company artwork and leave driver artwork 
 test('personal Profile keeps registration base, photo and publication without republishing legacy business extras',async()=>{
  const view=renderer(),requests=[],workspace={accountName:'Chosen public name',managerName:'Abdi',name:'Private legacy business text',handle:'existing-handle',imageUrl:'',customImage:false,regions:[],profile:{headline:'Legacy headline',about:'Legacy About',services:'Legacy services',basePlaceRef:'Adama',basePlaceLabel:'Adama',baseRegionCode:'OROMIA',contactPhone:'Private legacy contact',contactEmail:'legacy@example.test',contactWhatsapp:'123',contactWebsite:'https://example.test',showContactPhone:true,showContactEmail:true,showContactWhatsapp:true,showContactWebsite:true,published:true}};
  const screen=view.compile('../src/screens/profile.tsx',{...common,useAccount:()=>({session:{user:{id:'driver',role:'DRIVER'}},reload:async()=>({}),request:async(path,body)=>{if(body)requests.push({path,body});return workspace;}}),useAccountQuery:()=>({data:workspace,error:'',loading:false}),useFileSelection:()=>({file:null,setFile(){}}),PrivateFile:'PrivateFile',PlacePicker:'PlacePicker',Choices:'Choices',Modal:'Modal',SafeAreaView:'SafeAreaView',Alert:{alert(){}}}).default;
- let tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Headline'),undefined);assert.equal(find(tree,'Field',node=>node.props.message==='About your business'),undefined);assert.equal(find(tree,'Title',node=>node.props.message==='Public contact details'),undefined);assert.equal(find(tree,'PlacePicker'),undefined);find(tree,'Button',node=>node.props.message==='Edit transporter profile').props.onPress();tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Chosen public name');assert.equal(find(tree,'Field',node=>node.props.message==='Account manager'),undefined);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Unsaved identity');find(tree,'Field',node=>node.props.message==='Handle').props.onChangeText('@Another-Handle');tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Handle').props.value,'another-handle');find(tree,'Button',node=>node.props.message==='Cancel').props.onPress();tree=view.render(screen);assert.equal(requests.length,0);find(tree,'Button',node=>node.props.message==='Edit transporter profile').props.onPress();tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Chosen public name');assert.equal(find(tree,'Field',node=>node.props.message==='Handle').props.value,'existing-handle');assert.ok(find(tree,'PlacePicker',node=>node.props.label==='Base city or town'));assert.ok(find(tree,'PublicImage'));find(tree,'Button',node=>node.props.message==='Save transporter profile').props.onPress();await settle();assert.deepEqual(requests[0],{path:'/api/mobile/profile',body:{coverVideoUrl:'',accountName:'Chosen public name',handle:'existing-handle',basePlaceRef:'Adama',baseRegionCode:'OROMIA',published:true}});
+ let tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Headline'),undefined);assert.equal(find(tree,'Field',node=>node.props.message==='About your business'),undefined);assert.equal(find(tree,'Title',node=>node.props.message==='Public contact details'),undefined);assert.equal(find(tree,'PlacePicker'),undefined);find(tree,'Button',node=>node.props.message==='Edit transporter profile').props.onPress();tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Chosen public name');assert.equal(find(tree,'Field',node=>node.props.message==='Account manager'),undefined);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Unsaved identity');find(tree,'Field',node=>node.props.message==='Transporter profile username').props.onChangeText('@Another-Handle');tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Transporter profile username').props.value,'@another-handle');find(tree,'Button',node=>node.props.message==='Cancel').props.onPress();tree=view.render(screen);assert.equal(requests.length,0);find(tree,'Button',node=>node.props.message==='Edit transporter profile').props.onPress();tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Chosen public name');assert.equal(find(tree,'Field',node=>node.props.message==='Transporter profile username').props.value,'@existing-handle');assert.ok(find(tree,'PlacePicker',node=>node.props.label==='Base city or town'));assert.ok(find(tree,'PublicImage'));find(tree,'Button',node=>node.props.message==='Save transporter profile').props.onPress();await settle();assert.deepEqual(requests[0],{path:'/api/mobile/profile',body:{coverVideoUrl:'',accountName:'Chosen public name',handle:'existing-handle',basePlaceRef:'Adama',baseRegionCode:'OROMIA',published:true}});
 });
 
 test('Driver photo upload keeps explicit consent and removal requires Keep/Remove confirmation',async()=>{
@@ -159,7 +163,7 @@ test('a committed native public-identity save retries authoritative reading with
  const initial={accountName:'Saved name',managerName:'Meron',name:'Saved name',handle:'saved-name',imageUrl:'',customImage:false,regions:[],profile:{basePlaceRef:'Adama',basePlaceLabel:'Adama',baseRegionCode:'OROMIA',published:true}};
  const account={session:{user:{id:'driver',role:'DRIVER'}},reload:async()=>({}),request:async(path,body)=>{if(body){writes.push(body);return{ok:true};}if(fail)throw Error('Temporary read failure');return {...initial,accountName:'New public name',name:'New public name',handle:'new-name',profile:{...initial.profile,accountName:'New public name',handle:'new-name'}};}};
  const screen=view.compile('../src/screens/profile.tsx',{...common,useAccount:()=>account,useAccountQuery:()=>({data:initial,error:'',loading:false}),useFileSelection:()=>({file:null,setFile(){}}),PrivateFile:'PrivateFile',PlacePicker:'PlacePicker',Choices:'Choices',Modal:'Modal',SafeAreaView:'SafeAreaView'}).default;
- let tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Edit transporter profile').props.onPress();tree=view.render(screen);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('New public name');find(tree,'Field',node=>node.props.message==='Handle').props.onChangeText('@New-name');tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Save transporter profile').props.onPress();await settle();tree=view.render(screen);assert.equal(writes.length,1);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.editable,false);assert.ok(find(tree,'Button',node=>node.props.message==='Refresh'));
+ let tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Edit transporter profile').props.onPress();tree=view.render(screen);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('New public name');find(tree,'Field',node=>node.props.message==='Transporter profile username').props.onChangeText('@New-name');tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Save transporter profile').props.onPress();await settle();tree=view.render(screen);assert.equal(writes.length,1);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.editable,false);assert.ok(find(tree,'Button',node=>node.props.message==='Refresh'));
  fail=false;find(tree,'Button',node=>node.props.message==='Refresh').props.onPress();await settle();tree=view.render(screen);assert.equal(writes.length,1);assert.equal(find(tree,'Field'),undefined);assert.ok(JSON.stringify(tree).includes('New public name'));assert.ok(nodes(tree).filter(node=>node.type==='Text').some(node=>node.props.children.flat(Infinity).join('')==='@new-name'));assert.equal(writes[0].accountName,'New public name');assert.equal(writes[0].handle,'new-name');assert.equal('managerName'in writes[0],false);
 });
 
@@ -180,9 +184,17 @@ test('private Capacity authentication explains the destination and keeps it thro
  const normal=authEntry().render();assert.ok(find(normal,'Copy',node=>node.props.message==='Enter your email to sign in securely.'));assert.equal(find(normal,'AppLink',node=>node.props.message==='Sign up').props.href,'/signup');
 });
 test('private Capacity code verification returns brokers to their map and does not send providers to broker-only Capacity',async()=>{
- for(const role of ['CUSTOMER','TRANSPORTER']){
-  const view=authEntry({params:{from:'capacity'},session:{state:'ACTIVE',user:{role}}});let tree=view.render();find(tree,'Field',node=>node.props.message==='Email').props.onChangeText('broker@example.test');tree=view.render();await find(tree,'Button',node=>node.props.label==='Send code').props.onPress();tree=view.render();find(tree,'Field',node=>node.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();await find(tree,'Button',node=>node.props.label==='Sign in').props.onPress();
-  assert.deepEqual(view.requests,['broker@example.test']);assert.deepEqual(view.destinations,role==='CUSTOMER'?['/?view=private']:[]);
+ for(const [role,from,permissions,expected] of [
+  ['CUSTOMER','capacity',{capacity:true},['/?view=private']],['CUSTOMER','capacity',{capacity:false,tracking:true},['/business']],
+  ['CUSTOMER','tracking',{tracking:true},['/business-tracking']],['CUSTOMER','support',{capacity:false},['/support']],
+  ['DRIVER','capacity',null,[]]
+ ]){
+  const view=authEntry({params:{from},session:{state:'ACTIVE',user:{role,selectedBusinessWorkspace:permissions?{permissions}:null}}});let tree=view.render();
+  find(tree,'Field',node=>node.props.message==='Email').props.onChangeText('broker@example.test');tree=view.render();
+  await find(tree,'Button',node=>node.props.label==='Send code').props.onPress();tree=view.render();
+  find(tree,'Field',node=>node.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();
+  await find(tree,'Button',node=>node.props.label==='Sign in').props.onPress();
+  assert.deepEqual(view.requests,['broker@example.test']);assert.deepEqual(view.destinations,expected);
  }
 });
 test('business invitation sign-in and sign-up keep the workspace destination through code verification',async()=>{
@@ -229,4 +241,63 @@ test('business invitation Join uses only the authenticated account pending row',
  const foreignView=renderer();response={...data,actorId:'16000000-0000-4000-8000-000000000004'};
  const foreign=foreignView.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,useAccountQuery:path=>path==='/api/business-workspaces'?{data:response,loading:false,error:'',reload:async()=>{}}:{data:{canCreateProvider:false},loading:false,error:'',reload:async()=>{}},parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
  tree=foreignView.render(foreign);assert.equal(find(tree,'Button',node=>node.props.message==='Join'),undefined);
+});
+
+test('explicit business signup with unclaimed personal identity opens one business handle form',async()=>{
+ for(const [state,invitations,expected] of [['ONBOARDING',[],'/workspaces?start=business'],['JOIN_FLEET',[],'/workspaces?start=business'],['ONBOARDING',[{id:'invited'}],'/workspaces']]){
+  const view=authEntry({mode:'SIGNUP',params:{setup:'business'},session:{state,user:{id:'actor',role:'DRIVER',usernameChosen:false,businessWorkspaceEligible:true,businessInvitations:invitations}}});
+  let tree=view.render();
+  find(tree,'Field',item=>item.props.message==='Email').props.onChangeText('new-broker@example.test');tree=view.render();
+  await find(tree,'Button',item=>item.props.label==='Send code').props.onPress();tree=view.render();
+  find(tree,'Field',item=>item.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();
+  await find(tree,'Button',item=>item.props.label==='Sign in').props.onPress();
+  assert.deepEqual(view.destinations,[expected]);
+ }
+});
+
+test('native code verification returns the signed-in broker to the exact vehicle link, retaining it if signup or workspace selection is needed',async()=>{
+ const target='/@test-fleet?vehicle=LG-VEH-F0103';
+ for(const [state,role,expected] of [['ACTIVE','CUSTOMER','/transporter?handle=test-fleet&vehicle=LG-VEH-F0103'],['ONBOARDING','DRIVER',withNetworkReturn('/workspaces?start=business',target)]]){
+  const result=authEntry({params:{from:'capacity',continue:target},session:{state,user:{id:'owner',role,usernameChosen:false,selectedBusinessWorkspace:state==='ACTIVE'?{id:'granted',permissions:{capacity:true}}:null}}});
+  let tree=result.render();const signup=find(tree,'AppLink',node=>node.props.message==='Sign up'),review=find(tree,'AppLink',node=>node.props.message==='Review access');
+  for(const link of [signup,review])assert.equal(new URL(link.props.href,'https://loadgistic.com').searchParams.get('continue'),target);
+  find(tree,'Field',n=>n.props.message==='Email').props.onChangeText('load-owner@example.test');tree=result.render();
+  await find(tree,'Button',n=>n.props.label==='Send code').props.onPress();tree=result.render();
+  find(tree,'Field',n=>n.props.message==='Sign-in code').props.onChangeText('123456');tree=result.render();await find(tree,'Button',n=>n.props.label==='Sign in').props.onPress();
+  assert.deepEqual(result.destinations,[expected]);
+ }
+});
+
+test('workspace selection resumes a carried private vehicle only for the same actor and the workspace confirmed by refresh',async()=>{
+ const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002',target='/@test-fleet?vehicle=LG-VEH-F0103';
+ const workspace={id:w,actorId:id,actorRole:'CUSTOMER',membershipRole:'STAFF',name:'Selected business',handle:'selected-business',city:null,kind:'SHIPPER',version:1,membershipRevision:3,permissions:{owner:false,team:false,capacity:true,tracking:false}};
+ const data={actorId:id,selectedWorkspaceId:null,workspaces:[workspace],invitations:[]};
+ for(const [actorAfter,workspaceAfter,success] of [[id,w,true],[id,'other',false],['different-user',w,false]]){
+  const view=renderer(),requests=[],destinations=[];
+  const account={busy:false,session:{state:'ACTIVE',user:{id,role:'SHIPPER'}},request:async(path,body)=>{requests.push(body);return workspace;},reload:async()=>({state:'ACTIVE',user:{id:actorAfter,role:'CUSTOMER',selectedBusinessWorkspace:{...workspace,id:workspaceAfter}}})};
+  const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,useAccountQuery:path=>path==='/api/business-workspaces'?{data,loading:false,error:'',reload:async()=>{}}:{data:{canCreateProvider:false},loading:false,error:''},parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
+  const tree=view.render(screen,{continuation:target});
+  const choice=find(tree,'Pressable',node=>nodes(node.props.children).some(n=>n.type==='Text'&&String(n.props.children)==='Selected business'));
+  assert.ok(choice);await choice.props.onPress();await settle();
+  assert.deepEqual(requests,[{action:'SELECT',workspaceId:w}]);
+  assert.deepEqual(destinations,success?['/transporter?handle=test-fleet&vehicle=LG-VEH-F0103']:[]);
+  if(!success)assert.ok(find(view.render(screen,{continuation:target}),'ErrorText',n=>Boolean(n.props.message)));
+ }
+});
+
+test('creating a brokerage opens Add partners in the selected new workspace unless a more specific private vehicle was requested',async()=>{
+ const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002',vehicle='/@test-fleet?vehicle=LG-VEH-F0103';
+ for(const [continuation,expected] of [['','/?view=private&partners=find&workspace='+w],[vehicle,'/transporter?handle=test-fleet&vehicle=LG-VEH-F0103']]){
+  const view=renderer(),writes=[],destinations=[];
+  const account={busy:false,session:{state:'ONBOARDING',user:{id,role:'DRIVER',usernameChosen:false}},request:async(path,body)=>{writes.push({path,body});return {id:w};},reload:async()=>({state:'ACTIVE',user:{id,role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:{id:w,permissions:{capacity:true}}}})};
+  const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,Choices:'Choices',useAccount:()=>account,useAccountQuery:path=>({data:path==='/api/business-workspaces'?{actorId:id,selectedWorkspaceId:null,workspaces:[],invitations:[]}:null,loading:false,error:''}),parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
+  let tree=view.render(screen,{startBusiness:true,continuation});
+  find(tree,'Field',n=>n.props.message==='Account name').props.onChangeText('Example broker');
+  find(tree,'Field',n=>n.props.message==='Workspace username').props.onChangeText('@Example-Broker');
+  tree=view.render(screen,{startBusiness:true,continuation});
+  const create=find(tree,'Button',n=>n.props.message==='Create workspace');assert.equal(create.props.disabled,false);
+  create.props.onPress();await settle();
+  assert.equal(writes.length,1);assert.equal(writes[0].path,'/api/business-workspaces');assert.equal(writes[0].body.handle,'example-broker');
+  assert.deepEqual(destinations,[expected]);
+ }
 });

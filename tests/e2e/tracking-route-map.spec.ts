@@ -1,3 +1,5 @@
+import {writeFileSync} from 'node:fs';
+import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityMapColors} from '../../src/lib/capacity-status-presentation.js';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {test,expect} from './browser-test';
@@ -18,7 +20,7 @@ async function paintedBasemap(map:any){
   }),{timeout:30000}).toBe(true);
 }
 
-test('Tracking keeps the saved route on its map without a location and hides terminal location',async({page}:{page:any},info:any)=>{
+test('Tracking keeps the saved route on its map without a location and hides terminal location',async({page,browser},info)=>{
   test.setTimeout(120000);
   const service=localAuditService();let actor:any;let vehicleId='';let shipmentId='';
   try{
@@ -29,6 +31,7 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     const city=async(name:string)=>checked(await service.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
     const expectedDeliveryDate=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
     shipmentId=(await createProviderShipment(actor,{vehicleId,originPlaceRef:await city('addis ababa'),passingPlaceRef:await city('adama'),destinationPlaceRef:await city('dire dawa'),expectedDeliveryDate,cargoSummary:'Synthetic route map',customerEmail:`route-map-${actor.suffix}@example.test`,trackingMode:'LOCATION_AND_STATUS'})).id;
+    writeFileSync(info.outputPath('tracking-route-fixture.json'),JSON.stringify({providerId:actor.id,suffix:actor.suffix,vehicleId,shipmentId}),{mode:0o600});
     await auditLogin(page,actor.email);await page.goto(`/app/provider-shipments/${shipmentId}`,{waitUntil:'domcontentloaded'});
     const map=page.getByTestId('tracking-map-workspace');
     await expect(map).toBeVisible();await expect(map.locator('[data-route-stop]')).toHaveCount(3);
@@ -46,6 +49,8 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     await page.reload({waitUntil:'domcontentloaded'});
     await expect(map.locator('.tracking-truck-marker')).toHaveCount(1);await expect(map.locator('[data-location-radius-km="10"]')).toBeVisible();
     await expect(map.locator('.tracking-approximate-circle')).toHaveAttribute('stroke',capacityMapColors.location);
+    await expectGeographicCallout(map.locator('.tracking-truck-marker'),map.locator('.tracking-approximate-circle'));
+    await expectGeographicCallout(map.locator('.map-marker-callout:has(.tracking-city-marker)').first());
     await expect(page.getByRole('button',{name:'Change vehicle',exact:true})).toHaveCount(0);
     await page.getByRole('button',{name:'Edit details',exact:true}).click();
     const correction=page.getByRole('dialog',{name:'Correct Tracking details',exact:true});
@@ -58,6 +63,31 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     await page.keyboard.press('Escape');await expect(truck).toHaveCount(0);
     await expect(map.getByRole('button',{name:'Open vehicle details'})).toBeFocused();
     await paintedBasemap(map);await page.screenshot({path:info.outputPath('tracking-route-location.png')});
+    // The current profile document may be visited from several workflows. A
+    // Tracking-origin return must restore this exact shipment without putting
+    // the source or its access parameters on the public profile URL.
+    checked(await service.from('company_pages').update({published:true}).eq('provider_profile_id',actor.provider_profile_id));
+    await map.getByRole('button',{name:'Open vehicle details'}).click();
+    const sourcePath=new URL(page.url()).pathname;
+    const profileLink=truck.getByRole('link',{name:'Transporter profile',exact:true});
+    await expect(profileLink).toHaveAttribute('href','/@route-map-'+actor.suffix);
+    const documentRequest=page.waitForRequest((request:any)=>request.isNavigationRequest()&&new URL(request.url()).pathname==='/@route-map-'+actor.suffix);
+    await profileLink.click();
+    const doc=await documentRequest;
+    expect(new URL(doc.url()).search).toBe('');
+    expect((await doc.allHeaders()).referer||'').not.toContain(shipmentId);
+    const returned=page.locator('.provider-site-back').getByRole('link',{name:'Shipment Tracking',exact:true});
+    await expect(returned).toBeVisible({timeout:45_000});await returned.click();
+    await expect(page).toHaveURL((url:URL)=>url.pathname===sourcePath);
+    await expect(page.getByTestId('tracking-map-workspace')).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Vehicle and driver'})).toBeVisible();
+    const direct=await browser.newContext({baseURL:new URL(page.url()).origin});
+    try{
+      const publicPage=await direct.newPage();
+      await publicPage.goto('/@route-map-'+actor.suffix,{waitUntil:'domcontentloaded'});
+      const fallback=publicPage.locator('.provider-site-back').getByRole('link',{name:'Find Transporters',exact:true});
+      await expect(fallback).toHaveAttribute('href','/',{timeout:45_000});
+    }finally{await direct.close();}
     checked(await service.from('provider_shipments').update({operational_status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',shipmentId));
     await page.reload({waitUntil:'domcontentloaded'});await expect(map.locator('.leaflet-container')).toBeVisible();await expect(map.locator('.tracking-truck-marker')).toHaveCount(0);await expect(map.locator('[data-route-stop]')).toHaveCount(3);
     checked(await service.from('provider_shipments').update({passing:null,passing_place_ref:null,passing_lat:null,passing_lng:null}).eq('id',shipmentId));

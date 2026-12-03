@@ -1,3 +1,6 @@
+export const metadata={"title":"Staff workspace","description":"Open the support and platform work assigned to your current permissions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
+import {DisplayDate} from '@/components/display-date';
 
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
@@ -22,7 +25,7 @@ const views=[
 
 export default async function SupportInboxPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const user=await requireUser(['SUPPORT'],{allowLimited:true});
-  if(!user.can_manage_support){if(user.can_manage_featured)redirect('/admin/featured');if(user.can_manage_customers||user.can_manage_operations)redirect('/admin/operations');if(user.can_manage_trust)redirect('/admin/reviews');redirect('/app/more');}
+  if(!user.can_manage_support){if(user.can_manage_featured)redirect('/admin/featured');if(user.can_manage_customers||user.can_manage_operations)redirect('/admin/operations');if(user.can_manage_trust)redirect('/admin/reviews');return <div className="page support-page"><PageHeader icon={Headphones} title={<Text message="Support"/>}/><p><Text message="Contact a platform administrator for staff access."/></p></div>;}
   const query=await searchParams;
   const requested=String(query.view||'ASSIGNED').toUpperCase();
   const view=views.some(item=>item.id===requested)?requested:'ASSIGNED';
@@ -34,6 +37,7 @@ export default async function SupportInboxPage({searchParams}:{searchParams:Prom
     <SupportRefresh endpoint={`/api/support/updates?view=${view}&page=${result.page}`} initialRevision={supportRevisionTag(result)}/>
     <PageHeader icon={Headphones} title={<Text message="Support"/>} action={<form action="/api/support/availability" method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!available?<input type="hidden" name="available" value="on"/>:null}<Localized as="button" copy={['title']} className={`button ${available?'secondary':''}`} title={available?'Pause new assignments':'Take new conversations'}>{available?<><PauseCircle aria-hidden="true"/><Text message="Pause"/></>:<><PlayCircle aria-hidden="true"/><Text message="Go available"/></>}</Localized></form>}/>
     <Flash error={query.error} success={query.success}/>
+    <div><Link href="/admin/attention" className="button secondary"><Text message="Needs attention"/></Link></div>
     <section className="support-agent-strip">
       <span className={`live-dot ${available?'':'off'}`} aria-hidden="true"/>
       <div><strong>{available?<Text message="Available"/>:<Text message="Paused"/>}</strong><small>{result.agent.open_count}<Text message=" assigned"/></small></div>
@@ -45,10 +49,10 @@ export default async function SupportInboxPage({searchParams}:{searchParams:Prom
       {result.items.map((item:any)=><article key={item.id}>
         {item.status==='WAITING'?<div className="support-conversation-main">
           <span className="support-avatar">{item.customer_name.split(' ').slice(0,2).map((part:string)=>part[0]).join('')}</span>
-          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · {new Date(item.last_message_at).toLocaleString()}</small></span>
+          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · <DisplayDate value={item.last_message_at} time/></small></span>
         </div>:<Link className="support-conversation-main" href={teamConversationHref('support',item.id,returnTo)}>
           <span className="support-avatar">{item.customer_name.split(' ').slice(0,2).map((part:string)=>part[0]).join('')}</span>
-          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · {new Date(item.last_message_at).toLocaleString()}</small></span>
+          <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · <DisplayDate value={item.last_message_at} time/></small></span>
         </Link>}
         <StatusPill status={item.status}/>
         {item.status==='WAITING'?(item.can_claim===true?<form action={`/api/support/conversations/${item.id}/claim`} method="post"><input type="hidden" name="returnTo" value={returnTo}/><button className="button small"><UserCheck aria-hidden="true"/><Text message="Claim"/></button></form>:null):<Link className="button secondary small" href={teamConversationHref('support',item.id,returnTo)}><Inbox aria-hidden="true"/><Text message="Open"/></Link>}

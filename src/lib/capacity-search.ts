@@ -8,7 +8,7 @@ export async function searchCapacity(filters:Record<string,string>,scope:{audien
  if(scope.audience==='LOADGISTIC')throw new Error('PLATFORM_CAPACITY_RETIRED');
  const client=createSupabaseAdminClient(),resolved=await resolveCapacityFilterPlaces(client,filters);
  if(resolved.filterError)return {items:[],total:0,page:1,pageSize:15,hasMore:false,filterError:resolved.filterError};
- const query=capacityDatabaseFilters(filters,resolved.places);
+ const query=capacityDatabaseFilters({...filters,exampleLocations:filters.exampleLocations==='1'?'1':'0'},resolved.places);
  const page=Math.max(1,Math.min(10000,Number(filters.page)||1));
  const {data,error}=scope.audience==='ACCOUNT'
   ?await client.rpc('account_capacity_search_results',{actor_user_id:scope.actorId||null,recipient_digest:scope.digest||null,query,requested_page:page})

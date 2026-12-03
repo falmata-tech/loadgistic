@@ -1,5 +1,6 @@
+import {requireFixtureUsernameSchema} from '../fixture-usernames.mjs';
 // Fixture setup is local-only. Failure here must precede every reset/import.
-export async function readFixtureSchema(url,serviceRoleKey,{fetchImpl=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+export async function readFixtureSchema(url,serviceRoleKey,{requireUsernames=false,fetchImpl=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
   let endpoint;
   try{endpoint=new URL(url);}catch{throw new Error('SUPABASE_SCHEMA_TARGET_INVALID');}
   if(endpoint.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(endpoint.hostname)
@@ -30,5 +31,6 @@ export async function readFixtureSchema(url,serviceRoleKey,{fetchImpl=fetch,wait
   if(!definitions||typeof definitions!=='object'||Array.isArray(definitions)||!Object.keys(definitions).length){
     throw new Error('SUPABASE_SCHEMA_INVALID');
   }
+  if(requireUsernames)requireFixtureUsernameSchema(body);
   return definitions;
 }

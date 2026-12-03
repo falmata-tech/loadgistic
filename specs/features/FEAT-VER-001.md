@@ -11,6 +11,17 @@ rollout: Document names remain extensible; use private Supabase Storage plus act
 
 # Verification
 
+## Approval labels
+
+Given a public vehicle has no currently verified authority fact\
+When web or Android shows its document summary\
+Then **Vehicle authority not verified** uses a neutral document icon.
+**Ownership verified**, **Permission to use verified** and **Operating licence
+reviewed** describe distinct evidence. The private review form identifies the
+subject and expiry available to the reviewer. Vehicle publication, assignment
+and the shipment owner's unloading approval retain their own controls.
+
+
 ## Native public vehicle document summaries
 
 Given the existing authorized Capacity projection contains public review badges\

@@ -5,7 +5,7 @@ import {demoCurrentRouteForLocation,demoServiceAreaForLocation,demoRegularRoutes
 import {capacityGeographicMatch} from '../src/lib/capacity-geographic-match.js';
 import {distanceBetweenKm} from '../src/lib/domain.js';
 import {serviceAreaGeometryMatch} from '../src/lib/route-matching.js';
-import {diversifyFixturePlanning,AUTHORED_DEMO_PLAN_VEHICLES} from '../scripts/fixture-capacity-plans.mjs';
+import {diversifyFixturePlanning,importableFixtureCapacity,AUTHORED_DEMO_PLAN_VEHICLES} from '../scripts/fixture-capacity-plans.mjs';
 import {applyManagedFixtureMarketPolicy,MANAGED_COURIER_FIXTURE_VEHICLES} from '../scripts/fixture-market-policy.mjs';
 import {DEMO_CORRIDOR_CATALOG,validateDemoCorridorCatalog} from '../src/lib/demo-corridor-catalog.mjs';
 import {demoWorldPlanForStep} from '../src/lib/demo-world-planner.mjs';
@@ -46,12 +46,25 @@ test('small long-distance routes match ordered endpoints and refuse reversed or 
  }
 });
 
-test('Empty and Partial trucks with Preferred areas support both endpoints and reject an endpoint outside the actual polygon',()=>{
+test('Preferred areas alone never qualify a truck for a capacity search',()=>{
  const area=demoServiceAreaForLocation(record,0),inside=place(area.boundary[0]);
  for(const status of ['EMPTY','PARTIAL'])for(const cargo_configuration of configs){
   const item={status,cargo_configuration,recurring_corridors:[{geometry:'RADIUS',area_boundary:area.boundary}]};
-  assert.equal(capacityGeographicMatch(item,{originRadiusKm:1,destinationRadiusKm:1},inside,inside).matched,true);
+  assert.equal(capacityGeographicMatch(item,{originRadiusKm:1,destinationRadiusKm:1},inside,inside).matched,false);
   assert.equal(capacityGeographicMatch(item,{originRadiusKm:1,destinationRadiusKm:1},inside,place(DEMO_PLACES.mekelle)).matched,false);
+ }
+});
+
+test('every imported example space report has its own planned route without changing the archived source',()=>{
+ const {tables}=JSON.parse(readFileSync('resources/fixtures/managed-market.json','utf8'));
+ for(const row of tables.capacities){
+  const imported=importableFixtureCapacity(row);
+  if(!['EMPTY','PARTIAL','FULL'].includes(row.market_status||row.status))continue;
+  const points=JSON.parse(imported.current_route_points_json);
+  assert.equal(imported.availability_geometry,'ROUTE');assert.ok(points.length>=2&&points.length<=5);
+  assert.equal(new Set(points.map(p=>p.place_ref)).size,points.length);
+  assert.ok(points.every(p=>p.place_ref&&p.label&&Number.isFinite(p.lng)&&Number.isFinite(p.lat)));
+  assert.equal(imported.available_percent,row.available_percent);assert.equal(imported.vehicle_id,row.vehicle_id);
  }
 });
 

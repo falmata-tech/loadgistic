@@ -5,15 +5,15 @@ import {phoneInstallationProof} from '../phone-location-contract.js';
 const place = z.string().trim().min(1).max(150);
 const date = z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).default('');
 const email = z.string().trim().email().max(254);
-const trackingCreation = z.object({ vehicleId: z.string().uuid(), originPlaceRef: place, passingPlaceRef:place, destinationPlaceRef: place,
+const trackingCreation = z.object({ vehicleId: z.string().uuid(), originPlaceRef: place, passingPlaceRef:place.optional(), destinationPlaceRef: place,
   cargoSummary: z.string().trim().min(3).max(500), customerEmail: email.or(z.literal('')).optional(),
   additionalRecipientEmails: z.array(email).max(0).optional(), expectedPickupDate: date, expectedDeliveryDate: z.string().refine(value=>Boolean(dateOnly(value))),
   trackingMode: z.enum(['STATUS_ONLY', 'LOCATION_AND_STATUS']),
 }).strict();
-export const createTracking=trackingCreation.refine(input=>new Set([input.originPlaceRef,input.passingPlaceRef,input.destinationPlaceRef]).size===3,{message:'Choose three distinct cities.'});
-const legacyTrackingCreation=trackingCreation.omit({passingPlaceRef:true}).refine(input=>input.originPlaceRef!==input.destinationPlaceRef);
-/** Identify the older client contract only; it never authorizes a two-city create. */
-export function needsTrackingRouteUpdate(value:unknown):boolean{return legacyTrackingCreation.safeParse(value).success;}
+export const createTracking=trackingCreation.refine(input=>{
+ const stops=[input.originPlaceRef,input.passingPlaceRef,input.destinationPlaceRef].filter(Boolean);
+ return new Set(stops).size===stops.length;
+},{message:'Choose distinct cities for the route.'});
 export const trackingLocation = z.object({ approximateLat: z.number().finite().min(-90).max(90), approximateLng: z.number().finite().min(-180).max(180), locationPrecisionKm: z.number().refine(value => [1, 3, 5, 10].includes(value)),phoneInstallation:phoneInstallationProof.optional() }).strict();
 export const trackingCommand = z.discriminatedUnion('action', [
   z.object({ action: z.literal('STATUS'), nextStatus: z.enum(['TO_PICKUP', 'LOADING', 'IN_TRANSIT', 'UNLOADING', 'ISSUE']), note: z.string().trim().max(1000).default(''), location: trackingLocation.optional() }).strict(),
@@ -35,7 +35,7 @@ export function trackingWorkspace(value: unknown) {
 }
 export function trackingDetail(value: unknown, actor: { id: string; role: string }, nextStatuses: string[]) {
   const data = row(value), location = row(data.latest_location);
-  return { ...trackingSummary(data), mode: text(data.tracking_mode), nextStatuses,
+  return { ...trackingSummary(data), mode: text(data.tracking_mode), nextStatuses, partialLoadOwners:text(data.partial_load_owners),
     canLocate: ['DRIVER','TRANSPORTER'].includes(actor.role) && data.assigned_driver_user_id === actor.id,
     pickupDate: text(data.expected_pickup_date), deliveryDate: text(data.expected_delivery_date),
     canManageRecipients: false, canAddPartner:data.can_add_partner===true,

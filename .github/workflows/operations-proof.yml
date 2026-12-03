@@ -147,7 +147,7 @@ jobs:
           end $check$;
           SQL
       - name: Prepare and verify local synthetic fixtures
-        run: npm run supabase:local:configure
+        run: npm run supabase:local:configure -- --prepare-simulator-baseline
       - name: Verify independent Data API denial
         run: node scripts/verify-data-api-guard.mjs
       - name: Install Chromium runtime

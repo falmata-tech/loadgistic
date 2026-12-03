@@ -1,8 +1,10 @@
+import {capacitySourceResponse} from '../src/lib/capacity-source-response.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {capacityFilterParams} from '../src/lib/capacity-filter-values.js';
+import {capacityDatabaseFilters} from '../src/lib/capacity-viewport.js';
 
 function route(path,authorized=true,failure=null){
  const calls=[];
@@ -10,6 +12,7 @@ function route(path,authorized=true,failure=null){
  const source=readFileSync(new URL(path,import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const imports={
+  '@/lib/capacity-source-response':{capacitySourceResponse},
   'next/server.js':{NextResponse:{json:(body,options={})=>({body,status:options.status||200,headers:options.headers||{}})}},
   '@/lib/capacity-filter-values.js':{capacityFilterParams},
   '@/lib/capacity-market.js':{listPublicCapacityCursor:list},
@@ -28,7 +31,7 @@ for(const path of ['../src/app/api/public/capacity/route.ts','../src/app/api/cap
   assert.equal(accepted.status,200);assert.equal(api.calls.length,1);
   const filters=api.calls[0].find(value=>value?.status);
   assert.equal(filters.status,'EMPTY,PARTIAL');assert.equal(filters.loadType,'FTL,PTL');assert.equal(filters.vehicleCategory,'Cargo van,Pickup truck');assert.equal(filters.locationSource,'GPS,MOBILE');
-  for(const query of ['status=EMPTY&status=PARTIAL','status=EMPTY,FULL','loadType=FTL&status=PARTIAL','locationSource=GPS,UNKNOWN','locationSource=MANUAL','locationSource=GPS,MANUAL','locationSource=GPS&locationSource=MOBILE','q=a&q=b'])assert.equal((await api.get(query)).status,400);
+  for(const query of ['status=EMPTY&status=PARTIAL','status=EMPTY,UNREPORTED','loadType=FTL&status=PARTIAL','locationSource=GPS,UNKNOWN','locationSource=MANUAL','locationSource=GPS,MANUAL','locationSource=GPS&locationSource=MOBILE','q=a&q=b'])assert.equal((await api.get(query)).status,400);
   assert.equal(api.calls.length,1);
  });
 }
@@ -51,4 +54,13 @@ test('public map repository failure is a non-cacheable503 without internal cause
  assert.equal(api.calls.length,1,'invalid filters must still fail before persistence');
  const healthy=await route('../src/app/api/public/capacity/route.ts').get('status=PARTIAL');
  assert.equal(healthy.status,200);assert.deepEqual(healthy.body,{items:[],hasMore:false,nextCursor:null});
+});
+
+test('location source capability limits legacy clients before filtering, leaving new and unfiltered queries intact',async()=>{
+ for(const [query,observedOnly] of [['locationSource=GPS',true],['locationSource=MOBILE&exampleLocations=1',false],['status=EMPTY',false]]){
+  const api=route('../src/app/api/public/capacity/route.ts');
+  assert.equal((await api.get(query)).status,200);
+  const db=capacityDatabaseFilters(api.calls[0][0]);
+  assert.equal(db.observed_source_only===true,observedOnly);
+ }
 });

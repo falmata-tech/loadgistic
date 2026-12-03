@@ -43,8 +43,8 @@ test('eight showcases reserve four mentions and manual times persist through pub
   await expect(editor.getByRole('combobox',{name:'Featured accounts',exact:true}).locator('option')).toHaveCount(8);
   await expect(editor.getByRole('combobox',{name:'Sponsor mentions',exact:true})).toHaveValue('4');
   await expect(editor.locator('.featured-schedule-timeline>li')).toHaveCount(12);
-  await expect(editor.locator('.featured-schedule-timeline>li').first()).toContainText('10:30PM–10:41PM EAT');
-  await expect(editor.locator('.featured-schedule-timeline>li').last()).toContainText('11:57PM–11:59PM EAT');
+  await expect(editor.locator('.featured-schedule-timeline>li').first()).toContainText('10:30 PM–10:41 PM EAT');
+  await expect(editor.locator('.featured-schedule-timeline>li').last()).toContainText('11:57 PM–11:59 PM EAT');
   await page.getByLabel('Headline',{exact:true}).fill(`Broadcast review ${suffix}`);
   await page.getByLabel('Short introduction',{exact:true}).fill('Meet the Transport Providers in today’s programme.');
   await expect(editor.locator('[name=scheduleDayStart]')).toHaveValue('22:30');await expect(editor.locator('[name=scheduleDayEnd]')).toHaveValue('23:59');
@@ -53,27 +53,27 @@ test('eight showcases reserve four mentions and manual times persist through pub
   await save('Save draft','Draft saved.');expect((await getDailyFeaturedProviders(date)).providers).toHaveLength(0);
   await page.screenshot({path:info.outputPath('broadcast-automatic.png'),fullPage:true});
   await editor.getByRole('button',{name:'Manual',exact:true}).click();
-  await expect(editor.getByLabel('Starts',{exact:true})).toHaveCount(8);
-  await expect(editor.getByLabel('Ends',{exact:true}).last()).toHaveValue('23:57');
+  await expect(editor.getByRole('group',{name:'Starts',exact:true})).toHaveCount(8);
+  await expect(editor.getByRole('group',{name:'Ends',exact:true}).last().getByLabel('Minute')).toHaveValue('57');
   await expect(editor.getByRole('combobox',{name:'Sponsor mentions',exact:true})).toBeDisabled();
   const previousFirst=await editor.locator('[name=truckKeys]').first().inputValue();await editor.locator('.featured-roster-list>li').first().getByRole('button',{name:/later$/}).click();
-  const firstKey=await editor.locator('[name=truckKeys]').first().inputValue();expect(firstKey).not.toBe(previousFirst);await expect(editor.getByLabel('Starts',{exact:true}).first()).toHaveValue('22:30');
+  const firstKey=await editor.locator('[name=truckKeys]').first().inputValue();expect(firstKey).not.toBe(previousFirst);await expect(editor.getByRole('group',{name:'Starts',exact:true}).first().getByLabel('Minute')).toHaveValue('30');
   // Deliberately change the first handover; both adjacent intervals must persist.
-  await editor.getByLabel('Ends',{exact:true}).nth(0).fill('22:39');
-  await editor.getByLabel('Starts',{exact:true}).nth(1).fill('22:39');
+  await editor.getByRole('group',{name:'Ends',exact:true}).nth(0).getByLabel('Minute').selectOption('39');
+  await editor.getByRole('group',{name:'Starts',exact:true}).nth(1).getByLabel('Minute').selectOption('39');
   await expect(editor.getByRole('alert')).toHaveText('Give every Transport Provider at least 10 minutes.');
-  await editor.getByLabel('Ends',{exact:true}).nth(0).fill('22:40');
-  await editor.getByLabel('Starts',{exact:true}).nth(1).fill('22:40');
+  await editor.getByRole('group',{name:'Ends',exact:true}).nth(0).getByLabel('Minute').selectOption('40');
+  await editor.getByRole('group',{name:'Starts',exact:true}).nth(1).getByLabel('Minute').selectOption('40');
   await save('Publish this day','Daily feature published.');
   const row=checked(await service.from('featured_provider_days').select('id,schedule_mode,schedule_config_json,manual_schedule_json,broadcast_start_time,broadcast_end_time').eq('feature_date',date).single());
   expect(row.schedule_mode).toBe('MANUAL');expect(row.broadcast_start_time).toBe('22:30:00');expect(row.broadcast_end_time).toBe('23:59:00');
   expect(row.manual_schedule_json.find((s:any)=>s.providerKey===firstKey).endTime).toBe('22:40');
   const published=await getDailyFeaturedProviders(date);expect(published.providers).toHaveLength(8);expect(published.schedule.display_label).toBe('22:30–23:59');
   expect(published.schedule.entries.filter((e:any)=>e.type==='PROGRAMME_BREAK')).toHaveLength(4);
-  await expect(editor.getByLabel('Ends',{exact:true}).first()).toHaveValue('22:40');
+  await expect(editor.getByRole('group',{name:'Ends',exact:true}).first().getByLabel('Minute')).toHaveValue('40');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('broadcast-manual.png'),fullPage:true});
-  await save('Publish this day','Daily feature published.');await expect(editor.getByLabel('Ends',{exact:true}).first()).toHaveValue('22:40');
+  await save('Publish this day','Daily feature published.');await expect(editor.getByRole('group',{name:'Ends',exact:true}).first().getByLabel('Minute')).toHaveValue('40');
   // Schedule one actual sponsor via the staff form; all four slots receive its name.
   await page.getByRole('link',{name:'Cancel editing',exact:true}).click();
   await page.locator(`a[href="/admin/featured?date=${date}&panel=sponsors"]`).click();

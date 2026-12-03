@@ -20,6 +20,7 @@ export function CapacitySearchResults({query,mapQuery=query,view,searchPath,apiP
  const pending=React.useRef(null as {controller:AbortController;timeout:ReturnType<typeof setTimeout>|null}|null);
  const mounted=React.useRef(false);
  const params=new URLSearchParams(JSON.parse(key));params.set('page',String(page));if(view!=='open')params.set('view',view);
+ if(params.get('locationSource'))params.set('exampleLocations','1');
  wanted.current=identity?{identity,params}:null;
  const result=response?.identity===identity?response?.data:null,failed=identity!==null&&failure===identity,loading=!result&&!failed;
  React.useEffect(()=>{setPagination({key:searchKey,page:1});},[searchKey]);

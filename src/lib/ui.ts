@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from './date-calendar.js';
 import { formatEtb, statusLabel } from './domain.js';
 
 export function priceDisplay(shipment: any) {
@@ -17,5 +18,5 @@ export function relativeTime(value: string, referenceTime: number = Date.now()) 
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
-  return new Date(value).toLocaleDateString('en-ET', { month: 'short', day: 'numeric' });
+  return formatWeekdayDate(value,'en-ET',{timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone});
 }

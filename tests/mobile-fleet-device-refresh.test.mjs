@@ -1,3 +1,4 @@
+import {formatDeviceDate} from '../apps/mobile/src/localization/device-date.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -17,7 +18,7 @@ function harness(request){
  const changed=(a,b)=>!a||a.length!==b.length||a.some((value,index)=>value!==b[index]);
  const hooks={useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useState:initial=>{const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;return[slots[index],value=>{slots[index]=typeof value==='function'?value(slots[index]):value;}];},useCallback:(fn,deps)=>{const index=cursor++;if(!slots[index]||changed(slots[index].deps,deps))slots[index]={deps,value:fn};return slots[index].value;},useEffect:(fn,deps)=>{const index=cursor++;if(!slots[index]||changed(slots[index].deps,deps)){const previous=slots[index];slots[index]={deps,cleanup:null};pending.push(()=>{previous?.cleanup?.();slots[index].cleanup=fn();});}}};
  const AppState={currentState:'active',addEventListener:(_kind,fn)=>{appListeners.add(fn);return{remove:()=>appListeners.delete(fn)};}},Platform={OS:'android'};
- const ports={React,...hooks,ApiError,document,AppState,Platform,View:'View',Text:'Text',Button:'Button',Copy:'Copy',ErrorText:'ErrorText',Field:'Field',Pressable:'Pressable',ActivityIndicator:'ActivityIndicator',LoadingSpinner:'LoadingSpinner',WorkspaceSection:'WorkspaceSection',WorkspaceTabs:'WorkspaceTabs',WorkspaceTaskHeader:'WorkspaceTaskHeader',WorkspaceFact:'WorkspaceFact',WorkspaceTaskPane:'WorkspaceTaskPane',AppIcon:'AppIcon',ConfirmationButton:'ConfirmationButton',Map:'Map',Camera:'Camera',Marker:'Marker',mapStyle:{},palette:{blue:'#155eef',ink:'#0b1d3a',border:'#cbd5e1',muted:'#526375'},randomUUID:()=> 'synthetic-command-key',commandStateLabel,telematicsAlarmLabel,isDemoAdminSpare,gpsDeviceDisplayLabel,useWindowDimensions:()=>({width:390,height:844}),useLanguage:()=>({t:value=>value,locale:'en'}),useAccount:()=>({session:{user:{id:'owner'}},request}),readFleetDeviceWorkspace:value=>value,nextCapacityPrivacyRadius,useFocusEffect:fn=>{if(fn!==focusEffect){focusEffect=fn;pendingFocus=fn;}},Date:class extends Date{static now(){return clock;}},setInterval:(fn,ms)=>{const key={};timers.set(key,{fn,ms});return key;},clearInterval:key=>timers.delete(key),setTimeout:()=>({}),clearTimeout:()=>{}};
+ const ports={React,formatDeviceDate,...hooks,ApiError,document,AppState,Platform,View:'View',Text:'Text',Button:'Button',Copy:'Copy',ErrorText:'ErrorText',Field:'Field',Pressable:'Pressable',ActivityIndicator:'ActivityIndicator',LoadingSpinner:'LoadingSpinner',WorkspaceSection:'WorkspaceSection',WorkspaceTabs:'WorkspaceTabs',WorkspaceTaskHeader:'WorkspaceTaskHeader',WorkspaceFact:'WorkspaceFact',WorkspaceTaskPane:'WorkspaceTaskPane',AppIcon:'AppIcon',ConfirmationButton:'ConfirmationButton',Map:'Map',Camera:'Camera',Marker:'Marker',mapStyle:{},palette:{blue:'#155eef',ink:'#0b1d3a',border:'#cbd5e1',muted:'#526375'},randomUUID:()=> 'synthetic-command-key',commandStateLabel,telematicsAlarmLabel,isDemoAdminSpare,gpsDeviceDisplayLabel,useWindowDimensions:()=>({width:390,height:844}),useLanguage:()=>({t:value=>value,locale:'en'}),useAccount:()=>({session:{user:{id:'owner'}},request}),readFleetDeviceWorkspace:value=>value,nextCapacityPrivacyRadius,useFocusEffect:fn=>{if(fn!==focusEffect){focusEffect=fn;pendingFocus=fn;}},Date:class extends Date{static now(){return clock;}},setInterval:(fn,ms)=>{const key={};timers.set(key,{fn,ms});return key;},clearInterval:key=>timers.delete(key),setTimeout:()=>({}),clearTimeout:()=>{}};
  const path='apps/mobile/src/components/fleet-devices.tsx',file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))))+'\nexport {useDevices,SourceForm,SourceSummary,DeviceDetails,Choice};',code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  function render(name,props){cursor=0;const value=exports[name](name==='useDevices'?host:props);if(value?.props?.ref)value.props.ref.current=host.current;while(pending.length)pending.shift()();if(pendingFocus){if(focused){cleanupFocus?.();cleanupFocus=pendingFocus();}pendingFocus=null;}return value;}
@@ -143,9 +144,9 @@ const reportFact=(tree,label)=>{const row=nodes(tree).find(node=>node.type==='Vi
 test('native GPS report shows zero heading/speed/battery and separate location/receipt times without inventing ignition',()=>{
  const h=harness(async()=>workspace(1)),device=reportDevice(),tree=h.render('DeviceDetails',reportProps(device));
  assert.equal(reportFact(tree,'Heading'),'0°');assert.equal(reportFact(tree,'Speed'),'0 km/h');assert.equal(reportFact(tree,'Battery'),'0%');
- assert.equal(reportFact(tree,'Location time'),new Date(device.position.observedAt).toLocaleString('en'));
- assert.equal(reportFact(tree,'Received at'),new Date(device.position.receivedAt).toLocaleString('en'));
- assert.equal(reportFact(tree,'Last report'),new Date(device.lastSeenAt).toLocaleString('en'));
+ assert.equal(reportFact(tree,'Location time'),formatDeviceDate(device.position.observedAt,'en'));
+ assert.equal(reportFact(tree,'Received at'),formatDeviceDate(device.position.receivedAt,'en'));
+ assert.equal(reportFact(tree,'Last report'),formatDeviceDate(device.lastSeenAt,'en'));
  assert.equal(reportFact(tree,'Ignition'),undefined);h.unmount();
 });
 
@@ -167,7 +168,7 @@ test('native device list and selected header describe report age without claimin
 
 test('native latest vibration alarm retains its observed timestamp',()=>{
  const h=harness(async()=>workspace(1)),device=reportDevice({lastAlarm:'vibration',alarmAt:'2026-10-25T09:59:00Z'}),tree=h.render('DeviceDetails',reportProps(device));
- const alarm=find(tree,'Copy',node=>textContent(node).includes('Vibration alert'));assert.ok(alarm);assert.ok(textContent(alarm).includes(new Date(device.alarmAt).toLocaleString('en')));h.unmount();
+ const alarm=find(tree,'Copy',node=>textContent(node).includes('Vibration alert'));assert.ok(alarm);assert.ok(textContent(alarm).includes(formatDeviceDate(device.alarmAt,'en')));h.unmount();
 });
 
 test('native receive-only commands omit engine help and actions; synthetic locate retains exact device scope',async()=>{

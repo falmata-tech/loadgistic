@@ -36,6 +36,7 @@ begin
  (outsider,'regular-other-'||outsider||'@example.test',now(),'{"full_name":"Synthetic unrelated owner"}'),
  (independent,'regular-independent-'||independent||'@example.test',now(),'{"full_name":"Synthetic independent Driver"}'),
  (broker_actor,'regular-broker-'||broker_actor||'@example.invalid',now(),'{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(owner_id,independent);
  update profiles set role='TRANSPORTER',active=true where id in(owner_id,outsider);
  update profiles set role='DRIVER',active=true where id in(driver_a,driver_b,independent);
  update profiles set role='SHIPPER',active=true where id=broker_actor;
@@ -46,7 +47,7 @@ begin
  insert into organization_members(organization_id,user_id,membership_role) values(org,owner_id,'OWNER'),(org,driver_a,'DRIVER'),(org,driver_b,'DRIVER'),(other_org,outsider,'OWNER');
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone,about,services)
  values(org,true,region,'+251900000140',true,about_marker,marker) returning id into page_id;
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Regular route broker','handle','regular-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Regular route broker','handle','regular-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  insert into drivers(organization_id,user_id,name,active) values(org,driver_a,'Synthetic Regular Driver A',true),(org,driver_b,'Synthetic Regular Driver B',true);
  truck_a:=(create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Regular A','plate','RA-'||left(org::text,8),'cargo_configuration','Cargo van','use_basis','OWNED'))->>'id')::uuid;
  truck_b:=(create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Regular B','plate','RB-'||left(org::text,8),'cargo_configuration','Pickup truck','use_basis','PERMISSION'))->>'id')::uuid;
@@ -111,8 +112,10 @@ begin
  perform pg_temp.assert_regular(capacity_viewport_matches(payload,jsonb_build_object('viewport',viewport)),'CLUSTER_FIXTURE_TRUCK_A_REGULAR_NOT_INSIDE');
  select projected.payload into strict payload from public_capacity_page(jsonb_build_object('capacity_id',cap_b)) projected;
  perform pg_temp.assert_regular(not capacity_viewport_matches(payload,jsonb_build_object('viewport',viewport)),'CLUSTER_FIXTURE_TRUCK_B_NOT_OUTSIDE');
- perform pg_temp.assert_regular((select coalesce(sum((cluster.payload->>'count')::integer),0)=1
- from public_capacity_clusters(jsonb_build_object('provider',handle,'viewport',viewport)) cluster),'CLUSTER_CROSS_TRUCK_REGULAR_VIEWPORT_LEAK');
+ -- Neither truck offers space on the preferred-only corridor. Its geometry
+ -- can be inspected in the truck detail, but it cannot create a capacity pin.
+ perform pg_temp.assert_regular((select coalesce(sum((cluster.payload->>'count')::integer),0)=0
+ from public_capacity_clusters(jsonb_build_object('provider',handle,'viewport',viewport)) cluster),'PREFERRED_SERVICE_CREATED_CAPACITY_PIN');
  -- Actual cluster totals must not multiply trucks by provider-wide routes.
  perform pg_temp.assert_regular((select coalesce(sum((cluster.payload->>'count')::integer),0)=2
  from public_capacity_clusters(jsonb_build_object('provider',handle,'viewport',jsonb_build_array(-180,-85,180,85))) cluster),'CLUSTER_ROUTE_JOIN_MULTIPLIED_TRUCKS');

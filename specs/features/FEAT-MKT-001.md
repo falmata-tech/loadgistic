@@ -3,11 +3,113 @@ id: FEAT-MKT-001
 title: Frictionless public capacity marketplace
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-CAP-001, FEAT-FTR-001, FEAT-PRV-001, FEAT-SPN-001, FEAT-TRK-001, FEAT-VER-001]
 problem: Manufacturers, workshops, growers, producers, and other capacity seekers need to discover legitimate road-freight options immediately without creating an account or posting demand.
-behavior: A persistent public application shell gives each primary visitor task its own route-level workspace. `/` is the canonical capacity map with Open Market selected by default; `/?view=private` uses the same page with a record-free map and a sign-in action for visitors; `/shared-capacity` redirects to that private view, `/track` is private shipment Tracking after a direct agreement, `/featured` is the seven-day Daily Featured Trucks programme, and About retains its own route. Together they present Loadgistic as a transport-capacity sharing and shipment-tracking platform without exposing internal product terminology in interface copy. Public navigation uses Capacity, Track, Featured, then About. One introduction and an Open Market / Private Network selector sit above the map. Transporter signup remains directly available from Login without consuming a primary navigation destination. The Market and Featured data trees are not rendered together. Transporter search identifies public profiles backed by eligible assigned trucks; an explicit Show trucks action applies the chosen profile to the map while truck filters remain separate. Truck configurations, current load, published location source, stops and freshness support several alternative choices within each group; separate groups and all selected reviewed-document requirements still combine. The driver-selected full/shared load preference remains part of capacity matching, while the separate visitor Space needed control is absent. There is no separate Provider Market or provider map. Detailed product education lives on About. Shipment-demand posting, a public Shipment Board, and capacity-seeker signup are absent.
+behavior: The public transporter directory shows opt-in profiles, fleets at their published base city, and single trucks at the midpoint of their preferred city corridor. Visitors can open public contact methods. Signed-out Private Network demonstrates example capacity and photo requests. Signed-in enterprises and licensed brokers see their own private vehicles and can discover or invite new partners.
 contracts: [PublicAppShell, PublicWorkspaceNavigation, PublicMarketplaceView, PublicCapacityProjection, PublicTrackingEntry, LocationConsentPrompt, ProgressiveCapacityMap]
 observability: [public_workspace_navigation, public_capacity_query, public_tracking_entry, location_consent_outcome, anonymous_projection_review]
 rollout: Release the public capacity surface with retired-route redirects, purge fake local demand records, and require a backup plus operator approval before any destructive cloud purge.
 ---
+
+
+## Broker map navigation
+
+A visitor looking for a transporter sees one result per public provider. A
+fleet with one published truck still has a company marker at its published
+base. Opening a fleet scopes the map to that fleet's vehicles. Its name and
+each vehicle's number distinguish similar vehicles. An independent driver
+appears under their own transporter identity. Returning to discovery preserves
+the search and filters.
+
+Individual directory vehicle markers and shared-city chooser rows use configuration-specific
+vehicle artwork with a driver-at-the-wheel badge. Fleet operators use a garage
+symbol. Independent drivers and fleets form separate groups at every zoom. A single
+result keeps its own marker. When both types share a city, each has its own
+selectable marker and list of results. Multiple vehicles use the capacity map’s
+numbered cluster style. Independent-driver and fleet-operator counts have distinct
+visual styles and an accessible operator label. Inside a fleet, the count refers
+to vehicles. Individual rows retain their configuration artwork. Tapping a group
+advances toward its published positions by at most two zoom levels. At city detail
+(zoom 13 or the map's lower maximum), a group that still overlaps opens a list.
+Fleets have navy rounded-square count markers and a matching navy accent around
+each garage. Independent drivers have cobalt round count markers and the same
+cobalt accent around each driver's vehicle. Inside a fleet, vehicle counts and
+individual vehicle markers share their vehicle-category accent. On private maps,
+an individual truck carries the availability color of its corresponding group.
+
+A short triangular tip joins the marker rim and faces the published coordinate.
+The artwork sits clear of the city name. A single pin opens its account or
+vehicle immediately. Back restores the map, filters and search. Where controls
+leave too little room for a pin, its category list remains available.
+
+Public transporter results display the opted-in profile’s @handle. A vehicle also
+shows its unique Loadgistic vehicle number. Search accepts both the current
+`LG-VEH-` prefix and older `LG-TRK-` references to the same vehicle.
+
+The visible Back control and system Back return a selected fleet vehicle to its
+fleet and the fleet to its originating directory view. A transporter profile
+opened from private Tracking returns to that record without carrying its access
+parameters onto the public profile. Direct profile visitors can open the public
+directory.
+
+A selected vehicle has the same controls in the private map, signed-out preview
+and provider vehicle profile. Show Vehicle and driver first, Current route second,
+Planned routes third and Preferred routes last. Only show sections with published
+data. Approximate location opens from Vehicle and driver or the shared radius.
+A fleet driver appears on their assigned vehicle. Their fleet owns the public
+profile and contact link. An independently published provider can have their own
+profile.
+
+Current route opens the present trip's stops, dates, reported available space
+and photo. Planned routes compares up to two upcoming trips by date and estimated
+reserved space. One future trip opens directly. If the selected report disappears,
+clear its estimate and evidence. A preferred corridor describes the provider's
+usual service and carries no estimate. A route detail shows stops in reading
+order with alternating diagonal arrows. A planned trip has forward arrows. A
+preferred corridor supports both directions. Area boundaries retain their list
+of places. A two-stop route has one connector and a five-stop route has four. The map, legend, controls and details
+use the same route colors and line patterns. The public directory offers only
+its published discovery information. Opening real current details from a profile
+requires a workspace vehicle grant and goes through the same scoped feed.
+
+## Directory discovery and private map preview — December 2
+
+Given an ordinary transporter has published a truck and a public profile, when
+a visitor opens that profile, the visitor can see the truck and its current
+verification. Switching its capacity to private preserves the public profile.
+Directory map opt-in is a separate choice. Withdrawing the profile, moderation
+or a private review workspace removes public access to the truck.
+Featured fleet size counts published trucks. Its availability indicator requires
+a marked example with an open report, a current driver and a valid planned route.
+
+Given a transporter publishes their profile and opts into the public map, when
+a visitor selects the transporter, they can open the published profile, choose
+a fleet truck, and inspect preferred routes and current reviewed credentials.
+A fleet company has one directory marker at its base city, including when it
+has just one published vehicle or the search shows one matching vehicle. A
+single-truck independent operator appears at the midpoint of the first published
+preferred route. Selecting a fleet opens its own vehicle map. Each vehicle
+shows its platform number, including in a group of overlapping markers. Visitors
+can return to the fleet and their previous directory search, filters and map
+position using the visible controls or system Back. A profile opened from the
+directory returns to the same selected transporter or vehicle. The directory uses
+the Capacity vehicle illustration with a driver-and-wheel badge and a garage
+with trucks for fleet operators. Each chooser row identifies its own transporter
+or fleet vehicle. The attached tip faces the published city or corridor.
+The base city is the labeled fallback. No GPS or phone fix, planned journey,
+load state, available space, customer or cargo photo enters this directory.
+Withdrawing the listing removes the entire account from the next read.
+
+Given the owner saves multiple ordered corridors for the whole fleet or selected vehicles, a new fleet vehicle inherits the fleet-wide corridors. A vehicle keeps its own scoped corridors across driver reassignment. Existing driver-pair preferences retain their assignment checks. Each matching private vehicle exposes all its preferred corridors independently of its planned trip.
+
+When people compare transporters, the directory can filter by operator type, base, equipment, two cities on one preferred route and current reviewed evidence on that same truck. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. A selected directory card keeps the map, transporter identity and profile/network actions accessible while the visitor scrolls fleet vehicles, reviewed vehicle evidence and bidirectional preferred corridors. On compact screens the card can expand for a longer route or vehicle list and return to the same selection. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
+
+Given a visitor wants a relationship, their network action opens business signup.
+An eligible signed-in business can request the selected transporter through its
+ordinary Network permissions. The transporter retains control of vehicle sharing.
+
+Given a visitor opens Private Network, they can interact with operator-managed
+examples, inspect an illustrative cargo photo and try requesting an update.
+The preview cannot write a real request or notify a driver. The signup and sign-in
+actions remain reachable below the map. Authenticated private maps use real grants.
 
 ## Visible Capacity freshness — November13 owner direction
 
@@ -327,17 +429,44 @@ Verification: `tests/sql/public-map-assigned-driver-cost.sql`, required by the
 CI SQL loop, `tests/e2e/mobile-transporter-search.spec.ts`, and the additional
 unscoped initial/filter/continuation calls in `scripts/market-scale-audit.mjs`.
 
-Given at least 5,000 disposable, eligible vehicles with distinct assigned Drivers under
-one published provider\
-When the real Transporter search requests their shared first-name term\
-Then its first page contains 15 profiles, its total includes every synthetic Driver
-and the provider, and its response stays bounded\
+Given at least 5,000 disposable, explicitly shared vehicles with distinct assigned
+drivers under one published, reviewed, operator-designated example fleet\
+When Transporter search requests that fleet's handle\
+Then the result contains one company, its matching-truck count includes all
+5,000 synthetic vehicles, and its response stays bounded\
 And the normal no-text vehicle-map page and route-filtered page for the
 selected provider, plus the map overview, remain bounded and complete\
 And provider-scoped map optimization preserves the exact vehicle rows, order,
 public fields, publication eligibility, sharing rules and cursor behavior\
 And each measured query stays within the existing five-second scale limit\
 And all synthetic vehicles and identities are rolled back afterward.
+
+The seven timed calls cover company search, its vehicle page, its route-filtered
+vehicle page, overview clusters, and the initial, filtered and continuation pages
+of the unscoped map. A failed timing still reports all completed measurements
+and post-rollback fixture counts. To investigate, set `MARKET_SCALE_DIAGNOSTICS`
+to a measured path (`profile`, `map`, `route`, `overview`, `initial`, `filtered`,
+or `continuation`) or `all`. The optional replay runs after the timed calls and
+saves the installed SQL plans and helper timings under the ignored `.local` directory.
+A fleet that already opted into the public directory also has its single-provider
+response size and latency observed after the seven gates. That observation has
+a 30-second diagnostic limit and never changes directory consent.
+
+On December 2, 2026, local migration 278 passed exact ordered map-page,
+profile-search and cluster parity, fleet and independent driver authorization
+checks, and all seven measurements. The 5,000-truck fixture measured 2.311 s
+for company search, 0.804 s for its vehicle page, 1.990 s for its route search,
+1.486 s for overview, and 0.704, 0.854 and 0.767 s for the unscoped initial,
+filtered and continuation pages. The cluster counted all 5,000 synthetic
+trucks and every vehicle page returned 15 rows. The rollback left zero
+synthetic trucks or identities. In the same run the batched lookup emitted
+5,088 authorized pairs in about 99 ms. Checking the previous scalar helper
+on the 5,000 fixture vehicles took 2.883 s.
+
+The listed fleet's optional directory result included 5,015 trucks, took
+0.700 s in PostgreSQL and occupied 1,013,502 bytes before compression. This
+measures the database response. Cellular transfer, Android rendering and
+multi-user concurrency require separate evidence.
 
 `scripts/market-scale-audit.mjs` exercises the actual profile-search RPC and
 these separate map paths. Its October 19 CI run failed the older map-text search
@@ -771,3 +900,8 @@ results are authorized afresh; a bookmark cannot grant access. Test narrow/deskt
 layout and actual switch-return before owner visual approval and full release.
 
 October13 regression lesson: NR-35 in `docs/SECURITY_REGRESSION_REGISTER.md`; local evidence and hosted/visual gates are tracked separately in `docs/PROGRESS.md`.
+
+
+### Signed-out preview and vehicle profiles
+
+The private-network preview has one page-level disclosure. Visitors inspect the vehicle and route, open an available photo, and use business signup to contact, request a photo or add a transporter. The preview never records a request. Shared-load verification comes from the recorded classification. Missing evidence shows an unconfirmed state. The provider profile renders vehicle details in the document flow. Its vehicle number identifies the truck across new capacity reports and its former report link remains usable within the same visibility scope.

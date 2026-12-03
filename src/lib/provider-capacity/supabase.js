@@ -8,8 +8,8 @@ const MANAGED_ERRORS=[
   'TRUCK_NOT_LIVE','PROVIDER_VERIFICATION_REQUIRED','LOCATION_SOURCE_PENDING','PHONE_LOCATION_UNAVAILABLE','INVALID_PHONE_LOCATION',
   'FORBIDDEN','SUBSCRIPTION_ACCESS_REQUIRED','INVALID_VEHICLE','DRIVER_REQUIRED_FOR_CAPACITY',
   'DEVICE_LOCATION_DRIVER_ONLY','CAPACITY_DRIVER_LOCATION_REQUIRED','CAPACITY_LOCATION_ACTIVE_REQUIRED',
-  'CAPACITY_CONFIGURATION_REQUIRED','INVALID_APPROXIMATE_LOCATION','INVALID_CAPACITY_INPUT','INVALID_TELEMATICS_INPUT',
-  'PLANNED_ROUTE_REQUIRED','INVALID_CAPACITY_JOURNEY_TIME','INVALID_CAPACITY_JOURNEY_RANGE','INVALID_CAPACITY_STATUS','INVALID_AVAILABLE_PERCENT','ACCEPTED_LOADS_REQUIRED','INVALID_AVAILABILITY_GEOMETRY',
+  'CAPACITY_CONFIGURATION_REQUIRED','CAPACITY_REPORT_CHANGED','CAPACITY_REVIEW_CHANGED','INVALID_APPROXIMATE_LOCATION','INVALID_CAPACITY_INPUT','INVALID_TELEMATICS_INPUT',
+  'PLANNED_ROUTE_REQUIRED','INVALID_CAPACITY_JOURNEY_TIME','INVALID_CAPACITY_JOURNEY_RANGE','INVALID_TRIP_ORDER','INVALID_CAPACITY_STATUS','INVALID_AVAILABLE_PERCENT','ACCEPTED_LOADS_REQUIRED','INVALID_AVAILABILITY_GEOMETRY',
   'CAPACITY_ROUTE_POINTS_REQUIRED','CAPACITY_AREA_BOUNDARY_REQUIRED','CAPACITY_AREA_BOUNDARY_INVALID',
   'CAPACITY_PLACE_DUPLICATE','LOCALITY_REQUIRED','REGULAR_CAPACITY_LIMIT','REGULAR_TRUCK_DRIVER_REQUIRED','TRUCK_DRIVER_CHANGED','NOT_FOUND','INVALID_SHARING_MODE','EXCLUSIVE_EMAIL_REQUIRED','EXCLUSIVE_RECIPIENT_ONLY','CONTACT_NAME_REQUIRED'
 ];
@@ -45,7 +45,7 @@ export function projectSupabaseProviderCapacityWorkspace(payload){
     const reportedAt=status==='PARTIAL'&&typeof capacity.available_percent_reported_at==='string'
       &&Number.isFinite(Date.parse(capacity.available_percent_reported_at))?capacity.available_percent_reported_at:null;
     const reportedPercent=Number(capacity.available_percent);
-    const availablePercent=status==='EMPTY'?100:reportedAt&&Number.isInteger(reportedPercent)
+    const availablePercent=status==='FULL'?0:status==='EMPTY'?100:reportedAt&&Number.isInteger(reportedPercent)
       &&reportedPercent>=1&&reportedPercent<=99?reportedPercent:null;
     return {
       ...capacity,status,availability_geometry:geometry,available_percent:availablePercent,
@@ -134,20 +134,21 @@ export async function publishSupabaseProviderCapacity(user,input,photo=/** @type
   const command={
     vehicle_id:String(input.vehicleId||''),status:String(input.status||''),
     accepted_loads:String(input.acceptedLoads||''),availability_geometry:String(input.availabilityGeometry||''),
-    visibility:input.visibility==='PRIVATE'?'PRIVATE':'OPEN',location_source:String(input.locationSource||''),
+    location_source:String(input.locationSource||''),
     approximate_lat:input.approximateLat,approximate_lng:input.approximateLng,
     location_precision_km:input.locationPrecisionKm,
+    ...(input.expectedReportId!==undefined?{expected_report_id:input.expectedReportId}:{}),
     current_route_places:placeCommands(input.currentRoutePlaces),
     ...(input.journeyStartAt!==undefined?{journey_start_at:journey.start||null}:{}),
     ...(input.journeyEndAt!==undefined?{journey_end_at:journey.end||null}:{}),
     accepts_multi_pick:Boolean(input.acceptsMultiPick||input.acceptsMultiStop),
     accepts_multi_drop:Boolean(input.acceptsMultiDrop||input.acceptsMultiStop),
     photo_storage_path:photo?.path||null,
+    ...(input.confirmSpace===true?{confirm_space:true}:{}),
+    ...(input.confirmSpace===true&&input.capacityReviewEvent?{capacity_review_event:String(input.capacityReviewEvent)}:{}),
     ...(hasPercent?{available_percent:availablePercent}:{})
   };
-  if(input.sharingMode){
-    command.sharing_mode=String(input.sharingMode);
-  }
+  // Reporting space preserves sharing, including when older mobile versions send a default.
   const client=createSupabaseAdminClient();
   const {data,error}=await client.rpc('publish_provider_capacity',{actor_user_id:user.id,command});
   if(error)throw managedError('SUPABASE_PROVIDER_CAPACITY_PUBLISH_FAILED',error);

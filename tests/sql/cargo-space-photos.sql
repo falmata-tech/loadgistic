@@ -41,15 +41,15 @@ begin
    jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Cargo Broker',
-  'handle','cargo-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
+  'handle','cargo-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Other Cargo Broker',
-  'handle','cargo-other-'||substr(foreign_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
+  'handle','cargo-other-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
  perform pg_temp.cargo_photo_denied(format('select public.cargo_photo_business_summary(%L,%L,%L)',
   broker_id,broker_workspace,vehicle_id),'CARGO_PHOTO_FORBIDDEN');
 
- saved:=public.request_account_connection(provider_id,'BUSINESS',broker_workspace);
+ saved:=public.request_account_connection(broker_id,'PROVIDER_PROFILE',provider_profile_id);
  connection_id:=(saved->>'id')::uuid;
- perform public.decide_account_connection(broker_id,connection_id,'ACCEPT');
+ perform public.decide_account_connection(provider_id,connection_id,'ACCEPT');
  saved:=public.grant_account_capacity_access(provider_id,connection_id,vehicle_id);
  grant_id:=(saved->>'id')::uuid;
  perform pg_temp.assert_cargo_photo(public.cargo_photo_business_summary(broker_id,broker_workspace,vehicle_id)->'photo'='null'::jsonb,

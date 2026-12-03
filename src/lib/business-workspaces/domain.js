@@ -19,7 +19,7 @@ function memberRole(value){if(!['ADMIN','STAFF'].includes(value))throw new Busin
 export function businessCreation(input){
  const row=object(input,['name','handle','kind','city']);
  const handle=text(row.handle,3,60).toLowerCase();
- if(!/^[a-z0-9][a-z0-9_-]{2,59}$/.test(handle)||!['BROKER','SHIPPER','RECEIVER'].includes(row.kind))throw new BusinessWorkspaceError('INVALID_BUSINESS_INPUT');
+ if(!/^[a-z0-9][a-z0-9_-]{2,59}$/.test(handle)||!['BROKER','SHIPPER'].includes(row.kind))throw new BusinessWorkspaceError('INVALID_BUSINESS_INPUT');
  return {name:text(row.name,2,100),handle,kind:row.kind,city:row.city===undefined||row.city===null?null:text(row.city,0,100)||null};
 }
 export function businessCommand(input){

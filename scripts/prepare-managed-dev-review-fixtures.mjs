@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {createClient} from '@supabase/supabase-js';
 import {checkedManagedDevManifest,checkedManagedDevCredentials,checkManagedDevApi} from './configure-managed-dev-supabase.mjs';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
+import {requireFixtureUsernameSchema,seedAuthoredFixtureUsernames} from './fixture-usernames.mjs';
 import {applyManagedFixtureMarketPolicy,applyManagedFixtureVehicleCatalog,ensureIndependentVehicleAssignments,
   managedFixtureSharingPolicies} from './fixture-market-policy.mjs';
 import {normalizePlace} from '../src/lib/route-matching.js';
@@ -180,6 +181,7 @@ async function preflight(client,target,credentials,fetchImpl){
     authorization:`Bearer ${credentials.serviceRoleKey}`}});}catch{fail('SCHEMA_READ_FAILED');}
   if(!response.ok)fail('SCHEMA_READ_FAILED');
   let schema;try{schema=await response.json();}catch{fail('SCHEMA_READ_FAILED');}
+  requireFixtureUsernameSchema(schema);
   const definitions=schema.definitions||schema.components?.schemas;
   if(!definitions?.vehicles?.properties?.publication_status||!definitions.profiles?.properties?.drives_truck
     ||!definitions.capacities?.properties?.available_percent_reported_at)fail('CURRENT_SCHEMA_REQUIRED');
@@ -271,6 +273,7 @@ export async function prepareManagedDevReviewFixtures({manifest,credentials,appl
     const employee=plan.demoUsers[2];
     await rpc(client,'fleet_register_driver',{actor_user_id:userIds.get('user-public-fleet-01'),
       target_user_id:userIds.get(employee.id),command:{email:employee.email,name:employee.name,phone:'+251900000001'}},'DRIVER_REGISTRATION_FAILED');
+    await seedAuthoredFixtureUsernames(client,plan.demoUsers,userIds);
     for(const [owner,driver,vehicle]of[['user-driver','user-driver',demoVehicles[0]],
       ['user-public-fleet-01',employee.id,demoVehicles[1]]]){
       await rpc(client,'update_fleet_driver_access',{actor_user_id:userIds.get(owner),command:{driver_user_id:userIds.get(driver),

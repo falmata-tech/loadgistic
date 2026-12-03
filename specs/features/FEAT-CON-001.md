@@ -3,7 +3,7 @@ id: FEAT-CON-001
 title: Account directory, connections and shared capacity
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-ENT-001, FEAT-SHR-001, FEAT-FLT-001, FEAT-VER-001, FEAT-FTR-001, FEAT-UIX-001, FEAT-TRK-001]
 problem: People need one clear place to find transport accounts and manage connections, plus a Capacity map that can show only the vehicles shared with them. Email-only private Capacity makes the boundary and team experience unclear.
-behavior: Directory requires an active signed-in account and holds discovery, requests and connection management. Capacity remains one destination with a map switch between public signals and current vehicle grants to the signed-in account or workspace. The shared view requires sign-in. Public Capacity and authorized public-link Tracking remain available without an account. Account and driver labels derive from current relationships and reviewed evidence, never a selected signup category. Featured rotates eligible provider accounts rather than vehicle-type days.
+behavior: Enterprises and currently licensed freight broker workspaces can find transporters and request connections. Transporters receive requests and manage vehicle grants. The signed-in capacity map opens to Private Network with exact vehicle grants. The Example Network and authorized public-link Tracking remain available to visitors. Account and driver labels derive from current relationships and reviewed evidence. Featured rotates eligible provider accounts.
 contracts: [AccountDirectory, ConnectionRequest, ConnectionDecision, AccountCapacityGrant, DriverVehicleShare, SharedCapacityProjection, AccountStatusBadge, ProviderFeaturedRound]
 observability: [connection_requested, connection_approved, connection_declined, connection_revoked, account_capacity_denied, directory_count_visibility_changed, provider_featured_selected]
 rollout: Introduce account-bound grants and requests. Remove obsolete demo email Capacity grants, challenges and their delivery jobs; constrain those legacy tables against new email access and exclude that path from private Capacity reads. Keep the visitor's Shared with you entry as a sign-in invitation; it never opens private rows anonymously. Keep public Tracking untouched. Convert Featured selection only after account eligibility, history and saved/manual-day rehearsals pass. Back up and rehearse the demo-data removal before any hosted rollout; roll back UI and new commands without deleting account request, grant or roster history. Never expose private rows through public discovery.
@@ -24,15 +24,26 @@ And the Shared with you switch stays visible as a reason to join
 And opening it leads to sign-in or account creation, not an email-only access form
 And existing authorized public-link Tracking remains usable without an account.
 
-Given an active provider, driver or shipper/broker account opens its workspace
-Then Directory is a signed-in navigation destination with Find and Connections
-And Connections contains pending, approved and revoked relationship tasks
-And selecting Shared capacity inside the Capacity map shows only currently authorized vehicle signals without opening a separate navigation destination
-And searching transporters within Shared capacity sees the same authorized
-vehicles as its map, including only grants to the signed-in shipper/broker account
-And the map empty state offers one route back to Find
-And a connection can open its vehicles on the map, while a vehicle can open its
-connection details without duplicating management controls on the map.
+Given a signed-in business opens Private Capacity Network
+Then Manage partners opens a focused panel over the map
+And the panel shows incoming, outgoing, accepted and past connections
+And members with Capacity permission can find eligible accounts
+And owners and admins may request a connection or share the transporter signup link
+And an accepted partner can open its explicitly shared vehicles
+And the selected workspace and membership revision bind every partner command
+And the business has one private map destination in its navigation.
+
+Given a provider or assigned driver opens Network
+Then the provider's existing Connections and Vehicle sharing views remain available
+according to the current assignment and sharing permissions.
+The public Find Transporters directory remains available separately.
+
+Given a team member opens Tracking from a private route or accepted partner
+Then Tracking checks the workspace and its current grant or relationship.
+For a vehicle route it resolves the platform number and checks the physical
+vehicle and stable route ID. A newer estimate on that route preserves the link.
+The member chooses the shipment and explicitly sends a tracking request.
+Existing tracking agreements continue when capacity estimates change.
 
 Given a provider shares a vehicle privately from web or Expo
 Then they choose a registered shipper/broker account, directly or through an
@@ -172,7 +183,8 @@ vehicle workspace, never from a caller-supplied handle or a public claim
 And public Track remains a visible navigation item for signed-out visitors;
 it is not a signed-in workspace destination, although authorized public links
 continue to work
-And the signed-in directory destination is labeled Network
+And providers use Network for their connections and vehicle shares, while
+businesses use Manage partners inside Private Capacity Network
 And signing in lands a provider on Home and a shipper/broker on Capacity unless
 an intentional protected destination sent the person to sign-in; signing out
 returns to public Capacity without a shell switch
@@ -205,3 +217,11 @@ Tests: `tests/account-shared-capacity.test.mjs`,
 `tests/account-directory.test.mjs`,
 `tests/sql/featured-provider-rounds.sql` and affected web/Expo E2E journeys.
 These are required evidence targets, not a claim that they already exist.
+
+## Freight Broker and Enterprise networks
+
+Given an eligible Enterprise or a Freight Broker with current workspace-specific
+broker licence review, its authorized team may use the signed-in transporter
+directory and network. A pending broker may set up its workspace and submit a
+licence. Existing Tracking and workspace documents remain accessible while licence
+review is pending. A legacy receiver can still receive Tracking.

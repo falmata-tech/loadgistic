@@ -1,3 +1,5 @@
+export const metadata={"title":"Business account","description":"Manage your business profile, team, verification and transport collaboration permissions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+
 import businessStyles from '@/components/business-workspace.module.css';
 import {Building2} from 'lucide-react';
 import {PageHeader} from '@/components/page-header';
@@ -15,5 +17,5 @@ export default async function BusinessAccountPage({searchParams}:{searchParams:P
  const client=await createSupabaseServerClient(),auth=await client.auth.getUser();
  let blockers:string[]=[],securityAvailable=true;try{blockers=await accountDeactivationBlockers(user.id);}catch{securityAvailable=false;}
  const directory=await businessWorkspaceService(supabaseBusinessWorkspacePort()).directory(user.id,workspace.id);
- return <div className="page"><PageHeader icon={Building2} title={<Text message="Account"/>}/>{query.access==='restricted'?<p role="status" className="alert"><Text message="Your team access does not include that page. Contact your workspace admin."/></p>:null}<BusinessAccount key={`${user.id}:${workspace.id}:${workspace.membershipRevision}`} initial={directory} name={user.name} firstName={user.firstName||undefined} lastName={user.lastName||''} phone={user.phone} email={user.email} exampleAccount={user.exampleAccount}/><div className={businessStyles.securityCard} style={{marginTop:24}}><AccountSecurityControls blockers={blockers} available={securityAvailable} pendingEmail={auth.data.user?.new_email||''}/></div></div>;
+ return <div className="page"><PageHeader icon={Building2} title={<Text message="Account"/>} subtitle={'@'+workspace.handle}/>{query.access==='restricted'?<p role="status" className="alert"><Text message="Your team access does not include that page. Contact your workspace admin."/></p>:null}<BusinessAccount key={`${user.id}:${workspace.id}:${workspace.membershipRevision}`} initial={directory} name={user.name} firstName={user.firstName||undefined} lastName={user.lastName||''} phone={user.phone} email={user.email} exampleAccount={user.exampleAccount}/><div className={businessStyles.securityCard} style={{marginTop:24}}><AccountSecurityControls blockers={blockers} available={securityAvailable} pendingEmail={auth.data.user?.new_email||''}/></div></div>;
 }

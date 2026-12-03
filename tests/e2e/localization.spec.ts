@@ -1,7 +1,43 @@
 import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
+import {openCapacityFilterDialog} from './capacity-drawer-helper';
+import {calendarDay} from '../../src/lib/date-calendar';
 
 const languages=[['am','ስለ Loadgistic'],['om','Waa’ee Loadgistic'],['so','Ku saabsan Loadgistic'],['en','About Loadgistic']] as const;
+
+test('journey time selection shows the Gregorian weekday while picking and submits the same date and clock',async({page},info)=>{
+ let year=new Date().getUTCFullYear()+1;
+ while(new Date(Date.UTC(year,1,29)).getUTCMonth()!==1)year++;
+ const initial=`${year}-02-29`,chosen=`${year}-03-01`;
+ const full=(iso:string)=>new Intl.DateTimeFormat('en-US',{calendar:'gregory',timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(iso+'T12:00:00Z'));
+ await page.goto('/?view=private&geometry=ROUTE&departAfter='+initial+'T09%3A15',{waitUntil:'domcontentloaded'});
+ const filter=await openCapacityFilterDialog(page,'availability');
+ await filter.getByRole('button',{name:'Route',exact:true}).click();
+ const field=filter.getByRole('group',{name:'Depart after',exact:true});
+ const date=field.locator('.date-picker-trigger'),clock=field.getByRole('group',{name:'Time',exact:true}),hour=clock.getByLabel('Hour'),minute=clock.getByLabel('Minute'),period=clock.getByLabel('AM/PM');
+ await expect(date).toHaveText(calendarDay(initial,'en').label);await expect(hour).toHaveValue('9');await expect(minute).toHaveValue('15');await expect(period).toHaveValue('AM');
+ await date.click();
+ const picker=page.getByRole('dialog',{name:'Choose date',exact:true});
+ await expect(picker.locator('.date-picker-selection')).toHaveText(full(initial));
+ if(new Date(chosen+'T12:00:00Z').getUTCDay()===1)await picker.getByRole('button',{name:'Next week'}).click();
+ const day=picker.getByRole('button',{name:new RegExp('^'+calendarDay(chosen,'en').label)});
+ await expect(day.locator('small')).toHaveText(calendarDay(chosen,'en').weekday);
+ await page.screenshot({path:info.outputPath('weekday-first-date-picker.png'),scale:'css'});
+ await day.click();await expect(picker).toBeHidden();
+ await expect(date).toHaveText(full(chosen));await expect(date).toHaveAccessibleDescription(calendarDay(chosen,'en').label);
+ await hour.selectOption('12');await minute.selectOption('05');await period.selectOption('PM');
+ await expect(field.locator('input[name=departAfter]')).toHaveValue(chosen+'T12:05');
+ await period.selectOption('AM');await expect(field.locator('input[name=departAfter]')).toHaveValue(chosen+'T00:05');
+ await filter.getByRole('button',{name:'Show vehicles',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.searchParams.get('departAfter')===chosen+'T00:05',{timeout:30000});
+ await openCapacityFilterDialog(page,'availability');
+ await expect(date).toHaveText(calendarDay(chosen,'en').label);await expect(hour).toHaveValue('12');await expect(minute).toHaveValue('05');await expect(period).toHaveValue('AM');
+ await field.locator('.date-picker-trigger').click();await picker.getByRole('button',{name:'Clear date',exact:true}).click();
+ await expect(hour).toHaveValue('');await expect(field.locator('input[name=departAfter]')).toHaveValue('');
+ await hour.selectOption('8');await minute.selectOption('30');
+ expect(await field.locator('.date-picker-validation').evaluate((input:HTMLInputElement)=>input.checkValidity())).toBe(false);
+ await expect(picker).toBeVisible();
+});
 
 test('language changes preserve form content and persist across public navigation',async({page}:{page:import('playwright-core').Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);const errors:string[]=[];page.on('pageerror',(error:Error)=>errors.push(error.message));
@@ -18,7 +54,7 @@ test('language changes preserve form content and persist across public navigatio
 });
 
 test('language control remains separate from phone map filters and account actions',async({page}:{page:import('playwright-core').Page},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(90000);await page.goto('/');
+ test.setTimeout(90000);await page.goto('/?view=private');
  for(const width of [320,390,760]){
   await page.setViewportSize({width,height:844});
   for(const [locale] of languages){
@@ -55,18 +91,18 @@ test('profile headings and filter distances translate without rewriting transpor
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
   await expect(page.locator('.provider-site-identity h1')).toHaveText(name);
   await expect(page.locator('.provider-handle')).toHaveText(t('Transport Provider'));
-  for(const heading of ['Account documents','About this transporter','Verified shipment reviews']){
+  for(const heading of ['Account documents','About this transporter','Shipment ratings']){
    await expect(page.getByRole('heading',{name:t(heading),exact:true})).toBeVisible();
   }
   await expect(aboutPanel).toContainText(about);
   await expect(page.locator('.provider-services,.provider-corridor-list,.provider-microsite-safety')).toHaveCount(0);
-  await expect(page.locator('.provider-map-workbench .leaflet-container')).toBeVisible();
-  await expect(page.getByRole('heading',{name:t('Verified shipment reviews'),exact:true})).toBeVisible();
+  await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
+  await expect(page.getByRole('heading',{name:t('Shipment ratings'),exact:true})).toBeVisible();
   await expect(page.locator('.provider-fleet-disclosure')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`profile-${locale}.png`),fullPage:true});
  }
- await page.goto('/');
+ await page.goto('/?view=private');
  for(const [locale] of languages){
   const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   const t=(message:string)=>messages[message]||message;
@@ -77,7 +113,9 @@ test('profile headings and filter distances translate without rewriting transpor
   await expect(dialog).toBeVisible();
   await dialog.locator('[data-filter-section="availability"] summary').click();
   await dialog.getByRole('button',{name:t('Route'),exact:true}).click();
-  await expect(dialog.locator('input[name=departAfter]')).toBeVisible();
+  const departure=dialog.getByRole('group',{name:t('Depart after'),exact:true});
+  await expect(departure.getByRole('button',{name:t('Choose date'),exact:true})).toBeVisible();
+  await expect(departure.getByRole('group',{name:t('Time'),exact:true}).getByLabel('AM/PM')).toBeVisible();
   await expect(dialog.locator('select[name=originRadiusKm]')).toBeVisible();
   const option=page.locator('select[name=originRadiusKm] option[value="50"]');
   await expect(option).toHaveText(t('Within {distance} km').replace('{distance}','50'));

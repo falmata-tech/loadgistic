@@ -46,7 +46,7 @@ test('web transporter profiles remain independent of applied truck filters until
  test.setTimeout(90000);await page.setViewportSize({width:320,height:844});
  const available=await page.request.get('/api/capacity-search');expect(available.ok()).toBe(true);const profile=(await available.json()).items.find((item:{kind:string})=>item.kind==='COMPANY');expect(Boolean(profile)).toBe(true);
  const searches:string[]=[],errors:string[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/capacity-search')searches.push(url.search);});page.on('pageerror',error=>errors.push(error.name));
- await page.goto('/');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
+ await page.goto('/?view=private');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
  const drawer=page.getByRole('complementary',{name:'Transporter search',exact:true}),input=drawer.getByRole('searchbox',{name:'Search transporters',exact:true});
  const first=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/capacity-search'&&url.searchParams.get('q')===profile.title;});
  await input.fill(profile.title);const response=await first;expect(response.ok()).toBe(true);const result=await response.json();expect(result.items.length).toBeLessThanOrEqual(15);

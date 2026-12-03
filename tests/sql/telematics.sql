@@ -38,7 +38,7 @@ begin
  insert into organization_members(user_id,organization_id,membership_role) values(owner_id,org_id,'OWNER'),(other_owner,other_org,'OWNER');
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone)
  values(org_id,true,'ADDIS_ABABA','+251900000151',true);
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','GPS broker','handle','gps-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','GPS broker','handle','gps-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
  perform accept_content_policy(owner_id,'2026-10-09');perform accept_content_policy(other_owner,'2026-10-09');
  perform fleet_accept_invitation(employee,fleet_invite_driver(owner_id,jsonb_build_object('email','gps-employee-'||employee||'@loadgistic.local','name','Synthetic GPS employee','phone','+251900000152')));
  truck:=(create_provider_vehicle(owner_id,'{"make":"Synthetic","model":"GPS truck","plate":"GPS-151-ONE","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
@@ -46,7 +46,7 @@ begin
  other_truck:=(create_provider_vehicle(other_owner,'{"make":"Synthetic","model":"Other GPS truck","plate":"GPS-151-OTHER","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck,'can_manage_capacity',true,'can_manage_tracking',true));
  perform set_provider_vehicle_publication(owner_id,truck,'LIVE');
- command:=jsonb_build_object('vehicle_id',truck,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','visibility','OPEN',
+ command:=jsonb_build_object('vehicle_id',truck,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','visibility','OPEN','sharing_mode','BOTH',
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.76,'location_precision_km',20,
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',(select id from place_catalog where name='Sebeta' limit 1)),jsonb_build_object('place_ref',(select id from place_catalog where name='Alem Gena' limit 1))));
  capacity_id:=publish_provider_capacity(owner_id,command);
@@ -94,8 +94,8 @@ begin
   or exists(select 1 from capacities where id=capacity_id and location_lat=9.031 and location_lng=38.748) then raise exception 'PUBLIC_GPS_PRIVACY_BROKEN';end if;
  select item into rows from jsonb_array_elements(telematics_workspace(owner_id,1)->'devices') item where item->>'id'=device::text;
  if rows->'position'->>'alarm' is distinct from 'vibration' then raise exception 'PRIVATE_ALARM_MISSING';end if;
- connection_id:=(request_account_connection(owner_id,'BUSINESS',broker_workspace)->>'id')::uuid;
- perform decide_account_connection(broker_actor,connection_id,'ACCEPT');
+ connection_id:=(request_account_connection(broker_actor,'ORGANIZATION',org_id)->>'id')::uuid;
+ perform decide_account_connection(owner_id,connection_id,'ACCEPT');
  perform grant_account_capacity_access(owner_id,connection_id,truck);
  select payload into rows from account_capacity_filtered_page(broker_actor,repeat('d',64),null,null,100,'{}') r where r.payload->>'vehicle_id'=truck::text;
  if rows is null or rows->>'location_source' is distinct from 'TELEMATICS' or rows::text like '%990000000000151%'

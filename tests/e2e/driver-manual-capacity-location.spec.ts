@@ -107,7 +107,7 @@ test('retired selection stays unselected with owner lock until the assigned driv
   const manualAfter=await page.request.get(`/api/public/capacity?locationSource=MANUAL&viewport=-106,39,-104,41`);expect(manualAfter.status()).toBe(400);
   expect(await manualAfter.json()).toEqual({error:'Check your search and vehicle filters.'});
   const phoneAfter=await page.request.get('/api/public/capacity?locationSource=MOBILE&viewport=38,8,40,10');expect(phoneAfter.status()).toBe(200);
-  expect((await phoneAfter.json()).items.some((item:{vehicle_id:string})=>item.vehicle_id===vehicles[0])).toBe(true);
+  expect((await phoneAfter.json()).items.some((item:{vehicle_id:string})=>item.vehicle_id===vehicles[0])).toBe(false);
   await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByTestId('restricted-driver-map')).toContainText('Driver’s phone');expect(errors).toEqual([]);
  }finally{
   await logout?.();await context.close();await ownerContext?.close();

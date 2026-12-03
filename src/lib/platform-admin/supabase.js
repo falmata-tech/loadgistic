@@ -121,23 +121,49 @@ function pageFromRows(rows,page,pageSize){
   return {items,total,page,pageSize,pageCount:Math.max(1,Math.ceil(total/pageSize))};
 }
 
+async function findAdminUsername(client,actorId,username,offset,limit){
+  if(!/^@[a-z0-9][a-z0-9_-]{1,63}$/i.test(username))return {data:[],error:null};
+  const response=await client.rpc('admin_account_handle_page',{actor_user_id:actorId,requested_username:username,requested_offset:offset,requested_limit:limit});
+  if(response.error)throw managedError('SUPABASE_ADMIN_OPERATIONS_FAILED',response.error);
+  const rows=response.data,handle=username.slice(1).toLowerCase();
+  if(!Array.isArray(rows)||rows.length>limit)throw Error('SUPABASE_ADMIN_OPERATIONS_FAILED');
+  for(const row of rows){
+    const person=row?.payload;
+    if(typeof row?.user_id!=='string'||person?.id!==row.user_id||!Number.isSafeInteger(Number(row.total_count))||Number(row.total_count)<rows.length)throw Error('SUPABASE_ADMIN_OPERATIONS_FAILED');
+    const personal=person.username!==undefined,business=person.matched_business_handle!==undefined;
+    if((!personal&&!business)||(personal&&person.username!==handle)||(business&&(person.matched_business_handle!==handle||!person.matched_business_name))){
+      throw Error('SUPABASE_ADMIN_OPERATIONS_FAILED');
+    }
+  }
+  const details=await Promise.all(rows.map(async({user_id,payload,total_count})=>{
+    // Load account details through the same permission check and access audit as other exact lookups.
+    const result=await client.rpc('managed_admin_operation_record',{actor_user_id:actorId,requested_view:'USERS',record_id:user_id,requested_kind:''});
+    if(result.error)throw managedError('SUPABASE_ADMIN_OPERATIONS_FAILED',result.error);
+    if(result.data?.id!==user_id)return null;
+    const {username,matched_business_handle,matched_business_name}=payload;
+    return {payload:{...result.data,...(username?{username}:{}),...(matched_business_handle?{matched_business_handle,matched_business_name}:{})},total_count};
+  }));
+  return {data:details.filter(Boolean),error:null};
+}
+
 export async function getAdminOperations(user,query='',options={}){
   const view=String(options.view||'WORKSPACES').toUpperCase();
   const requestedSize=Number(options.pageSize);const requestedPage=Number(options.page);
   const pageSize=Number.isSafeInteger(requestedSize)&&requestedSize>0?Math.min(50,requestedSize):20;
   let page=Number.isSafeInteger(requestedPage)&&requestedPage>0&&requestedPage<=1_000_000?requestedPage:1;const search=String(query||'').trim().slice(0,80);
   const client=createSupabaseAdminClient();
+  const exactUsername=view==='USERS'&&search.startsWith('@');
+  const readPage=offset=>exactUsername?findAdminUsername(client,user.id,search,offset,pageSize):client.rpc('managed_admin_operations_page',{actor_user_id:user.id,requested_view:view,search_text:search,requested_offset:offset,requested_limit:pageSize});
   const [countsResult,pageResult]=await Promise.all([
     client.rpc('managed_admin_operation_counts',{actor_user_id:user.id}),
-    client.rpc('managed_admin_operations_page',{actor_user_id:user.id,requested_view:view,search_text:search,
-      requested_offset:(page-1)*pageSize,requested_limit:pageSize})
+    readPage((page-1)*pageSize)
   ]);
   if(countsResult.error||pageResult.error)throw managedError('SUPABASE_ADMIN_OPERATIONS_FAILED',countsResult.error||pageResult.error);
   // Window totals disappear with an empty offset page. Recover one bounded page
   // instead of presenting a false empty inventory after records are removed.
   let rows=pageResult.data;
   if(page>1&&!rows?.length){
-    const recovered=await client.rpc('managed_admin_operations_page',{actor_user_id:user.id,requested_view:view,search_text:search,requested_offset:0,requested_limit:pageSize});
+    const recovered=await readPage(0);
     if(recovered.error)throw managedError('SUPABASE_ADMIN_OPERATIONS_FAILED',recovered.error);
     rows=recovered.data;page=1;
   }

@@ -227,7 +227,8 @@ test('retired Capacity email template is rejected while Tracking remains availab
   assert.match(tracking.text,/six-digit code/i);
 });
 
-test('completion email escapes customer-visible data and excludes private event fields',()=>{
+test('completion email escapes customer-visible data and excludes private event fields',context=>{
+  context.mock.timers.enable({apis:['Date'],now:new Date('2027-06-02T12:00:00Z')});
   const message=buildEmailMessage({
     template:'tracking-completed',to:'owner@example.test',account:{url:'https://loadgistic.com/login?from=tracking'},
     shipment:{
@@ -239,6 +240,8 @@ test('completion email escapes customer-visible data and excludes private event 
     }
   });
   assert.match(message.text,/Status timeline/);
+  assert.match(message.text,/Tuesday, August 25, 2026(?: at |, )8:00 AM UTC/);
+  assert.match(message.html,/Tuesday, August 25, 2026(?: at |, )8:00 AM UTC/);
   assert.doesNotMatch(message.text,/LG-1111-2222-3333-4444/);
   assert.doesNotMatch(message.text,/review-code/);
   assert.match(message.text,/Sign in to your Loadgistic account/);
@@ -430,6 +433,7 @@ test('scheduled operations expose bounded counts and safe errors only',async()=>
   const limits=[];
   const result=await runManagedOperations({
     emailLimit:7,cleanupLimit:9,
+    deliverReminders:async limit=>({configured:false,provider:'none',attempted:0,sent:0,failed:0,skipped:0,limit}),
     deliverShipment:async limit=>{limits.push(limit);return {configured:true,provider:'resend',attempted:3,sent:2,failed:1,privateRows:['secret']};},
     deliverAccess:async limit=>{limits.push(limit);throw new Error('recipient guest@example.test failed');},
     purgeGuests:async limit=>{limits.push(limit);return {count:4,shipmentIds:['private-shipment-id']};},

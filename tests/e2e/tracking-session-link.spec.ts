@@ -98,7 +98,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.request.get('/api/tracking/requests',{timeout:45000});
   mark('OWNER_SETUP');
   const owner=await registeredTrackingOwner(service,`tracking-link-${nonce}@example.test`);ownerId=owner.id;
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'BROKER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'SHIPPER'}})).id;
   mark('PROVIDER_SETUP');provider=await auditProvider(service,'tracking-link');
   const vehicle=await createProviderVehicle(provider,{useBasis:'OWNED',make:'Toyota',model:'Link journey',plate:`LINK-${nonce}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false});vehicleId=vehicle.id;
   expect(vehicle).toMatchObject({active:true,publication_status:'DRAFT'});
@@ -145,7 +145,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.getByRole('button',{name:'Create Tracking link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;
   await expect(page.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);await expect(page.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
   await expect(page.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
-  await page.getByLabel('Truck number, driver or provider').fill(truckNumber);
+  await page.getByLabel('Vehicle number, driver or provider').fill(truckNumber);
   const picker=page.locator('section').filter({has:page.getByRole('heading',{name:'Request a vehicle',exact:true})}).last();
   mark('BROKER_SEARCH_TRUCK');
   const lookup=page.waitForResponse((response:PlaywrightResponse)=>{

@@ -11,6 +11,12 @@ rollout: Local visual review and focused boundary tests before release. No persi
 
 # Date selection
 
+The selected day and each displayed date begin with the localized weekday. A civil
+date keeps its Gregorian day in every time zone. A timestamp uses the weekday
+of the zone shown with its time. A trip crossing midnight shows both weekdays.
+Same-day trips show the day once and retain both times. These rules cover
+private Capacity, Tracking, account activity, verification and staff workflows.
+
 Given a user opens any date picker on web or native
 When no date has been selected
 Then the current local week is shown Monday to Sunday with weekday names and Gregorian day numbers

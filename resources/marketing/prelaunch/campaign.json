@@ -38,10 +38,10 @@
   ],
   "captions": {
     "en": {
-      "teaser": "Plan freight with your transporters. Keep your customers informed. See which vehicles have space and where they’re headed. Plan with your transport partners or find more options in the Open Market. Follow each shipment once the job is agreed. loadgistic.com",
-      "private-network": "See the available space your transporters share with your team. Check their latest updates in your Private Network before you call to confirm the job. loadgistic.com",
+      "teaser": "Plan freight with your transporters. Keep your customers informed. See which vehicles have room on the routes you need. Once you agree on a load, follow it from pickup to delivery. loadgistic.com",
+      "private-network": "See the available space your transporters share with your team. Check their latest updates in your Private Capacity Network before you call to confirm the job. loadgistic.com",
       "transporter": "Manage your vehicles and drivers, and share available space with the brokers and shipping teams you work with. Choose who can see it. Once work is agreed, give customers private tracking. loadgistic.com",
-      "public-discovery": "Your usual transporter cannot take this shipment? Explore public capacity by route, vehicle type and available space. Check when the signal was updated, then call the provider to confirm the work. loadgistic.com",
+      "spot-freight": "Need room for a spot load? Check which transporters in your network have space on that route, then call to agree on the job. loadgistic.com",
       "tracking": "The job is agreed. Keep everyone in the picture. Give the people involved private shipment updates, approximate location and loading and unloading photos—without making the shipment public. loadgistic.com"
     },
     "am": {
@@ -84,8 +84,8 @@
     },
     {
       "day": 8,
-      "post": "public-discovery",
-      "media": "verified-public-capacity-demo",
+      "post": "spot-freight",
+      "media": "verified-private-capacity-demo",
       "purpose": "Show actual route/space filtering, signal age and direct contact. No guaranteed availability."
     },
     {
@@ -119,5 +119,5 @@
   ],
   "suggestedPostingTime": "10:00 AM Africa/Addis_Ababa (EAT); adjust after actual audience analytics",
   "coreMessage": "Plan freight with your transporters. Keep your customers informed.",
-  "claimBoundary": "Recipients see only vehicle signals shared with their verified email or permitted business team. Availability is reported, not guaranteed; public browsing is not a booking or payment service."
+  "claimBoundary": "Transporters choose which vehicles to share with each partner. Confirm reported space and terms directly with the transporter."
 }

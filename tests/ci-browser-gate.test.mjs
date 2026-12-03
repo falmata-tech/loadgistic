@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import ts from 'typescript';
 import {inspectFixturePreflightResult} from '../scripts/ci-fixture-preflight.mjs';
-import {inspectFeaturedPrepareResult} from '../scripts/ci-featured-prepare.mjs';
+import {inspectFeaturedPrepareResult,featuredFailureLocations} from '../scripts/ci-featured-prepare.mjs';
 import {inspectBrowserShard,failedBrowserFiles,browserShardFailureSummary,failedBrowserCaseDiagnostics,reportBrowserShardFailure} from '../scripts/ci-browser-shard.mjs';
 const reviewedSkips=JSON.parse(readFileSync('tests/e2e/ci-allowed-skips.json','utf8')).allowed;
 const workflow=readFileSync('.github/workflows/ci.yml','utf8');
@@ -113,6 +113,15 @@ test('Featured Prepare runner rejects skipped, absent, flaky and failed desktop 
  assert.equal(inspectFeaturedPrepareResult({status:1,signal:null},report(),file),'PLAYWRIGHT_FAILED');
 });
 
+test('Featured failure reports only the expected spec, project, category and assertion line',()=>{
+ const file='featured-team-permission.spec.ts';
+ const result={status:'failed',error:{message:'Private fixture failure',location:{file:'tests/e2e/'+file,line:42}},stdout:[{text:'Private fixture output'}]};
+ const report={suites:[{specs:[{file,title:'Private test title',tests:[{projectName:'mobile-chromium',status:'unexpected',results:[result]}]}]}]};
+ assert.deepEqual(featuredFailureLocations(report,file),['CI_FEATURED_CASE file=featured-team-permission.spec.ts project=mobile-chromium category=FAILED line=42']);
+ assert.deepEqual(featuredFailureLocations(report,'platform-controls.spec.ts'),[]);
+ assert.deepEqual(featuredFailureLocations(null,file),[]);
+});
+
 test('each isolated browser shard checks current synthetic fixture behavior before long workflows',()=>{
  const shard=workflow.slice(workflow.indexOf('  e2e-shards:\n'),workflow.indexOf('  e2e:\n'));
  const fixtureImport=shard.indexOf('Import and verify managed fixtures');
@@ -126,6 +135,12 @@ test('each isolated browser shard checks current synthetic fixture behavior befo
 test('CI fixture imports never restore retired email Capacity access',()=>{
  const imports=[...workflow.matchAll(/- name: Import and verify managed fixtures\n\s+run: npm run supabase:local:configure/g)];
  assert.equal(imports.length,3,'validate, browser shards and Featured prepare must use the same fixture');
+ const simulator=workflow.indexOf('run: npm run supabase:local:configure -- --prepare-simulator-baseline');
+ const clone=workflow.indexOf('run: node scripts/ci-disposable-gps-database.mjs create');
+ const cleanup=workflow.indexOf('run: node scripts/ci-disposable-gps-database.mjs remove');
+ const refresh=workflow.indexOf('run: npm run db:examples:refresh');
+ assert.ok(simulator>=0&&simulator<clone&&clone<cleanup&&cleanup<refresh,
+   'run the simulator from its authored predecessor and verify the full browser generation afterward');
  assert.doesNotMatch(workflow,/LOADGISTIC_DEMO_SHARED_EMAILS/);
 });
 

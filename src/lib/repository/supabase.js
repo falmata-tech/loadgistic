@@ -1,4 +1,6 @@
+import {publishedProviderContacts} from '../directory-contact.js';
 import {verificationBadgesFromApproved,truckDocumentBadges,publicVehicleAuthorityBadges} from '../verification-summary.js';
+import {formatWeekdayDate} from '../date-calendar.js';
 import {capacityDatabaseFilters} from '../capacity-viewport.js';
 import {currentCapacityLinkFilters} from '../capacity-link.js';
 import {privatePhotoDatabaseFilters} from '../business-capacity/photo-filter.js';
@@ -7,6 +9,7 @@ import { createSupabaseAdminClient } from '../supabase-adapter.js';
 import {BUSINESS_SEARCH_PRIVACY_KM,possibleDistanceRange} from '../location-privacy.js';
 import {resolveCapacityFilterPlaces} from '../capacity-filter-places.js';
 import {capacityGeographicMatch} from '../capacity-geographic-match.js';
+import {offerNeedsConfirmation} from '../capacity-offer-decision.js';
 import {buildFeaturedDaySchedule,DEFAULT_FEATURED_SCHEDULE_CONFIG} from '../expo-broadcast.js';
 import {PROVIDER_REGIONS,providerRegionLabel,regionalExpoGroupForDate,regionalExpoWeekForDate} from '../provider-regions.js';
 import {FEATURED_PROVIDER_DAY} from '../featured-trucks.js';
@@ -65,9 +68,7 @@ function publicBoardTime(value){
   if(!value)return null;
   const date=new Date(value);
   if(Number.isNaN(date.getTime()))return String(value);
-  return new Intl.DateTimeFormat('en-US',{
-    timeZone:'Africa/Addis_Ababa',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
-  }).format(date);
+  return formatWeekdayDate(date,'en-US',{time:true});
 }
 
 function ethiopiaDate(){
@@ -113,13 +114,14 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
   const client=createSupabaseAdminClient();
   filters=await currentCapacityLinkFilters(client,filters);
   const pageSize=Math.max(12,Math.min(16,Number(options.pageSize)||14));
+  if(filters.vehicleNumberMissing)return {items:[],hasMore:false,nextCursor:null,pageSize};
   const cursor=decodePublicCursor(options.cursor);
   const resolved=await resolveCapacityFilterPlaces(client,filters);
   if(resolved.filterError)return {items:[],hasMore:false,nextCursor:null,pageSize:pageSize,filterError:resolved.filterError};
   const [originPlace,destinationPlace,areaPlace,truckCity]=resolved.places;
   const nearLat=truckCity?.center_lat??Number(filters.nearLat),nearLng=truckCity?.center_lng??Number(filters.nearLng);
   let query;
-  try{query={...capacityDatabaseFilters(filters,resolved.places),
+  try{query={...capacityDatabaseFilters(filters,resolved.places),example_itineraries:true,
     ...(filters.vehicleIds!==undefined?{vehicle_ids:publicFleetVehicleIds(filters.vehicleIds)}:{}),
     provider_organization_id:filters.providerOrganizationId||null,provider_profile_id:filters.providerProfileId||null};}
   catch{return {items:[],hasMore:false,nextCursor:null,pageSize,filterError:'Map bounds are invalid. Move the map and try again.'};}
@@ -148,7 +150,7 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
   const selected=rows.slice(0,pageSize);
   const ownerEvidence=await capacityOwnerEvidence(client,selected);
   const items=selected.map(row=>{
-    const recurring=(row.recurring_corridors||[]).slice(0,1).map(signal=>({
+    const recurring=(row.recurring_corridors||[]).map(signal=>({
       ...signal,geometry:signal.geometry==='RADIUS'?'RADIUS':'ROUTE',
       route_points:validPlacePoints(signal.route_points,signal.geometry==='RADIUS'?0:2),
       area_boundary:validPlacePoints(signal.area_boundary,signal.geometry==='RADIUS'?3:0)
@@ -159,26 +161,36 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     const capacityAge=capacityUpdatePresentation(row.updated_at);
     const currentGeometryVisible=row.current_signal_geometry_visible!==false;
     const locationAge=currentGeometryVisible?capacityUpdatePresentation(row.location_updated_at,{kind:'location'}):null;
-    const base={...row,provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
+    const accountIsDemo=ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.accountIsDemo===true;
+    const preview=accountIsDemo&&row.example_itinerary===true;
+    const base={...row,planned_legs:preview?row.planned_legs:undefined,matched_routes:preview?row.matched_routes:undefined,example_itinerary:preview||undefined,...capacityContactProjection(row,accountIsDemo),provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
       recurring_corridors:recurring,current_route_points:validPlacePoints(row.current_route_points,row.availability_geometry==='ROUTE'?2:0),
       capacity_area_boundary:validPlacePoints(row.capacity_area_boundary,row.availability_geometry==='RADIUS'?3:0),
       driver_kind:driverKind,driver_kind_label:'Driver',
-      account_is_demo:ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.accountIsDemo===true,
+      account_is_demo:accountIsDemo,
       owner_verification_badges:ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.badges||[],
       driver_verification_badges:verificationBadges('DRIVER',row.driver_documents),
       truck_verification_badges:publicVehicleAuthorityBadges(row.authority,truckDocumentBadges(row.vehicle_documents,row.authorization_documents,row.vehicle_id,row.platform_number)),
       possible_distance_min_km:distance?.minKm??null,possible_distance_max_km:distance?.maxKm??null,
       near_center_distance_km:undefined,updated_label:publicBoardTime(row.updated_at),
       capacity_update_stage:capacityAge.stage,capacity_updated_label:capacityAge.label,
-      capacity_confirmation_needed:capacityAge.confirmAvailability,
+      capacity_confirmation_needed:offerNeedsConfirmation(row.status,row.updated_at,row.available_percent_reported_at),
       location_update_stage:locationAge?.stage??null,location_updated_label:locationAge?.label??null,
       location_is_last_reported:locationAge?.lastReported??null,
       accepts_full_load:Boolean(row.accepts_full_load),accepts_partial_load:Boolean(row.accepts_partial_load),
       accepts_multi_pick:Boolean(row.accepts_multi_pick),accepts_multi_drop:Boolean(row.accepts_multi_drop)
     };
-    return {...base,geographic_match_label:capacityGeographicMatch(base,filters,originPlace,destinationPlace,areaPlace).label};
+    const match=capacityGeographicMatch(base,filters,originPlace,destinationPlace,areaPlace);
+    return {...base,geographic_match_label:match.label,geographic_match_sources:match.sources||[]};
   });
   return {items,nextCursor:hasMore?encodePublicCursor(selected.at(-1)):null,hasMore,pageSize};
+}
+
+function capacityContactProjection(row,accountIsDemo){
+  return {
+    contact_phone:accountIsDemo?null:row.contact_phone,
+    assigned_driver_phone:accountIsDemo?null:row.assigned_driver_phone
+  };
 }
 
 function managedCapacityError(code,error){
@@ -218,7 +230,7 @@ export async function revokeSupabasePrivateCapacityAccess(user,grantId){
 }
 
 function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
-  const recurring=(row.recurring_corridors||[]).slice(0,1).map(signal=>({
+  const recurring=(row.recurring_corridors||[]).map(signal=>({
     ...signal,geometry:signal.geometry==='RADIUS'?'RADIUS':'ROUTE',
     route_points:validPlacePoints(signal.route_points,signal.geometry==='RADIUS'?0:2),
     area_boundary:validPlacePoints(signal.area_boundary,signal.geometry==='RADIUS'?3:0)
@@ -238,7 +250,7 @@ function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
     truck_verification_badges:publicVehicleAuthorityBadges(row.authority,truckDocumentBadges(row.vehicle_documents,row.authorization_documents,row.vehicle_id,row.platform_number)),
     possible_distance_min_km:distance?.minKm??null,possible_distance_max_km:distance?.maxKm??null,
     updated_label:publicBoardTime(row.updated_at),capacity_update_stage:capacityAge.stage,
-    capacity_updated_label:capacityAge.label,capacity_confirmation_needed:capacityAge.confirmAvailability,
+    capacity_updated_label:capacityAge.label,capacity_confirmation_needed:row.capacity_confirmation_needed===true||offerNeedsConfirmation(row.status,row.updated_at,row.available_percent_reported_at),
     location_update_stage:locationAge.stage,location_updated_label:locationAge.label,
     location_is_last_reported:locationAge.lastReported,
     accepts_full_load:Boolean(row.accepts_full_load),accepts_partial_load:Boolean(row.accepts_partial_load),
@@ -277,13 +289,16 @@ async function listSupabasePrivateCapacityProjection(audience,emailDigest,actorU
     cursor_updated_at:cursor?.updatedAt||null,cursor_id:cursor?.id||null,requested_page_size:pageSize,query
   });
   if(error)throw managedCapacityError('SUPABASE_PRIVATE_CAPACITY_PROJECTION_FAILED',error);
+  if(filters.vehicleNumberMissing)return {items:[],hasMore:false,nextCursor:null,pageSize};
   const rows=(data||[]).map(row=>row.payload||row);
   const selected=rows.slice(0,pageSize);
   const ownerEvidence=await capacityOwnerEvidence(client,selected);
   const items=selected.map(row=>{
     const item=projectPrivateCapacityRow(row,hasNear,nearLat,nearLng);
     const owner=ownerEvidence.get(row.provider_organization_id||row.provider_profile_id);
-    return {...item,account_is_demo:owner?.accountIsDemo===true,owner_verification_badges:owner?.badges||[],geographic_match_label:capacityGeographicMatch(item,filters,originPlace,destinationPlace,areaPlace).label};
+    const accountIsDemo=owner?.accountIsDemo===true;
+    const match=capacityGeographicMatch(item,filters,originPlace,destinationPlace,areaPlace);
+    return {...item,...capacityContactProjection(item,accountIsDemo),account_is_demo:accountIsDemo,owner_verification_badges:owner?.badges||[],geographic_match_label:match.label,geographic_match_sources:match.sources||[]};
   });
   const hasMore=rows.length>pageSize;
   return {items,nextCursor:hasMore?encodePublicCursor(selected.at(-1)):null,hasMore,pageSize};
@@ -346,18 +361,20 @@ function seededTransporterPortraitUrl(filename){
   return /^[a-z0-9-]+\.png$/.test(value)?`/marketing/transporters/${value}`:null;
 }
 
-async function findPublicProviderOwner(client,handle,resolveAlias=true){
+async function findPublicProviderOwner(client,handle){
   const normalized=String(handle||'').trim().toLowerCase();
-  if(!normalized)return null;
-  const [organizationResult,profileResult]=await Promise.all([
-    client.from('organizations').select('id,name,handle,city,type').eq('handle',normalized).eq('type','TRANSPORT_COMPANY').eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle(),
-    client.from('provider_profiles').select('id,user_id,handle').eq('handle',normalized).eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle()
-  ]);
-  if(organizationResult.error||profileResult.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:organizationResult.error||profileResult.error});
-  if(organizationResult.data)return {kind:'ORGANIZATION',id:organizationResult.data.id,organization:organizationResult.data,profile:null};
-  if(profileResult.data)return {kind:'PROVIDER_PROFILE',id:profileResult.data.id,organization:null,profile:profileResult.data};
-  if(resolveAlias){const result=await client.rpc('resolve_public_provider_handle',{requested_handle:normalized});if(result.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED');if(result.data?.handle&&result.data.handle!==normalized)return findPublicProviderOwner(client,result.data.handle,false);}
-  return null;
+  if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(normalized))return null;
+  const result=await client.rpc('resolve_public_provider_handle',{requested_handle:normalized});
+  if(result.error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:result.error});
+  const owner=result.data;
+  if(!owner||!['ORGANIZATION','PROVIDER_PROFILE'].includes(owner.kind))return null;
+  const company=owner.kind==='ORGANIZATION';
+  const query=company?client.from('organizations').select('id,name,handle,city,type').eq('type','TRANSPORT_COMPANY')
+    :client.from('provider_profiles').select('id,user_id,handle');
+  const {data,error}=await query.eq('id',owner.id).eq('public_visibility','PUBLIC').eq('content_hidden',false).eq('review_workspace',false).maybeSingle();
+  if(error)throw new Error('SUPABASE_PUBLIC_PROVIDER_LOOKUP_FAILED',{cause:error});
+  if(!data||data.handle!==owner.handle)return null;
+  return {kind:owner.kind,id:owner.id,organization:company?data:null,profile:company?null:data};
 }
 
 export async function getSupabasePublicProviderProfileImage(handle){
@@ -376,15 +393,12 @@ export async function getSupabasePublicProvider(handle,options={}){
   const client=createSupabaseAdminClient();
   const owner=await findPublicProviderOwner(client,handle);
   if(!owner)return null;
-  const capacityFilter=owner.kind==='ORGANIZATION'?{providerOrganizationId:owner.id}:{providerProfileId:owner.id};
   const reviewOwner=owner.kind==='ORGANIZATION'
     ?{requested_organization_id:owner.id,requested_provider_profile_id:null}
     :{requested_organization_id:null,requested_provider_profile_id:owner.id};
-  const reviewOwnerColumn=owner.kind==='ORGANIZATION'?'provider_organization_id':'provider_profile_id';
-  const [pageResult,vehicleResult,reviewResult,reviewSummaryResult,ownerEvidence,providerVerificationResult]=await Promise.all([
+  const [pageResult,vehicleResult,reviewSummaryResult,ownerEvidence,providerVerificationResult]=await Promise.all([
     client.rpc('public_provider_page_details',reviewOwner),
     loadPublicProviderFleet(client,owner,options.truckPage),
-    client.from('provider_reviews').select('id,rating,note,created_at,dispute_status').eq(reviewOwnerColumn,owner.id).eq('status','PUBLISHED').order('created_at',{ascending:false}).limit(20),
     client.rpc('public_provider_review_summary',reviewOwner),
     capacityOwnerEvidence(client,[{
       provider_organization_id:reviewOwner.requested_organization_id,
@@ -394,7 +408,7 @@ export async function getSupabasePublicProvider(handle,options={}){
       .eq('subject_type',owner.kind).eq('subject_id',owner.id).eq('status','APPROVED')
       .order('reviewed_at',{ascending:false,nullsFirst:false})
   ]);
-  const initialError=pageResult.error||reviewResult.error||reviewSummaryResult.error||providerVerificationResult.error;
+  const initialError=pageResult.error||reviewSummaryResult.error||providerVerificationResult.error;
   if(initialError)throw new Error('SUPABASE_PUBLIC_PROVIDER_FAILED',{cause:initialError});
   const page=pageResult.data;
   if(!page||!vehicleResult)return null;
@@ -402,7 +416,6 @@ export async function getSupabasePublicProvider(handle,options={}){
   // checks above while skipping unused vehicle, driver and capacity hydration.
   const vehicles=options.includeVehicleDetails===false?[]:vehicleResult.items;
   const vehicleIds=vehicles.map(vehicle=>vehicle.id);
-  const profileUserId=owner.profile?.user_id||null;
   const [vehicleDocumentResult,authorizationDocumentResult]=await Promise.all([
     vehicleIds.length?client.from('verification_requests').select('subject_type,subject_id,verification_type,reviewed_at,expires_on,related_vehicle_id')
       .eq('subject_type','VEHICLE').in('subject_id',vehicleIds).eq('status','APPROVED')
@@ -413,70 +426,35 @@ export async function getSupabasePublicProvider(handle,options={}){
   ]);
   const secondaryError=vehicleDocumentResult.error||authorizationDocumentResult.error;
   if(secondaryError)throw new Error('SUPABASE_PUBLIC_PROVIDER_DETAIL_FAILED',{cause:secondaryError});
-  const driverIds=[...new Set(vehicles.map(vehicle=>vehicle.assigned_driver_id).filter(Boolean))];
-  const [driverProfileResult,driverDocumentResult]=await Promise.all([
-    driverIds.length?client.rpc('public_person_identities',{requested_user_ids:driverIds}):Promise.resolve({data:[],error:null}),
-    driverIds.length?client.from('verification_requests').select('subject_type,subject_id,verification_type,reviewed_at,expires_on,related_vehicle_id')
-      .eq('subject_type','DRIVER').in('subject_id',driverIds).eq('status','APPROVED')
-      .order('reviewed_at',{ascending:false,nullsFirst:false}):Promise.resolve({data:[],error:null})
-  ]);
-  const driverError=driverProfileResult.error||driverDocumentResult.error;
-  if(driverError)throw new Error('SUPABASE_PUBLIC_PROVIDER_DRIVER_FAILED',{cause:driverError});
-  const allDocuments=[...(providerVerificationResult.data||[]),...(vehicleDocumentResult.data||[]),
-    ...(authorizationDocumentResult.data||[]),...(driverDocumentResult.data||[])];
-  const documentsFor=(subjectType,subjectId)=>allDocuments.filter(record=>record.subject_type===subjectType&&record.subject_id===subjectId);
-  const driverNameById=new Map((driverProfileResult.data||[]).map(driver=>[driver.id,driver.first_name]));
-  const driverPhoneById=new Map((driverProfileResult.data||[]).map(driver=>[driver.id,driver.callback_phone]));
-  const driverPortraitById=new Map((driverProfileResult.data||[]).map(driver=>[driver.id,driver.portrait_url]));
+  const vehicleDocuments=vehicleDocumentResult.data||[],authorizations=authorizationDocumentResult.data||[];
   const providerKind=owner.kind==='ORGANIZATION'?'FLEET_TRANSPORTER':'SELF_MANAGED_DRIVER';
-  const capacityPage=vehicleIds.length?await listSupabasePublicCapacityCursor({...capacityFilter,vehicleIds},{pageSize:12}):{items:[]};
-  const capacities=capacityPage.items;
-  const capacityByVehicle=new Map(capacities.map(capacity=>[capacity.vehicle_id,capacity]));
-  const publicContactPhone=page.show_contact_phone?page.contact_phone:null;
+  const accountIsDemo=ownerEvidence.get(owner.id)?.accountIsDemo===true;
   const trucks=vehicles.map(vehicle=>{
-    const capacity=capacityByVehicle.get(vehicle.id)||null;
-    if(capacity){
-      const {vehicle_id:unusedVehicle,provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,...safeCapacity}=capacity;
-      return {authority:vehicle.authority,platform_number:vehicle.platform_number,make:vehicle.make,model:vehicle.model,
-        cargo_configuration:vehicle.cargo_configuration||vehicle.category,
-        assigned_driver_first_name:safeCapacity.assigned_driver_first_name,
-        assigned_driver_portrait_url:safeCapacity.assigned_driver_portrait_url,
-        assigned_driver_phone:safeCapacity.assigned_driver_phone,
-        driver_kind:safeCapacity.driver_kind,driver_kind_label:safeCapacity.driver_kind_label,
-        driver_verification_badges:safeCapacity.driver_verification_badges,
-        truck_verification_badges:safeCapacity.truck_verification_badges,capacity:safeCapacity};
-    }
-    const driverId=vehicle.assigned_driver_id;
-    const isPersonalOwnerDriver=owner.kind==='PROVIDER_PROFILE'&&Boolean(driverId)&&driverId===profileUserId;
-    const subjectType=isPersonalOwnerDriver?'PROVIDER_PROFILE':'DRIVER';
-    const subjectId=isPersonalOwnerDriver?owner.id:driverId;
-    const driverName=driverNameById.get(driverId);
-    const driverKind=owner.kind==='ORGANIZATION'?'COMPANY_DRIVER':providerKind;
+    const personalOwner=owner.kind==='PROVIDER_PROFILE'&&owner.profile.user_id===vehicle.assigned_driver_id;
+    const currentPairings=authorizations.filter(doc=>doc.related_vehicle_id===vehicle.id&&
+      doc.subject_type===(personalOwner?'PROVIDER_PROFILE':'DRIVER')&&doc.subject_id===(personalOwner?owner.id:vehicle.assigned_driver_id));
     return {authority:vehicle.authority,platform_number:vehicle.platform_number,make:vehicle.make,model:vehicle.model,
       cargo_configuration:vehicle.cargo_configuration||vehicle.category,
-      assigned_driver_first_name:driverName||null,
-      assigned_driver_portrait_url:driverPortraitById.get(driverId)||null,
-      assigned_driver_phone:driverPhoneById.get(driverId)||null,
-      driver_kind:driverKind,driver_kind_label:'Driver',
-      driver_verification_badges:verificationBadges('DRIVER',subjectId?documentsFor(subjectType,subjectId):[]),
-      truck_verification_badges:publicVehicleAuthorityBadges(vehicle.authority,truckDocumentBadges(documentsFor('VEHICLE',vehicle.id),documentsFor(subjectType,subjectId),vehicle.id,vehicle.platform_number)),capacity:null};
+      truck_verification_badges:publicVehicleAuthorityBadges(vehicle.authority,truckDocumentBadges(
+        vehicleDocuments.filter(doc=>doc.subject_id===vehicle.id),currentPairings,vehicle.id,vehicle.platform_number)),capacity:null};
   });
-  const reviews=reviewResult.data||[];
   const reviewSummary=reviewSummaryResult.data||{};
   const providerBadges=verificationBadges(owner.kind,providerVerificationResult.data||[]);
+  const contact=publishedProviderContacts(page,providerKind==='FLEET_TRANSPORTER',accountIsDemo);
   const providerHandle=owner.organization?.handle||owner.profile?.handle;
   const providerName=page.account_name||page.public_name||owner.organization?.name||providerHandle;
-  return {account_is_demo:ownerEvidence.get(owner.id)?.accountIsDemo===true,account_name:providerName,manager_name:page.manager_name||null,name:providerName,handle:providerHandle,headline:page.headline,about:page.about,services:'',
+  return {account_is_demo:accountIsDemo,account_name:providerName,manager_name:page.manager_name||null,name:providerName,handle:providerHandle,headline:page.headline,about:page.about,services:'',
     city:owner.organization?.city||'',theme_primary:page.theme_primary,theme_accent:page.theme_accent,
-    cover_video_id:page.cover_video_id,youtube_video_id:page.youtube_video_id,contact_phone:publicContactPhone,
-    contact_whatsapp:page.show_contact_whatsapp?page.contact_whatsapp:null,
-    contact_email:page.show_contact_email?page.contact_email:null,
-    contact_website:page.show_contact_website?page.contact_website:null,
+    cover_video_id:page.cover_video_id,youtube_video_id:page.youtube_video_id,
+    contact_phone:contact.phone,contact_whatsapp:contact.whatsapp,
+    contact_email:!accountIsDemo&&page.show_contact_email?page.contact_email:null,
+    contact_website:!accountIsDemo&&page.show_contact_website?page.contact_website:null,
     provider_organization_id:owner.organization?.id||null,provider_profile_id:owner.profile?.id||null,
     profile_image_url:page.has_profile_image?`/api/public/providers/${encodeURIComponent(providerHandle)}/image?v=${encodeURIComponent(page.profile_image_updated_at||'1')}`:seededTransporterPortraitUrl(page.profile_image_preset),
     provider_kind:providerKind,provider_kind_label:'Transport Provider',authoritySummary:vehicleResult.authority_summary,
-    fleet_page:{page:vehicleResult.page,pageCount:vehicleResult.page_count,total:vehicleResult.total,pageSize:vehicleResult.page_size},
-    vehicles:trucks.map(({capacity:unusedCapacity,...vehicle})=>vehicle),trucks,capacities,reviews,
+    directory_history:page.directory_history||null,
+    fleet_page:{page:vehicleResult.page,pageCount:vehicleResult.page_count,total:options.includeVehicleDetails===false?(page.directory_truck_count??vehicleResult.total):vehicleResult.total,pageSize:vehicleResult.page_size},
+    vehicles:trucks.map(({capacity:unusedCapacity,...vehicle})=>vehicle),trucks,capacities:[],reviews:[],
     regular_service:null,
     verification_badges:providerBadges,review_count:Number(reviewSummary.review_count||0),
     average_rating:reviewSummary.average_rating==null?null:Number(reviewSummary.average_rating)};

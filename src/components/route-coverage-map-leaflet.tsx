@@ -4,8 +4,9 @@ import {capacityMapColors} from '@/lib/capacity-status-presentation';
 
 import {Localized,Text} from '@/components/localization';
 import React from 'react';
-import { Circle, CircleMarker, MapContainer, Polyline, Tooltip, useMap } from 'react-leaflet';
+import { Circle, MapContainer, Polyline, Tooltip, useMap } from 'react-leaflet';
 import { LatLngBounds } from 'leaflet';
+import {MapPointMarker} from './map-marker-callout-leaflet';
 import { BaseMapTiles } from '@/components/base-map-tiles';
 
 function FitCoverage({points}:{points:{lat:number;lng:number;radiusKm?:number}[]}) {
@@ -58,7 +59,7 @@ export function LeafletRouteMap({ routes, comparisonRoutes = [],areas=[],compari
         <BaseMapTiles/>
         {visible.map((route:any,index:number)=><Polyline key={`${route.group}-${route.id||index}`} positions={[[route.from.lat,route.from.lng],[route.to.lat,route.to.lng]]} pathOptions={routeStyle(route)}/>)}
         {visibleAreas.map((area:any,index:number)=><Circle key={`${area.group}-area-${area.id||index}`} center={[area.center_lat,area.center_lng]} radius={Number(area.radius_km)*1000} pathOptions={area.group==='viewer'?{color:capacityMapColors.location,weight:4,opacity:.96,dashArray:'10 7',fillColor:capacityMapColors.location,fillOpacity:.12}:{color:capacityMapColors.preferred,weight:3,opacity:.86,fillColor:capacityMapColors.preferred,fillOpacity:.15}}><Tooltip permanent direction="center">{area.place_label}<br/>{area.radius_km}<Text message=" km"/></Tooltip></Circle>)}
-        {[...markers.entries()].map(([name,marker]:any)=><CircleMarker key={name} center={[marker.lat,marker.lng]} radius={6} pathOptions={{color:'#0b3f91',fillColor:'#ffffff',fillOpacity:1,weight:3}}><Tooltip permanent direction="top" offset={[0,-5]}>{name}</Tooltip></CircleMarker>)}
+        {[...markers.entries()].map(([name,marker]:any)=><MapPointMarker key={name} position={[marker.lat,marker.lng]} radius={6} stroke="#0b3f91" fill="#fff" label={name}><Tooltip permanent direction="top" offset={[0,-5]}>{name}</Tooltip></MapPointMarker>)}
         <FitCoverage points={fitPoints}/>
       </MapContainer>
       <div className="route-map-legend">{routes.length||areas.length?<span><i className="profile"/><Text message="Profile coverage"/></span>:null}{comparisonRoutes.length||comparisonAreas.length?<span><i className="viewer"/><Text message="Your coverage"/></span>:null}</div>

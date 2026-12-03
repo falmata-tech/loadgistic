@@ -13,6 +13,7 @@ begin
  (actor,'identity167-'||actor||'@example.test',now(),'{}'),(other_actor,'identity167-'||other_actor||'@example.test',now(),'{}'),
  (company_actor,'identity167-'||company_actor||'@example.test',now(),'{}'),(employee,'identity167-'||employee||'@example.test',now(),'{}'),
  (new_actor,'identity167-'||new_actor||'@example.test',now(),'{}');
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(actor,company_actor);
  update profiles set active=true,role='DRIVER',drives_truck=true,first_name='Aster Hana',last_name=private_marker,full_name='Aster Hana '||private_marker where id=actor;
  update profiles set active=true,role='DRIVER',first_name='Unrelated',last_name=private_marker where id=other_actor;
  update profiles set active=true,role='TRANSPORTER',drives_truck=true,first_name='Company Manager',last_name=private_marker where id=company_actor;
@@ -49,6 +50,10 @@ begin
  result:=business_workspace_create(other_actor,jsonb_build_object('name','Synthetic cargo workspace','handle','cargo-'||replace(other_actor::text,'-',''),'kind','BROKER'));
  business:=(result->>'id')::uuid;
  perform pg_temp.account_assert(resolve_public_provider_handle(result->>'handle') is null,'BUSINESS_EXPOSED_AS_PUBLIC_PROVIDER');
+ perform pg_temp.account_assert(claim_user_username(other_actor,'other-'||replace(other_provider::text,'-',''))='other-'||replace(other_provider::text,'-',''),'EXISTING_OWNED_PUBLIC_HANDLE_NOT_CLAIMABLE');
+ perform pg_temp.account_assert(claim_user_username(employee,'employee-'||replace(employee::text,'-',''))='employee-'||replace(employee::text,'-',''),'EMPLOYEE_PERSONAL_NAME_NOT_CREATED');
+ perform pg_temp.account_denied(format('select business_workspace_create(%L,%L)',other_actor,jsonb_build_object('name','Protected name','handle','employee-'||replace(employee::text,'-',''),'kind','BROKER')),'ACCOUNT_HANDLE_UNAVAILABLE');
+ perform pg_temp.account_assert(not exists(select 1 from business_workspaces where handle='employee-'||replace(employee::text,'-','')),'COLLIDING_BUSINESS_PARTIALLY_CREATED');
  perform pg_temp.account_denied(format('select update_provider_profile_page(%L,%L)',actor,jsonb_build_object('account_name','Rift Road','handle',result->>'handle')),'ACCOUNT_HANDLE_UNAVAILABLE');
  perform pg_temp.account_denied(format('select business_workspace_create(%L,%L)',other_actor,jsonb_build_object('name','Would conflict','handle',new_handle,'kind','BROKER')),'ACCOUNT_HANDLE_UNAVAILABLE');
  -- Search uses the three intended public identity fields while retaining all
@@ -92,6 +97,7 @@ begin
  perform accept_content_policy(new_actor,'2026-10-09');
  perform complete_eligible_provider_signup(new_actor,(select token_digest from provider_signup_intents where id=intention));
  result:=provider_profile_workspace(new_actor);
+ perform pg_temp.account_assert(public.user_username_state(new_actor)=jsonb_build_object('username','signup-'||replace(new_actor::text,'-',''),'username_chosen',true),'LEGACY_INDIVIDUAL_SIGNUP_USERNAME_NOT_BOUND');
  perform pg_temp.account_assert(result->>'account_name'='Road Friends' and result->>'manager_name'='李' and result->>'handle'='signup-'||replace(new_actor::text,'-',''),'SIGNUP_PUBLIC_IDENTITY_NOT_SAVED');
  perform pg_temp.account_assert((select first_name='李' and last_name=private_marker and role::text='DRIVER' from profiles where id=new_actor),'SIGNUP_PRIVATE_NAMES_OR_ROLE_CHANGED');
  foreach signature in array array['public.account_claim_public_handle(text,uuid,text)','public.provider_public_account_identity(uuid,uuid)','public.provider_public_account_name(uuid,uuid)','public.set_provider_public_identity(uuid,jsonb)','public.resolve_public_provider_handle(text)'] loop

@@ -29,6 +29,6 @@ test('two different signals cannot be spliced to invent one transport route',()=
  const truck={status:'EMPTY',availability_geometry:'ROUTE',current_route_points:[a,{lat:9.1,lng:38.1}],recurring_corridors:[{geometry:'ROUTE',route_points:[c,b]}]};
  const p=value=>({center_lat:value.lat,center_lng:value.lng,place_label:'Selected city'});
  assert.equal(capacityGeographicMatch(truck,options,p(a),p(b)).matched,false);
- assert.equal(capacityGeographicMatch(truck,options,p(c),p(b)).matched,true);
+ assert.equal(capacityGeographicMatch(truck,options,p(c),p(b)).matched,false);
  assert.equal(capacityGeographicMatch({...truck,current_signal_geometry_visible:false,recurring_corridors:[]},options,p(a),p({lat:9.1,lng:38.1})).matched,false);
 });

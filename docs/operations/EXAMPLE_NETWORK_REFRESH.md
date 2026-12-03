@@ -1,0 +1,86 @@
+# Refreshing marketplace examples
+
+Use the same example accounts that visitors and signed-in testers will open. After changing a marketplace field, start with the [local setup](../LOCAL_SETUP.md) and the [example scenarios](../../resources/fixtures/example-network-operations.json). Record the populated and empty cases you checked in the change.
+
+## Local development
+
+Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in All Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted truck in the private workspace. Check that a new customer can still start with an empty network. In the directory, only published preferred corridors belong on a truck's card. A private photo belongs to a specific trip and requires the appropriate grant.
+
+The initial local fixture setup lists only the reviewed, published example
+provider pages. Refreshing existing examples preserves a provider's later
+opt-out. Verify an ordinary published transporter alongside a marked example.
+Both may show public truck identity. Only the marked example can share a
+capacity report into the visitor preview.
+
+Every deployment includes an all-vehicle generation. Each active example keeps
+its vehicle identity, audience and report history. The new report has an actual
+generation time, current space and a stationary location from the city catalog.
+An existing phone, tracker or simulator keeps its own observation and timestamp.
+For a truck managed by the live simulator, the refresh preserves its last
+device position and records a confirmation of the same offer. The simulator
+continues its existing leased step using that confirmation. Its historical
+steps and pause status stay in the original records.
+Two dated trips show the transporter's estimates of reserved space. A repeated
+generation uses the same vehicle, route and report IDs. Off-duty and retired
+vehicles retain their duty state. Reporter activity never records a fictitious
+sign-in, review, shipment or physical GPS observation.
+
+Confirm every generated report and route through the relevant audience. The four
+named scenarios additionally exercise route photos, permissions and Tracking.
+
+## Hosted release preparation
+
+The [hosted compiler](../../scripts/prepare-hosted-example-generation.mjs)
+plans the complete refresh of the marked fleet and the two registered private
+reviewer vehicles. Keep inspection receipts, before-images, and generated SQL
+in the protected release folder. Use the reviewed UTC timestamp and generation
+ID for every command in the same release. Refresh the evidence and review if
+the planned departures would already have passed at publication.
+
+Use `node scripts/prepare-hosted-example-generation.mjs` with the arguments
+below. For commands that take `BEFORE`, use the capture from the target schema
+after migrations and any approved private reviewer setup. Keep the pre-migration
+capture with the recovery archive.
+
+| Command | Output |
+| --- | --- |
+| `inspect REVIEWER_BINDINGS` | Read-only inventory for the marked vehicles, owners, active drivers and latest reports. Save the result as `INSPECTION`. |
+| `plan INSPECTION TIMESTAMP RELEASE` | Vehicle bindings, equipment replacements and scheduled options for the full refresh. |
+| `capture INSPECTION TIMESTAMP RELEASE [baseline]` | Read-only before-images. Use `baseline` for the pre-migration recovery capture. |
+| `rehearse INSPECTION TIMESTAMP RELEASE BEFORE` | Run the generation and its readback checks in a transaction that rolls back. |
+| `apply INSPECTION TIMESTAMP RELEASE BEFORE` | Run those checks again and commit the approved generation. |
+| `verify INSPECTION TIMESTAMP RELEASE BEFORE` | Read each vehicle and review workspace after commit. |
+| `rehearse-restore\|restore INSPECTION TIMESTAMP RELEASE BEFORE` | Check the scoped restore, or apply it if approved. |
+
+For the hosted run, verify the project reference, source SHA, migration manifest, backup and recovery, prior public deployment and exact before-images under [production authority](../PRODUCTION_AUTHORITY.md). Inspect again immediately before execution and stop on an ownership, assignment, report or profile change. A truck which moved from a fleet to its original driver keeps its present owner. A driver editing an approved sample trip removes that revision from the visitor preview. Publishing a private capacity update preserves its audience.
+
+The hosted public examples use operator-owned providers and existing assignments. The local role fixture also creates a fictional brokerage licence, shipment agreements, documents and private photos. Never import that local role fixture into the hosted project. The Play reviewers have separate registered accounts, private vehicles and workspaces. Real broker counts and delivery history come from accepted relationships and approved tracking agreements. Do not manufacture public history to match a local screenshot.
+
+## Readback and recovery
+
+After an approved release, reload the directory and signed-out preview against the public domain. Check a named public provider and a fleet vehicle. Try a fully reserved future trip and a route/date combination that should produce no match. With an authorized private test account, verify the expected trucks and photos, then switch to an unrelated or empty workspace to verify isolation. Record actual responses, the application version and the hosted schema version.
+
+The data operation aborts on a changed binding or a failed readback. An ambiguous network result needs a fresh readback before any retry. For an application rollback, keep permission and photo isolation in place and use the reviewed prior deployment. Restore only the affected example fields against the exact report and current revision. A later driver edit needs a new review. Never roll back newer customer operations or restore production from the rehearsal database.
+
+## Optional sample shipment ratings
+
+The shipment-history packet has a separate scope from the 145-vehicle generation. It demonstrates ten completed, status-only agreements on the example profile for Dawit Mekonnen Transport. One operator-owned enterprise requests the agreements. The assigned driver accepts each agreement and records loading and unloading. The enterprise approves each handover and submits a star rating. The public profile explains that its vehicles and shipment history are samples. The demonstration has no written customer feedback. A loading event may create a capacity reminder for the sample driver. The packet first requires an empty reminder slot, records the exact new reminder in its receipt and clears only that generated reminder within the transaction. The vehicle's capacity report stays intact.
+
+1. Compile the packet locally from the approved operator inventory, using a new private output directory. The compiler produces private proof illustrations, a manifest and three SQL files. Record the manifest and file hashes in the release approval.
+2. Stage the reserved example account and the two proof objects through the Auth Admin and private Storage APIs. The account uses a reserved domain, with no password or email invitation. Run the asset verification before applying SQL.
+3. Apply the reviewed SQL in one transaction. Save its receipt outside the database. Run the independent verification and compare the receipt. Applying again verifies the recorded rows. A populated profile should show **4.4 / 5 from 10 shipment ratings**.
+4. To reverse a qualified release, run the reviewed restore SQL. It checks each recorded row digest, verifies the absence of subsequent dependencies, and removes the exact new domain records. Run the asset removal command only after restore. Confirm the two object paths, the staged identity, the workspace and its ratings are absent.
+
+```sh
+node scripts/prepare-example-shipment-history.mjs hosted APPROVED_INVENTORY.json NEW_PACKET_DIRECTORY
+node scripts/example-shipment-history-assets.mjs stage PACKET_DIRECTORY APPROVED_MANIFEST_SHA256 PROJECT_REF
+node scripts/example-shipment-history-assets.mjs verify PACKET_DIRECTORY APPROVED_MANIFEST_SHA256 PROJECT_REF
+
+# Submit apply.sql, then verify.sql, through the reviewed release SQL runner.
+# For an approved inverse, submit restore.sql before removing staged assets.
+node scripts/example-shipment-history-assets.mjs remove PACKET_DIRECTORY APPROVED_MANIFEST_SHA256 PROJECT_REF
+```
+
+The existing operator environment provides the project URL, project reference and server credential. For loopback rehearsal, compile with `local` and use `local` as the target confirmation. The hosted packet binds one exact operator-managed provider, driver, vehicle and assignment. Existing operational shipments, a pre-existing capacity reminder, another published rating or an active push installation on either actor stop the packet. Updating a recorded shipment or adding a dependent record stops the inverse for operator review.
+
+The enterprise contributes no licensed-broker connection. The current verification scheme uses the same approved, current brokerage licence to authorize real network access and to calculate the connected-broker filter. A hosted filter can correctly return zero until a genuinely licensed broker connects. The local role fixtures cover positive and negative filter states.

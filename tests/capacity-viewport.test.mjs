@@ -55,7 +55,7 @@ test('multi-option database groups are canonical, independent and strictly bound
  assert.equal(result.vehicle_category,'Cargo van,Pickup truck');
  assert.equal(result.location_source,'GPS,MOBILE');
  assert.equal(capacityDatabaseFilters({}).location_source,null);
- for(const filters of [{status:'EMPTY,FULL'},{vehicleCategory:'Cargo van,Unknown'},{stopOption:'MULTI_PICK,'},{locationSource:'GPS,UNKNOWN'},{status:'EMPTY,'.repeat(40)},{status:'PARTIAL',loadType:'FTL'}])assert.throws(()=>capacityDatabaseFilters(filters));
+ for(const filters of [{status:'EMPTY,UNREPORTED'},{vehicleCategory:'Cargo van,Unknown'},{stopOption:'MULTI_PICK,'},{locationSource:'GPS,UNKNOWN'},{status:'EMPTY,'.repeat(40)},{status:'PARTIAL',loadType:'FTL'}])assert.throws(()=>capacityDatabaseFilters(filters));
 });
 
 test('minimum estimated space reaches the database only when selected',()=>{

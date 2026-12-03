@@ -403,3 +403,14 @@ adapters, canonicalize Review Center return context, and pass it from each form.
 No database privilege/state-machine changes. Verify pure URL/paging negatives and
 actual desktop/phone review commands with disposable local records. Rollback
 restores adapters/presentation while preserving review decisions and audit history.
+## Pilot follow-up work
+
+Given authorized platform staff, Needs attention shows overdue document reviews,
+waiting Support, failed Tracking invitations and eligible deletion cases according
+to each current responsibility. The review queue uses the existing write paths.
+A document More info or Reject command requires written guidance at the server.
+
+Given Customers and Operations authority, a customer's account can show the
+bounded Tracking summary for their current broker or shipper workspace membership.
+It identifies the transporter and opens the authorized shipment record. The
+summary contains no recipient addresses, proof or location.

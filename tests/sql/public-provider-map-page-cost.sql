@@ -7,7 +7,7 @@ begin
  for n in 1..2 loop
   actor:=gen_random_uuid();provider:=gen_random_uuid();vehicle:=gen_random_uuid();
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,raw_app_meta_data)
-   values(actor,'map-cost-178-'||actor||'@example.invalid',clock_timestamp(),'{}','{}');
+   values(actor,'map-cost-178-'||actor||'@example.invalid',clock_timestamp(),'{}','{"fixture_source":"loadgistic"}');
   insert into public.profiles(id,email,full_name,role,active,drives_truck)
    values(actor,'map-cost-178-'||actor||'@example.invalid','Synthetic map owner '||n,'DRIVER',true,true)
    on conflict(id) do update set role='DRIVER',active=true,drives_truck=true;
@@ -18,7 +18,7 @@ begin
   perform public.accept_content_policy(actor,'2026-10-09');
   insert into public.vehicles(id,provider_profile_id,platform_number,label,category,make,model,
    cargo_configuration,plate,use_basis,active)
-   values(vehicle,provider,'LG-MAP-178-'||n,'Synthetic map vehicle','Cargo van','Synthetic',
+   values(vehicle,provider,'LG-VEH-MAP-178-'||n,'Synthetic map vehicle','Cargo van','Synthetic',
     'Map','Cargo van','MAP-178-'||n,'OWNED',true);
   perform public.update_fleet_driver_access(actor,jsonb_build_object('driver_user_id',actor,
    'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
@@ -33,7 +33,7 @@ begin
    values(provider,vehicle,'EMPTY',100,'OPEN','Around Addis Ababa',clock_timestamp(),9.03,38.74,5,
     'DEVICE_OBSCURED',true,false,actor,clock_timestamp()+make_interval(secs=>n),
     now()+interval '1 day','EMPTY','ROUTE',30,'Addis Ababa','Bishoftu',9.03,38.74,8.75,38.99,
-    '[{"label":"Addis Ababa","lat":9.03,"lng":38.74},{"label":"Bishoftu","lat":8.75,"lng":38.99}]');
+    public.provider_capacity_place_points('[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:bishoftu"}]',2,5,'MISSING_MAP_TEST_STOP'));
  end loop;
 end $fixture$;
 
@@ -42,7 +42,7 @@ declare all_ids jsonb;selected_handle text;first_row jsonb;query jsonb;old_rows 
  cursor_time timestamptz;cursor_id uuid;
 begin
  select jsonb_agg(id) into strict all_ids from public.vehicles
-  where platform_number like 'LG-MAP-178-%';
+  where platform_number like 'LG-VEH-MAP-178-%';
  if jsonb_array_length(all_ids)<>2 then raise exception 'MAP_COST_FIXTURE_MISSING';end if;
  if (select count(*) from public.public_capacity_page_pre_perf178(
   jsonb_build_object('vehicle_ids',all_ids),null,null,14))<>2
@@ -72,18 +72,22 @@ begin
   jsonb_build_object('vehicle_ids',all_ids,'viewport',jsonb_build_array(38,8,40,10)),
   jsonb_build_object('vehicle_ids',all_ids,'capacity_id',first_row->>'id')
  ] loop
-  select jsonb_agg(payload || '{"journey_start_at":null,"journey_end_at":null}'::jsonb
+  select jsonb_agg(payload || jsonb_build_object('journey_start_at',null,'journey_end_at',null,'example_location_source',
+    case when c.visibility='OPEN' and c.location_source='EXAMPLE' then c.example_location_source end)
    order by (payload->>'updated_at')::timestamptz desc,(payload->>'id')::uuid desc)
-   into old_rows from public.public_capacity_page_pre_perf178(query,null,null,14);
+   into old_rows from public.public_capacity_page_pre_perf178(query,null,null,14) legacy
+   left join public.capacities c on c.id=(legacy.payload->>'id')::uuid;
   select jsonb_agg(payload - 'available_percent' - 'available_percent_reported_at'
    order by (payload->>'updated_at')::timestamptz desc,(payload->>'id')::uuid desc)
    into new_rows from public.public_capacity_page(query,null,null,14);
   if old_rows is distinct from new_rows then raise exception 'PUBLIC_MAP_RESULT_DRIFT: %',query;end if;
  end loop;
  query:=jsonb_build_object('vehicle_ids',all_ids);
- select jsonb_agg(payload || '{"journey_start_at":null,"journey_end_at":null}'::jsonb
+ select jsonb_agg(payload || jsonb_build_object('journey_start_at',null,'journey_end_at',null,'example_location_source',
+   case when c.visibility='OPEN' and c.location_source='EXAMPLE' then c.example_location_source end)
   order by (payload->>'updated_at')::timestamptz desc,(payload->>'id')::uuid desc)
-  into old_rows from public.public_capacity_page_pre_perf178(query,cursor_time,cursor_id,14);
+  into old_rows from public.public_capacity_page_pre_perf178(query,cursor_time,cursor_id,14) legacy
+  left join public.capacities c on c.id=(legacy.payload->>'id')::uuid;
  select jsonb_agg(payload - 'available_percent' - 'available_percent_reported_at'
   order by (payload->>'updated_at')::timestamptz desc,(payload->>'id')::uuid desc)
   into new_rows from public.public_capacity_page(query,cursor_time,cursor_id,14);
@@ -97,4 +101,4 @@ end $test$;
 rollback;
 select case when count(*)=0 then 'MAP_COST_FIXTURE_ROLLED_BACK'
  else 'MAP_COST_FIXTURE_REMAINS' end from public.vehicles
-where platform_number like 'LG-MAP-178-%';
+where platform_number like 'LG-VEH-MAP-178-%';

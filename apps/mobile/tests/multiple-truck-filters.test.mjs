@@ -26,19 +26,19 @@ const ui=Object.fromEntries(['Page','Title','Button','Copy','ErrorText'].map(nam
 ui.palette={ink:'#0b1d3a',border:'#cbd5e1'};
 const common={'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
 
-test('native courier pickers preserve Courier car artwork and canonical values behind translated labels',()=>{
- const options=[{name:'Courier car',image:'/vehicle-configurations/courier-car.jpg'},{name:'Cargo van',image:'/vehicle-configurations/cargo-van.jpg'}];
+test('native freight pickers preserve Pickup truck artwork and canonical values behind translated labels',()=>{
+ const options=[{name:'Pickup truck',image:'/vehicle-configurations/pickup-truck.jpg'},{name:'Cargo van',image:'/vehicle-configurations/cargo-van.jpg'}];
  const language={'../localization/provider':{useLanguage:()=>({t:message=>'translated '+message})}};
  const single=component('../src/components/configuration-picker.tsx',{...common,...language,'../api/http':{apiOrigin:'https://loadgistic.com'}});let chosen='';
  const render=()=>single.render('ConfigurationPicker',{value:chosen,options,onChange:value=>{chosen=value;}});
- let tree=render();find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Courier car').props.onPress();
- assert.equal(chosen,'Courier car');tree=render();
- assert.equal(find(tree,node=>node.type==='Image'&&node.props.accessibilityLabel==='translated Courier car').props.source.uri,'https://loadgistic.com/vehicle-configurations/courier-car.jpg');
+ let tree=render();find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Pickup truck').props.onPress();
+ assert.equal(chosen,'Pickup truck');tree=render();
+ assert.equal(find(tree,node=>node.type==='Image'&&node.props.accessibilityLabel==='translated Pickup truck').props.source.uri,'https://loadgistic.com/vehicle-configurations/pickup-truck.jpg');
  const multi=component('../src/components/multiple-configuration-picker.tsx',{...common,...language,'../api/http':{apiOrigin:'https://loadgistic.com'},'./app-icon':{AppIcon:'AppIcon'}});let value='';
  const renderMulti=()=>multi.render('MultipleConfigurationPicker',{value,options,onChange:next=>{value=next;}});
- find(renderMulti(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Courier car').props.onPress();
+ find(renderMulti(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Pickup truck').props.onPress();
  find(renderMulti(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='translated Cargo van').props.onPress();
- assert.equal(value,'Cargo van,Courier car');
+ assert.equal(value,'Cargo van,Pickup truck');
  assert.equal(nodes(renderMulti()).filter(node=>node.type==='Pressable'&&node.props.accessibilityState?.checked).length,2);
 });
 
@@ -186,4 +186,23 @@ test('native Area/Route query drafts survive switching while Apply prunes only t
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();assert.equal(applied[0].currentAreaPlaceRef,undefined);assert.equal(applied[0].currentAreaLabel,undefined);assert.equal(applied[0].currentAreaRadiusKm,undefined);assert.equal(applied[0].originPlaceRef,'origin-ref');assert.equal(applied[0].truckCityPlaceRef,'point-ref');assert.equal(applied[0].locationSource,'GPS');
  assert.equal(applied[0].departAfter,'2027-02-03T04:30:00.000Z');assert.equal(applied[0].arriveBy,'2027-02-03T08:00:00.000Z');
  mode('Area').props.onPress();assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Area').props.value.placeRef,'second-area');find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();assert.equal(applied[1].currentAreaPlaceRef,'second-area');assert.equal(applied[1].currentAreaRadiusKm,'25');for(const key of ['originPlaceRef','originLabel','originRadiusKm','destinationPlaceRef','destinationLabel','directionMode'])assert.equal(applied[1][key],undefined,key);assert.equal(applied[1].stopOption,'MULTI_PICK','stop preferences remain independent of query shape');assert.equal(applied[1].status,'PARTIAL');assert.equal(applied[1].truckCityPlaceRef,'point-ref');assert.equal(initial.currentAreaPlaceRef,'area-ref');
+});
+
+test('private filters distinguish current loads from future reservations, including an unreported estimate',()=>{
+ const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}});
+ const applied=[];
+ const render=(privateRoutes=true)=>screen.render('DiscoveryFilters',{initial:{},configurations:[],privateRoutes,onApply:value=>applied.push(value),onClose(){}});
+ const group=(tree,label)=>nodes(tree).find(node=>typeof node.type==='function'&&node.props.label===label);
+ const choose=(label,choice)=>{const options=group(render(),label);find(options.type(options.props),node=>node.props.accessibilityLabel===choice).props.onPress();};
+ assert.equal(group(render(false),'Space on'),undefined);
+ assert.ok(group(render(),'Vehicle availability').props.choices.some(([value,label])=>value==='FULL'&&label==='Full'));
+ choose('Space on','Planned routes');
+ const status=group(render(),'Vehicle availability');
+ assert.deepEqual(status.props.choices,[['','Any status'],['EMPTY','No space reserved'],['PARTIAL','Partly reserved'],['FULL','Fully reserved']]);
+ choose('Vehicle availability','Fully reserved');
+ find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
+ assert.deepEqual(applied,[{routeScope:'PLANNED',status:'FULL'}]);
+ choose('Vehicle availability','Any status');
+ find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
+ assert.equal(applied[1].routeScope,'PLANNED');assert.equal(applied[1].status,'');
 });

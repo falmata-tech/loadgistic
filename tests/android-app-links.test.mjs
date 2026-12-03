@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import {normalizeNativeLink} from '../apps/mobile/src/navigation/native-link.ts';
+
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const config=JSON.parse(read('apps/mobile/app.json')).expo;
+test('Android claims only HTTPS paths with a supported Loadgistic destination',()=>{
+ assert.equal(config.android.package,'com.loadgistic.app');
+ assert.equal(config.scheme,'loadgistic');
+ const filters=config.android.intentFilters;
+ assert.ok(filters.length);
+ for(const filter of filters){
+  assert.equal(filter.autoVerify,true);assert.equal(filter.action,'VIEW');
+  assert.deepEqual([...filter.category].sort(),['BROWSABLE','DEFAULT']);
+  for(const entry of filter.data){
+   assert.equal(entry.scheme,'https');assert.equal(entry.host,'loadgistic.com');
+   assert.equal(Boolean(entry.path)!==Boolean(entry.pathPrefix),true);
+   assert.notEqual(entry.pathPrefix,'/');assert.notEqual(entry.pathPrefix,'/app/');
+   assert.ok(!/^\/(?:admin|api|support)(?:\/|$)/.test(entry.path||entry.pathPrefix));
+   const suffix=entry.pathPrefix==='/track/'?'x'.repeat(43):'public-provider';
+   const url='https://loadgistic.com'+(entry.path||entry.pathPrefix+suffix);
+   assert.notEqual(normalizeNativeLink(url),'/link-unavailable',url);
+  }
+ }
+});
+test('website association uses the actual Play signing certificate without debug or upload keys',()=>{
+ const association=JSON.parse(read('public/.well-known/assetlinks.json'));
+ assert.equal(association.length,1);
+ const [{relation,target}]=association;
+ assert.deepEqual(relation,['delegate_permission/common.handle_all_urls']);
+ assert.equal(target.namespace,'android_app');assert.equal(target.package_name,config.android.package);
+ // Google Play Console's official Digital Asset Links snippet, read under the
+ // existing MarketVision account. The EAS upload certificate is different.
+ assert.deepEqual(target.sha256_cert_fingerprints,[
+  '01:EA:00:12:12:E8:1C:12:6F:A4:1A:CD:86:4E:AB:DF:0A:35:66:3A:65:FC:0B:6F:41:AC:7A:2E:47:57:01:24'
+ ]);
+ assert.doesNotMatch(JSON.stringify(association),/private_key|client_email|service_account|26:B7:C6:AF/);
+});
+test('public static association is independent of Auth, while mutations keep origin checks',async()=>{
+ let refreshes=0,allowed=true;
+ const response={next:()=>({status:200}),json:(_body,options)=>({status:options.status})};
+ const ports={
+  'next/server.js':{NextResponse:response},
+  '@/lib/origin.js':{mutationOriginAllowed:()=>allowed},
+  '@/lib/retired-demand':{retiredDemandResponse:()=>({status:410})},
+  '@/lib/supabase/session-middleware':{refreshSupabaseSession:async()=>{refreshes++;return {status:200};}}
+ };
+ const source=ts.transpileModule(read('src/middleware.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const exported={};
+ new Function('require','exports',source)(name=>{assert.ok(Object.hasOwn(ports,name),name);return ports[name];},exported);
+ const call=(method,path)=>exported.middleware({method,nextUrl:new URL('https://loadgistic.com'+path),url:'https://loadgistic.com'+path,headers:new Headers()});
+ for(const method of ['GET','HEAD'])assert.equal((await call(method,'/.well-known/assetlinks.json')).status,200);
+ assert.equal(refreshes,0);
+ await call('GET','/app/home');assert.equal(refreshes,1);
+ allowed=false;
+ assert.equal((await call('POST','/.well-known/assetlinks.json')).status,403);
+ assert.equal((await call('POST','/api/account/username')).status,403);
+ assert.equal(refreshes,1);
+});
