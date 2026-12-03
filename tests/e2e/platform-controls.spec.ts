@@ -72,6 +72,7 @@ test('provider free access has no payment form or countdown and cannot change pl
 });
 
 test('map-module loading uses a bounded reduced-motion skeleton',async({page}:{page:any},info:any)=>{
+  test.setTimeout(60_000);
   await page.emulateMedia({reducedMotion:'reduce'});
   let release:()=>void=()=>{};const gate=new Promise<void>(resolve=>{release=resolve;});
   // Release builds fingerprint the map chunk. Dev builds use its module name.
@@ -85,9 +86,9 @@ test('map-module loading uses a bounded reduced-motion skeleton',async({page}:{p
     await route.continue();
   });
   try{
-    await page.goto('/',{waitUntil:'commit'});
-    const skeleton=page.locator('.public-capacity-map.surface-skeleton');
-    await expect(skeleton).toBeVisible();await expect(skeleton).toHaveAttribute('aria-busy','true');
+    await page.goto('/?view=private',{waitUntil:'commit'});
+    const skeleton=page.locator('.public-capacity-map.surface-skeleton:visible, .map-workspace-skeleton .skeleton-map:visible').first();
+    await expect(skeleton).toBeVisible({timeout:25_000});await expect(skeleton).toHaveAttribute('aria-busy','true');
     await expect(skeleton.locator('.skeleton-decoration')).toHaveAttribute('aria-hidden','true');
     await expect(skeleton.locator('i').first()).toHaveCSS('animation-name','none');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

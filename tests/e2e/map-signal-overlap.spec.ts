@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 // its viewport response gets coincident geometry. No stored geography is changed.
 test('coincident Planned routes and Preferred coverage remain separately tappable through zoom',async({page}:{page:any},info:any)=>{
   test.setTimeout(90000);
-  const initial=await page.request.get('/api/public/capacity');
+  const initial=await page.request.get('/api/public/capacity?exampleLocations=1&routeScope=CURRENT');
   expect(initial.status(),'PUBLIC_CAPACITY_INITIAL_HTTP_STATUS').toBe(200);
   expect(initial.headers()['content-type']||'','PUBLIC_CAPACITY_INITIAL_CONTENT_TYPE').toContain('application/json');
   const data=await initial.json();
@@ -19,7 +19,8 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
   const rendererId=randomUUID();let routeMode=false;
   await page.route('**/api/public/capacity?**',(route:any)=>{
     const loop=[...points,points[0]],reverseLoop=[...loop].reverse();
-    const truck={...original,id:rendererId,provider_name:'Synthetic overlap renderer',status:'EMPTY',current_signal_geometry_visible:true,location_precision_km:20,work_radius_km:20,
+    const truck={...original,id:rendererId,vehicle_id:rendererId,provider_name:'Synthetic overlap renderer',status:'EMPTY',current_signal_geometry_visible:true,location_precision_km:20,work_radius_km:20,
+      planned_legs:[],matched_routes:[],
       availability_geometry:'ROUTE',current_route_points:loop,
       recurring_corridors:[{id:'overlap-renderer-fixture',geometry:routeMode?'ROUTE':'RADIUS',area_boundary:[...points].reverse(),route_points:reverseLoop,area_center_label:'Synthetic overlap test'}]};
     return route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}});

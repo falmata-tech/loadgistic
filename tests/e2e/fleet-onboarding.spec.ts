@@ -295,7 +295,7 @@ test('fleet assigns an unverified driver, then email-code login unlocks the same
     const ownerCapacity=page.getByRole('dialog',{name:'Planned capacity',exact:true});
     await expect(ownerCapacity.getByRole('button',{name:'Off Duty',exact:true})).toHaveAttribute('aria-pressed','true');
     await ownerCapacity.getByRole('button',{name:'Empty',exact:true}).click();
-    await expect(ownerCapacity).toContainText('Ask the assigned driver to open Home');
+    await expect(ownerCapacity).toContainText('Waiting for the assigned driver’s first Phone report');
     await expect(ownerCapacity.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
     await expect(ownerCapacity.getByRole('button',{name:'Use my location',exact:true})).toHaveCount(0);
     await ownerCapacity.getByRole('button',{name:'Cancel',exact:true}).click();

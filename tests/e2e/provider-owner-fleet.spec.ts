@@ -59,7 +59,14 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   assignments[key].managerCount=await manager.count();evidence();
   await manager.getByRole('combobox',{name:'Vehicle',exact:true}).selectOption(truckId);
   if(driverId!==owned.ownerId){await manager.getByLabel('Capacity updates',{exact:true}).check();await manager.getByLabel('Tracking updates',{exact:true}).check();}
-  await checkpoint('PERMISSION_SAVE');await manager.getByRole('button',{name:'Save driver',exact:true}).click();
+  await checkpoint('PERMISSION_SAVE');
+  const assignmentResponse=page.waitForResponse(response=>{
+   const request=response.request();
+   return request.method()==='POST'&&new URL(request.url()).pathname===`/api/fleet/drivers/${driverId}/permissions`;
+  });
+  await manager.getByRole('button',{name:'Save driver',exact:true}).click();
+  expect((await assignmentResponse).status()).toBe(303);
+  await expect(page).toHaveURL(url=>url.searchParams.has('success')||url.searchParams.has('error'));
   const redirect=new URL(page.url()).searchParams.get('error');assignments[key].redirectError=redirect
    ?(redirect==='You do not have permission to perform that action.'?'FORBIDDEN':/active.*tracking|tracking.*active/i.test(redirect)?'ACTIVE_TRACKING':'UNRECOGNIZED_REDIRECT_ERROR'):null;
   const saved=checked(await service.from('driver_vehicle_assignments').select('driver_user_id').eq('vehicle_id',truckId).eq('active',true));assignments[key].pairMatches=saved.length===1&&saved[0].driver_user_id===driverId;
@@ -67,7 +74,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   evidence();await expect(page.locator('.alert.success')).toBeVisible();expect(assignments[key].pairMatches).toBe(true);
  }
  async function openReview(name=`Ownership ${nonce}`){
-  await staff.goto('/admin/reviews',{waitUntil:'domcontentloaded'});await staff.getByLabel('Search Documents',{exact:true}).fill(name);await staff.getByRole('combobox',{name:'Status',exact:true}).selectOption('ALL');await staff.getByRole('button',{name:'Apply',exact:true}).click();
+  await staff.goto('/admin/reviews?tab=documents',{waitUntil:'domcontentloaded'});await staff.getByLabel('Search documents',{exact:true}).fill(name);await staff.getByRole('combobox',{name:'Status',exact:true}).selectOption('ALL');await staff.getByRole('button',{name:'Apply',exact:true}).click();
   const row=staff.locator('.admin-review-row').filter({has:staff.getByText(name,{exact:true})});await expect(row).toHaveCount(1);return row;
  }
  async function openDocuments(truckId:string,edit=true){

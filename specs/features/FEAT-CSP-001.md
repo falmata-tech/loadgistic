@@ -67,7 +67,8 @@ owner's photo.
 
 Given the business workspace selects the optional private-map photo filter
 Then `photoPresent` matches only a currently visible photo, and `photoMaxAgeHours` compares server `receivedAt` with the server clock
-And the filter composes with the existing vehicle and route matching before pagination; device camera time never qualifies freshness.
+And the filter composes with the existing vehicle and route matching before pagination, using server time for freshness
+And opening the filtered private map URL restores the same photo filter and matching vehicles.
 The private Capacity query accepts `photoPresent=true` and the optional server-age choices `12`, `24`, `72`, or `168` hours. An age choice implies photo presence. These fields never enter public Capacity queries or payloads.
 
 Given a photo cannot be decoded, exceeds the size/pixel limit, has unsupported image content, or its object write fails

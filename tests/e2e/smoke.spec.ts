@@ -130,7 +130,8 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.getByRole('button',{name:'Map',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
   await expect(page.locator('.public-capacity-map')).toBeVisible();
-  await expect(page.getByRole('button',{name:/location/i})).toBeVisible();
+  await expect(drawer.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
+  await expect(page.locator('.capacity-truck-map-marker[aria-label*="Demo location · Demo location"]')).toHaveCount(0);
   await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),page.locator('a[href="/featured"]:visible').first().click()]);
   await expect(page.locator('.public-capacity-map')).toHaveCount(0);
   const currentPublicNav=(page.viewportSize()?.width||0)>760?page.getByRole('navigation',{name:'Site navigation'}):page.getByRole('navigation',{name:'Mobile navigation'});
@@ -560,7 +561,8 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(legendColors.privacy.border).toContain('rgb(47, 112, 218)');
   expect(legendColors['current-route'].borderTop).toBe('rgb(21, 94, 239)');
   expect(legendColors.corridor.borderTop).toBe('rgb(100, 123, 152)');
-  const partialTruck=await findCapacitySignal(page,{status:'PARTIAL'},(item:any)=>item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
+  const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
+    (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2&&item.location_lat!=null);
   expect(partialTruck).toBeTruthy();
   await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(partialTruck.id)}`);
   await page.locator('.map-info-bubble.truck').click();
@@ -594,11 +596,8 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.selected-truck-label')).toHaveCount(0);
   await expect(page.locator('.capacity-map-cluster')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker:not(.selected)')).toHaveCount(0);
-  await expect(page.locator('.map-capacity-sheet').getByRole('link',{name:'Profile'})).toBeVisible();
-  const publicCall=page.locator('.map-capacity-sheet').getByRole('link',{name:/^Call(?: driver)?$/});
-  const publishedPhone=partialTruck.assigned_driver_phone||partialTruck.contact_phone;
-  if(publishedPhone)await expect(publicCall).toHaveAttribute('href',`tel:${publishedPhone}`);
-  else await expect(publicCall).toHaveCount(0);
+  await expect(selectedSheet.getByRole('link',{name:'View truck profile',exact:true})).toBeVisible();
+  await expect(selectedSheet.getByRole('link',{name:/^Call(?: driver)?$/})).toHaveCount(0);
   const sheetMetrics=await page.locator('.capacity-info-content').evaluate((element:any)=>({clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,height:element.getBoundingClientRect().height,viewport:window.innerHeight,overflow:getComputedStyle(element).overflowY}));
   expect(sheetMetrics.overflow).toBe('auto');
   // The drawer scrolls independently; it must not forward wheel input to the map.
@@ -611,7 +610,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   const truckSummaryTargets=await page.locator('.map-capacity-sheet').locator('button,a').evaluateAll((elements:any[])=>elements.map(element=>{const box=element.getBoundingClientRect();return {width:box.width,height:box.height};}));
   for(const target of truckSummaryTargets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
   await expect(page.locator('.map-info-bubble.location')).toBeVisible();
-  const partialAvailabilitySignal=page.locator('.map-interactive-signal.capacity-partial');
+  const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
   await expect(partialAvailabilitySignal).toBeVisible();
   await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
   const interactiveSignal=page.locator('.map-interactive-signal').first();
@@ -660,10 +659,11 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect.poll(async()=>page.locator('.public-map-canvas,.leaflet-container').evaluateAll((elements:any[])=>{const [map,leaflet]=elements.map(element=>element.getBoundingClientRect().width);return Math.abs(map-leaflet);})).toBeLessThanOrEqual(2);
   await expect(page.locator('.capacity-overview-cell,.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible();
 
-  const emptyTruck=await findCapacitySignal(page,{status:'EMPTY'},(item:any)=>item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
+  const emptyTruck=await findCapacitySignal(page,{status:'EMPTY',routeScope:'CURRENT'},
+    (item:any)=>item.status==='EMPTY'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
   expect(emptyTruck).toBeTruthy();
   await page.goto(`/capacity?truck=${encodeURIComponent(emptyTruck.id)}`);
-  const emptyAvailabilitySignal=page.locator('.map-interactive-signal.capacity-empty');
+  const emptyAvailabilitySignal=page.locator('.map-current-route.capacity-empty');
   await expect(emptyAvailabilitySignal).toBeVisible({timeout:30_000});
   await expect(emptyAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bempty\b/);

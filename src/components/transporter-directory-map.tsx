@@ -53,7 +53,7 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
  function select(p:DirectoryProvider,v?:DirectoryTruck){setChosen(p.handle);setTruck(v?.id||'');setCluster([]);setList(false);setFilterOpen(false);}
  function reset(){setChosen(handle);setTruck('');setList(false);setCluster([]);setQuery('');}
  const icons=React.useMemo(()=>new Map<string,L.DivIcon>(),[]);
- return <div className={styles.workspace} data-testid="transporter-directory"><div className={styles.stage}><div className={styles.canvas}>
+ return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={styles.stage}><div className={styles.canvas}>
   <MapContainer center={[9,39.5]} zoom={5} zoomControl={false} className={styles.map}><BaseMapTiles/><Camera points={frame}/>
    {groups.map(group=>{const m=group[0],key=m.point.join(','),styleKey=String(m.company)+':'+group.length;if(!icons.has(styleKey))icons.set(styleKey,markerIcon(m.company,group.length));
     return <Marker key={key} position={[m.point[1],m.point[0]]} icon={icons.get(styleKey)} title={group.map(item=>item.name).join(' · ')} alt={m.name} eventHandlers={{click:()=>{if(group.length===1)select(m.provider,m.truck);else{setCluster(group);setList(false);}}}}/>;})}

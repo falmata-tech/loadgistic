@@ -430,7 +430,14 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
           <summary><SlidersHorizontal aria-hidden="true"/><strong><Text message={filterPresentation.groups.more.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">
             <CapacityMultiOptions name="freshness" label={filterPresentation.freshness.label} anyLabel={filterPresentation.freshness.anyLabel} options={filterPresentation.freshness.options} value={freshnessFilter} onChange={setFreshnessFilter} icon={<Clock3 aria-hidden="true"/>}/>
-            {businessWorkspaceId?<label htmlFor="capacity-photo-filter"><Text message={filterPresentation.privatePhoto.label}/><select id="capacity-photo-filter" value={photoFilter} onChange={event=>setPhotoFilter(event.target.value)}>{filterPresentation.privatePhoto.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select>{photoFilter?<><input type="hidden" name="photoPresent" value="true"/>{photoFilter!=='present'?<input type="hidden" name="photoMaxAgeHours" value={photoFilter}/>:null}</>:null}</label>:null}
+            {businessWorkspaceId?<div className="form-group">
+              <label htmlFor="capacity-photo-filter"><Text message={filterPresentation.privatePhoto.label}/></label>
+              <select id="capacity-photo-filter" value={photoFilter} onChange={event=>setPhotoFilter(event.target.value)}>
+                {filterPresentation.privatePhoto.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}
+              </select>
+              {photoFilter?<input type="hidden" name="photoPresent" value="true"/>:null}
+              {photoFilter&&photoFilter!=='present'?<input type="hidden" name="photoMaxAgeHours" value={photoFilter}/>:null}
+            </div>:null}
             <CapacityMultiOptions name="stopOption" label={filterPresentation.stops.label} anyLabel={filterPresentation.stops.anyLabel} options={filterPresentation.stops.options} value={stopFilter} onChange={setStopFilter} icon={<MapPinned aria-hidden="true"/>}/>
             <CapacityDocumentFilters query={query}/>
           </div>

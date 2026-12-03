@@ -15,10 +15,12 @@ async function currentPairModalFixture(page:any){
   checked(await db.from('audit_logs').delete().eq('actor_user_id',actor.id));checked(await db.auth.admin.deleteUser(actor.id));
  };
  try{
+  checked(await db.auth.admin.updateUserById(actor.id,{app_metadata:{fixture_source:'loadgistic'}}));
   vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Synthetic',model:'Modal route',plate:`MOD-${actor.suffix}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false})).id;
   expect(checked(await db.from('vehicles').select('publication_status').eq('id',vehicleId).single()).publication_status).toBe('DRAFT');
   expect(checked(await db.rpc('capacity_active_driver_id',{target_vehicle_id:vehicleId}))).toBeNull();
   await auditAssignAndPublishSelfDrivenVehicle(db,actor,vehicleId);
+  checked(await db.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PUBLIC'}));
   checked(await db.from('company_pages').update({published:true}).eq('provider_profile_id',actor.provider_profile_id));
   const places=checked(await db.from('place_catalog').select('id,normalized_name').in('normalized_name',['addis ababa','adama']));
   const routePlaces=['addis ababa','adama'].map(name=>{const place=places.find((row:{normalized_name:string})=>row.normalized_name===name);expect(place).toBeTruthy();return {placeRef:place.id};});
@@ -74,7 +76,7 @@ test('selected truck has centered readable modals and a separate attached exit r
  await expect(marker).toBeVisible({timeout:30000});await expect(drawer).toBeHidden();await expect(card).toHaveCount(0);
  const truckControl=page.locator('.map-info-bubble.truck'),location=page.locator('.map-info-bubble.location'),regular=page.locator('.map-info-bubble.regular'),capacity=page.locator('.map-info-bubble.partial');
  const before=await cameraView(page);
- await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'Profile',exact:true})).toHaveCount(1);
+ await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'View truck profile',exact:true})).toHaveCount(1);
  await expect(card).toHaveAttribute('open','');await expect(card).toHaveRole('dialog');
  await expect(card).not.toContainText('share private capacity with your email');
  await expect(card).toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');

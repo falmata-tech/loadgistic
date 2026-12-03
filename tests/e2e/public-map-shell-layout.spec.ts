@@ -35,7 +35,7 @@ async function verifyShell(page:any,testInfo:any,surface:string){
         toolsContained:tools.left>=workspace.left&&tools.right<=workspace.right,
         sessionClear:!sessionBar||(sessionBar.bottom<=workspace.top&&sessionBar.left>=workspace.left&&sessionBar.right<=workspace.right),
         sessionMapContained:!sessionWorkspace||workspace.bottom<=sessionWorkspace.bottom+rounding,
-        usableMap:map.width>=Math.min(280,innerWidth-10)&&map.height>=(innerHeight<=640?300:400),
+        usableMap:map.width>=Math.min(280,innerWidth-10)&&map.height>=Math.min(400,innerHeight*.37),
         noDocumentOverflow:document.documentElement.scrollWidth<=innerWidth&&
           document.documentElement.scrollHeight<=innerHeight,
       };

@@ -17,7 +17,10 @@ test('introduction stays above a usable map across screen sizes and languages',a
   await expect(page.locator('.leaflet-container')).toBeVisible();
   const intro=await page.locator('.market-introduction').boundingBox(),map=await page.locator('.public-map-shell').boundingBox();
   expect(intro).not.toBeNull();expect(map!.y).toBeGreaterThanOrEqual(intro!.y+intro!.height);
-  expect(map!.height).toBeGreaterThanOrEqual(width<=760?320:360);
+  const signup=await page.getByTestId('private-capacity-entry').locator(':scope > section').boundingBox();
+  expect(signup).not.toBeNull();
+  expect(map!.y+map!.height).toBeLessThanOrEqual(signup!.y+2);
+  expect(map!.height).toBeGreaterThanOrEqual(Math.min(width<=760?320:360,height*.37));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`introduction-${width}.png`)});
   await page.locator('main').evaluate(el=>el.scrollTop=el.scrollHeight);

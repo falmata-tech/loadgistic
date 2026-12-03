@@ -226,8 +226,8 @@ test('administration and support workspaces have no serious accessibility violat
   }
 });
 
-test('public filters support keyboard entry, Escape, and trigger focus restoration', async ({ page }: { page: Page }) => {
-  await page.goto('/');
+test('public preview filters support keyboard entry, Escape, and trigger focus restoration', async ({ page }: { page: Page }) => {
+  await page.goto('/?view=private');
   const trigger = page.getByRole('button', { name: /^Vehicle filters/ });
   await expect(trigger).toBeEnabled({timeout:30_000});
   await trigger.focus();

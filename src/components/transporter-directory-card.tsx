@@ -17,6 +17,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
  const facts=truck?directoryFacts(truck):[];
  const Icon=provider.company?Building2:Truck;
  const network=business?'/app/network?q='+encodeURIComponent(provider.handle):'/signup?audience=BUSINESS';
+ const baseCity=provider.city?<div className={s.city}><MapPin size={15}/><span>{t('Based in {city}',{city:provider.city})}</span></div>:null;
  const card=<section className={[s.panel,expanded?s.expanded:''].join(' ')} aria-label={t('Transporter details')} data-testid="directory-provider-card">
   <div className={s.cardHead}>
    <span className={s.identityIcon}><Icon size={21}/></span>
@@ -25,11 +26,12 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    {(!handle||truck&&fleet)&&<button type="button" className={s.dismiss} aria-label={t('Close')} onClick={close}><X size={19}/></button>}
   </div>
   <div className={s.cardBody}>
-   {provider.city&&<div className={s.city}><MapPin size={15}/><span>{t('Based in {city}',{city:provider.city})}</span></div>}
+   {!truck&&baseCity}
    {truck&&<div className={s.vehicle}>
     {fleet&&<button className={s.back} type="button" onClick={()=>choose('')}><ChevronLeft size={15}/><Text message="Fleet vehicles"/></button>}
     <div className={s.vehicleHead}><Truck size={18}/><strong>{truck.name}</strong><span className={s.number}>{truck.number}</span></div>
     {truck.configuration&&<span className={s.config}>{t(truck.configuration)}</span>}
+    {baseCity}
     {facts.length>0&&<ul className={s.proofs}>{facts.map(f=><li key={f}><ShieldCheck size={14}/>{t(f)}</li>)}</ul>}
     <div className={s.routeTitle}><Route size={16}/><strong><Text message="Preferred route"/></strong></div>
     {truck.routes.length?truck.routes.map((route,i)=><p className={s.corridor} key={i}>{directoryCorridorLabels(route).join(' ↔ ')}</p>):<p className={s.muted}><Text message="No preferred route published."/></p>}

@@ -14,6 +14,7 @@ import {CAPACITY_FILTER_CHOICES,capacityFilterRecord,type CapacityFilterGroups} 
 import {getCurrentUser} from '@/lib/auth';
 import {getWorkspaceAccess} from '@/lib/workspace.js';
 import {listBusinessCapacity} from '@/lib/business-capacity/supabase';
+import {privatePhotoFilterValues} from '@/lib/business-capacity/photo-filter.js';
 import {BrokerSavedLanes} from '@/components/broker-saved-lanes';
 import {savedLaneFilters} from '@/lib/broker-saved-lanes.js';
 
@@ -48,7 +49,11 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const canViewShared=!user||user.role==='CUSTOMER';
   if(privateView&&user&&user.role!=='CUSTOMER')redirect('/');
   let selections:CapacityFilterGroups;let filterError:string|undefined;
-  try{selections=capacityFilterRecord(input);}catch{
+  let photoFilters:Partial<ReturnType<typeof privatePhotoFilterValues>>={};
+  try{
+    selections=capacityFilterRecord(input);
+    if(privateView&&user?.role==='CUSTOMER')photoFilters=privatePhotoFilterValues(input);
+  }catch{
     filterError='Check your search and vehicle filters.';
     selections=Object.fromEntries(Object.keys(CAPACITY_FILTER_CHOICES).map(key=>[key,Array.isArray(input[key])?'INVALID_CAPACITY_FILTER':raw[key]||''])) as CapacityFilterGroups;
     if(Object.values(input).some(Array.isArray)&&!Object.keys(CAPACITY_FILTER_CHOICES).some(key=>Array.isArray(input[key])))selections.status='INVALID_CAPACITY_FILTER';
@@ -56,7 +61,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const query={ownerDocs:raw.ownerDocs||'',driverDocs:raw.driverDocs||'',truckDocs:raw.truckDocs||'',q:raw.q||'',provider:raw.provider||'',truck:raw.truck||'',status:raw.status||'',vehicleCategory:raw.vehicleCategory||'',stopOption:raw.stopOption||'',freshness:raw.freshness||'',locationSource:raw.locationSource||'',truckCityPlaceRef:raw.truckCityPlaceRef||'',truckCity:raw.truckCity||'',truckLocationRadiusKm:raw.truckLocationRadiusKm||'',currentAreaPlaceRef:raw.currentAreaPlaceRef||'',currentArea:raw.currentArea||'',currentAreaRadiusKm:raw.currentAreaRadiusKm||'',originPlaceRef:raw.originPlaceRef||'',origin:raw.origin||'',originRadiusKm:raw.originRadiusKm||'',destinationPlaceRef:raw.destinationPlaceRef||'',destination:raw.destination||'',destinationRadiusKm:raw.destinationRadiusKm||'',directionMode:raw.directionMode||'',nearLat:raw.nearLat||'',nearLng:raw.nearLng||'',nearRadiusKm:raw.nearRadiusKm||''};
   const {loadType:_retiredSelection,...visibleSelections}=selections;
   Object.assign(query,visibleSelections);
-  const mapQuery={...query,q:'',...(privateView?{view:'private'}:{})};
+  const mapQuery={...query,...photoFilters,q:'',...(privateView?{view:'private'}:{})};
   const denied={items:[],hasMore:false,nextCursor:null,pageSize:14,filterError};
   const unavailable={...denied,loadError:'Could not finish loading vehicles. Please try again.'};
   let apiPath='/api/public/capacity',searchApiPath: string|undefined,scope='public';

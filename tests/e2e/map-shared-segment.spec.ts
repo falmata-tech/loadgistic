@@ -9,15 +9,17 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
   test.setTimeout(120000);
   const service=localAuditService(),actor=await auditProvider(service,'shared-route');let vehicleId='';
   try{
+  checked(await service.auth.admin.updateUserById(actor.id,{app_metadata:{fixture_source:'loadgistic'}}));
   const rows=checked(await service.from('place_catalog').select('id,name,latitude,longitude').in('normalized_name',['dire dawa','shinile','melka jebdu','dengego']));
   const place=(name:string)=>{const found=rows.find((row:{name:string})=>row.name===name);expect(found,`local ${name} place fixture`).toBeTruthy();return found;};
   const city=[place('Dire Dawa'),place('Shinile'),place('Melka Jebdu'),place('Dengego')];
   checked(await service.from('company_pages').update({published:true,headline:'Regional freight from Dire Dawa',about:'Independent driver serving Dire Dawa, Shinile, Melka Jebdu and Dengego.'}).eq('provider_profile_id',actor.provider_profile_id));
   vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'JAC',model:'X200',plate:`SHARED-${actor.suffix}`,cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false})).id;
   await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
-  await publishProviderCapacity(actor,{vehicleId,status:'PARTIAL',availablePercent:45,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',visibility:'OPEN',locationSource:'DEVICE_OBSCURED',approximateLat:city[0].latitude+.005,approximateLng:city[0].longitude+.005,locationPrecisionKm:3,currentRoutePlaces:city.slice(0,2).map(row=>({placeRef:row.id}))});
+  checked(await service.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PUBLIC'}));
+  await publishProviderCapacity(actor,{vehicleId,status:'PARTIAL',availablePercent:45,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',locationSource:'DEVICE_OBSCURED',approximateLat:city[0].latitude+.005,approximateLng:city[0].longitude+.005,locationPrecisionKm:3,currentRoutePlaces:city.slice(0,2).map(row=>({placeRef:row.id}))});
   const regularId=await addProviderRegularCapacity(actor,{vehicleId,expectedDriverId:actor.id,geometry:'ROUTE',routePlaces:city.map(row=>({placeRef:row.id})),areaCenterPlaceRef:'',areaBoundaryPlaces:[]});
-  const response=await page.request.get(`/api/public/capacity?provider=${encodeURIComponent(`shared-route-${actor.suffix}`)}&status=PARTIAL`);expect(response.ok()).toBe(true);const data=await response.json();
+  const response=await page.request.get(`/api/public/capacity?provider=${encodeURIComponent(`shared-route-${actor.suffix}`)}&status=PARTIAL&routeScope=CURRENT`);expect(response.ok()).toBe(true);const data=await response.json();
   const truck=data.items.find((item:{vehicle_id:string})=>item.vehicle_id===vehicleId);
   expect(truck,'disposable current truck has real published geometry').toBeTruthy();expect(truck.current_route_points[1].label).toMatch(/^Shinile,/);expect(truck.recurring_corridors).toHaveLength(1);expect(truck.recurring_corridors[0].id).toBe(regularId);
   const saved=checked(await service.from('profile_routes').select('assigned_vehicle_id,assigned_driver_user_id').eq('id',regularId).single());expect(saved).toEqual({assigned_vehicle_id:vehicleId,assigned_driver_user_id:actor.id});

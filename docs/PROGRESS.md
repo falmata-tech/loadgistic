@@ -24,6 +24,18 @@ example still has its historical motorcycle record. No production write has
 run from this candidate. A PostgreSQL 17.11 rehearsal applied migrations
 248–291 and verified row-level security on all 152 public tables.
 
+The local browser review checked the populated directory at 1280, 390 and
+320 pixels. The short-phone map fits above the footer, and Kalkidan's card
+shows the vehicle first. Its expanded view keeps the preferred corridor and
+profile and network actions reachable. Chrome on desktop and at phone width
+granted notification permission and delivered a capacity review alert through
+the installed service worker. Expo confirmed fleet and Tracking actions,
+including cancel, repeat, and cleanup of the disposable records.
+The private photo filter excluded a truck before upload and included it after
+the assigned driver saved a photo. Reopening the filtered URL restored the
+same filter and result. The broker and authorized staff then opened the image
+through the private workspace.
+
 ## December 2 populated examples and design review
 
 The in-place local refresh repaired all 30 existing on-duty examples with missing

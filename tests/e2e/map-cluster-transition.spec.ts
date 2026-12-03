@@ -17,7 +17,7 @@ async function reachableCluster(page:any){
 
 test('map automatically loads all viewport pages and a cluster zoom needs one activation',async({page}: {page:any},info:any)=>{
   test.setTimeout(90000);
-  const seedResponse=await page.request.get('/api/public/capacity');
+  const seedResponse=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
   expect(seedResponse.status()).toBe(200);
   const seed=await seedResponse.json();
   const located=seed.items?.find((item:{location_lat:number|null;location_lng:number|null;current_signal_geometry_visible?:boolean})=>item.location_lat!=null&&item.location_lng!=null&&item.current_signal_geometry_visible!==false);
@@ -25,7 +25,10 @@ test('map automatically loads all viewport pages and a cluster zoom needs one ac
   // These different positions project 6.9px apart at the initial zoom: one
   // cluster, but outside the <=3px exact-coincidence fan threshold.
   const positions=[[9.1,40.2],[9.25,40.2]];
-  const vehicles=positions.map(([location_lat,location_lng])=>({...located,id:randomUUID(),location_lat,location_lng}));
+  const vehicles=positions.map(([location_lat,location_lng])=>{
+    const id=randomUUID();
+    return {...located,id,vehicle_id:id,location_lat,location_lng,planned_legs:[],matched_routes:[]};
+  });
   await page.route('**/api/public/capacity?**',async(route:any)=>{
     const original=await route.fetch();
     if(!original.ok())return route.fulfill({response:original});

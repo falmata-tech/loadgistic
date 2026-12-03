@@ -65,10 +65,10 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  expect(truck).toBeTruthy();expect(truck.owner_verification_badges.length).toBe(3);
  expect(truck.owner_verification_badges.map((badge:{type:string})=>badge.type)).toEqual(['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']);
  expect(JSON.stringify(result)).not.toMatch(/storage_path|original_name|supabase:\/\/verification/);
- await page.goto(`/?truck=${truck.id}`,{waitUntil:'commit'});await page.locator('.map-info-bubble.truck').click({timeout:45000});const sheet=page.locator('.map-capacity-sheet');await expect(sheet).toBeVisible();
+ await page.goto(`/?truck=${truck.id}`,{waitUntil:'commit'});await page.locator('.map-info-bubble.truck').click({timeout:45000});await page.locator('.map-capacity-sheet').getByRole('link',{name:'View truck profile',exact:true}).click();
+ const sheet=page.locator('#vehicle .map-capacity-sheet');await expect(sheet).toBeVisible();
  await expect(sheet.getByText(/^(Owner|Transport Provider) documents$/)).toHaveCount(0);await expect(sheet.getByText('Driver documents',{exact:true})).toBeVisible();await expect(sheet.getByText('Vehicle documents',{exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('public-entity-documents.png'),fullPage:true});
- await sheet.getByRole('link',{name:'Profile',exact:true}).click();
  const documents=page.locator('.provider-profile-documents');
  await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible({timeout:50000});
  await expect(documents.getByText('Business License',{exact:true})).toBeVisible();

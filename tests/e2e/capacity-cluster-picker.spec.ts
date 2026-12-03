@@ -51,7 +51,7 @@ test('public entry keeps ordinary vehicle markers round with compact location ba
 
 test('two colocated vehicles zoom in before offering a picker with ordinary truck details',async({page}:{page:any},info:any)=>{
  test.setTimeout(90_000);
- const response=await page.request.get('/api/public/capacity');
+ const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
  expect(response.status()).toBe(200);
  const result=await response.json();
  const original=result.items?.find((item:{location_lat:number|null;location_lng:number|null})=>item.location_lat!=null&&item.location_lng!=null);
@@ -127,7 +127,7 @@ test('a larger colocated group keeps a bounded, selectable fallback on phone and
  test.setTimeout(90_000);
  const phone=info.project.name==='mobile-chromium',viewport={width:phone?320:1280,height:phone?640:800};
  await page.setViewportSize(viewport);
- const response=await page.request.get('/api/public/capacity');
+ const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
  expect(response.status()).toBe(200);
  const result=await response.json();
  const original=result.items?.find((item:{location_lat:number|null;location_lng:number|null})=>item.location_lat!=null&&item.location_lng!=null);

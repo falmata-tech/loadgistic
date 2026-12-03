@@ -70,7 +70,7 @@ test('Expo cargo van selection loads its photo and matching public vehicles',asy
 test('Expo multi-option controls keep drafts and submit canonical groups plus document filters on narrow phones',async({page},info)=>{
  test.setTimeout(120_000);const requests:URL[]=[];
  page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?q=Preserved%20people%20draft');
+ await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?view=private&q=Preserved%20people%20draft');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();await configs(page,info);
  await page.getByRole('button',{name:'Area or route',exact:true}).click();
@@ -101,7 +101,7 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
 test('Expo route and nearby filters use the same ranges and defaults as web',async({page,context},info)=>{
  test.setTimeout(120_000);await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:8084'});await context.setGeolocation({latitude:9.03,longitude:38.74});
  const requests:URL[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/');
+ await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?view=private');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await mapPainted(page);
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'Vehicle location',exact:true}).click();

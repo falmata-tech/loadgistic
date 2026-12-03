@@ -32,12 +32,13 @@ test('city and distance filter matches reported truck locations without GPS perm
   const city=places.results.find((p:any)=>p.id===cityRef);expect(city).toBeTruthy();
   let cursor='';const ids=new Set();let pages=0;
   do{
-    const params=new URLSearchParams({truckCityPlaceRef:cityRef,truckLocationRadiusKm:'25',cursor});
+    const params=new URLSearchParams({truckCityPlaceRef:cityRef,truckLocationRadiusKm:'25',exampleLocations:'1',routeScope:'CURRENT',cursor});
     const response=await page.request.get(`/api/public/capacity?${params}`);expect(response.ok()).toBe(true);
     const data=await response.json();expect(data.filterError).toBeFalsy();
     for(const truck of data.items){
       expect(ids.has(truck.id)).toBe(false);ids.add(truck.id);
-      expect(distanceKm(city,{lat:Number(truck.location_lat),lng:Number(truck.location_lng)})).toBeLessThanOrEqual(25+Number(truck.location_precision_km||20)+1.5);
+      expect(Number.isFinite(truck.location_lat)&&Number.isFinite(truck.location_lng)).toBe(true);
+      expect(distanceKm(city,{lat:truck.location_lat,lng:truck.location_lng})).toBeLessThanOrEqual(25+Number(truck.location_precision_km||20)+1.5);
     }
     cursor=data.nextCursor||'';pages++;expect(pages).toBeLessThan(25);
   }while(cursor);
@@ -78,7 +79,7 @@ test('blue location feedback stays by controls and the small map key opens withi
 
 test('modal scroll leaves camera still and map zoom resumes after dismissal',async({page}:{page:any},info:any)=>{
  test.setTimeout(90000);mkdirSync(captures,{recursive:true});
- const data=await(await page.request.get('/api/public/capacity')).json();
+ const data=await(await page.request.get('/api/public/capacity?exampleLocations=1&routeScope=CURRENT')).json();
  const truck=data.items.find((t:any)=>t.current_signal_geometry_visible!==false&&t.location_lat!=null);expect(truck).toBeTruthy();
  await page.goto(`/?truck=${encodeURIComponent(truck.id)}`);
  const circle=page.locator('.map-location-privacy-circle'),radius=page.locator('.map-location-radius'),panel=page.locator('.capacity-info-card');

@@ -17,7 +17,7 @@ test('one company footer reserves map space and stays above phone navigation',as
   await page.locator('.leaflet-control-attribution').waitFor();
   const fits=await page.evaluate(()=>{
     const box=(selector:string)=>document.querySelector(selector)?.getBoundingClientRect();
-    const footer=box('.site-copyright'),map=box('.public-map-canvas'),attribution=box('.leaflet-control-attribution'),navigation=box('.public-mobile-nav');
+    const footer=box('.site-copyright'),map=box('[data-testid="transporter-directory"] .leaflet-container'),attribution=box('.leaflet-control-attribution'),navigation=box('.public-mobile-nav');
     return Boolean(footer&&map&&attribution&&map.bottom<=footer.top+1&&attribution.bottom<=map.bottom+1&&(!navigation||getComputedStyle(document.querySelector('.public-mobile-nav')!).display==='none'||footer.bottom<=navigation.top+1)&&document.documentElement.scrollWidth<=innerWidth+2&&document.documentElement.scrollHeight<=innerHeight+2);
   });
   expect(fits).toBe(true);
@@ -37,13 +37,23 @@ test('one company footer reserves map space and stays above phone navigation',as
   for(const [width,height] of [[320,568],[844,390]]){
     await page.setViewportSize({width,height});
     await page.goto('/',{waitUntil:'domcontentloaded'});
+    const directory=page.getByTestId('transporter-directory');
+    await expect(directory.locator('.leaflet-control-attribution')).toBeVisible();
+    await directory.locator('.leaflet-control-attribution').scrollIntoViewIfNeeded();
+    await expect(directory.locator('.leaflet-control-attribution')).toBeInViewport();
+    if(width===320){
+      const filter=directory.getByRole('button',{name:'Filter',exact:true});
+      await expect(filter).toBeInViewport();
+      expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
     await page.locator('.leaflet-control-attribution').waitFor();
     await page.locator('main').evaluate((element:HTMLElement)=>{element.scrollTop=element.scrollHeight;});
     expect(await page.evaluate((shortPortrait:boolean)=>{
       const box=(selector:string)=>document.querySelector(selector)?.getBoundingClientRect();
-      const map=box('.public-map-canvas'),footer=box('.site-copyright'),attribution=box('.leaflet-control-attribution'),controls=box('.capacity-map-controls');
+      const map=box('.public-map-canvas'),footer=box('.site-copyright'),attribution=box('.leaflet-control-attribution'),controls=box('.capacity-map-controls'),signup=box('[data-testid="private-capacity-entry"] > section');
       const main=document.querySelector('main');
-      return Boolean(map&&footer&&attribution&&controls&&map.bottom<=footer.top+1&&attribution.bottom<=map.bottom+1&&controls.height>=44&&map.height>=controls.height+attribution.height+50&&document.documentElement.scrollHeight<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+2&&(!shortPortrait||main&&main.scrollHeight<=main.clientHeight+2));
+      return Boolean(map&&footer&&attribution&&controls&&signup&&map.bottom<=signup.top+1&&signup.bottom<=footer.top+1&&attribution.bottom<=map.bottom+1&&controls.height>=44&&map.height>=controls.height+attribution.height+50&&document.documentElement.scrollHeight<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+2&&(!shortPortrait||main&&main.scrollHeight<=main.clientHeight+2));
     },width<=360)).toBe(true);
     await page.goto('/track',{waitUntil:'domcontentloaded'});
     await page.locator('.leaflet-control-attribution').waitFor();

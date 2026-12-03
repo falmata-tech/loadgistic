@@ -1,7 +1,9 @@
 import {test,expect} from './browser-test';
 import {auditLogin} from './audit-helpers';
 
-test.use({serviceWorkers:'allow'});
+// The headless shell reports browser notifications as denied even after a
+// context grant. Full Chromium exercises the real permission and worker.
+test.use({channel:'chromium',serviceWorkers:'allow'});
 
 test('browser permission and an opted-in worker deliver a Capacity review notice',async({page,context})=>{
   test.setTimeout(100_000);

@@ -10,7 +10,7 @@ async function preferredSignals(page:import('playwright-core').Page){
  let cursor='',route:PreferredSignal|undefined,area:PreferredSignal|undefined;
  const seen=new Set<string>();
  for(let pageNumber=0;pageNumber<24;pageNumber++){
-  const params=new URLSearchParams();if(cursor)params.set('cursor',cursor);
+  const params=new URLSearchParams({exampleLocations:'1',routeScope:'CURRENT'});if(cursor)params.set('cursor',cursor);
   const response=await page.request.get(`/api/public/capacity?${params}`);expect(response.ok()).toBe(true);
   const payload=await response.json();expect(payload.filterError||'').toBe('');
   const items=payload.items as PreferredSignal[];
@@ -29,7 +29,7 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
  test.setTimeout(150_000);await page.setViewportSize({width:390,height:844});
  const {route:signal,area}=await preferredSignals(page);
 
- await page.goto(`/?truck=${encodeURIComponent(signal.id)}`,{waitUntil:'domcontentloaded',timeout:60_000});
+ await page.goto(`/?view=private&truck=${encodeURIComponent(signal.id)}`,{waitUntil:'domcontentloaded',timeout:60_000});
  await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:45_000});
  const legend=page.locator('.public-map-legend');await expect(legend).toBeVisible();
@@ -39,12 +39,12 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
  await expect.poll(()=>page.locator('.leaflet-tile-loaded').count(),{timeout:30_000}).toBeGreaterThan(5);
  await page.screenshot({path:info.outputPath('web-preferred-corridor-phone.png'),scale:'css'});
 
- if(area){await page.goto(`/?truck=${encodeURIComponent(area.id)}`);
+ if(area){await page.goto(`/?view=private&truck=${encodeURIComponent(area.id)}`);
   await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
   const areaLegend=page.locator('.public-map-legend');if(await areaLegend.getAttribute('open')===null)await areaLegend.locator('summary').click();
   await expect(areaLegend.locator('.preferred-area,.corridor')).toHaveText(['Preferred area','Preferred route']);}
 
- await page.goto(`${preview}/?truck=${encodeURIComponent(signal.id)}`);
+ await page.goto(`${preview}/?view=private&truck=${encodeURIComponent(signal.id)}`);
  const corridor=page.getByRole('button',{name:'Preferred route',exact:true});
  await expect(corridor).toBeVisible({timeout:45_000});await corridor.click();
  await expect(page.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();await settledModal(page,'Preferred route');

@@ -175,14 +175,14 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
       vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'OPEN',
       locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces:route
     });
+    const scopedCapacity=`/api/public/capacity?provider=portrait-${suffix}&routeScope=CURRENT`;
+    const ordinary=await visitor.request.get(scopedCapacity);
+    expect(ordinary.ok()).toBe(true);
+    expect((await ordinary.json()).items).toEqual([]);
     await publicPage.goto(`/@portrait-${suffix}`);
     await expect(publicPage.getByRole('heading',{name:kind==='company'?`Portrait Fleet ${suffix}`:driverName,exact:true})).toBeVisible();
     const providerIdentity=publicPage.locator('.provider-profile-image');await expect(providerIdentity).toHaveAttribute('data-identity-kind',kind==='company'?'company':'person');
-    await publicPage.getByRole('button',{name:/Mini Box Truck · Available space: 100%/}).click();
-    await publicPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    const vehicleDetails=publicPage.getByRole('dialog',{name:'Vehicle details',exact:true});
-    await expect(vehicleDetails.locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
-    await vehicleDetails.getByRole('button',{name:'Close map signal details',exact:true}).click();
+    await expect(publicPage.getByText('Available space: 100%',{exact:true})).toHaveCount(0);
     expect(await publicPage.content()).not.toContain('PrivateSurname');
     if(kind==='company'){
       await expect(providerIdentity.locator('img')).toHaveAttribute('alt',`Portrait Fleet ${suffix} transporter profile`);
@@ -195,6 +195,16 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
       for(const hidden of ['PRIVATE-PERSONAL-HEADLINE','PRIVATE-PERSONAL-ABOUT',`portrait-office-${suffix}@example.invalid`])expect(await publicPage.content()).not.toContain(hidden);
     }
     await publicPage.screenshot({path:info.outputPath(`${kind}-public-profile.png`),fullPage:true,scale:'css'});
+    for(const id of new Set([ownerId,actorId]))checked(await service.auth.admin.updateUserById(id,{app_metadata:{fixture_source:'loadgistic'}}));
+    expect(checked(await service.rpc('set_provider_capacity_sharing',{actor_user_id:ownerId,target_vehicle_id:vehicleId,sharing_mode:'PUBLIC'}))).toBe('PUBLIC');
+    const preview=await visitor.request.get(scopedCapacity);expect(preview.ok()).toBe(true);
+    const sample=(await preview.json()).items.find((row:{vehicle_id:string})=>row.vehicle_id===vehicleId);
+    expect(sample).toBeTruthy();
+    await publicPage.goto(`/?view=private&truck=${sample.id}`);
+    await publicPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
+    await publicPage.getByRole('link',{name:'View truck profile',exact:true}).click();
+    await expect(publicPage.locator('#vehicle .truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    expect(await publicPage.content()).not.toContain('PrivateSurname');
     await publicPage.goto('/featured');await expect(tile).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     // A forged target is rejected; the current photo and bytes remain available.

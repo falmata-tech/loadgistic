@@ -24,6 +24,8 @@ test('selected Capacity follows a new publication and disappears when sharing be
   const places=checked(await db.from('place_catalog').select('id,normalized_name').in('normalized_name',['addis ababa','adama']));
   const currentRoutePlaces=['addis ababa','adama'].map(name=>({placeRef:places.find((row:any)=>row.normalized_name===name)!.id}));
   const input={vehicleId,status:'PARTIAL',acceptedLoads:'PTL',availabilityGeometry:'ROUTE',visibility:'OPEN',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces};
+  checked(await db.auth.admin.updateUserById(actor.id,{app_metadata:{fixture_source:'loadgistic'}}));
+  expect(checked(await db.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PUBLIC'}))).toBe('PUBLIC');
   await publishProviderCapacity(actor,{...input,availablePercent:80});
   const current=async()=>{
    const response=await page.request.get(`/api/public/capacity?provider=live-refresh-${actor.suffix}`);
@@ -56,7 +58,7 @@ test('selected Capacity follows a new publication and disappears when sharing be
   await expect(marker).toBeVisible({timeout:30_000});
   await page.locator('.map-info-bubble.truck').click();
   await expect(card).toContainText('Available space: 60%');
-  await publishProviderCapacity(actor,{...input,availablePercent:60,visibility:'PRIVATE',sharingMode:'PRIVATE'});
+  expect(checked(await db.rpc('set_provider_capacity_sharing',{actor_user_id:actor.id,target_vehicle_id:vehicleId,sharing_mode:'PRIVATE'}))).toBe('PRIVATE');
   expect(await current()).toHaveLength(0);
   await expect(marker).toHaveCount(0,{timeout:35_000});
   await expect(card).toHaveCount(0);

@@ -26,7 +26,15 @@ export function createBrowserAlertDelivery(identity){
     await worker();if(disposed)return status;enabled=true;saved(true);return status='ON';
    }catch{enabled=false;return status='UNAVAILABLE';}},
   enabled(){return enabled&&supported()&&Notification.permission==='granted'&&!disposed;},
-  status(){if(!supported())return 'UNSUPPORTED';if(Notification.permission!=='granted'){enabled=false;return status=Notification.permission==='denied'?'DENIED':'OFF';}return status;},
+  status(){
+   if(!supported())return 'UNSUPPORTED';
+   if(Notification.permission!=='granted'){
+    enabled=false;
+    return status=Notification.permission==='denied'?'DENIED':'OFF';
+   }
+   if(status==='DENIED')status='OFF';
+   return status;
+  },
   async reconcile(category,hrefs){if(!this.enabled()||!['chat','handover'].includes(category))return;try{const current=registration||await navigator.serviceWorker.getRegistration('/_loadgistic-alerts/');for(const item of await current?.getNotifications()||[])if(item.tag.startsWith(key+':')&&item.data?.category===category&&!hrefs.includes(item.data?.href))item.close();}catch{/* Stale-delivery cleanup is independent of unread authority. */}},
   async deliver({eventKey,body,href}){
    if(!this.enabled())return false;const path=safeNotificationPath(href);if(!path||typeof eventKey!=='string'||typeof body!=='string')return false;

@@ -9,6 +9,7 @@ import {localMailpitNumericCode} from './mailpit-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
+import {openCapacityFilterDialog} from './capacity-drawer-helper';
 
 // Each run creates its own local people, workspace, vehicle and private Storage
 // object; no managed demo or hosted data is used.
@@ -201,6 +202,18 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
 
   stage='BROKER_REQUEST';manifest();
   const brokerPage=await browserPage(1280);businessContexts.push(brokerPage.context());await localSupportLogin(brokerPage,owned.ownerId);
+  const filtersPage=await brokerPage.context().newPage();
+  await filtersPage.goto('/?view=private');
+  const mapVehicle=filtersPage.locator('.capacity-truck-map-marker[aria-label*="65%"]');
+  await expect(mapVehicle).toBeVisible({timeout:30000});
+  const filters=await openCapacityFilterDialog(filtersPage,'more');
+  await filters.getByLabel('Cargo space photo',{exact:true}).selectOption('12');
+  await filters.getByRole('button',{name:'Show vehicles',exact:true}).click();
+  await expect(filtersPage).toHaveURL(url=>url.searchParams.get('photoMaxAgeHours')==='12');
+  await expect(filtersPage.locator('.public-feed-overlay.empty')).toBeVisible();
+  await expect(mapVehicle).toHaveCount(0);
+  const filteredHref=filtersPage.url();
+  await filtersPage.close();
   const brokerPanel=await openPrivatePanel(brokerPage,owned.workspaceId,owned.vehicleId);
   await expect(brokerPage.locator('.truck-inspection').getByText('Available space: 65%',{exact:true})).toBeVisible();
   const summary=brokerPage.locator('.truck-inspection');
@@ -293,6 +306,13 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const anonymous=await request.get(filePath);expect([401,403,404]).toContain(anonymous.status());
   expect(anonymous.headers()['cache-control']).toMatch(/no-store/i);
   await driverPage.context().close();
+
+  const filteredMap=await brokerPage.context().newPage();
+  await filteredMap.goto(filteredHref);
+  await expect(filteredMap.locator('.capacity-truck-map-marker[aria-label*="65%"]')).toBeVisible({timeout:30000});
+  const savedFilters=await openCapacityFilterDialog(filteredMap,'more');
+  await expect(savedFilters.getByLabel('Cargo space photo',{exact:true})).toHaveValue('12');
+  await filteredMap.close();
 
   for(const [role,userId] of [['OWNER',owned.ownerId],['STAFF',owned.staffId]] as const){
    stage=`${role}_READ`;manifest();
