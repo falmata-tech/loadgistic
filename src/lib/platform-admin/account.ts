@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
+import {supportConversationRevision} from '../support/revision.js';
 import {getAdminOperationRecord,hasPlatformPermission} from './supabase.js';
 
 type StaffUsername={user_id:string;username:string;username_chosen:boolean};
@@ -129,12 +130,24 @@ export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:
   const result=await client.from('verification_requests').select('id,document_name,subject_type,verification_type,status,submitted_at,expires_on,review_note',{count:'exact'}).eq('submitted_by',id).order('submitted_at',{ascending:false}).order('id').range((page-1)*5,page*5-1);
   const data=section(rows(documentSchema,result),result,page);return await permitted('TRUST')?data:empty<AccountDocument>();
  }
+ async function readableSupport(items:AccountChat[]){
+  const allowed:AccountChat[]=[];
+  for(const chat of items){
+   try{
+    await supportConversationRevision({actorId:actor.id,conversationId:chat.id});
+    allowed.push(chat);
+   }catch(error){
+    if(!(error instanceof Error&&error.message==='NOT_FOUND'))throw Error('ADMIN_ACCOUNT_AUTHORITY_UNAVAILABLE',{cause:error});
+   }
+  }
+  return allowed;
+ }
  async function support(){
   if(!await permitted('SUPPORT'))return empty<AccountChat>();
   let query=client.from('support_conversations').select('id,category,status,updated_at,assigned_agent_user_id',{count:'exact'}).eq('customer_user_id',id).order('updated_at',{ascending:false}).order('id');
   if(await currentActorRole()!=='ADMIN')query=query.eq('assigned_agent_user_id',actor.id);
-  const page=pageNumber(options.supportPage),result=await query.range((page-1)*5,page*5-1),items=rows(chatSchema,result),allowed:AccountChat[]=[];
-  for(const chat of items){const read=await client.rpc('support_actor_can_read',{actor_user_id:actor.id,conversation_id:chat.id});if(read.error)throw Error('ADMIN_ACCOUNT_AUTHORITY_UNAVAILABLE');if(read.data===true)allowed.push(chat);}
+  const page=pageNumber(options.supportPage),result=await query.range((page-1)*5,page*5-1),items=rows(chatSchema,result);
+  const allowed=await readableSupport(items);
   const data=section(allowed,{...result,count:allowed.length===items.length?result.count:allowed.length},page);return await permitted('SUPPORT')?data:empty<AccountChat>();
  }
  async function devices(){
@@ -159,8 +172,7 @@ export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:
  if(await permitted('OPERATIONS')){const finalAssignments=rows(assignmentSchema,await client.from('driver_vehicle_assignments').select('vehicle_id,driver_user_id').eq('driver_user_id',id).eq('active',true).order('assigned_at',{ascending:false}).limit(2));if(finalAssignments.length>1||finalAssignments.some(item=>item.driver_user_id!==id)||JSON.stringify(finalAssignments.map(item=>item.vehicle_id).sort())!==JSON.stringify(work.assignmentIds))throw Error('ACCOUNT_RELATIONSHIP_CHANGED');}
  let finalSupport=supportSection;
  if(supportSection.permitted){
-  const allowed:AccountChat[]=[];
-  for(const chat of supportSection.items){const check=await client.rpc('support_actor_can_read',{actor_user_id:actor.id,conversation_id:chat.id});if(check.error)throw Error('ADMIN_ACCOUNT_AUTHORITY_UNAVAILABLE');if(check.data===true)allowed.push(chat);}
+  const allowed=await readableSupport(supportSection.items);
   if(allowed.length!==supportSection.items.length)finalSupport={...supportSection,items:allowed,total:allowed.length,pageCount:1};
  }
  const [operationsAllowed,trustAllowed,supportAllowed]=await Promise.all([permitted('OPERATIONS'),permitted('TRUST'),permitted('SUPPORT')]);

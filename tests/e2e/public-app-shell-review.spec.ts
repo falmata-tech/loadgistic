@@ -55,8 +55,21 @@ test('one company footer reserves map space and stays above phone navigation',as
       const map=box('.public-map-canvas'),footer=box('.site-copyright'),attribution=box('.leaflet-control-attribution'),controls=box('.capacity-map-controls'),signup=box('[data-testid="private-capacity-entry"] > section');
       const main=document.querySelector('main');
       const links=Array.from(document.querySelectorAll('[data-testid="private-capacity-entry"] > section a'),node=>node.getBoundingClientRect());
-      return {mapAboveSignup:Boolean(map&&signup&&map.bottom<=signup.top+1),signupAboveFooter:Boolean(signup&&footer&&signup.bottom<=footer.top+1),attributionContained:Boolean(attribution&&map&&attribution.bottom<=map.bottom+1),controlsReachable:Boolean(controls&&controls.height>=44),usableMap:Boolean(map&&controls&&attribution&&map.height>=controls.height+attribution.height+50),noDocumentOverflow:document.documentElement.scrollHeight<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+2,mainFits:!shortPortrait||Boolean(main&&main.scrollHeight<=main.clientHeight+2),signupActionsFit:!shortPortrait||links.length===2&&Math.abs(links[0].top-links[1].top)<=1&&links.every(link=>link.height>=44)};
-    },width<=360)).toEqual({mapAboveSignup:true,signupAboveFooter:true,attributionContained:true,controlsReachable:true,usableMap:true,noDocumentOverflow:true,mainFits:true,signupActionsFit:true});
+      const canReachSignup=Boolean(main&&(main.scrollHeight<=main.clientHeight+2||['auto','scroll'].includes(getComputedStyle(main).overflowY)));
+      return {
+        mapAboveSignup:Boolean(map&&signup&&map.bottom<=signup.top+1),
+        signupAboveFooter:Boolean(signup&&footer&&signup.bottom<=footer.top+1),
+        attributionContained:Boolean(attribution&&map&&attribution.bottom<=map.bottom+1),
+        controlsReachable:Boolean(controls&&controls.height>=44),
+        usableMap:Boolean(map&&controls&&attribution&&map.height>=controls.height+attribution.height+50),
+        noDocumentOverflow:document.documentElement.scrollHeight<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+2,
+        canReachSignup,
+        signupActionsFit:!shortPortrait||links.length===2&&Math.abs(links[0].top-links[1].top)<=1&&links.every(link=>link.height>=44)
+      };
+    },width<=360)).toEqual({mapAboveSignup:true,signupAboveFooter:true,attributionContained:true,controlsReachable:true,usableMap:true,noDocumentOverflow:true,canReachSignup:true,signupActionsFit:true});
+    const signup=page.getByRole('region',{name:'Private Capacity Network',exact:true});
+    await expect(signup.getByRole('link',{name:'Build your network',exact:true})).toBeInViewport();
+    await expect(signup.getByRole('link',{name:'Sign in',exact:true})).toBeInViewport();
     await page.goto('/track',{waitUntil:'domcontentloaded'});
     await page.locator('.leaflet-control-attribution').waitFor();
     await expect.poll(()=>page.evaluate(()=>{
