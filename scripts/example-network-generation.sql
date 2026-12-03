@@ -6,6 +6,7 @@ create function pg_temp.write_example_current_report(e jsonb,anchor timestamptz,
 language plpgsql set search_path=pg_catalog,public,pg_temp as $$
 declare
  vehicle uuid:=(e#>>'{ids,vehicle}')::uuid; driver uuid:=(e#>>'{ids,driver}')::uuid; c public.capacities;
+ manager uuid:=(e#>>'{ids,owner}')::uuid; author uuid;
  generated_id uuid:=pg_temp.example_generation_report_id(vehicle,e->>'generation_key');
  generation_time timestamptz; body jsonb; points jsonb; first_stop jsonb; last_stop jsonb;
  state text; columns text; simulated boolean; current_day date:=(anchor at time zone 'UTC')::date;
@@ -13,6 +14,8 @@ begin
  if generated_id is null or anchor is null or expected_report is null then raise exception 'EXAMPLE_GENERATION_BINDING_REQUIRED';end if;
  select * into strict c from public.capacities where vehicle_id=vehicle order by updated_at desc,id desc limit 1 for update;
  if c.id<>expected_report or public.capacity_active_driver_id(vehicle) is distinct from driver then raise exception 'EXAMPLE_CURRENT_REPORT_CHANGED';end if;
+ author:=pg_temp.example_capacity_author(driver,manager,vehicle);
+ if author is null then raise exception 'EXAMPLE_REPORT_AUTHOR_REQUIRED %',e->>'vehicle';end if;
  state:=coalesce(c.market_status,c.status::text);
  if (state='OFF_DUTY') is distinct from (e->'current'='null'::jsonb) or
     state<>'OFF_DUTY' and state is distinct from e#>>'{current,status}' then raise exception 'EXAMPLE_CURRENT_STATUS_CHANGED';end if;
@@ -20,7 +23,7 @@ begin
  -- the frozen anchor. Always sort the new confirmation after the example it replaces.
  if c.updated_at>clock_timestamp()+interval '2 minutes' then raise exception 'EXAMPLE_CURRENT_REPORT_IN_FUTURE';end if;
  generation_time:=greatest(anchor,c.updated_at+interval '1 microsecond');
- body:=to_jsonb(c)||jsonb_build_object('id',generated_id,'updated_at',generation_time,'updated_by',coalesce(driver,c.updated_by),
+ body:=to_jsonb(c)||jsonb_build_object('id',generated_id,'updated_at',generation_time,'updated_by',author,
     'expires_at',generation_time+interval '24 hours','demo_epoch',null);
  if state<>'OFF_DUTY' then
   if public.usable_planned_route(c.availability_geometry,c.current_route_points_json) then
@@ -43,7 +46,7 @@ begin
     'local_place_ref',null,'local_place_label',null,'local_center_lat',null,'local_center_lng',null,'local_radius_km',null,'work_radius_km',null,
     'capacity_area_center_place_ref',null,'capacity_area_center_label',null,'capacity_area_center_lat',null,'capacity_area_center_lng',null,'capacity_area_boundary_json','[]'::jsonb);
   if state='PARTIAL' then
-   body:=body||jsonb_build_object('available_percent_reported_at',generation_time,'available_percent_reported_by',driver,
+   body:=body||jsonb_build_object('available_percent_reported_at',generation_time,'available_percent_reported_by',author,
      'available_percent_reported_driver_id',driver);
   end if;
   -- Preserve the last actual observation and its age whenever a real device

@@ -1,8 +1,19 @@
+-- Use the assigned driver when their workspace grants planning authority.
+-- A fleet owner can plan for its own truck without changing driver permissions.
+create function pg_temp.example_capacity_author(driver uuid,manager uuid,vehicle uuid) returns uuid
+language sql stable set search_path=pg_catalog,public,pg_temp as $$
+ select case when exists(select 1 from public.provider_capacity_actor_scope(driver) scope
+    where scope.workspace_access and scope.can_manage_capacity and public.fleet_actor_can_use_vehicle(driver,vehicle))
+  then driver when exists(select 1 from public.provider_capacity_actor_scope(manager) scope
+    where scope.workspace_access and scope.can_manage_capacity and public.fleet_actor_can_use_vehicle(manager,vehicle,true))
+  then manager end
+$$;
+
 -- Called inside the operator's transaction, after binding an approved vehicle, its
 -- exact driver assignment, owner and expected latest report. No business or auth setup.
 create function pg_temp.write_example_network_trip(e jsonb,anchor date,expected_assignment uuid,expected_report uuid) returns jsonb language plpgsql as $trip$
 declare ids jsonb:=e->'ids';v public.vehicles;driver uuid:=(ids->>'driver')::uuid;manager uuid:=(ids->>'owner')::uuid;
-  trip jsonb;authored jsonb;leg jsonb;desired jsonb;stops jsonb;prior jsonb;dropped jsonb;n integer;changed boolean;source_key text:='example-network-trip-v1/'||(e->>'vehicle');
+  author uuid;trip jsonb;authored jsonb;leg jsonb;desired jsonb;stops jsonb;prior jsonb;dropped jsonb;n integer;changed boolean;source_key text:='example-network-trip-v1/'||(e->>'vehicle');
 begin
  select * into strict v from public.vehicles where id=(ids->>'vehicle')::uuid and active for update;
  if expected_assignment is null or expected_report is null or anchor is null or manager is null or driver is null
@@ -21,7 +32,9 @@ begin
   or expected_report is distinct from (select c.id from public.capacities c where c.vehicle_id=v.id order by updated_at desc,id desc limit 1)
   or not exists(select 1 from public.cargo_photo_vehicle_routes(v.id) r where r.is_current)
   then raise exception 'EXAMPLE_TRIP_BINDING_CHANGED %',e->>'vehicle';end if;
-  trip:=public.vehicle_trip_workspace(driver,v.id);
+  author:=pg_temp.example_capacity_author(driver,manager,v.id);
+  if author is null then raise exception 'EXAMPLE_TRIP_AUTHOR_REQUIRED %',e->>'vehicle';end if;
+  trip:=public.vehicle_trip_workspace(author,v.id);
   authored:='[]';n:=0;
   for leg in select value from jsonb_array_elements(e->'plans') loop
     select jsonb_agg(jsonb_build_object('place_ref',value) order by ord) into stops from jsonb_array_elements_text(leg->'stops') with ordinality x(value,ord);
@@ -55,10 +68,10 @@ begin
   if changed then
     if (trip->>'revision')::integer>0 and not exists(select 1 from public.audit_logs a where a.action='EXAMPLE_NETWORK_TRIP' and a.entity_id=expected_assignment and a.details->>'source'=source_key and a.details->>'revision'=trip->>'revision')
       then raise exception 'EXAMPLE_ITINERARY_EDITED %',e->>'vehicle';end if;
-    trip:=public.vehicle_trip_workspace(driver,v.id,trip||jsonb_build_object('legs',authored));
+    trip:=public.vehicle_trip_workspace(author,v.id,trip||jsonb_build_object('legs',authored));
   end if;
   if not exists(select 1 from public.audit_logs a where a.action='EXAMPLE_NETWORK_TRIP' and a.entity_id=expected_assignment and a.details->>'source'=source_key and a.details->>'revision'=trip->>'revision') then
-    insert into public.audit_logs(actor_user_id,action,entity_type,entity_id,details) values(driver,'EXAMPLE_NETWORK_TRIP','driver_vehicle_assignment',expected_assignment,jsonb_build_object('source',source_key,'revision',trip->'revision'));
+    insert into public.audit_logs(actor_user_id,action,entity_type,entity_id,details) values(author,'EXAMPLE_NETWORK_TRIP','driver_vehicle_assignment',expected_assignment,jsonb_build_object('source',source_key,'revision',trip->'revision'));
   end if;
   if e->'preview'='true'::jsonb and public.capacity_public_policy_allows(v.id)
     and public.capacity_sharing_mode(v.id) in('PUBLIC','BOTH') and exists(

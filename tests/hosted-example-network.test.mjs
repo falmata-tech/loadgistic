@@ -110,7 +110,7 @@ test('hosted dry run checks each write against a locked live receipt and verifie
   }
   for(const check of ['live.assignment_id','live.report_id,live.owner_id,live.driver_id,live.reporter_id,live.updated_at,live.status',
     'public.capacity_example_account','expected_report is distinct from','and a.driver_user_id=driver and a.active',
-    "public.vehicle_trip_workspace(driver,v.id,trip||jsonb_build_object('legs',authored))",
+    "public.vehicle_trip_workspace(author,v.id,trip||jsonb_build_object('legs',authored))",
     "is distinct from p.entry->'stops'","is distinct from p->'reserved'","is distinct from p->'inquiries'","is distinct from p->'stops'"])
     assert.ok(dry.includes(check),check);
   assert.doesNotMatch(dry,/network-broker@|network-enterprise@|example-network-broker|grant_account_capacity_access|submit_managed_verification|create_tracking_session|cargo_photo_activate|insert into auth\.users|insert into public\.provider_shipments|storage\.objects/i);

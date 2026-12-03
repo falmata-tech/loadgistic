@@ -323,7 +323,7 @@ do $verify$ begin
       or a.catalog is distinct from w.entry#>'{before,catalog}' or a.report_digest is distinct from w.entry#>>'{before,report_digest}' or coalesce(a.trip,'null') is distinct from w.entry#>'{before,trip}'
       or coalesce(a.preview,'null') is distinct from w.entry#>'{before,preview}'
  else a.catalog is distinct from (w.entry->'catalog'||coalesce(nullif(w.entry#>'{catalogChange,next}','null'),'{}'))
-    or a.report_id is distinct from w.generated or a.reporter_id is distinct from a.driver_id or a.updated_at is distinct from greatest(${anchor}::timestamptz,(w.entry->>'observed_at')::timestamptz+interval '1 microsecond')
+    or a.report_id is distinct from w.generated or a.reporter_id is distinct from pg_temp.example_capacity_author(a.driver_id,a.owner_id,a.vehicle_id) or a.updated_at is distinct from greatest(${anchor}::timestamptz,(w.entry->>'observed_at')::timestamptz+interval '1 microsecond')
     or (a.report->>'expires_at')::timestamptz is distinct from
        case when a.status in('EMPTY','PARTIAL') then 'infinity'::timestamptz else a.updated_at+interval '24 hours' end
     or coalesce(jsonb_array_length(a.trip->'legs'),0) is distinct from jsonb_array_length(w.entry->'plans')
