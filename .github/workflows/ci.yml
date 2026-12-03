@@ -549,6 +549,11 @@ jobs:
       - name: Verify planned journey timing and access with rollback
         run: docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/capacity-journey-times.sql
 
+      - name: Rehearse the private Play reviewer Enterprise and its two private grants
+        run: |
+          cat scripts/play-review-enterprise.sql tests/sql/play-review-enterprise.sql |
+            docker exec -i supabase_db_loadgistic-local psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+
       - name: Verify audit authorization and privacy regressions with rollback
         run: |
           for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space pilot-operations example-private-network example-map-driver-scope provider-visibility-reminders transporter-directory cargo-space-photos cargo-space-photo-filter route-cargo-photos example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \

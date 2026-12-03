@@ -245,13 +245,13 @@ node --env-file=.env.local scripts/refresh-example-network-local.mjs
 node --env-file=.env.local scripts/refresh-example-network-local.mjs --apply-local
 ```
 
-The refresh preserves user records. It supplies fleet-wide and truck-specific
+The refresh updates the named synthetic accounts in place. It supplies fleet-wide and truck-specific
 public corridors, private current and planned estimates, route photos and
 completed handovers. The two local shipment-owner logins are
 `network-broker@loadgistic.local` and `network-enterprise@loadgistic.local`.
 The owner-operated sample has four separately filterable future routes in the
 signed-out private-map preview. An operator-approved itinerary disappears from
-that preview when a driver edits it or the truck's sharing or assignment changes.
+that preview when a driver edits it, the assigned driver changes, or public sharing ends.
 
 The explicit PostGIS owner-security step matches clean CI and is fixed to
 `supabase_db_loadgistic-local`; it does not connect to a hosted project. Keep the

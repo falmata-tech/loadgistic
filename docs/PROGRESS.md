@@ -34,8 +34,16 @@ Empty. Another 44 former fleet trucks are now independent-driver vehicles.
 The release fixture binds the current owner, assignment, report and public
 profile, then verifies its outputs through the directory and trip APIs. The
 separate Play reviewer broker has no approved licence. Its restricted workspace
-and private vehicles must stay isolated from public operator examples. Version
-12 remains the separate previously published Android build.
+and private vehicles must stay isolated from public operator examples. The private reviewer plan uses one separate Enterprise workspace and its two existing
+private trucks. The existing broker remains unlicensed. Local checks cover the
+workspace switch, duplicate setup, unrelated accounts and outbound delivery.
+Version 12 remains the previously published Android build.
+
+The release export generated all 174 web pages. Mobile type checking, lint,
+480 tests, 935 fixed translations and an Android runtime export passed.
+The repository quality run passed 1,735 tests, with the opt-in email test
+also passing separately in the local Mailpit inbox. See the [example refresh
+runbook](operations/EXAMPLE_NETWORK_REFRESH.md) for the retained workflow.
 
 ## December 2 owner-request reconciliation
 

@@ -116,6 +116,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
   await owner.getByRole('button',{name:/Shipper \/ broker workspace/}).last().click();
   await owner.getByLabel('Account name',{exact:true}).fill(`Play review ${nonce}`);
   await owner.getByLabel('Handle',{exact:true}).fill(`play-review-${nonce}`);
+  await owner.getByRole('radio',{name:'Enterprise',exact:true}).click();
   const createdResponse=owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
   await owner.getByRole('button',{name:'Create workspace',exact:true}).click();
   expect((await createdResponse).status()).toBe(201);
