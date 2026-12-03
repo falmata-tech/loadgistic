@@ -40,7 +40,7 @@ test('Capacity basemap fills its space above the sign-up card without retired tr
       const nav=document.querySelector('.public-mobile-nav')!.getBoundingClientRect();
       return {fillsAvailableSpace:map.height>entry.height&&Math.abs(map.bottom-entry.top)<=2&&Math.abs(entry.bottom-footer.top)<=2,footerClear:innerWidth>760?footer.bottom<=innerHeight+1:footer.bottom<=nav.top+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
     })).toEqual({fillsAvailableSpace:true,footerClear:true,noRetiredChat:true,noOverflow:true});
-    await expect(page.getByRole('link',{name:'Create a business account',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Build your network',exact:true})).toBeVisible();
     await clearTouchTargets(page,'.capacity-map-controls button,.leaflet-control-zoom a,.public-map-legend summary,.leaflet-control-attribution a,.public-mobile-nav a');
     await page.getByRole('button',{name:'Search transporters',exact:true}).click();
     await expect(page.locator('#capacity-market-search')).toBeVisible();

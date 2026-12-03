@@ -2203,7 +2203,8 @@ body,.public-capacity-page,.home-capacity-market,.public-provider-directory,.pro
   .public-mobile-nav{position:fixed;z-index:1500;right:0;bottom:0;left:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px 5px max(6px,env(safe-area-inset-bottom));border-top:1px solid #d7dfeb;background:rgba(255,255,255,.97);box-shadow:0 -8px 26px rgba(11,29,58,.09);backdrop-filter:blur(16px)}
   .public-mobile-nav a{display:grid;min-width:0;min-height:54px;place-items:center;align-content:center;gap:3px;padding:5px 2px;border-radius:11px;color:#5d6c77;font-size:.66rem;font-weight:760}
   .public-mobile-nav a svg{width:21px;height:21px}
-  .public-mobile-nav a span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .public-mobile-nav :is(a,button){grid-template-rows:21px minmax(2.2em,auto)}
+  .public-mobile-nav :is(a,button) span{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.1}
   .public-mobile-nav a.active{background:#eaf1ff;color:#155eef;box-shadow:inset 0 0 0 1px #cbd5e1;font-weight:900}
   .home-footer{display:none}
   #capacity-market,.featured-provider-section{scroll-margin-top:66px}
@@ -3496,8 +3497,6 @@ html:not(:lang(en)) :is(.button,.nav-link,.mobile-nav a,.public-mobile-nav a){wh
 @media(min-width:761px) and (max-width:1180px){.public-workspace-nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:760px){
  .public-mobile-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
- .public-mobile-nav:lang(so) :is(a,button){grid-template-rows:21px 2.2em}
- .public-mobile-nav:lang(so) :is(a,button) span{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.1}
  .capacity-view-choice{display:flex;margin-top:10px}
  .capacity-view-choice a{flex:1;min-width:0;padding:8px;font-size:13px}
  .locked-capacity-access{left:8px;top:60px;width:calc(100% - 16px);max-height:calc(100% - 72px)}

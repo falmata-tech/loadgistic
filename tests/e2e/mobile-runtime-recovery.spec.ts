@@ -127,13 +127,13 @@ test('mobile private preview shows examples, sign-in and account creation alongs
  await page.goto(preview+'/?view=private');
  await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Your Private Network',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toBeVisible();
- await expect(page.getByRole('link',{name:'Create a business account',exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Build your network',exact:true})).toBeVisible();
  await expect(page.getByTestId('capacity-map-workspace').locator('[data-marker-id]').first()).toBeVisible({timeout:30000});
  await page.getByRole('link',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/account\?from=capacity/);await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
  await page.getByRole('tab',{name:'Transport Network',exact:true}).click();
  await expect(page).toHaveURL(/localhost:8084\/$/);
  await expect(page.getByRole('tab',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-selected','true');
- await expect(page.getByRole('link',{name:'Create a business account',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Build your network',exact:true})).toHaveCount(0);
  await expect(page.getByTestId('directory-map-workspace')).toBeVisible();
 });
 
