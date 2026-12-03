@@ -112,7 +112,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
   // A provider with no current business workspace enters the creation flow.
   await owner.goto('/workspaces');
   await expect(owner.getByText('Your workspaces',{exact:true})).toBeVisible();
-  await owner.getByRole('button',{name:/Shipper \/ broker workspace/}).last().click();
+  await owner.getByRole('button',{name:/Freight broker or enterprise/}).click();
   await owner.getByLabel('Account name',{exact:true}).fill(`Play review ${nonce}`);
   await owner.getByLabel('Handle',{exact:true}).fill(`play-review-${nonce}`);
   await owner.getByRole('radio',{name:'Enterprise',exact:true}).click();

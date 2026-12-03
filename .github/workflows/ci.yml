@@ -552,7 +552,7 @@ jobs:
       - name: Rehearse the private Play reviewer Enterprise and its two private grants
         run: |
           cat scripts/play-review-enterprise.sql tests/sql/play-review-enterprise.sql |
-            docker exec -i supabase_db_loadgistic-local psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres
+            docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1'
 
       - name: Verify audit authorization and privacy regressions with rollback
         run: |
