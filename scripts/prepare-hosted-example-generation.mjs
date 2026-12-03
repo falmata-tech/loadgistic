@@ -257,8 +257,8 @@ function routePostconditions(anchor){
    or exists(select 1 from jsonb_array_elements(w.entry->'plans') with ordinality desired(leg,n)
     left join lateral(select a.trip->'legs'->(n::int-1) saved) actual on true
     where ${stopsOf("saved->'route_points'")} is distinct from leg->'stops'
-     or (saved->>'starts')::timestamptz is distinct from (${anchor}::date+(leg->>'day')::int+time '05:00') at time zone 'UTC'
-     or (saved->>'ends')::timestamptz is distinct from (${anchor}::date+(leg->>'day')::int+time '15:00') at time zone 'UTC'
+     or (saved->>'starts')::timestamptz is distinct from (${anchor}::date+(leg->>'day')::int+make_time((leg->>'departureHour')::integer,0,0)) at time zone 'UTC'
+     or (saved->>'ends')::timestamptz is distinct from (${anchor}::date+(leg->>'day')::int+make_time((leg->>'arrivalHour')::integer,0,0)) at time zone 'UTC'
      or saved->'reserved' is distinct from leg->'reserved' or saved->'inquiries' is distinct from leg->'inquiries'
      or ((saved->>'space_updated_at') is null and leg->>'reserved' is not null)
      or (w.journal is null and leg->>'reserved' is not null and (saved->>'space_updated_at')::timestamptz<transaction_timestamp()))
@@ -324,7 +324,8 @@ do $verify$ begin
       or coalesce(a.preview,'null') is distinct from w.entry#>'{before,preview}'
  else a.catalog is distinct from (w.entry->'catalog'||coalesce(nullif(w.entry#>'{catalogChange,next}','null'),'{}'))
     or a.report_id is distinct from w.generated or a.reporter_id is distinct from a.driver_id or a.updated_at is distinct from greatest(${anchor}::timestamptz,(w.entry->>'observed_at')::timestamptz+interval '1 microsecond')
-    or (a.report->>'expires_at')::timestamptz is distinct from a.updated_at+interval '24 hours'
+    or (a.report->>'expires_at')::timestamptz is distinct from
+       case when a.status in('EMPTY','PARTIAL') then 'infinity'::timestamptz else a.updated_at+interval '24 hours' end
     or coalesce(jsonb_array_length(a.trip->'legs'),0) is distinct from jsonb_array_length(w.entry->'plans')
     or (${routePostconditions(anchor)})
     or (w.journal is not null and w.journal->>'post_digest' is distinct from ${hashState('a')}) end)

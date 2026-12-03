@@ -47,7 +47,9 @@ test('native truck filters encode identically across public/private map paginati
  const filters={vehicleCategory:'Tractor + Dry Van Trailer',truckCityPlaceRef:'city',truckCityLabel:'Private local display label',truckLocationRadiusKm:'50',ownerDocs:'IDENTITY,BUSINESS_LICENSE'};
  const urls=[];await loadCapacity('https://loadgistic.com','A&B',new AbortController().signal,()=>{},async url=>{urls.push(url);return Response.json({items:[],hasMore:false});},filters);
  await loadSharedCapacity('A&B',new AbortController().signal,()=>{},async path=>{urls.push('https://loadgistic.com'+path);return {items:[],hasMore:false};},filters);
- assert.equal(new URL(urls[0]).search,new URL(urls[1]).search);assert.equal(new URL(urls[0]).searchParams.get('vehicleCategory'),filters.vehicleCategory);assert.equal(new URL(urls[0]).searchParams.has('truckCityLabel'),false);
+ const publicUrl=new URL(urls[0]),legacyUrl=new URL(urls[1]);
+ assert.equal(publicUrl.searchParams.get('exampleLocations'),'1');publicUrl.searchParams.delete('exampleLocations');
+ assert.equal(publicUrl.search,legacyUrl.search);assert.equal(new URL(urls[0]).searchParams.get('vehicleCategory'),filters.vehicleCategory);assert.equal(new URL(urls[0]).searchParams.has('truckCityLabel'),false);
  assert.equal(filterCount(filters),3);assert.equal(discoveryParams('',{}).toString(),'');
 });
 test('area place and radius reach public, shared, account and business maps without serializing display text',async()=>{
@@ -75,6 +77,7 @@ test('multi-options are canonical and identical for public/private map and peopl
  await loadCapacity('https://loadgistic.com','',new AbortController().signal,()=>{},async url=>{urls.push(url);return Response.json({items:[],hasMore:false});},filters);
  await loadSharedCapacity('',new AbortController().signal,()=>{},async path=>{urls.push('https://loadgistic.com'+path);return{items:[],hasMore:false};},filters);
  const publicParams=new URL(urls[0]).searchParams,privateParams=new URL(urls[1]).searchParams;
+ assert.equal(publicParams.get('exampleLocations'),'1');publicParams.delete('exampleLocations');
  assert.equal(publicParams.toString(),privateParams.toString());
  assert.equal(publicParams.get('vehicleCategory'),'Cargo van,Pickup truck');assert.equal(publicParams.get('status'),'EMPTY,PARTIAL');
  assert.equal(publicParams.get('loadType'),'FTL,PTL');assert.equal(publicParams.get('stopOption'),'MULTI_DROP,MULTI_PICK');

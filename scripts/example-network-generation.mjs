@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import market from '../resources/fixtures/managed-market.json' with {type:'json'};
 import richExamples from '../resources/fixtures/example-network-operations.json' with {type:'json'};
 import {demoPlanningSeed} from '../src/lib/demo-capacity-geography.js';
@@ -63,7 +64,11 @@ function generateVehicle(row) {
   if (authored.length !== 2) throw Error('MISSING_EXAMPLE_TRIPS '+key);
   const space = row.status==='FULL'?0:row.status==='EMPTY'?100:
     (row.available_percent ?? (featured?.space>0&&featured.space<100?featured.space:null) ?? report?.available_percent ?? 45);
-  return {vehicle:key, current:{stops:refs,position,status:row.status,space}, position,plans:authored,preview:!reviewer};
+  const plans=authored.map((leg,index)=>{
+    const seed=createHash('sha256').update(key+'/'+index).digest();
+    return {...leg,departureHour:4+seed[0]%5,arrivalHour:11+seed[1]%7};
+  });
+  return {vehicle:key, current:{stops:refs,position,status:row.status,space}, position,plans,preview:!reviewer};
 }
 
 export function buildExampleNetworkGeneration({asOf,releaseId,inventory}) {

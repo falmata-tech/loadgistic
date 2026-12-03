@@ -9,6 +9,16 @@ observability: [driver_permission_audit, driver_duty_audit, vehicle_configuratio
 rollout: Add service-role-only PostgreSQL workspace and atomic Driver-access commands with conservative defaults, retain transporter-owner access, and roll back by hiding owner controls while preserving stored settings; local development, Preview, and Production never fall back to SQLite.
 ---
 
+## General freight vehicle catalog
+
+Given a provider adds a vehicle, selects a trailer, or filters capacity, the
+choices include cargo vans, pickups, rigid freight trucks and dry-van
+semitrailers. Courier cars, motorcycles, container chassis and equipment
+haulers are retired choices. A provider can still read or correct a historical
+record and retain agreed Tracking. A retired configuration cannot start a new
+on-duty capacity report. The marked example fleet uses approved replacements
+under the same vehicle IDs, with its existing grants, assignments and proof.
+
 # Fleet driver access
 
 October20 local correction: FEAT-SHR-001 / NR-60 requires the same employer-scope,

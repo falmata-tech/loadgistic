@@ -7,6 +7,23 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 2 full example generation and freight catalog
+
+The latest local generation refreshed 143 active example trucks and scheduled
+two dated upcoming trips for each. It generated 141 explicitly labelled
+example locations. Two trucks retained device-controlled location records.
+Kalkidan Assefa's Toyota Hiace cargo van now shows its current route and two
+separate dated reservations. The Android 320px test opened and switched
+between trips in a populated modal. The installed legacy Android client can
+still read the feed through the original device-source contract.
+
+The local refresh replaced 18 marked vehicles or trailer sets in place. The
+hosted read-only inventory contains 19 active catalog changes among 145
+examined vehicles, including two private reviewer trucks. One retired
+example still has its historical motorcycle record. No production write has
+run from this candidate. A PostgreSQL 17.11 rehearsal applied migrations
+248–289 and verified row-level security on all 151 public tables.
+
 ## December 2 populated examples and design review
 
 The in-place local refresh repaired all 30 existing on-duty examples with missing

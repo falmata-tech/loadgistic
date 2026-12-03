@@ -26,8 +26,8 @@ begin
   for leg in select value from jsonb_array_elements(e->'plans') loop
     select jsonb_agg(jsonb_build_object('place_ref',value) order by ord) into stops from jsonb_array_elements_text(leg->'stops') with ordinality x(value,ord);
     desired:=jsonb_build_object('points',stops,'inquiries',leg->'inquiries','reserved',leg->'reserved','confirm_estimate',coalesce((e->>'confirm_estimate')::boolean,false),
-      'starts',(anchor+(leg->>'day')::integer+time '04:00'+make_interval(hours=>(get_byte(decode(md5((e->>'vehicle')||n::text),'hex'),0)%5))) at time zone 'UTC',
-      'ends',(anchor+(leg->>'day')::integer+time '11:00'+make_interval(hours=>(get_byte(decode(md5((e->>'vehicle')||n::text),'hex'),1)%7))) at time zone 'UTC');
+      'starts',(anchor+(leg->>'day')::integer+make_time(coalesce((leg->>'departureHour')::integer,5),0,0)) at time zone 'UTC',
+      'ends',(anchor+(leg->>'day')::integer+make_time(coalesce((leg->>'arrivalHour')::integer,15),0,0)) at time zone 'UTC');
     select saved into prior from jsonb_array_elements(trip->'legs') saved
       where (select jsonb_agg(pt->>'place_ref' order by ord)
         from jsonb_array_elements(saved->'route_points') with ordinality q(pt,ord))=leg->'stops' limit 1;

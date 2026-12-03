@@ -42,7 +42,7 @@ async function mapPainted(page:Page){
 
 test('Expo cargo van selection loads its photo and matching public vehicles',async({page},info)=>{
  test.setTimeout(90_000);
- await page.goto('http://localhost:8084/');
+ await page.goto('http://localhost:8084/?view=private');
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
  const car=page.getByRole('checkbox',{name:'Cargo van',exact:true});
