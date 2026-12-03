@@ -12,6 +12,75 @@ if(!Number.isInteger(requested)||requested<5000||requested>10000){
   throw new Error('SCALE_TRUCK_COUNT_OUT_OF_RANGE');
 }
 
+// Only these real measured paths may be replayed for a nested plan. The replay
+// happens after every timed gate so instrumentation cannot improve or slow a result.
+const diagnostics=process.env.MARKET_SCALE_DIAGNOSTICS||'';
+const planQueries={
+ overview:['public_capacity_clusters',`'{"q":"lg-scale","viewport":[38,8,40,10]}'::jsonb`],
+ profile:['capacity_search_public_profile_rows',"jsonb_build_object('q',(select provider_handle from scale_owner),'_profile_search_internal','177')"],
+ map:['public_capacity_page',"jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true)"],
+ route:['public_capacity_page',`'{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.75,"destination_lng":38.99,"origin_radius_km":10,"destination_radius_km":10}'::jsonb||jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true)`],
+ initial:['public_capacity_page',`'{"example_itineraries":true}'::jsonb`],
+ filtered:['public_capacity_page',`'{"example_itineraries":true,"status":"EMPTY","vehicle_category":"Cargo van"}'::jsonb`],
+ continuation:['public_capacity_page',`'{"example_itineraries":true,"status":"EMPTY","vehicle_category":"Cargo van"}'::jsonb`]
+};
+if(diagnostics&&diagnostics!=='all'&&!Object.hasOwn(planQueries,diagnostics))throw Error('UNKNOWN_SCALE_DIAGNOSTIC');
+const selected=diagnostics==='all'?Object.keys(planQueries):diagnostics?[diagnostics]:[];
+// EXPLAIN on a SECURITY DEFINER function only shows a Function Scan. Read its
+// installed SQL body and bind its named parameters as ordinary prepared arguments.
+// This leaves role/permissions unchanged and exposes joins, loops and buffer I/O.
+const planSql=selected.length?String.raw`
+set local search_path=public,extensions,pg_temp;
+set local plan_cache_mode=force_custom_plan;
+create function pg_temp.scale_plan(source_name text,input jsonb,stamp timestamptz,capacity uuid)
+returns setof text language plpgsql as $body$
+declare source text; lang text; line text;
+begin
+ select p.prosrc,l.lanname into strict source,lang from pg_proc p join pg_language l on l.oid=p.prolang
+ where p.oid=to_regprocedure('public.'||source_name||'(jsonb,timestamptz,uuid,integer)');
+ if lang='plpgsql' and source_name='public_capacity_page' then
+   return next 'Actual example-aware public cursor:';
+   for line in execute 'explain (analyze,buffers) select * from public.public_capacity_page($1,$2,$3,14)' using input,stamp,capacity loop return next line;end loop;
+   return next 'Nested existing current-capacity query:';
+   select prosrc into strict source from pg_proc where oid='public.public_capacity_page_pre_preview281(jsonb,timestamptz,uuid,integer)'::regprocedure;
+ elsif lang<>'sql' then raise exception 'UNSUPPORTED_SCALE_DIAGNOSTIC';end if;
+ source:=regexp_replace(source,'\mquery\M','$1','g');
+ source:=regexp_replace(source,'\mcursor_updated_at\M','$2','g');
+ source:=regexp_replace(source,'\mcursor_id\M','$3','g');
+ source:=regexp_replace(source,'\mrequested_page_size\M','$4','g');
+ execute 'prepare loadgistic_scale_plan(jsonb,timestamptz,uuid,integer) as '||source;
+ for line in execute format('explain (analyze,buffers,format text) execute loadgistic_scale_plan(%L,%L,%L,14)',input,stamp,capacity) loop return next line;end loop;
+ deallocate loadgistic_scale_plan;
+end $body$;
+${selected.map(name=>{
+ const [source,input]=planQueries[name];
+ const cursor=name==='continuation'?'(select stamp from scale_audit_cursor),(select id from scale_audit_cursor)':'null,null';
+ const replayQuery=`select * from pg_temp.scale_plan('${source}',${input},${cursor});`;
+ // A pathological diagnostic plan must not hold up rollback or hide the
+ // production RPC's measured latency. Keep just its error in the local report.
+ return String.raw`select 'LOADGISTIC_SCALE_PLAN=${name}';
+ savepoint bounded_replay;
+ set local statement_timeout='20s';
+ ${name==='profile'?'set local jit=off;':''}
+ \set ON_ERROR_STOP off
+ ${replayQuery}
+ \if :ERROR
+ rollback to bounded_replay;
+ \echo LOADGISTIC_SCALE_REPLAY_INCOMPLETE=${name}
+ \endif
+ \set ON_ERROR_STOP on
+ release bounded_replay;
+ set local statement_timeout=default;
+ ${name==='profile'?'set local jit=default;':''}`;
+}).join('\n')}
+select 'LOADGISTIC_SCALE_PLAN=assigned-driver';
+explain (analyze,buffers,format text) select count(public.capacity_active_driver_id(id)) from public.vehicles where platform_number like 'LG-SCALE-%';
+select 'LOADGISTIC_SCALE_PLAN=planned-route-validation';
+explain (analyze,buffers,format text) select count(*) from public.capacities c join public.vehicles v on v.id=c.vehicle_id
+where v.platform_number like 'LG-SCALE-%' and public.usable_planned_route(c.availability_geometry,c.current_route_points_json);
+select 'LOADGISTIC_SCALE_PLAN=example-listing-policy';
+explain (analyze,buffers,format text) select count(*) from public.example_market_vehicle_ids();
+`:'';
 const container=`supabase_db_${projectId}`;
 const sql=String.raw`
 \set ON_ERROR_STOP on
@@ -19,7 +88,7 @@ begin;
 
 create temporary table scale_owner on commit drop as
 select organization.id as organization_id,organization.handle as provider_handle,
-  member.user_id as owner_user_id
+  member.user_id as owner_user_id,page.directory_listed
 from public.organizations organization
 join public.organization_members member on member.organization_id=organization.id
   and member.membership_role='OWNER'
@@ -29,6 +98,7 @@ join auth.users owner_auth on owner_auth.id=member.user_id and owner_auth.delete
 join public.company_pages page on page.organization_id=organization.id and page.published
 where organization.type='TRANSPORT_COMPANY' and organization.public_visibility='PUBLIC'
   and not organization.content_hidden and not organization.review_workspace
+  and public.capacity_example_account(organization.id,null)
   and public.provider_scope_can_publish(organization.id,null)
   and exists(select 1 from public.current_provider_vehicle_authority() authority
     where authority.organization_id=organization.id
@@ -38,7 +108,7 @@ limit 1;
 
 do $fixture$
 begin
- if(select count(*) from scale_owner)<>1 then raise exception 'SCALE_REVIEWED_LOCAL_OWNER_REQUIRED';end if;
+ if(select count(*) from scale_owner)<>1 then raise exception 'SCALE_REVIEWED_LOCAL_EXAMPLE_OWNER_REQUIRED';end if;
 end $fixture$;
 
 insert into public.vehicles(
@@ -105,6 +175,10 @@ analyze public.profiles;
 analyze public.drivers;
 analyze public.organization_members;
 analyze public.driver_vehicle_assignments;
+analyze public.vehicle_capacity_sharing;
+
+create temporary table scale_timing_failures(message text) on commit drop;
+create temporary table scale_audit_cursor(stamp timestamptz,id uuid) on commit drop;
 
 do $audit$
 declare
@@ -145,7 +219,7 @@ begin
     bool_or(payload->>'platform_number' like 'LG-SCALE-%')
     into map_rows,map_bytes,map_provider_match,map_fixture_match
   from public.public_capacity_page(
-    jsonb_build_object('provider',(select provider_handle from scale_owner)),null,null,14);
+    jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true),null,null,14);
   map_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
 
   started_at:=clock_timestamp();
@@ -154,7 +228,7 @@ begin
     into route_rows,route_provider_match,route_fixture_match
   from public.public_capacity_page(
     '{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.75,"destination_lng":38.99,"origin_radius_km":10,"destination_radius_km":10}'::jsonb
-      ||jsonb_build_object('provider',(select provider_handle from scale_owner)),
+      ||jsonb_build_object('provider',(select provider_handle from scale_owner),'example_itineraries',true),
     null,null,14
   );
   route_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
@@ -167,7 +241,7 @@ begin
   from public.public_capacity_clusters('{"q":"lg-scale","viewport":[38,8,40,10]}'::jsonb);
   overview_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
   if overview_rows>200 or overview_trucks<>${requested} or overview_bytes>100000 then raise exception 'SCALE_OVERVIEW_BOUND_FAILED:cells=%,trucks=%,bytes=%',overview_rows,overview_trucks,overview_bytes;end if;
-  if overview_ms>5000 then raise exception 'SCALE_OVERVIEW_TOO_SLOW:%',overview_ms;end if;
+  if overview_ms>5000 then insert into scale_timing_failures values(format('SCALE_OVERVIEW_TOO_SLOW:%s',overview_ms));end if;
   raise notice 'LOADGISTIC_OVERVIEW_RESULT cells=% trucks=% bytes=% overview_ms=%',overview_rows,overview_trucks,overview_bytes,round(overview_ms,3);
 
   -- Ordinary map requests must evaluate all providers. Keep each RPC genuinely
@@ -175,11 +249,11 @@ begin
   -- Preserve returned ordinality so these checks cannot sort away an order bug.
   started_at:=clock_timestamp();
   select coalesce(jsonb_agg(payload order by ordinal),'[]'::jsonb) into unscoped_page
-  from public.public_capacity_page('{}'::jsonb,null,null,14) with ordinality as page(payload,ordinal);
+  from public.public_capacity_page('{"example_itineraries":true}'::jsonb,null,null,14) with ordinality as page(payload,ordinal);
   unscoped_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
   started_at:=clock_timestamp();
   select coalesce(jsonb_agg(payload order by ordinal),'[]'::jsonb) into filtered_page
-  from public.public_capacity_page('{"status":"EMPTY","vehicle_category":"Cargo van"}'::jsonb,null,null,14)
+  from public.public_capacity_page('{"example_itineraries":true,"status":"EMPTY","vehicle_category":"Cargo van"}'::jsonb,null,null,14)
     with ordinality as page(payload,ordinal);
   filtered_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
   if jsonb_array_length(unscoped_page)<>15 or jsonb_array_length(filtered_page)<>15
@@ -188,10 +262,11 @@ begin
   -- Continue after row fourteen, so that lookahead must lead the next page.
   cursor_stamp:=(filtered_page->13->>'updated_at')::timestamptz;
   cursor_capacity_id:=(filtered_page->13->>'id')::uuid;
+  insert into scale_audit_cursor values(cursor_stamp,cursor_capacity_id);
   if cursor_stamp is null or cursor_capacity_id is null then raise exception 'SCALE_UNSCOPED_CURSOR_MISSING';end if;
   started_at:=clock_timestamp();
   select coalesce(jsonb_agg(payload order by ordinal),'[]'::jsonb) into continuation_page
-  from public.public_capacity_page('{"status":"EMPTY","vehicle_category":"Cargo van"}'::jsonb,
+  from public.public_capacity_page('{"example_itineraries":true,"status":"EMPTY","vehicle_category":"Cargo van"}'::jsonb,
     cursor_stamp,cursor_capacity_id,14) with ordinality as page(payload,ordinal);
   continuation_ms:=extract(epoch from clock_timestamp()-started_at)*1000;
   if jsonb_array_length(continuation_page)<>15 then raise exception 'SCALE_UNSCOPED_NEXT_PAGE_INCOMPLETE';end if;
@@ -241,7 +316,7 @@ begin
     where ordinal<=14 and (first_item->>'id'=next_item->>'id' or first_item->>'vehicle_id'=next_item->>'vehicle_id'))
     then raise exception 'SCALE_UNSCOPED_PAGES_OVERLAP';end if;
   if unscoped_ms>5000 or filtered_ms>5000 or continuation_ms>5000
-    then raise exception 'SCALE_UNSCOPED_QUERY_TOO_SLOW:initial=%,filtered=%,continuation=%',unscoped_ms,filtered_ms,continuation_ms;end if;
+    then insert into scale_timing_failures values(format('SCALE_UNSCOPED_QUERY_TOO_SLOW:initial=%s,filtered=%s,continuation=%s',unscoped_ms,filtered_ms,continuation_ms));end if;
   raise notice 'LOADGISTIC_UNSCOPED_SCALE_RESULT rows=15 filtered_rows=15 continuation_rows=15 bytes=% filtered_bytes=% continuation_bytes=% initial_ms=% filtered_ms=% continuation_ms=% fixture_rows=%',
     unscoped_bytes,filtered_bytes,continuation_bytes,round(unscoped_ms,3),round(filtered_ms,3),round(continuation_ms,3),fixture_page_counts;
 
@@ -260,13 +335,52 @@ begin
     raise exception 'SCALE_PAYLOAD_TOO_LARGE:profile=%,map=%',profile_bytes,map_bytes;
   end if;
   if profile_ms>5000 or map_ms>5000 or route_ms>5000 then
-    raise exception 'SCALE_QUERY_TOO_SLOW:profile=%,map=%,route=%',profile_ms,map_ms,route_ms;
+    insert into scale_timing_failures values(format('SCALE_QUERY_TOO_SLOW:profile=%s,map=%s,route=%s',profile_ms,map_ms,route_ms));
   end if;
   raise notice 'LOADGISTIC_SCALE_RESULT trucks=${requested} profiles=% profile_rows=% profile_bytes=% profile_ms=% map_rows=% map_bytes=% map_ms=% route_rows=% route_ms=%',
     profile_total,profile_rows,profile_bytes,round(profile_ms,3),map_rows,map_bytes,round(map_ms,3),route_rows,round(route_ms,3);
 end
 $audit$;
 
+select exists(select 1 from scale_timing_failures) as scale_timing_failed \gset
+select message from scale_timing_failures;
+
+-- The previous 7 gates time the production query paths. Also observe a selective
+-- future-only example request against the populated development dataset.
+do $preview_measure$
+declare started timestamptz:=clock_timestamp();hits integer;
+begin
+ select count(*) into hits from public.public_capacity_page('{"example_itineraries":true,"route_scope":"PLANNED","status":"FULL"}',null,null,14);
+ raise notice 'LOADGISTIC_EXAMPLE_FUTURE_PREVIEW rows=% elapsed_ms=%',hits,round(extract(epoch from clock_timestamp()-started)*1000,3);
+end $preview_measure$;
+
+-- A separate observation from the same opt-in fixture. Public directory
+-- payloads are provider records, so one fleet can contain thousands of trucks.
+select directory_listed as measure_directory from scale_owner \gset
+\if :measure_directory
+savepoint optional_directory;
+set local statement_timeout='30s';
+\set ON_ERROR_STOP off
+do $directory$
+declare started timestamptz:=clock_timestamp();providers integer;trucks integer;bytes bigint;
+begin
+ select count(*),coalesce(sum(jsonb_array_length(payload->'trucks')),0),
+  octet_length(jsonb_build_object('items',coalesce(jsonb_agg(payload),'[]'::jsonb),'next',null)::text)
+ into providers,trucks,bytes from public.transporter_directory_page('',(select provider_handle from scale_owner)) payload;
+ raise notice 'LOADGISTIC_DIRECTORY_SCALE_RESULT providers=% trucks=% bytes=% directory_ms=%',providers,trucks,bytes,
+ round(extract(epoch from clock_timestamp()-started)*1000,3);
+end $directory$;
+\if :ERROR
+rollback to optional_directory;
+\echo LOADGISTIC_DIRECTORY_SCALE_INCOMPLETE (30s diagnostic limit; see SQL error)
+\endif
+\set ON_ERROR_STOP on
+release optional_directory;
+set local statement_timeout=default;
+\else
+\echo LOADGISTIC_DIRECTORY_SCALE_SKIPPED provider did not opt into the directory
+\endif
+${planSql}
 explain (analyze,buffers,format json)
 select count(*) from public.capacities where map_envelope && public.capacity_viewport_envelope('{"viewport":[38,8,40,10]}'::jsonb);
 
@@ -276,6 +390,10 @@ select 'LOADGISTIC_SCALE_REMAINING='||count(*)
 from public.vehicles where platform_number like 'LG-SCALE-%';
 select 'LOADGISTIC_SCALE_DRIVERS_REMAINING='||count(*)
 from auth.users where email like 'scale-driver-%@example.invalid';
+
+\if :scale_timing_failed
+do $$ begin raise exception 'SCALE_TIMING_LIMIT_EXCEEDED';end $$;
+\endif
 `;
 
 const result=spawnSync('docker',[
@@ -285,7 +403,19 @@ const result=spawnSync('docker',[
   cwd:root,input:sql,encoding:'utf8',maxBuffer:8*1024*1024
 });
 const combined=`${result.stdout||''}\n${result.stderr||''}`;
-if(result.status!==0)throw new Error(`POSTGRES_SCALE_AUDIT_FAILED:${combined.slice(-2000)}`);
+if(diagnostics){
+ const planPath=path.join(root,'.local',`audit-scale-${diagnostics}.log`);
+ fs.mkdirSync(path.dirname(planPath),{recursive:true,mode:0o700});
+ fs.writeFileSync(planPath,combined,{mode:0o600});
+ const incomplete=combined.split(/\r?\n/).filter(line=>line.startsWith('LOADGISTIC_SCALE_REPLAY_INCOMPLETE='));
+ process.stdout.write(`Installed query plans and helper timings saved to ${planPath}\n`);
+ if(incomplete.length)process.stdout.write(incomplete.join('\n')+'\n');
+}
+for(const line of combined.split(/\r?\n/).filter(line=>line.includes('LOADGISTIC_DIRECTORY_SCALE_')))process.stdout.write(line.trim()+'\n');
+if(result.status!==0){
+ const timings=combined.split(/\r?\n/).filter(line=>/^(?:SCALE_.*TOO_SLOW|LOADGISTIC_SCALE_(?:DRIVERS_)?REMAINING=|NOTICE: +LOADGISTIC_(?:OVERVIEW|UNSCOPED_SCALE|SCALE)_RESULT)/.test(line));
+ throw new Error(`POSTGRES_SCALE_AUDIT_FAILED:\n${timings.join('\n')}\n${(result.stderr||'').split(/\r?\n/).filter(line=>/^(ERROR|FATAL|CONTEXT):/.test(line)).slice(-5).join('\n')||result.error?.code||result.signal||result.status}`);
+}
 if(!/LOADGISTIC_SCALE_RESULT/.test(combined))throw new Error('POSTGRES_SCALE_RESULT_MISSING');
 if(!/LOADGISTIC_UNSCOPED_SCALE_RESULT/.test(combined))throw new Error('POSTGRES_UNSCOPED_SCALE_RESULT_MISSING');
 if(!/LOADGISTIC_SCALE_REMAINING=0/.test(combined))throw new Error('POSTGRES_SCALE_ROLLBACK_FAILED');

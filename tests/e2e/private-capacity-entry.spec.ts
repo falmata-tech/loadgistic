@@ -42,7 +42,11 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await view.getByRole('link',{name:'View transporter profile'}).click();await expect(page.getByRole('heading',{name:provider!.name,exact:true})).toBeVisible({timeout:30000});
  const entry=page.getByTestId('private-capacity-entry');
  const response=await page.request.get('/api/public/capacity');const sample=(await response.json()).items.find((v:{account_is_demo:boolean})=>v.account_is_demo);expect(sample).toBeTruthy();
- expect(sample.planned_legs??[]).toEqual([]);expect(sample.current_route_id??null).toBeNull();
+ for(const leg of sample.planned_legs??[]){
+  expect(sample.example_itinerary).toBe(true);
+  expect(Object.keys(leg).sort()).toEqual(['ends','geometry','inquiries','reserved','route_id','route_points','space_updated_at','starts'].sort());
+ }
+ expect(sample.current_route_id??null).toBeNull();
  await page.goto('/?view=private&truck='+sample.id,{waitUntil:'domcontentloaded'});await entry.locator('.map-info-bubble.truck').click({timeout:35000});
  await expect(page.getByText('Current trip photo',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'View example photo'}).click();const image=page.getByRole('img',{name:'Example cargo space'});

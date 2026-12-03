@@ -33,7 +33,7 @@ begin
    values(provider,vehicle,'EMPTY',100,'OPEN','Around Addis Ababa',clock_timestamp(),9.03,38.74,5,
     'DEVICE_OBSCURED',true,false,actor,clock_timestamp()+make_interval(secs=>n),
     now()+interval '1 day','EMPTY','ROUTE',30,'Addis Ababa','Bishoftu',9.03,38.74,8.75,38.99,
-    '[{"label":"Addis Ababa","lat":9.03,"lng":38.74},{"label":"Bishoftu","lat":8.75,"lng":38.99}]');
+    public.provider_capacity_place_points('[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:bishoftu"}]',2,5,'MISSING_MAP_TEST_STOP'));
  end loop;
 end $fixture$;
 

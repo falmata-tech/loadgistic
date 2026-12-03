@@ -161,7 +161,8 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     const currentGeometryVisible=row.current_signal_geometry_visible!==false;
     const locationAge=currentGeometryVisible?capacityUpdatePresentation(row.location_updated_at,{kind:'location'}):null;
     const accountIsDemo=ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.accountIsDemo===true;
-    const base={...row,...capacityContactProjection(row,accountIsDemo),provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
+    const preview=accountIsDemo&&row.example_itinerary===true;
+    const base={...row,planned_legs:preview?row.planned_legs:undefined,matched_routes:preview?row.matched_routes:undefined,example_itinerary:preview||undefined,...capacityContactProjection(row,accountIsDemo),provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
       recurring_corridors:recurring,current_route_points:validPlacePoints(row.current_route_points,row.availability_geometry==='ROUTE'?2:0),
       capacity_area_boundary:validPlacePoints(row.capacity_area_boundary,row.availability_geometry==='RADIUS'?3:0),
       driver_kind:driverKind,driver_kind_label:'Driver',

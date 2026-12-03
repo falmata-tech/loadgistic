@@ -209,8 +209,9 @@ begin
   (jsonb_build_object('vehicle_ids',ids,'q',null),true,false),
   (jsonb_build_object('vehicle_ids',ids,'viewport',jsonb_build_array(38,8,40,10)),false,true)
  ) cases(query,search_present,viewport_present) loop
+  -- The public 281 cursor delegates unmarked calls to this same SQL body.
   select prosrc into strict source_sql from pg_proc
-   where oid='public.public_capacity_page(jsonb,timestamptz,uuid,integer)'::regprocedure;
+   where oid='public.public_capacity_page_pre_preview281(jsonb,timestamptz,uuid,integer)'::regprocedure;
   if current_user<>(select pg_get_userbyid(proowner) from pg_proc
     where oid='public.public_capacity_page(jsonb,timestamptz,uuid,integer)'::regprocedure)
    then raise exception 'DISCOVERY215_PLAN_OWNER_MISMATCH';end if;

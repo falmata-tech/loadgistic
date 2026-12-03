@@ -64,7 +64,7 @@ begin
     n%3<>0,true,actor,clock_timestamp()+make_interval(secs=>n),now()+interval '1 day',
     case when n%3=0 then 'PARTIAL' else 'EMPTY' end,'ROUTE',30,origin_ref,destination_ref,
     'Addis Ababa','Bishoftu',9.03,38.74,8.75,38.99,
-    '[{"label":"Addis Ababa","lat":9.03,"lng":38.74},{"label":"Bishoftu","lat":8.75,"lng":38.99}]')
+    public.provider_capacity_place_points('[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:bishoftu"}]',2,5,'MISSING_MAP_TEST_STOP'))
    returning id into capacity;
   insert into map179_fixture values(n,actor,provider,vehicle,capacity,'map-driver-179-'||left(provider::text,12));
   if n=1 then
@@ -175,10 +175,10 @@ begin
  perform pg_temp.assert_map179(not exists(select 1 from public.public_capacity_page(
   jsonb_build_object('vehicle_ids',fixture_ids,'blocked_handles',jsonb_build_array(selected_handle)),null,null,14)
   where payload->>'vehicle_id'=selected_vehicle::text),'MAP179_BLOCKED_PROFILE_EXPOSED');
- entry_definition:=pg_get_functiondef('public.public_capacity_page(jsonb,timestamptz,uuid,integer)'::regprocedure);
+ entry_definition:=pg_get_functiondef('public.public_capacity_page_pre_preview281(jsonb,timestamptz,uuid,integer)'::regprocedure);
  perform pg_temp.assert_map179(strpos(entry_definition,'driver_scoped179 as materialized')>0
-  and (length(entry_definition)-length(replace(entry_definition,'public.capacity_active_driver_id(','')))
-   /length('public.capacity_active_driver_id(')=1,'MAP179_DIRECT_DRIVER_LOOKUP_NOT_CACHED');
+  and strpos(entry_definition,'public.example_market_assigned_drivers()')>0
+  and strpos(entry_definition,'public.capacity_active_driver_id(')=0,'MAP179_DIRECT_DRIVER_LOOKUP_NOT_CACHED');
  perform pg_temp.assert_map179(not has_function_privilege('anon','public.public_capacity_page(jsonb,timestamptz,uuid,integer)','EXECUTE')
   and not has_function_privilege('authenticated','public.public_capacity_page(jsonb,timestamptz,uuid,integer)','EXECUTE')
   and has_function_privilege('service_role','public.public_capacity_page(jsonb,timestamptz,uuid,integer)','EXECUTE')

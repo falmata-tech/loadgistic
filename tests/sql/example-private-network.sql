@@ -91,7 +91,7 @@ begin
   'proof',jsonb_build_object('path','supabase://shipment-proof/'||shipment||'/loading.jpg','original_name','loading.jpg','mime_type','image/jpeg')));
  perform pg_temp.require(public.partial_load_owner_context(real_truck)='UNVERIFIED','live load without proven workspace warns');
  -- Use the same attach command as the web and mobile team-sharing endpoint.
- sharing:=public.tracking_owner_sharing_command(shipment,owner_digest,clock_timestamp(),
+ sharing:=public.tracking_owner_sharing_command(shipment,owner_digest,clock_timestamp()-interval '1 second',
   jsonb_build_object('action','ATTACH_BUSINESS','expectedRevision',0,'workspaceId',broker_workspace),broker);
  perform pg_temp.require(public.partial_load_owner_context(real_truck)='VERIFIED','active tracked load has currently reviewed owner');
  perform pg_temp.require(public.partial_load_owner_context(real_truck,shipment)='UNCONFIRMED','agreement excludes its own load');
@@ -217,12 +217,12 @@ begin
  perform pg_temp.require(public.partial_load_owner_context(real_truck)='VERIFIED','both distinct shipment owners currently reviewed');
  -- Some existing client paths linked the session to the team as a second step.
  perform public.link_tracking_shipment(broker,shipment,broker_workspace);
- sharing:=public.tracking_owner_sharing_command(shipment,owner_digest,clock_timestamp(),
+ sharing:=public.tracking_owner_sharing_command(shipment,owner_digest,clock_timestamp()-interval '1 second',
   jsonb_build_object('action','DETACH_BUSINESS','expectedRevision',sharing->'revision'));
  perform pg_temp.require(public.partial_load_owner_context(real_truck)='UNVERIFIED' and
   public.tracking_session_detail(enterprise,second_session)->>'partialLoadOwners'='UNVERIFIED' and
   public.partial_load_owner_context(real_truck,shipment)='VERIFIED','detached owner removes assurance only for their load');
- sharing:=public.tracking_owner_sharing_command(shipment,owner_digest,clock_timestamp(),
+ sharing:=public.tracking_owner_sharing_command(shipment,owner_digest,clock_timestamp()-interval '1 second',
   jsonb_build_object('action','ATTACH_BUSINESS','expectedRevision',sharing->'revision','workspaceId',broker_workspace),broker);
  perform pg_temp.require(public.partial_load_owner_context(real_truck)='VERIFIED','reattachment restores current evidence');
  perform public.update_provider_tracking_status(real_actor,second_load,'{"next_status":"ISSUE","note":"Synthetic delay during loading"}');
@@ -250,4 +250,43 @@ begin
  raise notice 'PASS: example-only Capacity, private network licence scope and partial-load privacy';
 end
 $test$;
+
+-- A signed-out sample is approved for one itinerary revision on an eligible truck.
+do $preview$
+declare actor uuid:=gen_random_uuid(); truck uuid; initial jsonb; trip jsonb; signed_out jsonb;
+  opts jsonb; phase jsonb;
+begin
+ truck:=pg_temp.vehicle(actor,true);
+ opts:=jsonb_build_object('vehicle_ids',jsonb_build_array(truck),'example_itineraries',true,'route_scope','PLANNED','status','FULL');
+ phase:=jsonb_build_object('points',jsonb_build_array(jsonb_build_object('place_ref','builtin:adama'),jsonb_build_object('place_ref','builtin:addis ababa')),
+  'inquiries',false,'reserved',100,'starts',now()+interval '2 days','ends',now()+interval '3 days');
+ initial:=public.vehicle_trip_workspace(actor,truck);
+ trip:=public.vehicle_trip_workspace(actor,truck,initial||jsonb_build_object('legs',jsonb_build_array(phase)));
+ perform pg_temp.require(not exists(select 1 from public.public_capacity_page(opts)),'a privately written itinerary never opts itself in');
+ insert into public.example_capacity_route_previews(vehicle_id,provider_profile_id,assignment_id,driver_id,plan_revision,legs)
+ select truck,v.provider_profile_id,(trip->>'assignment')::uuid,actor,(trip->>'revision')::int,trip->'legs' from public.vehicles v where v.id=truck;
+ select payload into strict signed_out from public.public_capacity_page(opts);
+ perform pg_temp.require(signed_out->>'status'='PARTIAL' and signed_out->'matched_routes'=jsonb_build_array(trip->'legs'->0->'route_id'),'planned full does not change the marker');
+ perform pg_temp.require(not exists(select 1 from public.public_capacity_page(opts||'{"route_scope":"CURRENT"}')),'fully reserved future route does not match current full');
+ select payload into strict signed_out from public.public_capacity_page(jsonb_build_object('vehicle_ids',jsonb_build_array(truck)));
+ perform pg_temp.require(not signed_out?'planned_legs','unmarked legacy/public profile API query omits itineraries');
+
+ -- Move the marked example's current trip to Full. The separately approved future trip remains searchable.
+ perform public.publish_provider_capacity(actor,jsonb_build_object('vehicle_id',truck,'status','FULL','accepted_loads','PTL',
+  'availability_geometry','ROUTE','current_route_places','[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:adama"}]'::jsonb,
+  'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
+ select payload into strict signed_out from public.public_capacity_page(opts);
+ perform pg_temp.require(signed_out->>'status'='FULL' and signed_out->'matched_routes'=jsonb_build_array(trip->'legs'->0->'route_id'),'a full truck keeps separately approved planned trips');
+ perform pg_temp.require(not exists(select 1 from public.public_capacity_page(jsonb_build_object('vehicle_ids',jsonb_build_array(truck)))),'unmarked legacy feed keeps its available-only policy');
+ perform public.set_provider_capacity_sharing(actor,truck,'PRIVATE');
+ perform pg_temp.require(not exists(select 1 from public.public_capacity_page(opts)),'revoking public example access removes the sample immediately');
+ perform public.set_provider_capacity_sharing(actor,truck,'BOTH');
+ perform public.vehicle_trip_workspace(actor,truck,trip||jsonb_build_object('legs',jsonb_build_array(phase||jsonb_build_object('route_id',trip->'legs'->0->'route_id','reserved',55))));
+ perform pg_temp.require(not exists(select 1 from public.public_capacity_page(opts||'{"status":"PARTIAL"}')),'a newer driver edit invalidates the approved revision');
+ update auth.users set raw_app_meta_data=raw_app_meta_data-'fixture_source' where id=actor;
+ perform pg_temp.require(not exists(select 1 from public.public_capacity_page(opts)),'a removed operator marker removes the sample');
+ perform pg_temp.require(not has_table_privilege('anon','public.example_capacity_route_previews','SELECT') and not has_table_privilege('authenticated','public.example_capacity_route_previews','INSERT')
+  and not has_function_privilege('service_role','public.authored_example_route_snapshots()','EXECUTE'),'example registry has no direct client write or read');
+ raise notice 'PASS: approved public sample revision, current versus future estimates, sharing revocation and role isolation';
+end $preview$;
 rollback;

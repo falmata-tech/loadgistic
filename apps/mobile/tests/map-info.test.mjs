@@ -11,7 +11,8 @@ test('independent plans keep their direction, optional dates and separate select
  const a={lat:9,lng:38,label:'A'},b={lat:10,lng:39,label:'B'},c={lat:10.5,lng:41,label:'C'};
  const raw={id:'private',status:'PARTIAL',assigned_driver_first_name:'Driver',availability_geometry:'ROUTE',current_route_points:[a,b],
   planned_legs:[{route_points:[b,a],starts:null,ends:null,inquiries:true},{route_points:[c,b],starts:'2027-01-01T08:00:00Z',ends:'2027-01-02T09:00:00Z',inquiries:false}]};
- const read=row=>parseCapacityPage({items:[row],hasMore:false}).items[0];
+ const read=row=>parseCapacityPage({items:[row],hasMore:false},true).items[0];
+ assert.deepEqual(parseCapacityPage({items:[raw],hasMore:false}).items[0].plannedLegs,[]);
  const item=read(raw),paths=signalPaths(item,12);
  assert.deepEqual(paths.map(p=>p.kind),['current','leg','leg']);
  assert.deepEqual(item.plannedLegs.map(l=>l.points.map(p=>p.label)),[['B','A'],['C','B']]);
@@ -29,6 +30,9 @@ test('a planned-route match preserves the current Full marker and independent re
   matched_routes:[ids[2],'current','unrecognized',null],planned_legs:[0,100,null].map((reserved,i)=>({route_id:ids[i+1],route_points:[b,a],reserved,space_updated_at:reserved===null?null:stamp}))};
  const page={items:[raw],hasMore:false};
  assert.deepEqual(parseCapacityPage(page).items,[]);
+ const [preview]=parseCapacityPage({items:[{...raw,account_is_demo:true,example_itinerary:true}],hasMore:false}).items;
+ assert.equal(preview.status,'FULL');assert.deepEqual(preview.plannedLegs.map(leg=>leg.reserved),[0,100,null]);
+ assert.deepEqual(preview.matchedRoutes,[ids[2],'current']);
  const [truck]=parseCapacityPage(page,true).items;
  assert.equal(truck.currentRouteId,ids[0]);assert.deepEqual(truck.matchedRoutes,[ids[2],'current']);
  assert.equal(availableSpacePercent(truck.status,truck.availablePercent,truck.availablePercentReportedAt),0);
