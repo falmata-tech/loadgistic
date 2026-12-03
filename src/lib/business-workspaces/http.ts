@@ -38,6 +38,8 @@ export async function businessActorIdentity(request:Request,requireChosenUsernam
   client=createClient(url,publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{headers:{Authorization:`Bearer ${match[1]}`}}});
  }else client=await createSupabaseServerClient();
  const {data,error}=await client.auth.getUser();
+ if(error?.status===429)throw new BusinessHttpError(429,'RATE_LIMITED');
+ if(error&&((error.status??0)>=500||error.name==='AuthRetryableFetchError'))throw new BusinessHttpError(503,'BUSINESS_UNAVAILABLE');
  if(error||!data.user)throw new BusinessHttpError(401,'SIGN_IN_REQUIRED');
  if(!data.user.email||!data.user.email_confirmed_at)throw new BusinessHttpError(403,'VERIFIED_EMAIL_REQUIRED');
  if(data.user.app_metadata?.loadgistic_review===true&&!await reviewAccountAllowed(data.user.id))throw new BusinessHttpError(403,'BUSINESS_IDENTITY_REQUIRED');

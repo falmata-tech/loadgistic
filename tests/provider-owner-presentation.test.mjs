@@ -12,8 +12,8 @@ import {fleetDriverEditorKey} from '../apps/mobile/src/navigation/current-drivin
 import {currentCapacityLocation} from '../apps/mobile/src/api/capacity.ts';
 import {providerHomeTab,providerHomeTabs,providerWorkspaceCapabilities} from '../src/lib/provider-workspace.js';
 import {paginateResults} from '../src/lib/pagination.js';
-import {capacityLocationSource,selectedCapacityLocation} from '../src/lib/capacity-location-selection.js';
-import {locationSourceLabel} from '../src/lib/location-source.js';
+import {capacityLocationSource,selectedCapacityLocation,selectedCapacityFix} from '../src/lib/capacity-location-selection.js';
+import {locationSourceLabel,capacityPositionSourceLabel} from '../src/lib/location-source.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../src/lib/capacity-space-estimate.js';
 import {capacityLoadPreference} from '../src/lib/capacity-load-preferences.js';
 import {CAPACITY_FILTER_CHOICES,capacityFilterRecord,canonicalCapacityFilters} from '../src/lib/capacity-filter-values.js';
@@ -174,7 +174,7 @@ test('native fleet separates tasks and opens saved details before any editor',()
 });
 
 test('restricted web employees keep a map with duty/location actions and no capacity editor',()=>{
- const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,relativeTime:()=> 'Today'}).DriverCapacityHome;
+ const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,selectedCapacityLocation,locationSourceLabel,capacityPositionSourceLabel,relativeTime:()=> 'Today'}).DriverCapacityHome;
  const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},driver_location:{lat:9,lng:39,radius:20,area:'Approximate area',updatedAt:'2026-10-15'}};
  let tree=view.render(screen,{vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'OFF_DUTY'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0});
  assert.ok(find(tree,'section',node=>node.props['data-testid']==='restricted-driver-map'));assert.ok(find(tree,'CapacityLocationMap'));assert.equal(find(tree,'CapacityForm'),undefined);assert.equal(find(tree,'button',node=>node.props['aria-label']==='Available').props.disabled,true);assert.ok(find(tree,'Localized',node=>node.props.as==='button'&&node.props['aria-label']==='Edit capacity location'));
@@ -183,7 +183,7 @@ test('restricted web employees keep a map with duty/location actions and no capa
 });
 
 test('retired Manual is unselected, hides its point and cannot resume duty without GPS or Phone',()=>{
- const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityLocation,locationSourceLabel,relativeTime:()=> 'Earlier'}).DriverCapacityHome;
+ const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,selectedCapacityLocation,locationSourceLabel,capacityPositionSourceLabel,relativeTime:()=> 'Earlier'}).DriverCapacityHome;
  for(const source of ['MANUAL','MANUAL_ADMIN',null]){
   const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},duty_configuration_available:true,location_selection:{source}};
   const tree=view.render(screen,{vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'OFF_DUTY',location_source:'MANUAL_ADMIN',location_lat:40,location_lng:-105,location_precision_km:5,location_updated_at:'2026-10-15'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0});

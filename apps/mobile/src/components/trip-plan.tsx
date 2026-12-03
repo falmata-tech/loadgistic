@@ -80,7 +80,7 @@ export function TripPlanEditor({vehicle,open,onOpenChange,onBusy,onUpdate,onStar
 
 const styles=StyleSheet.create({
  route:{gap:9,padding:12,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface},
- current:{backgroundColor:palette.blueSoft,borderColor:'#9dbaf0'},
+ current:{backgroundColor:palette.blueSoft,borderColor:'#6c809d'},
  labelRow:{flexDirection:'row',alignItems:'flex-start',gap:6},
  routeName:{fontSize:16,lineHeight:21,fontWeight:'700',color:palette.ink},
  label:{fontSize:13,lineHeight:18,fontWeight:'700',color:palette.ink,flexShrink:1},

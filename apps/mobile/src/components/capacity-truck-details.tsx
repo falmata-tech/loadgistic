@@ -151,7 +151,7 @@ const styles=StyleSheet.create({
  meta:{fontSize:12,lineHeight:16,color:palette.muted},
  updates:{flexDirection:'row',gap:6},
  update:{flex:1,minWidth:0,flexDirection:'row',gap:4,alignItems:'flex-start'},
- confirm:{fontSize:12,lineHeight:16,color:'#745200'},
+ confirm:{fontSize:12,lineHeight:16,color:'#8a5d00'},
  documents:{gap:6},
  documentSummaries:{flexDirection:'row',gap:6},
  documentSummary:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',minHeight:46,borderWidth:1,borderColor:palette.border,borderRadius:8,padding:6,gap:4,backgroundColor:palette.blueSoft},

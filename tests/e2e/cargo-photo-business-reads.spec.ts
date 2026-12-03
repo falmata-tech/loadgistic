@@ -144,6 +144,24 @@ async function readPhoto(page:Page,panel:ReturnType<Page['getByRole']>,path:stri
  await expect.poll(()=>image.evaluate((element:HTMLImageElement)=>element.complete&&element.naturalWidth>0)).toBe(true);
 }
 
+async function saveDriverPhoto(page:Page,panel:ReturnType<Page['locator']>){
+ const send=async()=>{
+  const received=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/cargo-space-photos'&&response.request().method()==='POST');
+  await panel.getByRole('button',{name:'Save photo',exact:true}).click();
+  return await received;
+ };
+ let response=await send();
+ if(response.status()===503&&(await response.json()).error?.code==='BUSINESS_UNAVAILABLE'){
+  // Identity verification failed before any upload ran. The driver can retry
+  // the same selected file from the original form when Auth recovers.
+  await expect(panel.getByRole('alert')).toContainText('Could not save the photo');
+  await expect(panel.getByRole('img',{name:'Selected cargo space photo'})).toBeVisible();
+  response=await send();
+ }
+ expect(response.status()).toBe(201);
+ return (await response.json()).photo.id as string;
+}
+
 async function nativeLogin(page:Page,email:string){
  await page.goto('/account',{waitUntil:'domcontentloaded'});
  await page.getByLabel('Email',{exact:true}).fill(email,{timeout:30000});
@@ -215,7 +233,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await expect(mapVehicle).toHaveCount(0);
   const filteredHref=filtersPage.url();
   await filtersPage.close();
-  const currentRouteId=checked(await db.from('capacities').select('current_route_id').eq('vehicle_id',owned.vehicleId).order('updated_at',{ascending:false}).limit(1).single()).current_route_id;
+  const currentRouteId=checked(await db.rpc('vehicle_trip_workspace',{actor_user_id:owned.driverId,vehicle:owned.vehicleId})).current_id;
   expect(currentRouteId).toMatch(uuid);
   const brokerPanel=await openPrivatePanel(brokerPage,owned.workspaceId,owned.vehicleId);
   const currentTrip=brokerPage.getByRole('dialog',{name:'Current route',exact:true});
@@ -270,7 +288,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const driverPage=await browserPage();await localSupportLogin(driverPage,owned.driverId);
   const driverSummary=driverPage.waitForResponse(response=>{
    const url=new URL(response.url());
-   return url.pathname==='/api/capacity/cargo-space-photos'&&url.searchParams.get('vehicleId')===owned.vehicleId;
+   return url.pathname==='/api/capacity/cargo-space-photos'&&url.searchParams.get('vehicleId')===owned.vehicleId&&url.searchParams.get('routeId')===currentRouteId;
   },{timeout:45000});
   await driverPage.goto('/app/home',{waitUntil:'domcontentloaded'});
   const plannedCapacity=driverPage.getByTestId('capacity-summary')
@@ -295,11 +313,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await expect(driverPanel.getByRole('button',{name:'Save photo',exact:true})).toHaveCount(0);
   expect(checked(await db.from('cargo_space_photos').select('id').eq('vehicle_id',owned.vehicleId))).toHaveLength(0);
   await picker.setInputFiles(imageFile);
-  const uploadResponse=driverPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/cargo-space-photos'&&response.request().method()==='POST');
-  await driverPanel.getByRole('button',{name:'Save photo',exact:true}).click();
-  const upload=await uploadResponse;
-  expect(upload.status()).toBe(201);
-  owned.photoId=(await upload.json() as {photo:{id:string}}).photo.id;manifest();expect(owned.photoId).toMatch(uuid);
+  owned.photoId=await saveDriverPhoto(driverPage,driverPanel);manifest();expect(owned.photoId).toMatch(uuid);
   const photo=checked(await db.from('cargo_space_photos').select('storage_path,uploaded_by,state,created_at,route_id')
    .eq('id',owned.photoId).single());
   expect(photo.route_id).toBe(currentRouteId);expect(photo.uploaded_by).toBe(owned.driverId);expect(photo.state).toBe('ACTIVE');
@@ -400,10 +414,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await routeControls.locator('summary').click();
   await expect(routeControls.getByLabel('Photo for',{exact:true})).toHaveValue(routeId,{timeout:30000});
   await routeControls.getByLabel('Choose photo',{exact:true}).setInputFiles(imageFile);
-  const routeUpload=routeDriver.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/cargo-space-photos'&&response.request().method()==='POST');
-  await routeControls.getByRole('button',{name:'Save photo',exact:true}).click();
-  const savedRoutePhoto=await routeUpload;expect(savedRoutePhoto.status()).toBe(201);
-  owned.routePhotoId=(await savedRoutePhoto.json()).photo.id;manifest();
+  owned.routePhotoId=await saveDriverPhoto(routeDriver,routeControls);manifest();
   expect(checked(await db.from('cargo_space_photos').select('route_id').eq('id',owned.routePhotoId).single()).route_id).toBe(routeId);
   await routePanel.getByRole('button',{name:'Refresh',exact:true}).click();
   await expect(routePanel.getByText(/^Photo received /)).toBeVisible({timeout:30000});

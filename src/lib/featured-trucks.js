@@ -1,3 +1,4 @@
+import {formatWeekdayDate} from './date-calendar.js';
 const FEATURED_TRUCK_DAYS=Object.freeze([
   {key:'mini-trucks',label:'Mini trucks',shortLabel:'Mini',configurations:['Mini Open Body Truck','Mini Stake Body Truck','Mini Box Truck']},
   {key:'cargo-vans',label:'Cargo vans',shortLabel:'Cargo vans',configurations:['Cargo van']},
@@ -34,7 +35,7 @@ export function featuredTruckTypeForDate(date){
 export function featuredTruckWeekForDate(date){
   const value=validDate(date);const anchor=new Date(`${value}T12:00:00Z`);const day=anchor.getUTCDay();
   anchor.setUTCDate(anchor.getUTCDate()-(day===0?6:day-1));
-  return FEATURED_TRUCK_DAYS.map((entry,index)=>{const current=new Date(anchor);current.setUTCDate(anchor.getUTCDate()+index);const iso=current.toISOString().slice(0,10);return {...entry,date:iso,dateLabel:new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'}).format(current),day:new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'long'}).format(current)};});
+  return FEATURED_TRUCK_DAYS.map((entry,index)=>{const current=new Date(anchor);current.setUTCDate(anchor.getUTCDate()+index);const iso=current.toISOString().slice(0,10);return {...entry,date:iso,dateLabel:formatWeekdayDate(iso,'en-US'),day:new Intl.DateTimeFormat('en-US',{timeZone:'UTC',weekday:'long'}).format(current)};});
 }
 
 export function selectBalancedFeaturedTruckRows(rows,configurations,limit=8){

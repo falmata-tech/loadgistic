@@ -24,3 +24,27 @@ export function locationSourceSvg(value){
   };
   return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]}</svg>`;
 }
+
+// Capacity badges identify the published fix. A planned corridor midpoint,
+// selected device setting or unattributed synthetic position has no device badge.
+/** @param {{source?:unknown,exampleSource?:unknown,visible?:boolean,latitude?:unknown,longitude?:unknown,simulated?:boolean}} position */
+export function capacityPositionSource({source,exampleSource,visible,latitude,longitude}){
+ const coordinate=(value,bound)=>{
+  if(typeof value!=='number'&&(typeof value!=='string'||!value.trim()))return false;
+  const number=Number(value);return Number.isFinite(number)&&Math.abs(number)<=bound;
+ };
+ if(visible===false||!coordinate(latitude,90)||!coordinate(longitude,180))return null;
+ if(source==='EXAMPLE')return exampleSource==='GPS'||exampleSource==='MOBILE'?exampleSource:null;
+ const kind=locationSourceKind(source);
+ return kind==='GPS'||kind==='MOBILE'?kind:null;
+}
+export function capacityPositionSourceLabel(position){
+ const kind=capacityPositionSource(position);
+ if(!kind)return '';
+ if(position.source==='EXAMPLE'||position.simulated)return kind==='GPS'?'Simulated GPS device':'Simulated driver phone';
+ return locationSourceLabel(kind);
+}
+export function capacityReportPosition(item){
+ return {source:item.location_source,exampleSource:item.example_location_source,visible:item.current_signal_geometry_visible,
+  latitude:item.location_lat,longitude:item.location_lng,simulated:item.location_is_demo===true};
+}

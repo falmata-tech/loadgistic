@@ -4,13 +4,15 @@ import {CalendarDays, MapPin, Route} from 'lucide-react';
 import {useRouter} from 'next/navigation';
 import {Text,useTranslation} from './localization';
 import {EthiopiaPlaceInput} from './ethiopia-place-input';
+import {RouteStops} from './route-stops';
+import {routeReportTime} from '@/lib/capacity-space-estimate.js';
 import {DateTimePicker} from './date-picker';
 import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripLegInput,tripPlanPath,startTripCommand,validSpaceEstimate,type TripPlan,type TripPlace,type TripLeg} from '@/lib/trip-plan';
 import {capacityJourneyInput} from '@/lib/capacity-journey.js';
 
 export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>void}){
  const router=useRouter();
- const {t}=useTranslation(),[open,setOpen]=React.useState(false),[data,setData]=React.useState(null as TripPlan|null);
+ const {t,locale}=useTranslation(),[open,setOpen]=React.useState(false),[data,setData]=React.useState(null as TripPlan|null);
  const [index,setIndex]=React.useState(null as number|null),[points,setPoints]=React.useState([] as Partial<TripPlace>[]),[starts,setStarts]=React.useState(''),[ends,setEnds]=React.useState(''),[inquiries,setInquiries]=React.useState(false);
  const [reserved,setReserved]=React.useState('');
  const [remove,setRemove]=React.useState(-1),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),lock=React.useRef(false);
@@ -39,6 +41,8 @@ export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>voi
    const value=await res.json();if(!res.ok)throw Error(value.error?.message);setData(value);setIndex(null);setRemove(-1);router.refresh();
   }catch(e){setError(e instanceof Error?e.message:'Could not load the trip plan.');}finally{lock.current=false;setBusy(false);}
  }
+ const startingIndex=data?.legs.findIndex((leg:TripLeg)=>leg.route_id===starting)??-1;
+ const startingLeg=data?.legs[startingIndex];
  if(!open)return <button type="button" className="button secondary" onClick={()=>{setOpen(true);void load();}}><Text message="Manage planned routes"/></button>;
  return <section className="trip-plan-panel capacity-signal-dialog-body"><h3><Text message="Planned routes"/></h3>
  {error&&<p role="alert">{t(error)} <button type="button" onClick={()=>void load()}><Text message="Refresh"/></button></p>}
@@ -46,13 +50,13 @@ export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>voi
  {data&&index===null&&!starting&&<>
   {data.primary.length>1&&<article className="trip-route-row trip-route-current">
    <small className="trip-route-kind"><MapPin aria-hidden="true"/><Text message="Current route"/></small>
-   <strong>{data.primary.map((p:TripPlace)=>p.label).join(' → ')}</strong>
+   <RouteStops kind="current" labels={data.primary.map((p:TripPlace)=>p.label)}/>
    <button type="button" className="button secondary small" onClick={()=>setOpen(false)}><Text message="Edit current route"/></button>
   </article>}
   {data.legs.map((leg:TripLeg,i:number)=><article key={leg.route_id||i} className="trip-route-row">
    <small className="trip-route-kind"><Route aria-hidden="true"/><Text message="Planned route"/></small>
-   <strong>{leg.route_points.map(p=>p.label).join(' → ')}</strong>
-   <p className="trip-route-date"><CalendarDays aria-hidden="true"/>{leg.starts&&leg.ends?capacityJourneyInput(leg.starts).replace('T',' ')+' – '+capacityJourneyInput(leg.ends).replace('T',' ')+' EAT':t('Dates not provided')}</p>
+   <RouteStops kind="leg" routeIndex={i} labels={leg.route_points.map(p=>p.label)}/>
+   <p className="trip-route-date"><CalendarDays aria-hidden="true"/>{leg.starts&&leg.ends?routeReportTime(leg.starts,locale)+' – '+routeReportTime(leg.ends,locale)+' EAT':t('Dates not provided')}</p>
    <div className="trip-route-estimate">
     <small>{leg.reserved==null?t('Reservation estimate not reported'):t('About {reserved}% reserved · {free}% available',{reserved:leg.reserved,free:100-leg.reserved})}</small>
     {leg.reserved!=null&&<span className="truck-space-track" aria-hidden="true"><span style={{width:(100-leg.reserved)+'%'}}/></span>}
@@ -65,7 +69,7 @@ export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>voi
   </article>)}
   {data.legs.length<MAX_UPCOMING_ROUTES?<button type="button" disabled={busy} className="button secondary small" onClick={()=>edit(data.legs.length)}><Text message="Add planned route"/></button>:<small>{t(ROUTE_LIMIT_MESSAGE)}</small>}
  </>}
- {data&&starting&&<fieldset className="stack" disabled={busy}><legend><Text message="Start route"/></legend><strong>{(data as TripPlan).legs.find(l=>l.route_id===starting)?.route_points.map(p=>p.label).join(' → ')}</strong>
+ {data&&starting&&startingLeg&&<fieldset className="stack" disabled={busy}><legend><Text message="Start route"/></legend><RouteStops kind="leg" routeIndex={startingIndex} labels={startingLeg.route_points.map((p:TripPlace)=>p.label)}/>
  <label><Text message="Space available now (%)"/><input type="number" min="0" max="100" step="1" inputMode="numeric" placeholder="0–100" value={free} onChange={e=>setFree(e.target.value)}/></label><small><Text message="This estimate replaces the current capacity on your network map."/></small>
  {free==='100'&&<label><Text message="Accepted loads"/><select value={loadType} onChange={e=>setLoadType(e.target.value)}><option value="">{t('Choose')}</option><option value="FTL">{t('Full truckload')}</option><option value="PTL">{t('Partial load')}</option><option value="BOTH">{t('Both')}</option></select></label>}
  <div><button className="button small" type="button" disabled={!validSpaceEstimate(free)||(free==='100'&&!loadType)} onClick={()=>void start()}><Text message="Confirm and start route"/></button> <button className="button secondary small" type="button" onClick={()=>setStarting('')}><Text message="Cancel"/></button></div></fieldset>}

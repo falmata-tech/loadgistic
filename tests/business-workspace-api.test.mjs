@@ -27,6 +27,16 @@ test('verified identity adapter validates cookie/bearer with Auth and never trus
  h.setIdentity({id:actor,email:'synthetic@example.test'});await assert.rejects(h.http.businessActor(request()),/VERIFIED_EMAIL_REQUIRED/);
  h.setIdentity(null);await assert.rejects(h.http.businessActor(request()),/SIGN_IN_REQUIRED/);
 });
+test('cookie and bearer requests distinguish unavailable Auth from an invalid session and never proceed',async()=>{
+ const h=harness();
+ for(const [authError,status] of [[{status:504,code:'request_timeout'},503],[{status:0,name:'AuthRetryableFetchError'},503],[{status:429},429],[{status:403,code:'bad_jwt'},401]]){
+  h.setError(authError);
+  for(const headers of [{},{authorization:'Bearer synthetic-token'}]){
+   await assert.rejects(h.http.businessActorIdentity(request('',{},headers),true),error=>h.http.businessFailure(error).status===status);
+  }
+ }
+ assert.equal(h.events.includes('own-projection'),false);
+});
 test('mutations require origin and content consent; body limits, private headers and sanitized errors hold',async()=>{
  const h=harness();await assert.rejects(h.http.businessActor(request('',{}, {origin:'https://foreign.test'})),/INVALID_ORIGIN/);
  h.setPolicy(false);await assert.rejects(h.http.businessActor(request('',{})),/POLICY_REQUIRED/);

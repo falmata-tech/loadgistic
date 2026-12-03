@@ -4,7 +4,8 @@ import {MapContainer,Polyline,useMap,useMapEvents} from 'react-leaflet';
 import L from 'leaflet';
 import {ChevronLeft,Search,SlidersHorizontal,X} from 'lucide-react';
 import {MapCalloutMarker} from './map-marker-callout-leaflet';
-import {directoryCalloutLayout,directoryPinSize} from '@/lib/directory-callout-layout.js';
+import {directoryClusterZoom} from '@/lib/directory-cluster-zoom.js';
+import {directoryLayoutWithOverflow,directoryPinSize} from '@/lib/directory-callout-layout.js';
 import {directoryMarkerHtml,DirectoryRowArt} from './directory-marker-art';
 import {directoryClusterStyle,directoryEntryArt} from '@/lib/directory-marker-art';
 import {useDirectoryNavigation,type DirectoryCamera} from '@/lib/use-directory-navigation';
@@ -27,11 +28,12 @@ function Camera({points,restore,remember}:{points:Point[];restore:DirectoryCamer
  React.useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize());observer.observe(map.getContainer());return()=>observer.disconnect();},[map]);
  return null;
 }
-function DirectoryPins({groups,selected,onChoose,onOverflow}:{groups:DirectoryMarker[][];selected:boolean;onChoose:(group:DirectoryMarker[])=>void;onOverflow:(keys:string[])=>void}){
+function DirectoryPins({groups,selected,onChoose,onOverflow,onDrill}:{onDrill:()=>void;groups:DirectoryMarker[][];selected:boolean;onChoose:(group:DirectoryMarker[])=>void;onOverflow:(keys:string[])=>void}){
  const {t}=useTranslation();
  const map=useMap(),[,revise]=React.useState(0);
+ const zooming=React.useRef(false);
  const redraw=()=>revise((n:number)=>n+1);
- useMapEvents({moveend:redraw,zoomend:redraw,resize:redraw});
+ useMapEvents({moveend:()=>{zooming.current=false;redraw();},zoomend:redraw,resize:redraw});
  const {x:width,y:height}=map.getSize();
  const indexed=new Map(groups.map(g=>[g[0].key,g]));
  const records=groups.map(([m,...others])=>{
@@ -42,14 +44,22 @@ function DirectoryPins({groups,selected,onChoose,onOverflow}:{groups:DirectoryMa
  const controls=[...map.getContainer().parentElement!.querySelectorAll('[data-directory-tools] button,.leaflet-control-attribution')].map(el=>{
   const r=el.getBoundingClientRect();return {left:r.left-rect.left,right:r.right-rect.left,top:r.top-rect.top,bottom:r.bottom-rect.top};
  });
- const layout=directoryCalloutLayout(records,[width,height],controls);
+ const layout=directoryLayoutWithOverflow(records,[width,height],controls);
  const unavailable=JSON.stringify(layout.unplaced);
  React.useEffect(()=>{onOverflow(JSON.parse(unavailable));},[onOverflow,unavailable]);
+ function activate(members:DirectoryMarker[]){
+  if(zooming.current)return;
+  const next=members.length>1?directoryClusterZoom(map.getZoom(),map.getMaxZoom()):null;
+  if(next===null){onChoose(members);return;}
+  const bounds=L.latLngBounds(members.map(m=>L.latLng(m.point[1],m.point[0])));
+  zooming.current=true;onDrill();
+  map.setView(bounds.getCenter(),next,{animate:!window.matchMedia('(prefers-reduced-motion: reduce)').matches,duration:.25});
+ }
  return layout.pins.map(slot=>{
   const members:DirectoryMarker[]=slot.keys.flatMap((key:string)=>indexed.get(key)||[]),m=members[0];
   const cluster=members.length>1?directoryClusterStyle(m.company,selected):null;
   const label=(cluster?t(cluster.label)+' ('+members.length+') — ':'')+members.map(directoryMarkerLabel).join(' / ');
-  return <MapCalloutMarker key={label} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} offset={slot.offset as Point} position={[m.point[1],m.point[0]]} className={styles.marker} tipColor={cluster?.ring} shape={cluster&&!cluster.round?'rect':'round'} cornerRadius={cluster&&!cluster.round?12:0} html={directoryMarkerHtml(members,selected,t)} label={label} onClick={()=>onChoose(members)}/>;
+  return <MapCalloutMarker key={label} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} offset={slot.offset as Point} position={[m.point[1],m.point[0]]} className={styles.marker} tipColor={cluster?.ring} shape={cluster&&!cluster.round?'rect':'round'} cornerRadius={cluster&&!cluster.round?12:0} html={directoryMarkerHtml(members,selected,t)} label={label} onClick={()=>activate(members)}/>;
  });
 }
 export default function TransporterDirectoryMap({handle='',business=false,signedIn=false,initialQuery='',workspaceId}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string;workspaceId?:string}){
@@ -94,11 +104,12 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
  function closeChooser(){if(clusterKeys.length)nav.back();else setList(false);}
  return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={styles.stage}><div className={styles.canvas}>
   <MapContainer center={[9,39.5]} zoom={5} zoomControl={false} className={styles.map}><BaseMapTiles/><Camera points={frame} restore={nav.restored.camera} remember={nav.remember}/>
-   <DirectoryPins onOverflow={setOverflowKeys} groups={groups} selected={Boolean(provider)} onChoose={group=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key));}}/>
+   <DirectoryPins onDrill={nav.beginClusterZoom} onOverflow={setOverflowKeys} groups={groups} selected={Boolean(provider)} onChoose={group=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key));}}/>
    {truck?.routes.map((route,i)=><Polyline key={truck.id+i} positions={route.map(s=>[s.point[1],s.point[0]])} pathOptions={{...capacityLeafletPaint('regular')}}/>)}
   </MapContainer>
   {!handle&&<div className={styles.tools} data-directory-tools>{provider?<button type="button" className={styles.find} aria-label={t('Show all transporters')} onClick={returnToDirectory}><ChevronLeft size={17}/><Text message="All Transporters"/></button>:<><button type="button" className={styles.find} onClick={()=>{setList(!list);setFilterOpen(false);}} aria-expanded={list}><Search size={18}/><Text message="Find transporters"/></button><button className={styles.find} aria-expanded={filterOpen} onClick={()=>{setFilterOpen(!filterOpen);setList(false);}}><SlidersHorizontal size={17}/><Text message="Filter"/>{count?' ('+count+')':''}</button></>}</div>}
   {!busy&&!error&&pool.length>0&&!mapPool.length&&!filterOpen&&!list&&<div className={styles.status}><Text message="No accounts match this search."/> <button onClick={()=>{setFilters(emptyDirectoryFilters);setQuery('');}}><Text message="Clear filters"/></button></div>}
+  {!list&&!cluster.length&&!filterOpen&&overflowByKind.length>0&&<div className={styles.overflowTray}>{overflowByKind.map(group=><button key={group[0].key} className={styles.overflowList} aria-description={t(directoryGroupLabel(group,Boolean(provider)))} onClick={()=>nav.openGroup(group.map(m=>m.key))}>{t(directoryClusterStyle(group[0].company,Boolean(provider)).label)} ({group.length})</button>)}</div>}
   {(busy||error||(!providers.length&&!busy))&&<div className={styles.status} role="status"><Text message={busy?'Loading map':error?'Could not load transporters.':'No transporters are listed here yet.'}/>{error&&<button onClick={()=>{setBusy(true);setRetry((n:number)=>n+1);}}><Text message="Retry"/></button>}</div>}
   </div>
   {filterOpen&&<section className={styles.panel}><div className={styles.head}><strong><Text message="Directory filters"/></strong><button className={styles.dismiss} aria-label={t('Close')} onClick={()=>setFilterOpen(false)}><X size={18}/></button></div><div className={styles.scroll}>{(Object.keys(directoryFilterLabels) as DirectoryFilterKey[]).map(key=><label key={key}>{t(directoryFilterLabels[key])}<select value={(filters as DirectoryFilters)[key]} onChange={e=>updateFilter(key,e.target.value)}><option value="">{t('Any')}</option>{directoryOptions(pool,key,filters).map(value=><option key={value} value={value}>{key==='base'||key==='from'||key==='to'?value:t(value)}</option>)}</select></label>)}</div><div className={styles.head}><button onClick={()=>{setFilters(emptyDirectoryFilters);setQuery('');}}><Text message="Clear filters"/></button><button className="button small" onClick={()=>setFilterOpen(false)}>{t('Show results')} ({mapPool.length})</button></div></section>}
@@ -110,5 +121,5 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
    ):(cluster as DirectoryMarker[]).map(m=><button className={styles.row} key={m.key} aria-label={directoryMarkerLabel(m)} onClick={()=>select(m.provider,m.truck)}><DirectoryRowArt marker={m}/><span className={styles.vehicleText}><strong>{provider&&m.truck?m.truck.name:m.provider.name}</strong><small>{provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryFleet(m.provider)?'Fleet operator':'Independent driver'),m.truck)}</small></span></button>)}{list&&!visible.length&&<Text message="No accounts match this search."/>}</div>
   </section>}
   {!filterOpen&&!list&&!cluster.length&&provider&&<DirectoryCard workspaceId={workspaceId} provider={provider} truck={truck} handle={handle} business={business} signedIn={signedIn} close={closeCard} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}
- </div>{!list&&!cluster.length&&!filterOpen&&overflowByKind.map(group=><button key={group[0].key} className={styles.overflowList} onClick={()=>nav.openGroup(group.map(m=>m.key))}>{t(directoryGroupLabel(group,Boolean(provider)))} ({group.length})</button>)}{!handle&&mapPool.some(p=>p.example)&&<small className={styles.exampleNotice}><Text message="This directory includes example profiles."/></small>}</div>;
+ </div>{!handle&&mapPool.some(p=>p.example)&&<small className={styles.exampleNotice}><Text message="This directory includes example profiles."/></small>}</div>;
 }

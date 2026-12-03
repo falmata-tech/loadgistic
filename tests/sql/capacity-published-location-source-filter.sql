@@ -8,7 +8,7 @@ do $test$
 declare provider_id uuid:=gen_random_uuid();viewer_id uuid:=gen_random_uuid();foreign_id uuid:=gen_random_uuid();
  profile_id uuid:=gen_random_uuid();truck uuid;capacity_id uuid;workspace uuid;foreign_workspace uuid;connection_id uuid;
  origin_ref text;destination_ref text;digest text:=encode(gen_random_bytes(32),'hex');
- query jsonb;payload jsonb;source_name text;selected text;other_source text;legacy_before jsonb;legacy_time timestamptz;
+ query jsonb;payload jsonb;source_name text;illustration text;selected text;other_source text;legacy_before jsonb;legacy_time timestamptz;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
   (provider_id,provider_id||'@example.invalid',now(),'{}'),
@@ -39,13 +39,14 @@ begin
 
  -- The published source, rather than the selected device or driver intent, is
  -- the searchable fact. This local-only update isolates each source predicate.
- foreach source_name in array array['DEVICE_OBSCURED','TELEMATICS'] loop
-  selected:=case source_name when 'DEVICE_OBSCURED' then 'MOBILE' when 'TELEMATICS' then 'GPS' end;
+ for source_name,illustration,selected in select * from (values
+  ('DEVICE_OBSCURED',null::text,'MOBILE'),('TELEMATICS',null::text,'GPS'),('EXAMPLE','GPS','GPS'),('EXAMPLE','MOBILE','MOBILE')
+ ) scenarios(stored,illustrative,filter_value) loop
   other_source:=case selected when 'GPS' then 'MOBILE' else 'GPS' end;
-  update capacities set location_source=source_name where id=capacity_id;
+  update capacities set location_source=source_name,example_location_source=illustration where id=capacity_id;
   query:=jsonb_build_object('capacity_id',capacity_id,'location_source',selected,'status','EMPTY','vehicle_category','Mini Box Truck');
   select p.payload into payload from public_capacity_page(query,null,null,14) p;
-  perform pg_temp.assert_source(payload->>'id'=capacity_id::text and payload->>'location_source'=source_name,'PUBLIC_SOURCE_MATCH_'||selected);
+  perform pg_temp.assert_source(payload->>'id'=capacity_id::text and payload->>'location_source'=source_name and (payload->>'example_location_source') is not distinct from illustration,'PUBLIC_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=1 from capacity_search_public_rows(query,null,null,14)),'PUBLIC_SEARCH_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from public_capacity_page(query||jsonb_build_object('location_source',other_source),null,null,14)),'PUBLIC_SOURCE_MISMATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=1 from public_capacity_page(query||jsonb_build_object('location_source','GPS,MOBILE'),null,null,14)),'PUBLIC_SOURCE_OR_'||selected);
@@ -55,14 +56,15 @@ begin
  end loop;
 
  perform set_provider_capacity_sharing(provider_id,truck,'PRIVATE');
- foreach source_name in array array['DEVICE_OBSCURED','TELEMATICS'] loop
-  selected:=case source_name when 'DEVICE_OBSCURED' then 'MOBILE' when 'TELEMATICS' then 'GPS' end;
+ for source_name,illustration,selected in select * from (values
+  ('DEVICE_OBSCURED',null::text,'MOBILE'),('TELEMATICS',null::text,'GPS'),('EXAMPLE','GPS','GPS'),('EXAMPLE','MOBILE','MOBILE')
+ ) scenarios(stored,illustrative,filter_value) loop
   other_source:=case selected when 'GPS' then 'MOBILE' else 'GPS' end;
-  update capacities set location_source=source_name where id=capacity_id;
+  update capacities set location_source=source_name,example_location_source=illustration where id=capacity_id;
   query:=jsonb_build_object('capacity_id',capacity_id,'location_source',selected,'status','EMPTY');
   perform pg_temp.assert_source((select count(*)=0 from public_capacity_page(query,null,null,14)),'PRIVATE_PUBLIC_LEAK_'||selected);
   select p.payload into payload from account_capacity_filtered_page(viewer_id,digest,null,null,14,query) p;
-  perform pg_temp.assert_source(payload->>'id'=capacity_id::text and payload->>'location_source'=source_name,'PRIVATE_SOURCE_MATCH_'||selected);
+  perform pg_temp.assert_source(payload->>'id'=capacity_id::text and payload->>'location_source'=source_name and (payload->>'example_location_source') is not distinct from illustration,'PRIVATE_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((account_capacity_search_results(viewer_id,digest,query)->>'total')::integer=1,'PRIVATE_SEARCH_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from account_capacity_filtered_page(viewer_id,digest,null,null,14,query||jsonb_build_object('location_source',other_source))),'PRIVATE_SOURCE_MISMATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from account_capacity_filtered_page(foreign_id,digest,null,null,14,query)),'PRIVATE_GRANT_BYPASS_'||selected);

@@ -2,6 +2,7 @@
 import React from 'react';
 import {ArrowUpRight,ChevronLeft,ChevronRight,MapPin,Maximize2,Minimize2,Network,PackageCheck,Route,ShieldCheck,Truck,Users,X} from 'lucide-react';
 import {ProfileOriginLink} from './profile-origin-navigation';
+import {RouteStops} from './route-stops';
 import {DirectoryRowArt} from './directory-marker-art';
 import {directoryEntryArt} from '@/lib/directory-marker-art';
 import {Text,useTranslation} from './localization';
@@ -55,7 +56,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
     {baseCity}
     {facts.length>0&&<ul className={s.proofs}>{facts.map(f=><li key={f}><ShieldCheck size={14}/>{t(f)}</li>)}</ul>}
     <div className={s.routeTitle}><Route size={16}/><strong><Text message="Preferred route"/></strong></div>
-    {truck.routes.length?truck.routes.map((route,i)=><p className={s.corridor} key={i}>{directoryCorridorLabels(route).join(' ↔ ')}</p>):<p className={s.muted}><Text message="No preferred route published."/></p>}
+    {truck.routes.length?truck.routes.map((route,i)=><div className={s.corridor} key={i}><RouteStops labels={directoryCorridorLabels(route)} kind="regular"/></div>):<p className={s.muted}><Text message="No preferred route published."/></p>}
     {inspectVehicle?<a className={s.back} href={inspectVehicle}><Text message="Vehicle details"/><ChevronRight size={15}/></a>:null}
     {(truck.routes.length>0||provider.base)&&<p className={s.muted}><Text message={truck.routes.length?'The truck pin marks its preferred corridor.':'The pin marks the transporter’s base city.'}/></p>}
    </div>}

@@ -75,6 +75,11 @@ test('selected truck has centered readable modals and a separate attached exit r
  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(truck.id)}`);
  const drawer=page.locator('#capacity-filter-drawer'),card=page.locator('.capacity-info-card'),marker=page.locator('.capacity-truck-map-marker.selected'),exit=page.locator('.capacity-truck-exit');
  await expect(marker).toBeVisible({timeout:30000});await expect(drawer).toBeHidden();await expect(card).toHaveCount(0);
+ const sourceBadge=marker.locator('[data-source="MOBILE"]');
+ await expect(sourceBadge).toHaveCount(1);
+ await expect(sourceBadge).toHaveAttribute('title',/Driver’s phone|Simulated driver phone/);
+ await expect(marker).toHaveAccessibleName(/Driver’s phone|Simulated driver phone/);
+ await expect(sourceBadge.locator('svg rect')).toHaveCount(1);
  const truckControl=page.locator('.map-info-bubble.truck'),location=card.getByRole('button',{name:'Approximate location',exact:true}),regular=page.locator('.map-info-bubble.regular'),capacity=page.getByRole('button',{name:'Current route',exact:true});
  const before=await cameraView(page);
  await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'View truck profile',exact:true})).toHaveCount(1);
@@ -102,7 +107,7 @@ test('selected truck has centered readable modals and a separate attached exit r
  await page.mouse.click(mapBox.x+5,mapBox.y+mapBox.height/2);await expect(card).toHaveCount(0);
  await truckControl.click();await location.click();await expect(card).toHaveCSS('border-top-color','rgb(47, 112, 218)');
  await card.getByRole('button',{name:'Close map signal details'}).click();
- await regular.click();await expect(card).toHaveCSS('border-top-color','rgb(115, 84, 154)');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-summary')).toHaveText(/Addis Ababa.*Adama/);
+ await regular.click();await expect(card).toHaveCSS('border-top-color','rgb(100, 123, 152)');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
  expect(await cameraView(page)).toEqual(before);

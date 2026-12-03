@@ -1,3 +1,4 @@
+import * as colors from '../src/lib/capacity-status-presentation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,7 +11,7 @@ function load(file,imports){
  const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports={};new Function('require','exports',code)(name=>{assert.ok(name in imports,name);return imports[name];},exports);return exports;
 }
-const art=load('src/lib/directory-marker-art.ts',{'./transporter-directory':directory,'./vehicle-configurations':configurations});
+const art=load('src/lib/directory-marker-art.ts',{'./capacity-status-presentation.js':colors,'./transporter-directory':directory,'./vehicle-configurations':configurations});
 const {directoryMarkerHtml}=load('src/components/directory-marker-art.tsx',{'@/lib/directory-marker-art':art,'react/jsx-runtime':{},'./transporter-directory.module.css':{default:new Proxy({},{get:(_,k)=>k})}});
 const box={company:false,truck:{configuration:'Mini Box Truck'}},cargo={company:false,truck:{configuration:'Small Cargo Van'}},fleet={company:true};
 

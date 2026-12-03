@@ -1,3 +1,4 @@
+import {capacityStatusPresentation} from '../../../src/lib/capacity-status-presentation.js';
 import {profileVehicleNumber} from '../../../src/lib/vehicle-number.js';
 import {vehicleConfigurationImage} from '../../../src/lib/vehicle-configurations.ts';
 import {directoryGroupKind,directoryFleet,directorySelectedTruck} from '../../../src/lib/transporter-directory.ts';
@@ -30,18 +31,18 @@ test('Featured keeps blocked accounts out of the compact board and opens only el
  const truck={slot:1,handle:'long-company',name:'Long commercial transporter name that must wrap',fleetSize:3,isCompany:true,portrait:'/portrait.jpg',place:'Adama, Ethiopia',available:true};
  const feature={headline:'Daily Featured Transport Providers',introduction:'Today’s public programme.',date:'2026-10-13',start:'22:30',end:'23:59',programme:[{kind:'PROVIDER',slot:1,timeLabel:'22:30–23:59',startsAt:'',endsAt:''}],trucks:[truck,{...truck,slot:2,handle:'blocked-company',name:'Hidden account'}],sponsors:[],tiktokUrl:'',tiktokStatus:'NOT_SCHEDULED'};
  const component=screen('../src/screens/featured.tsx',feature,{useBlockedProviders:()=>({blocked:['blocked-company']})}).default,tree=component(),all=nodes(tree),text=renderedText(tree);
- for(const value of [FEATURED_PUBLIC_HEADING,truck.name,'10:30PM–11:59PM EAT'])assert.ok(text.includes(value),value);assert.match(text,/3\s+vehicles/);assert.ok(!text.includes('Daily Featured Transport Providers'),'the saved generic headline does not duplicate the programme heading');
+ for(const value of [FEATURED_PUBLIC_HEADING,truck.name,'10:30 PM–11:59 PM EAT'])assert.ok(text.includes(value),value);assert.match(text,/3\s+vehicles/);assert.ok(!text.includes('Daily Featured Transport Providers'),'the saved generic headline does not duplicate the programme heading');
  assert.ok(!text.includes('How Featured works')&&!text.includes('A rotating showcase, not a ranking.'));
  assert.ok(!text.includes('No TikTok LIVE broadcast')&&!text.includes('Watch live on TikTok')&&!text.includes('Confirm current documents, capacity, cargo fit, price, and timing directly.'));
  assert.equal(all.filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0,'an unconfigured broadcast leaves the daily lineup alone');
  assert.ok(!text.includes('Hidden account'));const tiles=all.filter(node=>node.props?.testID==='featured-account-tile');assert.equal(tiles.length,1);assert.equal(tiles[0].props.accessibilityRole,'button');assert.match(tiles[0].props.accessibilityLabel,/Long commercial transporter name.*3 vehicles/);
- const empty=renderedText(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default());assert.ok(empty.includes(FEATURED_PUBLIC_HEADING));assert.ok(empty.includes('10:30PM–11:59PM EAT'));assert.ok(empty.includes('No Transport Providers are scheduled today.'));
+ const empty=renderedText(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default());assert.ok(empty.includes(FEATURED_PUBLIC_HEADING));assert.ok(empty.includes('10:30 PM–11:59 PM EAT'));assert.ok(empty.includes('No Transport Providers are scheduled today.'));
  assert.equal(all.filter(node=>node.type==='Link').length,1,'only Capacity is linked until a tile is selected');
  assert.ok(all.filter(node=>node.type==='Text'&&node.props.accessibilityRole==='header').every(node=>node.props.style.fontSize<=22),'card headings do not reuse the oversized global title');
  let stateIndex=0;const selected=screen('../src/screens/featured.tsx',feature,{useBlockedProviders:()=>({blocked:['blocked-company']}),useState:initial=>[++stateIndex===3?truck:typeof initial==='function'?initial():initial,()=>{}]}).default();const selectedNodes=nodes(selected);
  assert.ok(renderedText(selected).includes(truck.place));assert.ok(selectedNodes.some(node=>node.type==='Modal'&&node.props.onRequestClose));
  assert.deepEqual(selectedNodes.filter(node=>node.type==='Link').map(node=>node.props.href),['/',{pathname:'/transporter',params:{handle:'long-company'}},{pathname:'/',params:{provider:'long-company'}}]);
- const scheduledFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'SCHEDULED'};const scheduledText=renderedText(screen('../src/screens/featured.tsx',scheduledFeature,{useBlockedProviders:()=>({blocked:[]})}).default());assert.ok(scheduledText.includes('TikTok LIVE broadcast planned · 10:30PM EAT'));
+ const scheduledFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'SCHEDULED'};const scheduledText=renderedText(screen('../src/screens/featured.tsx',scheduledFeature,{useBlockedProviders:()=>({blocked:[]})}).default());assert.ok(scheduledText.includes('TikTok LIVE broadcast planned · 10:30 PM EAT'));
  const liveFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'LIVE'};const liveTree=screen('../src/screens/featured.tsx',liveFeature,{useBlockedProviders:()=>({blocked:[]})}).default(),liveNodes=nodes(liveTree),liveText=renderedText(liveTree);assert.ok(liveText.includes('TikTok LIVE broadcast is on now'));assert.ok(liveNodes.some(node=>node.type==='ExternalButton'&&node.props.label==='Watch live on TikTok'));
  for(const status of ['NOT_SCHEDULED','ENDED']){const hidden=screen('../src/screens/featured.tsx',{...liveFeature,tiktokStatus:status},{useBlockedProviders:()=>({blocked:[]})}).default(),hiddenText=renderedText(hidden);assert.ok(hiddenText.includes(truck.name));assert.ok(!hiddenText.includes('TikTok LIVE broadcast'));assert.equal(nodes(hidden).filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0);}
 });
@@ -211,7 +212,7 @@ test('vehicle links on the embedded directory require an example preview or the 
 });
 
 test('multiple vehicles on the native directory draw only a neutral count; companies and individual vehicles keep their own artwork',()=>{
- const {directoryMarkerArt,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg}=compile('../../../src/lib/directory-marker-art.ts',{vehicleConfigurationImage,directoryGroupKind,directoryFleet,directorySelectedTruck});
+ const {directoryMarkerArt,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg}=compile('../../../src/lib/directory-marker-art.ts',{capacityStatusPresentation,vehicleConfigurationImage,directoryGroupKind,directoryFleet,directorySelectedTruck});
  const art=compile('../src/components/directory-marker-art.tsx',{...host,directoryMarkerArt,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg,SvgXml:'SvgXml'}).DirectoryMarkerArt;
  const a={company:false,truck:{configuration:'Cargo van'}},b={company:false,truck:{configuration:'Pickup truck'}},fleet={company:true};
  const vehicles=nodes(art({group:[a,b]}));assert.equal(vehicles.filter(node=>node.text==='2').length,1);assert.equal(vehicles.some(n=>n.type==='Image'||n.type==='SvgXml'),false);

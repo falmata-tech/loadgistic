@@ -554,9 +554,9 @@ test('a private broker sees current space and the reserved estimate on the match
   expect(await currentPath.getAttribute('d')).not.toEqual(await reversePath.getAttribute('d'));
   const legLines=page.locator('.map-planned-leg');
   await expect(currentPath).toHaveAttribute('stroke','#155eef');
-  await expect(legLines.nth(0)).toHaveAttribute('stroke','#087b75');
-  await expect(legLines.nth(1)).toHaveAttribute('stroke','#155766');
-  await expect(page.locator('.map-regular-corridor').first()).toHaveAttribute('stroke','#73549a');
+  await expect(legLines.nth(0)).toHaveAttribute('stroke','#233658');
+  await expect(legLines.nth(1)).toHaveAttribute('stroke','#1245ac');
+  await expect(page.locator('.map-regular-corridor').first()).toHaveAttribute('stroke','#647b98');
   expect(await legLines.nth(0).getAttribute('stroke-dasharray')).not.toEqual(await legLines.nth(1).getAttribute('stroke-dasharray'));
   await expect(page.locator('.capacity-route-index')).toHaveText(['1','2']);
 

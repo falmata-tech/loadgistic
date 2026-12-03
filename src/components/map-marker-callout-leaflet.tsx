@@ -2,6 +2,7 @@
 import React from 'react';
 import L from 'leaflet';
 import {Marker,Tooltip,useMap,useMapEvents} from 'react-leaflet';
+import {locationSourceSvg} from '@/lib/location-source.js';
 import {markerCallout} from '@/lib/map-marker-callout.js';
 
 type Pair=[number,number];
@@ -37,14 +38,18 @@ export function MapCalloutMarker({position,size,className,html,label,spread,face
   const offset:Pair=horizontal?[Math.sign(dx)*size[0]/2,0]:[0,Math.sign(dy)*size[1]/2];
   contents=React.cloneElement(tooltip,{direction,offset});
  }
- return <Marker position={position} icon={icon} title={label} alt={label} keyboard={Boolean(onClick)} interactive={interactive||Boolean(onClick)} eventHandlers={onClick?{click:onClick}:undefined}>{contents}</Marker>;
+ return <Marker position={position} icon={icon} title={label} alt={label} keyboard={Boolean(onClick)} interactive={interactive||Boolean(onClick)} eventHandlers={onClick?{click:onClick,keydown:(event:L.LeafletKeyboardEvent)=>{
+  const key=event.originalEvent;
+  if(!key.repeat&&(key.key==='Enter'||key.key===' ')){L.DomEvent.stop(key);onClick();}
+ }}:undefined}>{contents}</Marker>;
 }
 
 // Dots, date labels and truck pictures all use the same screen-space anchor.
-export function MapPointMarker({position,radius,fill,stroke='#fff',weight=3,halo,className='',label,children,spread,interactive=true}:{position:Pair;radius:number;fill:string;stroke?:string;weight?:number;halo?:string;className?:string;label:string;children?:React.ReactNode;spread?:Pair;interactive?:boolean}){
+export function MapPointMarker({position,radius,fill,stroke='#fff',weight=3,halo,device,className='',label,children,spread,interactive=true}:{position:Pair;radius:number;fill:string;stroke?:string;weight?:number;halo?:string;device?:'GPS'|'MOBILE'|null;className?:string;label:string;children?:React.ReactNode;spread?:Pair;interactive?:boolean}){
  const outer=halo?radius+8:radius+weight/2;
  const diameter=2*outer;
  const ring=halo?`<circle class="capacity-setting-truck-marker-halo" cx="${outer}" cy="${outer}" r="${outer-2}" fill="#fff" stroke="${halo}" stroke-width="4"/>`:'';
- const html=`<svg class="map-point-art" width="${diameter}" height="${diameter}" aria-hidden="true">${ring}<circle class="${className}" cx="${outer}" cy="${outer}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${weight}"/></svg>`;
+ const symbol=device?`<svg data-source="${device}" x="${outer-7}" y="${outer-7}" width="14" height="14" color="white" aria-hidden="true">${locationSourceSvg(device)}</svg>`:'';
+ const html=`<svg class="map-point-art" width="${diameter}" height="${diameter}" aria-hidden="true">${ring}<circle class="${className}" cx="${outer}" cy="${outer}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${weight}"/>${symbol}</svg>`;
  return <MapCalloutMarker position={position} size={[diameter,diameter]} className="map-point-callout" html={html} label={label} spread={spread} tipColor={halo||(stroke==='#fff'?fill:stroke)} interactive={interactive}>{children}</MapCalloutMarker>;
 }

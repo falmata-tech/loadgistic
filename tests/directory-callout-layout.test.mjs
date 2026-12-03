@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {directoryCalloutLayout} from '../src/lib/directory-callout-layout.js';
+import {directoryCalloutLayout,directoryLayoutWithOverflow} from '../src/lib/directory-callout-layout.js';
 
 const group=(key,x,y,count=1)=>({key,point:[x,y],count});
 const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
@@ -45,4 +45,23 @@ test('co-located fleets and drivers keep independent hit areas, counts and overf
  const kinds=new Map(records.map(r=>[r.key,r.kind]));
  assert.deepEqual([...result.pins.flatMap(p=>p.keys),...result.unplaced].sort(),records.map(r=>r.key).sort());
  assert.ok(result.pins.every(pin=>pin.keys.every(key=>kinds.get(key)===pin.kind)));
+});
+
+test('cluster taps advance at most two zoom levels and open the list at city detail',async()=>{
+ const {directoryClusterZoom}=await import('../src/lib/directory-cluster-zoom.js');
+ assert.deepEqual([5,7,9,11,13].map(zoom=>directoryClusterZoom(zoom,20)),[7,9,11,13,null]);
+ assert.equal(directoryClusterZoom(12.5,18),13);
+ assert.equal(directoryClusterZoom(10,11),11);
+ assert.equal(directoryClusterZoom(11,11),null);
+ assert.equal(directoryClusterZoom(14,18),null);
+});
+test('a typed overflow tray preserves the viewport and reserves its own touch targets',()=>{
+ const records=[{...group('covered',15,12),kind:'company'},{...group('near-tray',260,207),kind:'truck'}];
+ const view=[320,250],controls=[{left:0,right:105,top:0,bottom:95}];
+ const result=directoryLayoutWithOverflow(records,view,controls);
+ assert.deepEqual(result.tray,{left:6,right:298,top:184,bottom:228});
+ assert.ok(result.unplaced.includes('covered'));
+ assert.ok(result.pins.every(p=>!intersects(p.box,result.tray)));
+ assert.deepEqual(directoryLayoutWithOverflow(records,view,controls),result);
+ assert.equal(directoryLayoutWithOverflow(records.slice(1),view,[]).tray,null);
 });

@@ -1,4 +1,5 @@
 import {verificationBadgesFromApproved,truckDocumentBadges,publicVehicleAuthorityBadges} from '../verification-summary.js';
+import {formatWeekdayDate} from '../date-calendar.js';
 import {capacityDatabaseFilters} from '../capacity-viewport.js';
 import {currentCapacityLinkFilters} from '../capacity-link.js';
 import {privatePhotoDatabaseFilters} from '../business-capacity/photo-filter.js';
@@ -66,9 +67,7 @@ function publicBoardTime(value){
   if(!value)return null;
   const date=new Date(value);
   if(Number.isNaN(date.getTime()))return String(value);
-  return new Intl.DateTimeFormat('en-US',{
-    timeZone:'Africa/Addis_Ababa',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
-  }).format(date);
+  return formatWeekdayDate(date,'en-US',{time:true});
 }
 
 function ethiopiaDate(){

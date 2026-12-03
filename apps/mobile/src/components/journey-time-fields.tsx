@@ -1,6 +1,7 @@
 import {View} from 'react-native';
 import {DatePicker} from './date-picker';
-import {Copy,Field} from './ui';
+import {Copy} from './ui';
+import {JourneyClock} from './journey-clock';
 
 type Props={
   filtering?:boolean;
@@ -16,15 +17,9 @@ function JourneyMoment({message,departure,value,onChange,disabled,required}:{
   message:string;departure?:boolean;value:string;onChange:(value:string)=>void;disabled?:boolean;required?:boolean;
 }){
   const [day='',clock='']=value.split(/[T ]/);
-  function changeClock(input:string){
-    const digits=input.replace(/[^0-9]/g,'').slice(0,4);
-    const time=digits.length>2?digits.slice(0,2)+':'+digits.slice(2):digits;
-    onChange(day+'T'+time);
-  }
   return <View style={{gap:6}}>
     <DatePicker message={message} value={day} onChange={next=>onChange(next?next+'T'+clock:'')} disabled={disabled} required={required} timeZone="Africa/Addis_Ababa"/>
-    <Field message={departure?'Departure (EAT)':'Arrival (EAT)'} value={clock} onChangeText={changeClock} placeholder="00:00"
-      keyboardType="number-pad" editable={Boolean(day)&&!disabled} maxLength={5}/>
+    <JourneyClock message={departure?'Departure (EAT)':'Arrival (EAT)'} value={clock} onChange={time=>onChange(day+'T'+time)} disabled={!day||disabled}/>
   </View>;
 }
 

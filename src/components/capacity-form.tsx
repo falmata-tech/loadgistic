@@ -1,6 +1,6 @@
 "use client";
 import {capacitySetupSteps,nextCapacitySetup} from '@/lib/capacity-setup.js';
-import {capacityLocationSource,selectedCapacityLocation} from '@/lib/capacity-location-selection.js';
+import {capacityLocationSource,selectedCapacityFix} from '@/lib/capacity-location-selection.js';
 import {capacitySharingMode,capacitySharingLabel} from '@/lib/capacity-sharing';
 
 
@@ -24,7 +24,7 @@ import { CapacityEditDialog } from './capacity-edit-dialog';
 import { CapacitySignalEditor, type CapacitySnapshot, type RegularSignal } from './capacity-signal-editor';
 import {DriverCapacityLocationEditor} from './driver-capacity-location-editor';
 import {ProviderCargoSpacePhoto} from './cargo-space-photo-panel';
-import {locationSourceLabel} from '@/lib/location-source.js';
+import {capacityPositionSourceLabel} from '@/lib/location-source.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel} from '@/lib/capacity-space-estimate.js';
 import type {CapacityReview} from '@/lib/capacity-reviews';
 import {capacityLoadPreference} from '@/lib/capacity-load-preferences';
@@ -62,17 +62,20 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const phoneSelected=capacityLocationSource(selectedVehicle?.locationSelection)==='MOBILE';
   const unselected=capacityLocationSource(selectedVehicle?.locationSelection)===null;
   const canReadPhone=allowDeviceLocation&&phoneSelected;
-  const location=React.useMemo(()=>selectedCapacityLocation({selection:selectedVehicle?.locationSelection,
-    published:snapshotLocation(current),phone:selectedVehicle?.driverLocation,
+  const fix=React.useMemo(()=>selectedCapacityFix({selection:selectedVehicle?.locationSelection,
+    published:snapshotLocation(current),publishedSource:current?.location_source,exampleSource:current?.example_location_source,simulated:current?.location_is_demo,phone:selectedVehicle?.driverLocation,
     captured:localLocation?.vehicleId===selectedId?localLocation.value:null}),
     [current,localLocation,selectedId,selectedVehicle?.driverLocation,selectedVehicle?.locationSelection]);
+  const {location}=fix;
+  const sourcePosition={source:fix.source,exampleSource:fix.exampleSource,simulated:fix.simulated,latitude:location?.lat,longitude:location?.lng};
+  const reportedSource=capacityPositionSourceLabel(sourcePosition);
   const scopedPreferredCoverage:RegularSignal[]=React.useMemo(()=>selectedId&&expectedDriverId?preferredCoverage.filter(signal=>signal.vehicle_id===selectedId&&signal.driver_user_id===expectedDriverId&&!removedPreferredIds.has(signal.id)).slice(0,1):[],[preferredCoverage,selectedId,expectedDriverId,removedPreferredIds]);
   const regularSignals=React.useMemo(()=>scopedPreferredCoverage.filter(signal=>signal.geometry==='RADIUS'?signal.area_boundary?.length>=3:signal.route_points?.length>=2),[scopedPreferredCoverage]);
   // Opening or typing in a dialog must not refit the saved map's bounds.
   const hasCoverage=Boolean(current?.availability_geometry==='ROUTE'&&(current.current_route_points?.length||0)>=2||regularSignals.length);
-  const savedMap=React.useMemo(()=>location||hasCoverage?<CapacityLocationMap additionalRoutes={ownerMapRoutes(current)} key={selectedId} center={location} radiusKm={location?.radius||0} routePoints={current?.availability_geometry==='ROUTE'?current.current_route_points||[]:[]} regularSignals={regularSignals} availabilityStatus={current?.status}/>:null,[location,hasCoverage,current,regularSignals,selectedId]);
+  const savedMap=React.useMemo(()=>location||hasCoverage?<CapacityLocationMap additionalRoutes={ownerMapRoutes(current)} key={selectedId} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} routePoints={current?.availability_geometry==='ROUTE'?current.current_route_points||[]:[]} regularSignals={regularSignals} availabilityStatus={current?.status}/>:null,[location,fix,hasCoverage,current,regularSignals,selectedId]);
   const onDuty=Boolean(current&&current.status!=='OFF_DUTY');
-  const reportedSource=localLocation?.vehicleId===selectedId?'Driver’s phone':locationSourceLabel(current?.location_source)||(!current&&phoneSelected&&selectedVehicle?.driverLocation?'Driver’s phone':'');
+
 
   async function refreshLocation(radius=nextCapacityPrivacyRadius(location?.radius),automatic=false){
     if(requestActive.current||!canReadPhone||!onDuty)return;
@@ -144,7 +147,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
     {expectedDriverId?<ProviderCargoSpacePhoto key={selectedId} vehicleId={selectedId} canUpload={canUploadPhoto} canRemove={canRemovePhoto}/>:null}
     {editSection&&(editSection!=='RECURRING'||expectedDriverId)?<CapacityEditDialog title={editSection==='RECURRING'?regularTitle:editorTitles[editSection as EditSection]} truck={editSection==='RECURRING'?`${truckLabel} · ${selectedVehicle.driver?.name}`:truckLabel} busy={busy} onClose={close}>
       {editSection==='RECURRING'?<><CapacityMarketPlanning key={`${selectedId}:${expectedDriverId}`} vehicleId={selectedId} expectedDriverId={expectedDriverId} preferredCoverage={scopedPreferredCoverage} returnTo={returnTo} onBusyChange={setBusy} onSaved={geometry=>saved(geometry==='RADIUS'?'Preferred area saved.':'Preferred route saved.')} onRemoved={id=>{setRemovedPreferredIds((previous:Set<string>)=>new Set([...previous,id]));startSync(()=>router.refresh());}} onCancel={close}/><a className="button secondary small" href={'/app/company-page?vehicle='+encodeURIComponent(selectedId)+'#preferred-corridors'}><Text message="Manage preferred routes"/></a></>:editSection==='LOCATION'?<>
-<DriverCapacityLocationEditor key={selectedId} vehicleId={selectedId} location={location} publishedSource={localLocation?.vehicleId===selectedId?'MOBILE':current?.location_source||(!current&&phoneSelected&&selectedVehicle?.driverLocation?'MOBILE':null)} onDuty={onDuty} onBusyChange={setBusy} onCancel={close} onSaved={(_mode,value)=>{if(value)setLocalLocation({vehicleId:selectedId,value});else setLocalLocation(null);saved('Phone location selected.');}}/></>:<CapacitySignalEditor locationSetup={setup||undefined} reviewEvent={awaitingReview?review.eventId:undefined} section={editSection} hasAssignedDriver={Boolean(selectedVehicle.driver)} vehicleId={selectedId} current={current} location={location} allowDeviceLocation={canReadPhone} onBusyChange={setBusy} onSaved={()=>saved()} onCancel={close}/>}
+<DriverCapacityLocationEditor key={selectedId} vehicleId={selectedId} location={location} publishedSource={typeof fix.source==='string'?fix.source:null} onDuty={onDuty} onBusyChange={setBusy} onCancel={close} onSaved={(_mode,value)=>{if(value)setLocalLocation({vehicleId:selectedId,value});else setLocalLocation(null);saved('Phone location selected.');}}/></>:<CapacitySignalEditor locationSetup={setup||undefined} reviewEvent={awaitingReview?review.eventId:undefined} section={editSection} hasAssignedDriver={Boolean(selectedVehicle.driver)} vehicleId={selectedId} current={current} location={location} allowDeviceLocation={canReadPhone} onBusyChange={setBusy} onSaved={()=>saved()} onCancel={close}/>}
     </CapacityEditDialog>:null}
   </div>;
 }

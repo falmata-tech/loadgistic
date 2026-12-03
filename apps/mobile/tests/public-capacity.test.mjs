@@ -99,3 +99,10 @@ test('retired current points are hidden without removing saved Planned coverage'
  }
  for(const location_source of ['INFERRED','PHONE_OBSCURED',{},false])assert.throws(()=>parseCapacityPage({items:[row('bad',{location_source})],hasMore:false}),/Invalid capacity response/);
 });
+
+test('only a visible operator-authored example position can carry a simulated GPS or phone source',()=>{
+ const get=extra=>parseCapacityPage({items:[row('example',{account_is_demo:true,location_source:'EXAMPLE',example_location_source:'GPS',...extra})],hasMore:false}).items[0];
+ assert.equal(get({}).exampleLocationSource,'GPS');assert.equal(get({example_location_source:'MOBILE'}).exampleLocationSource,'MOBILE');
+ for(const fixture of [{example_location_source:'OTHER'},{example_location_source:null},{location_source:'GPS'},{account_is_demo:false},{location_lng:null},{current_signal_geometry_visible:false}])assert.equal(get(fixture).exampleLocationSource,null);
+ const hidden=get({current_signal_geometry_visible:false});assert.deepEqual([hidden.latitude,hidden.longitude,hidden.locationSource],[null,null,null]);
+});

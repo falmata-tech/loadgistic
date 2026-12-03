@@ -2,17 +2,17 @@
 export const capacityStatusPresentation = Object.freeze({
   EMPTY: Object.freeze({color: '#155eef', soft: '#eaf1ff', text: '#1245ac'}),
   PARTIAL: Object.freeze({color: '#233658', soft: '#e8edf5', text: '#233658'}),
-  FULL: Object.freeze({color:'#7a402b',soft:'#f6eae3',text:'#693621'}),
+  FULL: Object.freeze({color:'#8a5d00',soft:'#fff6dc',text:'#8a5d00'}),
   OFF_DUTY: Object.freeze({color: '#596575', soft: '#f1f3f5', text: '#465465'}),
 });
 
 export const capacityMapColors = Object.freeze({
   selection: '#6c809d',
   location: '#526276',
-  preferred: '#73549a',
+  preferred: '#526276',
   planned: '#155eef',
   selectedLocation: '#2f70da',
-  selectedPreferred: '#73549a',
+  selectedPreferred: '#526276',
 });
 
 export function capacityMarkerLabel(status){

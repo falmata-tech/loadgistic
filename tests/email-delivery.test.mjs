@@ -227,7 +227,8 @@ test('retired Capacity email template is rejected while Tracking remains availab
   assert.match(tracking.text,/six-digit code/i);
 });
 
-test('completion email escapes customer-visible data and excludes private event fields',()=>{
+test('completion email escapes customer-visible data and excludes private event fields',context=>{
+  context.mock.timers.enable({apis:['Date'],now:new Date('2027-06-02T12:00:00Z')});
   const message=buildEmailMessage({
     template:'tracking-completed',to:'owner@example.test',account:{url:'https://loadgistic.com/login?from=tracking'},
     shipment:{
@@ -239,8 +240,8 @@ test('completion email escapes customer-visible data and excludes private event 
     }
   });
   assert.match(message.text,/Status timeline/);
-  assert.match(message.text,/Tue, Aug 25, 2026,? 08:00 UTC/);
-  assert.match(message.html,/Tue, Aug 25, 2026,? 08:00 UTC/);
+  assert.match(message.text,/Tuesday, August 25, 2026(?: at |, )8:00 AM UTC/);
+  assert.match(message.html,/Tuesday, August 25, 2026(?: at |, )8:00 AM UTC/);
   assert.doesNotMatch(message.text,/LG-1111-2222-3333-4444/);
   assert.doesNotMatch(message.text,/review-code/);
   assert.match(message.text,/Sign in to your Loadgistic account/);

@@ -26,12 +26,18 @@ result keeps its own marker. When both types share a city, each has its own
 selectable marker and list of results. Multiple vehicles use the capacity map’s
 numbered cluster style. Independent-driver and fleet-operator counts have distinct
 visual styles and an accessible operator label. Inside a fleet, the count refers
-to vehicles. Individual rows retain their configuration artwork. A short triangular tip joins the marker rim and faces
+to vehicles. Individual rows retain their configuration artwork. Tapping a group
+advances toward its published positions by at most two zoom levels. At city detail
+(zoom 13 or the map's lower maximum), a group that still overlaps opens a list.
+Fleets have navy rounded-square count markers. Drivers have cobalt round count
+markers. The route legend and both clients use established Loadgistic colors. A short triangular tip joins the marker rim and faces
 its original published coordinate. Position the artwork just clear of the city name. A city label, corridor midpoint and private
 reported position retain their distinct geographic meanings across zoom levels.
-When nearby pins cannot fit, an area chooser identifies the transporters or vehicles
-in that area. Zooming can separate their published locations. A list keeps visible
-locations reachable when controls leave too little room for a tap target.
+Activating a group zooms toward its published locations in steps of up to two
+zoom levels. Nearby locations can then become separate pins. At city detail, a
+group still together opens its chooser. A single pin opens its account or vehicle
+immediately. Back restores the prior map, filters and search. When controls
+leave too little room for a pin, its type-specific list opens without zooming.
 Public transporter results display the opted-in profile’s @handle. A vehicle also
 shows its unique Loadgistic vehicle number. Search accepts both the current
 `LG-VEH-` prefix and older `LG-TRK-` references to the same vehicle.
@@ -54,7 +60,10 @@ Current route opens the present trip's stops, dates, reported available space
 and photo. Planned routes compares up to two upcoming trips by date and estimated
 reserved space. One future trip opens directly. If the selected report disappears,
 clear its estimate and evidence. A preferred corridor describes the provider's
-usual service and carries no estimate. The map, legend, controls and details
+usual service and carries no estimate. A route detail shows stops in reading
+order with alternating diagonal arrows. A planned trip has forward arrows. A
+preferred corridor supports both directions. Area boundaries retain their list
+of places. A two-stop route has one connector and a five-stop route has four. The map, legend, controls and details
 use the same route colors and line patterns. The public directory offers only
 its published discovery information. Opening real current details from a profile
 requires a workspace vehicle grant and goes through the same scoped feed.

@@ -1,5 +1,5 @@
 export type CalendarView='week'|'month';
-export type WeekdayDateOptions={time?:boolean;seconds?:boolean;timeZone?:string;weekday?:'short'|'long';month?:'short'|'long'|'numeric';year?:boolean};
+export type WeekdayDateOptions={time?:boolean;seconds?:boolean;timeZone?:string;now?:Date;year?:boolean};
 export function formatWeekdayDate(value:unknown,locale?:string,options?:WeekdayDateOptions):string;
 export function dateOnly(value:unknown):Date|null;
 export function todayDate(now?:Date,timeZone?:string):string;
@@ -8,5 +8,8 @@ export function calendarDates(value:string,view?:CalendarView):string[];
 export function shiftCalendar(value:string,view:CalendarView,direction:number):string;
 export function dateAllowed(value:string,min?:string,max?:string):boolean;
 export function ethiopianDate(value:string,locale?:string):{day:string;month:string;year:string;label:string}|null;
-export function calendarDay(value:string,locale?:string):{weekday:string;day:string;label:string;ethiopian:ReturnType<typeof ethiopianDate>};
-export function calendarPeriod(value:string,view:CalendarView,locale?:string):string;
+export function calendarDay(value:string,locale?:string,options?:WeekdayDateOptions):{weekday:string;day:string;label:string;ethiopian:ReturnType<typeof ethiopianDate>};
+export function calendarPeriod(value:string,view:CalendarView,locale?:string,options?:WeekdayDateOptions):string;
+export function clockTimeParts(value:unknown):{hour:string;minute:string;period:'AM'|'PM'}|null;
+export function clockTime24(hour:string|number,minute:string,period:string):string;
+export function formatClockTime(value:unknown,locale?:string,timeZone?:string,seconds?:boolean):string;

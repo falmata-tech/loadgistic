@@ -14,13 +14,14 @@ import { BaseMapTiles } from '@/components/base-map-tiles';
 import { buildCapacityMarkerGroups } from '@/lib/capacity-map-clustering';
 import {capacityHoverPlacement} from '@/lib/capacity-hover-placement.js';
 import {capacityLeafletPaint,capacityRouteStyle} from '@/lib/capacity-route-style.js';
+import {RouteStops} from './route-stops';
 import {CapacityRouteKey} from '@/components/capacity-route-key';
 import {OffsetSignalPolyline as OffsetPolyline,type SignalPath} from '@/components/offset-signal-polyline';
 import {areaCamera} from '@/lib/workspace-area-navigation.js';
 import {worldCapacityViewport} from '@/lib/capacity-viewport';
 import {capacityVehicleIdentity} from '@/lib/capacity-map-loading.js';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '@/lib/map-initial-camera.js';
-import {locationSourceLabel,locationSourceSvg,locationSourceColor} from '@/lib/location-source.js';
+import {capacityReportPosition,capacityPositionSource,capacityPositionSourceLabel,locationSourceSvg,locationSourceColor} from '@/lib/location-source.js';
 import {localizedUpdateLabel} from '@/lib/i18n/update-label.js';
 import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
@@ -33,7 +34,7 @@ import {ArrowLeft,CalendarClock,ChevronRight,LocateFixed,Route,Truck} from 'luci
 
 type Point={lat:number;lng:number};
 type PlacePoint={place_ref:string;label:string;lat:number;lng:number};
-type Signal={accepts_multi_pick?:boolean;accepts_multi_drop?:boolean;contact_phone?:string|null;partial_load_owners?:string;matched_routes?:string[];current_route_id?:string;planned_legs?:import('@/lib/trip-plan').TripLeg[];account_is_demo?:boolean;journey_start_at?:string|null;journey_end_at?:string|null;location_source?:string;location_is_demo?:boolean;available_percent?:number|null;available_percent_reported_at?:string|null;accepts_full_load?:boolean|number;accepts_partial_load?:boolean|number;id:string;vehicle_id?:string;provider_name:string;platform_number?:string;status:string;cargo_configuration?:string;availability_geometry?:string|null;current_signal_geometry_visible?:boolean;location_lat?:number;location_lng?:number;location_precision_km?:number;work_radius_km?:number;location_updated_at?:string|null;capacity_updated_label?:string;capacity_confirmation_needed?:boolean;location_updated_label?:string;location_is_last_reported?:boolean;capacity_area_center_label?:string;capacity_area_center_lat?:number;capacity_area_center_lng?:number;capacity_area_boundary?:PlacePoint[];current_route_points?:PlacePoint[];recurring_corridors?:any[]};
+type Signal={accepts_multi_pick?:boolean;accepts_multi_drop?:boolean;contact_phone?:string|null;partial_load_owners?:string;matched_routes?:string[];current_route_id?:string;planned_legs?:import('@/lib/trip-plan').TripLeg[];account_is_demo?:boolean;journey_start_at?:string|null;journey_end_at?:string|null;location_source?:string;example_location_source?:string|null;location_is_demo?:boolean;available_percent?:number|null;available_percent_reported_at?:string|null;accepts_full_load?:boolean|number;accepts_partial_load?:boolean|number;id:string;vehicle_id?:string;provider_name:string;platform_number?:string;status:string;cargo_configuration?:string;availability_geometry?:string|null;current_signal_geometry_visible?:boolean;location_lat?:number;location_lng?:number;location_precision_km?:number;work_radius_km?:number;location_updated_at?:string|null;capacity_updated_label?:string;capacity_confirmation_needed?:boolean;location_updated_label?:string;location_is_last_reported?:boolean;capacity_area_center_label?:string;capacity_area_center_lat?:number;capacity_area_center_lng?:number;capacity_area_boundary?:PlacePoint[];current_route_points?:PlacePoint[];recurring_corridors?:any[]};
 type MapSignalInfo={id:string;matches?:boolean;routeIndex?:number;accent:'schedule'|'truck'|'location'|'empty'|'partial'|'regular'|'leg';label:string;title:string;primary:string;detail:string};
 const NO_OWN_SIGNALS:string[]=[];
 
@@ -197,10 +198,10 @@ function truckMarker(map:L.Map,position:[number,number],item:Signal,selected:boo
   const trailerConfiguration=isTrailerVehicleConfiguration(item.cargo_configuration);
   const image=vehicleConfigurationImage(item.cargo_configuration);
   const size:[number,number]=selected?[104,104]:zoom<=6?[64,64]:zoom<=8?[72,72]:[88,88];
-  const source=hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)?locationSourceLabel(item.location_source):'';
-  const sourceTitle=source&&!(examplesDisclosed&&source==='Demo location')?t(source):'';
-  const escaped=sourceTitle?sourceTitle.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!)):'';
-  const badge=source?`<span class="capacity-marker-source" style="color:${locationSourceColor(item.location_source)}" ${escaped?`title="${escaped}"`:'aria-hidden="true"'}>${locationSourceSvg(item.location_source)}</span>`:'';
+  const positionSource=capacityReportPosition(item),device=capacityPositionSource(positionSource);
+  const sourceTitle=capacityPositionSourceLabel(positionSource);
+  const escaped=sourceTitle?t(sourceTitle).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]!)):'';
+  const badge=device?`<span class="capacity-marker-source" data-source="${device}" style="color:${locationSourceColor(device)}" title="${escaped}">${locationSourceSvg(device)}</span>`:'';
   const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
   const space=percent===null?'':`<span class="vehicle-marker-space" aria-hidden="true">${percent}%</span>`;
   return leafletCalloutIcon({className:`capacity-truck-map-marker vehicle-image-marker ${statusClass}${trailerConfiguration?' trailer-configuration':''}${selected?' selected':''}${isOwn?' own-vehicle':''}`,html:`<span class="vehicle-marker-image"><span class="vehicle-marker-content"><img src="${image}" alt=""/></span>${badge}${space}${isOwn?'<span class="own-vehicle-mark" aria-hidden="true">★</span>':''}</span>`,size,placement:leafletMarkerPlacement(map,position,size,visualOffset,[size[0]-8,size[1]-8])});
@@ -209,9 +210,8 @@ function truckMarker(map:L.Map,position:[number,number],item:Signal,selected:boo
 function truckMarkerAccessibleLabel(item:Signal,t:(text:string,values?:{percent:number})=>string=text=>text,isOwn=false,examplesDisclosed=false){
   const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
   const load=emptyShipmentPreferenceLabel(percent,capacityLoadPreference(item.status,item.accepts_full_load,item.accepts_partial_load));
-  const source=hasCoordinate(item.location_lat)&&hasCoordinate(item.location_lng)?locationSourceLabel(item.location_source):'';
-  const simulatedDevice=source&&source!=='Demo location'&&item.location_is_demo===true;
-  return [isOwn?t('Your vehicle'):'',!examplesDisclosed&&item.account_is_demo===true?t('Example vehicle'):'',t(item.cargo_configuration||'Vehicle'),item.matched_routes?.length||item.planned_legs?.length?t('Current route'):'',percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent}),load?t(load):'',item.provider_name,source&&!(examplesDisclosed&&source==='Demo location')?t(source):'',simulatedDevice&&!examplesDisclosed?t('Demo location'):''].filter(Boolean).join(' · ');
+  const source=capacityPositionSourceLabel(capacityReportPosition(item));
+  return [isOwn?t('Your vehicle'):'',!examplesDisclosed&&item.account_is_demo===true?t('Example vehicle'):'',t(item.cargo_configuration||'Vehicle'),item.matched_routes?.length||item.planned_legs?.length?t('Current route'):'',percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent}),load?t(load):'',item.provider_name,item.location_is_last_reported&&source?t('Last reported area'):'',source?t(source):''].filter(Boolean).join(' · ');
 }
 
 function labelCapacityMarker(marker:L.Marker|null,label:string){
@@ -230,6 +230,7 @@ function TruckMarkerPreview({item,isOwn,examplesDisclosed}:{item:Signal;isOwn:bo
   const percent=availableSpacePercent(item.status,item.available_percent,item.available_percent_reported_at);
   const load=emptyShipmentPreferenceLabel(percent,capacityLoadPreference(item.status,item.accepts_full_load,item.accepts_partial_load));
   const visible=item.current_signal_geometry_visible!==false;
+  const deviceLabel=capacityPositionSourceLabel(capacityReportPosition(item));
   const current=visible?capacityCoverageLabel('current',item.availability_geometry,item.current_route_points):null;
   const planned=visible&&item.planned_legs?.some(leg=>leg.route_points.length>=2)?'Planned routes':null;
   const regular=item.recurring_corridors?.[0];
@@ -248,7 +249,7 @@ function TruckMarkerPreview({item,isOwn,examplesDisclosed}:{item:Signal;isOwn:bo
     <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
     <div className="capacity-marker-preview-context">
       <span>{localizedUpdateLabel(item.capacity_updated_label,t)}</span>
-      {visible?<span>{localizedUpdateLabel(item.location_updated_label,t,'location')}{item.location_is_demo===true&&item.account_is_demo!==true?<> · <Text message="Demo location"/></>:null}</span>:null}
+      {visible?<span>{deviceLabel?<><Text message={deviceLabel}/> · </>:null}{localizedUpdateLabel(item.location_updated_label,t,'location')}</span>:null}
       {item.capacity_confirmation_needed?<span className="capacity-marker-preview-confirm"><Text message="Availability needs confirmation"/></span>:null}
     </div>
   </div>;
@@ -446,7 +447,7 @@ function SignalDetails({info,selected,workspaceId,examplePhoto}:{info:MapSignalI
   const signal=regular?selected.recurring_corridors?.find(route=>info.id.endsWith(':regular:'+route.id)):null;
   const area=regular&&signal?.geometry==='RADIUS';
   const points:PlacePoint[]=leg?leg.route_points:regular?(area?signal?.area_boundary:signal?.route_points)||[]:selected.current_route_points||[];
-  if(info.accent==='location')return <article className="map-signal-details"><strong className="signal-summary"><Text message="Within {distance} km" values={{distance:selected.location_precision_km||20}}/></strong><p><Text message="Approximate, not live"/></p><p>{locationSourceLabel(selected.location_source)&&!(examplePhoto&&selected.location_source==='EXAMPLE')?<Text message={locationSourceLabel(selected.location_source)}/>:null}</p><p className="signal-update">{!examplePhoto&&selected.location_is_demo===true&&selected.location_source!=='EXAMPLE'?<><Text message="Demo location"/> · </>:null}{localizedUpdateLabel(selected.location_updated_label,t,'location')}</p></article>;
+  if(info.accent==='location')return <article className="map-signal-details"><strong className="signal-summary"><Text message="Within {distance} km" values={{distance:selected.location_precision_km||20}}/></strong><p><Text message="Approximate, not live"/></p><p>{capacityPositionSourceLabel(capacityReportPosition(selected))?<Text message={capacityPositionSourceLabel(capacityReportPosition(selected))}/>:null}</p><p className="signal-update">{localizedUpdateLabel(selected.location_updated_label,t,'location')}</p></article>;
   const percent=availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at);
   const current=!regular&&!leg;
   const loadLabel=current?emptyShipmentPreferenceLabel(percent,capacityLoadPreference(selected.status,selected.accepts_full_load,selected.accepts_partial_load)):null;
@@ -460,7 +461,7 @@ function SignalDetails({info,selected,workspaceId,examplePhoto}:{info:MapSignalI
     {departure?<p><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
     {arrival?<p><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
     {!regular&&!departure&&!arrival?<p><Text message="Dates not provided"/></p>:null}
-    {area?<ul className="signal-area-places">{points.map((point,index)=><li key={index}>{point.label}</li>)}</ul>:regular?<p className="signal-route-summary">{points.map(point=>point.label).join(' ↔ ')}</p>:<ol className="signal-route-stops">{points.map((point,index)=><li key={index}><span className="signal-stop-number" aria-hidden="true">{index+1}</span><span>{point.label}</span>{index<points.length-1?<span className="signal-route-direction" aria-hidden="true">↓</span>:null}</li>)}</ol>}
+    {area?<ul className="signal-area-places">{points.map((point,index)=><li key={index}>{point.label}</li>)}</ul>:<RouteStops labels={points.map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={info.routeIndex}/>}
     {loadLabel?<p><Text message={loadLabel}/></p>:null}
     {current&&(selected.accepts_multi_pick||selected.accepts_multi_drop)?<p><Text message={selected.accepts_multi_pick&&selected.accepts_multi_drop?'Accepts multiple pickups and drops':selected.accepts_multi_pick?'Accepts multiple pickups':'Accepts multiple drops'}/></p>:null}
     {current&&selected.capacity_confirmation_needed?<p><Text message="Confirm availability directly."/></p>:null}

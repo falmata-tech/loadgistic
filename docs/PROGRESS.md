@@ -7,6 +7,23 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 3 clocks, route stops and location sources
+
+Web and mobile show a 12-hour clock with explicit AM and PM. A departure, arrival,
+or status update keeps its existing time zone. A same-day arrival shares the
+departure date. An overnight arrival displays its own weekday and month. The
+filter and trip editors continue submitting their original canonical values.
+Every minute of the day round-trips through the common clock conversion.
+
+Consecutive route stops use alternating directional connectors. Preferred
+corridors show both directions. Current space and future reservations open in
+separate map controls. The map and controls use the same route colors.
+
+The refreshed local examples include 43 illustrative GPS locations, 98
+illustrative phone locations and two existing obscured device reports. The
+source label describes the specific location shown. Public directory markers
+use published service areas and exclude these private capacity source fields.
+
 ## December 3 directory grouping and vehicle inspection
 
 All Transporters groups fleets and independent drivers separately, including

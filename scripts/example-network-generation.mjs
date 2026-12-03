@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import market from '../resources/fixtures/managed-market.json' with {type:'json'};
 import richExamples from '../resources/fixtures/example-network-operations.json' with {type:'json'};
+import locationScenarios from '../resources/fixtures/example-location-scenarios.json' with {type:'json'};
 import {demoPlanningSeed} from '../src/lib/demo-capacity-geography.js';
 import {distanceBetweenKm} from '../src/lib/domain.js';
 import {importableFixtureCapacity} from './fixture-capacity-plans.mjs';
@@ -12,6 +13,9 @@ const reviewerRoutes = {
   'review-independent': ['builtin:addis ababa','builtin:bishoftu','builtin:adama']
 };
 const reports = new Map(market.tables.capacities.map(report => [report.vehicle_id, report]));
+const exampleSources = new Map(['GPS','MOBILE'].flatMap(type=>locationScenarios[type].map(key=>[key,type])));
+if (locationScenarios.GPS.length+locationScenarios.MOBILE.length!==reports.size ||
+    [...reports.keys()].some(key=>!exampleSources.has(key))) throw Error('EXAMPLE_LOCATION_SCENARIO_CATALOG_INVALID');
 const named = new Map(richExamples.vehicles.map(example => [example.vehicle, example]));
 const reservations = [0, 25, 50, 65, 80, 100];
 const authoredLanes = market.tables.capacities
@@ -68,7 +72,7 @@ function generateVehicle(row) {
     const seed=createHash('sha256').update(key+'/'+index).digest();
     return {...leg,departureHour:4+seed[0]%5,arrivalHour:11+seed[1]%7};
   });
-  return {vehicle:key, current:{stops:refs,position,status:row.status,space}, position,plans,preview:!reviewer};
+  return {vehicle:key, current:{stops:refs,position,status:row.status,space}, position,plans,preview:!reviewer,exampleLocationSource:exampleSources.get(key)??null};
 }
 
 export function buildExampleNetworkGeneration({asOf,releaseId,inventory}) {

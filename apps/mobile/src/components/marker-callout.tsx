@@ -25,7 +25,7 @@ type MarkerProps={
  id:string;lngLat:Pair;size:Pair;faceSize?:Pair;shape?:'round'|'rect';cornerRadius?:number;color?:string;
  spread?:Pair;offset?:Pair;onPress?:()=>void;children:ReactElement;
 };
-export function MarkerCallout({id,lngLat,size,faceSize=size,shape='round',cornerRadius,color='#245582',spread,offset,onPress,children}:MarkerProps){
+export function MarkerCallout({id,lngLat,size,faceSize=size,shape='round',cornerRadius,color='#456da5',spread,offset,onPress,children}:MarkerProps){
  const viewport=useContext(Context),[longitude,latitude]=lngLat,explicit=Boolean(offset);
  const [projected,setProjected]=useState<{longitude:number;latitude:number;point:Pair}|null>(null);
  useEffect(()=>{

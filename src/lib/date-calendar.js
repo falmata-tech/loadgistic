@@ -10,6 +10,26 @@ export function dateOnly(value) {
   const date=new Date(`${value}T12:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10)===value ? date : null;
 }
+export function clockTimeParts(value) {
+  if (typeof value!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  const [hour,minute]=value.split(':');
+  return {hour:String(Number(hour)%12||12),minute,period:Number(hour)<12?'AM':'PM'};
+}
+export function clockTime24(hour,minute,period) {
+  if (!/^(?:0?[1-9]|1[0-2])$/.test(String(hour))||!/^\d{2}$/.test(String(minute))||Number(minute)>59||!['AM','PM'].includes(period)) return '';
+  return String(Number(hour)%12+(period==='PM'?12:0)).padStart(2,'0')+':'+minute;
+}
+export function formatClockTime(value,locale='en',timeZone='Africa/Addis_Ababa',seconds=false) {
+  const wallClock=clockTimeParts(value);
+  if (wallClock) return wallClock.hour+':'+wallClock.minute+' '+wallClock.period;
+  const instant=value instanceof Date?value:typeof value==='string'&&/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)?new Date(value):null;
+  if (!instant||!Number.isFinite(instant.getTime())) return '';
+  const fields={timeZone,hourCycle:'h12',hour:'numeric',minute:'2-digit'};
+  if(seconds) fields.second='2-digit';
+  const parts=Object.fromEntries(formatter(locale,fields).formatToParts(instant).map(({type,value})=>[type,value]));
+  const period=formatter('en-US',{timeZone,hourCycle:'h12',hour:'numeric'}).formatToParts(instant).find(part=>part.type==='dayPeriod').value;
+  return parts.hour+':'+parts.minute+(seconds?':'+parts.second:'')+' '+period;
+}
 /** Date-only values are civil Gregorian dates. Zoned instants first take the
  * weekday of their displayed time zone, including across midnight. */
 export function formatWeekdayDate(value,locale='en',options={}) {
@@ -17,14 +37,19 @@ export function formatWeekdayDate(value,locale='en',options={}) {
   const date=civil?dateOnly(value):value instanceof Date?value:typeof value==='string'&&value?new Date(value):null;
   if(!date||!Number.isFinite(date.getTime()))return '';
   const timeZone=civil?'UTC':options.timeZone||'Africa/Addis_Ababa';
-  const weekday=formatter(locale,{timeZone,weekday:options.weekday||'short'}).format(date);
-  const fields={timeZone,month:options.month||'short',day:'numeric'};
-  if(options.year!==false)fields.year='numeric';
-  if(options.time&&!civil){
-    Object.assign(fields,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-    if(options.seconds)fields.second='2-digit';
-  }
-  return weekday+', '+formatter(locale,fields).format(date);
+  const weekday=formatter(locale,{timeZone,weekday:'long'}).format(date);
+  const fields={timeZone,month:'long',day:'numeric'};
+  if(showYear(civil?value:todayDate(date,timeZone),options))fields.year='numeric';
+  const label=weekday+', '+formatter(locale,fields).format(date);
+  return options.time&&!civil?label+', '+formatClockTime(date,locale,timeZone,options.seconds):label;
+}
+function nearNewYear(isoDate) {
+  const monthDay=isoDate.slice(5);
+  return monthDay>='12-18'||monthDay<='01-15';
+}
+function showYear(isoDate,{now=new Date(),timeZone='Africa/Addis_Ababa',year}={}) {
+  const today=todayDate(now,timeZone);
+  return year===true||isoDate.slice(0,4)!==today.slice(0,4)||nearNewYear(isoDate)||nearNewYear(today);
 }
 export function todayDate(now=new Date(),timeZone) {
   if(timeZone){
@@ -67,18 +92,18 @@ export function ethiopianDate(value,locale='en') {
       ethiopic=test.resolvedOptions().calendar==='ethiopic'&&parts.year==='2016'&&parts.month==='1'&&parts.day==='1';
     }
     if(!ethiopic)return null;
-    const parts=formatter(locale,{calendar:'ethiopic',year:'numeric',month:'short',day:'numeric'}).formatToParts(date);
+    const parts=formatter(locale,{calendar:'ethiopic',year:'numeric',month:'long',day:'numeric'}).formatToParts(date);
     const get=type=>parts.find(part=>part.type===type)?.value||'';
     return {day:get('day'),month:get('month'),year:get('year'),label:parts.map(part=>part.value).join('')};
   }catch{return null;}
 }
-export function calendarDay(value,locale='en') {
+export function calendarDay(value,locale='en',options={}) {
   const date=dateOnly(value);if(!date)throw Error('INVALID_DATE');
   return {weekday:formatter(locale,{weekday:'short'}).format(date),day:formatter(locale,{day:'numeric'}).format(date),
-    label:formatWeekdayDate(value,locale,{weekday:'long',month:'long'}),ethiopian:ethiopianDate(value,locale)};
+    label:formatWeekdayDate(value,locale,options),ethiopian:ethiopianDate(value,locale)};
 }
-export function calendarPeriod(value,view,locale='en') {
+export function calendarPeriod(value,view,locale='en',options={}) {
   const dates=calendarDates(value,view);
-  if(view==='month')return formatter(locale,{month:'long',year:'numeric'}).format(dateOnly(value));
-  return `${formatWeekdayDate(dates[0],locale)} – ${formatWeekdayDate(dates[6],locale)}`;
+  if(view==='month')return formatter(locale,showYear(value,options)?{month:'long',year:'numeric'}:{month:'long'}).format(dateOnly(value));
+  return `${formatWeekdayDate(dates[0],locale,options)} – ${formatWeekdayDate(dates[6],locale,options)}`;
 }

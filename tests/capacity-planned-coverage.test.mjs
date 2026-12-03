@@ -1,3 +1,4 @@
+import * as locationSource from '../src/lib/location-source.js';
 import {capacityLeafletPaint} from '../src/lib/capacity-route-style.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
@@ -19,7 +20,7 @@ const preferred={id:'preferred',vehicle_id:'vehicle',driver_user_id:'driver',geo
 function load(file,extra={}){
  const node=(type,props)=>({type,props:props||{}}),react={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:initial=>({current:initial}),useMemo:fn=>fn(),useEffect(){},useTransition:()=>[false,()=>{}]};
  const icons=new Proxy({},{get:(_value,key)=>key});
- const ports={'./date-picker':{DateTimePicker:'DateTimePicker'},'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
+ const ports={'./route-stops':{RouteStops:'RouteStops'},'./date-picker':{DateTimePicker:'DateTimePicker'},'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
   './capacity-route-key':{CapacityRouteKey:'CapacityRouteKey'},'@/lib/capacity-route-style.js':{capacityLeafletPaint},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
   'next/image':{__esModule:true,default:'Image'},'next/link':{__esModule:true,default:'Link'},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':icons,
   '@/components/localization':{Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',useTranslation:()=>({t:message=>message})},
@@ -27,7 +28,7 @@ function load(file,extra={}){
   '@/lib/capacity-location-selection.js':selection,'@/lib/capacity-sharing':sharing,'@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle.jpg'},'@/lib/location-privacy.js':{nextCapacityPrivacyRadius:()=>5},
   '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'@/lib/i18n/update-label.js':{localizedSavedUpdate},'./capacity-coverage-indicators':{CapacityCoverageIndicators:'CoverageIndicators'},
   '@/lib/capacity-setup.js':setup,'@/lib/capacity-space-estimate.js':capacitySpace,'@/lib/capacity-load-preferences':loadPreferences,
-  '@/lib/ui':{relativeTime:()=>''},'@/lib/capacity-editor-client':{},'@/lib/location-source.js':{locationSourceLabel:()=>''},
+  '@/lib/ui':{relativeTime:()=>''},'@/lib/capacity-editor-client':{},'@/lib/location-source.js':locationSource,
   './capacity-location-map':{CapacityLocationMap:'CoverageMap'},'./capacity-form':{CapacityForm:'Form'},'./cargo-space-photo-panel':{ProviderCargoSpacePhoto:'PhotoPanel'},'./public-capacity-map':{PublicCapacityMap:'PublicMap'},'./status-pill':{StatusPill:'StatusPill'},'./capacity-market-planning':{CapacityMarketPlanning:'Planning'},'./capacity-edit-dialog':{CapacityEditDialog:'Dialog'},'./capacity-signal-editor':{CapacitySignalEditor:'SignalEditor'},'./driver-capacity-location-editor':{DriverCapacityLocationEditor:'LocationEditor'},...extra};
  const code=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in ports,'Unexpected dependency '+name);return ports[name];},exports);return exports;
@@ -97,4 +98,17 @@ test('coverage labels require saved route stops or area boundaries in the correc
  assert.equal(capacityCoverageLabel('planned','RADIUS',route),null);
  assert.equal(capacityCoverageLabel('planned','ROUTE',[]),null);
  assert.equal(capacityCoverageLabel('preferred',undefined,boundary),null);
+});
+
+test('provider map identifies the device on its actual point with an accessible label',()=>{
+ const render=load('src/components/capacity-location-map-leaflet.tsx').CapacityLocationMapLeaflet;
+ const center=point(9,38,'Published area');
+ for(const [source,exampleSource,device,label] of [
+  ['TELEMATICS',null,'GPS','GPS device'],['DEVICE_OBSCURED',null,'MOBILE','Driver’s phone'],
+  ['EXAMPLE','GPS','GPS','Simulated GPS device'],['EXAMPLE',null,null,'Approximate vehicle location'],
+  ['UNKNOWN','GPS',null,'Approximate vehicle location']]){
+  const marker=nodes(render({center,radiusKm:10,source,exampleSource})).find(n=>n.type==='MapPointMarker');
+  assert.equal(marker.props.device,device);assert.ok(marker.props.label.includes(label));
+  if(!device)assert.equal(marker.props.label,'Approximate vehicle location');
+ }
 });

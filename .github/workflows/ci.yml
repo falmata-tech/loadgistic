@@ -575,7 +575,7 @@ jobs:
             account-deletion public-content-safety content-policy-acceptance app-review-accounts play-scope-safeguards play-review-business-isolation public-capacity-policy-scope \
             truck-regular-service-scope personal-public-identity staff-active-permission-preservation review-moderation-restrictions support-waiting-claim-eligibility \
             platform-brokerage-retirement customer-business-workspaces business-capacity-sharing tracking-owner-delegation tracking-session-links tracking-single-partner location-radius-choices tracking-selected-sources \
-            phone-location-installations business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity business-directory-verification business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
+            phone-location-installations business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity example-location-source-scenarios business-directory-verification business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
             account-shared-capacity account-connections account-directory-status account-network-visibility account-capacity-search account-first-provider-search account-only-private-capacity featured-provider-rounds featured-evening-window featured-save-eligibility-once; do
             echo "::group::SQL regression: $suite"
             docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "tests/sql/$suite.sql"

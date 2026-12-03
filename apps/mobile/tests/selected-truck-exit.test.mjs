@@ -6,7 +6,7 @@ import ts from 'typescript';
 import {focusedMarkers} from '../src/map/focused-markers.ts';
 import {markerLocation,signalBounds,signalPaths,plannedRouteBadge} from '../src/map/capacity-geometry.ts';
 import {capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets} from '../src/map/capacity-clusters.ts';
-import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../../src/lib/location-source.js';
+import {capacityPositionSource,capacityPositionSourceLabel,locationSourceColor} from '../../../src/lib/location-source.js';
 import {capacityDetailFrame} from '../src/map/capacity-detail-frame.ts';
 import {capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel} from '../src/theme/capacity-status-presentation.ts';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '../../../src/lib/map-initial-camera.js';
@@ -45,12 +45,12 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
  };
  const camera={fitBounds:(...args)=>calls.fit.push(args),jumpTo:value=>calls.jump.push(value),easeTo:value=>calls.ease.push(value)};
  const React={createElement:(type,props,...children)=>({type,props:props||{},children:flatten(children),text:children.flat(Infinity).filter(value=>typeof value==='string'||typeof value==='number')}),Fragment:'Fragment'};
- const parameters={...hooks,useLayoutEffect:hooks.useEffect,React,exports:{},capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,locationSourceKind,locationSourceLabel,locationSourceColor,focusedMarkers,
+ const parameters={...hooks,useLayoutEffect:hooks.useEffect,React,exports:{},capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,focusedMarkers,
   capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets,
   createCapacityCameraIntent,expandCapacityCluster,
   mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
   StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}}),
-  CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
+  RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
   vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.png',apiOrigin:'https://loadgistic.example',useLanguage:()=>({locale:'en',t:(value,params={})=>value.replace(/\{(\w+)\}/g,(_,key)=>String(params[key]))})};
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
  const Component=parameters.exports.default;
@@ -233,4 +233,18 @@ test('demonstration photo belongs only to the current trip and never issues an a
  press(/^Close map signal details$/);assert.equal(find('ExampleCargoPhoto'),undefined);
  press(/^Current route/);assert.ok(find('ExampleCargoPhoto'));assert.equal(find('BusinessCargoSpacePhoto'),undefined);
  press(/^Close map signal details$/);press(/^Planned routes$/);assert.equal(find('ExampleCargoPhoto'),undefined);assert.equal(find('BusinessCargoSpacePhoto'),undefined);
+});
+
+test('observed GPS and phone sources have matching artwork and detail; a route midpoint has no device',()=>{
+ for(const [source,example,icon,label] of [['GPS',null,'gps','GPS device'],['MOBILE',null,'phone','Driver’s phone'],['EXAMPLE','MOBILE','phone','Simulated driver phone'],['EXAMPLE',null,null,''],[null,null,null,'']]){
+  const f=fixture();const item={...f.item,locationSource:source,exampleLocationSource:example,latitude:source?9:null,longitude:source?38:null,geometry:'ROUTE',currentPoints:[{label:'A',latitude:9,longitude:38},{label:'B',latitude:10,longitude:39}]};
+  f.setItems([item]);f.setSelected(item);f.render();const all=()=>nodes(f.tree).map(({node})=>node);
+  const button=all().find(n=>n.props?.accessibilityRole==='button'&&n.props.accessibilityLabel?.includes('Test truck'));
+  assert.ok(button);assert.equal(nodes(button).map(({node})=>node).find(n=>n.type==='AppIcon'&&['gps','phone','pin'].includes(n.props.name))?.props.name,icon||undefined);
+  if(label)assert.ok(button.props.accessibilityLabel.includes(label));else assert.doesNotMatch(button.props.accessibilityLabel,/GPS|phone/i);
+  all().find(n=>n.type==='Pressable'&&n.props.accessibilityLabel==='Vehicle and driver').props.onPress();f.render();
+  const location=all().find(n=>n.type==='Pressable'&&n.props.accessibilityLabel==='Approximate location');
+  if(!source){assert.equal(location,undefined);continue;}
+  location.props.onPress();f.render();if(label)assert.ok(all().some(n=>n.text?.includes(label)));else assert.ok(!all().some(n=>n.text?.some(t=>/GPS device|driver phone|Driver’s phone/.test(t))));
+ }
 });

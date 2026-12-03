@@ -196,7 +196,7 @@ test('Featured overview retains seven day links, account rotation and manual dis
  assert.ok(text(tree).includes('Every 15 minutes'));assert.ok(text(tree).includes('Saved days stay unchanged.'));assert.ok(text(tree).includes('Manual drafts stay private until published.'));
  assert.ok(text(tree).includes('Transport Providers who have not appeared in this round go first.'));assert.ok(text(tree).includes('A new round starts after every eligible account has had a turn.'));
  const window=all(tree,'Text').find(node=>node.props.message?.startsWith('Up to eight different Transport Providers appear during {time}.'));
- assert.equal(window?.props.values.time,'10:30PM–11:59PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
+ assert.equal(window?.props.values.time,'10:30 PM–11:59 PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
 });
 test('retired platform Brokerage queue denies access without reading requests',async()=>{
  let reads=0;

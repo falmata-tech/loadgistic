@@ -1,5 +1,10 @@
 # AGENTS.md — Loadgistic
 
+Show user-facing times in the 12-hour clock with a visible space and uppercase
+AM or PM. Apply this to web, mobile, and email, including trip ranges, tracking
+updates, and editable time controls. Preserve canonical time and timezone
+values at storage and API boundaries. Test midnight, noon, and overnight trips.
+
 ## Product invariant
 
 Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. All Transporters is an opt-in public directory with base-city and preferred-corridor markers. Your Private Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
@@ -85,6 +90,9 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 
 ## Example data and visual review
 
+- Use the existing product palette on all web and native UI, including routes,
+  pins, buttons, icons and alerts. Use shape, labels and dash patterns when two
+  signals need a stronger distinction. Keep natural photography and map tiles.
 - Keep independent drivers and fleet operators in separate directory marker
   groups, including dense maps and compact-screen fallback lists. One provider
   of a given type keeps its own marker. Grouped vehicles use the capacity map's

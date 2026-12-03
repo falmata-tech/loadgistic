@@ -1,8 +1,9 @@
+import {capacityMapColors,capacityStatusPresentation} from './capacity-status-presentation.js';
 // Dash lengths are multiples of the painted line width, as in MapLibre.
-const current={color:'#155eef',width:6,dash:[],label:'Current route',number:0};
-const first={color:'#087b75',width:4,dash:[3,1.6],label:'Planned route',number:1};
-const second={color:'#155766',width:4,dash:[3,1.6,.4,1.6],label:'Planned route',number:2};
-const preferred={color:'#73549a',width:3.5,dash:[.35,2.1],label:'Preferred route',number:0};
+const current={color:capacityMapColors.planned,width:6,dash:[],label:'Current route',number:0};
+const first={color:capacityStatusPresentation.PARTIAL.color,width:4,dash:[3,1.6],label:'Planned route',number:1};
+const second={color:capacityStatusPresentation.EMPTY.text,width:4,dash:[3,1.6,.4,1.6],label:'Planned route',number:2};
+const preferred={color:capacityMapColors.selectedPreferred,width:3.5,dash:[.35,2.1],label:'Preferred route',number:0};
 
 export function capacityRouteStyle(kind,index=0){
  if(kind==='leg'){

@@ -26,7 +26,7 @@ export function DirectoryMarkerArt({group,compact=false,insideFleet=false}:{grou
 const styles=StyleSheet.create({
  cluster:{borderWidth:2,alignItems:'center',justifyContent:'center'},clusterCount:{fontSize:18,lineHeight:21,fontWeight:'800',textAlign:'center',fontVariant:['tabular-nums']},clusterRole:{fontSize:9,lineHeight:12,fontWeight:'700',textAlign:'center'},
  wrap:{position:'relative',justifyContent:'center',alignItems:'center'},
- face:{backgroundColor:'white',borderColor:'#245582',alignItems:'center',justifyContent:'center',overflow:'hidden'},
+ face:{backgroundColor:'white',borderColor:'#456da5',alignItems:'center',justifyContent:'center',overflow:'hidden'},
  driver:{position:'absolute',left:0,bottom:0},
 
 });

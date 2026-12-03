@@ -63,6 +63,35 @@ test('compact vehicle overview fits the map and links to both review groups on i
  await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });
 
+test('current route connects consecutive stops and gives both travel times a clear AM or PM',async({page},info)=>{
+ test.setTimeout(90000);
+ const truck=await currentProfileSignal(page,item=>item.current_route_points?.length>=3&&item.journey_start_at&&item.journey_end_at);
+ await page.goto('/?view=private&truck='+encodeURIComponent(truck.id));
+ await page.getByRole('button',{name:'Current route',exact:true}).click();
+ const route=page.getByRole('dialog',{name:'Current route',exact:true});
+ await expect(route.getByText(/^Departs .* [AP]M EAT$/)).toBeVisible();
+ await expect(route.getByText(/^Arrives .* [AP]M EAT$/)).toBeVisible();
+ const list=route.locator('.signal-route-stops');
+ await expect(list.locator('.route-stop-label')).toHaveText(truck.current_route_points.map((point:{label:string})=>point.label));
+ const geometry=await list.evaluate(element=>{
+  const stops=Array.from(element.querySelectorAll('.signal-stop-number'),node=>node.getBoundingClientRect().left);
+  const lines=Array.from(element.querySelectorAll('line'),line=>({
+    pointsRight:Number.parseFloat(line.getAttribute('x2')!)>Number.parseFloat(line.getAttribute('x1')!),
+    arrow:getComputedStyle(line).markerEnd!=='none'
+  }));
+  return {stops,lines,fits:element.scrollWidth<=element.clientWidth+1};
+ });
+ expect(geometry.fits).toBe(true);
+ expect(geometry.lines).toHaveLength(geometry.stops.length-1);
+ for(const [index,line] of geometry.lines.entries()){
+  expect(line.arrow).toBe(true);
+  expect(line.pointsRight).toBe(index%2===0);
+  const shift=geometry.stops[index+1]-geometry.stops[index];
+  expect(line.pointsRight?shift:-shift).toBeGreaterThan(24);
+ }
+ await page.screenshot({path:info.outputPath('current-route-stops-and-clock.png'),scale:'css'});
+});
+
 test('vehicle confirmation notice fits the screen around the map centre',async({page}:{page:any},info:any)=>{
  test.setTimeout(60000);
  const original=await currentProfileSignal(page,item=>Boolean(item.assigned_driver_first_name)&&item.owner_verification_badges?.length>0);

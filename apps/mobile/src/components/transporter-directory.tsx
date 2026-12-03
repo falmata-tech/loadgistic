@@ -4,7 +4,7 @@ import {useFocusEffect} from 'expo-router';
 import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
 import {Map,Camera,GeoJSONSource,Layer,type CameraRef,type MapRef} from './map-platform';
 import {mapStyle} from './map-style';
-import {nativeDirectoryPinLayout} from '../map/directory-pins';
+import {nativeDirectoryPinLayout,directoryClusterTap} from '../map/directory-pins';
 import {AppIcon} from './app-icon';
 import {MarkerCallout,MapCalloutViewport,useCalloutViewport} from './marker-callout';
 import {directoryPinSize} from '../../../../src/lib/directory-callout-layout.js';
@@ -17,9 +17,11 @@ import {useLanguage} from '../localization/provider';
 import {useBlockedProviders} from '../hooks/content-blocks';
 import {directoryGroupLabel,directoryFleet,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directorySelectedTruck,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,type Point,readDirectory,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
 
+const directoryMaxZoom=20;
 export function TransporterDirectory({handle='',business=false,signedIn=false,initialQuery=''}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string}){
  const {t}=useLanguage(),{blocked}=useBlockedProviders(),cam=useRef<CameraRef>(null);
  const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
+ const cameraState=useRef<{zoom:number;target:number|null;settleBy:number}>({zoom:5,target:null,settleBy:0});
  const [rows,setRows]=useState<DirectoryProvider[]>([]),[state,setState]=useState('loading'),[retry,setRetry]=useState(0);
  const nav=useDirectoryNavigation(handle,initialQuery,signedIn?'signed-in':'visitor');
  const {chosen,truckId,list,query,filters}=nav.view, resume=nav.resume;
@@ -65,8 +67,8 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   }).catch(()=>{if(active)setProjected(null);});
   return ()=>{active=false;};
  },[groups,ready,viewport.camera,viewport.size]);
- const {slots,overflow}=useMemo(()=>{
-  if(!viewport.size||projected?.source!==groups)return {slots:[],overflow:[]};
+ const {slots,overflow,tray}=useMemo(()=>{
+  if(!viewport.size||projected?.source!==groups)return {slots:[],overflow:[],tray:null};
   const [width,height]=viewport.size;
   const obstacles=[{left:0,top:height-17,right:width,bottom:height}];
   if(!handle)obstacles.push(toolbar);
@@ -84,6 +86,16 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  },[frame,restoredCamera]);
  useEffect(()=>{if(ready)fit();},[ready,fit]);
  function select(p:DirectoryProvider,v?:DirectoryTruck){nav.select(p.handle,v&&directoryFleet(p)?v.id:'');setFilterOpen(false);}
+ function openPin(members:DirectoryMarker[],now:number){
+  const action=directoryClusterTap(members,cameraState.current,now,directoryMaxZoom);
+  if(action.kind==='select'){select(action.member.provider,action.member.truck);return;}
+  if(action.kind==='choose'){nav.openGroup(action.keys);return;}
+  if(action.kind==='zoom'&&cam.current){
+   nav.beginClusterZoom();
+   cameraState.current.target=action.zoom;cameraState.current.settleBy=now+850;
+   cam.current.easeTo({center:action.center,zoom:action.zoom,duration:280});
+  }
+ }
  function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else nav.back();}
  const button=(label:string,action:()=>void,key=label,subject?:DirectoryArtSubject,subtitle?:string,accessibilityLabel=label)=><Pressable key={key} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={subtitle} onPress={action} style={subject?s.choice:s.row}>{subject&&<DirectoryMarkerArt group={[subject]} compact/>}<View style={s.choiceText}><Text style={s.link}>{label}</Text>{!!subtitle&&<Text style={s.detail}>{subtitle}</Text>}</View></Pressable>;
  function returnToDirectory(){setFilterOpen(false);nav.back(true);}
@@ -98,38 +110,40 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
    return false;
   });
   return ()=>subscription.remove();
- },[filterOpen,cluster.length,list,nav]));
+ },[filterOpen,setFilterOpen,cluster.length,list,nav]));
  return <MapCalloutViewport value={callouts.value}><View style={s.workspace}><View style={[s.wrap,wide&&s.wide]} onLayout={e=>setWide(e.nativeEvent.layout.width>670)} testID="transporter-directory">
   <View style={s.canvas} onLayout={callouts.onLayout}>
-  <Map ref={map} onRegionDidChange={event=>{callouts.onRegionDidChange(event);nav.remember({camera:{center:event.nativeEvent.center,zoom:event.nativeEvent.zoom}});}} style={s.map} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>setReady(true)}>
-   <Camera ref={cam} initialViewState={{center:[39.5,9],zoom:5}}/>
+  <Map ref={map} onRegionDidChange={event=>{const state=cameraState.current;state.zoom=event.nativeEvent.zoom;if(event.nativeEvent.userInteraction||state.target!==null&&Math.abs(state.zoom-state.target)<.05)state.target=null;callouts.onRegionDidChange(event);nav.remember({camera:{center:event.nativeEvent.center,zoom:event.nativeEvent.zoom}});}} style={s.map} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>setReady(true)}>
+   <Camera ref={cam} maxZoom={directoryMaxZoom} initialViewState={{center:[39.5,9],zoom:5}}/>
    {routes.map((r,i)=><GeoJSONSource key={truck?.id+':'+i} id={'directory-route-'+i} data={{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.map(stop=>stop.point)}}}><Layer id={'directory-line-'+i} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityRouteStyle('regular').color,'line-width':capacityRouteStyle('regular').width,'line-dasharray':capacityRouteStyle('regular').dash}}/></GeoJSONSource>)}
    {slots.map(({members:group,offset})=>{const m=group[0],number=provider&&group.length===1?directoryMarkerNumber(m.truck?.number):'',clusterStyle=group.length>1?directoryClusterStyle(m.company,Boolean(provider)):null;
-    return <MarkerCallout key={m.key} id={'directory-'+m.key} lngLat={m.point} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} shape={clusterStyle&&!clusterStyle.round?'rect':'round'} cornerRadius={clusterStyle&&!clusterStyle.round?12:undefined} color={clusterStyle?.ring} offset={offset} onPress={()=>{if(group.length===1)select(m.provider,m.truck);else{nav.openGroup(group.map(marker=>marker.key));}}}>
+    return <MarkerCallout key={m.key} id={'directory-'+m.key} lngLat={m.point} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} shape={clusterStyle&&!clusterStyle.round?'rect':'round'} cornerRadius={clusterStyle&&!clusterStyle.round?12:undefined} color={clusterStyle?.ring} offset={offset} onPress={()=>openPin(group,Date.now())}>
      <View accessible accessibilityLabel={group.length===1?directoryMarkerLabel(m):t(directoryClusterStyle(m.company,Boolean(provider)).label)+' ('+group.length+') · '+group.map(directoryMarkerLabel).join(' / ')} style={s.markerBody}><DirectoryMarkerArt group={group} insideFleet={Boolean(provider)}/>{!!number&&<Text allowFontScaling={false} numberOfLines={1} style={s.pinNumber}>{number}</Text>}</View>
     </MarkerCallout>;})}
   </Map>
-  {!handle&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={s.returnButton} onPress={returnToDirectory}><AppIcon name="back" size={17} color="#15549a"/><Text style={s.link}>{t('All Transporters')}</Text></Pressable>:<>{button(t('Find transporters'),()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);})}{button(t('Filter')+(count?' ('+count+')':''),()=>{setFilterOpen(!filterOpen);setField(null);nav.update({list:false,clusterKeys:[]});})}</>}</View>}
+  {!handle&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={s.returnButton} onPress={returnToDirectory}><AppIcon name="back" size={17} color="#456da5"/><Text style={s.link}>{t('All Transporters')}</Text></Pressable>:<>{button(t('Find transporters'),()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);})}{button(t('Filter')+(count?' ('+count+')':''),()=>{setFilterOpen(!filterOpen);setField(null);nav.update({list:false,clusterKeys:[]});})}</>}</View>}
   {state==='ready'&&pool.length>0&&!mapPool.length&&!filterOpen&&!list&&<View style={s.notice}><Text>{t('No accounts match this search.')}</Text>{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');})}</View>}
   {(state!=='ready'||!rows.length)&&<View style={s.notice}><Text>{t(state==='error'?'Could not load transporters.':state==='loading'?'Loading map':'No transporters are listed here yet.')}</Text>{state==='error'&&button(t('Retry'),()=>setRetry(v=>v+1))}</View>}
+  {tray&&overflow.length>0&&!list&&!cluster.length&&!filterOpen&&<View style={[s.overflow,{left:tray.left,top:tray.top,width:tray.right-tray.left}]}>{[true,false].map(company=>{
+   const members=overflow.filter(m=>m.company===company);if(!members.length)return null;
+   const full=t(directoryGroupLabel(members,Boolean(provider)))+' ('+members.length+')';
+   const short=t(directoryClusterStyle(company,Boolean(provider)).label)+' ('+members.length+')';
+   return <Pressable key={String(company)} accessibilityRole="button" accessibilityLabel={full} style={s.overflowButton} onPress={()=>nav.openGroup(members.map(m=>m.key))}><Text numberOfLines={2} style={s.overflowText}>{short}</Text></Pressable>;
+  })}</View>}
   </View>
   {filterOpen&&<View style={[s.panel,wide&&s.widePanel]}><View style={s.head}><Text style={s.title}>{t('Directory filters')}</Text>{button(t('Close'),()=>setFilterOpen(false))}</View><ScrollView keyboardShouldPersistTaps="handled">{(Object.keys(directoryFilterLabels) as DirectoryFilterKey[]).map(key=><View key={key}>{button(t(directoryFilterLabels[key])+' · '+(filters[key]?t(filters[key]):t('Any')),()=>setField(field===key?null:key))}{field===key&&['',...directoryOptions(pool,key,filters)].map(value=>button(value?t(value):t('Any'),()=>updateFilter(key,value),key+value))}</View>)}{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');})}{button(t('Show results')+' ('+mapPool.length+')',()=>setFilterOpen(false))}</ScrollView></View>}
   {!filterOpen&&(list||cluster.length>0)&&<View style={[s.panel,wide&&s.widePanel]}><View style={s.head}><Text style={s.title}>{list?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</Text>{button(t('Close'),closeChooser)}</View>
    <ScrollView ref={listScroll} scrollEventThrottle={100} onScroll={e=>{nav.remember({scroll:e.nativeEvent.contentOffset.y});}} keyboardShouldPersistTaps="handled">{list?<><TextInput accessibilityLabel={t('Search transporters')} placeholder={t('Name, @handle, city or vehicle type')} value={query} onChangeText={setQuery} style={s.input}/>{visible.map(p=>button(p.name,()=>select(p),p.handle,directoryEntryArt(p),directoryResultDetail(p,t(directoryFleet(p)?'Fleet operator':'Independent driver'))))}{!visible.length&&<Text>{t('No accounts match this search.')}</Text>}</>:cluster.map(m=>button(provider&&m.truck?m.truck.name:m.provider.name,()=>select(m.provider,m.truck),m.key,m,provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryFleet(m.provider)?'Fleet operator':'Independent driver'),m.truck),directoryMarkerLabel(m)))}</ScrollView>
   </View>}
   {!filterOpen&&!list&&!cluster.length&&provider&&<DirectoryCard provider={provider} truck={truck} handle={handle} business={business} signedIn={signedIn} wide={wide} close={closeCard} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}
- </View>{Boolean(overflow.length&&!list&&!cluster.length&&!filterOpen)&&<View style={s.overflow}>{[true,false].map(company=>{
-  const members=overflow.filter(m=>m.company===company);if(!members.length)return null;
-  const title=t(directoryGroupLabel(members,Boolean(provider)))+' ('+members.length+')';
-  return button(title,()=>nav.openGroup(members.map(m=>m.key)),company?'companies':'vehicles');
- })}</View>}{!handle&&mapPool.some(p=>p.example)&&<Text style={s.exampleNotice}>{t('This directory includes example profiles.')}</Text>}</View></MapCalloutViewport>;
+ </View>{!handle&&mapPool.some(p=>p.example)&&<Text style={s.exampleNotice}>{t('This directory includes example profiles.')}</Text>}</View></MapCalloutViewport>;
 }
 const s=StyleSheet.create({
- exampleNotice:{fontSize:12,lineHeight:16,color:'#52677b',backgroundColor:'#f3f6fa',borderTopColor:'#c4d1df',borderTopWidth:1,paddingHorizontal:10,paddingVertical:3},
- workspace:{flex:1,minHeight:0},overflow:{minHeight:44,backgroundColor:'white',borderTopWidth:1,borderColor:'#b6c7d9',paddingHorizontal:10,justifyContent:'center'},
+ exampleNotice:{fontSize:12,lineHeight:16,color:'#526375',backgroundColor:'#f3f6fa',borderTopColor:'#d7dfeb',borderTopWidth:1,paddingHorizontal:10,paddingVertical:3},
+ workspace:{flex:1,minHeight:0},overflow:{position:'absolute',height:44,flexDirection:'row',alignItems:'stretch',backgroundColor:'white',borderWidth:1,borderColor:'#d7dfeb',borderRadius:8},overflowButton:{flex:1,minWidth:0,paddingHorizontal:4,alignItems:'center',justifyContent:'center'},overflowText:{fontSize:13,lineHeight:16,color:'#233658',fontWeight:'600',textAlign:'center'},
  markerBody:{width:60,height:60,alignItems:'center'},
- choiceText:{flexShrink:1},detail:{fontSize:12,color:'#48647a'},
+ choiceText:{flexShrink:1},detail:{fontSize:12,color:'#526276'},
  choice:{minHeight:46,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:8,paddingVertical:4},
  returnButton:{flexDirection:'row',alignItems:'center',gap:3,minHeight:44,paddingHorizontal:10},
- pinNumber:{position:'absolute',top:0,maxWidth:60,height:14,lineHeight:12,paddingHorizontal:4,borderWidth:1,borderRadius:4,borderColor:'#a8bbcf',backgroundColor:'white',color:'#1d3e63',fontWeight:'700',fontSize:9,includeFontPadding:false,fontVariant:['tabular-nums']},
- wrap:{flex:1,minHeight:220,backgroundColor:'#eaf0f5',overflow:'hidden'},wide:{flexDirection:'row'},canvas:{flex:1,minHeight:110,position:'relative'},map:{flex:1},find:{flexDirection:'row',position:'absolute',top:10,left:10,backgroundColor:'white',borderRadius:8,borderWidth:1,borderColor:'#b9c8d7'},notice:{position:'absolute',top:64,left:10,padding:8,backgroundColor:'white'},panel:{maxHeight:'59%',minHeight:0,backgroundColor:'white',borderTopWidth:1,borderColor:'#a7bbce',padding:10,flexShrink:1},widePanel:{width:350,maxHeight:'100%',borderLeftWidth:1,borderTopWidth:0},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},title:{fontWeight:'700',color:'#10253b',flexShrink:1},row:{paddingHorizontal:10,minHeight:42,justifyContent:'center'},link:{color:'#15549a',fontWeight:'700',flexShrink:1},input:{minHeight:42,borderWidth:1,borderColor:'#a5b8ca',padding:8,borderRadius:5}});
+ pinNumber:{position:'absolute',top:0,maxWidth:60,height:14,lineHeight:12,paddingHorizontal:4,borderWidth:1,borderRadius:4,borderColor:'#d7dfeb',backgroundColor:'white',color:'#233658',fontWeight:'700',fontSize:9,includeFontPadding:false,fontVariant:['tabular-nums']},
+ wrap:{flex:1,minHeight:220,backgroundColor:'#e8edf5',overflow:'hidden'},wide:{flexDirection:'row'},canvas:{flex:1,minHeight:110,position:'relative'},map:{flex:1},find:{flexDirection:'row',position:'absolute',top:10,left:10,backgroundColor:'white',borderRadius:8,borderWidth:1,borderColor:'#d7dfeb'},notice:{position:'absolute',top:64,left:10,padding:8,backgroundColor:'white'},panel:{maxHeight:'59%',minHeight:0,backgroundColor:'white',borderTopWidth:1,borderColor:'#d7dfeb',padding:10,flexShrink:1},widePanel:{width:350,maxHeight:'100%',borderLeftWidth:1,borderTopWidth:0},head:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},title:{fontWeight:'700',color:'#0b1d3a',flexShrink:1},row:{paddingHorizontal:10,minHeight:42,justifyContent:'center'},link:{color:'#456da5',fontWeight:'700',flexShrink:1},input:{minHeight:42,borderWidth:1,borderColor:'#d7dfeb',padding:8,borderRadius:5}});

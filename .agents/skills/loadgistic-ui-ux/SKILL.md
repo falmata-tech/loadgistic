@@ -56,6 +56,14 @@ same answer, choose the place that owns it and retire the competing entry as
 part of the feature. A shortcut such as tapping a drawn route can open the same
 trip detail directly. It should never create another version of the schedule.
 
+Use the existing Loadgistic palette for every authored route line, marker,
+button, status and surface on both clients. Use the published navy, cobalt and
+cool neutrals for directory and capacity interactions. Choose shape, text,
+numbers and dash patterns to distinguish meanings. Read the shared route and
+capacity colors before editing an inspector, legend or map. Use established
+semantic accents for their existing roles. Check native and browser colors
+together against the product tokens.
+
 On directory maps the thing being counted, pictured and named must agree.
 A fleet owns vehicles. Show the fleet at discovery level and identify the fleet
 when the user opens its vehicles. Two trucks of the same make need distinct
@@ -63,6 +71,9 @@ vehicle numbers. In a private schedule the trip owns departure, space and
 route evidence. Show the facts needed to compare trips together. Opening one
 trip should reveal just that trip and provide a predictable return.
 
+On each map, carry the category's existing color from the count marker to the
+individual marker. A rim or compact accent around the artwork is sufficient.
+Check the transition visually at both zoom levels, including selection.
 When a marker represents several vehicles, use the capacity map's count marker.
 Show each vehicle's actual configuration only on its own marker or chooser row.
 Keep independent drivers and fleet organizations in separate groups through zoom,

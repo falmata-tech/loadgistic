@@ -409,7 +409,7 @@ test('administrator can review and publish an ordered daily provider-account ros
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();
   await expect(page.locator('.featured-admin-status')).toContainText('Eligible accounts:');
   await expect(page.getByRole('heading',{name:"Choose today's Transport Providers"})).toBeVisible();
-  await expect(page.getByText('10:30PM–11:59PM EAT',{exact:true})).toBeVisible();
+  await expect(page.getByText('10:30 PM–11:59 PM EAT',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Automatic'})).toHaveClass(/active/);
   await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Sponsors'})).toBeVisible();
@@ -561,7 +561,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(legendColors['partial-status'].background).toBe('rgb(35, 54, 88)');
   expect(legendColors.privacy.border).toContain('rgb(47, 112, 218)');
   const routeKeys=legend.locator('.capacity-route-key svg path');
-  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual(['#155eef','#087b75','#155766','#73549a']);
+  expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke')))).toEqual(['#155eef','#233658','#1245ac','#647b98']);
   expect(new Set(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).size).toBe(4);
   const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
     (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2&&item.location_lat!=null);

@@ -56,12 +56,13 @@ begin
   -- Preserve the last actual observation and its age whenever a real device
   -- or a running simulator controls this truck. No device stream receives a fix.
   select not exists(select 1 from public.phone_location_bindings b where b.vehicle_id=vehicle and b.revoked_at is null and b.expires_at>now())
-   and not exists(select 1 from public.vehicle_driver_locations d where d.vehicle_id=vehicle and d.phone_binding_id is not null)
+   and not exists(select 1 from public.vehicle_driver_locations d where d.vehicle_id=vehicle and (d.phone_binding_id is not null or d.demo_epoch is null))
+   and not exists(select 1 from public.telematics_location_sources s where s.vehicle_id=vehicle and s.selected_by is not null)
    and not exists(select 1 from public.telematics_device_assignments a where a.vehicle_id=vehicle and a.ended_at is null)
    and not exists(select 1 from public.demo_motion_targets t where t.vehicle_id=vehicle and t.state in('RUNNING','REAL'))
    and c.location_source is distinct from 'TELEMATICS' into simulated;
   if simulated and not catalog_managed then
-   body:=body||jsonb_build_object('location_source','EXAMPLE','location_lat',first_stop->'lat','location_lng',first_stop->'lng',
+   body:=body||jsonb_build_object('location_source','EXAMPLE','example_location_source',e->>'exampleLocationSource','location_lat',first_stop->'lat','location_lng',first_stop->'lng',
     'location_place_ref',first_stop->'place_ref','location_area',first_stop->'label','location_updated_at',generation_time);
   end if;
  end if;

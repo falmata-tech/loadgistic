@@ -106,6 +106,7 @@ test('two colocated vehicles zoom in before offering a picker with ordinary truc
   await expect(page.locator('.capacity-fan-connector,.capacity-truck-map-marker.spread')).toHaveCount(0);
  }
  await expect(zoomIn).toHaveClass(/leaflet-disabled/);
+ const clusterColor=await cluster.evaluate((node:Element)=>getComputedStyle(node).backgroundColor);
  await cluster.focus();
  await page.keyboard.press('Space');
  await expect(picker).toBeVisible();
@@ -113,6 +114,7 @@ test('two colocated vehicles zoom in before offering a picker with ordinary truc
  await page.screenshot({path:info.outputPath('coincident-truck-picker.png'),scale:'css'});
  await picker.getByRole('button',{name:/Synthetic overlap one/}).click();
  await expect(page.locator('.capacity-truck-map-marker.selected[aria-label*="Synthetic overlap one"]')).toBeVisible();
+ await expect(page.locator('.capacity-truck-map-marker.selected .vehicle-marker-image')).toHaveCSS('background-color',clusterColor);
  await page.locator('.capacity-truck-exit').click();
  await expect(cluster).toBeVisible();
  await expect(zoomIn).toHaveClass(/leaflet-disabled/);

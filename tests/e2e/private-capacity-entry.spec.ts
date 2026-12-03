@@ -1,3 +1,4 @@
+import type {Locator} from 'playwright-core';
 import {test,expect} from './browser-test';
 import {directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
 
@@ -89,6 +90,24 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
  }
 });
 
+async function directoryZoom(directory:Locator){
+ return directory.locator('.leaflet-proxy').evaluate((element:HTMLElement)=>Math.round(Math.log2(new DOMMatrix(element.style.transform).a))+1);
+}
+// Each activation advances only one zoom step. Observe the real Leaflet camera,
+// including the final settled frame, before asking for its more detailed pin.
+async function focusCity(directory:Locator,pin:Locator,keyboard=false){
+ await expect(directory.locator('.leaflet-zoom-anim')).toHaveCount(0);
+ let zoom=await directoryZoom(directory);
+ for(let i=0;i<7&&zoom<13&&await pin.locator('b').count();i++){
+  const before=zoom;
+  if(keyboard&&i===0){await pin.focus();await pin.press('Enter');}else await pin.click();
+  await expect.poll(()=>directoryZoom(directory)).toBe(Math.min(13,before+2));
+  await expect(directory.locator('.leaflet-zoom-anim')).toHaveCount(0);
+  await expect(directory.getByRole('region',{name:'Transporter details'})).toHaveCount(0);
+  zoom=await directoryZoom(directory);
+ }
+}
+
 test('a shared city identifies fleet operators and independent drivers on separate pins',async({page},info)=>{
  test.setTimeout(120_000);
  if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
@@ -121,6 +140,9 @@ test('a shared city identifies fleet operators and independent drivers on separa
    expect(one&&two&&(one.x+one.width<=two.x||two.x+two.width<=one.x||one.y+one.height<=two.y||two.y+two.height<=one.y)).toBe(true);
   }
   await expect(marker).toHaveCount(1);
+  const overview=await directoryZoom(directory);
+  await focusCity(directory,marker,!operator);
+  const drillZoom=await directoryZoom(directory);
   const names=(await marker.getAttribute('title'))!.replace(/^.*? — /,'').split(' / ');
   const displayed=directoryMarkers(matches).filter(m=>names.includes(directoryMarkerLabel(m)));
   expect(displayed.length).toBe(names.length);
@@ -155,6 +177,10 @@ test('a shared city identifies fleet operators and independent drivers on separa
   await page.goBack();
   await expect(panel.getByRole('button',{name:directoryMarkerLabel(chosen),exact:true})).toBeVisible();
   await panel.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(panel).toHaveCount(0);
+  if(drillZoom>overview){
+   await page.goBack();await expect.poll(()=>directoryZoom(directory)).toBe(overview);
+  }
  }
 });
 
@@ -163,10 +189,13 @@ test('one or several transporters of each type keep their own selectable city pi
  if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
  // A read-only projection with coincident public city points exercises exact
  // operator counts independent of where this week's example corridors fall.
- const rows=await readDirectory('',async path=>(await page.request.get(path)).json());
- const fleets=rows.filter(p=>p.company).slice(0,2),owners=rows.filter(p=>!p.company&&p.trucks.length===1).slice(0,2);
- expect(fleets.length).toBe(2);expect(owners.length).toBe(2);
- const city=(fleets[0].base||[38.7,9]) as [number,number];
+ const city:[number,number]=[38.7,9];
+ const provider=(company:boolean,index:number):DirectoryProvider=>({
+  company,city:'Directory test city',base:city,name:(company?'Fleet ':'Driver ')+index,
+  handle:(company?'fleet-':'driver-')+index,history:{deliveries:0,brokers:0},
+  trucks:[{id:(company?'fleet-':'solo-')+index,name:index===1?'Box truck':'Cargo van',number:'LG-VEH-'+(company?'F':'D')+index,configuration:index===1?'Mini Box Truck':'Small Cargo Van',ownership:false,licence:false,permission:false,routes:[]}]
+ });
+ const fleets=[provider(true,1),provider(true,2)],owners=[provider(false,1),provider(false,2)];
  let projected:DirectoryProvider[]=[];
  await page.route('**/api/public/transporter-directory*',r=>r.fulfill({json:{items:projected,next:null}}));
  for(const [nf,nd] of [[1,1],[2,1],[1,2],[2,2]]){
@@ -175,7 +204,10 @@ test('one or several transporters of each type keep their own selectable city pi
   const directory=page.getByTestId('transporter-directory'),markers=directory.locator('.leaflet-marker-icon');
   await expect(markers).toHaveCount(2,{timeout:45000});
   if(nf===2&&nd===2){
-   await expect.poll(()=>directory.locator('.leaflet-tile-loaded').evaluateAll(tiles=>tiles.filter(tile=>(tile as HTMLImageElement).naturalWidth>1).length),{timeout:30000}).toBeGreaterThan(1);
+   // Tile servers are external. Wait for the map camera to settle before the
+   // optional screenshot; directory discovery works offline from the base tiles.
+   await expect(directory.locator('.leaflet-zoom-anim')).toHaveCount(0);
+   await page.waitForTimeout(500);
    await page.screenshot({path:info.outputPath('separate-city-pins.png'),scale:'css'});
   }
   for(const group of directoryGroups(directoryMarkers(projected))){
@@ -186,6 +218,7 @@ test('one or several transporters of each type keep their own selectable city pi
     await expect(pin.locator('small')).toHaveText(group[0].company?'Fleets':'Drivers');
    }else await expect(count).toHaveCount(0);
    if(!group[0].company)await expect(pin.locator('img')).toHaveCount(group.length===1?1:0);
+   if(group.length>1)await focusCity(directory,pin);
    await pin.click();
    const card=directory.getByTestId('directory-provider-card');
    if(group.length>1){
@@ -200,4 +233,29 @@ test('one or several transporters of each type keep their own selectable city pi
    await expect(markers).toHaveCount(2,{timeout:45000});
   }
  }
+});
+
+test('zooming a directory count separates nearby published points and preserves the overview on Back',async({page},info)=>{
+ test.setTimeout(90_000);await page.emulateMedia({reducedMotion:'reduce'});
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
+ const owners:DirectoryProvider[]=Array.from({length:9},(_,i)=>({
+  name:'Driver '+i,handle:'test-zoom-driver-'+i,city:'Test city',base:[38+i*.025,9],company:false,history:{deliveries:0,brokers:0},
+  trucks:[{id:'truck-'+i,name:'Vehicle '+i,number:'LG-VEH-Z'+i,configuration:'Mini Box Truck',ownership:false,licence:false,permission:false,routes:[]}]
+ }));
+ const farther:DirectoryProvider={...owners[0],name:'Regional fleet',handle:'test-zoom-fleet',company:true,base:[43,11],trucks:[]};
+ await page.route('**/api/public/transporter-directory*',r=>r.fulfill({json:{items:[...owners,farther],next:null}}));
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ const directory=page.getByTestId('transporter-directory');
+ const cluster=directory.locator('.leaflet-marker-icon[title*=" / "]').first();
+ await expect(cluster).toBeVisible({timeout:45_000});
+ const [member]=(await cluster.getAttribute('title'))!.split(' — ').at(-1)!.split(' / ');
+ const pin=directory.getByTitle(member,{exact:false}),overview=await directoryZoom(directory);
+ await focusCity(directory,pin,true);
+ await expect(pin.locator('b')).toHaveCount(0);
+ const focused=await directoryZoom(directory);expect(focused).toBeGreaterThan(overview);
+ await pin.click();await expect(directory.getByTestId('directory-provider-card')).toBeVisible();
+ await page.goBack();
+ await expect.poll(()=>directoryZoom(directory)).toBe(focused);
+ await page.goBack();await expect.poll(()=>directoryZoom(directory)).toBe(overview);
+ await expect(directory.locator('.leaflet-marker-icon[title*=" / "]').first()).toBeVisible();
 });
