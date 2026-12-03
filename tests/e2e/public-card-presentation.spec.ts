@@ -153,7 +153,15 @@ test('web Featured account facts keep existing actions with readable phone typog
   expect(await card.locator('.featured-card-details small').last().evaluate(element=>parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12);
   await page.screenshot({path:info.outputPath(`web-featured-${width}.png`),scale:'css'});await card.click();await expect(page.locator('.featured-truck-dialog')).toBeVisible();await expect(page.locator('.featured-truck-dialog').getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();await page.getByRole('button',{name:'Close featured account details',exact:true}).click();await expect(page.locator('.featured-truck-dialog')).toHaveCount(0);
   }else await expect(page.getByText('No Transport Providers are scheduled today.',{exact:true})).toBeVisible();
-  const response=await page.request.get('/api/public/capacity'),payload=await response.json(),signal=payload.items.find((item:{current_signal_geometry_visible?:boolean})=>item.current_signal_geometry_visible!==false);expect(response.ok()&&signal).toBeTruthy();await page.goto(`/?truck=${encodeURIComponent(signal.id)}`);await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();await expect(page.locator('.truck-inspection')).toBeVisible();await bounded(page,page.locator('.truck-inspection'));
+  const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
+  expect(response.ok()).toBe(true);
+  const payload=await response.json();
+  const signal=payload.items.find((item:{current_signal_geometry_visible?:boolean;location_lat?:number|null;location_lng?:number|null})=>item.current_signal_geometry_visible!==false&&item.location_lat!=null&&item.location_lng!=null);
+  expect(signal).toBeTruthy();
+  await page.goto(`/?view=private&truck=${encodeURIComponent(signal.id)}`);
+  await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click({timeout:20_000});
+  await expect(page.locator('.truck-inspection')).toBeVisible();
+  await bounded(page,page.locator('.truck-inspection'));
   await expect(page.locator('.truck-inspection').getByRole('link',{name:'View truck profile',exact:true})).toBeVisible();
   if(signal.account_is_demo){await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(1);await expect(page.getByText('Example vehicle',{exact:true})).toHaveCount(0);await expect(page.locator('.truck-inspection a[href^="tel:"]')).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}await page.screenshot({path:info.outputPath(`web-truck-details-${width}.png`),scale:'css'});
  }

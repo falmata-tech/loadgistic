@@ -153,7 +153,11 @@ function Bounds({items,viewer,selectedId,keepItemsInView,restored=false}:{items:
         }
         if(selected.current_signal_geometry_visible!==false)(selected.planned_legs||[]).forEach(leg=>leg.route_points.forEach(p=>selectedBounds.extend([p.lat,p.lng])));
         (selected.recurring_corridors||[]).forEach(signal=>(signal.geometry==='RADIUS'?signal.area_boundary||[]:signal.route_points||[]).forEach((point:PlacePoint)=>selectedBounds.extend([point.lat,point.lng])));
-        if(selectedBounds.isValid()){fittedSelected.current=selectedIdentity;map.fitBounds(selectedBounds,{paddingTopLeft:[58,125],paddingBottomRight:[130,60],maxZoom:12,animate:false});}
+        if(selectedBounds.isValid()){
+          const size=map.getSize();
+          fittedSelected.current=selectedIdentity;
+          map.fitBounds(selectedBounds,{paddingTopLeft:[Math.min(58,size.x*.15),Math.min(125,Math.max(76,size.y*.28))],paddingBottomRight:[Math.min(130,size.x*.36),Math.min(60,size.y*.25)],maxZoom:12,animate:false});
+        }
       }
       return;
     }
@@ -175,7 +179,10 @@ function Bounds({items,viewer,selectedId,keepItemsInView,restored=false}:{items:
     if(locations.length){
       const camera=initialCapacityCamera(locations);
       fittedInitial.current=true;
-      map.setView([camera.latitude,camera.longitude],camera.zoom,{animate:false});
+      if(keepItemsInView){
+        const points=L.latLngBounds(locations.map(({latitude,longitude})=>[latitude,longitude]));
+        map.fitBounds(points,{paddingTopLeft:[24,100],paddingBottomRight:[52,19],maxZoom:9,animate:false});
+      }else map.setView([camera.latitude,camera.longitude],camera.zoom,{animate:false});
     }
   },[items,keepItemsInView,map,selectedId,viewer]);
   return null;
@@ -346,6 +353,11 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
   const selected=items.find(item=>item.id===selectedId);
   const zoom=map.getZoom();
   const canZoom=zoom<MAX_CAPACITY_ZOOM;
+  const pickerMapSize=canZoom?null:map.getSize();
+  const shortPicker=Boolean(pickerMapSize&&pickerMapSize.y<230);
+  // Leave room for the toolbar, attribution and popup chrome. The scrollable
+  // list still shows one full touch target on the shortest map.
+  const pickerListHeight=pickerMapSize?Math.min(136,Math.max(44,pickerMapSize.y-(shortPicker?134:180))):0;
   type MarkerGroup={key:string;status:'EMPTY'|'PARTIAL';memberIds:string[];anchor:{lat:number;lng:number};visualOffset:{x:number;y:number}};
   const clusteredGroups:MarkerGroup[]=React.useMemo(()=>{
     if(selected)return [] as MarkerGroup[];
@@ -400,10 +412,10 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
       }};
     return <Marker key={group.key} position={groupPoint} icon={icon} zIndexOffset={isOwn?1000:0} ref={(marker:L.Marker|null)=>labelCapacityMarker(marker,countLabel)} eventHandlers={{...eventHandlers,tooltipopen}}>
       <Tooltip direction="top" className={`capacity-marker-tooltip ${statusClass}`}>{countLabel}</Tooltip>
-      {!canZoom?<Popup className={`capacity-cluster-picker ${statusClass}`} minWidth={Math.min(220,Math.max(160,map.getSize().x-54))} maxWidth={Math.min(280,Math.max(160,map.getSize().x-54))} autoPan autoPanPaddingTopLeft={L.point(12,76)} autoPanPaddingBottomRight={L.point(12,24)}>
-        <div className="capacity-cluster-picker-content" role="group" aria-label={countLabel} style={{width:Math.min(194,Math.max(136,map.getSize().x-80))}}>
+      {pickerMapSize?<Popup className={`capacity-cluster-picker ${statusClass}${shortPicker?' short-map':''}`} minWidth={Math.min(220,Math.max(160,pickerMapSize.x-54))} maxWidth={Math.min(280,Math.max(160,pickerMapSize.x-54))} autoPan autoPanPaddingTopLeft={L.point(12,76)} autoPanPaddingBottomRight={L.point(12,shortPicker?18:24)}>
+        <div className="capacity-cluster-picker-content" role="group" aria-label={countLabel} style={{width:Math.min(194,Math.max(136,pickerMapSize.x-80))}}>
           <strong>{countLabel}</strong>
-          <div style={{maxHeight:Math.min(136,Math.max(88,map.getSize().y-180))}}>{groupItems.map(item=><button key={item.id} type="button" onClick={()=>onSelect(item.id)}><b>{t(item.cargo_configuration||'Vehicle')}</b><small>{item.provider_name}{ownSignalIds.has(item.id)?` · ${t('Your vehicle')}`:''}</small></button>)}</div>
+          <div style={{maxHeight:pickerListHeight}}>{groupItems.map(item=><button key={item.id} type="button" onClick={()=>onSelect(item.id)}><b>{t(item.cargo_configuration||'Vehicle')}</b><small>{item.provider_name}{ownSignalIds.has(item.id)?` · ${t('Your vehicle')}`:''}</small></button>)}</div>
         </div>
       </Popup>:null}
     </Marker>;
