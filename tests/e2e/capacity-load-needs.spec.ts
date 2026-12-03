@@ -8,7 +8,7 @@ import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../src/lib/
 test('current load filters vehicles without retaining the removed space filter',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);
  // Previously shared links must not silently retain a control removed by the owner.
- await page.goto('/?geometry=RADIUS&loadType=FTL');
+ await page.goto('/?view=private&geometry=RADIUS&loadType=FTL');
  const dialog=await openCapacityFilterDialog(page);
  for(const name of ['geometry','loadType'])await expect(dialog.locator(`[name="${name}"]`)).toHaveCount(0);
  // Area is a current coverage filter; it must survive removal of Space needed.
@@ -20,20 +20,20 @@ test('current load filters vehicles without retaining the removed space filter',
  await chooseCapacityOptions(dialog,'status',['PARTIAL']);
  await page.screenshot({path:info.outputPath('vehicle-load-filter.png'),scale:'css'});
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();
- await expect(page).toHaveURL((url:URL)=>url.searchParams.get('status')==='PARTIAL'&&!url.searchParams.has('geometry')&&!url.searchParams.has('loadType'));
- const partialResponse=await page.request.get('/api/public/capacity?status=PARTIAL');expect(partialResponse.ok()).toBe(true);
+ await expect(page).toHaveURL((url:URL)=>url.searchParams.get('status')==='PARTIAL'&&!url.searchParams.has('geometry')&&!url.searchParams.has('loadType'),{timeout:30000});
+ const partialResponse=await page.request.get('/api/public/capacity?routeScope=CURRENT&status=PARTIAL');expect(partialResponse.ok()).toBe(true);
  const partial=await partialResponse.json();expect(partial.items.length).toBeGreaterThan(0);
  expect(partial.items.every((item:{status:string})=>item.status==='PARTIAL')).toBe(true);
 
  // Saved driver preferences and bounded API clients still work; only the visitor control was retired.
- const full=await (await page.request.get('/api/public/capacity?loadType=FTL')).json();
+ const full=await (await page.request.get('/api/public/capacity?routeScope=CURRENT&loadType=FTL')).json();
  expect(full.items.length).toBeGreaterThan(0);
  expect(full.items.every((item:{accepts_full_load:boolean;status:string})=>item.accepts_full_load&&item.status==='EMPTY')).toBe(true);
- const partialLoads=await (await page.request.get('/api/public/capacity?loadType=PTL')).json();
+ const partialLoads=await (await page.request.get('/api/public/capacity?routeScope=CURRENT&loadType=PTL')).json();
  expect(partialLoads.items.length).toBeGreaterThan(0);
  expect(partialLoads.items.every((item:{accepts_partial_load:boolean})=>item.accepts_partial_load)).toBe(true);
  await openCapacityFilterDialog(page);await dialog.getByRole('link',{name:'Clear',exact:true}).click();
- await expect(page).toHaveURL((url:URL)=>url.pathname==='/'&&!url.search);
+ await expect(page).toHaveURL((url:URL)=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&!url.searchParams.get('status'));
  await openCapacityFilterDialog(page);await expect(dialog.locator('input[type="hidden"][name="status"]')).toHaveValue('');await page.keyboard.press('Escape');
  const selected=full.items[0];
  await page.goto(`/?truck=${encodeURIComponent(selected.id)}`);

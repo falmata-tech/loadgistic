@@ -22,7 +22,7 @@ hosted read-only inventory contains 19 active catalog changes among 145
 examined vehicles, including two private reviewer trucks. One retired
 example still has its historical motorcycle record. No production write has
 run from this candidate. A PostgreSQL 17.11 rehearsal applied migrations
-248–290 and verified row-level security on all 152 public tables.
+248–291 and verified row-level security on all 152 public tables.
 
 ## December 2 populated examples and design review
 

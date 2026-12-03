@@ -7,7 +7,7 @@ const heading=capacityIntroduction.title;
 
 test('introduction stays above a usable map across screen sizes and languages',async({page}:{page:Page},info:{project:{name:string};outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);
- await page.goto('/');await expect(page.locator('.language-picker select:visible')).toBeEnabled();
+ await page.goto('/?view=private');await expect(page.locator('.language-picker select:visible')).toBeEnabled();
  const mobile=info.project.name.includes('mobile');
  const sizes=mobile?[[320,640],[390,844],[760,900]]:[[761,900],[1024,768],[1280,800],[1920,1080]];
  for(const [width,height] of sizes){

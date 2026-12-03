@@ -31,7 +31,7 @@ test('Capacity basemap fills its space above the footer without retired transpor
   const phone=info.project.name.includes('mobile');
   for(const width of phone?[390,320]:[1440,1024]){
     await page.setViewportSize({width,height:phone?(width===320?640:844):900});
-    await page.goto('/');await basemapReady(page);
+    await page.goto('/?view=private');await basemapReady(page);
     await page.locator('main.public-market-workspace').evaluate(element=>{element.scrollTop=element.scrollHeight;});
     await expect.poll(()=>page.evaluate(()=>{
       const map=document.querySelector('.public-map-shell')!.getBoundingClientRect();

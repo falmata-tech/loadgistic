@@ -6,7 +6,7 @@ import {openCapacityFilters,closeCapacityFilters} from './capacity-drawer-helper
 // launcher. Private Capacity and Tracking keep their own separate entry points.
 test('public map keeps its controls usable without retired transport chat',async({page}: {page:Page},info)=>{
  test.setTimeout(90000);
- await page.goto('/');
+ await page.goto('/?view=private');
  await expect(page.locator('.leaflet-container')).toBeVisible();
  await expect(page.getByTestId('public-session-action').getByRole('link',{name:'Sign in'})).toHaveAttribute('href','/login');
  await expect(page.locator('.public-assistance-dock,.public-assistance-request,.transport-request-form')).toHaveCount(0);

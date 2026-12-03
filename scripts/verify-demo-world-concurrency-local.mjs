@@ -33,7 +33,7 @@ const FAILURE_CODES=new Set([
 // Check the installed definitions, not an earlier CREATE statement.
 export const DEMO_RACE_DEFINITIONS={
  'public.demo_world_claim_batch(uuid,integer)':'8846bc643a572e2324acc831041dfc69c721268a9f8e604969308c40d9a37fc5',
- 'public.demo_world_execute_capacity_step(bigint,uuid)':'0bf1c9195137ec29a1d79c07e7426fef984702865b6e1de6bd2d6fe08593b90a',
+ 'public.demo_world_execute_capacity_step(bigint,uuid)':'7b3ab0de4e409b911359c733f934ba0fae3d78c285688f30fd023b528a5b4b21',
  'public.demo_world_claim_profile(uuid)':'f12097160c2802a17cbafdf0a3d6584541b3ad3811cb1bc40a23c1367541a48f',
  'public.demo_world_execute_profile(bigint,uuid)':'8d5080ec228c6c7d2a1327a4fa0b168d98734d35148aa9b93c681f20a4c786ca'
 };

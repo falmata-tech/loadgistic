@@ -61,7 +61,7 @@ test('capture focused public application shell review',async({page}:{page:any})=
   fs.mkdirSync(output,{recursive:true});
   const project=test.info().project.name;
 
-  await page.goto('/');
+  await page.goto('/?view=private');
   await expect(page.getByRole('heading',{name:capacityIntroduction.title,level:1,exact:true})).toHaveCount(1);
   await expect(page.getByRole('heading',{name:capacityIntroduction.title,level:1,exact:true})).toBeVisible();
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);

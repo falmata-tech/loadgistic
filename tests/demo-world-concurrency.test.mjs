@@ -125,6 +125,18 @@ test('installed body pins include the profile race guards and exact Capacity see
  const capacityKey='public.demo_world_execute_capacity_step(bigint,uuid)';
  assert.equal(definitions[capacityKey].split(capacityPatch[1]).length,2);
  definitions[capacityKey]=definitions[capacityKey].replace(capacityPatch[1],capacityPatch[2]);
+ const checkpoint=migration('290');
+ const claimed=checkpoint.match(/claimed text:='([^']+)'/)[1];
+ const predecessor=checkpoint.match(/predecessor text:='([^']+)'/)[1];
+ const [seed,acceptedSeed]=[...checkpoint.matchAll(/\$seed\$(.*?)\$seed\$/gs)].map(match=>match[1]);
+ for(const [before,after] of [
+  [claimed,'not public.demo_world_capacity_checkpoint(current_capacity.id,job.expected_capacity_id)'],
+  [predecessor,'not public.demo_world_capacity_checkpoint(current_capacity.id,previous_receipt.capacity_id)'],
+  [seed,acceptedSeed]
+ ]){
+  assert.equal(definitions[capacityKey].split(before).length,2);
+  definitions[capacityKey]=definitions[capacityKey].replace(before,after);
+ }
  for(const [signature,value] of Object.entries(definitions))
   assert.equal(createHash('sha256').update(value).digest('hex'),DEMO_RACE_DEFINITIONS[signature],signature);
 });

@@ -18,7 +18,7 @@ test('language changes preserve form content and persist across public navigatio
 });
 
 test('language control remains separate from phone map filters and account actions',async({page}:{page:import('playwright-core').Page},info:{outputPath:(name:string)=>string})=>{
- test.setTimeout(90000);await page.goto('/');
+ test.setTimeout(90000);await page.goto('/?view=private');
  for(const width of [320,390,760]){
   await page.setViewportSize({width,height:844});
   for(const [locale] of languages){
@@ -60,13 +60,13 @@ test('profile headings and filter distances translate without rewriting transpor
   }
   await expect(aboutPanel).toContainText(about);
   await expect(page.locator('.provider-services,.provider-corridor-list,.provider-microsite-safety')).toHaveCount(0);
-  await expect(page.locator('.provider-map-workbench .leaflet-container')).toBeVisible();
+  await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
   await expect(page.getByRole('heading',{name:t('Verified shipment reviews'),exact:true})).toBeVisible();
   await expect(page.locator('.provider-fleet-disclosure')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`profile-${locale}.png`),fullPage:true});
  }
- await page.goto('/');
+ await page.goto('/?view=private');
  for(const [locale] of languages){
   const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   const t=(message:string)=>messages[message]||message;
