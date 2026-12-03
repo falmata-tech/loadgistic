@@ -12,6 +12,8 @@ export function TrackingAgreementFields({ alwaysOpen = false, initialWindow = mi
 }) {
   const [include, setInclude] = React.useState(false);
   const [available, setAvailable] = React.useState(false);
+  const windowId = React.useId();
+  const noteId = React.useId();
 
   React.useEffect(() => {
     if (alwaysOpen) return;
@@ -33,16 +35,16 @@ export function TrackingAgreementFields({ alwaysOpen = false, initialWindow = mi
     </label>}
     {(alwaysOpen || include) && <>
       <p className="meta"><Text message="The transporter must agree and use GPS on the assigned vehicle. If reporting stops, this window determines when Loadgistic opens a review." /></p>
-      <label>
-        <Text message="Minutes without a GPS update" />
-        <input type="number" name="reportingWindowMinutes" inputMode="numeric"
+      <div className="form-group">
+        <label htmlFor={windowId}><Text message="Minutes without a GPS update" /></label>
+        <input id={windowId} type="number" name="reportingWindowMinutes" inputMode="numeric"
           min={minimumReportingWindowMinutes} max={2_147_483_647}
           step={1} defaultValue={initialWindow} required />
-      </label>
-      <label>
-        <Text message="Handling or handover instructions (optional)" />
-        <textarea name="handlingNote" rows={3} maxLength={maximumHandlingNoteLength} defaultValue={initialNote} />
-      </label>
+      </div>
+      <div className="form-group">
+        <label htmlFor={noteId}><Text message="Handling or handover instructions (optional)" /></label>
+        <textarea id={noteId} name="handlingNote" rows={3} maxLength={maximumHandlingNoteLength} defaultValue={initialNote} />
+      </div>
     </>}
   </div>;
 }

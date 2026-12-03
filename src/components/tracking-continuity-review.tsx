@@ -17,6 +17,8 @@ export function TrackingContinuityReview({ caseId, state }: {
   const lock = React.useRef(false);
   const [busy, setBusy] = React.useState(false);
   const [feedback, setFeedback] = React.useState('');
+  const decisionId = React.useId();
+  const reasonId = React.useId();
 
   async function review(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,20 +49,23 @@ export function TrackingContinuityReview({ caseId, state }: {
   }
 
   if (state !== 'NEEDS_REVIEW' && state !== 'ON_HOLD') return null;
-  return <WorkspaceTaskDialog title="Review tracking interruption" triggerLabel="Review tracking interruption">
+  return <WorkspaceTaskDialog key={state} title="Review tracking interruption" triggerLabel="Review tracking interruption">
     <form className="stack" onSubmit={review}>
       <p><Text message="Review the interruption and any evidence from Support before deciding. A missed update alone does not establish fraud." /></p>
-      <label>
-        <Text message="Decision" />
-        <select name="decision" defaultValue="" required disabled={busy}>
+      <div className="form-group">
+        <label htmlFor={decisionId}><Text message="Decision" /></label>
+        <select id={decisionId} name="decision" defaultValue="" required disabled={busy}>
           <option value="" disabled><Text message="Choose a decision" /></option>
           {state === 'ON_HOLD' ? <option value="RESTORE"><Text message="Restore new work" /></option> : <>
             <option value="DISMISS"><Text message="Dismiss interruption review" /></option>
             <option value="HOLD"><Text message="Put new work for this vehicle on hold" /></option>
           </>}
         </select>
-      </label>
-      <label><Text message="Decision note" /><textarea name="reason" minLength={8} maxLength={1000} required disabled={busy} /></label>
+      </div>
+      <div className="form-group">
+        <label htmlFor={reasonId}><Text message="Decision note" /></label>
+        <textarea id={reasonId} name="reason" minLength={8} maxLength={1000} required disabled={busy} />
+      </div>
       {feedback && <p role="status"><Text message={feedback} /></p>}
       <button type="submit" className="button" disabled={busy}><Text message="Save decision" /></button>
     </form>

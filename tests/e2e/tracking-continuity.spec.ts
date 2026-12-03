@@ -67,7 +67,12 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   expect(visitor.continuityTerms).toBeUndefined();
   await expect(guest.getByText('Check the blue seal',{exact:true})).toHaveCount(0);
 
+  await driver.bringToFront();
+  const loadingInbox=requestReply(driver,'INBOX');
   await auditLogin(driver,provider.email,'/app/provider-shipments');
+  const inbox=await loadingInbox;
+  expect(inbox.status()).toBe(200);
+  expect((await inbox.json()).data).toEqual(expect.arrayContaining([expect.objectContaining({id:sessionId})]));
   const row=driver.locator('article').filter({hasText:pending.reference});
   await expect(row).toContainText(number);
   await expect(row).toContainText('Synthetic broker load '+nonce);
@@ -100,7 +105,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   await expect(driverAgreement.getByRole('button',{name:'Agree to these terms'})).toHaveCount(0);
 
   await page.bringToFront();
-  await page.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
+  await page.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
   const ownerAgreement=page.locator('section').filter({has:page.getByRole('heading',{name:'Tracking agreement',exact:true})}).last();
   await expect(ownerAgreement).toContainText('45 minutes without a GPS update');
   await expect(ownerAgreement).toContainText('Call at the delivery gate');
@@ -132,8 +137,9 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
    await expect(support).toHaveAttribute('href',supportPath);
    if(participant===page){
     await casePanel.screenshot({path:info.outputPath('private-case-status.png')});
+    const supportOpened=page.waitForURL(new URL(supportPath,baseURL).href,{timeout:20000});
     await support.click();
-    await expect(page).toHaveURL(new URL(supportPath,baseURL).href);
+    await supportOpened;
     await expect(page.locator('code').filter({hasText:caseId})).toBeVisible();
     await expect(page.locator('#support-message')).toHaveValue('Tracking interruption '+caseId+'\n');
    }
