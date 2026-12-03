@@ -41,3 +41,10 @@ test('a merged public group zooms around its published coordinates and can separ
  assert.equal(group.kind,'zoom');assert.deepEqual(group.center,[-180,9]);
  assert.equal(directoryClusterTap([west],{zoom:group.zoom,target:null,settleBy:0},800,20).kind,'select');
 });
+
+
+test('a spread group leaves room for map controls on a phone while an identical city can zoom two levels',()=>{
+ const members=[marker(false,1),marker(false,2)],camera={zoom:5,target:null,settleBy:0},viewport=[320,360];
+ assert.equal(directoryClusterTap(members,camera,0,20,{points:[[20,100],[100,160]],viewport}).zoom,6);
+ assert.equal(directoryClusterTap(members,camera,0,20,{points:[[120,140],[120,140]],viewport}).zoom,7);
+});

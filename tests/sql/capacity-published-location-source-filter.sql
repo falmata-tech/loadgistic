@@ -83,6 +83,9 @@ begin
   perform pg_temp.assert_source((account_capacity_search_results(viewer_id,digest,query)->>'total')::integer=1,'PRIVATE_SEARCH_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from account_capacity_filtered_page(viewer_id,digest,null,null,14,query||jsonb_build_object('location_source',other_source))),'PRIVATE_SOURCE_MISMATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from account_capacity_filtered_page(foreign_id,digest,null,null,14,query)),'PRIVATE_GRANT_BYPASS_'||selected);
+  perform pg_temp.assert_source((account_capacity_search_results(viewer_id,digest,query)->>'total')::integer=1
+   and (account_capacity_search_results(viewer_id,digest,query||'{"observed_source_only":true}')->>'total')::integer=(case when illustration is null then 1 else 0 end)
+   and (account_capacity_search_results(foreign_id,digest,query)->>'total')::integer=0,'ACCOUNT_PROFILE_SOURCE_OR_GRANT_'||source_name);
   perform pg_temp.assert_source((select count(*)=1 from business_capacity_filtered_page(viewer_id,workspace,null,null,14,query)),'BUSINESS_SOURCE_MATCH_'||selected);
   perform pg_temp.assert_source((select count(*)=0 from business_capacity_filtered_page(viewer_id,workspace,null,null,14,query||jsonb_build_object('location_source',other_source))),'BUSINESS_SOURCE_MISMATCH_'||selected);
   perform pg_temp.assert_source(payload::text not like '%installation_id%' and payload::text not like '%imei%' and payload::text not like '%speedKph%','PRIVATE_SOURCE_LEAK_'||selected);

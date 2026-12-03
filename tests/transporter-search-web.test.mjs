@@ -145,6 +145,14 @@ test('query change resets bounded result pagination to page one',async()=>{
  }finally{view.close();}
 });
 
+test('web profile search advertises illustrative source support with the selected device filter',()=>{
+ const view=harness('capacity-search-results');try{
+  view.render({query:{q:'Operator',locationSource:'GPS'},view:'open',searchPath:'/'});
+  const params=new URL(view.requests[0].url,'http://localhost').searchParams;
+  assert.equal(params.get('locationSource'),'GPS');assert.equal(params.get('exampleLocations'),'1');
+ }finally{view.close();}
+});
+
 test('clear and close invalidate interest without overlapping a still-issued lookup',async()=>{
  const view=harness('capacity-search-results');try{
   const props={query:{q:'First'},view:'open',searchPath:'/'};let tree=view.render(props);const first=view.requests[0];

@@ -91,6 +91,9 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   const [selectedId,setSelectedId]:[string|null,(value:string|null)=>void]=React.useState(
     initial.items.some((item:any)=>item.id===query.truck)?query.truck
       :(query.truck||profileMap&&query.vehicle)&&!initial.filterError&&initial.items.length===1?initial.items[0].id:null);
+  // An initial server timeout has no authorized item yet. Keep the deep link
+  // until the exact browser request completes or the person leaves it.
+  const pendingLinkedTruck=React.useRef(Boolean(initial.loadError&&!initial.filterError&&query.truck&&!selectedId));
   const [viewer,setViewer]:[Point|null,(value:Point|null)=>void]=React.useState(null);
   const parsedNearLat=Number(query.nearLat);
   const parsedNearLng=Number(query.nearLng);
@@ -112,6 +115,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
   const resultsScroll=React.useRef(null as HTMLDivElement|null);
   const savedResultsScroll=React.useRef(0);
   function selectTruck(id:string|null){
+    pendingLinkedTruck.current=false;
     setProfileReturn(null);
     selectedRef.current=id;
     selectedVehicle.current=capacityVehicleIdentity(allItems.find((item:any)=>item.id===id));
@@ -121,6 +125,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
     if(selectionLookup.current)void loadWindow();
   }
   function closeTruck(){
+    pendingLinkedTruck.current=false;
     selectedRef.current=null;selectedVehicle.current=null;
     setSelectedId(null);setDrawerOpen(true);
     requestAnimationFrame(()=>{if(resultsScroll.current)resultsScroll.current.scrollTop=savedResultsScroll.current;drawer.current?.focus();});
@@ -134,6 +139,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
       const returned=returnedFromProfile('capacity');
       if(!returned?.recordId)return;
       const current=currentCapacitySelection({id:returned.recordId,vehicle_id:returned.vehicleId},initial.items);
+      pendingLinkedTruck.current=false;
       selectedRef.current=current?.id||returned.recordId;
       selectedVehicle.current=returned.vehicleId||null;
       setSelectedId(selectedRef.current);
@@ -205,7 +211,7 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
         const response=await fetch(`${apiPath}?${pageParams.toString()}`,{signal:controller.signal,cache:'no-store'});
         if(!response.ok){
           if(privateFeed&&[401,403,404].includes(response.status)&&version===generation.current){
-            privateDenied=true;setItems([]);selectedRef.current=null;selectedVehicle.current=null;setSelectedId(null);
+            pendingLinkedTruck.current=false;privateDenied=true;setItems([]);selectedRef.current=null;selectedVehicle.current=null;setSelectedId(null);
           }
           throw new Error('Capacity could not be loaded.');
         }
@@ -255,6 +261,14 @@ function CapacityFeedState({initial,query,preview=false,profileMap=false,searchP
           }finally{if(selectionLookup.current===controller)selectionLookup.current=null;}
         }
         if(version===generation.current&&!controller.signal.aborted){
+          if(pendingLinkedTruck.current){
+            pendingLinkedTruck.current=false;
+            const linked=incoming.length===1&&params.get('truck')===query.truck?incoming[0]:null;
+            if(linked&&!blocked.includes(linked.provider_handle)){
+              selectedVehicle.current=capacityVehicleIdentity(linked);
+              selectedRef.current=linked.id;setSelectedId(linked.id);
+            }
+          }
           const selected=selectedRef.current;
           const authorized=incoming.find(item=>item.id===selected)
             ||(selected===verifyingSelected?authorizedSelected:null);

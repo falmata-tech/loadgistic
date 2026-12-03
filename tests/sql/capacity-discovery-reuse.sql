@@ -111,7 +111,7 @@ begin
 end $expected228$;
 
 do $parity$
-declare ids jsonb; local_ids jsonb;query jsonb;overview_query jsonb;old_rows jsonb;new_rows jsonb;
+declare ids jsonb; local_ids jsonb;query jsonb;overview_query jsonb;reference_query jsonb;old_rows jsonb;new_rows jsonb;
  old_search jsonb;new_search jsonb;expected_search jsonb;selected_handle text;selected_capacity uuid;
  cursor_stamp timestamptz;cursor_id uuid;page integer;expected_profiles integer;
  source_sql text;param_name text;placeholder text;inner_plan jsonb;anchor_plan jsonb;
@@ -134,13 +134,27 @@ begin
   jsonb_build_object('provider',selected_handle),jsonb_build_object('capacity_id',selected_capacity)
  ] loop
   overview_query:=query||jsonb_build_object('vehicle_ids',ids,'viewport',jsonb_build_array(38,8,40,10));
+  reference_query:=overview_query||jsonb_build_object('vehicle_ids',local_ids);
+  if query ? 'location_source' then
+   -- The old cluster reader ignored this filter. Select candidate vehicles
+   -- from their saved reports, then let the historical spatial reader compute
+   -- every cell, count, bound, centroid and cursor for that independent set.
+   select (reference_query-'location_source')||jsonb_build_object('vehicle_ids',coalesce(jsonb_agg(f.vehicle),'[]'::jsonb))
+    into reference_query
+    from discovery214_fixture f join public.capacities c on c.id=f.capacity
+    where f.ordinal<>4 and (case c.location_source
+     when 'DEVICE_OBSCURED' then 'MOBILE' when 'TELEMATICS' then 'GPS'
+     when 'EXAMPLE' then case when c.location_lat is not null and c.location_lng is not null
+                              then c.example_location_source end
+    end)=any(string_to_array(query->>'location_source',','));
+  end if;
   select coalesce(jsonb_agg(payload order by ordinal),'[]') into old_rows
-   from pg_temp.clusters_expected228(overview_query||jsonb_build_object('vehicle_ids',local_ids),null,null,14) with ordinality as result(payload,ordinal);
+   from pg_temp.clusters_expected228(reference_query,null,null,14) with ordinality as result(payload,ordinal);
   select coalesce(jsonb_agg(payload order by ordinal),'[]') into new_rows
    from public.public_capacity_clusters(overview_query,null,null,14) with ordinality as result(payload,ordinal);
   if old_rows is distinct from new_rows then raise exception 'DISCOVERY214_OVERVIEW_JSON_COUNT_OR_ORDER_DRIFT: % / % / %',query,old_rows,new_rows;end if;
   select coalesce(jsonb_agg(payload order by ordinal),'[]') into old_rows
-   from pg_temp.clusters_expected228(overview_query||jsonb_build_object('vehicle_ids',local_ids),cursor_stamp,cursor_id,14) with ordinality as result(payload,ordinal);
+   from pg_temp.clusters_expected228(reference_query,cursor_stamp,cursor_id,14) with ordinality as result(payload,ordinal);
   select coalesce(jsonb_agg(payload order by ordinal),'[]') into new_rows
    from public.public_capacity_clusters(overview_query,cursor_stamp,cursor_id,14) with ordinality as result(payload,ordinal);
   if old_rows is distinct from new_rows then raise exception 'DISCOVERY214_OVERVIEW_CURSOR_DRIFT';end if;

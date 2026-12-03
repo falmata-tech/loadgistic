@@ -52,13 +52,13 @@ function transport(){
  })};
 }
 
-function web({apiPath='/api/public/capacity',initialItems=[row('old')],query={},profileDeparture=null}={}){
+function web({apiPath='/api/public/capacity',initialItems=[row('old')],loadError='',query={},profileDeparture=null}={}){
  const runtime=hooks(),time=clock(),http=transport(),listeners=new Set(),blocked=[];
  const document={visibilityState:'visible',addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');listeners.add(fn);},removeEventListener:(_name,fn)=>listeners.delete(fn)};
  const Component=componentPrefix('src/components/public-capacity-feed.tsx','CapacityFeedState',source=>source.startsWith('function useMyLocation'),
   '{items,selectedId,loading,error,loadWindow,explore,selectTruck}',
   {React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
- let props={apiPath,initial:{items:initialItems},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
+ let props={apiPath,initial:{items:initialItems,loadError},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},visibility(value){document.visibilityState=value;for(const listener of listeners)listener();},close:()=>runtime.close()};
 }
 
@@ -122,6 +122,31 @@ test('an exact linked read may replace the publication only for the same selecte
 
 test('a web deep link selects its sole authorized current publication on initial load',()=>{
  const h=web({query:{truck:'old'},initialItems:[row('current')]});try{assert.equal(h.render().selectedId,'current');}finally{h.close();}
+});
+
+test('an unavailable linked truck opens after its first completed, authorized exact response',async()=>{
+ for(const apiPath of ['/api/public/capacity','/api/account-capacity']){
+  const h=web({apiPath,query:{truck:'old'},initialItems:[],loadError:'Temporarily unavailable'});
+  try{
+   assert.equal(h.render().selectedId,null);h.render().loadWindow();h.http.requests[0].reply({},503);await settle();
+   assert.equal(h.render().selectedId,null);h.render().loadWindow();assert.equal(new URL(h.http.requests[1].url,'http://local').searchParams.get('truck'),'old');
+   h.http.requests[1].reply(page([row('current','vehicle-a')]));await settle();
+   assert.equal(h.render().selectedId,'current');h.render().selectTruck(null);h.render().loadWindow();h.http.requests[2].reply(page([row('current')]));await settle();
+   assert.equal(h.render().selectedId,null);
+  }finally{h.close();}
+ }
+});
+test('a denied, absent, ambiguous or dismissed failed deep link cannot select a later public or private row',async()=>{
+ for(const outcome of ['denied','absent','ambiguous','dismissed']){
+  const h=web({apiPath:'/api/account-capacity',query:{truck:'old'},initialItems:[],loadError:'Unavailable'});
+  try{
+   h.render().loadWindow();if(outcome==='dismissed')h.render().selectTruck(null);
+   if(outcome==='denied')h.http.requests[0].reply({},403);
+   else h.http.requests[0].reply(page(outcome==='absent'?[]:outcome==='ambiguous'?[row('first'),row('second')]:[row('one')]));
+   await settle();assert.equal(h.render().selectedId,null);
+   h.render().loadWindow();h.http.requests[1].reply(page([row('current')]));await settle();assert.equal(h.render().selectedId,null);
+  }finally{h.close();}
+ }
 });
 
 test('private exact checks fail closed on timeout, malformed pages and another truck',async()=>{

@@ -19,8 +19,10 @@ Consecutive route stops use alternating directional connectors. Preferred
 corridors show both directions. Current space and future reservations open in
 separate map controls. The map and controls use the same route colors.
 
-The refreshed local examples include 43 illustrative GPS locations, 98
-illustrative phone locations and two existing obscured device reports. The
+The December 3 local refresh updated all 143 active example capacity reports. Each
+has a distinct vehicle number and two upcoming trips. The examples include
+43 fresh illustrative GPS locations, 98 fresh illustrative phone locations
+and two existing obscured device reports with their original observation times. The
 source label describes the specific location shown. Public directory markers
 use published service areas and exclude these private capacity source fields.
 
@@ -29,7 +31,11 @@ use published service areas and exclude these private capacity source fields.
 All Transporters groups fleets and independent drivers separately, including
 when they share a city or their pins compete for space. Local directory readback
 returned 30 providers and 143 vehicles. One position contained two fleets and two
-independent drivers, while another contained one of each.
+independent drivers, while another contained one of each. Opening a cobalt
+driver count shows the same cobalt rim around the individual vehicle. A navy
+fleet count resolves to garages with navy rims. Desktop and 320-pixel Chrome
+verified the visible colors across this transition and from a private capacity
+group to an individual truck.
 
 The private map and scoped provider vehicle map use the same inspection controls.
 Vehicle and driver contains the assigned driver, reviewed documents and contact
