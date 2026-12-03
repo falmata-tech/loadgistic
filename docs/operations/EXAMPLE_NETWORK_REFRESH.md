@@ -16,6 +16,10 @@ Every deployment includes an all-vehicle generation. Each active example keeps
 its vehicle identity, audience and report history. The new report has an actual
 generation time, current space and a stationary location from the city catalog.
 An existing phone, tracker or simulator keeps its own observation and timestamp.
+For a truck managed by the live simulator, the refresh preserves its last
+device position and records a confirmation of the same offer. The simulator
+continues its existing leased step using that confirmation. Its historical
+steps and pause status stay in the original records.
 Two dated trips show the transporter's estimates of reserved space. A repeated
 generation uses the same vehicle, route and report IDs. Off-duty and retired
 vehicles retain their duty state. Reporter activity never records a fictitious

@@ -9,7 +9,7 @@ declare
  manager uuid:=(e#>>'{ids,owner}')::uuid; author uuid;
  generated_id uuid:=pg_temp.example_generation_report_id(vehicle,e->>'generation_key');
  generation_time timestamptz; body jsonb; points jsonb; first_stop jsonb; last_stop jsonb;
- state text; columns text; simulated boolean; current_day date:=(anchor at time zone 'UTC')::date;
+ state text; columns text; simulated boolean; catalog_managed boolean; current_day date:=(anchor at time zone 'UTC')::date;
 begin
  if generated_id is null or anchor is null or expected_report is null then raise exception 'EXAMPLE_GENERATION_BINDING_REQUIRED';end if;
  select * into strict c from public.capacities where vehicle_id=vehicle order by updated_at desc,id desc limit 1 for update;
@@ -17,6 +17,10 @@ begin
  author:=pg_temp.example_capacity_author(driver,manager,vehicle);
  if author is null then raise exception 'EXAMPLE_REPORT_AUTHOR_REQUIRED %',e->>'vehicle';end if;
  state:=coalesce(c.market_status,c.status::text);
+ select exists(select 1 from public.demo_world_control control join public.demo_world_targets target on target.vehicle_id=vehicle
+   where control.id=1 and control.enabled and target.scenario_paused_at is null) into catalog_managed;
+ if catalog_managed and (state not in('EMPTY','PARTIAL') or not public.usable_planned_route(c.availability_geometry,c.current_route_points_json)
+    or c.route_instance_id is null) then raise exception 'EXAMPLE_SIMULATOR_INPUT_CHANGED %',e->>'vehicle';end if;
  if (state='OFF_DUTY') is distinct from (e->'current'='null'::jsonb) or
     state<>'OFF_DUTY' and state is distinct from e#>>'{current,status}' then raise exception 'EXAMPLE_CURRENT_STATUS_CHANGED';end if;
  -- A row published during the same fresh setup may be milliseconds newer than
@@ -56,7 +60,7 @@ begin
    and not exists(select 1 from public.telematics_device_assignments a where a.vehicle_id=vehicle and a.ended_at is null)
    and not exists(select 1 from public.demo_motion_targets t where t.vehicle_id=vehicle and t.state in('RUNNING','REAL'))
    and c.location_source is distinct from 'TELEMATICS' into simulated;
-  if simulated then
+  if simulated and not catalog_managed then
    body:=body||jsonb_build_object('location_source','EXAMPLE','location_lat',first_stop->'lat','location_lng',first_stop->'lng',
     'location_place_ref',first_stop->'place_ref','location_area',first_stop->'label','location_updated_at',generation_time);
   end if;
@@ -64,6 +68,10 @@ begin
  select string_agg(quote_ident(attname),',' order by attnum) into columns from pg_attribute
  where attrelid='public.capacities'::regclass and attnum>0 and not attisdropped and attgenerated='' and attidentity='';
  execute format('insert into public.capacities(%1$s) select %1$s from jsonb_populate_record(null::public.capacities,$1)',columns) using body;
+ if catalog_managed then
+  insert into public.example_capacity_refresh_checkpoints(report_id,predecessor_id) values(generated_id,c.id);
+  if not public.demo_world_capacity_checkpoint(generated_id,c.id) then raise exception 'EXAMPLE_SIMULATOR_CHECKPOINT_CHANGED %',e->>'vehicle';end if;
+ end if;
  return generated_id;
 end $$;
 

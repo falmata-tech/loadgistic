@@ -126,6 +126,12 @@ test('each isolated browser shard checks current synthetic fixture behavior befo
 test('CI fixture imports never restore retired email Capacity access',()=>{
  const imports=[...workflow.matchAll(/- name: Import and verify managed fixtures\n\s+run: npm run supabase:local:configure/g)];
  assert.equal(imports.length,3,'validate, browser shards and Featured prepare must use the same fixture');
+ const simulator=workflow.indexOf('run: npm run supabase:local:configure -- --prepare-simulator-baseline');
+ const clone=workflow.indexOf('run: node scripts/ci-disposable-gps-database.mjs create');
+ const cleanup=workflow.indexOf('run: node scripts/ci-disposable-gps-database.mjs remove');
+ const refresh=workflow.indexOf('run: npm run db:examples:refresh');
+ assert.ok(simulator>=0&&simulator<clone&&clone<cleanup&&cleanup<refresh,
+   'run the simulator from its authored predecessor and verify the full browser generation afterward');
  assert.doesNotMatch(workflow,/LOADGISTIC_DEMO_SHARED_EMAILS/);
 });
 

@@ -27,7 +27,7 @@ function ensureExamples(){
   const anchor=new Date().toISOString();
   const generation='dev-'+anchor.slice(0,10)+'-'+hash.digest('hex').slice(0,24);
   const inspect=run('docker',['exec',container,'psql','-XAtq','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-c',
-    `select case when max(version)::int < 289 then 'setup' when not exists(
+    `select case when max(version)::int < 290 then 'setup' when not exists(
        select 1 from auth.users where raw_app_meta_data->>'fixture_source'='loadgistic' and raw_user_meta_data->>'fixture_key'='user-admin'
      ) then 'setup' when exists(select 1 from public.audit_logs where action='EXAMPLE_NETWORK_GENERATION'
        and details->>'generation'='${generation}') then 'current' else 'refresh' end from supabase_migrations.schema_migrations`]);

@@ -144,7 +144,7 @@ jobs:
         run: node scripts/verify-database-security-gate.mjs
 
       - name: Import and verify managed fixtures
-        run: npm run supabase:local:configure
+        run: npm run supabase:local:configure -- --prepare-simulator-baseline
 
       - name: Install server-matched PostgreSQL host client for disposable GPS clone
         run: |
@@ -530,6 +530,9 @@ jobs:
         env:
           LOADGISTIC_TEST_DATABASE: loadgistic_telematics_ci
         run: node scripts/ci-disposable-gps-database.mjs remove
+
+      - name: Refresh and verify the full application example generation
+        run: npm run db:examples:refresh
 
       - name: Verify exact Featured migration bootstrap with rolled-back fixtures
         run: node scripts/verify-featured-bootstrap-local.mjs

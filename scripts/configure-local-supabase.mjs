@@ -6,11 +6,13 @@ import path from 'node:path';
 const root=process.cwd();
 const cli=String(process.env.SUPABASE_CLI_PATH||'supabase').trim();
 const options=new Set(process.argv.slice(2));
-const supported=new Set(['--write-env','--fixtures','--verify','--verify-signup','--verify-support','--verify-fleet','--verify-fixtures']);
+const supported=new Set(['--write-env','--fixtures','--verify','--verify-signup','--verify-support','--verify-fleet','--verify-fixtures','--prepare-simulator-baseline']);
 for(const option of options){
   if(!supported.has(option))throw new Error(`UNKNOWN_OPTION:${option}`);
 }
 if(!options.size)throw new Error('LOCAL_SUPABASE_ACTION_REQUIRED');
+if(options.has('--prepare-simulator-baseline')&&(!options.has('--fixtures')||process.env.GITHUB_ACTIONS!=='true'))
+  throw new Error('DISPOSABLE_CI_SIMULATOR_FIXTURES_REQUIRED');
 
 const status=spawnSync(cli,['status','--output','json'],{
   cwd:root,encoding:'utf8',stdio:['ignore','pipe','inherit']
@@ -98,7 +100,8 @@ if(options.has('--verify')){
   runScript('scripts/verify-supabase-platform-admin.mjs');
 }
 // Run the populated workflows after the base verifiers exercise their initial state.
-if(options.has('--fixtures'))runScript('scripts/refresh-example-network-local.mjs',['--apply-local']);
+if(options.has('--fixtures')&&!options.has('--prepare-simulator-baseline'))
+  runScript('scripts/refresh-example-network-local.mjs',['--apply-local']);
 if(options.has('--verify-signup'))runScript('scripts/verify-supabase-provider-signup.mjs');
 if(options.has('--verify-support'))runScript('scripts/verify-supabase-support.mjs');
 if(options.has('--verify-fleet'))runScript('scripts/verify-supabase-workspace-fleet.mjs');

@@ -24,6 +24,7 @@ export function localExampleGenerationSql({anchor,releaseId,quote}){
   const generation=buildExampleNetworkGeneration({asOf:anchor,releaseId,inventory:sourceInventory});
   const rows=generation.vehicles.map(row=>({...row,vehicle_id:localExampleUuid(row.vehicle)}));
   return `
+select id from public.demo_world_control where id=1 for update;
 do $generation$
 declare e jsonb; bound jsonb; v public.vehicles; c public.capacities; pairing public.driver_vehicle_assignments;
  owner_id uuid; driver uuid; result jsonb; count_active int:=0; count_retired int:=0; stamp timestamptz:=${quote(generation.asOf)};

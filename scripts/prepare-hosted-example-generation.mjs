@@ -132,6 +132,8 @@ function stateProjection(plan,{baseline=false}={}){
   (select to_jsonb(ep) from public.example_capacity_route_previews ep where ep.vehicle_id=b.vehicle_id) as preview`;
  const protection=baseline?'null::text':stateDigest(`jsonb_build_object(
  'permission',b.sharing_mode,'visibility',b.report_visibility,'precision',b.location_precision_km,
+ 'simulator_scope',(select jsonb_build_array(control.enabled,t.target_key,t.scenario_paused_at)
+   from public.demo_world_targets t cross join public.demo_world_control control where t.vehicle_id=b.vehicle_id and control.id=1),
  'listing',(select jsonb_agg(jsonb_build_array(cp.id,cp.published,cp.directory_listed) order by cp.id) from public.company_pages cp
  where (cp.organization_id,cp.provider_profile_id) is not distinct from (b.organization_id,b.profile_id)),
  'sharing',(select to_jsonb(vs) from public.vehicle_capacity_sharing vs where vs.vehicle_id=b.vehicle_id),
@@ -172,7 +174,7 @@ function checkedBefore(plan,receipt){
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-const requiredSchema=289;
+const requiredSchema=290;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,
@@ -185,6 +187,8 @@ set local lock_timeout='5s';
 set local time zone 'UTC';
 set local search_path=pg_catalog,public,extensions,pg_temp;
 select pg_advisory_xact_lock(hashtextextended('loadgistic-hosted-example-generations',0));
+-- Use the same leading lock as the simulator claim and execution commands.
+select id as simulator_control from public.demo_world_control where id=1 for update;
 do $schema$ begin
  if (select max(version)::integer from supabase_migrations.schema_migrations) is distinct from ${requiredSchema} then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED';end if;
 end $schema$;
