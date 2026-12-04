@@ -1461,6 +1461,30 @@ translations and expanded evidence may wrap and scroll without clipping.
 Preserve the centered modal, dismiss/return behavior and unchanged map camera.
 Focused desktop/phone review plus native static checks precede owner visual review.
 
+### Scenario: capacity inspection fits the workspace beside or above the map
+
+Given someone selects a vehicle in Private Capacity Network, the signed-out
+capacity preview, or an authorized vehicle capacity profile\
+When the web map has room for two columns\
+Then the vehicle identity and the Vehicle and driver, Current route, Planned
+routes, and Preferred routes controls occupy a dedicated pane beside the map\
+And available controls follow that order and use the same accents as their
+map signals\
+And opening a signal keeps map gestures and zoom available while its details
+scroll within the pane\
+And a compact window opens the same information in a labelled bottom sheet,
+with a visible close action, keyboard focus constrained to the sheet, and focus
+returned to the opening control upon dismissal\
+And returning from a scheduled trip to the planned routes restores focus to
+that trip, while closing details preserves the selected vehicle, map and filters\
+And the separate selection exit restores the full map and previous camera\
+And the identity, locations, tracking and route photos obey the existing
+authorization and visibility rules.
+
+This replaces the earlier centered read-only detail modal in these web
+workspaces. Tests exercise desktop and compact inspection, map gestures,
+keyboard dismissal, and route-specific links and photos.
+
 ### Scenario: public vehicle details preserve contact and review tasks on native
 
 Given the same eligible vehicle is selected on web, Expo Web or Android\

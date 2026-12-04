@@ -15,6 +15,14 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const provider=items.find(p=>p.trucks.length>1&&p.trucks.some(v=>v.routes.length));expect(provider).toBeTruthy();
  const vehicle=provider!.trucks.find(v=>v.routes.length)!;
  const view=page.getByTestId('transporter-directory');await expect(view.locator('.leaflet-marker-icon').first()).toBeVisible();
+ const map=view.locator('.leaflet-container'),results=view.getByRole('region',{name:'Find transporters',exact:true});
+ const isPhone=info.project.name==='mobile-chromium';
+ const isAlongsideMap=async(panel:Locator)=>{
+  const [mapBox,panelBox]=await Promise.all([map.boundingBox(),panel.boundingBox()]);
+  return Boolean(mapBox&&panelBox&&panelBox.x>=mapBox.x+mapBox.width-1&&panelBox.width>=mapBox.width*.65);
+ };
+ if(isPhone)await expect(results).toBeHidden();
+ else await expect.poll(()=>isAlongsideMap(results)).toBe(true);
  await expect(page.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
  await page.screenshot({path:info.outputPath('all-transporters.png')});
  await view.getByRole('button',{name:'Directory filters',exact:true}).click();
@@ -24,6 +32,11 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await view.getByRole('button',{name:'Find transporters'}).click();const search=view.getByRole('textbox',{name:'Search transporters'});await expect(search).toHaveAttribute('placeholder','Name, @handle, city or vehicle type');await search.fill(provider!.handle);
  await view.getByRole('region',{name:'Transporter details'}).getByRole('button',{name:provider!.name,exact:true}).click();
  const card=view.getByTestId('directory-provider-card');
+ if(isPhone)await expect.poll(async()=>{
+  const [mapBox,cardBox]=await Promise.all([map.boundingBox(),card.boundingBox()]);
+  return Boolean(mapBox&&cardBox&&cardBox.y>=mapBox.y+mapBox.height-1&&cardBox.height>mapBox.height);
+ }).toBe(true);
+ else await expect.poll(()=>isAlongsideMap(card)).toBe(true);
  const lastVehicle=card.getByTestId('directory-fleet-list').getByRole('button').last();
  await lastVehicle.scrollIntoViewIfNeeded();
  const actions=card.getByRole('link',{name:'Add to your network'});
@@ -289,6 +302,32 @@ test('zooming a directory count separates nearby published points and preserves 
  await expect.poll(()=>directoryZoom(directory)).toBe(focused);
  await page.goBack();await expect.poll(()=>directoryZoom(directory)).toBe(overview);
  await expect(directory.locator('.leaflet-marker-icon[title*=" / "]').first()).toBeVisible();
+});
+
+test('a fleet garage stays on the map and returns from a vehicle to its fleet',async({page},info)=>{
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:700});
+ const fleet:DirectoryProvider={
+  name:'Depot Freight',handle:'depot-freight',company:true,city:'Depot',base:[38,9],history:{brokers:0,deliveries:0},
+  trucks:[{id:'box-vehicle',name:'Box vehicle',number:'LG-VEH-F1',configuration:'Mini Box Truck',ownership:false,licence:false,permission:false,
+   routes:[[{label:'Depot',point:[38,9]},{label:'East',point:[41,9]}]]}]
+ };
+ await page.route('**/api/public/transporter-directory*',r=>r.fulfill({json:{items:[fleet],next:null}}));
+ await page.goto('/',{waitUntil:'domcontentloaded'});
+ const directory=page.getByTestId('transporter-directory');
+ const garage=directory.getByTitle('Depot Freight · @depot-freight',{exact:true});
+ const vehicle=directory.getByTitle('Depot Freight · @depot-freight · Box vehicle · LG-VEH-F1',{exact:true});
+ const routes=directory.locator('.leaflet-overlay-pane path');
+ await garage.click();
+ await expect(garage).toBeVisible();
+ await expect(vehicle).toBeVisible();
+ await expect(routes).toHaveCount(0);
+ await vehicle.click();
+ await expect(directory.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();
+ await expect(routes).toHaveCount(1);
+ await garage.click();
+ await expect(directory.getByTestId('directory-fleet-list')).toBeVisible();
+ await expect(vehicle).toBeVisible();
+ await expect(routes).toHaveCount(0);
 });
 
 test('an explicit directory link shows public service filters and the private tab opens capacity filters',async({page})=>{

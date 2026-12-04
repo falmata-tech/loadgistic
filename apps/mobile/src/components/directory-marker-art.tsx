@@ -18,8 +18,8 @@ export function DirectoryMarkerArt({group,compact=false,insideFleet=false}:{grou
   </View>;
  }
  return <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.wrap,{width:size,height:size}]}>
-  <View style={[styles.face,{width:face,height:face,borderRadius:face/2,borderWidth:compact?2:3,borderColor:style.fill}]}>
-   {garage?<SvgXml xml={directoryGarageSvg} width={main} height={main}/>:image?<Image source={{uri:apiOrigin+image}} resizeMode="contain" style={{width:main,height:main}}/>:<SvgXml xml={directoryDriverSvg} width={main} height={main}/>}
+  <View style={[styles.face,{width:face,height:face,borderRadius:garage?(compact?8:12):face/2,borderWidth:compact?2:3,borderColor:style.fill}]}>
+   {garage?<SvgXml xml={directoryGarageSvg} width={face-(compact?6:8)} height={face-(compact?6:8)}/>:image?<Image source={{uri:apiOrigin+image}} resizeMode="contain" style={{width:main,height:main}}/>:<SvgXml xml={directoryDriverSvg} width={main} height={main}/>}
   </View>
   {driver&&Boolean(image||garage)&&<View style={styles.driver}><SvgXml xml={directoryDriverSvg} width={badge} height={badge}/></View>}
  </View>;

@@ -23,10 +23,12 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
  }
  const buckets=[...locations.values()].map(records=>({
   records,shared:records.some(item=>item.kind!==records[0].kind),
+  priority:records.some(item=>item.priority),
   count:Math.max(...records.map(item=>item.count)),key:records.map(item=>item.key).sort()[0]
  }));
- const groups=buckets.sort((a,b)=>Number(b.shared)-Number(a.shared)||b.count-a.count||a.key.localeCompare(b.key))
-  .flatMap(bucket=>bucket.records.sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key)));
+ const prioritize=(a,b)=>Number(Boolean(b.priority))-Number(Boolean(a.priority));
+ const groups=buckets.sort((a,b)=>prioritize(a,b)||Number(b.shared)-Number(a.shared)||b.count-a.count||a.key.localeCompare(b.key))
+  .flatMap(bucket=>bucket.records.sort((a,b)=>prioritize(a,b)||b.count-a.count||a.key.localeCompare(b.key)));
  const directions=Object.values(markerCalloutOffsets([directoryPinSize,directoryPinSize]));
  const placed=[],overflow=[],unplaced=[];
  function freeSlot(record,touchRadius){
@@ -42,7 +44,7 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
   return null;
  }
  for(const record of groups){
-  const slot=freeSlot(record,radius+margin);
+  const slot=freeSlot(record,radius+margin)||(record.priority?freeSlot(record,22):null);
   if(slot)placed.push(slot);else overflow.push(record);
  }
  for(const record of overflow){

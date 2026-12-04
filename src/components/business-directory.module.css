@@ -17,12 +17,18 @@
 
 .invite{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:6px}.invite p{margin:0}
 
+.partnersDialog{max-width:740px;padding:0;overflow:hidden}
+.partnersDialog[open]{display:flex;flex-direction:column}
+.partnersHeader{flex:0 0 auto;display:grid;gap:8px;padding:16px 22px;border-bottom:1px solid var(--line);background:var(--paper,#fff)}
+.partnersHeader .heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.partnersHeader .heading h2{font-size:1.55rem;line-height:1.18;margin:0 0 4px}
+.partnersHeader .heading p{margin:0;overflow-wrap:anywhere}
+.partnersPath button{display:inline-flex;align-items:center;gap:5px;border:0;min-height:40px;padding:0;background:transparent;font:inherit;font-size:.84rem;font-weight:700;color:var(--blue);cursor:pointer;text-align:start}
+.partnersContent{overflow:auto;overscroll-behavior:contain;min-height:0;padding:16px 22px 22px;display:grid;gap:16px}
 @media(max-width:480px){
- .partnersDialog{padding:16px}
- .partnersDialog .heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
- .partnersDialog .heading h2{margin:2px 0 0;font-size:1.45rem;line-height:1.18}
- .partnersDialog .heading p{margin:0}
- .partnersDialog .body{margin-top:14px}
+ .partnersHeader{padding:10px 16px 14px}
+ .partnersHeader .heading h2{font-size:1.35rem}
+ .partnersContent{padding:12px 16px 18px}
  .partnersDialog .tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin-bottom:4px}
  .partnersDialog .tabs button{overflow-wrap:break-word}
 }

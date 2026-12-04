@@ -53,6 +53,25 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  return{account,params,calls,compile,render,draftPane,setPath:next=>{path=next;}};
 }
 
+test('the native partner sheet stays suspended across a child route and restores the chosen tab on return',()=>{
+ const view=runtime();let focused=true;
+ const {BusinessPartners}=view.compile('../src/components/business-partners.tsx',{useIsFocused:()=>focused,AccountDirectoryNative:'AccountDirectoryNative'});
+ const workspace={id:'test-workspace',name:'Test workspace',permissions:{capacity:true,team:true}};
+ const props={workspace,initialView:'find'};
+ let tree=view.render(BusinessPartners,props);
+ find(tree,'WorkspaceTabs').props.onChange('CONNECTIONS');
+ tree=view.render(BusinessPartners,props);
+ assert.equal(find(tree,'Modal').props.visible,true);
+ assert.equal(find(tree,'AccountDirectoryNative').props.fromPartnersSheet,true);
+ focused=false;tree=view.render(BusinessPartners,props);
+ assert.equal(find(tree,'Modal').props.visible,false);
+ focused=true;tree=view.render(BusinessPartners,props);
+ assert.equal(find(tree,'Modal').props.visible,true);
+ assert.equal(find(tree,'WorkspaceTabs').props.value,'CONNECTIONS');
+ find(tree,'Modal').props.onRequestClose();
+ assert.equal(find(view.render(BusinessPartners,props),'Modal'),undefined);
+});
+
 test('provider Home eligibility is explicit and every other actor retains public discovery',()=>{
  assert.equal(typeof navigation.hasProviderHome,'function');
  for(const role of ['TRANSPORTER','DRIVER'])assert.equal(navigation.hasProviderHome(provider({role})),true);

@@ -1,3 +1,4 @@
+import {capacityDetails} from './capacity-drawer-helper';
 import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 
@@ -74,8 +75,8 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   await page.getByRole('button',{name:priorLabel,exact:true}).click();
   await page.getByRole('radio',{name,exact:true}).click();
-  await page.getByRole('dialog').getByRole('button').click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await capacityDetails(page).getByRole('button').click();
+  await expect(capacityDetails(page)).toHaveCount(0);
   await openPreferredRoute(page,signal,messages);
   await page.screenshot({path:info.outputPath(`expo-preferred-corridor-phone-${locale}.png`),scale:'css'});
   await page.getByRole('button',{name:messages['Close map signal details'],exact:true}).last().click();

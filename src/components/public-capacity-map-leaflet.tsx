@@ -32,7 +32,8 @@ import {availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,r
 import {capacityTripSummary} from '@/lib/capacity-trip-summary.js';
 import {capacityMapColors,capacityMarkerLabel,capacityClusterLabel} from '@/lib/capacity-status-presentation';
 import {locationRadiusMinimumZoom} from '@/lib/map-signal-offset';
-import {ArrowLeft,CalendarClock,ChevronRight,LocateFixed,Route,Truck} from 'lucide-react';
+import {ArrowLeft,CalendarClock,ChevronRight,LocateFixed,Route,Truck,X} from 'lucide-react';
+import styles from './capacity-map-inspector.module.css';
 
 type Point={lat:number;lng:number};
 type PlacePoint={place_ref:string;label:string;lat:number;lng:number};
@@ -60,7 +61,7 @@ function ResizeMap(){
     const host=map.getContainer().parentElement;
     if(!host||typeof ResizeObserver==='undefined')return;
     let frame=0;
-    const resize=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(()=>map.invalidateSize({animate:false,pan:false}));};
+    const resize=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(()=>map.invalidateSize({animate:false,pan:true,debounceMoveend:true}));};
     const observer=new ResizeObserver(resize);
     observer.observe(host);
     resize();
@@ -148,6 +149,9 @@ function Bounds({items,viewer,selectedId,keepItemsInView,restored=false}:{items:
     }
     const selected=items.find(item=>item.id===selectedId);
     if(selected){
+      // The selected workspace may already occupy a narrower column while
+      // Leaflet still has the dimensions of the preceding overview.
+      map.invalidateSize({animate:false,pan:true,debounceMoveend:true});
       if(pendingRestore.current&&!previousView.current)previousView.current=pendingRestore.current;
       pendingRestore.current=null;
       if(!previousView.current)previousView.current={center:map.getCenter(),zoom:map.getZoom()};
@@ -465,33 +469,56 @@ function SignalDetails({info,selected,workspaceId,trackingAllowed=false,exampleP
   const reportedAt=routeReportTime(leg?leg.space_updated_at:selected.status==='PARTIAL'?selected.available_percent_reported_at:null,locale);
   const departure=regular?'':routeReportTime(leg?leg.starts:selected.journey_start_at,locale);
   const arrival=regular?'':routeReportTime(leg?leg.ends:selected.journey_end_at,locale);
+  const contact=examplePhoto&&selected.account_is_demo===true?'/signup?audience=BUSINESS':!selected.account_is_demo&&selected.contact_phone?'tel:'+selected.contact_phone:'';
+  const canContact=current&&percent!==null&&percent>0&&contact;
   return <article className="map-signal-details">
     {regular&&!area?<strong className="signal-summary"><Text message="Both directions"/></strong>:null}
     {leg?<><strong className="signal-summary">{plannedSpaceSummary(leg.reserved,t)}</strong><p><Text message={leg.inquiries?'Open to freight inquiries':'Route information only'}/></p></>:null}
     {current?<span className="signal-capacity-status">{percent===null?<Text message="Available space not reported"/>:<Text message="Available space: {percent}%" values={{percent}}/>}</span>:null}
-    {departure?<p><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
-    {arrival?<p><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
+    {departure||arrival?<div className={styles.travelWindow}><CalendarClock size={17} aria-hidden="true"/><div>
+      {departure?<p><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
+      {arrival?<p><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
+    </div></div>:null}
     {!regular&&!departure&&!arrival?<p><Text message="Dates not provided"/></p>:null}
     {area?<ul className="signal-area-places">{points.map((point,index)=><li key={index}>{point.label}</li>)}</ul>:<RouteStops labels={points.map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={info.routeIndex}/>}
     {loadLabel?<p><Text message={loadLabel}/></p>:null}
     {current&&(selected.accepts_multi_pick||selected.accepts_multi_drop)?<p><Text message={selected.accepts_multi_pick&&selected.accepts_multi_drop?'Accepts multiple pickups and drops':selected.accepts_multi_pick?'Accepts multiple pickups':'Accepts multiple drops'}/></p>:null}
     {current&&selected.capacity_confirmation_needed?<p><Text message="Confirm availability directly."/></p>:null}
-    {current&&percent!==null&&percent>0&&(examplePhoto&&selected.account_is_demo===true||!selected.account_is_demo&&selected.contact_phone)?<a className="button secondary small" href={examplePhoto&&selected.account_is_demo===true?'/signup?audience=BUSINESS':'tel:'+selected.contact_phone}><Text message="Contact transporter"/></a>:null}
     {current&&selected.status==='PARTIAL'?<PartialLoadWarning value={selected.partial_load_owners} example={selected.account_is_demo===true}/>:null}
     {reportedAt&&!regular?<p className="signal-update"><Text message="Estimate updated {time} EAT" values={{time:reportedAt}}/></p>:current?<p className="signal-update">{localizedUpdateLabel(selected.capacity_updated_label,t)}</p>:null}
-    {tracking?<a className="button secondary small" href={tracking}><Text message="Open Tracking"/></a>:null}
+    {canContact||tracking?<div className={styles.tripActions}>
+      {canContact?<a className="button secondary small" href={contact}><Text message="Contact transporter"/></a>:null}
+      {tracking?<a className="button secondary small" href={tracking}><Text message="Open Tracking"/></a>:null}
+    </div>:null}
     {workspaceId&&selected.vehicle_id&&photoRouteId?<BusinessCargoSpacePhoto key={workspaceId+selected.vehicle_id+photoRouteId} vehicleId={selected.vehicle_id} workspaceId={workspaceId} routeId={photoRouteId}/>:null}
     {current&&examplePhoto&&selected.account_is_demo===true&&!workspaceId?<ExampleCargoPhoto/>:null}
   </article>;
 }
 
-function MapInfoModal({accent,color,screenId,heading,onClose,children}:{color:string;screenId:string;heading:string;accent:MapSignalInfo['accent'];onClose:()=>void;children:React.ReactNode}){
+type InfoFrameProps={color:string;screenId:string;heading:string;accent:MapSignalInfo['accent'];onClose:()=>void;children:React.ReactNode};
+
+function useSignalFocus(frame:React.RefObject<HTMLElement|null>,screenId:string){
+  const previousScreen=React.useRef(screenId);
+  React.useEffect(()=>{
+    const previous=previousScreen.current;
+    previousScreen.current=screenId;
+    const element=frame.current;
+    const content=element?.querySelector<HTMLElement>('.capacity-info-content');
+    if(content)content.scrollTop=0;
+    const previousTrip=previous===screenId?undefined:Array.from(element?.querySelectorAll<HTMLElement>('[data-trip]')||[]).find(row=>row.dataset.trip===previous);
+    (previousTrip||element?.querySelector<HTMLElement>('header h3'))?.focus({preventScroll:true});
+  },[frame,screenId]);
+}
+
+function MapInfoModal({accent,color,screenId,heading,onClose,children,sheet=false}:InfoFrameProps&{sheet?:boolean}){
   const dialog=React.useRef(null as HTMLDialogElement|null);
   const headingId=React.useId();
   React.useEffect(()=>{
     const element=dialog.current;if(!element)return;
-    const host=element.parentElement!;
     const previousFocus=document.activeElement as HTMLElement|null;
+    element.showModal();
+    if(sheet)return()=>{element.close();if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});};
+    const host=element.parentElement!;
     const place=()=>{
       const box=host.getBoundingClientRect();
       const availableHeight=Math.max(0,window.innerHeight-32);
@@ -503,36 +530,45 @@ function MapInfoModal({accent,color,screenId,heading,onClose,children}:{color:st
       element.style.maxHeight=`${maxHeight}px`;
       element.style.width=`${Math.min(accent==='truck'?540:430,box.width-32)}px`;
     };
-    place();element.showModal();
+    place();
     const observer=new ResizeObserver(place);observer.observe(host);
     window.addEventListener('resize',place);window.addEventListener('scroll',place,true);
     return()=>{observer.disconnect();window.removeEventListener('resize',place);window.removeEventListener('scroll',place,true);element.close();if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});};
-  },[]);
-  const previousScreen=React.useRef(screenId);
-  React.useEffect(()=>{
-    const previous=previousScreen.current;
-    previousScreen.current=screenId;
-    if(previous===screenId)return;
-    const element:HTMLDialogElement|null=dialog.current;
-    const content=element?.querySelector<HTMLElement>('.capacity-info-content');
-    if(content)content.scrollTop=0;
-    const previousTrip=Array.from(element?.querySelectorAll<HTMLElement>('[data-trip]')||[]).find(row=>row.dataset.trip===previous);
-    (previousTrip||element?.querySelector<HTMLElement>('header h3'))?.focus({preventScroll:true});
-  },[screenId]);
-  return <dialog ref={dialog} className={`capacity-info-card ${accent}`} style={{'--signal-color':color} as React.CSSProperties} aria-labelledby={headingId} onKeyDown={event=>{
+  },[sheet]);
+  useSignalFocus(dialog,screenId);
+  return <dialog ref={dialog} className={`capacity-info-card ${accent}${sheet?' '+styles.sheet:''}`} style={{'--signal-color':color} as React.CSSProperties} aria-labelledby={headingId} onKeyDown={event=>{
+    if(event.key==='Escape'){event.stopPropagation();return;}
     if(event.key!=='Tab')return;
     const targets=Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')).filter(element=>element.getClientRects().length);
     const first=targets[0],last=targets.at(-1);
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
   }} onCancel={event=>{event.preventDefault();onClose();}} onClick={event=>{if(event.target!==event.currentTarget)return;const box=event.currentTarget.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)onClose();}}>
-    <header><h3 id={headingId} tabIndex={-1}>{heading}</h3><Localized as="button" copy={["aria-label"]} type="button" aria-label="Close map signal details" onClick={onClose}>×</Localized></header>
+    <header className={sheet?styles.detailHeader:undefined}><h3 id={headingId} tabIndex={-1}>{heading}</h3><Localized as="button" copy={["aria-label"]} type="button" aria-label="Close map signal details" onClick={onClose}><X aria-hidden="true"/></Localized></header>
     {children}
   </dialog>;
 }
 
+function MapInfoPane({accent,color,screenId,heading,onClose,children}:InfoFrameProps){
+  const frame=React.useRef(null as HTMLElement|null);
+  const opener=React.useRef(null as HTMLElement|SVGElement|null);
+  const headingId=React.useId();
+  React.useEffect(()=>{
+    return()=>{if(opener.current?.isConnected)opener.current.focus({preventScroll:true});};
+  },[]);
+  React.useEffect(()=>{
+    const active=document.activeElement;
+    if(active&&active!==document.body&&!frame.current?.contains(active)&&(active instanceof HTMLElement||active instanceof SVGElement))opener.current=active;
+  },[screenId]);
+  useSignalFocus(frame,screenId);
+  return <section ref={frame} className={`capacity-info-card ${styles.detailPane} ${accent}`} style={{'--signal-color':color} as React.CSSProperties} aria-labelledby={headingId}>
+    <header className={styles.detailHeader}><h3 id={headingId} tabIndex={-1}>{heading}</h3><Localized as="button" copy={["aria-label"]} type="button" aria-label="Close map signal details" onClick={onClose}><X aria-hidden="true"/></Localized></header>
+    {children}
+  </section>;
+}
+
 const signalColors={schedule:capacityRouteStyle('leg').color,leg:capacityRouteStyle('leg').color,truck:capacityMapColors.selection,location:capacityMapColors.selectedLocation,empty:capacityRouteStyle('current').color,partial:capacityRouteStyle('current').color,regular:capacityRouteStyle('regular').color};
-export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,examplePhoto=false,restoreVehicleDetails=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,onExplore,truckDetails,workspaceId,trackingAllowed=false}:{trackingAllowed?:boolean;workspaceId?:string;examplePhoto?:boolean;restoreVehicleDetails?:boolean;items:Signal[];examplesDisclosed?:boolean;ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;onExplore?:(bounds:number[])=>void;truckDetails?:React.ReactNode}){
+export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,examplePhoto=false,restoreVehicleDetails=false,ownSignalIds=NO_OWN_SIGNALS,viewer,selectedId,rememberPublicView=false,keepItemsInView=false,onSelect,onDeselect,onExplore,truckDetails,truckIdentity,workspaceId,trackingAllowed=false,workspaceInspector=false}:{trackingAllowed?:boolean;workspaceId?:string;examplePhoto?:boolean;restoreVehicleDetails?:boolean;items:Signal[];examplesDisclosed?:boolean;ownSignalIds?:string[];viewer:Point|null;selectedId:string|null;rememberPublicView?:boolean;keepItemsInView?:boolean;onSelect:(id:string)=>void;onDeselect:()=>void;onExplore?:(bounds:number[])=>void;truckDetails?:(includeIdentity:boolean)=>React.ReactNode;truckIdentity?:React.ReactNode;workspaceInspector?:boolean}){
   const ownIds=React.useMemo(()=>new Set(ownSignalIds),[ownSignalIds]);
   const {t,locale}=useTranslation();
   const [restoredView]=React.useState(()=>restoredPublicCamera(rememberPublicView));
@@ -541,6 +577,20 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,exampleP
   const [pinnedInfo,setPinnedInfo]=React.useState(null as MapSignalInfo|null);
   const lastSignalClick=React.useRef(null as {time:number;x:number;y:number}|null);
   const [legendOpen,setLegendOpen]=React.useState(false);
+  const workspace=React.useRef(null as HTMLDivElement|null);
+  const [wide,setWide]=React.useState(false);
+  React.useLayoutEffect(()=>{
+    if(!workspaceInspector||!workspace.current)return;
+    const element=workspace.current;
+    const compact=window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 540px)');
+    const measure=()=>setWide(element.clientWidth>=744&&!compact.matches);
+    const observer=new ResizeObserver(measure);
+    observer.observe(element);
+    compact.addEventListener('change',measure);
+    measure();
+    return()=>{observer.disconnect();compact.removeEventListener('change',measure);};
+  },[workspaceInspector]);
+  const sideInspector=workspaceInspector&&wide&&Boolean(selected);
   React.useEffect(()=>{
     setPinnedInfo(restoreVehicleDetails&&selectedIdentity?{id:selectedIdentity+':truck',accent:'truck',label:'Vehicle and driver',title:'Vehicle and driver',primary:'',detail:''}:null);
   },[selectedIdentity,restoreVehicleDetails]);
@@ -606,7 +656,32 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,exampleP
   }
   const colorFor=(info:MapSignalInfo)=>info.accent==='leg'?capacityRouteStyle('leg',info.routeIndex).color:signalColors[info.accent];
   const currentSpace=selected&&currentTrip?availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at):null;
-  return <Localized as="div" copy={["aria-label"]} className="public-capacity-map" aria-label="Map of available vehicles" onClickCapture={(event:React.MouseEvent<HTMLDivElement>)=>{
+  const groupSelection=parentInfo||activeInfo;
+  const sectionControls=rootChoices.length?<Localized as="div" copy={["aria-label"]} className={sideInspector?styles.signalNavigation:'map-info-controls'} role="group" aria-label="Map details">
+    {rootChoices.map(info=><button key={info.id} type="button" className={`map-info-bubble ${info.accent}`} style={{'--signal-color':colorFor(info)} as React.CSSProperties} aria-label={t(info.label)} aria-haspopup={sideInspector?undefined:'dialog'} aria-pressed={sideInspector&&Boolean(activeInfo&&(groupSelection===info||info===plannedGroup&&activeInfo.accent==='leg'||info===preferredGroup&&activeInfo.accent==='regular'))} onClick={()=>openSection(info)}>
+      <span><Text message={info.label}/>{info===currentTrip&&currentSpace!==null?<small><Text message="Available space: {percent}%" values={{percent:currentSpace}}/></small>:null}</span>
+      {info===plannedGroup?<CalendarClock aria-hidden="true"/>:info===truckInfo?<Truck aria-hidden="true"/>:<Route aria-hidden="true"/>}
+    </button>)}
+  </Localized>:null;
+  const InfoFrame=sideInspector?MapInfoPane:MapInfoModal;
+  const signalDetails=activeInfo&&selected?<InfoFrame accent={activeInfo.accent} color={colorFor(activeInfo)} heading={activeInfo.accent==='leg'?t('Scheduled trip {number}',{number:(activeInfo.routeIndex??0)+1}):t(activeInfo.label)} screenId={activeInfo.id} onClose={()=>setPinnedInfo(null)} sheet={workspaceInspector}>
+    <div className="capacity-info-content" tabIndex={0}>
+      {parentInfo?<button type="button" className="capacity-trip-back" onClick={()=>setPinnedInfo(parentInfo)}><ArrowLeft size={16} aria-hidden="true"/><Text message={parentInfo.label}/></button>:null}
+      {activeInfo===plannedGroup?<nav className="capacity-trip-overview" aria-label={t('Planned routes')}>
+        {plannedTrips.map(info=>{
+          const leg=legs[info.routeIndex!];
+          const summary=capacityTripSummary({current:false,number:info.routeIndex!+1,points:leg.route_points,starts:leg.starts,ends:leg.ends,space:leg.reserved,locale,t});
+          return <button type="button" key={info.id} data-trip={info.id} style={{'--signal-color':colorFor(info)} as React.CSSProperties} onClick={()=>setPinnedInfo(info)}>
+            <span className="capacity-trip-row-title">{summary.title}{info.matches?<span className="map-route-match"><Text message="Matches filters"/></span>:null}</span>
+            <strong>{summary.endpoints}</strong><span>{summary.when}</span><span className="capacity-trip-space">{summary.space}</span><ChevronRight size={16} aria-hidden="true"/>
+          </button>;
+        })}
+      </nav>:activeInfo===preferredGroup?<nav className="capacity-trip-overview" aria-label={t(activeInfo.label)}>{preferredRoutes.map(info=><button type="button" key={info.id} data-trip={info.id} onClick={()=>setPinnedInfo(info)}><span className="capacity-trip-row-title"><Text message={info.label}/></span><strong>{info.primary||info.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>)}</nav>
+      :activeInfo===truckInfo?<>{truckDetails?.(!sideInspector)}{locationInfo?<button type="button" className="capacity-location-link" data-trip={locationInfo.id} onClick={()=>setPinnedInfo(locationInfo)}><LocateFixed size={18} aria-hidden="true"/><Text message="Approximate location"/><ChevronRight size={16} aria-hidden="true"/></button>:null}</>
+      :<SignalDetails info={activeInfo} selected={selected} workspaceId={workspaceId} trackingAllowed={trackingAllowed} examplePhoto={examplePhoto}/>}
+    </div>
+  </InfoFrame>:null;
+  return <Localized as="div" ref={workspace} copy={["aria-label"]} className={`public-capacity-map${sideInspector?' '+styles.workspace:''}`} aria-label="Map of available vehicles" onClickCapture={(event:React.MouseEvent<HTMLDivElement>)=>{
     const target=event.target;
     if(target instanceof Element&&target.closest('.leaflet-container')&&!target.closest('.map-interactive-signal'))lastSignalClick.current=null;
   }} onDoubleClickCapture={(event:React.MouseEvent<HTMLDivElement>)=>{
@@ -615,6 +690,7 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,exampleP
     const target=event.target;
     if(target instanceof Element&&target.closest('.leaflet-container')){event.preventDefault();event.stopPropagation();lastSignalClick.current=null;}
   }} onKeyDown={(event:React.KeyboardEvent<HTMLDivElement>)=>{if(event.key==='Escape'&&activeInfo){event.stopPropagation();setPinnedInfo(null);}}}>
+    <div className={styles.mapSurface}>
     <MapContainer center={restoredView?[restoredView.lat,restoredView.lng]:[DEFAULT_CAPACITY_CAMERA.latitude,DEFAULT_CAPACITY_CAMERA.longitude]} zoom={restoredView?.zoom||DEFAULT_CAPACITY_CAMERA.zoom} minZoom={2} maxZoom={MAX_CAPACITY_ZOOM} scrollWheelZoom>
       <BaseMapTiles/>
       <ResizeMap/>
@@ -631,30 +707,13 @@ export function PublicCapacityMapLeaflet({items,examplesDisclosed=false,exampleP
 
     </MapContainer>
     {selected&&!markerPoint(selected)?<Localized as="button" copy={["aria-label"]} type="button" className="capacity-truck-exit map-selection-exit-fallback" aria-label="Back to map" onClick={onDeselect}>×</Localized>:null}
-    {rootChoices.length?<Localized as="div" copy={["aria-label"]} className="map-info-controls" role="group" aria-label="Map details">
-      {rootChoices.map(info=><button key={info.id} type="button" className={`map-info-bubble ${info.accent}`} style={{'--signal-color':colorFor(info)} as React.CSSProperties} aria-label={t(info.label)} aria-haspopup="dialog" onClick={()=>openSection(info)}>
-        <span><Text message={info.label}/>{info===currentTrip&&currentSpace!==null?<small><Text message="Available space: {percent}%" values={{percent:currentSpace}}/></small>:null}</span>
-        {info===plannedGroup?<CalendarClock aria-hidden="true"/>:info===truckInfo?<Truck aria-hidden="true"/>:<Route aria-hidden="true"/>}
-      </button>)}
-    </Localized>:null}
-    {activeInfo&&selected?<MapInfoModal accent={activeInfo.accent} color={colorFor(activeInfo)} heading={activeInfo.accent==='leg'?t('Scheduled trip {number}',{number:(activeInfo.routeIndex??0)+1}):t(activeInfo.label)} screenId={activeInfo.id} onClose={()=>setPinnedInfo(null)}>
-      <div className="capacity-info-content" tabIndex={0}>
-        {parentInfo?<button type="button" className="capacity-trip-back" onClick={()=>setPinnedInfo(parentInfo)}><ArrowLeft size={16} aria-hidden="true"/><Text message={parentInfo.label}/></button>:null}
-        {activeInfo===plannedGroup?<nav className="capacity-trip-overview" aria-label={t('Planned routes')}>
-          {plannedTrips.map(info=>{
-            const leg=legs[info.routeIndex!];
-            const summary=capacityTripSummary({current:false,number:info.routeIndex!+1,points:leg.route_points,starts:leg.starts,ends:leg.ends,space:leg.reserved,locale,t});
-            return <button type="button" key={info.id} data-trip={info.id} style={{'--signal-color':colorFor(info)} as React.CSSProperties} onClick={()=>setPinnedInfo(info)}>
-              <span className="capacity-trip-row-title">{summary.title}{info.matches?<span className="map-route-match"><Text message="Matches filters"/></span>:null}</span>
-              <strong>{summary.endpoints}</strong><span>{summary.when}</span><span className="capacity-trip-space">{summary.space}</span><ChevronRight size={16} aria-hidden="true"/>
-            </button>;
-          })}
-        </nav>:activeInfo===preferredGroup?<nav className="capacity-trip-overview" aria-label={t(activeInfo.label)}>{preferredRoutes.map(info=><button type="button" key={info.id} data-trip={info.id} onClick={()=>setPinnedInfo(info)}><span className="capacity-trip-row-title"><Text message={info.label}/></span><strong>{info.primary||info.title}</strong><ChevronRight size={16} aria-hidden="true"/></button>)}</nav>
-        :activeInfo===truckInfo?<>{truckDetails}{locationInfo?<button type="button" className="capacity-location-link" onClick={()=>setPinnedInfo(locationInfo)}><LocateFixed size={18} aria-hidden="true"/><Text message="Approximate location"/><ChevronRight size={16} aria-hidden="true"/></button>:null}</>
-        :<SignalDetails info={activeInfo} selected={selected} workspaceId={workspaceId} trackingAllowed={trackingAllowed} examplePhoto={examplePhoto}/>}
-      </div>
-    </MapInfoModal>:null}
-
+    {sideInspector?null:sectionControls}
     <details className="public-map-legend" open={legendOpen} onToggle={event=>setLegendOpen(event.currentTarget.open)}><summary><Text message="Map key"/></summary><div className="public-map-legend-items">{ownSignalIds.length?<span className="own-vehicle"><Text message="Your vehicle"/></span>:null}<span className="empty-status"><Text message="Empty"/></span><span className="partial-status"><Text message="Partial"/></span>{items.some(item=>item.status==='FULL')?<span className="full-status"><Text message="Full"/></span>:null}<span className="privacy"><Text message="Approximate location"/></span><CapacityRouteKey kind="current"/><CapacityRouteKey kind="leg"/><CapacityRouteKey kind="leg" index={1}/><span className="preferred-area"><Text message="Preferred area"/></span><CapacityRouteKey kind="regular"/></div></details>
+    </div>
+    {sideInspector&&selected?<aside className={styles.inspector} aria-label={t('Map details')}>
+      <div className={styles.selectionBar}>{truckIdentity}</div>
+      {sectionControls}
+      {signalDetails}
+    </aside>:signalDetails}
   </Localized>;
 }

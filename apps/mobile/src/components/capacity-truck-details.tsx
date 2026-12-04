@@ -75,16 +75,26 @@ export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesD
  const planned=truck.currentVisible?capacityCoverageLabel('current',truck.geometry,truck.currentPoints):null;
  const regular=truck.regular?.[0];
  const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.points);
- if(compact)return <View style={{gap:9}}>
-  <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:48}}/></View>
-   <View style={styles.identity}><Text style={styles.name}>{truck.truck}</Text>{!!identity&&<Text selectable style={styles.meta}>{identity}</Text>}<Text style={styles.meta}>{t(truck.configuration)}</Text><Text style={styles.personName}>{[truck.driver,truck.provider].filter(Boolean).join(' · ')}</Text></View>
+ if(compact)return <View style={styles.compactDetails}>
+  <View style={styles.compactIdentity}>
+   <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:48}}/></View>
+    <View style={styles.identity}><Text style={styles.name}>{truck.truck}</Text>{!!identity&&<Text selectable style={styles.meta}>{identity}</Text>}<Text style={styles.meta}>{t(truck.configuration)}</Text></View>
+   </View>
+   {!!(truck.driver||truck.provider)&&<View style={styles.compactDriver}>
+    {truck.driver?<PublicCardImage path={truck.portrait} label={truck.driver} portrait compact identity="person"/>:<AppIcon name="profile" size={20} color={palette.bluePressed}/>}
+    <View style={styles.identity}>
+     <Text style={styles.personLabel}>{t(truck.driver&&truck.driverKind?truck.driverKind:'Transport Provider')}</Text>
+     <Text style={styles.personName}>{truck.driver||truck.provider}</Text>
+     {!!truck.driver&&!!truck.provider&&truck.driver!==truck.provider&&<Text style={styles.meta}>{truck.provider}</Text>}
+    </View>
+   </View>}
   </View>
-  {planned!=='Planned route'&&truck.currentVisible&&<>
-   <Text style={styles.personName}>{percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}</Text>
+  {planned!=='Planned route'&&truck.currentVisible&&<View style={styles.compactCapacity}>
+   <Text style={[styles.status,{backgroundColor:capacityStatusPresentation[truck.status].soft,color:capacityStatusPresentation[truck.status].text}]}>{percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}</Text>
    {load?<Text style={styles.meta}>{t(load)}</Text>:null}
    <Text style={styles.meta}>{localizedUpdateLabel(truck.capacityAge,t)}</Text>
    {truck.capacityConfirmationNeeded&&<Text style={styles.confirm}>{t('Confirm availability directly.')}</Text>}
-  </>}
+  </View>}
   {privatePhoto}</View>;
  return <>
   <View style={styles.hero}><View style={styles.illustration}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck.configuration)}} resizeMode="contain" style={{width:'100%',height:50}}/></View><View style={styles.identity}>
@@ -132,6 +142,10 @@ export function CapacityTruckDetails({truck,privatePhoto,compact=false,examplesD
 }
 
 const styles=StyleSheet.create({
+ compactDetails:{gap:10},
+ compactIdentity:{padding:10,gap:10,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:palette.surface},
+ compactDriver:{flexDirection:'row',alignItems:'center',gap:9,paddingTop:10,borderTopWidth:1,borderTopColor:palette.borderSoft},
+ compactCapacity:{gap:5},
  hero:{flexDirection:'row',alignItems:'center',gap:10},
  illustration:{width:64,height:56,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,backgroundColor:palette.canvas,justifyContent:'center'},
  name:{fontSize:17,lineHeight:21,fontWeight:'700',color:palette.ink},

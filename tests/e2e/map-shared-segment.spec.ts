@@ -1,6 +1,6 @@
 import {test,expect} from './browser-test';
 import {capacityMapColors} from '../../src/lib/capacity-status-presentation.js';
-import {closeCapacityFilters} from './capacity-drawer-helper';
+import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
@@ -113,7 +113,7 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
       const cameraBefore=await page.locator('.leaflet-proxy').getAttribute('style');
       const point=geometry.target[key];
       if(info.project.name.includes('mobile'))await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
-      const panel=page.getByRole('dialog');
+      const panel=capacityDetails(page);
       await expect(panel.getByRole('heading',{level:3})).toHaveText(label);
       await panel.getByRole('button',{name:'Close map signal details'}).click();
       await expect(page.locator('.leaflet-proxy'),'signal inspection must not become a double-tap zoom').toHaveAttribute('style',cameraBefore!);

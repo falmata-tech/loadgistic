@@ -29,21 +29,27 @@ export type TruckDetails = {
   authority?:TruckAuthority|null;
 };
 
-export function MapTruckDetails({truck,onProfile=false,privateProfile=false,examplePhoto=false,examplesDisclosed=false}:{truck:TruckDetails;onProfile?:boolean;privateProfile?:boolean;examplePhoto?:boolean;examplesDisclosed?:boolean}){
+export function MapTruckIdentity({truck,examplesDisclosed=false}:{truck:TruckDetails;examplesDisclosed?:boolean}){
+  const {t}=useTranslation();
+  const number=profileVehicleNumber(truck.platform_number);
+  return <header className="truck-inspection-hero">
+    <div className="truck-inspection-image"><img src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/></div>
+    <div className="truck-inspection-identity"><h3>{[truck.vehicle_make,truck.vehicle_model].filter(Boolean).join(' ')||t(truck.cargo_configuration||'Vehicle')}</h3>
+      <small>{[number,truck.cargo_configuration&&t(truck.cargo_configuration)].filter(Boolean).join(' · ')}</small>
+      <span>{truck.provider_name} · @{truck.provider_handle}</span>
+      {truck.account_is_demo===true&&!examplesDisclosed?<small><Text message="Example vehicle"/></small>:null}
+    </div>
+  </header>;
+}
+
+export function MapTruckDetails({truck,onProfile=false,privateProfile=false,examplePhoto=false,examplesDisclosed=false,includeIdentity=true}:{truck:TruckDetails;onProfile?:boolean;privateProfile?:boolean;examplePhoto?:boolean;examplesDisclosed?:boolean;includeIdentity?:boolean}){
   const {t}=useTranslation();
   const example=truck.account_is_demo===true;
   const number=profileVehicleNumber(truck.platform_number);
   const vehicleQuery=new URLSearchParams(number?{vehicle:number}:{truck:truck.id||''});
   const phone=example?null:truck.assigned_driver_phone||truck.contact_phone;
   return <section className="map-capacity-sheet truck-inspection" aria-label={t('{name} vehicle summary',{name:truck.provider_name})}>
-    <header className="truck-inspection-hero">
-      <div className="truck-inspection-image"><img src={vehicleConfigurationImage(truck.cargo_configuration)} alt=""/></div>
-      <div className="truck-inspection-identity"><h3>{[truck.vehicle_make,truck.vehicle_model].filter(Boolean).join(' ')}</h3>
-        <small>{[number,truck.cargo_configuration&&t(truck.cargo_configuration)].filter(Boolean).join(' · ')}</small>
-        <span>{truck.provider_name} · @{truck.provider_handle}</span>
-        {example&&!examplesDisclosed?<small><Text message="Example vehicle"/></small>:null}
-      </div>
-    </header>
+    {includeIdentity?<MapTruckIdentity truck={truck} examplesDisclosed={examplesDisclosed}/>:null}
     <div className="truck-inspection-person driver">
       <PublicIdentityImage path={truck.assigned_driver_portrait_url} kind="person" label={truck.assigned_driver_first_name||''} size="small" className="truck-inspection-avatar"/>
       <div><small><Text message={truck.driver_kind_label||'Driver'}/></small><strong>{truck.assigned_driver_first_name||<Text message="Driver not named"/>}</strong></div>

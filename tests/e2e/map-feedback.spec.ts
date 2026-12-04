@@ -1,4 +1,4 @@
-import {openCapacityFilters,closeCapacityFilters} from './capacity-drawer-helper';
+import {openCapacityFilters,closeCapacityFilters,capacityDetails,expectCapacityDetailLayout} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -27,19 +27,19 @@ async function assertReadableFeedback(page:any,withFeedback=false){
   if(withFeedback)await page.locator('.public-feed-overlay').scrollIntoViewIfNeeded();
   await expect.poll(()=>page.evaluate(()=>{
     const modal=document.querySelector('.capacity-info-card');
-    const dialog=modal?.getBoundingClientRect();
     const scroll=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
     const feedback=document.querySelector('.public-feed-overlay')?.getBoundingClientRect();
     const reachable=(element:Element)=>{const r=element.getBoundingClientRect();return element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));};
     return {
-      dialogWithinViewport:!dialog||(dialog.top>=15&&dialog.bottom<=innerHeight-15&&dialog.left>=15&&dialog.right<=innerWidth-15),
       feedbackReadable:!feedback||(feedback.left>=scroll.left&&feedback.right<=scroll.right&&feedback.top>=scroll.top-1&&feedback.bottom<=scroll.bottom+1),
       retryReachable:[...document.querySelectorAll('.public-feed-overlay button')].every(reachable),
       closeReachable:!modal||reachable(document.querySelector('.capacity-info-card>header button')!),
-      zoomInteractionCorrect:[...document.querySelectorAll('.leaflet-control-zoom a')].every(element=>reachable(element)===!modal),
+      zoomInteractionCorrect:[...document.querySelectorAll('.leaflet-control-zoom a')].every(element=>reachable(element)===!modal?.matches(':modal')),
       noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight,
     };
-  })).toEqual({dialogWithinViewport:true,feedbackReadable:true,retryReachable:true,closeReachable:true,zoomInteractionCorrect:true,noOverflow:true});
+  })).toEqual({feedbackReadable:true,retryReachable:true,closeReachable:true,zoomInteractionCorrect:true,noOverflow:true});
+  const panel=capacityDetails(page);
+  if(await panel.count())await expectCapacityDetailLayout(panel);
 }
 
 test('selected truck feedback stays readable through location denial and refresh recovery',async({page}: {page:any},info:any)=>{
@@ -75,7 +75,7 @@ test('selected truck feedback stays readable through location denial and refresh
   await page.route('**/api/public/capacity?**',async(route:any)=>{
     await new Promise<void>(resolve=>{release=resolve;});
     await route.fulfill({status:503,contentType:'application/json',body:'{"error":"Synthetic capacity outage"}'});
-  });
+  },{times:1});
   try{
     await page.locator('.leaflet-control-zoom-out').click();
     await page.mouse.move(0,0);

@@ -1,3 +1,4 @@
+import {capacityDetails} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
@@ -209,7 +210,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     expect(sample).toBeTruthy();
     await publicPage.goto(`/?view=private&truck=${sample.id}`);
     await publicPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    await expect(publicPage.getByRole('dialog',{name:'Vehicle and driver',exact:true}).locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    await expect(capacityDetails(publicPage,'Vehicle and driver').locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
     networkContext=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()||undefined});
     const networkPage=await networkContext.newPage();
     viewer=await privateCapacityViewer(networkPage,vehicleId);
@@ -217,7 +218,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     await networkPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
     await networkPage.getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
     await networkPage.locator('#vehicle').getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    await expect(networkPage.getByRole('dialog',{name:'Vehicle and driver',exact:true}).locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    await expect(capacityDetails(networkPage,'Vehicle and driver').locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
     expect(await networkPage.content()).not.toContain('PrivateSurname');
     await publicPage.goto('/featured');await expect(tile).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

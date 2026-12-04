@@ -33,6 +33,13 @@ And an accepted partner can open its explicitly shared vehicles
 And the selected workspace and membership revision bind every partner command
 And the business has one private map destination in its navigation.
 
+Given a broker or enterprise opens Find Transporters
+When a listed provider has an accepted connection with the selected workspace
+Then the provider is omitted from discovery results, filters and markers
+And the provider's connection and shared vehicles remain accessible through Private Capacity Network.
+Pending and historical requests do not hide public providers. Another workspace,
+signed-out discovery and direct public transporter profiles retain their own view.
+
 Given a provider or assigned driver opens Network
 Then the provider's existing Connections and Vehicle sharing views remain available
 according to the current assignment and sharing permissions.

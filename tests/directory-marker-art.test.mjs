@@ -38,3 +38,12 @@ test('fleet, driver and fleet vehicle singleton rims use their counted category 
   assert.ok(directoryMarkerHtml([entry,entry],inside).includes('--cluster-fill:'+color));
  }
 });
+
+test('a fleet garage has three vehicle fronts within the compact fleet pin',()=>{
+ const garage=directoryMarkerHtml([fleet]);
+ assert.match(garage,/garageFace/);
+ assert.match(garage,/viewBox="0 0 48 40"/);
+ const vehicleFronts=garage.match(/<g fill="#fff" stroke-linejoin="round">([\s\S]*?)<\/g>/)?.[1];
+ assert.equal(vehicleFronts?.match(/<path /g)?.length,3);
+ assert.doesNotMatch(garage,/<img|driverBadge/);
+});

@@ -17,14 +17,14 @@ function responseError(value:unknown){
  if(value&&typeof value==='object'&&'error' in value){const error=(value as {error?:{message?:unknown}}).error;if(typeof error?.message==='string')return error.message;}
  return 'Could not load connections. Try again.';
 }
-export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity,workspace,initialView='FIND',initialQuery=''}:{children?:React.ReactNode;workspace?:PartnerWorkspace;canShareVehicles:boolean;canViewPrivateCapacity:boolean;initialView?:View;initialQuery?:string}){
+export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity,workspace,initialView='FIND',initialQuery='',activeView=true}:{children?:React.ReactNode;workspace?:PartnerWorkspace;canShareVehicles:boolean;canViewPrivateCapacity:boolean;initialView?:View;initialQuery?:string;activeView?:boolean}){
  const router=useRouter();
  const [view,setView]=React.useState(initialView==='FIND'&&!canViewPrivateCapacity?'CONNECTIONS':initialView),[query,setQuery]=React.useState(initialQuery),[page,setPage]=React.useState(1),
   [results,setResults]=React.useState(null as AccountDirectoryPage|null),[connections,setConnections]=React.useState([] as AccountConnection[]),
   [busy,setBusy]=React.useState(false),[saving,setSaving]=React.useState(false),[error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[version,setVersion]=React.useState(0),[confirmId,setConfirmId]=React.useState('');
  const lock=React.useRef(false);
  React.useEffect(()=>{
-  if(view==='VEHICLES')return;
+  if(!activeView||view==='VEHICLES')return;
   const controller=new AbortController();let current=true;
   const timer=setTimeout(()=>{void(async()=>{
    if(current){setBusy(true);setError('');}
@@ -37,7 +37,7 @@ export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity
    finally{if(current)setBusy(false);}
   })();},view==='FIND'?250:0);
   return()=>{current=false;clearTimeout(timer);controller.abort();};
- },[view,query,page,version,workspace]);
+ },[activeView,view,query,page,version,workspace]);
  async function act(method:'POST'|'PATCH',body:Record<string,string>){
   if(lock.current)return;lock.current=true;setSaving(true);setError('');setNotice('');
   try{const response=await fetch(partnerApiPath('/api/account-connections',workspace),{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});

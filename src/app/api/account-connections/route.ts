@@ -10,8 +10,13 @@ function failure(error:unknown){
 }
 export async function GET(request:Request){
  try{const actorId=await businessActor(request);await businessLimit(actorId,'account-connections',120);
-  const scope=partnerScope(new URL(request.url).searchParams);
-  return businessJson({items:await accountDirectoryPort(undefined,{scope}).connections(actorId)});
+  const params=new URL(request.url).searchParams;
+  const scope=partnerScope(params,['view']);
+  const directory=accountDirectoryPort(undefined,{scope});
+  const view=params.get('view');
+  if(view==='discovery'&&scope)return businessJson({handles:await directory.connectedTransporterHandles(actorId)});
+  if(view!==null)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+  return businessJson({items:await directory.connections(actorId)});
  }catch(error){return failure(error);}
 }
 export async function POST(request:Request){

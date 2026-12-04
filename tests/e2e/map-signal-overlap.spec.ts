@@ -1,5 +1,5 @@
 import {test,expect} from './browser-test';
-import {closeCapacityFilters} from './capacity-drawer-helper';
+import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {randomUUID} from 'node:crypto';
 
 // Renderer stress fixture only: the local server supplies the selected truck;
@@ -97,7 +97,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         // may scroll a clipped path and invalidate its screen-space coordinates.
         if(info.project.name.includes('mobile'))await page.touchscreen.tap(point!.x,point!.y);
         else await page.mouse.click(point!.x,point!.y);
-        const panel=page.getByRole('dialog');
+        const panel=capacityDetails(page);
         await expect(panel.getByRole('heading',{level:3}),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
         await panel.getByRole('button',{name:'Close map signal details'}).click();
         await signal.focus();await page.keyboard.press('Enter');await expect(panel).toBeVisible();

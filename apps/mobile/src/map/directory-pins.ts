@@ -3,9 +3,9 @@ import {directoryLayoutWithOverflow} from '../../../../src/lib/directory-callout
 import {directoryGroupKind,type DirectoryMarker,type Point} from '../../../../src/lib/transporter-directory.ts';
 
 type Bounds={left:number;top:number;right:number;bottom:number};
-export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point[],viewport:Point,controls:Bounds[]){
+export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point[],viewport:Point,controls:Bounds[],insideFleet=false){
  const records=groups.map((members,index)=>({
-  key:members[0].key,kind:directoryGroupKind(members),count:members.length,point:points[index],
+  key:members[0].key,kind:directoryGroupKind(members),count:members.length,point:points[index],priority:insideFleet&&members[0].company,
  }));
  const byKey=new Map(groups.map((members,index)=>[members[0].key,{members,point:points[index]}]));
  const {pins,unplaced,tray}=directoryLayoutWithOverflow(records,viewport,controls);

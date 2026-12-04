@@ -1,7 +1,7 @@
 import market from '../resources/fixtures/managed-market.json' with {type:'json'};
 import {buildExampleNetworkGeneration} from './example-network-generation.mjs';
 import {FREIGHT_EXAMPLE_REPLACEMENTS,freightExampleReplacementSql} from './freight-vehicle-catalog.mjs';
-import {localExampleUuid} from './example-network-fixtures.mjs';
+import {exampleFleetPreferences,localExampleUuid} from './example-network-fixtures.mjs';
 
 export function localExampleFreightSql(quote){
   const replacements=FREIGHT_EXAMPLE_REPLACEMENTS.filter(row=>row.scope==='local');
@@ -22,7 +22,8 @@ export function localExampleGenerationSql({anchor,releaseId,quote}){
     return {key:vehicle.id,status:report.market_status??report.status,available_percent:report.available_percent};
   });
   const generation=buildExampleNetworkGeneration({asOf:anchor,releaseId,inventory:sourceInventory});
-  const rows=generation.vehicles.map(row=>({...row,vehicle_id:localExampleUuid(row.vehicle)}));
+  const preferences=exampleFleetPreferences();
+  const rows=generation.vehicles.map(row=>({...row,vehicle_id:localExampleUuid(row.vehicle),preferred:preferences.get(row.vehicle)}));
   return `
 select id from public.demo_world_control where id=1 for update;
 do $generation$
@@ -43,6 +44,9 @@ begin
   if not exists(select 1 from auth.users u where u.id=c.updated_by and u.deleted_at is null and u.raw_app_meta_data->>'fixture_source'='loadgistic') then
    raise exception 'LOCAL_EXAMPLE_REPORTER_CHANGED %',e->>'vehicle';end if;
   bound:=e||jsonb_build_object('ids',jsonb_build_object('vehicle',v.id,'owner',owner_id,'driver',driver,'organization',v.organization_id,'profile',v.provider_profile_id));
+  if e?'preferred' then
+   perform pg_temp.apply_example_network_corridors(bound,array[v.id]);
+  end if;
   if coalesce(c.market_status,c.status::text)='OFF_DUTY' then bound:=bound||'{"current":null,"plans":[],"preview":false}'::jsonb;
   else bound:=jsonb_set(bound,'{current,status}',to_jsonb(coalesce(c.market_status,c.status::text)));end if;
   result:=pg_temp.apply_example_network_generation(bound,stamp,${quote(releaseId)},pairing.id,c.id);

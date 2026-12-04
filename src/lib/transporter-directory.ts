@@ -65,15 +65,16 @@ export function directoryGroupKind(group:Pick<DirectoryMarker,'company'>[]){
 
 export function directoryGroupLabel(group:DirectoryMarker[],insideFleet:boolean){
  const area=directoryAreaGroup(group);
- if(insideFleet)return area?'Vehicles in this area':'Fleet vehicles';
  if(directoryGroupKind(group)==='company')return area?'Fleet operators in this area':'Fleet operators';
+ if(insideFleet)return area?'Vehicles in this area':'Fleet vehicles';
  return area?'Independent drivers in this area':'Independent drivers';
 }
 
 export function directoryMarkers(providers:DirectoryProvider[],fleet?:DirectoryProvider,selectedTruck?:DirectoryTruck){
  const items:DirectoryMarker[]=[];
  if(fleet){
-  if(!fleet.trucks.length&&fleet.base)items.push({key:fleet.handle,name:fleet.name,point:fleet.base,company:directoryFleet(fleet),provider:fleet});
+  const company=directoryFleet(fleet);
+  if(fleet.base&&(company||!fleet.trucks.length))items.push({key:fleet.handle,name:fleet.name,point:fleet.base,company,provider:fleet,truck:undefined});
   for(const truck of selectedTruck?fleet.trucks.filter(vehicle=>vehicle.id===selectedTruck.id):fleet.trucks){
    const point=corridorMidpoint(truck.routes[0])||fleet.base;
    if(point)items.push({key:truck.id,name:truck.name,point,company:false,provider:fleet,truck});

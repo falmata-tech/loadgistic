@@ -86,15 +86,19 @@ function useTransporterSearch({initialInput,enabled,scopeKey,load}:{initialInput
 }
 
 export default function App() {
-  const params = useLocalSearchParams<{q?:string;view?:string;workspace?:string;partners?:string;partnerQuery?:string;provider?:string;truck?:string;vehicle?:string}>();
+  const params = useLocalSearchParams<{q?:string;view?:string;workspace?:string;partners?:string;partnerQuery?:string;provider?:string;truck?:string;vehicle?:string;from?:string}>();
   const auth=useAccount(),session=auth.session;
+  const {t}=useLanguage();
   const workspace=session?.user.role==='CUSTOMER'?session.user.selectedBusinessWorkspace:null;
   const directoryView=params.view==='directory'||params.view==='open';
   const privateView=params.view==='private'||!session&&!params.view&&Boolean(params.truck||params.provider||params.vehicle)||session?.user.role==='CUSTOMER'&&!directoryView;
   const business=useMemo<BusinessCapacityContext|undefined>(()=>privateView&&workspace?.permissions.capacity&&session?{
     workspaceId:workspace.id,scopeKey:`${session.user.id}:${workspace.id}:${workspace.membershipRevision||''}`,request:auth.request
   }:undefined,[privateView,workspace,session,auth.request]);
-  const partners=privateView&&workspace?<BusinessPartners key={JSON.stringify([workspace.id,workspace.membershipRevision,params.partners,params.partnerQuery])} workspace={workspace} initialView={params.partners==='find'||params.partners==='connections'?params.partners:undefined} initialQuery={params.partners==='find'&&typeof params.partnerQuery==='string'?params.partnerQuery.slice(0,120):''}/>:null;
+  const returnToPartners=privateView&&workspace&&params.from==='partners'&&params.workspace===workspace.id&&typeof params.provider==='string'&&Boolean(params.provider);
+  const partners=returnToPartners
+    ?<Pressable accessibilityRole="button" style={styles.partnerBack} onPress={()=>{if(router.canGoBack())router.back();else router.replace(privatePartnersHref('connections','',workspace.id));}}><AppIcon name="back" size={17} color={palette.blue}/><Text style={styles.link}>{t('Back')} · {t('Manage partners')}</Text></Pressable>
+    :privateView&&workspace?<BusinessPartners key={JSON.stringify([workspace.id,workspace.membershipRevision,params.partners,params.partnerQuery])} workspace={workspace} initialView={params.partners==='find'||params.partners==='connections'?params.partners:undefined} initialQuery={params.partners==='find'&&typeof params.partnerQuery==='string'?params.partnerQuery.slice(0,120):''}/>:null;
   if(auth.busy)return <Page><LoadingSpinner accessibilityLabel="Restoring your account"/></Page>;
   const partnerIntent=params.partners?networkPartnersIntent(params.view,params.partners,params.partnerQuery):'';
   if(partnerIntent&&(!session||session.state!=='ACTIVE'||session.user.role!=='CUSTOMER'))return <Redirect href={session?nativeNetworkDestination(session,partnerIntent):withNetworkReturn('/account?from=capacity',partnerIntent)}/>;
@@ -125,6 +129,9 @@ export function ProviderFleetMap({handle}:{handle:string}){
 function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,business,partnerControl,brokerId,account,ownSignalIds,showModeSwitch=false,active=true}:{profileMap?:boolean;initialQuery:string;initialMode:'open'|'private';initialFilters:TruckFilters;business?:BusinessCapacityContext;brokerId?:string;partnerControl?:React.ReactNode;account?:AccountCapacityContext;ownSignalIds?:string[];showModeSwitch?:boolean;active?:boolean}) {
   const {t}=useLanguage();
   const {session}=useAccount();
+  const workspaceName=showModeSwitch&&session?.user.role==='CUSTOMER'?session.user.selectedBusinessWorkspace?.name:undefined;
+  const discoveryWorkspace=session?.state==='ACTIVE'&&session.user.role==='CUSTOMER'
+    &&session.user.selectedBusinessWorkspace?.kind!=='RECEIVER'?session.user.selectedBusinessWorkspace??undefined:undefined;
   const [focused,setFocused]=useState(false);
   useFocusEffect(useCallback(()=>{setFocused(active);return()=>setFocused(false);},[active]));
   const visitor = useVisitor(), visitorController = visitor.controller;
@@ -228,7 +235,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
   const networkHref=privateEmpty?(business?privatePartnersHref('find','',business.workspaceId):account?.networkHref):undefined;
   return <View style={styles.screen}>
     {(showModeSwitch||business)&&<View style={styles.intro}>
-      <Text accessibilityRole="header" style={styles.title}>{t(business?capacityIntroduction.privateTitle:capacityIntroduction.title)}</Text>
+      <Text accessibilityRole="header" numberOfLines={workspaceName?1:undefined} style={styles.title}>{workspaceName||t(business?capacityIntroduction.privateTitle:capacityIntroduction.title)}</Text>
       {showModeSwitch&&<View style={styles.modeTabs} accessibilityRole="tablist">
         {([['open','Find Transporters'],['private','Private Capacity Network']] as const).map(([value,label])=>{
           const isSelected=mode===value;
@@ -240,7 +247,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       </View>}
       {mode==='private'&&(partnerControl||brokerId)?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,alignItems:'center'}}>{partnerControl}{!!brokerId&&<BrokerSavedLanes workspaceId={brokerId} filters={laneFilters} request={laneRequest}/>}</View>:null}
     </View>}
-    {directory?<View testID="directory-map-workspace" style={[styles.map,styles.framedMap]}><TransporterDirectory initialQuery={initialQuery.trim().slice(0,100)} business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/></View>:<View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} examplesDisclosed={examplesDisclosed} examplePhoto={signedOutPrivate} items={mode === 'private' && !signedOutPrivate&&!sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} trackingAllowed={Boolean(business&&session?.user.selectedBusinessWorkspace?.permissions.tracking)} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
+    {directory?<View testID="directory-map-workspace" style={[styles.map,styles.framedMap]}><TransporterDirectory key={JSON.stringify([discoveryWorkspace?.id,discoveryWorkspace?.membershipRevision])} discoveryWorkspace={discoveryWorkspace} initialQuery={initialQuery.trim().slice(0,100)} business={Boolean(session?.user.selectedBusinessWorkspace?.permissions.capacity)} signedIn={Boolean(session)}/></View>:<View testID="capacity-map-workspace" style={[styles.map,showModeSwitch&&styles.framedMap]}><CapacityMap key={requestKey} examplesDisclosed={examplesDisclosed} examplePhoto={signedOutPrivate} items={mode === 'private' && !signedOutPrivate&&!sharedReady ? emptySignals : items} ownSignalIds={ownSignalIds} selected={selected} loading={loading} topInset={profileMap?12:controlsHeight+20} bottomInset={bottomInset} trackingAllowed={Boolean(business&&session?.user.selectedBusinessWorkspace?.permissions.tracking)} privatePhotoWorkspaceId={mode==='private'?business?.workspaceId:undefined} onSelect={selectMapSignal} onDeselect={clearSelection} />
 
       {canLoad&&!profileMap&&<View onLayout={event=>setControlsHeight(event.nativeEvent.layout.height)} style={styles.mapToolbar}><View style={styles.mapButtons}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Search transporters')} aria-expanded={drawer} accessibilityState={{expanded:drawer}} onPress={()=>{if(selected)setSelected(null);if(drawer)closeSearch();else setDrawer(true);}}
@@ -280,6 +287,7 @@ const styles = StyleSheet.create({
   mapButtons:{flexDirection:'row',gap:6},
   mapButton:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,minHeight:44,paddingHorizontal:8,paddingVertical:8,backgroundColor:palette.surface,borderRadius:8,borderWidth:1,borderColor:palette.controlBorder,boxShadow:'0 2px 6px rgba(11,29,58,0.12)'},
   mapButtonActive:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
+  partnerBack:{minHeight:44,paddingHorizontal:10,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,flexDirection:'row',alignItems:'center',gap:6,backgroundColor:palette.surface},
   link:{flexShrink:1,color:palette.blue,fontSize:14,fontWeight:'800'},
   search:{flexDirection:'row',gap:8},
   inputFrame:{flex:1,minWidth:0,flexDirection:'row',borderWidth:1.5,borderColor:palette.controlBorder,borderRadius:8},

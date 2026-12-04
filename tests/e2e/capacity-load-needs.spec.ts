@@ -1,7 +1,7 @@
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {readFileSync} from 'node:fs';
-import {openCapacityFilterDialog,chooseCapacityOptions} from './capacity-drawer-helper';
+import {capacityDetails,openCapacityFilterDialog,chooseCapacityOptions} from './capacity-drawer-helper';
 import {capacityLoadPreference} from '../../src/lib/capacity-load-preferences.js';
 import {availableSpacePercent,emptyShipmentPreferenceLabel} from '../../src/lib/capacity-space-estimate.js';
 
@@ -41,7 +41,7 @@ test('current load filters vehicles without retaining the removed space filter',
  await page.getByRole('button',{name:'Current route',exact:true}).click();
  const preference=capacityLoadPreference(selected.status,selected.accepts_full_load,selected.accepts_partial_load);
  const percent=availableSpacePercent(selected.status,selected.available_percent,selected.available_percent_reported_at);
- const current=page.getByRole('dialog',{name:'Current route',exact:true});
+ const current=capacityDetails(page,'Current route');
  await expect(current.getByText(emptyShipmentPreferenceLabel(percent,preference)!,{exact:true})).toBeVisible();
  await page.keyboard.press('Escape');
  for(const locale of ['am','om']){

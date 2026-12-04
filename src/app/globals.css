@@ -4304,3 +4304,5 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .private-network-tools{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.5rem}.private-network-tools>button{min-height:44px}.private-network-tools .broker-saved-lanes{margin:0}
 .private-network-tools .broker-saved-lanes:not([open]){padding:0 .75rem;border-radius:8px}
 .private-network-tools .broker-saved-lanes:not([open])>summary{min-height:42px;font-size:.875rem;line-height:1.25}
+.private-network-path{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;font-size:.875rem;color:var(--muted)}
+.private-network-path a{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--blue)}

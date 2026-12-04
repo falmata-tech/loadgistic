@@ -6,7 +6,7 @@ import {capacityMapColors,capacityStatusPresentation} from '../../src/lib/capaci
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,registeredTrackingOwner,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
 import {auditOpenTrackingProgress} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
-import {openCapacityFilters,openCapacityFilterDialog} from './capacity-drawer-helper';
+import {capacityDetails,expectCapacityDetailLayout,openCapacityFilters,openCapacityFilterDialog} from './capacity-drawer-helper';
 import { test, expect } from './browser-test';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {randomInt,randomUUID} from 'node:crypto';
@@ -573,13 +573,11 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.public-capacity-map .leaflet-container')).toBeVisible();
   const selectedMapCanvas=page.locator('.public-map-canvas');
   const selectedSheet=page.locator('.map-capacity-sheet');
-  const selectedLayout=await page.locator('.public-map-shell').evaluate((shell:any)=>{const map=shell.querySelector('.public-map-canvas').getBoundingClientRect();const leaflet=shell.querySelector('.leaflet-container').getBoundingClientRect();const dialog=document.querySelector('.capacity-info-card')!.getBoundingClientRect();const outer=shell.getBoundingClientRect();return {map:{left:map.left,right:map.right,top:map.top,bottom:map.bottom,width:map.width},leaflet:{width:leaflet.width,height:leaflet.height},dialog:{left:dialog.left,right:dialog.right,top:dialog.top,bottom:dialog.bottom,width:dialog.width},viewport:{width:innerWidth,height:innerHeight},outer:{left:outer.left,right:outer.right,width:outer.width}};});
-  expect(Math.abs(selectedLayout.leaflet.width-selectedLayout.map.width)).toBeLessThanOrEqual(2);
-  expect(selectedLayout.dialog.left).toBeGreaterThanOrEqual(15);
-  expect(selectedLayout.dialog.right).toBeLessThanOrEqual(selectedLayout.viewport.width-15);
-  expect(selectedLayout.dialog.top).toBeGreaterThanOrEqual(15);
-  expect(selectedLayout.dialog.bottom).toBeLessThanOrEqual(selectedLayout.viewport.height-15);
-  expect(Math.abs(selectedLayout.map.width-initialMapCanvasBox!.width)).toBeLessThanOrEqual(2);
+  const compact=info.project.name.includes('mobile');
+  await expectCapacityDetailLayout(capacityDetails(page));
+  const selectedLeafletBox=await page.locator('.public-map-canvas .leaflet-container').boundingBox();
+  if(compact)expect(Math.abs(selectedLeafletBox!.width-initialMapCanvasBox!.width)).toBeLessThanOrEqual(2);
+  else expect(selectedLeafletBox!.width).toBeLessThan(initialMapCanvasBox!.width-300);
   await expect(selectedMapCanvas).toBeVisible();
   await expect(selectedSheet).toBeVisible();
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveCount(1);
@@ -611,7 +609,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(await summaryZoom()).toBe(initialZoom);
   const truckSummaryTargets=await page.locator('.map-capacity-sheet').locator('button,a').evaluateAll((elements:any[])=>elements.map(element=>{const box=element.getBoundingClientRect();return {width:box.width,height:box.height};}));
   for(const target of truckSummaryTargets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
-  await expect(page.getByRole('dialog',{name:'Vehicle and driver'}).getByRole('button',{name:'Approximate location',exact:true})).toBeVisible();
+  await expect(capacityDetails(page,'Vehicle and driver').getByRole('button',{name:'Approximate location',exact:true})).toBeVisible();
   const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
   await expect(partialAvailabilitySignal).toBeVisible();
   await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
@@ -622,19 +620,11 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   const signalInspector=page.locator('.capacity-info-card');
   await expect(signalInspector).toBeVisible();
   await expect(signalInspector.locator('article')).toHaveCount(1);
-  const inspectorStyle=await signalInspector.evaluate((element:any)=>({background:getComputedStyle(element).backgroundColor,borderWidth:getComputedStyle(element).borderWidth,borderColor:getComputedStyle(element).borderColor,color:getComputedStyle(element).color}));
+  const inspectorStyle=await signalInspector.evaluate((element:any)=>({background:getComputedStyle(element).backgroundColor,signalColor:getComputedStyle(element).getPropertyValue('--signal-color'),color:getComputedStyle(element).color}));
   expect(inspectorStyle.background).toContain('255, 255, 255');
-  expect(inspectorStyle.borderWidth).toBe('2px');
-  expect(inspectorStyle.borderColor).not.toBe('rgb(0, 0, 0)');
+  expect(inspectorStyle.signalColor).toMatch(/^#[a-f0-9]{6}$/i);
   expect(inspectorStyle.color).toBe('rgb(11, 29, 58)');
-  const inspectorBox=await signalInspector.boundingBox();
-  const publicMapBox=await page.locator('.public-capacity-map').boundingBox();
-  expect(inspectorBox&&publicMapBox).toBeTruthy();
-  const signalInspectorBounds={inspectorLeft:inspectorBox!.x,inspectorRight:inspectorBox!.x+inspectorBox!.width,inspectorTop:inspectorBox!.y,inspectorBottom:inspectorBox!.y+inspectorBox!.height,mapLeft:publicMapBox!.x,mapRight:publicMapBox!.x+publicMapBox!.width,mapTop:publicMapBox!.y,mapBottom:publicMapBox!.y+publicMapBox!.height};
-  expect(signalInspectorBounds.inspectorLeft).toBeGreaterThanOrEqual(15);
-  expect(signalInspectorBounds.inspectorRight).toBeLessThanOrEqual(page.viewportSize()!.width-15);
-  expect(signalInspectorBounds.inspectorTop).toBeGreaterThanOrEqual(15);
-  expect(signalInspectorBounds.inspectorBottom).toBeLessThanOrEqual(page.viewportSize()!.height-15);
+  await expectCapacityDetailLayout(signalInspector);
   await interactiveSignal.dispatchEvent('click');
   await expect(signalInspector).toBeVisible();
   await expect(signalInspector.locator('article')).toHaveCount(1);
@@ -657,6 +647,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(closeCard).toBeVisible();
   await closeCard.click();
   await expect(page.locator('.map-capacity-sheet')).toHaveCount(0);
+  await page.getByRole('button',{name:'Back to map',exact:true}).click();
   await expect.poll(async()=>Math.round((await page.locator('.public-map-canvas').boundingBox())?.width||0)).toBe(Math.round(initialMapCanvasBox!.width));
   await expect.poll(async()=>page.locator('.public-map-canvas,.leaflet-container').evaluateAll((elements:any[])=>{const [map,leaflet]=elements.map(element=>element.getBoundingClientRect().width);return Math.abs(map-leaflet);})).toBeLessThanOrEqual(2);
   await expect(page.locator('.capacity-overview-cell,.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible();

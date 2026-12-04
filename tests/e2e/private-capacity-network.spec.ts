@@ -1,5 +1,5 @@
 import {expect,test} from './browser-test';
-import {auditProvider,checked,localAuditService} from './audit-helpers';
+import {auditIdentity,auditProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 
 test('signed-out visitors can open the Private invitation without accessing Network or shared vehicles',async({page,request})=>{
@@ -55,6 +55,64 @@ test('provider manages private connections and vehicle sharing, then browses the
     checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
     checked(await service.auth.admin.deleteUser(actor.id));
   }
+});
+
+test('Find Transporters hides partners only for the selected business network',async({page,request})=>{
+  test.setTimeout(120_000);
+  const handle='fikru-desta-transport';
+  const listing=await request.get(`/api/public/transporter-directory?handle=${handle}`);
+  expect(listing.ok()).toBe(true);
+  const {items:[provider]}=await listing.json();
+  expect(provider?.handle).toBe(handle);
+  const discoveryPath=`/?view=directory&q=${handle}`;
+  const directory=page.getByTestId('transporter-directory');
+  const result=directory.getByRole('button',{name:provider.name,exact:true});
+
+  await page.goto(discoveryPath);
+  await expect(result).toBeVisible({timeout:30000});
+
+  const service=localAuditService();
+  const broker=await auditIdentity(service,'network-broker@loadgistic.local');
+  const enterprise=await auditIdentity(service,'network-enterprise@loadgistic.local');
+  const signOutBroker=await localSupportLogin(page,broker.id);
+  try{
+    const connected=page.waitForResponse(r=>new URL(r.url()).searchParams.get('view')==='discovery'&&r.ok());
+    await page.goto(discoveryPath);
+    const scopeResponse=await connected;
+    expect((await scopeResponse.json()).handles).toContain(handle);
+    await expect(directory.getByText('No accounts match this search.')).toBeVisible();
+    await expect(result).toHaveCount(0);
+
+    const wrongScope=new URL(scopeResponse.url());
+    const context=checked(await service.rpc('business_workspace_context',{actor_user_id:enterprise.id}));
+    const membership=context.workspaces.find((item:{id:string})=>item.id===context.selectedWorkspaceId);
+    wrongScope.searchParams.set('workspaceId',membership.id);
+    wrongScope.searchParams.set('membershipRevision',String(membership.membershipRevision));
+    expect((await page.request.get(wrongScope.href)).status()).toBe(403);
+    const staleScope=new URL(scopeResponse.url());
+    staleScope.searchParams.set('membershipRevision',String(Number(staleScope.searchParams.get('membershipRevision'))+1));
+    expect((await page.request.get(staleScope.href)).status()).toBe(409);
+
+    await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+    await page.getByRole('button',{name:'Manage partners',exact:true}).click();
+    const partner=page.getByRole('dialog',{name:'Manage partners'}).locator('article').filter({hasText:`@${handle}`});
+    const shared=partner.getByRole('link',{name:'Shared vehicles'});
+    await expect(shared).toBeVisible();
+    await shared.click();
+    await expect(page).toHaveURL(url=>url.searchParams.get('provider')===handle);
+    const returnPath=page.getByRole('navigation',{name:'Back',exact:true});
+    await expect(returnPath.getByText('Shared vehicles',{exact:true})).toBeVisible();
+    await returnPath.getByRole('link',{name:'Manage partners',exact:true}).click();
+    await expect(partner.getByRole('link',{name:'Shared vehicles'})).toBeVisible();
+  }finally{await signOutBroker();}
+
+  const signOutEnterprise=await localSupportLogin(page,enterprise.id);
+  try{
+    const connected=page.waitForResponse(r=>new URL(r.url()).searchParams.get('view')==='discovery'&&r.ok());
+    await page.goto(discoveryPath);
+    expect((await (await connected).json()).handles).not.toContain(handle);
+    await expect(result).toBeVisible({timeout:30000});
+  }finally{await signOutEnterprise();}
 });
 
 test('public Capacity never returns privately shared vehicles',async({request})=>{

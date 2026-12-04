@@ -47,6 +47,17 @@ test('co-located fleets and drivers keep independent hit areas, counts and overf
  assert.ok(result.pins.every(pin=>pin.keys.every(key=>kinds.get(key)===pin.kind)));
 });
 
+test('a selected fleet keeps its depot callout when only one position is available',()=>{
+ const garage={...group('depot',58,59),kind:'company'};
+ const vehicles={...group('vehicles',58,59,6),kind:'truck'};
+ const viewport=[124,108],controls=[{left:0,right:73,top:0,bottom:108}];
+ const browse=directoryCalloutLayout([garage,vehicles],viewport,controls);
+ assert.deepEqual(browse.pins.map(pin=>pin.key),['vehicles']);
+ const selected=directoryCalloutLayout([{...garage,priority:true},vehicles],viewport,controls);
+ assert.deepEqual(selected.pins.map(pin=>pin.key),['depot']);
+ assert.deepEqual(selected.unplaced,['vehicles']);
+});
+
 test('cluster taps advance at most two zoom levels and open the list at city detail',async()=>{
  const {directoryClusterZoom}=await import('../src/lib/directory-cluster-zoom.js');
  assert.deepEqual([5,7,9,11,13].map(zoom=>directoryClusterZoom(zoom,20)),[7,9,11,13,null]);

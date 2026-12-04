@@ -9,7 +9,7 @@ import {localMailpitNumericCode} from './mailpit-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
-import {openCapacityFilterDialog} from './capacity-drawer-helper';
+import {capacityDetails,openCapacityFilterDialog} from './capacity-drawer-helper';
 
 // Each run creates its own local people, workspace, vehicle and private Storage
 // object; no managed demo or hosted data is used.
@@ -126,7 +126,7 @@ async function openPrivatePanel(page:Page,workspaceId:string,vehicleId:string){
  expect(item?.id).toMatch(uuid);
  await page.goto(`/?view=private&truck=${item!.id}`,{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Current route',exact:true}).click();
- const sheet=page.getByRole('dialog',{name:'Current route',exact:true});await expect(sheet).toBeVisible();
+ const sheet=capacityDetails(page,'Current route');await expect(sheet).toBeVisible();
  const panel=sheet.getByRole('region',{name:'Route photo',exact:true});
  await expect(panel).toBeVisible();
  return panel;
@@ -236,14 +236,14 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const currentRouteId=checked(await db.rpc('vehicle_trip_workspace',{actor_user_id:owned.driverId,vehicle:owned.vehicleId})).current_id;
   expect(currentRouteId).toMatch(uuid);
   const brokerPanel=await openPrivatePanel(brokerPage,owned.workspaceId,owned.vehicleId);
-  const currentTrip=brokerPage.getByRole('dialog',{name:'Current route',exact:true});
+  const currentTrip=capacityDetails(brokerPage,'Current route');
   await expect(currentTrip.getByText('Available space: 65%',{exact:true})).toBeVisible();
   await expect(currentTrip).toContainText('Estimate updated');
   await currentTrip.getByRole('button',{name:'Close map signal details'}).click();
   await brokerPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
   const identity=brokerPage.locator('.truck-inspection');await expect(identity).not.toContainText('Available space: 65%');
   await expect(identity.getByRole('region',{name:'Route photo',exact:true})).toHaveCount(0);
-  await expect(brokerPage.getByRole('dialog',{name:'Vehicle and driver',exact:true}).getByRole('button',{name:'Approximate location',exact:true})).toHaveCount(1);
+  await expect(capacityDetails(brokerPage,'Vehicle and driver').getByRole('button',{name:'Approximate location',exact:true})).toHaveCount(1);
   await brokerPage.getByRole('button',{name:'Close map signal details'}).click();
   await brokerPage.getByRole('button',{name:'Current route',exact:true}).click();
   await expect(brokerPanel.getByText('No photo yet',{exact:true})).toBeVisible({timeout:35000});
@@ -387,12 +387,12 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   await brokerPage.goto('/@'+handle+'?'+new URLSearchParams({vehicle:vehicleNumber})+'#vehicle',{waitUntil:'domcontentloaded'});
   const profileVehicle=brokerPage.locator('#vehicle');
   await profileVehicle.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  const profileIdentity=profileVehicle.getByRole('dialog',{name:'Vehicle and driver',exact:true});
-  await expect(profileIdentity).toBeVisible();await expect(profileIdentity).toContainText('Isuzu');
+  const profileIdentity=capacityDetails(profileVehicle,'Vehicle and driver');
+  await expect(profileIdentity).toBeVisible();await expect(profileVehicle.locator('.public-capacity-map .truck-inspection-hero')).toContainText('Isuzu');
   await expect(profileIdentity.getByRole('region',{name:'Route photo'})).toHaveCount(0);
   await profileIdentity.getByRole('button',{name:'Close map signal details'}).click();
   await profileVehicle.getByRole('button',{name:'Current route',exact:true}).click();
-  const profileCurrent=profileVehicle.getByRole('dialog',{name:'Current route',exact:true});
+  const profileCurrent=capacityDetails(profileVehicle,'Current route');
   await expect(profileCurrent).toContainText('Available space: 65%');
   await readPhoto(brokerPage,profileCurrent.getByRole('region',{name:'Route photo',exact:true}),filePath);
   await brokerPage.screenshot({path:info.outputPath('profile-current-route-photo.png')});
@@ -400,7 +400,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   const routeSummary=brokerPage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/capacity/photos')&&new URL(response.url()).searchParams.get('routeId')===routeId,{timeout:45000});
   await brokerPage.getByRole('button',{name:'Planned routes',exact:true}).click();
   // This fixture saves one future leg. Its proof opens directly on that trip.
-  await expect(brokerPage.getByRole('dialog',{name:'Scheduled trip 1',exact:true})).toBeVisible();
+  await expect(capacityDetails(brokerPage,'Scheduled trip 1')).toBeVisible();
   const scopedSummary=await routeSummary;expect(scopedSummary.status()).toBe(200);
   expect((await scopedSummary.json()).photo).toBeNull();
   const routePanel=brokerPage.getByRole('region',{name:'Route photo',exact:true});

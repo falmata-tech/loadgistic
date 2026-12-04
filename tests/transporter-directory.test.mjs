@@ -9,9 +9,11 @@ const fleet={name:'Fleet',handle:'fleet',city:'Depot',base:[25,10],company:true,
 test('the truck sits halfway along the preferred line, including unequal segments and repeated stops',()=>{
  assert.deepEqual(corridorMidpoint(route),[5,0]);assert.deepEqual(corridorMidpoint([route[0],...route]),[5,0]);assert.equal(corridorMidpoint([]),null);
  assert.deepEqual(directoryMarkers([fleet])[0].point,fleet.base);
- assert.deepEqual(directoryMarkers([fleet],fleet,box).map(marker=>marker.key),[box.id]);
+ assert.deepEqual(directoryMarkers([fleet],fleet,box).map(marker=>marker.key),[fleet.handle,box.id]);
  assert.equal(directoryMarkers([],{...fleet,trucks:[]})[0].company,true);
- const trucks=directoryMarkers([fleet],fleet);assert.deepEqual(trucks[0].point,[5,0]);assert.deepEqual(trucks[1].point,[20.5,0]);
+ const [depot,...vehicles]=directoryMarkers([fleet],fleet);
+ assert.deepEqual(depot.point,fleet.base);assert.equal(depot.company,true);assert.equal(depot.truck,undefined);
+ assert.deepEqual(vehicles[0].point,[5,0]);assert.deepEqual(vehicles[1].point,[20.5,0]);
  assert.deepEqual(directoryMarkers([{...fleet,trucks:[{...box,routes:[]}]}])[0].point,fleet.base);
 });
 test('combined directory filters match one vehicle and one preferred corridor, in either direction',()=>{
@@ -25,7 +27,7 @@ test('companies stay at their base with one truck; an independent truck keeps it
  assert.deepEqual(companyPin.point,company.base);assert.equal(companyPin.company,true);assert.equal(companyPin.truck,undefined);
  assert.equal(directorySelectedTruck(company,''),undefined);assert.equal(directorySelectedTruck(company,box.id),box);
  assert.equal(directorySelectedTruck(company,independent.trucks[0].id),undefined);
- assert.deepEqual(directoryMarkers([company],company,independent.trucks[0]),[]);
+ assert.deepEqual(directoryMarkers([company],company,independent.trucks[0]),[companyPin]);
  assert.deepEqual(ownerPin.point,[5,0]);assert.equal(ownerPin.company,false);assert.equal(directorySelectedTruck(independent,''),independent.trucks[0]);
  assert.equal(directoryMarkerLabel(companyPin),'Fleet · @fleet');assert.equal(directoryMarkerLabel(ownerPin),'Owner · @owner · Box · 2');
  const sameCity={...ownerPin,point:companyPin.point};
@@ -45,7 +47,8 @@ test('companies stay at their base with one truck; an independent truck keeps it
 test('overlapping fleet trucks with identical makes have distinct identities within one transporter',()=>{
  const company={...fleet,trucks:[box,{...box,id:'second',number:'2'}]};
  const root=directoryMarkers([company]);assert.equal(root.length,1);assert.equal(root[0].provider,company);
- const [cluster]=directoryGroups(directoryMarkers([company],company));
+ const [garage,cluster]=directoryGroups(directoryMarkers([company],company));
+ assert.deepEqual(garage,root);
  assert.deepEqual(cluster.map(directoryMarkerLabel),['Fleet · @fleet · Box · 1','Fleet · @fleet · Box · 2']);
  assert.deepEqual(cluster.map(marker=>marker.key),['box','second']);assert.ok(cluster.every(marker=>marker.provider===company));
 });

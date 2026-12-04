@@ -17,7 +17,7 @@ export function directoryMarkerHtml(group:DirectoryArtSubject[],showNumber=false
  const badge=driver&&image?'<span class="'+styles.driverBadge+'">'+directoryDriverSvg+'</span>':'';
  const number=showNumber&&group.length===1?directoryMarkerNumber(group[0].truck?.number):'';
  const tag=number?'<span class="'+styles.pinNumber+'">'+number+'</span>':'';
- return '<span class="'+styles.artFace+'" style="--directory-accent:'+category.fill+'"><span class="'+styles.artMain+'">'+main+'</span>'+badge+tag+'</span>';
+ return '<span class="'+styles.artFace+'" style="--directory-accent:'+category.fill+'"><span class="'+styles.artMain+(garage?' '+styles.garageFace:'')+'">'+main+'</span>'+badge+tag+'</span>';
 }
 
 export function DirectoryRowArt({marker}:{marker:DirectoryArtSubject}){

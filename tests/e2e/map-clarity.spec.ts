@@ -81,7 +81,7 @@ test('blue location feedback stays by controls and the small map key opens withi
   await summary.click();await expect(key.locator('.public-map-legend-items')).toBeHidden();
 });
 
-test('modal scroll leaves camera still and map zoom resumes after dismissal',async({page}:{page:any},info:any)=>{
+test('capacity detail scroll leaves camera still and map zoom resumes after dismissal',async({page}:{page:any},info:any)=>{
  test.setTimeout(90000);mkdirSync(captures,{recursive:true});
  const browserErrors:string[]=[];
  page.on('pageerror',(error:Error)=>browserErrors.push(error.message.slice(0,1200)));

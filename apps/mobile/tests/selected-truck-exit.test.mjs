@@ -32,7 +32,7 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
   sharingMode:'',acceptedLoads:null,latitude:9,longitude:38,capacityAge:'Updated',locationAge:'Updated',precisionKm:20,
   geometry:null,currentVisible,currentPoints:[],regular:[]};
  let items=[item];const slots=[],effects=[],calls={deselect:0,select:0,fit:[],jump:[],ease:[],leaves:0};
- let index=0,selected=null,tree,commitPoints;
+ let index=0,selected=null,tree,commitPoints,hardwareBack;
  const hook=initial=>{const position=index++;if(!(position in slots))slots[position]=initial;return [slots[position],position];};
  const changed=(previous,next)=>!previous||previous.length!==next.length||next.some((value,position)=>!Object.is(value,previous[position]));
  const hooks={
@@ -46,6 +46,7 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
  const camera={fitBounds:(...args)=>calls.fit.push(args),jumpTo:value=>calls.jump.push(value),easeTo:value=>calls.ease.push(value)};
  const React={createElement:(type,props,...children)=>({type,props:props||{},children:flatten(children),text:children.flat(Infinity).filter(value=>typeof value==='string'||typeof value==='number')}),Fragment:'Fragment'};
  const parameters={...hooks,useLayoutEffect:hooks.useEffect,React,exports:{},capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,focusedMarkers,
+  useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0}),BackHandler:{addEventListener:(_,handler)=>{hardwareBack=handler;return {remove:()=>{hardwareBack=undefined;}};}},
   capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,renderedCapacityPoints,capacityMarkerOffsets,
   createCapacityCameraIntent,expandCapacityCluster,
   mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
@@ -71,8 +72,22 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
  const previous={center:[40,12],zoom:8,bearing:15,pitch:20};
  nodes(tree).find(({node})=>node.type==='NativeMap').node.props.onRegionDidChange({nativeEvent:previous});render();
  selected=item;render();
- return {calls,item,previous,render,setItems:value=>{items=value;},setSelected:value=>{selected=value;},setPoints:value=>commitPoints(value),get items(){return items;},get tree(){return tree;},get selected(){return selected;}};
+ return {calls,item,previous,render,back:()=>hardwareBack?.(),setItems:value=>{items=value;},setSelected:value=>{selected=value;},setPoints:value=>commitPoints(value),get items(){return items;},get tree(){return tree;},get selected(){return selected;}};
 }
+
+test('wide capacity details share the map workspace and hardware Back returns to the selected vehicle actions',()=>{
+ const f=fixture();
+ const find=(property,value)=>nodes(f.tree).find(({node})=>node.props[property]===value)?.node;
+ f.tree.children[0].props.onLayout({nativeEvent:{layout:{width:840}}});f.render();
+ assert.ok(find('testID','capacity-side-inspector'));
+ find('accessibilityLabel','Vehicle and driver').props.onPress();f.render();
+ assert.ok(find('testID','vehicle-overview-content'));
+ assert.equal(nodes(f.tree).some(({node})=>node.type==='Modal'),false);
+ assert.equal(f.back(),true);f.render();
+ assert.ok(find('accessibilityLabel','Vehicle and driver'));
+ assert.equal(f.selected,f.item);
+ assert.equal(f.back(),undefined);
+});
 
 test('overlapping trucks zoom first and stay individually selectable at maximum zoom',async()=>{
  const f=fixture();

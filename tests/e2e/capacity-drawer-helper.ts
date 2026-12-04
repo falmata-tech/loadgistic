@@ -1,5 +1,23 @@
 import {expect} from '@playwright/test';
 import {translateMessage} from '../../src/lib/i18n/core.js';
+import type {Locator,Page} from './browser-test';
+
+export function capacityDetails(page:Page|Locator,name?:string){
+  const panel=page.locator('.public-capacity-map .capacity-info-card');
+  return name?panel.filter({has:page.getByRole('heading',{name,level:3,exact:true})}):panel;
+}
+
+export async function expectCapacityDetailLayout(panel:Locator){
+  await expect.poll(()=>panel.evaluate(element=>{
+    const box=element.getBoundingClientRect();
+    const shell=element.closest('.public-capacity-map')!.getBoundingClientRect();
+    const map=element.closest('.public-capacity-map')!.querySelector('.leaflet-container')!.getBoundingClientRect();
+    const visible=box.top>=0&&box.bottom<=innerHeight+1&&box.left>=0&&box.right<=innerWidth+1;
+    return visible&&(element.matches(':modal')
+      ?Math.abs(box.bottom-innerHeight)<=1
+      :box.left>=map.right-1&&box.right<=shell.right+1&&box.top>=shell.top&&box.bottom<=shell.bottom+1);
+  })).toBe(true);
+}
 
 export async function openCapacityFilters(page:any){
   const trigger=page.locator('.capacity-drawer-handle button[aria-controls="capacity-filter-drawer"]');

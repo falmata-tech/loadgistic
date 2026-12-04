@@ -9,7 +9,7 @@ import type {BrowserContext,Page} from 'playwright-core';
 import {test,expect as baseExpect} from './browser-test';
 import {auditDeleteVehicles,auditFleetProvider,auditIdentity,auditTrackingOwnerLogin,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
-import {chooseCapacityOptions,chooseTruckConfiguration} from './capacity-drawer-helper';
+import {capacityDetails,chooseCapacityOptions,chooseTruckConfiguration} from './capacity-drawer-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
@@ -358,9 +358,9 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(ownerWeb.locator('.truck-inspection')).not.toContainText('Other tracked loads on this vehicle have verified shipment owners.');
   await ownerWeb.getByRole('button',{name:'Close map signal details'}).click();
   await ownerWeb.getByRole('button',{name:'Current route',exact:true}).click();
-  await expect(ownerWeb.getByRole('dialog',{name:'Current route'}).getByText('Other tracked loads on this vehicle have verified shipment owners.')).toBeVisible();
+  await expect(capacityDetails(ownerWeb,'Current route').getByText('Other tracked loads on this vehicle have verified shipment owners.')).toBeVisible();
   await expect(ownerWeb.getByText('Confirm availability directly.',{exact:true})).toBeVisible();
-  const routeTrackingLink=ownerWeb.getByRole('dialog',{name:'Current route'}).getByRole('link',{name:'Open Tracking',exact:true});
+  const routeTrackingLink=capacityDetails(ownerWeb,'Current route').getByRole('link',{name:'Open Tracking',exact:true});
   const routeTrackingHref=new URL((await routeTrackingLink.getAttribute('href'))!,web);
   expect(routeTrackingHref.searchParams.get('workspace')).toBe(owned.workspaceId);
   expect(routeTrackingHref.searchParams.get('vehicleId')).toBe(owned.vehicleId);
@@ -393,12 +393,15 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await ownerWeb.getByRole('link',{name:'Shared vehicles',exact:true}).click();
   await expect(ownerWeb).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('provider')===`broker-parity-${provider.suffix}`);
   await expect(ownerWeb.locator('.capacity-truck-map-marker').first()).toBeVisible();
-  await ownerWeb.goto('/app/business/tracking');
+  await ownerWeb.goto(routeTrackingHref.href);
   await expect(ownerWeb.getByText(shipment.code,{exact:true})).toBeVisible();
   await ownerWeb.getByRole('link',{name:new RegExp(shipment.code)}).click();
-  await expect(ownerWeb).toHaveURL(new RegExp(`/app/business/tracking/${owned.shipmentId}`));
+  await expect(ownerWeb).toHaveURL(url=>url.pathname===`/app/business/tracking/${owned.shipmentId}`&&url.search===routeTrackingHref.search);
   await expect(ownerWeb.getByText(`Journey cargo ${nonce}`,{exact:true})).toBeVisible();
   await expect(ownerWeb.getByText(partialWarning)).toBeVisible();
+  await ownerWeb.getByRole('main').getByRole('link',{name:'Tracking',exact:true}).click();
+  await expect(ownerWeb).toHaveURL(routeTrackingHref.href);
+  await expect(ownerWeb.getByRole('link',{name:new RegExp(shipment.code)})).toBeVisible();
   proof.webCapacity=true;proof.webTracking=true;record();
   await ownerWeb.context().close();
 
@@ -464,9 +467,17 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   await expect(partnerTracking).toHaveAttribute('href',new RegExp(owned.connectionId));
   await ownerExpo.screenshot({path:info.outputPath('native-private-transport-partners.png')});
 
+  await partnerTracking.click();
+  await expect(ownerExpo).toHaveURL(url=>url.pathname==='/business-tracking'&&url.searchParams.get('connection')===owned.connectionId);
+  await expect(ownerExpo.getByRole('heading',{name:'Manage partners',exact:true})).toBeHidden();
+  await ownerExpo.getByRole('button',{name:'Back · Manage partners',exact:true}).click();
+  await expect(ownerExpo.getByRole('tab',{name:'Connections',exact:true})).toHaveAttribute('aria-selected','true');
   await ownerExpo.getByRole('link',{name:'Shared vehicles',exact:true}).click();
   await expect(ownerExpo).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('provider')===`broker-parity-${provider.suffix}`);
   await expect(ownerExpo.getByRole('button',{name:/Isuzu Journey/})).toBeVisible();
+  await expect(ownerExpo.getByRole('heading',{name:'Manage partners',exact:true})).toBeHidden();
+  await ownerExpo.getByRole('button',{name:'Back · Manage partners',exact:true}).click();
+  await expect(ownerExpo.getByRole('tab',{name:'Connections',exact:true})).toHaveAttribute('aria-selected','true');
   await ownerExpo.goto('/business-tracking');await expect(ownerExpo.getByText(`Journey cargo ${nonce}`)).toBeVisible();
   await ownerExpo.getByRole('button',{name:/Addis Ababa.*Dire Dawa/i}).click();
   await ownerExpo.getByRole('button',{name:'Open shipment progress',exact:true}).click();
@@ -614,8 +625,9 @@ test('a private broker sees current space and the reserved estimate on the match
   await expect(deepLinkMarker).toHaveAccessibleName(new RegExp('Mini box vehicle.*Available space: 40%.*Audit fleet '+provider.suffix));
   await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(1);
   await page.getByRole('group',{name:'Map details'}).getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  const selectedVehicle=page.getByRole('dialog',{name:'Vehicle and driver',exact:true});
-  await expect(selectedVehicle).toContainText('Isuzu Route tester');
+  const selectedVehicle=capacityDetails(page,'Vehicle and driver');
+  await expect(selectedVehicle).toBeVisible();
+  await expect(page.locator('.public-capacity-map .truck-inspection-hero')).toContainText('Isuzu Route tester');
   await expect(selectedVehicle.getByRole('link',{name:'Vehicle capacity profile',exact:true})).toHaveAttribute('href',new RegExp('[?&]vehicle='+issuedNumber+'(?:#vehicle)?$'));
   await page.goto('/?view=private');
   await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
@@ -642,10 +654,11 @@ test('a private broker sees current space and the reserved estimate on the match
   expect(await legLines.nth(0).getAttribute('stroke-dasharray')).not.toEqual(await legLines.nth(1).getAttribute('stroke-dasharray'));
   await expect(page.locator('.capacity-route-index')).toHaveText(['1','2']);
 
-  const dialog=page.locator('dialog.capacity-info-card[open]');
+  const dialog=capacityDetails(page);
   const close=async()=>dialog.getByRole('button',{name:'Close map signal details',exact:true}).click();
   await panel.getByRole('button',{name:'Vehicle and driver'}).click();
-  await expect(dialog).toContainText('Isuzu Route tester');
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('.public-capacity-map .truck-inspection-hero')).toContainText('Isuzu Route tester');
   await expect(dialog).not.toContainText('Available space: 40%');
   const savedMap=new URL(page.url());
   const detailLink=dialog.getByRole('link',{name:'Vehicle capacity profile',exact:true});

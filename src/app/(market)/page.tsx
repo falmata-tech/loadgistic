@@ -101,22 +101,28 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     }else redirect('/');
   }else initial=denied;
   const broker=user?.selected_business_workspace;
+  const discoveryWorkspace=user?.role==='CUSTOMER'&&user.active&&broker&&broker.kind!=='RECEIVER'
+    ?{id:broker.id,membershipRevision:broker.membershipRevision}:undefined;
   let laneFilters={};
   if(privateView&&broker?.kind==='BROKER'&&broker.permissions.capacity&&!filterError){
     try{laneFilters=savedLaneFilters(mapQuery);}catch{/* Invalid searches cannot become saved lanes. */}
   }
   return <><PublicSiteIdentity/><PublicHeader user={user}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
     <header className="market-introduction">
-      <h1><Text message={privateView&&user?capacityIntroduction.privateTitle:capacityIntroduction.title}/></h1>
-      <p><Text message={privateView&&user?capacityIntroduction.privateDescription:capacityIntroduction.webDescription}/></p>
+      <h1>{discoveryWorkspace&&broker?broker.name:<Text message={privateView&&user?capacityIntroduction.privateTitle:capacityIntroduction.title}/>}</h1>
+      {!discoveryWorkspace&&<p><Text message={privateView&&user?capacityIntroduction.privateDescription:capacityIntroduction.webDescription}/></p>}
       {canViewShared?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
         <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Find Transporters"/></a>
         <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Private Capacity Network"/></a>
       </Localized>:null}
+      {privateView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
+        <Link href={{pathname:'/',query:{view:'private',partners:'connections',workspace:broker.id}}}><Text message="Manage partners"/></Link>
+        <span aria-hidden="true">›</span><span aria-current="page"><Text message="Shared vehicles"/></span>
+      </Localized>:null}
       {privateView&&broker?<div className="private-network-tools"><BusinessPartners key={JSON.stringify([scope,raw.partners,raw.partnerQuery])} workspace={broker} initialView={raw.partners==='find'||raw.partners==='connections'?raw.partners:undefined} initialQuery={raw.partners==='find'?raw.partnerQuery?.trim().slice(0,120):''}/>{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}</div>:null}
     </header>
     <div className="capacity-view-body">
-      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Private Capacity Network':'Find Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory workspaceId={broker?.permissions.capacity?broker.id:undefined} key={raw.q} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(user?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(user)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?<div className="card stack"><Text message={licenceRequired?"Submit your business licence to activate your network.":"Your team access does not include that page. Contact your workspace admin."}/><Link className="button secondary small" href="/app/business/account"><Text message={licenceRequired?"Open documents":"Account"}/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
+      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Private Capacity Network':'Find Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(user?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(user)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?<div className="card stack"><Text message={licenceRequired?"Submit your business licence to activate your network.":"Your team access does not include that page. Contact your workspace admin."}/><Link className="button secondary small" href="/app/business/account"><Text message={licenceRequired?"Open documents":"Account"}/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
     </div>
   </main></>;
 }

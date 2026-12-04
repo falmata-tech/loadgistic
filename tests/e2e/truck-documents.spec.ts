@@ -1,3 +1,4 @@
+import {capacityDetails} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {chooseDate} from './date-picker-helper';
 import {auditDeleteVehicles} from './audit-helpers';
@@ -68,9 +69,9 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  expect(JSON.stringify(result)).not.toMatch(/storage_path|original_name|supabase:\/\/verification/);
  const viewer=await privateCapacityViewer(page,truck.vehicle_id);
  try{
- await page.goto(`/?view=private&truck=${truck.id}`,{waitUntil:'commit'});await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click({timeout:45000});await page.getByRole('dialog',{name:'Vehicle and driver',exact:true}).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+ await page.goto(`/?view=private&truck=${truck.id}`,{waitUntil:'commit'});await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click({timeout:45000});await capacityDetails(page,'Vehicle and driver').getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
  await page.locator('#vehicle').getByRole('button',{name:'Vehicle and driver',exact:true}).click();
- const sheet=page.getByRole('dialog',{name:'Vehicle and driver',exact:true});await expect(sheet).toBeVisible();
+ const sheet=capacityDetails(page,'Vehicle and driver');await expect(sheet).toBeVisible();
  await expect(sheet.getByText(/^(Owner|Transport Provider) documents$/)).toHaveCount(0);await expect(sheet.getByText('Driver documents',{exact:true})).toBeVisible();await expect(sheet.getByText('Vehicle documents',{exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('public-entity-documents.png'),fullPage:true});
  await sheet.getByRole('button',{name:'Close map signal details'}).click();

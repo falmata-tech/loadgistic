@@ -1,4 +1,5 @@
 import {test,expect} from './browser-test';
+import {expectCapacityDetailLayout} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity,removeProviderRegularCapacity} from '../../src/lib/provider-capacity.js';
@@ -46,7 +47,7 @@ async function cameraView(page:any){
  });
 }
 
-test('selected truck has centered readable modals and a separate attached exit restoring filtered camera',async({page}:{page:any},info:any)=>{
+test('selected vehicle has a readable inspector and an attached exit restoring the filtered camera',async({page}:{page:any},info:any)=>{
  test.setTimeout(120000);
  const {truck,cleanup}=await currentPairModalFixture(page);
  try{
@@ -83,15 +84,16 @@ test('selected truck has centered readable modals and a separate attached exit r
  const truckControl=page.locator('.map-info-bubble.truck'),location=card.getByRole('button',{name:'Approximate location',exact:true}),regular=page.locator('.map-info-bubble.regular'),capacity=page.getByRole('button',{name:'Current route',exact:true});
  const before=await cameraView(page);
  await truckControl.click();await expect(card).toHaveClass(/truck/);await expect(card.getByRole('link',{name:'Transporter profile',exact:true})).toHaveCount(1);
- await expect(card).toHaveAttribute('open','');await expect(card).toHaveRole('dialog');
+ const compact=info.project.name==='mobile-chromium';
+ await expect(card).toHaveRole(compact?'dialog':'region');
+ expect(await card.evaluate((el:HTMLElement)=>el.matches(':modal'))).toBe(compact);
  await expect(card).not.toContainText('share private capacity with your email');
  await expect(card).not.toContainText('Available space: 45%');await expect(card).not.toContainText('Partial capacity');
  await page.screenshot({path:info.outputPath('truck-modal.png')});
  await page.keyboard.press('Escape');await expect(card).toHaveCount(0);await expect(truckControl).toBeFocused();await expect(marker).toBeVisible();
  await capacity.click();await expect(card.locator('.signal-route-stops li')).toHaveCount(2);await expect(card).toContainText('Available space: 45%');
- const bounds=await card.boundingBox(),mapBox=await page.locator('.public-capacity-map').boundingBox();
- expect(Math.abs(bounds.x+bounds.width/2-mapBox.x-mapBox.width/2)).toBeLessThan(2);
- expect(Math.abs(bounds.y+bounds.height/2-mapBox.y-mapBox.height/2)).toBeLessThan(2);
+ await expectCapacityDetailLayout(card);
+ const mapBox=await page.locator('.public-capacity-map').boundingBox();
  const body=card.locator('.capacity-info-content');
  expect(await body.evaluate((el:HTMLElement)=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
  const photoAction=body.getByRole('link',{name:'Request a new photo',exact:true});
@@ -99,15 +101,18 @@ test('selected truck has centered readable modals and a separate attached exit r
  const photoBox=await photoAction.boundingBox(),bodyBox=await body.boundingBox();
  expect(photoBox.y+photoBox.height).toBeLessThanOrEqual(bodyBox.y+bodyBox.height+1);
  await body.evaluate((el:HTMLElement)=>{el.scrollTop=0;});
- await expect(card).toHaveCSS('border-top-color','rgb(21, 94, 239)');
+ expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#155eef');
  await page.screenshot({path:info.outputPath('route-modal.png')});
- // Modal traps focus and blocks background map interactions.
- await page.keyboard.press('Tab');expect(await card.evaluate((el:HTMLElement)=>el.contains(document.activeElement))).toBe(true);
- await page.keyboard.press('Shift+Tab');expect(await card.evaluate((el:HTMLElement)=>el.contains(document.activeElement))).toBe(true);
- await page.mouse.click(mapBox.x+5,mapBox.y+mapBox.height/2);await expect(card).toHaveCount(0);
- await truckControl.click();await location.click();await expect(card).toHaveCSS('border-top-color','rgb(47, 112, 218)');
+ if(compact){
+  // The phone sheet traps focus. The desktop pane leaves the map interactive.
+  await page.keyboard.press('Tab');expect(await card.evaluate((el:HTMLElement)=>el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Shift+Tab');expect(await card.evaluate((el:HTMLElement)=>el.contains(document.activeElement))).toBe(true);
+  await page.mouse.click(mapBox.x+5,Math.max(1,(await card.boundingBox()).y-8));
+ }else await page.keyboard.press('Escape');
+ await expect(card).toHaveCount(0);
+ await truckControl.click();await location.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#2f70da');
  await card.getByRole('button',{name:'Close map signal details'}).click();
- await regular.click();await expect(card).toHaveCSS('border-top-color','rgb(82, 98, 118)');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
+ await regular.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#526276');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
  expect(await cameraView(page)).toEqual(before);

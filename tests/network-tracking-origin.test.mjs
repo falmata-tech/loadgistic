@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {networkTrackingOrigin,networkTrackingHref,resolveNetworkTracking} from '../src/lib/tracking-sessions/network-origin.js';
+import {businessTrackingListQuery,networkTrackingOrigin,networkTrackingHref,resolveNetworkTracking} from '../src/lib/tracking-sessions/network-origin.js';
 import {privatePartnersHref,partnerApiPath} from '../src/lib/partner-workspace.js';
 const id=n=>'20000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const workspace={id:id(1),membershipRevision:4,permissions:{tracking:true,capacity:true}};
@@ -37,4 +37,14 @@ test('a new report and changed estimate retain the same authorized physical vehi
  for(const changed of [{vehicle_id:id(9)},{platform_number:'LG-VEH-TWO'},{current_route_id:id(15)}])
   assert.equal(resolveNetworkTracking(durable,workspace,{items:[{...refreshed,...changed}]}),null);
  assert.equal(networkTrackingOrigin({...fields,vehicle:'LG-VEH-ONE'}).kind,'invalid');
+});
+
+test('business tracking list and detail preserve only the current workspace’s origin and page',()=>{
+ const query={...fields,page:'3',returnTo:'https://other.example',code:'private'};
+ const copied=businessTrackingListQuery(query,workspace.id);
+ assert.deepEqual(copied,{...fields,page:'3'});
+ assert.deepEqual(businessTrackingListQuery(copied,workspace.id),copied);
+ assert.deepEqual(businessTrackingListQuery({workspace:id(1),connection:id(10),page:'1'},workspace.id),{workspace:id(1),connection:id(10)});
+ assert.deepEqual(businessTrackingListQuery(query,id(7)),{page:'3'});
+ assert.deepEqual(businessTrackingListQuery({...query,route:[id(4)],page:'-1'},workspace.id),{});
 });

@@ -1,0 +1,233 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 43%, 500px);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.mapSurface {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.mapSurface:has(:global(.capacity-cluster-picker)) > :global(.public-map-legend) {
+  visibility: hidden;
+}
+
+.inspector {
+  contain: size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--line, #d7dfeb);
+  background: #fff;
+  color: var(--ink, #0b1d3a);
+}
+
+.selectionBar {
+  padding: 16px 18px 12px;
+}
+
+.selectionBar :global(.truck-inspection-identity) > * {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.selectionBar :global(.truck-inspection-identity) small {
+  color: var(--muted, #526375);
+}
+
+.signalNavigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 14px 14px;
+  border-bottom: 1px solid var(--line, #d7dfeb);
+}
+
+.signalNavigation > :global(.map-info-bubble) {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 7px 8px;
+  min-height: 46px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink, #0b1d3a);
+  box-shadow: none;
+  text-align: start;
+}
+
+.signalNavigation > :global(.map-info-bubble) > span {
+  font-size: .8rem;
+  line-height: 1.25;
+}
+
+.signalNavigation > :global(.map-info-bubble) svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--signal-color);
+}
+
+.signalNavigation > :global(.map-info-bubble)[aria-pressed=true] {
+  border-color: var(--signal-color);
+  background: var(--blue-soft, #eef4ff);
+  outline: none;
+}
+
+.signalNavigation > :global(.map-info-bubble):focus-visible {
+  outline: 2px solid var(--ink, #0b1d3a);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .signalNavigation > :global(.map-info-bubble):hover {
+    border-color: var(--signal-color);
+  }
+}
+
+.detailPane:global(.capacity-info-card) {
+  position: static;
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  max-height: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+}
+
+dialog.sheet:global(.capacity-info-card) {
+  inset: auto 0 0;
+  transform: none;
+  width: min(100%, 500px);
+  max-width: none;
+  max-height: min(87dvh, 680px);
+  margin: 0 auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 44px rgb(11 29 58 / 16%);
+}
+
+dialog.sheet:global(.capacity-info-card)::backdrop {
+  background: rgb(11 29 58 / 40%);
+}
+
+.detailPane:global(.capacity-info-card) > .detailHeader,
+.sheet:global(.capacity-info-card) > .detailHeader {
+  position: relative;
+  min-height: 54px;
+  padding: 5px 9px 5px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--line, #d7dfeb);
+  background: #f7f9fc;
+}
+
+.detailHeader h3::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 10px;
+  border-radius: 50%;
+  background: var(--signal-color);
+  content: '';
+}
+
+.detailPane > .detailHeader button,
+.sheet > .detailHeader button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.detailHeader button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.detailPane:global(.capacity-info-card) :global(.capacity-info-content),
+.sheet:global(.capacity-info-card) :global(.capacity-info-content) {
+  padding: 14px 16px 18px;
+}
+
+:is(.detailPane, .sheet) :global(.capacity-trip-overview) button {
+  padding-block: 11px;
+  padding-inline-start: 13px;
+}
+
+:is(.detailPane, .sheet) :global(.map-signal-details) :global(.button.small) {
+  justify-self: start;
+}
+
+.travelWindow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+
+.travelWindow svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--signal-color);
+}
+
+.travelWindow > div {
+  display: grid;
+  gap: 4px;
+}
+
+.tripActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:is(.detailPane, .sheet) :global(.capacity-info-content) :global(.truck-inspection) {
+  gap: 12px;
+}
+
+:is(.detailPane, .sheet) :global(.truck-inspection-person.driver) {
+  padding: 10px;
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+
+:is(.detailPane, .sheet) :global(.truck-inspection-person-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 540px) {
+  dialog.sheet:global(.capacity-info-card) {
+    border-inline: 0;
+  }
+}
+
+@media (max-height: 570px) {
+  .selectionBar {
+    padding-block: 9px;
+  }
+
+  .signalNavigation {
+    padding-block-end: 8px;
+  }
+}

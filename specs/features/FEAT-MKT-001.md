@@ -87,12 +87,16 @@ A fleet company has one directory marker at its base city, including when it
 has just one published vehicle or the search shows one matching vehicle. A
 single-truck independent operator appears at the midpoint of the first published
 preferred route. Selecting a fleet opens its own vehicle map. Each vehicle
-shows its platform number, including in a group of overlapping markers. Visitors
-can return to the fleet and their previous directory search, filters and map
-position using the visible controls or system Back. A profile opened from the
-directory returns to the same selected transporter or vehicle. The directory uses
-the Capacity vehicle illustration with a driver-and-wheel badge and a garage
-with trucks for fleet operators. Each chooser row identifies its own transporter
+appears at the midpoint of its first published preferred corridor, with the
+published base city as its fallback. The base garage stays on that map. Opening
+an individual vehicle draws its preferred corridors while retaining the garage
+marker, which returns to the fleet overview. Each vehicle shows its platform
+number, including in a group of overlapping markers. Visitors can return to
+their previous directory search, filters and map position using the visible
+controls or system Back. A profile opened from the directory returns to the same
+selected transporter or vehicle. The directory uses the Capacity vehicle
+illustration with a driver-and-wheel badge and a compact garage with three
+vehicles for fleet operators. Each chooser row identifies its own transporter
 or fleet vehicle. The attached tip faces the published city or corridor.
 The base city is the labeled fallback. No GPS or phone fix, planned journey,
 load state, available space, customer or cargo photo enters this directory.
@@ -100,7 +104,7 @@ Withdrawing the listing removes the entire account from the next read.
 
 Given the owner saves multiple ordered corridors for the whole fleet or selected vehicles, a new fleet vehicle inherits the fleet-wide corridors. A vehicle keeps its own scoped corridors across driver reassignment. Existing driver-pair preferences retain their assignment checks. Each matching private vehicle exposes all its preferred corridors independently of its planned trip.
 
-When people compare transporters, the directory can filter by operator type, base, equipment, two cities on one preferred route and current reviewed evidence on that same truck. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. A selected directory card keeps the map, transporter identity and profile/network actions accessible while the visitor scrolls fleet vehicles, reviewed vehicle evidence and bidirectional preferred corridors. On compact screens the card can expand for a longer route or vehicle list and return to the same selection. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
+When people compare transporters, the directory can filter by operator type, base, equipment, two cities on one preferred route and current reviewed evidence on that same truck. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. On wide screens, an adjacent workspace holds transporter results, filters and the selected fleet or vehicle. Compact screens keep a map preview above the active panel, and details can expand for a longer route or vehicle list and return to the same selection. Transporter identity and profile/network actions stay accessible while the visitor scrolls vehicle records, reviewed evidence and preferred corridors. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
 
 Given a visitor wants a relationship, their network action opens business signup.
 An eligible signed-in business can request the selected transporter through its
