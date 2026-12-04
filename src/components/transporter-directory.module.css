@@ -211,8 +211,6 @@
 .serviceCoverage { padding-inline: 9px; border: 1px solid var(--line); border-radius: 8px; }
 
 .exampleNotice { flex: none; padding: 5px 10px; border-block-start: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); font-size: 12px; line-height: 1.25; }
-.overflowTray { position: absolute; inset-inline-start: 6px; bottom: 22px; z-index: 500; display: flex; gap: 5px; width: min(292px, calc(100% - 12px)); height: 44px; pointer-events: none; }
-.overflowList { pointer-events: auto; min-width: 0; max-width: 100%; height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; background: var(--surface); color: var(--blue-ink); text-align: start; cursor: pointer; font: 700 12px/1.2 system-ui; }
 
 .detailDialog { width: min(480px, calc(100% - 16px)); max-height: calc(100dvh - 16px); margin: auto; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
 .detailDialog::backdrop { background: #2336588c; }

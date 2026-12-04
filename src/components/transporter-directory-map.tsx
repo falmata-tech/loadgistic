@@ -5,7 +5,7 @@ import L from 'leaflet';
 import {ChevronLeft,ChevronRight,Search,SlidersHorizontal,X} from 'lucide-react';
 import {MapCalloutMarker} from './map-marker-callout-leaflet';
 import {directoryClusterZoom} from '@/lib/directory-cluster-zoom.js';
-import {directoryLayoutWithOverflow,directoryPinSize} from '@/lib/directory-callout-layout.js';
+import {directoryCalloutLayout,directoryPinSize} from '@/lib/directory-callout-layout.js';
 import {directoryMarkerHtml,DirectoryRowArt} from './directory-marker-art';
 import {directoryClusterStyle,directoryEntryArt} from '@/lib/directory-marker-art';
 import {useDirectoryNavigation,type DirectoryCamera} from '@/lib/use-directory-navigation';
@@ -39,7 +39,7 @@ function Camera({points,restore,remember}:{points:Point[];restore:DirectoryCamer
  React.useEffect(()=>{const observer=new ResizeObserver(()=>map.invalidateSize());observer.observe(map.getContainer());return()=>observer.disconnect();},[map]);
  return null;
 }
-function DirectoryPins({groups,selected,onChoose,onOverflow,onDrill}:{onDrill:()=>void;groups:DirectoryMarker[][];selected:boolean;onChoose:(group:DirectoryMarker[])=>void;onOverflow:(keys:string[])=>void}){
+function DirectoryPins({groups,selected,onChoose,onDrill}:{onDrill:()=>void;groups:DirectoryMarker[][];selected:boolean;onChoose:(group:DirectoryMarker[])=>void}){
  const {t}=useTranslation();
  const map=useMap(),[,revise]=React.useState(0);
  const zooming=React.useRef(false);
@@ -66,9 +66,7 @@ function DirectoryPins({groups,selected,onChoose,onOverflow,onDrill}:{onDrill:()
   const point=map.latLngToContainerPoint([m.point[1],m.point[0]]);
   return {key:m.key,kind:directoryGroupKind([m]),count:others.length+1,point:[point.x,point.y],priority:selected&&m.company};
  });
- const layout=directoryLayoutWithOverflow(records,[width,height],controls);
- const unavailable=JSON.stringify(layout.unplaced);
- React.useEffect(()=>{onOverflow(JSON.parse(unavailable));},[onOverflow,unavailable]);
+ const layout=directoryCalloutLayout(records,[width,height],controls);
  function activate(members:DirectoryMarker[]){
   if(zooming.current)return;
   const points=members.map(m=>{const p=map.latLngToContainerPoint([m.point[1],m.point[0]]);return [p.x,p.y];});
@@ -125,9 +123,6 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
  const markers:DirectoryMarker[]=React.useMemo(()=>directoryMarkers(mapPool,provider,truck),[mapPool,provider,truck]),groups:DirectoryMarker[][]=React.useMemo(()=>directoryGroups(markers),[markers]);
  const clusterKeys=nav.view.clusterKeys||[];
  const cluster=markers.filter(m=>clusterKeys.includes(m.key));
- const [overflowKeys,setOverflowKeys]=React.useState([] as string[]);
- const overflow:DirectoryMarker[]=groups.filter(g=>overflowKeys.includes(g[0].key)).flat();
- const overflowByKind=[overflow.filter(m=>m.company),overflow.filter(m=>!m.company)].filter(group=>group.length);
  const points=[...markers.map(m=>m.point),...(truck?.routes.flatMap(route=>route.map(stop=>stop.point))||[])];
  const frame=points.length?points:provider?.base?[provider.base]:[];
  function filterControl(key:DirectoryFilterKey){
@@ -150,12 +145,11 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
  const showingResults=list||overview;
  return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={[styles.stage,inspecting?styles.inspecting:''].join(' ')}><div className={styles.canvas}>
   <MapContainer center={[9,39.5]} zoom={5} zoomControl={false} className={styles.map}><BaseMapTiles/><Camera points={frame} restore={nav.restored.camera} remember={nav.remember}/>
-   <DirectoryPins key={provider?.handle||''} onDrill={nav.beginClusterZoom} onOverflow={setOverflowKeys} groups={groups} selected={Boolean(provider)} onChoose={group=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key));}}/>
+   <DirectoryPins key={provider?.handle||''} onDrill={nav.beginClusterZoom} groups={groups} selected={Boolean(provider)} onChoose={group=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key));}}/>
    {truck?.routes.map((route,i)=><Polyline key={truck.id+i} positions={route.map(s=>[s.point[1],s.point[0]])} pathOptions={{...capacityLeafletPaint('regular')}}/>)}
   </MapContainer>
   {!handle&&<div className={styles.tools} data-directory-tools>{provider?<button type="button" className={`${styles.find} ${styles.directoryBack}`} aria-label={t('Show all transporters')} onClick={returnToDirectory}><ChevronLeft size={17}/><span><Text message="Find Transporters"/></span></button>:<><button type="button" className={styles.find} onClick={()=>{setList(!list);setFilterOpen(false);}} aria-expanded={list}><Search size={18}/><Text message="Find transporters"/></button><button className={styles.find} aria-expanded={filterOpen} onClick={()=>{setFilterOpen(!filterOpen);setList(false);}}><SlidersHorizontal size={17}/><Text message="Directory filters"/>{count?' ('+count+')':''}</button></>}</div>}
   {!busy&&!error&&pool.length>0&&!mapPool.length&&!filterOpen&&!list&&<div className={styles.status}><Text message="No accounts match this search."/> <button onClick={()=>{setFilters(emptyDirectoryFilters);setQuery('');}}><Text message="Clear filters"/></button></div>}
-  {!list&&!cluster.length&&!filterOpen&&overflowByKind.length>0&&<div className={styles.overflowTray}>{overflowByKind.map(group=><button key={group[0].key} className={styles.overflowList} aria-description={t(directoryGroupLabel(group,Boolean(provider)))} onClick={()=>nav.openGroup(group.map(m=>m.key))}>{t(directoryClusterStyle(group[0].company,Boolean(provider)).label)} ({group.length})</button>)}</div>}
   {(busy||error||(!providers.length&&!busy))&&<div className={styles.status} role="status"><Text message={busy?'Loading map':error?'Could not load transporters.':'No transporters are listed here yet.'}/>{error&&<button onClick={()=>{setBusy(true);setRetry((n:number)=>n+1);}}><Text message="Retry"/></button>}</div>}
   </div>
   {filterOpen&&<section className={styles.panel} aria-label={t('Directory filters')} data-testid="directory-filters">

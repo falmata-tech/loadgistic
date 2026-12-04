@@ -62,7 +62,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
   if(remember)onProfile();
   if(expanded)setExpanded(false);
  }
- const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={()=>openDestination(!primary)} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{icon(primary?'network':'external',16,primary?palette.surface:palette.ink)}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
+ const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={()=>openDestination(!primary)} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{(!primary||paneWidth)&&icon(primary?'network':'external',16,primary?palette.surface:palette.ink)}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
  function stat(value:number,label:string,symbol:IconName,first=false){
   return <View accessible accessibilityLabel={t(label)+' · '+number(value)} style={[s.stat,first&&s.first]}><Text style={s.statValue}>{number(value)}</Text><View style={s.statLine}>{icon(symbol,14)}<Text style={s.statLabel}>{t(label)}</Text></View></View>;
  }
@@ -125,5 +125,5 @@ const s=StyleSheet.create({
  back:{flexDirection:'row',alignItems:'center',gap:5,minHeight:44,alignSelf:'flex-start'},backText:{fontSize:13,fontWeight:'700',color:palette.bluePressed},
  actions:{flexDirection:'row',alignItems:'stretch',gap:8,paddingVertical:8,paddingHorizontal:12,borderTopWidth:1,borderColor:palette.borderSoft},
  action:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,paddingVertical:7,paddingHorizontal:7,minHeight:44,borderWidth:1,borderColor:palette.borderSoft,borderRadius:9,backgroundColor:palette.surface},
- actionLabel:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.ink,textAlign:'center',flexShrink:1,minWidth:0,flexWrap:'wrap'},primary:{backgroundColor:palette.blue,borderColor:palette.blue},primaryLabel:{color:palette.surface}
+ actionLabel:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.ink,textAlign:'center',flexShrink:1,minWidth:0,flexWrap:'wrap'},primary:{backgroundColor:palette.blue,borderColor:palette.blue},primaryLabel:{color:palette.surface,flex:1}
 });

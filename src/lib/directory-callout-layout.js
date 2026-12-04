@@ -63,14 +63,3 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
  }
  return {pins:placed,unplaced};
 }
-
-// The overflow tray overlays the map. Rendering more or fewer buttons must
-// never change its viewport and trigger another, conflicting group layout.
-export function directoryLayoutWithOverflow(records,viewport,controls=[]){
- const first=directoryCalloutLayout(records,viewport,controls);
- if(!first.unplaced.length)return {...first,tray:null};
- const [width,height]=viewport;
- const tray={left:6,right:Math.min(width-6,298),top:height-66,bottom:height-22};
- const second=directoryCalloutLayout(records,viewport,[...controls,tray]);
- return {...second,tray:second.unplaced.length?tray:null};
-}

@@ -98,8 +98,8 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   }).catch(()=>{if(active)setProjected(null);});
   return ()=>{active=false;};
  },[focused,groups,ready,viewport.camera,viewport.size]);
- const {slots,overflow,tray}=useMemo(()=>{
-  if(!viewport.size||projected?.source!==groups)return {slots:[],overflow:[],tray:null};
+ const {slots}=useMemo(()=>{
+  if(!viewport.size||projected?.source!==groups)return {slots:[]};
   const [width,height]=viewport.size;
   const obstacles=[{left:0,top:height-17,right:width,bottom:height}];
   if(hasMapToolbar)obstacles.push(toolbar);
@@ -170,12 +170,6 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   {hasMapToolbar&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={s.toolbarButton} onPress={returnToDirectory}><AppIcon name="back" size={17} color={palette.blue}/><Text style={s.link}>{t('Find Transporters')}</Text></Pressable>:<><Pressable accessibilityRole="button" accessibilityLabel={t('Find transporters')} accessibilityState={{expanded:list}} onPress={()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);}} style={s.toolbarButton}><AppIcon name="search" size={16} color={palette.blue}/><Text style={s.link}>{t('Find transporters')}</Text></Pressable>{filtersButton}</>}</View>}
   {state==='ready'&&pool.length>0&&!mapPool.length&&!filterOpen&&!resultsOpen&&<View style={s.notice}><Text>{t('No accounts match this search.')}</Text>{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');})}</View>}
   {(state!=='ready'||!rows.length)&&<View style={s.notice}><Text>{t(state==='error'?'Could not load transporters.':state==='loading'?'Loading map':'No transporters are listed here yet.')}</Text>{state==='error'&&button(t('Retry'),()=>setRetry(v=>v+1))}</View>}
-  {tray&&overflow.length>0&&!list&&!cluster.length&&!filterOpen&&<View style={[s.overflow,{left:tray.left,top:tray.top,width:tray.right-tray.left}]}>{[true,false].map(company=>{
-   const members=overflow.filter(m=>m.company===company);if(!members.length)return null;
-   const full=t(directoryGroupLabel(members,Boolean(provider)))+' ('+members.length+')';
-   const short=t(directoryClusterStyle(company,Boolean(provider)).label)+' ('+members.length+')';
-   return <Pressable key={String(company)} accessibilityRole="button" accessibilityLabel={full} style={s.overflowButton} onPress={()=>nav.openGroup(members.map(m=>m.key))}><Text numberOfLines={2} style={s.overflowText}>{short}</Text></Pressable>;
-  })}</View>}
   </View>
   {filterOpen&&<View testID="directory-filters" style={paneStyle}>
    <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Directory filters')}</Text>{button(t('Close'),()=>setFilterOpen(false))}</View>
@@ -200,7 +194,7 @@ const s=StyleSheet.create({
  fieldLabel:{fontSize:12,lineHeight:16,color:'#526276'},filterValue:{fontSize:14,lineHeight:19,color:'#233658',fontWeight:'600'},filterOption:{minHeight:42,paddingHorizontal:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderBottomColor:'#e8edf5',borderBottomWidth:1},optionLabel:{color:'#233658',flexShrink:1},applyFilters:{minHeight:42,justifyContent:'center',alignItems:'center',borderRadius:7,backgroundColor:'#155eef',paddingHorizontal:12},applyLabel:{fontSize:14,fontWeight:'700',color:'white'},
  filterGroup:{paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#d7dfeb'},
  exampleNotice:{fontSize:12,lineHeight:16,color:'#526375',backgroundColor:'#f3f6fa',borderTopColor:'#d7dfeb',borderTopWidth:1,paddingHorizontal:10,paddingVertical:3},
- workspace:{flex:1,minHeight:0},overflow:{position:'absolute',height:44,flexDirection:'row',alignItems:'stretch',backgroundColor:'white',borderWidth:1,borderColor:'#d7dfeb',borderRadius:8},overflowButton:{flex:1,minWidth:0,paddingHorizontal:4,alignItems:'center',justifyContent:'center'},overflowText:{fontSize:13,lineHeight:16,color:'#233658',fontWeight:'600',textAlign:'center'},
+ workspace:{flex:1,minHeight:0},
  markerBody:{width:60,height:60,alignItems:'center'},
  choiceText:{flex:1,minWidth:0,gap:3},detail:{fontSize:12,lineHeight:17,color:palette.muted},
  choice:{minHeight:60,flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:10,paddingVertical:8,backgroundColor:palette.surface,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10},

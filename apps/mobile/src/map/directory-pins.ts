@@ -1,5 +1,5 @@
 import {directoryClusterZoom} from '../../../../src/lib/directory-cluster-zoom.js';
-import {directoryLayoutWithOverflow} from '../../../../src/lib/directory-callout-layout.js';
+import {directoryCalloutLayout} from '../../../../src/lib/directory-callout-layout.js';
 import {directoryGroupKind,type DirectoryMarker,type Point} from '../../../../src/lib/transporter-directory.ts';
 
 type Bounds={left:number;top:number;right:number;bottom:number};
@@ -8,9 +8,9 @@ export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point
   key:members[0].key,kind:directoryGroupKind(members),count:members.length,point:points[index],priority:insideFleet&&members[0].company,
  }));
  const byKey=new Map(groups.map((members,index)=>[members[0].key,{members,point:points[index]}]));
- const {pins,unplaced,tray}=directoryLayoutWithOverflow(records,viewport,controls);
+ const {pins,unplaced}=directoryCalloutLayout(records,viewport,controls);
  function members(keys:string[]){return keys.flatMap(key=>byKey.get(key)?.members||[]);}
- return {tray,slots:pins.map(pin=>({members:members(pin.keys),points:pin.keys.map(key=>byKey.get(key)!.point),offset:pin.offset as Point})),overflow:members(unplaced)};
+ return {slots:pins.map(pin=>({members:members(pin.keys),points:pin.keys.map(key=>byKey.get(key)!.point),offset:pin.offset as Point})),overflow:members(unplaced)};
 }
 
 type DirectoryCamera={zoom:number;target:number|null;settleBy:number};
