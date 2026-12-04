@@ -18,7 +18,7 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
  if(identity.error||!identity.data.user)throw Error('LOCAL_OWNER_REQUIRED');
  assertDemoIdentity(identity.data.user,'user-transporter');
  const directory=path.resolve(process.env.LOADGISTIC_TASK_FLEET_REVIEW_DIR||'.local/dashboard-task-fleet-20261015');mkdirSync(directory,{recursive:true,mode:0o700});
- const proof={stage:'START',complete:false,pageErrors:0,domainPosts:[] as string[],deviceStatuses:[] as number[],deviceRead:{rpcMs:0,apiMs:0,status:0},captures:[] as string[],viewportFits:[] as boolean[],trucksReadFirst:false,driversReadFirst:false,assignmentDismissed:false,devicesReadFirst:false,sourceDismissed:false,truckDetailsReadFirst:false,documentsReadFirst:false,failure:null as null|{kind:string;path:string;line:number;headings:number}};
+ const proof={stage:'START',complete:false,pageErrors:0,domainPosts:[] as string[],deviceStatuses:[] as number[],deviceRead:{rpcMs:0,apiMs:0,status:0},captures:[] as string[],viewportFits:[] as boolean[],wheelReachability:[] as Array<{width:number;scrollBefore:number;scrollAfter:number;radius:boolean;photo:boolean}>,trucksReadFirst:false,driversReadFirst:false,assignmentDismissed:false,devicesReadFirst:false,sourceDismissed:false,truckDetailsReadFirst:false,documentsReadFirst:false,failure:null as null|{kind:string;path:string;line:number;headings:number}};
  const checkpoint=(stage:string)=>{proof.stage=stage;writeFileSync(path.join(directory,'evidence.json'),JSON.stringify(proof,null,2),{mode:0o600});};
  const context=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:{width:1440,height:1000}}),page=await context.newPage();
  page.on('pageerror',()=>proof.pageErrors++);page.on('request',request=>{const url=new URL(request.url());if(request.method()==='POST'&&url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/auth/'))proof.domainPosts.push(url.pathname);});
@@ -71,8 +71,40 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   checkpoint('TRUCK_TASKS');await page.goto('/app/fleet/'+target.vehicleId,{waitUntil:'domcontentloaded'});const summary=page.getByTestId('capacity-summary');await expect(summary).toBeVisible();
   const rail=page.getByRole('navigation',{name:'Edit capacity signals',exact:true});await expect(rail.locator('button,a')).toHaveCount(4);await expect(rail.getByRole('button',{name:/^Edit current coverage:/})).toHaveCount(0);await expect(rail.getByRole('button',{name:/^Edit shipment preferences:/})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Manage driver',exact:true})).toHaveCount(0);
-  await capture('fleet-truck-signals-phone.png');
   const locationDock=summary.locator('.capacity-location-dock');
+  async function expectWheelReachesMapControls(){
+   const viewport=page.viewportSize()!;
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   const readHitTargets=()=>page.evaluate(()=>{
+    function canUsePointer(selector:string){
+     const control=document.querySelector(selector);
+     if(!control)return false;
+     const rect=control.getBoundingClientRect();
+     const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+     return rect.top>=0&&rect.bottom<=innerHeight&&Boolean(hit&&control.contains(hit));
+    }
+    return {scroll:window.scrollY,wheel:document.documentElement.dataset.fleetWheel,
+     radius:canUsePointer('.fleet-truck-capacity-workspace .capacity-radius-action'),
+     photo:canUsePointer('.fleet-truck-capacity-workspace .cargo-photo-panel > summary')};
+   });
+   const before=await readHitTargets();
+   const point={x:8,y:Math.min(440,viewport.height-88)};
+   expect(await page.evaluate(({x,y})=>{
+    const target=document.elementFromPoint(x,y);
+    if(!target||target.closest('.leaflet-container'))return false;
+    delete document.documentElement.dataset.fleetWheel;
+    window.addEventListener('wheel',event=>{
+     if(event.isTrusted&&event.target instanceof Element&&!event.target.closest('.leaflet-container'))document.documentElement.dataset.fleetWheel='trusted';
+    },{once:true,passive:true});
+    return true;
+   },point)).toBe(true);
+   await page.mouse.move(point.x,point.y);
+   await page.mouse.wheel(0,Math.round(viewport.height*.75));
+   await expect.poll(readHitTargets).toMatchObject({wheel:'trusted',radius:true,photo:true});
+   const after=await readHitTargets();
+   if(!before.radius||!before.photo)expect(after.scroll).toBeGreaterThan(before.scroll);
+   proof.wheelReachability.push({width:viewport.width,scrollBefore:before.scroll,scrollAfter:after.scroll,radius:after.radius,photo:after.photo});
+  }
   const expectMapControlsSeparate=async()=>{const actionBounds=await rail.boundingBox(),locationBounds=await locationDock.boundingBox();expect(actionBounds).not.toBeNull();expect(locationBounds).not.toBeNull();const overlapsX=actionBounds!.x<locationBounds!.x+locationBounds!.width&&actionBounds!.x+actionBounds!.width>locationBounds!.x;const overlapsY=actionBounds!.y<locationBounds!.y+locationBounds!.height&&actionBounds!.y+actionBounds!.height>locationBounds!.y;expect(overlapsX&&overlapsY).toBe(false);};
   const expectCapacityControlsReachable=async()=>{
    await expectMapControlsSeparate();
@@ -84,6 +116,8 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
    }
    await locationDock.locator('.capacity-radius-action').click({trial:true});
   };
+  await capture('fleet-truck-signals-phone.png');
+  await expectWheelReachesMapControls();
   await expectCapacityControlsReachable();await capture('fleet-truck-actions-phone.png');
   await rail.getByRole('button',{name:/^Edit planned capacity:/}).click();
   const capacityDialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
@@ -94,9 +128,13 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   await expect(capacityDialog.getByRole('button',{name:'Service area',exact:true})).toHaveCount(0);
   await expect(capacityDialog.getByRole('button',{name:'Capacity route',exact:true})).toHaveCount(0);
   await capacityDialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(summary.locator('.leaflet-container')).toBeVisible();
-  await page.setViewportSize({width:320,height:640});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expectCapacityControlsReachable();await capture('fleet-truck-signals-narrow-phone.png');
+  await page.setViewportSize({width:320,height:640});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await expectWheelReachesMapControls();
+  await expectCapacityControlsReachable();await capture('fleet-truck-signals-narrow-phone.png');
   for(const viewport of [{width:1440,height:1000},{width:900,height:760}]){
    await page.setViewportSize(viewport);
+   await expectWheelReachesMapControls();
+   if(viewport.width===900)await capture('fleet-truck-after-wheel-900.png',false);
    await expectCapacityControlsReachable();
    const facts=await summary.locator('.capacity-vehicle-summary-row').boundingBox();
    const map=await summary.locator('.leaflet-container').boundingBox();

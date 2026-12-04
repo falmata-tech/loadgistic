@@ -3838,7 +3838,8 @@ body:has(>.site-copyright){display:flex;flex-direction:column;min-height:100dvh;
 body:has(>.site-copyright)>main.public-app-page:not(.public-market-workspace):not(.featured-workspace-page):not(.tracking-entry-workspace){flex:1;min-height:0}
 body:has(>.site-copyright)>.unified-app-frame{display:flex;flex:1;min-height:0;flex-direction:column}
 body:has(>.site-copyright)>.unified-app-frame>.unified-app-main{flex:1;min-height:0;padding-bottom:0}
-body:has(>.unified-app-frame .public-market-workspace),body:has(>.unified-app-frame .capacity-home-page){height:100dvh;overflow:hidden}
+/* Lock standalone maps to the viewport and let Fleet vehicle pages scroll. */
+body:has(>.unified-app-frame .public-market-workspace),body:has(>.unified-app-frame .capacity-home-page:not(.fleet-truck-capacity-workspace)){height:100dvh;overflow:hidden}
 .unified-app-main:has(.public-market-workspace),.unified-app-main:has(.capacity-home-page){display:flex;flex-direction:column}
 .unified-app-main:has(.public-market-workspace)>[data-view],.unified-app-main:has(.capacity-home-page)>[data-view]{flex:1;min-height:0;height:auto}
 .unified-app-main [data-view='capacity'] .capacity-home-page,.unified-app-main [data-view='capacity'] .capacity-summary-layout .capacity-location-map{height:100%;min-height:0}
