@@ -62,7 +62,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
   if(remember)onProfile();
   if(expanded)setExpanded(false);
  }
- const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={()=>openDestination(!primary)} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{(!primary||paneWidth)&&icon(primary?'network':'external',16,primary?palette.surface:palette.ink)}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
+ const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={()=>openDestination(!primary)} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{(!primary||Boolean(paneWidth))&&icon(primary?'network':'external',16,primary?palette.surface:palette.ink)}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
  function stat(value:number,label:string,symbol:IconName,first=false){
   return <View accessible accessibilityLabel={t(label)+' · '+number(value)} style={[s.stat,first&&s.first]}><Text style={s.statValue}>{number(value)}</Text><View style={s.statLine}>{icon(symbol,14)}<Text style={s.statLabel}>{t(label)}</Text></View></View>;
  }
