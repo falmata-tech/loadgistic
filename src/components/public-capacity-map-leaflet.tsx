@@ -23,7 +23,8 @@ import {areaCamera} from '@/lib/workspace-area-navigation.js';
 import {worldCapacityViewport} from '@/lib/capacity-viewport';
 import {capacityVehicleIdentity} from '@/lib/capacity-map-loading.js';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '@/lib/map-initial-camera.js';
-import {capacityReportPosition,capacityPositionSource,capacityPositionSourceLabel,locationSourceSvg,locationSourceColor} from '@/lib/location-source.js';
+import {capacityReportPosition,capacityPositionSource,capacityPositionSourceLabel,locationSourceKind,locationSourceSvg,locationSourceColor} from '@/lib/location-source.js';
+import {approximateLocationPlace} from '@/lib/place-labels.js';
 import {localizedUpdateLabel} from '@/lib/i18n/update-label.js';
 import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
@@ -38,7 +39,7 @@ import styles from './capacity-map-inspector.module.css';
 
 type Point={lat:number;lng:number};
 type PlacePoint={place_ref:string;label:string;lat:number;lng:number};
-type Signal={accepts_multi_pick?:boolean;accepts_multi_drop?:boolean;contact_phone?:string|null;partial_load_owners?:string;matched_routes?:string[];current_route_id?:string;planned_legs?:import('@/lib/trip-plan').TripLeg[];account_is_demo?:boolean;journey_start_at?:string|null;journey_end_at?:string|null;location_source?:string;example_location_source?:string|null;location_is_demo?:boolean;available_percent?:number|null;available_percent_reported_at?:string|null;accepts_full_load?:boolean|number;accepts_partial_load?:boolean|number;id:string;vehicle_id?:string;provider_name:string;platform_number?:string;status:string;cargo_configuration?:string;availability_geometry?:string|null;current_signal_geometry_visible?:boolean;location_lat?:number;location_lng?:number;location_precision_km?:number;work_radius_km?:number;location_updated_at?:string|null;capacity_updated_label?:string;capacity_confirmation_needed?:boolean;location_updated_label?:string;location_is_last_reported?:boolean;capacity_area_center_label?:string;capacity_area_center_lat?:number;capacity_area_center_lng?:number;capacity_area_boundary?:PlacePoint[];current_route_points?:PlacePoint[];recurring_corridors?:any[]};
+type Signal={accepts_multi_pick?:boolean;accepts_multi_drop?:boolean;contact_phone?:string|null;partial_load_owners?:string;matched_routes?:string[];current_route_id?:string;planned_legs?:import('@/lib/trip-plan').TripLeg[];account_is_demo?:boolean;journey_start_at?:string|null;journey_end_at?:string|null;location_source?:string;example_location_source?:string|null;location_is_demo?:boolean;available_percent?:number|null;available_percent_reported_at?:string|null;accepts_full_load?:boolean|number;accepts_partial_load?:boolean|number;id:string;vehicle_id?:string;provider_name:string;platform_number?:string;status:string;cargo_configuration?:string;availability_geometry?:string|null;current_signal_geometry_visible?:boolean;location_lat?:number;location_lng?:number;location_area?:string|null;location_precision_km?:number;work_radius_km?:number;location_updated_at?:string|null;capacity_updated_label?:string;capacity_confirmation_needed?:boolean;location_updated_label?:string;location_is_last_reported?:boolean;capacity_area_center_label?:string;capacity_area_center_lat?:number;capacity_area_center_lng?:number;capacity_area_boundary?:PlacePoint[];current_route_points?:PlacePoint[];recurring_corridors?:any[]};
 type MapSignalInfo={id:string;matches?:boolean;routeIndex?:number;accent:'schedule'|'documents'|'location'|'empty'|'partial'|'regular'|'leg';label:string;title:string;primary:string;detail:string};
 const NO_OWN_SIGNALS:string[]=[];
 
@@ -507,8 +508,11 @@ function SignalDetails({info,selected,workspaceId,trackingAllowed=false,exampleP
   const area=regular&&signal?.geometry==='RADIUS';
   if(info.accent==='location'){
     const source=capacityPositionSourceLabel(capacityReportPosition(selected));
+    const place=locationSourceKind(selected.location_source)?approximateLocationPlace(selected.location_area):'';
+    const radius=t('Within {distance} km of the map pin',{distance:selected.location_precision_km||20});
     return <article className="map-signal-details">
-      <strong className="signal-summary"><Text message="Within {distance} km" values={{distance:selected.location_precision_km||20}}/></strong>
+      <strong className="signal-summary">{place?t('Around {place}',{place}):radius}</strong>
+      {place?<p>{radius}</p>:null}
       {selected.location_is_last_reported?<p><Text message="Last reported approximate location"/></p>:null}
       <p><Text message="Approximate, not live"/></p>
       {source?<p><Text message={source}/></p>:null}

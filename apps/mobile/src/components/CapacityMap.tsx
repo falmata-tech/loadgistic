@@ -291,7 +291,8 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   <TruckAuthorityBadges authority={selected.authority}/>
   <CapacityDocumentGroups truck={selected}/>
  </>:active.kind==='photo'?privatePhotoWorkspaceId&&selected.vehicleId?<BusinessCargoSpacePhoto key={`${privatePhotoWorkspaceId}:${selected.vehicleId}`} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} showHeading={false}/>:null:active.kind==='location'?<View style={[styles.routeSummary,{borderLeftColor:colors.location}]}>
-  <Text style={styles.summary}>{t('Within {distance} km',{distance:selected.precisionKm})}</Text>
+  {selected.locationPlace?<Text style={styles.summary}>{t('Around {place}',{place:selected.locationPlace})}</Text>:null}
+  <Text style={selected.locationPlace?styles.infoText:styles.summary}>{t('Within {distance} km of the map pin',{distance:selected.precisionKm})}</Text>
   <Text style={styles.infoText}>{t(selected.locationIsLastReported?'Last reported area':'Approximate, not live')}</Text>
   {selectedPositionLabel&&<Text style={styles.infoText}>{t(selectedPositionLabel)}</Text>}
   <Text style={styles.update}>{localizedUpdateLabel(selected.locationAge,t,'location')}</Text>

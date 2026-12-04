@@ -92,6 +92,9 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  const identity=capacityIdentity(page);
  await expect(identity.getByRole('link',{name:'Transporter profile',exact:true})).toHaveCount(1);
  await location.click();await expect(card).toHaveAccessibleName('Current Location');
+ expect(truck.location_area).toMatch(/^Around .+, Ethiopia$/);
+ await expect(card.getByText(truck.location_area,{exact:true})).toBeVisible();
+ await expect(card.getByText('Within 10 km of the map pin',{exact:true})).toBeVisible();
  await expect(card).toContainText('Approximate, not live');
  await expect(card).toContainText(/Driver’s phone|Simulated driver phone/);
  const compact=info.project.name==='mobile-chromium';

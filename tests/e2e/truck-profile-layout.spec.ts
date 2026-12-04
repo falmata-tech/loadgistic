@@ -160,7 +160,7 @@ test('long names stay bounded and the example preview hides contact data and mis
  test.setTimeout(60000);
  const original=await currentProfileSignal(page,item=>item.account_is_demo===true);
  const companyPhone='+12025550194';
- const truck={...original,provider_name:'Long transporter name '.repeat(7),assigned_driver_first_name:'Long driver name '.repeat(6),vehicle_model:'Long vehicle model '.repeat(5),assigned_driver_phone:null,contact_phone:companyPhone,location_lat:null,location_lng:null};
+ const truck={...original,provider_name:'Long transporter name '.repeat(7),assigned_driver_first_name:'Long driver name '.repeat(6),vehicle_model:'Long vehicle model '.repeat(5),assigned_driver_phone:null,contact_phone:companyPhone,location_lat:null,location_lng:null,location_area:'Withheld area, Ethiopia'};
  await page.route('**/api/public/capacity?**',(route:any)=>route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}}));
  const loaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity'&&response.request().method()==='GET');
  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(original.id)}`,{waitUntil:'domcontentloaded'});
@@ -174,6 +174,7 @@ test('long names stay bounded and the example preview hides contact data and mis
  await expect(identity.locator('a[href^="tel:"]')).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Current Location',exact:true})).toHaveCount(0);
  await expect(page.locator('.map-location-privacy-circle')).toHaveCount(0);
+ await expect(page.getByText('Withheld area, Ethiopia',{exact:false})).toHaveCount(0);
  expect(await identity.evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
  const profile=identity.getByRole('link',{name:'Transporter profile',exact:true});
  await profile.scrollIntoViewIfNeeded();await expect(profile).toBeInViewport();

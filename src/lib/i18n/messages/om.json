@@ -1206,6 +1206,8 @@
   "Where and when?": "Eessaa fi yoom?",
   "Who can see it?": "Eenyutu arguu danda’a?",
   "Within {distance} km": "{distance} km keessatti",
+  "Within {distance} km of the map pin": "Mallattoo kaartaa irraa km {distance} keessatti",
+  "Around {place}": "Naannoo {place}",
   "Within 10 km": "Kiiloo meetira 10 keessatti",
   "Within 100 km": "Kiiloo meetira 100 keessatti",
   "Within 200 km": "Kiiloo meetira 200 keessatti",

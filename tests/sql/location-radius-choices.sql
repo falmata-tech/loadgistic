@@ -57,9 +57,14 @@ begin
  perform refresh_provider_capacity_location(actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.2,'approximate_lng',38.2,'location_precision_km',20));
  after_fix:=tracking_selected_location(shipment);
  perform pg_temp.radius_assert(after_fix is null,'NEW_BROAD_CAPACITY_POINT_RELABELLED_AS_TRACKING');
+ insert into public.place_catalog(id,name,normalized_name,place_type,latitude,longitude,source)
+ values('000-test312:phone','Tracking phone fixture','tracking phone fixture','town',9.3,38.3,'TEST');
  perform update_provider_tracking_location(actor,shipment,jsonb_build_object('area','New phone area','lat',9.3,'lng',38.3,'precision_km',10,'source','DEVICE_OBSCURED'));
  after_fix:=tracking_selected_location(shipment);
  perform pg_temp.radius_assert(after_fix->>'location_precision_km'='10' and after_fix->>'location_lat'='9.3' and(after_fix->>'updated_at')::timestamptz>=cutover,'FRESH_TRACKING_FIX_NOT_CAPPED');
+ perform pg_temp.radius_assert(after_fix->>'location_area'='Around Tracking phone fixture, Ethiopia'
+  and exists(select 1 from provider_shipment_events e where e.shipment_id=shipment and e.location_area='New phone area'),
+  'PHONE_LOCATION_NAME_OR_STORED_HISTORY_CHANGED');
  perform pg_temp.radius_assert((select bool_and((payload->>'radius')::integer<=10) from assigned_location_tracking(actor)),'NEXT_LEASE_RETAINS_RETIRED_RADIUS');
  perform pg_temp.radius_assert(not has_function_privilege('service_role','location_radius_cutover()','EXECUTE')
   and not has_function_privilege('anon','refresh_provider_capacity_location(uuid,jsonb)','EXECUTE'),'RADIUS_PRIVATE_HELPER_EXPOSED');

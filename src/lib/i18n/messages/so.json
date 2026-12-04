@@ -3137,6 +3137,8 @@
   "Withdraw tracking request": "Ka noqo codsiga la socodka",
   "Within": "Gudahood",
   "Within {distance} km": "Gudaha {distance} km",
+  "Within {distance} km of the map pin": "Gudaha {distance} km ee calaamadda khariidadda",
+  "Around {place}": "Agagaarka {place}",
   "Within {distance} km · {update}": "Gudaha {distance} km · {update}",
   "Within {distance} km · not an exact position": "Gudaha {distance} km · waa goob qiyaas ah",
   "Within {radius} km": "Gudaha {radius} km",

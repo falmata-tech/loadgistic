@@ -1,9 +1,72 @@
 import {capacityMapColors} from '../src/lib/capacity-status-presentation.js';
+import * as placeLabels from '../src/lib/place-labels.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import ts from 'typescript';import * as source from '../src/lib/location-source.js';import * as trackingMap from '../src/lib/tracking-map.js';
 function load(file,imports){const code=ts.transpileModule(readFileSync(file,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,exports={};new Function('require','exports',code)(name=>{assert.ok(name in imports,'Unexpected import '+name);return imports[name];},exports);return exports;}
 const styles={badge:'source-badge'},markerStyles={marker:'marker',frame:'circle',image:'art'};
-const {trackingMarkerContent}=load('src/components/tracking-location-map-leaflet.tsx',{'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{},'@/components/localization':{},react:{},'react-leaflet':{},'./map-marker-callout-leaflet':{},leaflet:{},'@/components/base-map-tiles':{},'@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.jpg'},'@/lib/location-source.js':source,'@/lib/capacity-status-presentation':{capacityMapColors},'./location-source-badge.module.css':{__esModule:true,default:styles},'./tracking-location-map.module.css':{__esModule:true,default:markerStyles}});
+const element=(type,props)=>({type,props});
+const jsx={'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'fragment'}};
+const localization={Text:'Text',useTranslation:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(_,name)=>values[name])})};
+const vehicleConfigurationImage=()=>'/vehicle-configurations/mini-box-truck.jpg';
+const sharedImports={...jsx,'@/components/display-date':{DisplayDate:'DisplayDate'},'@/components/localization':localization,'@/lib/vehicle-configurations':{vehicleConfigurationImage},'@/lib/location-source.js':source};
+const {trackingMarkerContent,default:TrackingLocationMapLeaflet}=load('src/components/tracking-location-map-leaflet.tsx',{
+ ...sharedImports,react:{},leaflet:{},'react-leaflet':{Circle:'Circle',Tooltip:'Tooltip'},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker',MapCalloutMarker:'MapCalloutMarker'},'@/components/base-map-tiles':{},
+ '@/lib/capacity-status-presentation':{capacityMapColors},'./location-source-badge.module.css':{__esModule:true,default:styles},'./tracking-location-map.module.css':{__esModule:true,default:markerStyles}
+});
+const {TrackingLocationMap}=load('src/components/tracking-location-map.tsx',{
+ ...sharedImports,react:{useState:value=>[value,()=>{}],useEffect(){},useId:()=>':route'},'next/dynamic':()=> 'TrackingLocationMapLeaflet',
+ 'lucide-react':{},'./loading-state':{},'./tracking-detail-dialog':{},'./tracking-progress-panel':{},'./truck-authority':{},'./profile-origin-navigation':{},'@/lib/place-labels.js':placeLabels
+});
 const {trackingMapData}=load('src/components/tracking-map-data.ts',{'@/lib/tracking-map.js':trackingMap});
+const nodes=value=>Array.isArray(value)?value.flatMap(nodes):value&&typeof value==='object'?[value,...nodes(value.props?.children)]:[];
+const storedFix={location_lat:9,location_lng:38,location_precision_km:10,updated_at:'2026-10-18T12:00:00Z',location_source:'DEVICE_OBSCURED'};
+function renderLocation(area,{canView=true,truck=null,route=true}={}){
+ const shipment=trackingMapData({
+  tracking_mode:'LOCATION_AND_STATUS',operational_status:'IN_TRANSIT',can_view_location:canView,current_location:{...storedFix,location_area:area},
+  route:route?[{placeRef:'origin',label:'Origin',coordinate:[38,9]},{placeRef:'destination',label:'Delivery',coordinate:[39,8]}]:[]
+ });
+ return nodes(TrackingLocationMap({shipment:{...shipment,truck}}));
+}
+
+test('Tracking names the authorized area and explains the exact published circle radius in caption and tooltips',()=>{
+ for(const truck of [null,{configuration:'Box Truck'}]){
+  const tree=renderLocation(' Around   Adama, Ethiopia ',{truck});
+  const caption=tree.find(item=>item.props.className==='tracking-reported-area');
+  const radiusText='Within 10 km of the map pin';
+  const locationTitle='Around Adama, Ethiopia';
+  assert.equal(caption.props['data-location-radius-km'],10);
+  assert.equal(nodes(caption).find(item=>item.type==='strong').props.children,locationTitle);
+  assert.equal(nodes(caption).find(item=>item.type==='small').props.children[0],radiusText);
+  assert.ok(nodes(caption).some(item=>item.props.message==='Driver’s phone'));
+  assert.ok(nodes(caption).some(item=>item.type==='DisplayDate'&&item.props.value===storedFix.updated_at));
+  const mapProps=tree.find(item=>item.type==='TrackingLocationMapLeaflet').props;
+  const map=nodes(TrackingLocationMapLeaflet(mapProps));
+  const circle=map.find(item=>item.type==='Circle');
+  assert.deepEqual(circle.props.center,[9,38]);
+  assert.equal(circle.props.radius,10000);
+  const marker=map.find(item=>item.props.className?.startsWith(truck?'tracking-truck-marker':'tracking-reported-center'));
+  assert.ok(marker.props.label.includes(`${locationTitle} · ${radiusText}`));
+  for(const overlay of [marker,circle]){
+   const tooltip=nodes(overlay).find(item=>item.type==='Tooltip');
+   assert.ok(nodes(tooltip).some(item=>item.type==='strong'&&item.props.children===locationTitle));
+   assert.ok(nodes(tooltip).some(item=>Array.isArray(item.props.children)&&item.props.children.includes(radiusText)));
+  }
+ }
+});
+
+test('Tracking uses one generic label for unnamed areas and keeps location out of a denied map',()=>{
+ for(const area of ['',null,'Approximate location','Around current device area']){
+  const tree=renderLocation(area);
+  const caption=tree.find(item=>item.props.className==='tracking-reported-area');
+  assert.equal(nodes(caption).find(item=>item.type==='strong').props.children,'Reported approximate area');
+ }
+ const withoutRoute=renderLocation('Adama, Ethiopia',{route:false});
+ assert.equal(withoutRoute.find(item=>item.type==='small').props.children[0],'Within 10 km');
+ const denied=renderLocation('Adama, Ethiopia',{canView:false});
+ assert.equal(denied.find(item=>item.type==='TrackingLocationMapLeaflet').props.location,null);
+ assert.ok(!denied.some(item=>item.props.className==='tracking-reported-area'));
+ assert.ok(!JSON.stringify(denied).includes('Adama, Ethiopia'));
+});
+
 test('Tracking marker uses a circle and source badge only for real recognized provenance',()=>{
  for(const kind of ['GPS','MOBILE']){const html=trackingMarkerContent('Box Truck',kind);assert.match(html,/class="circle"/);assert.match(html,/class="source-badge"/);assert.ok(html.includes(source.locationSourceSvg(kind)));assert.ok(html.includes(source.locationSourceLabel(kind)));}
  for(const kind of [null,undefined,'MANUAL','MANUAL_ADMIN','GPS_PENDING','<svg onload=alert(1)>']){const html=trackingMarkerContent('Box Truck',kind);assert.equal(html.includes('source-badge'),false);assert.equal(html.includes('onload'),false);}

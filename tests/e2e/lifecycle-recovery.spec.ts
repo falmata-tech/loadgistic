@@ -1,4 +1,4 @@
-import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
+import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink,trackingFixtureLoopback} from './tracking-session-fixtures';
 import {auditDeleteVehicles} from './audit-helpers';
 import {test,expect as baseExpect} from './browser-test';
 // Native form redirects stream a loading shell before their final outcome.
@@ -10,6 +10,23 @@ import {randomUUID} from 'node:crypto';
 import {localAuditService,checked,auditLogin,auditTrackingOwnerLogin,auditProvider,auditFleetProvider,auditFleetDriver} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {updateProviderShipmentStatus} from '../../src/lib/provider-tracking.js';
+import type {Locator} from 'playwright-core';
+
+test.use({trace:'off',screenshot:'off'});
+
+async function expectTrackingOverlaysContained(map:Locator){
+ const stage=map.locator('.tracking-map-stage');
+ await expect(stage.locator('.leaflet-container')).toBeVisible();
+ await expect.poll(()=>stage.evaluate(node=>{
+  const bounds=node.getBoundingClientRect();
+  const route=node.querySelector<HTMLElement>('.tracking-route-card');
+  const overlays=node.querySelectorAll<HTMLElement>('.tracking-route-card,.tracking-progress-float,.tracking-truck-button');
+  return Boolean(route)&&Array.from(overlays).every(overlay=>{
+   const rect=overlay.getBoundingClientRect();
+   return overlay.offsetParent===node&&rect.top>=bounds.top&&rect.left>=bounds.left&&rect.right<=bounds.right&&rect.bottom<=bounds.bottom;
+  });
+ })).toBe(true);
+}
 
 test('owners and Operations recover Tracking, preserve history and retire trucks safely',async({page,browser}:{page:any;browser:any},info:any)=>{
  test.setTimeout(180000);page.setDefaultTimeout(20000);const service=localAuditService();let actor:any;const vehicles:string[]=[];const drivers:any[]=[];let shipmentId='';let guest:any;
@@ -19,11 +36,11 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
  try{
   actor=await auditFleetProvider(service,'lifecycle');
   for(const name of ['First','Replacement']){const vehicle=await createProviderVehicle(actor,{useBasis:'OWNED',make:'Toyota',model:name,plate:`${name}-${actor.suffix}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false});vehicles.push(vehicle.id);drivers.push(await auditFleetDriver(service,actor,vehicle.id));}
-  const origin=checked(await service.from('place_catalog').select('id').eq('normalized_name','addis ababa').limit(1).single());
+  const origin=checked(await service.from('place_catalog').select('id,latitude,longitude').eq('id','builtin:addis ababa').single());
   const destination=checked(await service.from('place_catalog').select('id').eq('normalized_name','adama').limit(1).single());
   const email=`lifecycle-guest-${randomUUID()}@example.test`;
   const shipment=await createProviderShipment(actor,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId:vehicles[0],originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:checked(await service.from('place_catalog').select('id').eq('normalized_name','dire dawa').limit(1).single()).id,cargoSummary:'Original audit cargo',customerEmail:email,trackingMode:'LOCATION_AND_STATUS'});shipmentId=shipment.id;
-  await updateProviderShipmentStatus(drivers[0],shipment.id,'TO_PICKUP','Travelling to pickup',null,{locationArea:'Around Addis Ababa',approximateLat:'9',approximateLng:'38.7',locationPrecisionKm:'10',locationSource:'DEVICE_OBSCURED'});
+  await updateProviderShipmentStatus(drivers[0],shipment.id,'TO_PICKUP','Travelling to pickup',null,{locationArea:'Around Addis Ababa',approximateLat:String(origin.latitude),approximateLng:String(origin.longitude),locationPrecisionKm:'10',locationSource:'DEVICE_OBSCURED'});
   phase('PROVIDER_CORRECTION');await auditLogin(page,actor.email,`/app/provider-shipments/${shipment.id}`);
   await page.getByRole('button',{name:'Edit details',exact:true}).click();const correction=page.getByRole('dialog',{name:'Correct Tracking details',exact:true});
   await correction.getByRole('textbox',{name:'Cargo summary',exact:true}).fill('Corrected audit cargo');await correction.getByLabel('Reason',{exact:true}).fill('Correct the agreed cargo description');
@@ -38,17 +55,46 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   phase('GUEST_SCOPE');diagnostics.activeOwnerRecipients=checked(await service.from('provider_tracking_recipients').select('id').eq('shipment_id',shipment.id).eq('recipient_email',email).eq('recipient_role','OWNER').is('revoked_at',null)).length;
   diagnostics.activeShipperGrants=checked(await service.from('shipment_party_grants').select('id').eq('shipment_id',shipment.id).eq('party_role','SHIPPER').is('revoked_at',null)).length;
   expect(diagnostics.activeOwnerRecipients).toBe(1);expect(diagnostics.activeShipperGrants).toBe(1);
-  guest=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),extraHTTPHeaders:{'x-forwarded-for':'127.0.0.247'}});const guestPage=await guest.newPage();
+  guest=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),extraHTTPHeaders:{'x-forwarded-for':trackingFixtureLoopback(actor.suffix)}});const guestPage=await guest.newPage();
   phase('OWNER_LINK_ISSUE');const ownerSession=await auditTrackingOwnerLogin(page,email,shipment.id);
   const link=await issueTrackingFixtureLink(page,ownerSession.id,true);
   phase('GUEST_LINK_AND_CODE');const shared=await openTrackingFixtureLink(guestPage,link);expect(shared.id).toBe(ownerSession.id);
   diagnostics.linkAccessVerified=true;await expect(guestPage.getByRole('heading',{name:'Shipment progress',exact:true})).toBeVisible({timeout:30000});
+  await expect(guestPage.locator('.tracking-reported-area strong')).toHaveText('Around Addis Ababa, Ethiopia');
+  const guestMap=guestPage.getByTestId('tracking-map-workspace');
+  await expect(guestMap.locator('.tracking-progress-float')).toBeVisible();
+  await expectTrackingOverlaysContained(guestMap);
   const guestUrl=guestPage.url();
   phase('OPERATIONS_MAP');await auditLogin(page,'admin@loadgistic.local',`/admin/operations/tracking/${shipment.id}`);
-  await expect(page.locator('.tracking-reported-area')).toContainText('Around Addis Ababa');await expect(page.locator('.tracking-reported-area')).toHaveAttribute('data-location-radius-km','10');await expect(page.locator('.leaflet-container')).toBeVisible();await expect(page.locator('.tracking-approximate-circle')).toHaveCount(1);await expect(page.locator('[data-route-stop]')).toHaveCount(3);
+  // Operations retains the reported event label while the guest sees the catalog-derived area.
+  await expect(page.locator('.tracking-reported-area strong')).toHaveText('Around Addis Ababa');await expect(page.locator('.tracking-reported-area')).toHaveAttribute('data-location-radius-km','10');await expect(page.locator('.leaflet-container')).toBeVisible();await expect(page.locator('.tracking-approximate-circle')).toHaveCount(1);await expect(page.locator('[data-route-stop]')).toHaveCount(3);
+  const operationsMap=page.getByTestId('tracking-map-workspace');
+  await expectTrackingOverlaysContained(operationsMap);
+  await expect(operationsMap.locator('.tracking-progress-float')).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Status timeline',exact:true})).toHaveCount(1);
+  expect(await operationsMap.evaluate((map:HTMLElement)=>{
+   const record=map.closest('.admin-operation-record-page');
+   const heading=record?.querySelector('.page-header')?.getBoundingClientRect();
+   const details=record?.querySelector('.admin-operation-record-card')?.getBoundingClientRect();
+   const bounds=map.getBoundingClientRect();
+   return Boolean(heading&&details&&heading.bottom<=bounds.top&&bounds.bottom<=details.top);
+  })).toBe(true);
   await page.screenshot({path:path.join(snapshots,`${info.project.name}-admin-map.png`),fullPage:true,scale:'css'});
   const replacement=checked(await service.from('vehicles').select('platform_number').eq('id',vehicles[1]).single());
-  phase('OPERATIONS_REASSIGN');await page.getByRole('button',{name:'Change vehicle',exact:true}).click();const reassign=page.getByRole('dialog',{name:'Reassign Tracking',exact:true});
+  const reassignVehicle=page.getByRole('button',{name:'Change vehicle',exact:true});
+  const viewport=page.viewportSize();
+  if(viewport&&viewport.width<=760){
+   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+   // A wheel over the page gutter exercises normal scrolling beside Leaflet.
+   await page.mouse.move(4,Math.floor(viewport.height/2));
+   await page.mouse.wheel(0,Math.floor(viewport.height*.64));
+   await expect.poll(()=>reassignVehicle.evaluate((control:HTMLElement)=>{
+    const rect=control.getBoundingClientRect();
+    const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+    return window.scrollY>0&&Boolean(hit&&control.contains(hit));
+   })).toBe(true);
+  }
+  phase('OPERATIONS_REASSIGN');await reassignVehicle.click();const reassign=page.getByRole('dialog',{name:'Reassign Tracking',exact:true});
   await reassign.getByLabel('Replacement vehicle number').fill(replacement.platform_number);await reassign.getByLabel('Reason',{exact:true}).fill('The replacement truck takes over');
   await reassign.getByRole('button',{name:'Save reassignment'}).click();await expect(page.getByText('Tracking updated. Earlier events are retained.',{exact:true})).toBeVisible();
   await expect(page.locator('.tracking-reported-area')).toHaveCount(0);await expect(page.locator('.tracking-truck-marker')).toHaveCount(0);

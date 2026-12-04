@@ -1,4 +1,4 @@
-import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,openTrackingFixtureLink} from './tracking-session-fixtures';
+import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,openTrackingFixtureLink,trackingFixtureLoopback} from './tracking-session-fixtures';
 import {auditDeleteVehicles,auditLogin,auditProvider,auditTrackingOwnerLogin,checked,localAuditService} from './audit-helpers';
 import {test,expect} from './browser-test';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
@@ -41,7 +41,7 @@ test('registered owner shares one load by link and code; guests cannot gain owne
   await expect(owner.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);
   await expect(owner.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
   expect(link.allowLocation).toBe(false);
-  viewerContext=await browser.newContext({...browserOptions,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.247'}});
+  viewerContext=await browser.newContext({...browserOptions,extraHTTPHeaders:{'x-forwarded-for':trackingFixtureLoopback(actor.suffix)}});
   const viewer=await viewerContext.newPage();await viewer.goto(new URL(link.url).pathname);
   await expect(viewer.getByLabel('Email',{exact:true})).toHaveCount(0);
   const wrongCode=link.code==='0000-0000'?'1111-1111':'0000-0000';
@@ -51,7 +51,7 @@ test('registered owner shares one load by link and code; guests cannot gain owne
   expect(shared.id).toBe(session.id);expect(shared.tracking.shipmentId).toBe(shipmentId);expect(shared.tracking.location).toBeNull();
   expect(shared.tracking.events.every((event:any)=>!event.hasProof)).toBe(true);
   await expect(viewer.locator('[data-route-stop]')).toHaveCount(3);
-  await expect(viewer.locator('.tracking-truck-marker')).toHaveCount(0);
+  await expect(viewer.locator('.tracking-reported-area,.tracking-reported-center,.tracking-approximate-circle,.tracking-truck-marker')).toHaveCount(0);
   for(const name of['Create Tracking link','Revoke link','Approve unloading','Open proof','Publish review'])await expect(viewer.getByRole('button',{name,exact:true})).toHaveCount(0);
   for(const [suffix,body]of[['/approve',{}],['/review',{rating:5,note:'Forbidden guest review',termsAccepted:true}],['/links',{expiresInDays:1,allowLocation:false}],['/sharing',{action:'DETACH_BUSINESS',expectedRevision:0}]]as const){
    const denied=await viewerContext.request.post(`/api/tracking/sessions/${session.id}${suffix}`,{data:body});expect(denied.status()).toBe(401);

@@ -1206,6 +1206,8 @@
   "Where and when?": "የት እና መቼ?",
   "Who can see it?": "ማን ማየት ይችላል?",
   "Within {distance} km": "በ{distance} km ውስጥ",
+  "Within {distance} km of the map pin": "በካርታው ምልክት ዙሪያ በ{distance} ኪ.ሜ. ውስጥ",
+  "Around {place}": "በ{place} አካባቢ",
   "Within 10 km": "እስከ 10 ኪ.ሜ.",
   "Within 100 km": "እስከ 100 ኪ.ሜ.",
   "Within 200 km": "እስከ 200 ኪ.ሜ.",

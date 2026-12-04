@@ -24,6 +24,44 @@ overseas positions must never inherit the nearest Ethiopian town. Place/route
 selection retains the actual catalog; global navigation is not a claim that a
 worldwide place catalog or reverse-geocoding integration is installed.
 
+### Scenario: a shared Capacity pin has a readable area and radius
+
+Given a visitor or authorized partner opens Current Location on a Capacity map\
+When that shared, already-obscured pin has a catalog area label\
+Then the inspector shows the named area with approximate wording and explains
+that the radius is measured from the map pin\
+And the existing location source and report age remain visible\
+And a missing or generic name leaves the radius anchored to the map pin in words\
+And hidden or unavailable locations do not expose an area name\
+And displaying the existing label makes no additional location request.
+
+### Scenario: name the area shared with each audience
+
+Given a phone or GPS tracker has supplied an authorized approximate position\
+When Capacity publishes that point or Tracking reads the current shared point\
+Then the local `place_catalog` lookup uses the already-obscured point at that
+audience's selected precision\
+And it names a known settlement only when one is within 25 km of that point\
+And the name describes a nearby place without asserting an exact address,
+municipal boundary, or the current position of the driver\
+And an area outside catalog coverage still shows its shared map pin, radius,
+source and age when available\
+And viewers without location access receive no place name\
+And Tracking history keeps its original observations.
+
+The Capacity and Tracking projections retain their existing coordinate, area
+label, source, radius and freshness fields. The service-only lookup uses a
+coordinate index in Supabase Postgres and the imported OpenStreetMap settlement
+catalog. Tracking resolves the latest eligible point at read time. Capacity
+stores the name when it accepts a fresh report, so existing Capacity points keep
+their saved labels until the next accepted report or republish. Browsers and
+phones send no extra request for a place name. Check indexed lookup time,
+known-place coverage and generic labels using local fixtures. Apply the backend
+migration before verifying current GPS and phone labels on a hosted release.
+Existing clients can still show the same shared position and radius if a label
+is missing. Recovery restores the previous lookup and projection functions and
+can remove the new index without rewriting location history.
+
 # Public capacity geography
 
 October26 owner decision supersedes the Partial-only-route restriction below:

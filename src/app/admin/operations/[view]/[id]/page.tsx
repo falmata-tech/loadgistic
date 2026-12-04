@@ -130,10 +130,15 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
   const appeals=view==='TRACKING'?await listProviderTrackingAppeals(user,id):[];
   const trackingMap=view==='TRACKING'?await adminTrackingLocation(user,id):null;
   const documents=view==='TRUCKS'||view==='WORKSPACES'?await getAdminRecordDocuments(user,view,id,record.record_kind||'',query.documentPage):null;
+  const management=actions||view==='TRACKING'&&recovery?.actions?.length?<aside className="admin-operation-actions"><h2><Text message="Management"/></h2>{view==='TRACKING'?<TrackingRecoveryControls context={recovery} returnTo={returnTo} allowOperationsDateEdit/>:actions}</aside>:null;
   return <div className={"page admin-operation-record-page "+styles.workspace}>
     <PageHeader icon={Icon} title={titleFor(record)} action={<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/>{accountReturn?<Text message="Account"/>:<>{config.label}<Text message=" list"/></>}</Link>}/>
     {view==='TRACKING'&&isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}
     <Flash error={query.error} success={query.success}/>
+    {trackingMap?<div className={styles.trackingWorkspace}>
+      <div className={styles.trackingMap}><TrackingLocationMap shipment={trackingMapData(trackingMap)} showProgress={false}/></div>
+      {management}
+    </div>:null}
     <section className="admin-operation-record-card">
       <header><div><h2><Text message="Record details"/></h2></div><StatusPill status={statusFor(record)}/></header>
       <dl>{factsFor(record).map(([label,value])=><div key={label}><dt><Text message={label}/></dt><dd>{['Role','Type','Capacity','Visibility','Tracking mode'].includes(label)?<Text message={text(value)}/>:React.isValidElement(value)?value:text(value)}</dd></div>)}</dl>
@@ -146,8 +151,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     </section>
     {documents?<AdminRecordDocuments data={documents} title={view==='TRUCKS'?'Vehicle documents':'Provider documents'} path={`/admin/operations/${view.toLowerCase()}/${id}`} query={{kind:record.record_kind||undefined,returnTo:accountReturn||undefined}} returnTo={returnTo}/>:null}
     {view==='TRACKING'?<section className="admin-operation-timeline"><h2><CalendarClock aria-hidden="true"/><Text message="Status timeline"/></h2>{events.length?<ol>{events.map((event:any)=><li key={event.id}><span/><div><strong><Text message={displayStatus(event.status)}/></strong>{isDemoTrackingShipment(id)?<DemoTrackingLabel kind="event"/>:null}<p>{event.note||'Status updated'}</p><small>{date(event.created_at)}</small>{event.has_proof?<TrackingProofLink shipmentId={id} eventId={event.id}/>:null}</div></li>)}</ol>:<div className="empty-state"><Text message="No status events recorded."/></div>}</section>:null}
-    {trackingMap?<TrackingLocationMap shipment={trackingMapData(trackingMap)}/>:null}
     {view==='TRACKING'&&appeals.length?<section className="card"><h2><Text message="Unloading appeals"/></h2>{appeals.map((appeal:any)=><article key={appeal.id}><p>{appeal.reason}</p><span className="status"><Text message={appeal.status}/></span>{appeal.status==='OPEN'?<WorkspaceTaskDialog title="Review unloading appeal" triggerLabel="Review appeal"><form action={`/api/admin/tracking-appeals/${appeal.id}`} method="post" className="stack"><input type="hidden" name="returnTo" value={returnTo}/><label><Text message="Investigation note"/><textarea name="note" minLength={5} maxLength={1000} required/></label><label><Text message="Decision"/><select name="decision" required defaultValue=""><option value="" disabled><Text message="Choose a decision"/></option><option value="APPROVED"><Text message="Approve handover after investigation"/></option><option value="RELEASED"><Text message="Release driver and close tracking"/></option><option value="DISMISSED"><Text message="Keep tracking active"/></option></select></label><button className="button"><Text message="Save decision"/></button></form></WorkspaceTaskDialog>:<p>{appeal.resolution_note}</p>}</article>)}</section>:null}
-    {actions||view==='TRACKING'&&recovery?.actions?.length?<aside className="admin-operation-actions"><h2><Text message="Management"/></h2>{view==='TRACKING'?<TrackingRecoveryControls context={recovery} returnTo={returnTo} allowOperationsDateEdit/>:actions}</aside>:null}
+    {trackingMap?null:management}
   </div>;
 }

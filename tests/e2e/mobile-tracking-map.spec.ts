@@ -94,12 +94,18 @@ test('Expo phone link shows only the reported radius; private proof requires the
  const data=await fixture('native-map-viewer','LOCATION_AND_STATUS');
  {
   const proof=await data.attachProof();
+  const place=checked(await data.service.from('place_catalog').select('latitude,longitude').eq('normalized_name','adama').order('population',{ascending:false,nullsFirst:false}).limit(1).single());
+  const nearby=checked(await data.service.rpc('provider_capacity_nearest_place',{point_lat:place.latitude,point_lng:place.longitude}));
+  expect(nearby.place_ref).toBeTruthy();
+  const locationLabel=`Around ${nearby.place_label} · Within 3 km of the map pin`;
   checked(await data.service.from('provider_shipments').update({operational_status:'LOADING'}).eq('id',data.shipment));
-  checked(await data.service.from('provider_shipment_events').insert([{shipment_id:data.shipment,status:'LOADING',event_type:'STATUS',note:'Synthetic private loading photo',proof_storage_path:proof.path,proof_original_name:proof.originalName,proof_mime_type:proof.mimeType,created_by:data.actor.id},{shipment_id:data.shipment,status:'LOADING',event_type:'LOCATION',note:'Synthetic obscured center',location_area:'Synthetic reported area',location_lat:9.02,location_lng:38.76,location_precision_km:3,location_source:'DEVICE_OBSCURED',created_by:data.actor.id}]));
+  checked(await data.service.from('provider_shipment_events').insert([{shipment_id:data.shipment,status:'LOADING',event_type:'STATUS',note:'Synthetic private loading photo',proof_storage_path:proof.path,proof_original_name:proof.originalName,proof_mime_type:proof.mimeType,created_by:data.actor.id},{shipment_id:data.shipment,status:'LOADING',event_type:'LOCATION',note:'Synthetic obscured center',location_area:'Historical test area',location_lat:place.latitude,location_lng:place.longitude,location_precision_km:3,location_source:'DEVICE_OBSCURED',created_by:data.actor.id}]));
   await visitorLogin(page,data.email,data.shipment,true);
   await expect(page.locator('[data-marker-id^="tracking-city-"]')).toHaveCount(3,{timeout:30000});await expect(page.locator('[data-marker-id="tracking-reported-area"]')).toBeVisible();
-  await expect(page.getByText('Approximate location · Within 3 km',{exact:true})).toBeVisible();
+  await expect(page.getByText(locationLabel,{exact:true})).toBeVisible();
+  await expect(page.getByText(/Historical test area/)).toHaveCount(0);
   await page.getByRole('button',{name:'Open shipment progress',exact:true}).click();
+  await expect(page.getByText(/^Approximate location · Driver’s phone · Location updated /)).toBeVisible();
   await expect(page.getByRole('button',{name:'Open proof',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Approve unloading',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Publish review',exact:true})).toHaveCount(0);
@@ -109,6 +115,8 @@ test('Expo phone link shows only the reported radius; private proof requires the
   await page.goto(preview+'/business-tracking');const list=await (await listed).json();expect(list.ok).toBe(true);
   const sessions=list.data.sessions.filter((session:any)=>session.shipmentId===data.shipment);expect(sessions).toHaveLength(1);const sessionId=sessions[0].id;
   await page.getByRole('button',{name:`${sessions[0].reference} · ${sessions[0].cargoSummary}`,exact:true}).click();
+  await expect(page.getByText(locationLabel,{exact:true})).toBeVisible();
+  await expect(page.getByText(/^Approximate location · Driver’s phone · Location updated /)).toBeVisible();
   const proofAction=page.getByRole('button',{name:'Open proof',exact:true});await expect(proofAction).toBeVisible();
   const proofLoaded=page.waitForResponse(response=>new URL(response.url()).pathname.startsWith(`/api/tracking/sessions/${sessionId}/proof/`)&&response.request().method()==='GET');
   await proofAction.click();expect((await proofLoaded).status()).toBe(200);
@@ -130,13 +138,15 @@ test('Expo phone Tracking fits the first reported area and preserves the camera 
   const map=page.getByTestId('tracking-native-map-workspace').locator('.maplibregl-map');
   await expect(page.locator('[data-marker-id^="tracking-city-"]')).toHaveCount(3,{timeout:30000});
   await expect(page.locator('[data-marker-id="tracking-reported-area"]')).toHaveCount(0);
+  await expect(page.getByText('Planned city route · not driving directions',{exact:true})).toBeVisible();
+  await expect(page.getByText(/km of the map pin/)).toHaveCount(0);
   const canvas=await map.locator('canvas').elementHandle();expect(canvas).not.toBeNull();
-  // An authorized synthetic obscured area, deliberately outside the original city frame.
-  const reported=async(latitude:number,longitude:number)=>checked(await data.service.from('provider_shipment_events').insert({shipment_id:data.shipment,status:'CREATED',event_type:'LOCATION',location_area:'Synthetic reported area',location_lat:latitude,location_lng:longitude,location_precision_km:3,location_source:'DEVICE_OBSCURED',created_by:data.actor.id}));
-  await reported(30,31);
+  // This synthetic obscured center lies offshore, outside both the route frame and nearby catalog coverage.
+  const reported=async(latitude:number,longitude:number)=>checked(await data.service.from('provider_shipment_events').insert({shipment_id:data.shipment,status:'CREATED',event_type:'LOCATION',location_area:'Around current device area',location_lat:latitude,location_lng:longitude,location_precision_km:3,location_source:'DEVICE_OBSCURED',created_by:data.actor.id}));
+  await reported(3,48);
   await page.getByRole('button',{name:'Open shipment progress',exact:true}).click();
   await page.getByRole('button',{name:'Refresh updates',exact:true}).click();
-  await expect(page.getByText('Approximate location · Within 3 km',{exact:true})).toBeVisible();
+  await expect(page.getByText('Reported approximate area · Within 3 km of the map pin',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Close shipment progress',exact:true}).click();
   const truck=page.locator('[data-marker-id="tracking-reported-area"]');
   await expect.poll(async()=>{
@@ -147,7 +157,7 @@ test('Expo phone Tracking fits the first reported area and preserves the camera 
   },{timeout:30000}).toBe(true);
   expect(await canvas!.evaluate(element=>element.isConnected)).toBe(true);
   const city=page.locator('[data-marker-id="tracking-city-0"]'),before=await city.boundingBox();expect(before).not.toBeNull();
-  await reported(30.1,31.1);
+  await reported(3.1,48.1);
   await page.getByRole('button',{name:'Open shipment progress',exact:true}).click();
   const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/tracking/sessions/${access.sessionId}`&&response.status()===200);
   await page.getByRole('button',{name:'Refresh updates',exact:true}).click();await refreshed;

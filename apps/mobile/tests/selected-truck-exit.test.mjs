@@ -83,7 +83,8 @@ test('wide capacity details share the map workspace and hardware Back returns to
  f.tree.children[0].props.onLayout({nativeEvent:{layout:{width:840}}});f.render();
  assert.ok(find('testID','capacity-side-inspector'));
  find('accessibilityLabel','Current Location').props.onPress();f.render();
- assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Within 20 km')));
+ assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Within 20 km of the map pin')));
+ assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Approximate, not live')));
  assert.ok(find('testID','capacity-vehicle-header'));
  assert.equal(nodes(f.tree).some(({node})=>node.type==='Modal'),false);
  assert.equal(f.back(),true);f.render();
@@ -211,16 +212,21 @@ test('the selected header keeps one vehicle identity and profile/contact actions
  assert.equal(nodes(f.tree).filter(({node})=>node.type==='Modal').length,0);assert.equal(f.selected,f.item,'closing details preserves selection');
 });
 
-test('last-reported location stays labelled historically and withdrawal dismisses its open sheet',()=>{
- const f=fixture(),item={...f.item,locationIsLastReported:true,locationSource:'GPS'};
+test('last-reported location shows its shared place and radius, and withdrawal dismisses its open sheet',()=>{
+ const f=fixture(),item={...f.item,locationIsLastReported:true,locationSource:'GPS',locationPlace:'Bahir Dar, Ethiopia',precisionKm:5,locationAge:'Location updated today'};
  f.setSelected(item);f.render();
  const location=nodes(f.tree).find(({node})=>node.props.accessibilityLabel==='Current Location').node;
  location.props.onPress();f.render();
  const visible=()=>nodes(f.tree).map(({node})=>node);
+ const text=visible().flatMap(node=>node.text||[]);
+ assert.ok(text.indexOf('Around Bahir Dar, Ethiopia')>=0);
+ assert.ok(text.indexOf('Within 5 km of the map pin')>text.indexOf('Around Bahir Dar, Ethiopia'));
  assert.ok(visible().some(node=>node.text?.includes('Last reported area')));
  assert.ok(visible().some(node=>node.text?.includes('GPS device')));
+ assert.ok(text.includes('Location updated: Today'));
  f.setSelected({...item,currentVisible:false});f.render();
  assert.ok(!visible().some(node=>node.type==='Modal'||node.props.accessibilityLabel==='Current Location'));
+ assert.ok(!visible().some(node=>node.text?.includes('Around Bahir Dar, Ethiopia')));
 });
 
 test('phone route pickers and compact signal sheets fit their contents while scheduled details stay full height',()=>{

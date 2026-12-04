@@ -32,6 +32,14 @@
 .workspace :global(.admin-operation-record-card dt) { font-size:.78rem; font-weight:600; text-transform:none; letter-spacing:0; }
 .workspace :global(.admin-operation-record-card dd) { font-size:.88rem; line-height:1.4; }
 .workspace :global(.admin-record-links .button) { min-height:44px; font-size:.8rem; }
+.trackingWorkspace { grid-column:1/-1; display:flex; align-items:flex-start; gap:16px; }
+.trackingMap { flex:1; min-width:0; }
+.trackingMap :global(.tracking-map-workspace) { margin:0; }
+.trackingWorkspace > :global(.admin-operation-actions) { flex:0 0 300px; }
+@media(max-width:760px) {
+ .trackingWorkspace { display:block; margin-bottom:10px; }
+ .trackingWorkspace > :global(.admin-operation-actions) { margin-top:10px; }
+}
 .workspace :global(.admin-support-queue),.workspace :global(.admin-support-team) { padding:16px; box-shadow:none; }
 .workspace :global(.admin-support-heading) { align-items:center; }
 .workspace :global(.support-agent-create) { max-height:min(680px,75vh); overflow-y:auto; }
