@@ -70,14 +70,14 @@ test('guest private Capacity entry preserves public history and does not request
  }finally{view.close();}
 });
 
-test('signed-out Private map ignores an obsolete visitor grant and loads examples with explicit sign-in and business signup',async()=>{
+test('signed-out Private map ignores an obsolete visitor grant and suggests business signup',async()=>{
  const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true});
  try{
   view.render();await settle();
   const tree=view.render();
   assert.equal(map(tree).props.examplePhoto,true);assert.equal(view.mapLoads.length,1);assert.equal(view.requests.length,0);
-  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in').props.href,'/account?from=capacity');
-  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.accessibilityLabel==='Build your network').props.href,'/signup?from=capacity&setup=business');
+  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in'),undefined);
+  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.accessibilityLabel==='Build your own network').props.href,'/signup?from=capacity&setup=business');
   assert.ok(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'));
  }finally{view.close();}
 });

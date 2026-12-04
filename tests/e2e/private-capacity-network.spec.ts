@@ -8,8 +8,9 @@ test('signed-out visitors can open the Private invitation without accessing Netw
   await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
   const entry=page.getByTestId('private-capacity-entry');
-  await expect(entry.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.')).toBeVisible({timeout:30_000});
-  await entry.getByRole('link',{name:'Sign in',exact:true}).click();
+  await expect(entry.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible({timeout:30_000});
+  await expect(entry.getByRole('link',{name:'Sign in',exact:true})).toHaveCount(0);
+  await page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
   await page.goto('/app/network');
   await expect(page).toHaveURL(/\/login/,{timeout:30_000});

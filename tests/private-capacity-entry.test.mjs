@@ -31,7 +31,9 @@ test('anonymous Private view stays selected and uses only the trusted sample Cap
  assert.deepEqual(h.calls.map(call=>call[0]),['public']);assert.equal(nodes(tree).filter(value=>value.type==='PrivateCapacityEntry').length,1);
  assert.equal(nodes(tree).some(value=>value.type==='PublicCapacityFeed'&&value.props.preview),true);
  const selected=nodes(tree).find(value=>value.type==='a'&&value.props.href==='/?view=private');assert.equal(selected.props['aria-current'],'page');
- assert.equal(nodes(tree).find(value=>value.type==='PublicHeader').props.user,null);
+ const header=nodes(tree).find(value=>value.type==='PublicHeader');
+ assert.equal(header.props.user,null);
+ assert.equal(header.props.signInFromCapacity,true);
  const metadata=await h.module.generateMetadata({searchParams:Promise.resolve({view:'private'})});assert.equal(metadata.privateView,true);
 });
 
@@ -47,11 +49,13 @@ test('public map and authorized business Private map retain their existing data/
  assert.equal(denied.calls.some(value=>value[0]==='private'),false);
 });
 
-test('Private preview contains the interactive sample and two explicit account actions',()=>{
- const component=load('src/components/private-capacity-entry.tsx',{Link:'Link',Text:'Text',styles:{}});
+test('Private preview contains the interactive sample and one signup action',()=>{
+ const component=load('src/components/private-capacity-entry.tsx',{Link:'Link',Text:'Text',Localized:'Localized',styles:{}});
  const tree=component.PrivateCapacityEntry({children:node('SampleFeed')}),all=nodes(tree);
  assert.ok(all.some(value=>value.type==='SampleFeed'));
- assert.deepEqual(all.filter(value=>value.type==='Link').map(value=>value.props.href),['/login?from=shared-capacity','/signup?audience=BUSINESS']);
+ assert.deepEqual(all.filter(value=>value.type==='Link').map(value=>value.props.href),['/signup?audience=BUSINESS']);
+ assert.ok(all.some(value=>value.type==='Text'&&value.props.message==='Build your own network'));
+ assert.ok(all.some(value=>value.type==='Localized'&&value.props['aria-label']==='Example Network'));
 });
 
 test('a signed-in broker goes directly to Private Network and sees licence guidance while review is pending',async()=>{

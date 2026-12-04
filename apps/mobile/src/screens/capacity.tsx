@@ -264,7 +264,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
       {!!error && !drawer && <View style={[styles.notice,{top:controlsHeight+20}]}><Text accessibilityRole="alert">{error}</Text><Pressable accessibilityRole="button" onPress={() => { resetResults(); setRevision(value => value + 1); }} style={styles.clear}><Text style={styles.link}>{t('Try again')}</Text></Pressable></View>}
       {!drawer && !loading && !error && items.length === 0 && (signedOutPrivate||mode === 'open' || sharedReady) && <View style={[styles.notice,{top:controlsHeight+20}]}><Text>{t(privateEmpty?(filters.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'):'No matching available vehicles.')}</Text>{networkHref?<Pressable accessibilityRole="button" onPress={()=>router.navigate(networkHref)} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t(business?'Add partners':'Open Network')}</Text></Pressable>:filterCount(peopleSearchFilters(filters))>0?<Pressable accessibilityRole="button" onPress={()=>setFiltersOpen(true)} style={{minHeight:44,justifyContent:'center'}}><Text style={styles.link}>{t('Review filters')}</Text></Pressable>:null}</View>}
     </View>}
-    {signedOutPrivate&&<View style={{paddingHorizontal:10,paddingVertical:5,backgroundColor:'white',gap:3}}><Copy message="See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners."/><View style={{flexDirection:'row',alignItems:'center',gap:12}}><AppLink href="/signup?from=capacity&setup=business" message="Build your network" accessibilityLabel={t('Build your network')} style={[styles.entryLink,{flex:1}]}/><AppLink href="/account?from=capacity" message="Sign in" style={[styles.entryLink,styles.secondaryEntryLink]}/></View></View>}
+    {signedOutPrivate&&<View style={styles.previewActions}><AppLink href="/signup?from=capacity&setup=business" message="Build your own network" accessibilityLabel={t('Build your own network')} style={styles.entryLink}/></View>}
     {filtersOpen&&canLoad&&<DiscoveryFilters initial={peopleSearchFilters(filters)} configurations={profileResult?.configurations||[...VEHICLE_CONFIGURATIONS]} privateBusiness={Boolean(business)} privateRoutes={mode==='private'} onClose={()=>setFiltersOpen(false)} onClearProfile={filters.provider||filters.truck||query?()=>{resetResults();setFilters(peopleSearchFilters(filters));setQuery('');}:undefined} onApply={next=>{setResult(null);setFilters({...next,provider:filters.provider,truck:filters.truck});setFiltersOpen(false);setRevision(v=>v+1);}}/>}
   </View>;
 }
@@ -279,8 +279,8 @@ const styles = StyleSheet.create({
   modeSelectedLabel:{color:palette.blue,fontWeight:'800'},
   entryPosition:{position:'absolute',top:0,right:12,bottom:0,left:12,justifyContent:'center',alignItems:'center'},
   entry:{width:'100%',maxWidth:380,padding:16,gap:12,borderRadius:10,borderWidth:1,borderColor:palette.border,backgroundColor:palette.surface,boxShadow:'0 3px 12px rgba(11,29,58,0.16)'},
+  previewActions:{paddingHorizontal:10,paddingVertical:5,backgroundColor:palette.surface},
   entryLink:{alignSelf:'stretch',minHeight:48,padding:12,borderRadius:8,backgroundColor:palette.blue,color:palette.surface,fontSize:16,lineHeight:22,fontWeight:'700',textAlign:'center'},
-  secondaryEntryLink:{backgroundColor:palette.surface,color:palette.ink,borderWidth:1,borderColor:palette.controlBorder},
   map:{flex:1},
   framedMap:{marginHorizontal:6,marginBottom:4,borderWidth:1,borderColor:palette.border,borderRadius:10,overflow:'hidden'},
   mapToolbar:{position:'absolute',top:8,left:8,right:8,gap:6},

@@ -1,7 +1,7 @@
 import {useContext,useEffect,useRef,useState,type PropsWithChildren} from 'react';
 import {Image,Keyboard,Modal,Pressable,ScrollView,StyleSheet,Text,View,type ImageStyle} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {router,usePathname,type Href} from 'expo-router';
+import {router,useGlobalSearchParams,usePathname,type Href} from 'expo-router';
 import {StatusBar} from 'expo-status-bar';
 import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
@@ -18,6 +18,8 @@ import {navigationHeaderEdges} from '../location/background-notice';
 
 export function NavigationShell({children}:PropsWithChildren){
  const account=useAccount(),language=useLanguage(),{t}=language,path=usePathname();
+ const {view}=useGlobalSearchParams<{view?:string}>();
+ const signInHref=path==='/'&&view==='private'?'/account?from=capacity':'/account';
  const updates=useChatUpdates();
  const noticeAbove=useContext(BackgroundNoticeLayout);
  const [menuState,setMenuState]=useState<{kind:'all'|'language';actorId:string|null}|null>(null),[keyboard,setKeyboard]=useState(false),[signingOut,setSigningOut]=useState(false),[error,setError]=useState('');
@@ -48,7 +50,7 @@ export function NavigationShell({children}:PropsWithChildren){
    <Pressable accessibilityRole="button" accessibilityLabel={t(providerMember?'Home':'Capacity')} onPress={()=>navigate(homeHref)} style={styles.brand}><Image source={require('../../assets/loadgistic-wordmark-on-white.png')} style={styles.wordmarkLogo as ImageStyle}/></Pressable>
    {member&&<ChatUpdatesButton/>}
    <IconButton icon="language" label={t('Language')} onPress={()=>open('language')}/>
-   {signedIn?<IconButton icon="user" label={t('Account')} onPress={()=>navigate(accountHref)}/>:<Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={()=>navigate('/account')} style={({pressed})=>[styles.signIn,pressed&&styles.pressed]}><Text style={styles.signInText}>{t('Sign in')}</Text></Pressable>}
+   {signedIn?<IconButton icon="user" label={t('Account')} onPress={()=>navigate(accountHref)}/>:<Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={()=>navigate(signInHref)} style={({pressed})=>[styles.signIn,pressed&&styles.pressed]}><Text style={styles.signInText}>{t('Sign in')}</Text></Pressable>}
   </View></SafeAreaView>
   <View style={styles.content}>{children}</View>
   {!keyboard&&<SafeAreaView edges={['bottom','left','right']} style={styles.bottomSafe}><View style={styles.tabs} accessibilityRole="tablist">{destinations.map(item=>{

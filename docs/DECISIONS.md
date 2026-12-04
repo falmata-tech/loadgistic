@@ -2634,4 +2634,5 @@ on its preferred corridor. Only the selected vehicle draws its route. Tracking
 retains validated workspace, origin and list-page context on the detail return.
 Only map clusters show counts. Search results and the fleet roster keep entries
 reachable when markers compete for room. The phone map opens directly to its
-workspace tabs, with the visitor explanation on the private preview.
+workspace tabs. The private preview has one signup action, and the header keeps
+the existing sign-in path.

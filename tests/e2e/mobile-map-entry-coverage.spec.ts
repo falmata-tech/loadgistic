@@ -21,7 +21,7 @@ test('Expo Capacity keeps full map and search controls without retired transport
   await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible({timeout:30000});
   await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30000});
   const map=await paintedMap(page),chat=page.getByRole('link',{name:'Need help with transport?',exact:true});
-  const [frame,tabs,attribution,signup]=await Promise.all([map.boundingBox(),page.getByRole('tab',{name:'Transport Network',exact:true}).boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox(),page.getByRole('link',{name:'Build your network',exact:true}).boundingBox()]);
+  const [frame,tabs,attribution,signup]=await Promise.all([map.boundingBox(),page.getByRole('tab',{name:'Transport Network',exact:true}).boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox(),page.getByRole('link',{name:'Build your own network',exact:true}).boundingBox()]);
   expect(frame&&tabs&&attribution&&signup).toBeTruthy();
   expect(frame!.y+frame!.height).toBeLessThanOrEqual(signup!.y);
   expect(signup!.y+signup!.height).toBeLessThanOrEqual(tabs!.y);

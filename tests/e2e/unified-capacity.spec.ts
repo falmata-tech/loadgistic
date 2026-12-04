@@ -14,7 +14,7 @@ test('Capacity choices lead to the public map and account sign-in',async({page},
   await choice.getByRole('link',{name:'Private Capacity Network'}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private',{timeout:30_000});
   await expect(page.getByTestId('private-capacity-entry')).toBeVisible({timeout:30_000});
-  await page.getByTestId('private-capacity-entry').locator('a[href="/login?from=shared-capacity"]').click();
+  await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
   await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
   await expect(page.getByText('Sign in to see vehicles your transport partners share with you.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Email me a code'})).toBeVisible();
@@ -73,7 +73,7 @@ test('signed-out Private Network entry is readable at narrow phone width in Amha
       entry.click(),
     ]);
     await expect(page.getByTestId('private-capacity-entry')).toBeVisible({timeout:30_000});
-    const signIn=page.getByTestId('private-capacity-entry').getByRole('link',{name:messages['Sign in'],exact:true});
+    const signIn=page.getByTestId('public-session-action').getByRole('link',{name:messages['Sign in'],exact:true});
     await expect(signIn).toHaveAttribute('href','/login?from=shared-capacity');
     await Promise.all([
       page.waitForURL(url=>url.pathname==='/login'&&url.searchParams.get('from')==='shared-capacity',{waitUntil:'domcontentloaded',timeout:30_000}),

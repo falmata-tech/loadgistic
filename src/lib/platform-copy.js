@@ -3,7 +3,6 @@ export const capacityIntroduction = Object.freeze({
   title: 'Plan freight with your transporters. Keep your customers informed',
   webDescription: 'See which vehicles have room on the routes you need. Once you agree on a load, follow it from pickup to delivery.',
   privateTitle: 'Private Capacity Network',
-  privateDescription: 'See available space and planned routes from the transporters you work with.',
 });
 
 export const signupBenefits = Object.freeze({

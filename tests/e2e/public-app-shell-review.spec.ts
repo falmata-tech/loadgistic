@@ -68,7 +68,7 @@ test('one company footer reserves map space and stays above phone navigation',as
       };
     },width<=360)).toEqual({mapAboveSignup:true,signupAboveFooter:true,attributionContained:true,controlsReachable:true,usableMap:true,noDocumentOverflow:true,canReachSignup:true,signupActionsFit:true});
     const signup=page.getByRole('region',{name:'Private Capacity Network',exact:true});
-    await expect(signup.getByRole('link',{name:'Build your network',exact:true})).toBeInViewport();
+    await expect(signup.getByRole('link',{name:'Build your own network',exact:true})).toBeInViewport();
     await expect(signup.getByRole('link',{name:'Sign in',exact:true})).toBeInViewport();
     await page.goto('/track',{waitUntil:'domcontentloaded'});
     await page.locator('.leaflet-control-attribution').waitFor();

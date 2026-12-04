@@ -15,9 +15,9 @@ test('Expo discovery and private example map keep business signup reachable at p
   await expect(directory.getByRole('link',{name:'View transporter profile'})).toHaveAttribute('href',/transporter\?handle=/);
   await page.getByRole('tab',{name:'Private Capacity Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Private Capacity Network'})).toHaveAttribute('aria-selected','true');
   await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
-  await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toBeVisible();
+  await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toHaveCount(0);
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);
-  const signup=page.getByRole('link',{name:'Build your network',exact:true});await signup.click({trial:true});await expect(signup).toHaveAttribute('href','/signup?from=capacity&setup=business');
+  const signup=page.getByRole('link',{name:'Build your own network',exact:true});await signup.click({trial:true});await expect(signup).toHaveAttribute('href','/signup?from=capacity&setup=business');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:info.outputPath('expo-private-'+width+'.png')});await signup.click();
   await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toHaveAttribute('aria-checked','true');
  }

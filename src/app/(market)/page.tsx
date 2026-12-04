@@ -107,10 +107,10 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   if(privateView&&broker?.kind==='BROKER'&&broker.permissions.capacity&&!filterError){
     try{laneFilters=savedLaneFilters(mapQuery);}catch{/* Invalid searches cannot become saved lanes. */}
   }
-  return <><PublicSiteIdentity/><PublicHeader user={user}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
+  return <><PublicSiteIdentity/><PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
     <header className={`market-introduction${user?'':' market-visitor-introduction'}`}>
       <h1>{discoveryWorkspace&&broker?broker.name:<Text message={privateView&&user?capacityIntroduction.privateTitle:capacityIntroduction.title}/>}</h1>
-      {!discoveryWorkspace&&<p><Text message={privateView&&user?capacityIntroduction.privateDescription:capacityIntroduction.webDescription}/></p>}
+      {!privateView&&!discoveryWorkspace&&<p><Text message={capacityIntroduction.webDescription}/></p>}
       {canViewShared?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
         <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Find Transporters"/></a>
         <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Private Capacity Network"/></a>

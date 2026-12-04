@@ -23,7 +23,7 @@ test('the network-led Market and About audiences fit and work in four languages'
     await page.screenshot({path:info.outputPath(`market-${locale}.png`)});
     await choices.getByRole('link',{name:translated('Private Capacity Network'),exact:true}).click();
     await expect(page.getByTestId('private-capacity-entry')).toBeVisible();
-    await page.getByTestId('private-capacity-entry').locator('a[href="/login?from=shared-capacity"]').click();
+    await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
     await expect(page).toHaveURL(/\/login\?from=shared-capacity/,{timeout:30_000});
     await expect(page.getByRole('heading',{name:translated('Sign in'),exact:true})).toBeVisible({timeout:30_000});
     await expect(page.getByText(translated('Sign in to see vehicles your transport partners share with you.'),{exact:true})).toBeVisible();
@@ -114,7 +114,7 @@ test('native About stays audience-led in four supported languages and preserves 
     await page.getByRole('tab',{name:translated(catalog,'Private Capacity Network'),exact:true}).click();
     await expect(page.getByRole('tab',{name:translated(catalog,'Private Capacity Network'),exact:true})).toHaveAttribute('aria-selected','true');
     await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
-    await expect(page.getByText(translated(catalog,'See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.'),{exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:translated(catalog,'Build your own network'),exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`native-network-${locale}.png`)});
     await page.goto('http://localhost:8084/about');

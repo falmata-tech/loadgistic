@@ -29,7 +29,7 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  const router={navigate:href=>calls.push({method:'navigate',href}),replace:href=>calls.push({method:'replace',href}),setParams:next=>{calls.push({method:'setParams',params:next});Object.assign(params,next);},canGoBack:()=>false};
  const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
  const common={BusinessPartners:'BusinessPartners',networkTrackingOrigin,withNetworkReturn,nativeNetworkDestination,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
-  useAccount:()=>account,useLocalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
+  useAccount:()=>account,useLocalSearchParams:()=>params,useGlobalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
   StyleSheet:{create:value=>value,absoluteFill:{}},Keyboard:{dismiss(){},addListener:()=>({remove(){}})},palette:{ink:'#0b1d3a'},
   languages:[],BackgroundNoticeLayout:{},navigationHeaderEdges:()=>['top'],blockChatReading(){},useChatUpdates:()=>({unreadCount:0,open(){}}),
  };
@@ -224,6 +224,16 @@ test('actual Home controls open default work from elsewhere and preserve a curre
   const view=runtime({path,params:{tab:'market',q:'Adama'}}),screen=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
   const tree=view.render(screen),home=find(tree,'Pressable',node=>node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel==='Home');assert.ok(home);home.props.onPress();find(tree,'Pressable',node=>node.props.accessibilityRole==='button'&&node.props.accessibilityLabel==='Home').props.onPress();
   assert.deepEqual(view.calls,path==='/account'?[]:[{method:'navigate',href:'/account?tab=capacity'},{method:'navigate',href:'/account?tab=capacity'}]);assert.equal(view.params.tab,'market');assert.equal(view.params.q,'Adama');
+ }
+});
+
+test('the top Sign in button keeps the capacity return only from the private preview',()=>{
+ for(const [params,href] of [[{view:'private'},'/account?from=capacity'],[{view:'directory'},'/account']]){
+  const view=runtime({session:null,path:'/',params});
+  const shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
+  const signIn=find(view.render(shell),'Pressable',node=>node.props.accessibilityLabel==='Sign in');
+  signIn.props.onPress();
+  assert.deepEqual(view.calls,[{method:'navigate',href}]);
  }
 });
 

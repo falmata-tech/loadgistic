@@ -82,9 +82,9 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const truckProfile=page.getByRole('link',{name:'Transporter profile'});await expect(truckProfile).toBeVisible();
  await expect(truckProfile).toHaveAttribute('href','/@'+sample.provider_handle);await truckProfile.click();await expect(page.getByRole('heading',{name:sample.provider_name,exact:true})).toBeVisible({timeout:30000});await expect(page.locator('#vehicle')).toHaveCount(0);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
- const signup=entry.getByRole('link',{name:'Build your network'});await expect(signup).toBeVisible();
+ const signup=entry.getByRole('link',{name:'Build your own network'});await expect(signup).toBeVisible();
  await expect(page.getByRole('link',{name:'Private Capacity Network',exact:true})).toHaveAttribute('aria-current','page');
- await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(1);
+ await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(0);
  const bounds=await signup.boundingBox();expect(bounds).toBeTruthy();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width+1);
  await page.screenshot({path:info.outputPath('private-preview.png')});await signup.click();
  await expect(page).toHaveURL(url=>url.pathname==='/signup'&&url.searchParams.get('audience')==='BUSINESS',{timeout:30000});
