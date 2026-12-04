@@ -20,6 +20,17 @@ export function networkTrackingHref(native,fields){
  const {kind:_kind,...ids}=origin;
  return (native?'/business-tracking':'/app/business/tracking')+'?'+new URLSearchParams(ids);
 }
+export function businessTrackingListQuery(values,workspaceId){
+ const query={};
+ const origin=networkTrackingOrigin(values);
+ if(origin&&origin.kind!=='invalid'&&origin.workspace===workspaceId){
+  const {kind:_kind,...ids}=origin;
+  Object.assign(query,ids);
+ }
+ const page=Number(typeof values.page==='string'?values.page:'');
+ if(Number.isInteger(page)&&page>1&&page<=10000)query.page=String(page);
+ return query;
+}
 // The link carries identifiers only. Names, vehicle numbers and stops always
 // come from the destination workspace's current, authorized projection.
 export function resolveNetworkTracking(origin,workspace,payload){

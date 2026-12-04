@@ -34,13 +34,13 @@ export function Field({label,message,onFocus,onBlur,style,...props}:TextInputPro
       style={[styles.input,style,focused&&styles.inputFocused]} />
   </View>;
 }
-export function Button({label,message,onPress,busy=false,disabled=false,secondary=false}:Label & {onPress:()=>void;busy?:boolean;disabled?:boolean;secondary?:boolean}) {
+export function Button({label,message,onPress,busy=false,disabled=false,secondary=false,compact=false}:Label & {onPress:()=>void;busy?:boolean;disabled?:boolean;secondary?:boolean;compact?:boolean}) {
   const {t}=useLanguage();
   const text=message===undefined?label:t(message);
   return <Pressable accessibilityRole="button" accessibilityLabel={text} accessibilityState={{disabled:busy||disabled,busy}}
     disabled={busy||disabled} onPress={onPress}
-    style={({pressed})=>[styles.button,secondary&&styles.secondary,pressed&&(secondary?styles.secondaryPressed:styles.buttonPressed),disabled&&styles.disabled]}>
-    {busy?<LoadingSpinner color={secondary?palette.blue:palette.surface}/>:<Text style={[styles.buttonText,secondary&&styles.secondaryText]}>{text}</Text>}
+    style={({pressed})=>[styles.button,secondary&&styles.secondary,compact&&styles.compactButton,pressed&&(secondary?styles.secondaryPressed:styles.buttonPressed),disabled&&styles.disabled]}>
+    {busy?<LoadingSpinner color={secondary?palette.blue:palette.surface}/>:<Text style={[styles.buttonText,secondary&&styles.secondaryText,compact&&styles.compactButtonText]}>{text}</Text>}
   </Pressable>;
 }
 export function ErrorText({ message }: { message: string }) { const {t}=useLanguage();return message ? <Text accessibilityRole="alert" style={styles.error}>{t(message)}</Text> : null; }
@@ -58,6 +58,8 @@ const styles = StyleSheet.create({
   secondary:{backgroundColor:palette.surface,borderColor:palette.controlBorder},
   secondaryPressed:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
   buttonText:{color:palette.surface,fontSize:16,fontWeight:'700',textAlign:'center'},
+  compactButton:{minHeight:44,paddingVertical:8,paddingHorizontal:10},
+  compactButtonText:{fontSize:13,lineHeight:18},
   secondaryText:{color:palette.ink},
   disabled:{opacity:0.5},
   error:{color:'#9d2525',lineHeight:22},

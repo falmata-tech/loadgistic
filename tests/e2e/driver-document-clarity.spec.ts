@@ -1,3 +1,4 @@
+import {capacityDetails,capacityIdentity} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {expect,test} from './browser-test';
 import {auditDeleteVehicles,auditFleetDriver,auditFleetProvider,auditLogin,checked,localAuditService} from './audit-helpers';
@@ -47,11 +48,11 @@ test('shared vehicle separates driver and vehicle review categories',async({page
   const viewer=await privateCapacityViewer(page,truck.vehicle_id);
   try{
   await page.goto(`/?view=private&truck=${encodeURIComponent(truck.id)}`);
-  await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  await page.getByRole('dialog',{name:'Vehicle and driver',exact:true}).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
-  await page.locator('#vehicle').getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  const sheet=page.getByRole('dialog',{name:'Vehicle and driver',exact:true});
-  await expect(sheet.locator('.truck-inspection-person.driver')).toContainText(truck.assigned_driver_first_name);
+  await capacityIdentity(page).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+  const identity=capacityIdentity(page.locator('#vehicle'));
+  await expect(identity).toContainText(truck.assigned_driver_first_name);
+  await identity.getByRole('button',{name:'Documents',exact:true}).click();
+  const sheet=capacityDetails(page,'Documents');
   for(const [label,key] of [['Driver documents','driver_verification_badges'],['Vehicle documents','truck_verification_badges']]){
     const badges=truck[key]||[];
     const reviewed=badges.filter((badge:any)=>badge.verified&&!badge.expired).length;

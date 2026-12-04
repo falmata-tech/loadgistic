@@ -14,6 +14,7 @@ import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
 import {TruckAuthorityBadges} from './truck-authority';
 import {ProfileOriginLink,returnedFromProfile} from './profile-origin-navigation';
 import {locationSourceLabel} from '@/lib/location-source.js';
+import {approximateLocationPlace} from '@/lib/place-labels.js';
 
 const TrackingLocationMapLeaflet=dynamic(()=>import('./tracking-location-map-leaflet'),{ssr:false,loading:()=> <SurfaceSkeleton kind="map" className="tracking-location-map-loading" label="Loading shipment map"/>});
 
@@ -30,15 +31,26 @@ export function TrackingLocationMap({shipment,children,showProgress=true}:{shipm
   const {t}=useTranslation();const [truckOpen,setTruckOpen]=React.useState(false),[ready,setReady]=React.useState(false),routeTitleId=React.useId();
   React.useEffect(()=>{setReady(true);if(returnedFromProfile('tracking'))setTruckOpen(true);},[]);
   const {route,location,truck}=shipment;
+  const place=approximateLocationPlace(location?.label);
+  const locationLabel=place?t('Around {place}',{place}):t('Reported approximate area');
+  const radiusLabel=location?t(route.length>=2?'Within {distance} km of the map pin':'Within {distance} km',{distance:location.radiusKm}):'';
+  const locationSource=locationSourceLabel(location?.source);
   return <section className="tracking-map-workspace" data-testid="tracking-map-workspace" aria-labelledby={routeTitleId}>
     <div className="tracking-map-stage">
-      {route.length>=2?<TrackingLocationMapLeaflet route={route} location={location} truck={truck} onTruckClick={()=>setTruckOpen(true)}/>:<div className="tracking-map-unavailable" role="status"><Text message="Saved route is unavailable."/></div>}
+      {route.length>=2?<TrackingLocationMapLeaflet route={route} location={location} locationLabel={locationLabel} radiusLabel={radiusLabel} truck={truck} onTruckClick={()=>setTruckOpen(true)}/>:<div className="tracking-map-unavailable" role="status"><Text message="Saved route is unavailable."/></div>}
       <div className="tracking-route-card"><h2 id={routeTitleId}><Text message="Shipment route"/></h2><ol>{route.map((point,index)=><li data-route-stop key={`${point.placeRef}-${index}`}><span className="tracking-route-number" aria-hidden="true">{index+1}</span><span><small><Text message={index===0?'Pickup':index===route.length-1?'Delivery':'Via city'}/></small><strong>{point.label}</strong></span>{index<route.length-1?<span className="tracking-route-arrow" aria-hidden="true">→</span>:null}</li>)}</ol></div>
       {truck?<button type="button" className="tracking-truck-button" disabled={!ready} aria-label={t('Open vehicle details')} onClick={()=>setTruckOpen(true)}><Truck aria-hidden="true"/><span><Text message="Vehicle and driver"/></span></button>:null}
       {showProgress?<TrackingProgressPanel status={shipment.status} recordedStatuses={shipment.recordedStatuses}>{children}</TrackingProgressPanel>:null}
     </div>
     <div className="tracking-map-caption">
-      {location?<p className="tracking-reported-area" data-location-radius-km={location.radiusKm}><LocateFixed aria-hidden="true"/><span><strong><Text message="Reported approximate area"/> · {location.label}</strong><small><Text message="Within {radius} km" values={{radius:location.radiusKm}}/>{location.demo===true?<> · <Text message="Demo location"/></>:null}{locationSourceLabel(location.source)?<> · <Text message={locationSourceLabel(location.source)}/></>:null}{location.updatedAt?<> · <Text message="Updated"/> <DisplayDate value={location.updatedAt} time/></>:null}</small></span></p>:<p><Text message={shipment.trackingMode==='LOCATION_AND_STATUS'&&!['COMPLETED','CANCELLED'].includes(shipment.status)?'Waiting for the Driver’s approximate location':'Saved shipment route'}/></p>}
+      {location?<p className="tracking-reported-area" data-location-radius-km={location.radiusKm}>
+        <LocateFixed aria-hidden="true"/>
+        <span><strong>{locationLabel}</strong><small>{radiusLabel}
+          {location.demo===true?<> · <Text message="Demo location"/></>:null}
+          {locationSource?<> · <Text message={locationSource}/></>:null}
+          {location.updatedAt?<> · <Text message="Updated"/> <DisplayDate value={location.updatedAt} time/></>:null}
+        </small></span>
+      </p>:<p><Text message={shipment.trackingMode==='LOCATION_AND_STATUS'&&!['COMPLETED','CANCELLED'].includes(shipment.status)?'Waiting for the Driver’s approximate location':'Saved shipment route'}/></p>}
       <p><Text message={location?"Vehicle circle shows an approximate location, not exact GPS.":"The line connects the saved pickup, passing-through and delivery cities."}/></p>
     </div>
     {truckOpen&&truck?<TrackingDetailDialog title="Vehicle and driver" closeLabel="Close vehicle details" onClose={()=>setTruckOpen(false)}><TrackingTruckSummary truck={truck}/></TrackingDetailDialog>:null}

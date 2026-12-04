@@ -5,6 +5,13 @@ function clean(value) {
   return String(value || '').trim().replace(/\s+/g, ' ');
 }
 
+/** Extract a place name from an authorized, already-obscured location label. */
+export function approximateLocationPlace(area) {
+  if (typeof area !== 'string') return '';
+  const place = clean(area).replace(/^Around(?: |$)/i, '');
+  return /^(approximate (area|location)|current device area|demo location)$/i.test(place) ? '' : place;
+}
+
 function normalized(value) {
   return clean(value)
     .toLowerCase()

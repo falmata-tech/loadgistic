@@ -139,13 +139,10 @@ function capacityScreen(){
 
 test('Capacity keeps the map full height with search and vehicle filters after transport chat retirement',()=>{
  const capacity=capacityScreen();let tree=capacity.render();
- const heading=nodes(tree).find(({node})=>node.type==='Text'&&node.props.children===capacityIntroduction.title);
- assert.ok(heading,'one brief heading identifies the capacity task');
- assert.equal(heading.node.props.accessibilityRole,'header');
- const intro=heading.ancestors.at(-1);
- const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
- assert.deepEqual(introductionText.map(({node})=>node.props.children),[capacityIntroduction.title],'the introduction shows only the heading and map choices');
  const tabs=nodes(tree).filter(({node})=>node.props.accessibilityRole==='tab');
+ const intro=tabs[0].ancestors.at(-2);
+ const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
+ assert.deepEqual(introductionText.map(({node})=>node.props.children),[],'visitor tabs use the space above the map');
  assert.equal(tabs.length,2);
  for(const {node} of tabs)assert.ok(style(node).minHeight>=44,'map choices keep a useful touch target');
  const workspace=find(tree,item=>item.props.testID==='capacity-map-workspace');

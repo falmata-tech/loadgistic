@@ -86,8 +86,11 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
   const [audience,setAudience]=useState<'PROVIDER'|'BUSINESS'>(setup==='business'||from==='workspaces'?'BUSINESS':'PROVIDER');
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [handoff, setHandoff] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const submit = async () => { if (busy) return; setBusy(true); setError(''); try { if (!handoff){setHandoff(await account.requestCode(email.trim()));} else {const next=await account.verifyCode(handoff, code.trim());if(!next)throw new Error('Sign-in changed. Please try again.');const target=completedSignInDestination(next,mode,audience,from,continuation);if(target!==path)router.replace(target);} } catch (error) { setError(message(error)); } finally { setBusy(false); } };
-  return <Page><Title message={mode==='LOGIN'?'Sign in':'Create an account'}/><Copy message={from==='workspaces'?(mode==='LOGIN'?'Sign in to view your invitations.':'Verify your email to view your invitations.'):from==='capacity'?'Sign in to see vehicles your transport partners share with you.':mode==='LOGIN'?'Enter your email to sign in securely.':'Choose your account type, then verify your email.'}/>
-    <ErrorText message={error || account.error} />
+  const accountError=mode==='SIGNUP'&&account.restoreRequiresSignIn&&!account.cleanupRequired?'':account.error;
+  return <Page><Title message={mode==='LOGIN'?'Sign in':'Create an account'}/><Copy message={mode==='SIGNUP'
+    ?(from==='workspaces'?'Verify your email to view your invitations.':'Choose your account type, then verify your email.')
+    :from==='workspaces'?'Sign in to view your invitations.':from==='capacity'?'Sign in to see vehicles your transport partners share with you.':'Enter your email to sign in securely.'}/>
+    <ErrorText message={error || accountError} />
     {account.cleanupRequired && <Button secondary message="Retry sign-out" onPress={() => { void account.signOut(); }} />}
     {mode==='SIGNUP'&&!handoff?<View accessibilityRole="radiogroup" style={{gap:8}}>{([
       ['BUSINESS','Plan freight with your transporters','Shipper / broker workspace','location'],

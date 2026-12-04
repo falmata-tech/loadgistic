@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Find Transporters is an opt-in public directory with base-city and preferred-corridor markers. Private Capacity Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Find New Transporters is an opt-in public directory with base-city and preferred-corridor markers. Your Dispatch Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 
@@ -69,6 +69,11 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 - Make layout and interaction hierarchy carry the explanation. Keep helper text
   short and use it for decisions, consequences and genuinely unfamiliar actions;
   do not cover weak structure with paragraphs that narrate the screen.
+- Keep the next action within easy reach. Put a deeper related task in a focused
+  view when it would otherwise bury the primary action below a long page. Keep
+  the current record and a visible return path in view, and restore the user's
+  selection, filters and place when they return. Review scroll and tab focus at
+  320 CSS pixels and in the affected native view.
 - A first-use or empty state must say what is missing, why it matters and the
   next useful action. An empty Capacity map must still orient a new provider or
   driver and lead them into publishing their first signal; never leave them to
@@ -103,9 +108,10 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   claimed personal aliases privately. Request a personal username only when
   entering a transporter, fleet-driver or platform-staff role.
 - Use one vehicle inspection order on every capacity map, including provider
-  profiles. Show Vehicle and driver, Current route, Planned routes and Preferred
-  routes. Place reported location under the vehicle. A fleet driver's identity
-  belongs to their assigned vehicle inside the eligible capacity view.
+  profiles. Show the vehicle and driver once in the header. List Current Location,
+  Current route, Planned routes and Preferred routes when available. A fleet
+  driver's identity belongs to their assigned vehicle inside the eligible
+  capacity view. Keep approximate location and its source and freshness together.
 - Disclose the example private network once per page. Allow visitors to browse
   vehicles, routes and existing photos. Contact, add-to-network and fresh-photo
   actions enter business signup. Keep source and permission checks on the server.
@@ -304,6 +310,13 @@ layout, navigation or map behavior matters and close the session after checking.
 
 ## Hands-on workflow verification
 
+- Complete the affected role and workflow checks on web and mobile before starting
+  a signed release build or submitting to a store. Use local development and
+  installed test builds for this work. Record actual task completion, permission
+  denials, desktop and phone visual checks, and native-specific acceptance. Test
+  a corrected workflow again before using a release build to verify it. Reuse an
+  existing signed artifact only when its executable inputs are identical to the
+  qualified source and its own installed-device checks pass.
 - Owner instruction, October20: agents may use actual Google Chrome to exercise
   Loadgistic web workflows without asking for browser permission each time.
   Verify the app, origin and environment first; use separate browser contexts

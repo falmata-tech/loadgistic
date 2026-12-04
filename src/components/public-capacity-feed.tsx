@@ -32,7 +32,7 @@ import {CapacityConfigurationPicker} from './capacity-configuration-picker';
 import {CapacityMultiOptions} from './capacity-multi-options';
 import { EthiopiaPlaceInput } from './ethiopia-place-input';
 import { PublicCapacityMap } from './public-capacity-map';
-import { MapTruckDetails } from './map-truck-details';
+import { MapTruckDocuments, MapTruckIdentity } from './map-truck-details';
 import {LoadingIndicator} from './loading-state';
 import {CapacitySearchResults,CapacityDocumentFilters} from './capacity-search-results';
 import {TRANSPORTER_SEARCH_DELAY_MS,transporterSearchQuery} from '@/lib/transporter-search.js';
@@ -111,14 +111,12 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   const [locationFeedback,setLocationFeedback]=React.useState('');
   const [filterOpen,setFilterOpen]=React.useState(false);
   const [controlsReady,setControlsReady]=React.useState(false);
-  const [profileReturn,setProfileReturn]=React.useState(null as ReturnType<typeof returnedFromProfile>);
   const drawerTrigger=React.useRef(null as HTMLButtonElement|null);
   const drawer=React.useRef(null as HTMLElement|null);
   const resultsScroll=React.useRef(null as HTMLDivElement|null);
   const savedResultsScroll=React.useRef(0);
   function selectTruck(id:string|null){
     pendingLinkedTruck.current=false;
-    setProfileReturn(null);
     selectedRef.current=id;
     selectedVehicle.current=capacityVehicleIdentity(allItems.find((item:any)=>item.id===id));
     if(id){if(!selectedId)savedResultsScroll.current=resultsScroll.current?.scrollTop||0;search.pause();setSelectedId(id);}
@@ -145,7 +143,6 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
       selectedRef.current=current?.id||returned.recordId;
       selectedVehicle.current=returned.vehicleId||null;
       setSelectedId(selectedRef.current);
-      setProfileReturn(returned);
     }
     restore();
     window.addEventListener('pageshow',restore);
@@ -356,6 +353,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   }
 
   const selected=items.find((item:any)=>item.id===selectedId)||null;
+  const selectedHasDocuments=selected&&Boolean(selected.authority||selected.driver_verification_badges?.length||selected.truck_verification_badges?.length);
   const businessWorkspaceId=/^\/api\/business-workspaces\/([0-9a-f-]{36})\/capacity$/.exec(apiPath)?.[1]||'';
   const locationActionLabel=locationState==='locating'
     ?'Finding your location…'
@@ -394,18 +392,41 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   </div></form>;
 
   const mapSurface=<section id="capacity-map-view" className="public-map-shell">
-        <div className="public-map-canvas"><PublicCapacityMap restoreVehicleDetails={Boolean(selected&&profileReturn&&(profileReturn.recordId===selected.id||profileReturn.vehicleId&&profileReturn.vehicleId===selected.vehicle_id))} examplePhoto={preview} workspaceId={businessWorkspaceId} trackingAllowed={trackingAllowed} rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'} items={items} examplesDisclosed={examplesDisclosed} ownSignalIds={ownSignalIds} viewer={viewer} selectedId={selectedId} keepItemsInView={Boolean(query.provider||query.truck)} onSelect={selectTruck} onDeselect={()=>{if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');else setSelectedId(null);}} onExplore={profileMap?undefined:explore} truckDetails={selected?<MapTruckDetails privateProfile={Boolean(businessWorkspaceId)} onProfile={profileMap} key={selected.vehicle_id||selected.id} examplePhoto={preview&&selected.account_is_demo===true} truck={selected} examplesDisclosed={examplesDisclosed}/>:null}/></div>
-        {feedback}
-      </section>;
+    <div className="public-map-canvas">
+      <PublicCapacityMap
+        workspaceInspector={privateAccountMap||preview||profileMap}
+        examplePhoto={preview}
+        workspaceId={businessWorkspaceId}
+        trackingAllowed={trackingAllowed}
+        rememberPublicView={!profileMap&&apiPath==='/api/public/capacity'}
+        items={items}
+        examplesDisclosed={examplesDisclosed}
+        ownSignalIds={ownSignalIds}
+        viewer={viewer}
+        selectedId={selectedId}
+        keepItemsInView={Boolean(query.provider||query.truck)}
+        onSelect={selectTruck}
+        onDeselect={()=>{
+          if(profileMap&&query.provider)window.location.assign('/@'+encodeURIComponent(query.provider)+'#fleet');
+          else setSelectedId(null);
+        }}
+        onExplore={profileMap?undefined:explore}
+        truckIdentity={selected?(openDocuments?:()=>void,documentsDialog?:boolean)=><MapTruckIdentity
+          key={selected.vehicle_id||selected.id}
+          truck={selected}
+          privateProfile={Boolean(businessWorkspaceId)}
+          onProfile={profileMap}
+          examplesDisclosed={examplesDisclosed}
+          openDocuments={openDocuments}
+          documentsDialog={documentsDialog}
+        />:undefined}
+        truckDocuments={selectedHasDocuments&&selected?<MapTruckDocuments truck={selected}/>:null}
+      />
+    </div>
+    {feedback}
+  </section>;
   if(profileMap&&!loading&&!error&&!items.length)return <p><Text message="This vehicle is no longer available here."/></p>;
-  if(profileMap)return <>
-    {selected?<div className="vehicle-profile-inspection">
-      <div className="truck-inspection-identity"><h3>{[selected.vehicle_make,selected.vehicle_model].filter(Boolean).join(' ')}</h3>
-        <small>{[selected.platform_number,selected.cargo_configuration&&t(selected.cargo_configuration),selected.assigned_driver_first_name].filter(Boolean).join(' · ')}</small>
-      </div>
-    </div>:null}
-    <div className="provider-map-workbench">{mapSurface}</div>
-  </>;
+  if(profileMap)return <div className="provider-map-workbench">{mapSurface}</div>;
   return <div className="market-workbench market-map-view capacity-drawer-workbench">
     <Form action={searchPath} prefetch={false} scroll={false} className="capacity-discovery-form" onSubmit={closeFilters}>
     {query.view==='private'?<input type="hidden" name="view" value="private"/>:null}

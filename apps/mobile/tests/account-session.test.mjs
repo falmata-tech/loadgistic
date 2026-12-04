@@ -83,6 +83,23 @@ test('authority denial never uses an otherwise valid session as a refresh fallba
   assert.equal(await h.controller.resume(),null);assert.equal(requests,2);
  }
 });
+test('a stale saved sign-in is distinct from other restore failures and clears after a fresh sign-in',async()=>{
+ const h=setup({request:async path=>{
+  if(path.endsWith('/refresh'))throw new ApiError(401,'SIGN_IN_REQUIRED','Please sign in again.');
+  return identity(2);
+ }});
+ assert.equal(await h.controller.refresh(),null);
+ assert.equal(h.stored(),null);
+ assert.equal(h.controller.snapshot().restoreRequiresSignIn,true);
+ assert.equal(h.controller.snapshot().cleanupRequired,false);
+ await h.controller.verifyCode('handoff','123456');
+ assert.equal(h.controller.snapshot().restoreRequiresSignIn,false);
+ assert.equal(h.controller.snapshot().error,'');
+ const unavailable=setup({request:async()=>{throw new ApiError(503,'SERVICE_UNAVAILABLE','Could not reconnect.');}});
+ await unavailable.controller.refresh();
+ assert.equal(unavailable.controller.snapshot().restoreRequiresSignIn,false);
+ assert.equal(unavailable.controller.snapshot().error,'Could not reconnect.');
+});
 test('an invalid refresh response or failed secure save cannot preserve a prior actor',async()=>{
  for(const failure of ['invalid','storage']){
   let next=false;const h=setup({write:async value=>{if(next&&failure==='storage')throw Error('locked');h.port.saved=value;},request:async(path)=>path.endsWith('/logout')?{}:next&&failure==='invalid'?{...identity(2),user:{...identity(2).user,role:'ADMIN'}}:identity(next?2:1)});

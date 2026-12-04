@@ -1,5 +1,16 @@
 # Current work and release status
 
+## December 4 — Transport Network and Android release candidate
+
+The local candidate keeps existing partners in Your Dispatch Network and
+opens transporter and vehicle details beside wide maps or in focused phone
+views. Manage partners and Tracking expose contextual return links. The local
+database is at migration 311 and the refreshed Sheger fleet publishes 15
+vehicles with 14 distinct ordered preferred corridors. Android version 1.3.1
+build 14 is the candidate. Check the Play Console release state before directing
+testers to update. The exact web release and hosted examples need their own
+deployment readback.
+
 Updated 2026-12-03. Start with the [product brief](PRODUCT_MASTER_PROMPT.md),
 [feature/test index](../specs/TRACEABILITY.md) and [local setup](LOCAL_SETUP.md).
 The [preserved November 11 checklist](PROGRESS_HISTORY_20261112.md) retains the

@@ -1,4 +1,6 @@
+import {capacityIdentity} from './capacity-drawer-helper';
 import {readFileSync} from 'node:fs';
+import {navigationMessages} from '../../apps/mobile/src/localization/navigation-messages';
 import {test,expect} from './browser-test';
 
 const preview=process.env.PLAYWRIGHT_EXPO_BASE_URL||'http://127.0.0.1:8084';
@@ -45,16 +47,26 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
  const {route:signal,area}=await preferredSignals(page);
 
  await page.goto(`/?view=private&truck=${encodeURIComponent(signal.id)}`,{waitUntil:'domcontentloaded',timeout:60_000});
- await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
+ await expect(capacityIdentity(page)).toBeVisible({timeout:45_000});
  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:45_000});
  const legend=page.locator('.public-map-legend');await expect(legend).toBeVisible();
  if(await legend.getAttribute('open')===null)await legend.locator('summary').click();
  await expectRouteLegend(legend);
- await expect.poll(()=>page.locator('.leaflet-tile-loaded').count(),{timeout:30_000}).toBeGreaterThan(5);
+ await expect.poll(()=>page.locator('.leaflet-container').evaluate(element=>{
+  const map=element.getBoundingClientRect();
+  const loaded=[...element.querySelectorAll<HTMLImageElement>('.leaflet-tile-loaded')].filter(tile=>tile.naturalWidth>0);
+  const covered=loaded.reduce((area,tile)=>{
+   const box=tile.getBoundingClientRect();
+   const width=Math.max(0,Math.min(box.right,map.right)-Math.max(box.left,map.left));
+   const height=Math.max(0,Math.min(box.bottom,map.bottom)-Math.max(box.top,map.top));
+   return area+width*height;
+  },0);
+  return map.width&&map.height?covered/(map.width*map.height):0;
+ }),{timeout:30_000}).toBeGreaterThan(.8);
  await page.screenshot({path:info.outputPath('web-preferred-corridor-phone.png'),scale:'css'});
 
  if(area){await page.goto(`/?view=private&truck=${encodeURIComponent(area.id)}`);
-  await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
+  await expect(capacityIdentity(page)).toBeVisible({timeout:45_000});
   const areaLegend=page.locator('.public-map-legend');if(await areaLegend.getAttribute('open')===null)await areaLegend.locator('summary').click();
   await expectRouteLegend(areaLegend);}
 
@@ -73,9 +85,11 @@ test('preferred route keeps planned capacity distinct on phone web and Expo',asy
  for(const [locale,name] of locales){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   await page.getByRole('button',{name:priorLabel,exact:true}).click();
-  await page.getByRole('radio',{name,exact:true}).click();
-  await page.getByRole('dialog').getByRole('button').click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const selectedLanguage=page.getByRole('radio',{name,exact:true});
+  await selectedLanguage.click();
+  await expect(selectedLanguage).toBeChecked();
+  await page.getByRole('button',{name:navigationMessages[locale]['Close menu'],exact:true}).click();
+  await expect(selectedLanguage).toHaveCount(0);
   await openPreferredRoute(page,signal,messages);
   await page.screenshot({path:info.outputPath(`expo-preferred-corridor-phone-${locale}.png`),scale:'css'});
   await page.getByRole('button',{name:messages['Close map signal details'],exact:true}).last().click();

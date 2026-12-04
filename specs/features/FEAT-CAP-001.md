@@ -1385,6 +1385,9 @@ Verification: `tests/e2e/truck-profile-layout.spec.ts`, including long content.
 
 ## On-demand selected-truck details — October 6 owner revision
 
+The later capacity inspection scenario replaces the separate identity button
+with a persistent header and uses Current Location for the permitted location view.
+
 Supersedes the earlier automatic truck-details drawer: it obscured selected signals.
 GIVEN a public or authorized private capacity map, WHEN a truck is selected,
 THEN close the results drawer and retain only the selected truck and its permitted
@@ -1461,15 +1464,67 @@ translations and expanded evidence may wrap and scroll without clipping.
 Preserve the centered modal, dismiss/return behavior and unchanged map camera.
 Focused desktop/phone review plus native static checks precede owner visual review.
 
+### Scenario: capacity inspection fits the workspace beside or above the map
+
+Given someone selects a vehicle in Your Dispatch Network, the signed-out
+capacity preview, or an authorized vehicle capacity profile\
+When the web map has room for two columns\
+Then the vehicle number, configuration and driver appear once in a dedicated
+header beside the map\
+And available Current Location, Current route, Planned routes and Preferred routes
+controls occupy the same workspace below the header\
+And available controls follow that order and use the same accents as their
+map signals\
+And the vehicle header has one call action when an authorized phone is available.
+Call driver uses the assigned driver's published callback. Call transporter uses
+the published provider callback when the driver's callback is unavailable\
+And an example vehicle has no call action. Network signup remains available from
+the example workspace\
+And opening a signal keeps map gestures and zoom available while its details
+scroll within the pane\
+And a compact window opens the same information in a labelled bottom sheet,
+with a visible close action, keyboard focus constrained to the sheet, and focus
+returned to the opening control upon dismissal\
+And returning from a scheduled trip to the planned routes restores focus to
+that trip, while closing details preserves the selected vehicle, map and filters\
+And the separate selection exit restores the full map and previous camera\
+And on a compact map, Back to map stays reachable while panning and restores
+keyboard focus to the map. Both zoom controls remain clear of map attribution\
+And the identity, locations, tracking and route photos obey the existing
+authorization and visibility rules.
+
+The Current Location action and radius open the same permitted last reported
+location view. A hidden or missing location does not show a replacement action.
+Documents and any authorized vehicle photo stay available from the header.
+On a compact native screen, the Current Location sheet fits its summary and
+keeps its close action visible while longer localized content scrolls.
+
+This replaces the earlier centered read-only detail modal in these web
+workspaces. Tests exercise desktop and compact inspection, map gestures,
+keyboard dismissal, and route-specific links and photos.
+
+### Scenario: Current route keeps the space and trip summary together
+
+Given a visitor or authorized private network member opens a current route\
+When the trip has departure and arrival times on the same East Africa Time day\
+Then the full weekday and date appear once above the two 12-hour times\
+And an overnight trip shows the full date on each time\
+And the estimate and its update time appear together\
+And a compact verification status opens the full tracking evidence and trust guidance\
+And ordered stops remain readable alongside a compact row of permitted Tracking
+and trip-photo actions\
+And opening a trip photo preserves the selected route when the viewer returns\
+And route details do not repeat the vehicle header's call action.
+
 ### Scenario: public vehicle details preserve contact and review tasks on native
 
 Given the same eligible vehicle is selected on web, Expo Web or Android\
-When Vehicle details opens\
-Then the assigned Driver's published first name and valid public callback phone
-appear with a reachable Call driver action\
+When its inspection header appears\
+Then the assigned driver's published first name and valid public callback phone
+are available with a reachable Call driver action\
 And only when that phone is absent may an explicitly published provider phone
 offer the existing provider Call action\
-And Driver and Vehicle document groups show the same available review counts,
+And opening Documents shows the same available Driver and Vehicle review counts,
 categories, dates and expired/unreviewed states\
 And the Profile action leads to the Transport Provider's account documents\
 And each group expands inside the bounded modal without hiding its close action\

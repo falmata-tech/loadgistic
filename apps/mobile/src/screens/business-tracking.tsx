@@ -1,5 +1,5 @@
 import {networkTrackingOrigin,resolveNetworkTracking,type NetworkTrackingOrigin,type TrackingSuggestion} from '../../../../src/lib/tracking-sessions/network-origin.js';
-import {partnerApiPath,type PartnerWorkspace} from '../../../../src/lib/partner-workspace.js';
+import {partnerApiPath,privatePartnersHref,type PartnerWorkspace} from '../../../../src/lib/partner-workspace.js';
 import {formatDeviceDate} from '../localization/device-date';
 import {useState} from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -37,21 +37,23 @@ export default function BusinessTracking(){
  return <Shipments key={`${account.session.user.id}:${workspace.id}:${workspace.membershipRevision}`} workspaceId={workspace.id} canCreate={workspace.permissions.team}/>;
 }
 function UnavailableOrigin(){
- return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/?view=private" message="Private Capacity Network"/></Page>;
+ return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/?view=private" message="Your Dispatch Network"/></Page>;
 }
 function NetworkTracking({origin,workspace}:{origin:Exclude<NetworkTrackingOrigin,{kind:'invalid'}>;workspace:PartnerWorkspace}){
+ const {t}=useLanguage();
+ const partnerBack=origin.kind==='partner'?<Button secondary label={t('Back')+' · '+t('Manage partners')} onPress={()=>{if(router.canGoBack())router.back();else router.replace(privatePartnersHref('connections','',workspace.id));}}/>:null;
  const path=origin.kind==='route'?'/api/business-workspaces/'+workspace.id+'/capacity?'+(origin.vehicle?'vehicle='+encodeURIComponent(origin.vehicle):'truck='+origin.report):partnerApiPath('/api/account-connections',workspace);
  const query=useAccountQuery(path);
- if(query.loading)return <Page><LoadingSpinner/></Page>;
- if(query.error)return <Page><ErrorText message={query.error}/><Button secondary message="Retry" onPress={()=>void query.reload()}/></Page>;
+ if(query.loading)return <Page>{partnerBack}<LoadingSpinner/></Page>;
+ if(query.error)return <Page>{partnerBack}<ErrorText message={query.error}/><Button secondary message="Retry" onPress={()=>void query.reload()}/></Page>;
  const suggestion=resolveNetworkTracking(origin,workspace,query.data);
  if(!suggestion)return <UnavailableOrigin/>;
- return <Shipments workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team} suggestion={suggestion}/>;
+ return <Shipments workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team} suggestion={suggestion} partnerBack={partnerBack}/>;
 }
-function Shipments({workspaceId,canCreate,suggestion}:{workspaceId:string;canCreate:boolean;suggestion?:TrackingSuggestion}){
+function Shipments({workspaceId,canCreate,suggestion,partnerBack}:{workspaceId:string;canCreate:boolean;suggestion?:TrackingSuggestion;partnerBack?:React.ReactNode}){
  const {t}=useLanguage(),[page,setPage]=useState(1),query=useAccountQuery<BusinessTrackingList>(`/api/business-workspaces/${workspaceId}/tracking?page=${page}`);
  let data:BusinessTrackingList|null=null;let invalid='';try{if(query.data)data=parseBusinessTrackingList(query.data,workspaceId);}catch{invalid=t('Could not load shipment updates. Please try again.');}
- return <Page><Title message="Tracking"/>{suggestion&&<View style={{gap:4}}><Title>{suggestion.label}</Title>{!!suggestion.stops.length&&<Copy>{suggestion.stops.join(' → ')}</Copy>}</View>}<AppLink href={{pathname:'/business-tracking',params:{view:'personal'}}} message="Shipments shared with my account"/><BusinessTrackingSessions workspaceId={workspaceId} canCreate={canCreate} initialVehicleSearch={suggestion?.query}/>
+ return <Page>{partnerBack}<Title message="Tracking"/>{suggestion&&<View style={{gap:4}}><Title>{suggestion.label}</Title>{!!suggestion.stops.length&&<Copy>{suggestion.stops.join(' → ')}</Copy>}</View>}<AppLink href={{pathname:'/business-tracking',params:{view:'personal'}}} message="Shipments shared with my account"/><BusinessTrackingSessions workspaceId={workspaceId} canCreate={canCreate} initialVehicleSearch={suggestion?.query}/>
   <ErrorText message={query.error||invalid}/>{query.loading&&<LoadingSpinner/>}{!!(query.error||invalid)&&<Button secondary message="Refresh updates" onPress={()=>{void query.reload();}}/>}
   {data?.shipments.map(shipment=><Pressable key={shipment.id} accessibilityRole="button" onPress={()=>router.push({pathname:'/business-shipment',params:{id:shipment.id}})} style={{paddingVertical:17,borderBottomWidth:1,borderColor:palette.border,gap:7}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><AppIcon name="route" color={palette.blue}/><Text style={{flex:1,fontSize:16,fontWeight:'700',color:palette.ink}}>{shipment.origin} → {shipment.destination}</Text><AppIcon name="next"/></View>{isDemoTrackingShipment(shipment.id)&&<TrackingDemoLabel/>}<Text style={{fontSize:13,fontWeight:'600',color:palette.blue}}>{t(statusLabel(shipment.status))}</Text><Text style={{fontSize:14,lineHeight:20,color:palette.muted}}>{shipment.cargo}</Text></Pressable>)}
   {data&&!data.total&&<><Copy message="No shipments shared yet"/><Copy message="When a shipment owner shares tracking with your workspace, it will appear here."/></>}

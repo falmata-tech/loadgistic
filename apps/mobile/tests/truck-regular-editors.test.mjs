@@ -1,5 +1,5 @@
 import {capacityRouteStyle} from '../../../src/lib/capacity-route-style.js';
-import {routeReportTime} from '../../../src/lib/capacity-space-estimate.js';
+import {currentRouteSchedule,routeReportTime} from '../../../src/lib/capacity-space-estimate.js';
 import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import {capacitySetupSteps,nextCapacitySetup} from '../../../src/lib/capacity-setup.js';
 import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js';
@@ -281,7 +281,7 @@ test('native failed Preferred area save retains Area wording and the same scoped
 function publicMap(locale='en',overrides={}){
  const view=renderer();
  const catalog=locale==='en'?{}:JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),translated=[],t=(message,values)=>{translated.push(message);return translateMessage(catalog,message,values);};
- const component=view.compile('../src/components/CapacityMap.tsx',{...common,RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',routeReportTime,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,useLanguage:()=>({t,locale}),memo:value=>value,useLayoutEffect(){},useWindowDimensions:()=>({width:390,height:844}),GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{focused:true},onLayout(){},onRegionDidChange(){}}),CapacityTruckContact:'CapacityTruckContact',CapacityTruckDetails:'CapacityTruckDetails',DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,focusedMarkers,capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,capacityMarkerOffsets,capacityDetailFrame,capacityStatusPresentation,apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).default;
+ const component=view.compile('../src/components/CapacityMap.tsx',{...common,RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',currentRouteSchedule,routeReportTime,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,capacityPositionSource,capacityPositionSourceLabel,locationSourceColor,useLanguage:()=>({t,locale}),memo:value=>value,useLayoutEffect(){},useWindowDimensions:()=>({width:390,height:844}),useSafeAreaInsets:()=>({top:0,bottom:0,left:0,right:0}),GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{focused:true},onLayout(){},onRegionDidChange(){}}),CapacityTruckContact:'CapacityTruckContact',CapacityTruckDetails:'CapacityTruckDetails',DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,focusedMarkers,capacityMapData,capacityStatuses,capacityColors,capacitySourceIds,capacityLayerIds,capacityMarkerOffsets,capacityDetailFrame,capacityStatusPresentation,apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).default;
  const item={id:'partial-area',status:'PARTIAL',geometry:'RADIUS',currentVisible:true,latitude:null,longitude:null,precisionKm:10,currentPoints:[{latitude:9.2,longitude:38.7,label:'Sululta'},{latitude:8.8,longitude:39,label:'Bishoftu'},{latitude:8.9,longitude:38.6,label:'Sebeta'}],regular:[],capacityAge:'Capacity updated earlier',locationAge:'Not reported yet',configuration:'Pickup truck',...overrides};
  return{item,t,translated,render:selected=>view.render(component,{items:[item],selected,onSelect(){},onDeselect(){}})};
 }
@@ -293,15 +293,18 @@ for(const locale of ['am','om'])for(const entry of freshnessCases){
  test(`native map freshness labels localize ${locale} ${entry.name}`,()=>{
   const h=publicMap(locale,{geometry:'ROUTE',latitude:9,longitude:38,capacityAge:entry.capacity,locationAge:entry.location}),expectedCapacity=h.t('Capacity updated: {age}',{age:h.t(entry.ageKey,{days:2})}),expectedLocation=h.t('Location updated: {age}',{age:h.t(entry.ageKey,{days:1})});
   let tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel?.startsWith(h.t('Current route'))).props.onPress();tree=h.render(h.item);const capacity=renderedStrings(tree);
-  find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Close map signal details')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Vehicle and driver')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Approximate location')).props.onPress();tree=h.render(h.item);const location=renderedStrings(tree);
+  find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Close map signal details')).props.onPress();tree=h.render(h.item);find(tree,'Pressable',node=>node.props.accessibilityLabel===h.t('Current Location')).props.onPress();tree=h.render(h.item);const location=renderedStrings(tree);
   assert.deepEqual([capacity.includes(expectedCapacity),location.includes(expectedLocation)],[true,true]);assert.ok(!h.translated.includes('Sululta'),'catalog place labels remain records');
  });
  test(`native vehicle freshness labels localize ${locale} ${entry.name} without translating records`,()=>{
   const view=renderer(),catalog=JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),translated=[],t=(message,values)=>{translated.push(message);return translateMessage(catalog,message,values);};
   const screen=view.compile('../src/components/capacity-truck-details.tsx',{...common,localizedUpdateLabel,useLanguage:()=>({t,locale}),TruckAuthorityBadges:'TruckAuthorityBadges',PublicCardImage:'PublicCardImage',apiOrigin:'https://local.invalid',vehicleConfigurationImage:()=>'/truck.png'}).CapacityTruckDetails;
   const truck={provider:'Capacity updated today',driver:'Location updated today',truck:'Record vehicle',configuration:'Pickup truck',status:'PARTIAL',driverKind:'Company driver',driverPhone:'',providerPhone:'',handle:'',portrait:'',sharingMode:'',ownerDocumentsLabel:'Owner documents',ownerBadges:[],driverBadges:[],truckBadges:[],currentVisible:true,capacityAge:entry.capacity,locationAge:entry.location};
-  let tree=view.render(screen,{truck}),text=renderedStrings(tree);assert.deepEqual([text.includes(t('Capacity updated: {age}',{age:t(entry.ageKey,{days:2})})),text.includes(t('Location updated: {age}',{age:t(entry.ageKey,{days:1})}))],[true,true]);assert.ok(text.includes(truck.provider)&&text.includes(truck.driver));assert.ok(!translated.includes(truck.provider)&&!translated.includes(truck.driver),'only owned freshness fields use the formatter');
-  tree=view.render(screen,{truck:{...truck,currentVisible:false}});assert.ok(!renderedStrings(tree).includes(t('Location updated: {age}',{age:t(entry.ageKey,{days:1})})),'hidden location freshness stays hidden');
+  const tree=view.render(screen,{truck,showAvailability:true}),text=renderedStrings(tree);
+  const capacity=t('Capacity updated: {age}',{age:t(entry.ageKey,{days:2})});
+  assert.ok(text.includes(capacity));
+  assert.ok(text.includes(truck.driver+' · '+truck.provider));assert.ok(!translated.includes(truck.provider)&&!translated.includes(truck.driver),'only owned freshness fields use the formatter');
+  assert.ok(!renderedStrings(view.render(screen,{truck:{...truck,currentVisible:false},showAvailability:true})).includes(capacity),'private freshness stays hidden');
  });
 }
 test('native selected legacy Planned area hides its layer without inventing a location',()=>{
@@ -309,7 +312,7 @@ test('native selected legacy Planned area hides its layer without inventing a lo
  const source=find(tree,'GeoJSONSource',node=>node.props.id==='selected-signals');
  assert.equal(source?.props.data.features.length||0,0);
  assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Planned area'),undefined);
- assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Approximate location'),undefined);
+ assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Current Location'),undefined);
 });
 test('native overview exposes a compact expandable map key for the same status and geometry vocabulary',()=>{
  const h=publicMap();let tree=h.render(null);const action=find(tree,'Pressable',node=>node.props.accessibilityLabel==='Map key');assert.ok(action);assert.equal(action.props.accessibilityState.expanded,false);action.props.onPress();tree=h.render(null);assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Map key').props.accessibilityState.expanded,true);

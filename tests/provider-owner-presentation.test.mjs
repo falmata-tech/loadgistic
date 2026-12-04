@@ -46,7 +46,7 @@ test('provider Home puts authorized work first and keeps Market last with explic
   [{drivesTruck:false,canManageFleet:false},['market'],'market'],
  ]){
   assert.deepEqual(providerHomeTabs(capabilities).map(tab=>tab.id),ids);
-  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Find Transporters');
+  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Find New Transporters');
   assert.equal(providerHomeTab(capabilities),work);
   assert.equal(providerHomeTab(capabilities,'unknown'),work);
   for(const id of ids)assert.equal(providerHomeTab(capabilities,id),id);
@@ -219,7 +219,7 @@ test('employed My truck exposes its scoped documents and returns to Home for dri
 
 test('mobile members can open Support directly from Menu without notification history',()=>{
  const view=runtime(),navigations=[],session={state:'ACTIVE',user:{id:'employee',role:'DRIVER',operatingModel:'COMPANY_DRIVER'},access:{granted:true}};
- const ports={router:{navigate:path=>navigations.push(path)},require:()=>({}),useContext:()=>false,useAccount:()=>({session}),useChatUpdates:()=>({unreadCount:0,open(){}}),BackgroundNoticeLayout:{},navigationHeaderEdges:()=>[],useNavigation:()=>({navigate(){}}),usePathname:()=>'/account',hasWorkspace,activeDestination,isWorkspace,navigationTarget,publicDestinations,phoneDestinations,aboutDestination,workspaceDestinations,workspaceRoleLabel,StatusBar:'StatusBar',ChatUpdatesButton:'ChatUpdatesButton',ExternalButton:'ExternalButton',languages:[],Keyboard:{dismiss(){},addListener:()=>({remove(){}})}};
+ const ports={router:{navigate:path=>navigations.push(path)},require:()=>({}),useContext:()=>false,useAccount:()=>({session}),useChatUpdates:()=>({unreadCount:0,open(){}}),BackgroundNoticeLayout:{},navigationHeaderEdges:()=>[],useNavigation:()=>({navigate(){}}),usePathname:()=>'/account',useGlobalSearchParams:()=>({}),hasWorkspace,activeDestination,isWorkspace,navigationTarget,publicDestinations,phoneDestinations,aboutDestination,workspaceDestinations,workspaceRoleLabel,StatusBar:'StatusBar',ChatUpdatesButton:'ChatUpdatesButton',ExternalButton:'ExternalButton',languages:[],Keyboard:{dismiss(){},addListener:()=>({remove(){}})}};
  const screen=view.compile('apps/mobile/src/components/navigation-shell.tsx',ports).NavigationShell;
  let tree=view.render(screen);find(tree,'Pressable',node=>node.props.accessibilityLabel==='More').props.onPress();tree=view.render(screen);
  assert.ok(find(tree,'Text',node=>node.props.children?.includes('Support')));find(tree,'Pressable',node=>find(node,'Text',text=>text.props.children?.includes('Support'))).props.onPress();assert.deepEqual(navigations,['/support']);

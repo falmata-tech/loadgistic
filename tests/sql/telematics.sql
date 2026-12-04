@@ -1,5 +1,24 @@
 -- FEAT-GPS-001 / ADR-080. Own synthetic identities/devices; every write rolls back.
 begin;
+do $catalog$
+declare nearby jsonb;far jsonb;
+begin
+ -- A controlled catalog edge keeps the distance test independent of expanded coverage.
+ insert into public.place_catalog(id,name,normalized_name,place_type,latitude,longitude,source,country_name,country_code)
+ values('test312:catalog-edge','Catalog edge fixture','catalog edge fixture','town',0,-30,'TEST','Ethiopia','ET');
+ nearby:=public.provider_capacity_nearest_place(0,-29.78);
+ far:=public.provider_capacity_nearest_place(0,-29.76);
+ if nearby->>'place_ref' is distinct from 'test312:catalog-edge'
+  or nearby->>'place_label' is distinct from 'Catalog edge fixture, Ethiopia'
+  or far->>'place_ref' is not null or far->>'place_label' is distinct from 'current device area'
+  or public.provider_capacity_nearest_place(91,0) is not null
+ then raise exception 'CATALOG_DISTANCE_OR_FALLBACK_CHANGED';end if;
+ if not has_function_privilege('service_role','provider_capacity_nearest_place(double precision,double precision)','EXECUTE')
+  or has_function_privilege('anon','provider_capacity_nearest_place(double precision,double precision)','EXECUTE')
+  or has_function_privilege('authenticated','provider_capacity_nearest_place(double precision,double precision)','EXECUTE')
+  or has_function_privilege('service_role','apply_telematics_capacity_location(uuid)','EXECUTE')
+ then raise exception 'CATALOG_LOCATION_PRIVILEGES_CHANGED';end if;
+end $catalog$;
 create function pg_temp.gps_denied(statement text,expected text) returns void language plpgsql as $$
 declare denied boolean:=false;before_state jsonb;
 begin
@@ -19,7 +38,7 @@ declare owner_id uuid:=gen_random_uuid();other_owner uuid:=gen_random_uuid();emp
  org_id uuid:=gen_random_uuid();other_org uuid:=gen_random_uuid();gateway_id uuid:=gen_random_uuid();real_gateway uuid:=gen_random_uuid();
  digest text:=encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex');real_digest text:=encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex');
  truck uuid;other_truck uuid;replacement uuid;device uuid;real_device uuid;revision text;selection_revision text;capacity_id uuid;
- result jsonb;command jsonb;fix jsonb;rows jsonb;job jsonb;step jsonb;engine_command jsonb;published jsonb;old_assignment uuid;
+ result jsonb;command jsonb;fix jsonb;rows jsonb;job jsonb;step jsonb;engine_command jsonb;published jsonb;old_assignment uuid;nearby_place jsonb;
  stamp timestamptz;nonce uuid:=gen_random_uuid();location_time timestamptz;broker_actor uuid:=gen_random_uuid();broker_workspace uuid;connection_id uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at,last_sign_in_at,raw_app_meta_data,raw_user_meta_data) values
@@ -92,6 +111,11 @@ begin
  select payload into published from public_capacity_page(jsonb_build_object('capacity_id',capacity_id));
  if published->>'location_source' is distinct from 'TELEMATICS' or published::text like '%990000000000151%' or published ? 'speedKph' or published ? 'attributes'
   or exists(select 1 from capacities where id=capacity_id and location_lat=9.031 and location_lng=38.748) then raise exception 'PUBLIC_GPS_PRIVACY_BROKEN';end if;
+ select provider_capacity_nearest_place(c.location_lat,c.location_lng) into nearby_place from capacities c where c.id=capacity_id;
+ if nearby_place->>'place_ref' is null or not exists(select 1 from capacities c where c.id=capacity_id
+  and c.location_place_ref=nearby_place->>'place_ref' and c.location_area='Around '||(nearby_place->>'place_label'))
+  or published->>'location_area' is distinct from 'Around '||(nearby_place->>'place_label')
+ then raise exception 'GPS_NAMED_LOCATION_MISSING';end if;
  select item into rows from jsonb_array_elements(telematics_workspace(owner_id,1)->'devices') item where item->>'id'=device::text;
  if rows->'position'->>'alarm' is distinct from 'vibration' then raise exception 'PRIVATE_ALARM_MISSING';end if;
  connection_id:=(request_account_connection(broker_actor,'ORGANIZATION',org_id)->>'id')::uuid;
@@ -100,7 +124,8 @@ begin
  select payload into rows from account_capacity_filtered_page(broker_actor,repeat('d',64),null,null,100,'{}') r where r.payload->>'vehicle_id'=truck::text;
  if rows is null or rows->>'location_source' is distinct from 'TELEMATICS' or rows::text like '%990000000000151%'
   or rows ? 'manualPoint' or rows ? 'speedKph' or rows ? 'attributes'
-  or(rows->>'location_lat'='9.031' and rows->>'location_lng'='38.748') then raise exception 'RECIPIENT_GPS_PROVENANCE_OR_PRIVACY';end if;
+  or(rows->>'location_lat'='9.031' and rows->>'location_lng'='38.748')
+  or rows->>'location_area' is distinct from 'Around '||(nearby_place->>'place_label') then raise exception 'RECIPIENT_GPS_PROVENANCE_OR_PRIVACY';end if;
  if (account_capacity_search_results(broker_actor,repeat('d',64),'{}',1)->>'total')::integer<1 then raise exception 'RECIPIENT_SEARCH_GPS_SOURCE_MISSING';end if;
  if exists(select 1 from account_capacity_filtered_page(other_owner,repeat('e',64),null,null,100,'{}') r where r.payload->>'vehicle_id'=truck::text)
   then raise exception 'UNAUTHORIZED_GPS_RECIPIENT_VISIBLE';end if;
@@ -147,7 +172,7 @@ begin
  if exists(select 1 from jsonb_array_elements(telematics_workspace(other_owner,1)->'vehicles') item where item->>'id'=truck::text)
   then raise exception 'SAVED_MANUAL_POINT_CROSS_OWNER';end if;
  select payload into published from public_capacity_page(jsonb_build_object('capacity_id',capacity_id));
- if published->>'location_source' is not null or published->>'location_lat' is not null or published->>'location_lng' is not null
+ if published->>'location_source' is not null or published->>'location_lat' is not null or published->>'location_lng' is not null or published->>'location_area' is not null
   or published::text like '%manualPoint%' or published::text like '%manual_latitude%'
   then raise exception 'SAVED_MANUAL_POINT_PUBLIC_LEAK';end if;
  select location_updated_at into location_time from capacities where id=capacity_id;

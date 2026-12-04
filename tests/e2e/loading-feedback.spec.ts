@@ -1,18 +1,20 @@
 import {openCapacityFilters,openCapacityFilterDialog} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
+import type {Locator} from 'playwright-core';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
 
 const folder=path.resolve('artifacts/loading-review-2026-09-21');
 
-async function mapFrame(page:any){
-  return page.evaluate(()=>{
-    const map=document.querySelector('.public-map-shell')!.getBoundingClientRect();
-    const footer=document.querySelector('body>.site-copyright')!.getBoundingClientRect();
-    const navigation=document.querySelector('.public-mobile-nav');
-    const bottom=navigation&&getComputedStyle(navigation).display!=='none'?navigation.getBoundingClientRect().top:innerHeight;
-    return {mapHeight:map.height,footerTop:footer.top,mapClear:map.bottom<=footer.top+1,
-      footerClear:footer.bottom<=bottom+1,noOverflow:document.documentElement.scrollHeight<=innerHeight+2};
+async function mapFrame(map:Locator){
+  return map.evaluate(element=>{
+    const bounds=element.getBoundingClientRect();
+    const footer=document.querySelector('body>.site-copyright');
+    const boundary=innerWidth<=760?document.querySelector('.public-mobile-nav'):footer;
+    const edge=boundary?.getBoundingClientRect();
+    return {mapHeight:bounds.height,bottomEdge:edge?.top??null,mapClear:Boolean(edge&&bounds.bottom<=edge.top+1),
+      bottomClear:Boolean(edge&&edge.height>0&&edge.bottom<=innerHeight+1),footerVisible:Boolean(footer?.getClientRects().length),
+      noOverflow:document.documentElement.scrollHeight<=innerHeight+2};
   });
 }
 
@@ -29,10 +31,9 @@ test('map loading placeholder resembles the map before its client code arrives',
     await expect(skeleton.locator('.skeleton-map-canvas')).toBeVisible();
     await expect(skeleton.locator('.skeleton-map-zoom')).toBeVisible();
     await expect(skeleton.locator('.skeleton-map-road')).toHaveCount(0);
-    const bounds=await skeleton.boundingBox();
-    expect(bounds!.height).toBeGreaterThan(250);
-    const footer=await page.locator('body>.site-copyright').boundingBox();
-    expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(footer!.y+1);
+    const frame=await mapFrame(skeleton);
+    expect(frame.mapHeight).toBeGreaterThan(250);
+    expect(frame).toMatchObject({mapClear:true,bottomClear:true,footerVisible:info.project.name==='desktop-chromium'});
     await page.screenshot({path:path.join(folder,`${info.project.name}-map-skeleton.png`),scale:'css'});
     release();
     await expect(page.locator('.leaflet-container')).toBeVisible({timeout:30000});
@@ -47,8 +48,8 @@ test('map refresh uses a horizontal activity bar without hiding controls or anno
   await initialCapacity;
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
   const originalMap=await page.locator('.leaflet-container').elementHandle();
-  const frame=await mapFrame(page);
-  expect(frame).toMatchObject({mapClear:true,footerClear:true,noOverflow:true});
+  const mapShell=page.locator('.public-map-shell'),frame=await mapFrame(mapShell);
+  expect(frame).toMatchObject({mapClear:true,bottomClear:true,footerVisible:info.project.name==='desktop-chromium',noOverflow:true});
   let release:()=>void=()=>{};let held=false;
   const ready=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/api/public/capacity?**',async(route:any)=>{held=true;await ready;await route.continue();});
@@ -61,7 +62,7 @@ test('map refresh uses a horizontal activity bar without hiding controls or anno
     await expect(feedback.getByRole('status')).toContainText('Loading vehicles');
     await expect(feedback.locator('[aria-valuenow]')).toHaveCount(0);
     expect(await page.locator('.leaflet-container').evaluate((element:HTMLElement,original:HTMLElement)=>element===original,originalMap)).toBe(true);
-    expect(await mapFrame(page)).toEqual(frame);
+    expect(await mapFrame(mapShell)).toEqual(frame);
     const box=await track.boundingBox();expect(box.width).toBeGreaterThan(box.height*10);
     expect(await feedback.locator('.sr-only').evaluate((el:HTMLElement)=>getComputedStyle(el).position)).toBe('absolute');
     const activity=await feedback.boundingBox();
@@ -77,14 +78,14 @@ test('map refresh uses a horizontal activity bar without hiding controls or anno
   }finally{release();await page.unrouteAll({behavior:'wait'}).catch(()=>{});}
 });
 
-test('map failure, retry and empty responses retain the map and footer geometry',async({page}:{page:any},info:any)=>{
+test('map failure, retry and empty responses retain the map and bottom edge geometry',async({page}:{page:any},info:any)=>{
   test.setTimeout(60000);
   const initial=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity');
   await page.goto('/?view=private');await initial;
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
   const map=page.locator('.leaflet-container');
-  const originalMap=await map.elementHandle(),frame=await mapFrame(page);
-  expect(frame).toMatchObject({mapClear:true,footerClear:true,noOverflow:true});
+  const originalMap=await map.elementHandle(),mapShell=page.locator('.public-map-shell'),frame=await mapFrame(mapShell);
+  expect(frame).toMatchObject({mapClear:true,bottomClear:true,footerVisible:info.project.name==='desktop-chromium',noOverflow:true});
   let mode='failure',held=false,release:()=>void=()=>{};
   const ready=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/api/public/capacity?**',async(route:any)=>{
@@ -94,7 +95,7 @@ test('map failure, retry and empty responses retain the map and footer geometry'
   });
   async function stable(){
     expect(await map.evaluate((element:HTMLElement,original:HTMLElement)=>element===original,originalMap)).toBe(true);
-    expect(await mapFrame(page)).toEqual(frame);
+    expect(await mapFrame(mapShell)).toEqual(frame);
     await expect(page.locator('.capacity-map-controls')).toBeVisible();
   }
   try{

@@ -1,4 +1,5 @@
 import {formatDeviceDate} from '../src/localization/device-date.ts';
+import {trackingLocationCopy} from '../src/localization/location-copy.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -18,7 +19,8 @@ function screen(){
  const hooks={useState:initial=>{const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;return[slots[index],value=>slots[index]=typeof value==='function'?value(slots[index]):value];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useCallback:(callback,deps)=>{const index=cursor++,old=slots[index];if(!old||deps.some((value,i)=>!Object.is(value,old.deps[i])))slots[index]={deps,callback};return slots[index].callback;},useEffect:(fn,deps)=>{const index=cursor++,old=slots[index];if(!old||deps.some((value,i)=>!Object.is(value,old.deps[i]))){slots[index]={deps};queued.push(()=>{old?.cleanup?.();slots[index].cleanup=fn();});}}};
  const React={...hooks,createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})},AppState={currentState:'active',addEventListener:(_,fn)=>{listeners.add(fn);return {remove:()=>listeners.delete(fn)};}};
  const hosts=Object.fromEntries(['PartialLoadWarning','Text','View','Button','Card','Copy','ErrorText','Field','LoadingSpinner','Title','Choices','PrivateFile','TrackingMap','Switch','TrackingTeamAccess','PlacePicker','DatePicker'].map(name=>[name,name]));
- const ports={React,formatDeviceDate,...hooks,...hosts,...contracts,...refreshPolicy,AppState,Share:{share:async()=>{}},trackingLinkToken,ApiError,palette:{ink:'#123'},emptyPlace:{},__DEV__:false,statusLabel:value=>value,useAccount:()=>account,useLanguage:()=>({t:value=>value}),useFocusEffect:fn=>hooks.useEffect(fn,[fn]),trackingData:(raw,schema)=>{assert.equal(raw.ok,true);return schema.parse(raw.data);},setInterval:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval:timer=>{timer.cleared=true;}};
+ const t=(text,values={})=>text.replace(/\{(\w+)\}/g,(_,key)=>String(values[key]));
+ const ports={React,formatDeviceDate,trackingLocationCopy,...hooks,...hosts,...contracts,...refreshPolicy,AppState,Share:{share:async()=>{}},trackingLinkToken,ApiError,palette:{ink:'#123'},emptyPlace:{},__DEV__:false,statusLabel:value=>value,useAccount:()=>account,useLanguage:()=>({t,locale:'en'}),useFocusEffect:fn=>hooks.useEffect(fn,[fn]),trackingData:(raw,schema)=>{assert.equal(raw.ok,true);return schema.parse(raw.data);},setInterval:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearInterval:timer=>{timer.cleared=true;}};
  const compile=(path)=>{const input=readFileSync(new URL(path,import.meta.url),'utf8'),parsed=ts.createSourceFile(path,input,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);return exports;};
  Object.assign(ports,compile('../src/hooks/account-query.ts'));Object.assign(ports,compile('../src/hooks/foreground-refresh.ts'));const component=compile('../src/components/tracking-session-manager.tsx');
  return {calls,port,timers,render(next=props){props=next;cursor=0;const wrapper=component.TrackingSessionManager(props),tree=wrapper.type(wrapper.props);queued.splice(0).forEach(fn=>fn());return tree;},background(){AppState.currentState='background';for(const listener of listeners)listener('background');},unmount(){for(const slot of slots)slot?.cleanup?.();}};
@@ -37,4 +39,19 @@ test('native minute refresh keeps credentials and draft, and backgrounding clear
 });
 test('native review uses current capability and exact normal body, then displays the saved review',async()=>{
  const h=screen();let tree=await ready(h);assert.equal(find(tree,'TrackingTeamAccess'),undefined);find(tree,'Field','Comment (optional)').props.onChangeText(' Helpful ');find(tree,'Switch',undefined).props.onValueChange(false);const switches=nodes(tree).filter(node=>node.type==='Switch');switches.at(-1).props.onValueChange(true);tree=h.render();let saved=view();h.port.request=async(path,body)=>{if(body){assert.equal(path,`/api/tracking/sessions/${id}/review`);assert.deepEqual(body,{rating:5,note:'Helpful',termsAccepted:true});saved={...saved,capabilities:{...saved.capabilities,canReview:false},tracking:{...saved.tracking,review:{rating:5,note:'Helpful'}}};return reply({});}return reply(saved);};find(tree,'Button','Publish review').props.onPress();await settle();tree=h.render();assert.ok(find(tree,'Title','Your review'));assert.equal(find(tree,'Button','Publish review'),undefined);h.unmount();
+});
+
+test('the signed-in Tracking manager shows place, shipment radius, GPS source and freshness only with location sharing',async()=>{
+ const h=screen(),data=view(),reported={coordinate:[38,9],radiusKm:5,label:'Bahir Dar, Ethiopia',source:'GPS',updatedAt:'2027-01-15T08:00:00Z'};
+ data.tracking={...data.tracking,trackingMode:'LOCATION_AND_STATUS',location:reported};h.port.request=async()=>reply(data);
+ let tree=await ready(h);
+ assert.equal(find(tree,'TrackingMap').props.location.radius,5);
+ const copy=()=>nodes(tree).filter(node=>node.type==='Text'||node.type==='Copy').map(node=>String(node.props.children));
+ assert.ok(copy().includes('Around Bahir Dar, Ethiopia · Within 5 km of the map pin'));
+ assert.ok(copy().some(text=>text.startsWith('Approximate location · GPS device · Location updated ')));
+ data.tracking={...data.tracking,trackingMode:'STATUS_ONLY',location:null};
+ find(tree,'Button','Refresh Tracking').props.onPress();await settle();tree=h.render();
+ assert.equal(find(tree,'TrackingMap').props.location,null);
+ assert.ok(!copy().some(text=>/Bahir Dar|5 km of the map pin|GPS device/.test(text)));
+ h.unmount();
 });

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {clockTime24,clockTimeParts,formatClockTime,dateOnly,todayDate,shiftDate,calendarDates,shiftCalendar,dateAllowed,ethiopianDate,calendarDay,calendarPeriod,formatWeekdayDate} from '../src/lib/date-calendar.js';
+import {currentRouteSchedule,routeReportTime} from '../src/lib/capacity-space-estimate.js';
 test('smaller ICU builds give the same Oromo and Somali dates as full ICU, including zoned and Ethiopic months',async t=>{
  const dates=Array.from({length:366},(_,i)=>shiftDate('2023-09-12',i));
  const options={now:new Date('2023-12-01T12:00:00Z'),timeZone:'Pacific/Kiritimati',time:true};
@@ -54,6 +55,23 @@ test('date-only validation rejects rollover and preserves ISO authority',()=>{
  assert.equal(dateOnly('2024-02-29').toISOString(),'2024-02-29T12:00:00.000Z');
  assert.equal(shiftDate('2024-02-28',1),'2024-02-29');assert.equal(shiftDate('2024-02-29',1),'2024-03-01');
  assert.equal(shiftDate('2026-12-31',1),'2027-01-01');assert.equal(todayDate(new Date(2026,9,7,23,59)),'2026-10-07');
+});
+test('current route groups the displayed EAT date while preserving overnight and missing times',()=>{
+ const start='2026-12-03T21:00:00Z',end='2026-12-04T09:00:00Z';
+ for(const locale of ['en','am','om','so']){
+  const sameDay=currentRouteSchedule(start,end,locale);
+  assert.equal(sameDay.sharedDate,formatWeekdayDate(start,locale));
+  assert.match(sameDay.departure,/12:00 AM$/);
+  assert.match(sameDay.arrival,/12:00 PM$/);
+ }
+ const overnightStart='2026-12-04T20:00:00Z',overnightEnd='2026-12-04T22:00:00Z';
+ assert.deepEqual(currentRouteSchedule(overnightStart,overnightEnd,'en'),{
+  sharedDate:'',departure:routeReportTime(overnightStart,'en'),arrival:routeReportTime(overnightEnd,'en'),
+ });
+ assert.deepEqual(currentRouteSchedule('2026-12-04',end,'en'),{
+  sharedDate:'',departure:formatWeekdayDate('2026-12-04'),arrival:routeReportTime(end,'en'),
+ });
+ assert.deepEqual(currentRouteSchedule(null,end,'en'),{sharedDate:'',departure:'',arrival:routeReportTime(end,'en')});
 });
 test('Monday-first weeks, variable month grids, navigation and limits',()=>{
  assert.deepEqual(calendarDates('2026-10-07'),['2026-10-05','2026-10-06','2026-10-07','2026-10-08','2026-10-09','2026-10-10','2026-10-11']);

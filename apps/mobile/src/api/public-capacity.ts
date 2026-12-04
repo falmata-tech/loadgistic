@@ -5,6 +5,7 @@ import {publicTruckAuthority} from '../../../../src/lib/public-truck-authority.j
 import {publicAsset} from '../../../../src/lib/mobile/public-contract.js';
 import {externalDestination,type PublicBadge,type TruckAuthority} from './public-content.ts';
 import {locationSourceKind} from '../../../../src/lib/location-source.js';
+import {approximateLocationPlace} from '../../../../src/lib/place-labels.js';
 import {partialLoadOwnerStates} from '../../../../src/lib/partial-load-owners.js';
 export type SignalPoint = {latitude:number;longitude:number;label:string};
 export type RegularSignal = {geometry:'ROUTE'|'RADIUS';points:SignalPoint[]};
@@ -18,7 +19,7 @@ export type CapacitySignal = {
   matchSources?:unknown[]; partialLoadOwners?:string; acceptsMultiPick?:boolean; acceptsMultiDrop?:boolean;
   latitude: number | null; longitude: number | null;
   capacityAge: string; capacityConfirmationNeeded?:boolean;
-  locationAge: string; locationIsLastReported?:boolean;
+  locationAge: string; locationIsLastReported?:boolean; locationPlace?:string;
   configuration:string; locationSource?:'GPS'|'MOBILE'|'EXAMPLE'|null;exampleLocationSource?:'GPS'|'MOBILE'|null;locationIsDemo?:boolean;
   geometry:'ROUTE'|'RADIUS'|null; currentVisible:boolean; currentPoints:SignalPoint[];
   currentRouteId?:string; matchedRoutes?:string[];
@@ -73,6 +74,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
     if(row.location_source!=null&&!retired&&!locationSource)throw new Error('Invalid capacity response');
     const currentVisible=row.current_signal_geometry_visible!==false;
     const latitude=currentVisible&&locationSource?coordinate(row.location_lat,90):null,longitude=currentVisible&&locationSource?coordinate(row.location_lng,180):null;
+    const locationPlace=locationSource&&latitude!==null&&longitude!==null?approximateLocationPlace(row.location_area):'';
     const exampleLocationSource=locationSource==='EXAMPLE'&&row.account_is_demo===true&&latitude!==null&&longitude!==null&&(row.example_location_source==='GPS'||row.example_location_source==='MOBILE')?row.example_location_source:null;
     items.push({ ...(row.authority?{authority:publicTruckAuthority(row.authority)}:{}),id,vehicleId:/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(text(row.vehicle_id))?text(row.vehicle_id):'', driver,portrait:publicAsset(row.assigned_driver_portrait_url), provider: text(row.provider_name), handle: text(row.provider_handle),
       driverPhone:row.account_is_demo===true?'':publicPhone(row.assigned_driver_phone),
@@ -90,6 +92,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       latitude,longitude,locationIsDemo:currentVisible&&latitude!==null&&longitude!==null&&(row.location_is_demo===true||locationSource==='EXAMPLE'),
       capacityAge:text(row.capacity_updated_label), capacityConfirmationNeeded:row.capacity_confirmation_needed===true,
       locationAge:currentVisible&&locationSource?text(row.location_updated_label):'',locationIsLastReported:currentVisible&&row.location_is_last_reported===true,locationSource:currentVisible?locationSource:null,exampleLocationSource,
+      ...(locationPlace?{locationPlace}:{}),
       configuration:text(row.cargo_configuration),geometry:row.availability_geometry==='ROUTE'?'ROUTE':null,
       journeyStartAt:currentVisible&&row.availability_geometry==='ROUTE'?publicDate(row.journey_start_at):'',
       journeyEndAt:currentVisible&&row.availability_geometry==='ROUTE'?publicDate(row.journey_end_at):'',

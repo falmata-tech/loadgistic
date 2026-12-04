@@ -1,4 +1,4 @@
-export const metadata={"title":"Private Capacity Network","description":"Plan freight using the vehicle space and routes your transport partners share with your business.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+export const metadata={"title":"Your Dispatch Network","description":"Plan freight using the vehicle space and routes your transport partners share with your business.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 import {redirect} from 'next/navigation';
 export const dynamic='force-dynamic';

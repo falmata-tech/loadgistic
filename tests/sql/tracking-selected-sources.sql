@@ -28,6 +28,7 @@ declare owner_id uuid:=gen_random_uuid();admin_id uuid:=gen_random_uuid();provid
  truck uuid;shipment uuid:=gen_random_uuid();gps_shipment uuid:=gen_random_uuid();gateway uuid:=gen_random_uuid();device uuid;assignment uuid;
  gateway_digest text:=encode(gen_random_bytes(32),'hex');owner_digest text:=encode(gen_random_bytes(32),'hex');
  viewer_digest text:=encode(gen_random_bytes(32),'hex');cities text[];result jsonb;owner_view jsonb;viewer_view jsonb;
+ tracking_point jsonb;capacity_point jsonb;
  revision text:='1970-01-01T00:00:00Z';stamp timestamptz;event_id uuid;imei text:='158'||lpad((floor(random()*999999999999)::bigint)::text,12,'0');
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
@@ -51,10 +52,13 @@ begin
  -- survive later Capacity source changes without mutating the agreement epoch.
  stamp:=clock_timestamp();
  insert into provider_shipment_events(shipment_id,status,event_type,location_area,location_lat,location_lng,location_precision_km,location_source,created_by,created_at)
-  values(shipment,'CREATED','LOCATION','Synthetic phone area',41,-87,10,'DEVICE_OBSCURED',owner_id,stamp);
+  values(shipment,'CREATED','LOCATION','Synthetic phone area',-50,-30,10,'DEVICE_OBSCURED',owner_id,stamp);
  owner_view:=provider_guest_tracking_for_recipient(shipment,owner_digest);
  if owner_view->'current_location'->>'location_source' is distinct from 'DEVICE_OBSCURED'
   or owner_view->'current_location'->>'location_precision_km' is distinct from '10' then raise exception 'PHONE_RADIUS_OR_SOURCE_RELABELLED';end if;
+ if owner_view->'current_location'->>'location_area' is distinct from 'Around current device area'
+  or not exists(select 1 from provider_shipment_events e where e.shipment_id=shipment and e.location_area='Synthetic phone area')
+ then raise exception 'OUTSIDE_CATALOG_PHONE_FALLBACK_OR_HISTORY_CHANGED';end if;
  viewer_view:=provider_guest_tracking_for_recipient(shipment,viewer_digest);
  if viewer_view->'current_location' is distinct from 'null'::jsonb or viewer_view->>'can_view_location' is distinct from 'false'
   or jsonb_array_length(viewer_view->'route')<>3 then raise exception 'VIEWER_LOCATION_OR_ROUTE_BOUNDARY';end if;
@@ -104,16 +108,32 @@ begin
   'tracking_mode','LOCATION_AND_STATUS','expected_delivery_date',(current_date+2)::text,
   'tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex')));
  if provider_guest_tracking_for_recipient(gps_shipment,owner_digest)->'current_location' is distinct from 'null'::jsonb then raise exception 'OLD_GPS_FIX_REUSED_AT_AGREEMENT';end if;
+ -- Different place names at the measured point and each released radius expose
+ -- any accidental use of raw GPS or the Capacity point for a shipment label.
+ tracking_point:=public.telematics_obscure(9.04,38.75,10);
+ capacity_point:=public.telematics_obscure(9.04,38.75,20);
+ insert into public.place_catalog(id,name,normalized_name,place_type,latitude,longitude,source)
+ values('000-test312:raw','Measured GPS fixture','measured gps fixture','town',9.04,38.75,'TEST'),
+  ('000-test312:capacity','Capacity GPS fixture','capacity gps fixture','town',
+    (capacity_point->>'latitude')::double precision,(capacity_point->>'longitude')::double precision,'TEST'),
+  ('000-test312:tracking','Tracking GPS fixture','tracking gps fixture','town',
+    (tracking_point->>'latitude')::double precision,(tracking_point->>'longitude')::double precision,'TEST');
  stamp:=clock_timestamp();
  perform ingest_telematics_position(gateway_digest,jsonb_build_object('eventKey','source:158:agreement','gatewayDeviceId',158,'protocol','gt06','protocolDeviceId',imei,
   'observedAt',stamp,'receivedAt',stamp,'valid',true,'latitude',9.04,'longitude',38.75,'speedKph',20,'course',90,'attributes',jsonb_build_object('ignition',true,'battery',80)));
  owner_view:=provider_guest_tracking_for_recipient(gps_shipment,owner_digest);
  if owner_view->'current_location'->>'location_source' is distinct from 'TELEMATICS'
   or owner_view->'current_location'->>'location_precision_km' is distinct from '10' then raise exception 'GPS_TRACKING_NOT_CONNECTED';end if;
+ if owner_view->'current_location'->>'location_area' is distinct from 'Around Tracking GPS fixture, Ethiopia'
+  or owner_view->'current_location'->'location_lat' is distinct from tracking_point->'latitude'
+  or owner_view->'current_location'->'location_lng' is distinct from tracking_point->'longitude'
+  or owner_view::text like '%Measured GPS fixture%' or owner_view::text like '%Capacity GPS fixture%'
+ then raise exception 'GPS_TRACKING_LABEL_USED_WRONG_RADIUS_OR_RAW_POINT';end if;
  if owner_view::text like '%'||imei||'%' or owner_view::text like '%speedKph%' or owner_view::text like '%phone_binding_id%'
   or owner_view::text like '%gateway_device_id%' then raise exception 'PRIVATE_TELEMETRY_LEAK';end if;
  result:=provider_tracking_detail(owner_id,gps_shipment::text);
  if result->'latest_location'->>'location_source' is distinct from 'TELEMATICS' then raise exception 'PROVIDER_TRACKING_SOURCE_MISSING';end if;
+ if result->'latest_location' is distinct from owner_view->'current_location' then raise exception 'PROVIDER_AND_OWNER_LOCATION_NAMES_DIFFER';end if;
  viewer_view:=provider_guest_tracking_for_recipient(shipment,viewer_digest);
  if viewer_view->'current_location' is distinct from 'null'::jsonb or viewer_view::text like '%location_source%' then raise exception 'GPS_VIEWER_LOCATION_LEAK';end if;
  -- Re-selecting the Capacity source cannot reset an active GPS agreement.

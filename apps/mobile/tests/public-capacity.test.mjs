@@ -29,6 +29,14 @@ test('invalid coordinates stay off map and malformed pagination fails', () => {
  assert.equal(parseCapacityPage({ items: [row('a', { location_lat: 100 })], hasMore: false }).items[0].latitude, null);
  assert.throws(() => parseCapacityPage({ items: [], hasMore: true }));
 });
+test('the shared place is present only for a visible permitted location fix',()=>{
+ const parse=extra=>parseCapacityPage({items:[row('place',{location_area:'Around Bahir Dar, Ethiopia',...extra})],hasMore:false}).items[0];
+ assert.equal(parse({}).locationPlace,'Bahir Dar, Ethiopia');
+ assert.equal(parse({location_source:'DEVICE_OBSCURED',location_area:'Bahir Dar, Ethiopia'}).locationPlace,'Bahir Dar, Ethiopia');
+ for(const extra of [{current_signal_geometry_visible:false},{location_lat:null},{location_lng:181},{location_source:null},{location_source:'MANUAL_ADMIN'},{location_area:'Around current device area'},{location_area:''}]){
+  assert.equal(Object.hasOwn(parse(extra),'locationPlace'),false);
+ }
+});
 test('actual saved demo location provenance survives the native projection without private identifiers',()=>{
  const parse=extra=>parseCapacityPage({items:[row('demo',{location_source:'TELEMATICS',...extra})],hasMore:false}).items[0];
  for(const location_source of ['TELEMATICS','DEVICE_OBSCURED','GPS','MOBILE']){

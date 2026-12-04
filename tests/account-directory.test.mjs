@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {z} from 'zod';
 import * as domain from '../src/lib/business-directory/domain.js';
+import {partnerApiPath} from '../src/lib/partner-workspace.js';
 
 const actor='20000000-0000-4000-8000-000000000001',target='20000000-0000-4000-8000-000000000002',connectionId='20000000-0000-4000-8000-000000000003';
 const baseAccount={kind:'BUSINESS',id:target,name:'Adama Cargo Desk',handle:'adama-cargo',managerName:'Hana',city:'Adama'};
@@ -22,6 +23,42 @@ test('account directory validates the server projection and rejects extra person
  await assert.rejects(port(privateRow).port.search(actor,'',1),/DIRECTORY_UNAVAILABLE/);
  const badTotal=structuredClone(valid);badTotal[0].total_count='9007199254740993';
  await assert.rejects(port(badTotal).port.search(actor,'',1),/DIRECTORY_UNAVAILABLE/);
+});
+test('discovery reads the complete accepted handle projection with explicit workspace membership',async()=>{
+ const scope={id:target,membershipRevision:7};
+ const handles=Array.from({length:131},(_,index)=>`partner-${index}`);
+ const calls=[];
+ const client={rpc:async(name,args)=>{calls.push([name,args]);return{data:handles,error:null};}};
+ const directory=portModule.accountDirectoryPort(client,{scope});
+ assert.deepEqual(await directory.connectedTransporterHandles(actor),handles);
+ assert.deepEqual(calls,[['workspace_connected_transporter_handles',{
+  actor_user_id:actor,requested_workspace_id:target,required_membership_revision:7
+ }]]);
+ await assert.rejects(portModule.accountDirectoryPort(client).connectedTransporterHandles(actor),/DIRECTORY_INVALID_INPUT/);
+ await assert.rejects(portModule.accountDirectoryPort({rpc:async()=>({data:[{handle:'private-data'}],error:null})},{scope}).connectedTransporterHandles(actor),/DIRECTORY_UNAVAILABLE/);
+});
+test('Android can read the complete legacy partner list during staggered rollout',async()=>{
+ const paths=[];
+ const accepted={status:'ACCEPTED',account:{kind:'ORGANIZATION',handle:'connected-fleet'}};
+ const pending={status:'PENDING',account:{kind:'PROVIDER_PROFILE',handle:'pending-provider'}};
+ const {readMobileDiscoveryConnections,readTransporterDiscovery}=load('src/lib/transporter-discovery.ts',{
+  './partner-workspace.js':{partnerApiPath},
+  './transporter-directory':{readDirectory:(handle,read)=>read(handle||'public')}
+ });
+ const path=partnerApiPath('/api/account-connections?view=discovery',{id:target,membershipRevision:7});
+ const legacy=async endpoint=>{
+  paths.push(endpoint);
+  if(endpoint===path)throw {status:400,code:'DIRECTORY_INVALID_INPUT'};
+  return {items:[accepted,pending,{...accepted,account:{kind:'BUSINESS',handle:'business'}}]};
+ };
+ assert.deepEqual(await readMobileDiscoveryConnections(path,legacy),{handles:['connected-fleet']});
+ assert.deepEqual(paths,[path,partnerApiPath('/api/account-connections',{id:target,membershipRevision:7})]);
+ await assert.rejects(readMobileDiscoveryConnections(path,endpoint=>endpoint===path?legacy(endpoint):{items:Array(100).fill(accepted)}),/Incomplete workspace/);
+ await assert.rejects(readMobileDiscoveryConnections(path,async()=>{throw {status:409,code:'DIRECTORY_REVISION_CONFLICT'};}),{code:'DIRECTORY_REVISION_CONFLICT'});
+ const provider={handle:'connected-fleet'};
+ const read=async ()=>[provider,{handle:'pending-provider'}];
+ assert.deepEqual(await readTransporterDiscovery('',read,{id:target,membershipRevision:7},()=>({handles:['connected-fleet']})),[{handle:'pending-provider'}]);
+ assert.deepEqual(await readTransporterDiscovery('connected-fleet',read,{id:target,membershipRevision:7},()=>{throw Error('Unexpected private request');}),await read());
 });
 test('network size is a bounded opt-in aggregate and owner preference uses server identity',async()=>{
  const rows=[{payload:account,total_count:1}];

@@ -5,7 +5,8 @@ type Port = {
  request: (path: string, options: { token?: string; body?: unknown;method?:'DELETE' }) => Promise<unknown>; changed: () => void;
 };
 export function createAccountController(port: Port) {
- let session: AccountSession | null = null, error = '', busy = true, epoch = 0, restoreBlocked = false;
+ let session: AccountSession | null = null, busy = true, epoch = 0, restoreBlocked = false;
+ let feedback: {message:string;restoreRequiresSignIn?:boolean}|null=null;
  let flight: { epoch: number; promise: Promise<AccountSession | null> } | null = null, writes = Promise.resolve();
  let pendingLogout: AccountSession | null = null, cleanupRequired = false;
  const emit = () => port.changed();
@@ -24,7 +25,7 @@ export function createAccountController(port: Port) {
    throw new Error('Could not securely save sign-in on this phone. Please try again.');
   }
   if (generation !== epoch) { await discard(next); return null; }
-  session = next; error = ''; restoreBlocked = false; busy = false; emit(); return next;
+  session = next; feedback = null; restoreBlocked = false; busy = false; emit(); return next;
  };
  const refresh = (): Promise<AccountSession | null> => {
   if (restoreBlocked) return Promise.resolve(null);
@@ -40,14 +41,18 @@ export function createAccountController(port: Port) {
     if (generation === epoch) {
      const transient = caught instanceof ApiError && [0, 408, 429, 500, 502, 503, 504].includes(caught.status);
      if (transient && previous && session === previous && previous.expiresAt * 1000 > port.now()) {
-      error = caught.message; emit(); return previous;
+      feedback = {message:caught.message}; emit(); return previous;
      }
      clear();
      if (caught instanceof ApiError && [401, 403].includes(caught.status)) {
       restoreBlocked = true;
       try { await save(remove); } catch { cleanupRequired = true; }
      }
-     error = caught instanceof Error ? caught.message : 'Could not reconnect. Please try again.'; emit();
+     feedback = {
+      message:caught instanceof Error ? caught.message : 'Could not reconnect. Please try again.',
+      restoreRequiresSignIn:caught instanceof ApiError && caught.status===401 && caught.code==='SIGN_IN_REQUIRED'
+     };
+     emit();
     }
     return null;
    } finally { if (flight?.epoch === generation) flight = null; if (generation === epoch) { busy = false; emit(); } }
@@ -59,16 +64,16 @@ export function createAccountController(port: Port) {
  const resume = (): Promise<AccountSession | null> => session && session.expiresAt * 1000 - port.now() >= 60000
   ? Promise.resolve(session) : refresh();
  const signOut = async () => {
-  const previous = session || pendingLogout; restoreBlocked = true; clear(); error = ''; emit();
+  const previous = session || pendingLogout; restoreBlocked = true; clear(); feedback = null; emit();
   let storageFailed = false, serverFailed = false;
   try { await save(remove); } catch { storageFailed = true; }
   if (previous) try { await revoke(previous); pendingLogout = null; } catch { serverFailed = true; pendingLogout = previous; }
   cleanupRequired = storageFailed || serverFailed;
-  error = storageFailed ? 'Saved sign-in could not be cleared. Keep the app open and retry sign-out.' : serverFailed ? 'Signed out on this phone. Retry to confirm server session revocation.' : '';
+  feedback = storageFailed ? {message:'Saved sign-in could not be cleared. Keep the app open and retry sign-out.'} : serverFailed ? {message:'Signed out on this phone. Retry to confirm server session revocation.'} : null;
   emit();
  };
  return {
-  snapshot: () => ({ session, busy, error, cleanupRequired }), refresh, resume, signOut,
+  snapshot: () => ({ session, busy, error:feedback?.message||'', restoreRequiresSignIn:feedback?.restoreRequiresSignIn===true, cleanupRequired }), refresh, resume, signOut,
   async requestCode(email: string) {
    const data = await port.request('/api/mobile/auth/request', { body: { email } }) as { handoff?: unknown };
    if (typeof data.handoff !== 'string') throw new Error('Could not send a code.'); return data.handoff;
@@ -93,7 +98,7 @@ export function createAccountController(port: Port) {
     return result;
    } catch (caught) {
     if (generation === epoch && caught instanceof ApiError && [401, 403].includes(caught.status) && ['SIGN_IN_REQUIRED', 'WEB_ONLY', 'ACCOUNT_UNAVAILABLE'].includes(caught.code)) {
-     restoreBlocked = true; clear(); try { await save(remove); } catch { cleanupRequired = true; error = 'Saved sign-in could not be cleared. Retry sign-out.'; emit(); }
+     restoreBlocked = true; clear(); try { await save(remove); } catch { cleanupRequired = true; feedback = {message:'Saved sign-in could not be cleared. Retry sign-out.'}; emit(); }
     }
     throw caught;
    }

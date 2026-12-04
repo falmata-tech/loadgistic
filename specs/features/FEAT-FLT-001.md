@@ -719,6 +719,8 @@ And driver assignment and publication controls appear with Vehicle details,
 not as repeated actions above the Capacity map\
 And the four map actions stay distinct, reachable above phone navigation, and
 open only their matching editor while preserving the saved map and other values\
+And an embedded Fleet capacity page can scroll when the viewport cannot fit the
+map and its controls, keeping the location and cargo photo controls reachable\
 And a vehicle with no saved location or signal still shows an interactive map,
 with a clear no-signal state and no invented truck marker or location\
 And saved coverage or regular-route geometry remains on the map even when the

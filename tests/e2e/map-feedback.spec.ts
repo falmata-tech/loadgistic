@@ -1,4 +1,4 @@
-import {openCapacityFilters,closeCapacityFilters} from './capacity-drawer-helper';
+import {openCapacityFilters,closeCapacityFilters,capacityDetails,capacityIdentity,expectCapacityDetailLayout} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -27,19 +27,19 @@ async function assertReadableFeedback(page:any,withFeedback=false){
   if(withFeedback)await page.locator('.public-feed-overlay').scrollIntoViewIfNeeded();
   await expect.poll(()=>page.evaluate(()=>{
     const modal=document.querySelector('.capacity-info-card');
-    const dialog=modal?.getBoundingClientRect();
     const scroll=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
     const feedback=document.querySelector('.public-feed-overlay')?.getBoundingClientRect();
     const reachable=(element:Element)=>{const r=element.getBoundingClientRect();return element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));};
     return {
-      dialogWithinViewport:!dialog||(dialog.top>=15&&dialog.bottom<=innerHeight-15&&dialog.left>=15&&dialog.right<=innerWidth-15),
       feedbackReadable:!feedback||(feedback.left>=scroll.left&&feedback.right<=scroll.right&&feedback.top>=scroll.top-1&&feedback.bottom<=scroll.bottom+1),
       retryReachable:[...document.querySelectorAll('.public-feed-overlay button')].every(reachable),
       closeReachable:!modal||reachable(document.querySelector('.capacity-info-card>header button')!),
-      zoomInteractionCorrect:[...document.querySelectorAll('.leaflet-control-zoom a')].every(element=>reachable(element)===!modal),
+      zoomInteractionCorrect:[...document.querySelectorAll('.leaflet-control-zoom a')].every(element=>reachable(element)===!modal?.matches(':modal')),
       noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight,
     };
-  })).toEqual({dialogWithinViewport:true,feedbackReadable:true,retryReachable:true,closeReachable:true,zoomInteractionCorrect:true,noOverflow:true});
+  })).toEqual({feedbackReadable:true,retryReachable:true,closeReachable:true,zoomInteractionCorrect:true,noOverflow:true});
+  const panel=capacityDetails(page);
+  if(await panel.count())await expectCapacityDetailLayout(panel);
 }
 
 test('selected truck feedback stays readable through location denial and refresh recovery',async({page}: {page:any},info:any)=>{
@@ -50,7 +50,7 @@ test('selected truck feedback stays readable through location denial and refresh
   }}));
   await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   await closeCapacityFilters(page);await selectVisibleVehicle(page);
-  await expect(page.locator('.map-info-bubble.truck')).toBeVisible({timeout:30000});
+  await expect(capacityIdentity(page)).toBeVisible({timeout:30000});
   await openCapacityFilters(page);await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
   await closeCapacityFilters(page);await selectVisibleVehicle(page);
@@ -58,24 +58,31 @@ test('selected truck feedback stays readable through location denial and refresh
   const captures=info.outputPath('map-feedback');
   mkdirSync(captures,{recursive:true});
   const widths=info.project.name.includes('mobile')?[[760,900],[390,844],[320,640]]:[[761,900],[1024,768],[1280,720]];
+  const firstDetail=page.getByRole('group',{name:'Map details',exact:true}).getByRole('button').first();
   for(const [width,height] of widths){
     await page.setViewportSize({width,height});
-    if(!await page.locator('.capacity-info-card').count())await page.locator('.map-info-bubble.truck').click();
-    await expect(page.locator('.map-capacity-sheet')).toBeVisible();
-    // This case reviews the truck summary, not the separate hover signal preview.
+    if(!await page.locator('.capacity-info-card').count())await firstDetail.click();
+    await expect(capacityDetails(page)).toBeVisible();
     await page.mouse.move(0,0);
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:15000});
     await assertReadableFeedback(page);
     await page.screenshot({path:path.join(captures,`selected-${width}.png`),scale:'css'});
   }
   await page.getByRole('button',{name:'Close map signal details'}).click();
+  await expect(capacityDetails(page)).toHaveCount(0);
+  await assertReadableFeedback(page);
+  if(info.project.name==='mobile-chromium'){
+    const zoomOut=await page.locator('.leaflet-control-zoom-out').boundingBox();
+    expect(zoomOut?.width).toBeGreaterThanOrEqual(44);
+    expect(zoomOut?.height).toBeGreaterThanOrEqual(44);
+  }
   // Hold a real viewport request, then fail it. The selected record must survive
   // both states, and retry must return to the actual local capacity adapter.
   let release:(()=>void)|undefined;
   await page.route('**/api/public/capacity?**',async(route:any)=>{
     await new Promise<void>(resolve=>{release=resolve;});
     await route.fulfill({status:503,contentType:'application/json',body:'{"error":"Synthetic capacity outage"}'});
-  });
+  },{times:1});
   try{
     await page.locator('.leaflet-control-zoom-out').click();
     await page.mouse.move(0,0);
@@ -100,9 +107,9 @@ test('selected truck feedback stays readable through location denial and refresh
     await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',selectedTitle!);
     await assertReadableFeedback(page);
 
-    await page.locator('.map-info-bubble.truck').click();
+    await firstDetail.click();
     await page.getByRole('button',{name:'Close map signal details'}).click();
-    await expect(page.locator('.map-capacity-sheet')).toHaveCount(0);
+    await expect(capacityDetails(page)).toHaveCount(0);
     await openCapacityFilters(page);
     await expect(page.getByTestId('visitor-location-state')).toBeVisible();
     // Closing restores the mounted results and the retained location feedback.

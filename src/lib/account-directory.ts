@@ -77,6 +77,17 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
    directoryIdentity(actorId);const parsed=z.array(z.object({payload:connection}).strict()).max(100).safeParse(await partnerRpc('account_connection_list',{actor_user_id:actorId}));
    if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data.map(row=>row.payload);
   },
+  async connectedTransporterHandles(actorId:string):Promise<string[]>{
+   directoryIdentity(actorId);
+   if(!http?.scope)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+   const {id,membershipRevision}=http.scope;
+   const result=await rpc(client,'workspace_connected_transporter_handles',{
+    actor_user_id:actorId,requested_workspace_id:id,required_membership_revision:membershipRevision
+   });
+   const handles=z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/)).safeParse(result);
+   if(!handles.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
+   return handles.data;
+  },
   async request(actorId:string,kind:unknown,id:unknown){
    directoryIdentity(actorId);const selectedKind=accountKind.safeParse(kind),selectedId=z.string().uuid().safeParse(id);
    if(!selectedKind.success||!selectedId.success)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');

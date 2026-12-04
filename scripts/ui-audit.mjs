@@ -168,14 +168,14 @@ try {
   for (const viewport of viewports) {
     const publicContext = await browser.newContext({ viewport });
     const publicPage = await publicContext.newPage();
-    for (const route of ['/', '/featured', '/about', '/providers', '/providers/blueline-transport', '/track', '/login', '/apply']) {
+    for (const route of ['/', '/?view=private', '/featured', '/about', '/providers', '/providers/blueline-transport', '/track', '/login', '/apply']) {
       const result = await inspectPage(
         publicPage,
         route,
         path.join(outputDir, `${viewport.name}-logged-out-${fileName(route)}.png`)
       );
       report.results.push({ viewport: viewport.name, persona: 'logged-out', ...result });
-      if(route==='/'){
+      if(route==='/?view=private'){
         await publicPage.locator('.leaflet-container').waitFor({state:'visible',timeout:10_000});
         await publicPage.locator('.capacity-truck-map-marker,.capacity-map-cluster').first().waitFor({state:'visible',timeout:10_000});
         const mapResult=await inspectCurrentPage(publicPage,'/#map',path.join(outputDir,`${viewport.name}-logged-out-capacity-map.png`));
@@ -186,7 +186,7 @@ try {
           return payload.items?.[0]?.id||null;
         });
         if(!firstTruckId)throw new Error('The public capacity audit could not find a truck to inspect.');
-        await gotoReady(publicPage,`/?truck=${encodeURIComponent(firstTruckId)}`);
+        await gotoReady(publicPage,`/?view=private&truck=${encodeURIComponent(firstTruckId)}`);
         await publicPage.locator('.capacity-truck-map-marker.selected').waitFor({state:'visible',timeout:10_000});
         const selectedResult=await inspectCurrentPage(publicPage,'/#selected-truck',path.join(outputDir,`${viewport.name}-logged-out-capacity-selected.png`));
         report.results.push({viewport:viewport.name,persona:'logged-out',...selectedResult});

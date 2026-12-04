@@ -35,12 +35,15 @@ test('Capacity basemap fills its space above the sign-up card without retired tr
     await page.locator('main.public-market-workspace').evaluate(element=>{element.scrollTop=element.scrollHeight;});
     await expect.poll(()=>page.evaluate(()=>{
       const map=document.querySelector('.public-map-shell')!.getBoundingClientRect();
-      const entry=document.querySelector('[data-testid="private-capacity-entry"] > section')!.getBoundingClientRect();
-      const footer=document.querySelector('.site-copyright')!.getBoundingClientRect();
+      const entry=document.querySelector('[data-testid="private-capacity-entry"] a[href="/signup?audience=BUSINESS"]')!.parentElement!.getBoundingClientRect();
+      const footer=document.querySelector<HTMLElement>('.site-copyright')!;
       const nav=document.querySelector('.public-mobile-nav')!.getBoundingClientRect();
-      return {fillsAvailableSpace:map.height>entry.height&&Math.abs(map.bottom-entry.top)<=2&&Math.abs(entry.bottom-footer.top)<=2,footerClear:innerWidth>760?footer.bottom<=innerHeight+1:footer.bottom<=nav.top+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
-    })).toEqual({fillsAvailableSpace:true,footerClear:true,noRetiredChat:true,noOverflow:true});
-    await expect(page.getByRole('link',{name:'Build your network',exact:true})).toBeVisible();
+      const compact=innerWidth<=760,footerBox=footer.getBoundingClientRect();
+      const contentEnd=compact?nav.top:footerBox.top;
+      const bottomGap=contentEnd-entry.bottom;
+      return {fillsAvailableSpace:map.height>entry.height&&Math.abs(map.bottom-entry.top)<=2&&bottomGap>=-1&&bottomGap<=(compact?6:2),companyFooterFits:compact?getComputedStyle(footer).display==='none':footerBox.height>0&&footerBox.bottom<=innerHeight+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
+    })).toEqual({fillsAvailableSpace:true,companyFooterFits:true,noRetiredChat:true,noOverflow:true});
+    await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible();
     await clearTouchTargets(page,'.capacity-map-controls button,.leaflet-control-zoom a,.public-map-legend summary,.leaflet-control-attribution a,.public-mobile-nav a');
     await page.getByRole('button',{name:'Search transporters',exact:true}).click();
     await expect(page.locator('#capacity-market-search')).toBeVisible();
@@ -83,10 +86,12 @@ test('Tracking accepts a copied ID or an opened link over the same empty map',as
     await expect(page.getByLabel('Email',{exact:true})).toHaveCount(0);await expect(page.getByLabel('6-digit email code')).toHaveCount(0);
     await expect.poll(()=>page.evaluate(()=>{
       const map=document.querySelector('.tracking-entry-map')!.getBoundingClientRect(),form=document.querySelector('.tracking-unlock-panel')!.getBoundingClientRect();
-      const footer=document.querySelector('.site-copyright')!.getBoundingClientRect();
+      const footer=document.querySelector<HTMLElement>('.site-copyright')!;
       const nav=document.querySelector('.public-mobile-nav')!.getBoundingClientRect();
-      return {mapBehindForm:map.left<=form.left&&map.right>=form.right&&map.top<=form.top&&map.bottom>=form.bottom,fillsAvailableSpace:map.bottom<=footer.top+1&&footer.top-map.bottom<=10,footerClear:innerWidth>760?footer.bottom<=innerHeight+1:footer.bottom<=nav.top+1,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
-    })).toEqual({mapBehindForm:true,fillsAvailableSpace:true,footerClear:true,noOverflow:true});
+      const compact=innerWidth<=760,footerBox=footer.getBoundingClientRect();
+      const contentEnd=compact?nav.top:footerBox.top;
+      return {mapBehindForm:map.left<=form.left&&map.right>=form.right&&map.top<=form.top&&map.bottom>=form.bottom,fillsAvailableSpace:map.bottom<=contentEnd+1&&contentEnd-map.bottom<=10,companyFooterFits:compact?getComputedStyle(footer).display==='none':footerBox.height>0&&footerBox.bottom<=innerHeight+1,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
+    })).toEqual({mapBehindForm:true,fillsAvailableSpace:true,companyFooterFits:true,noOverflow:true});
     await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
     await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();

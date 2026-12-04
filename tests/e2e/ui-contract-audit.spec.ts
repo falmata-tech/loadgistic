@@ -126,25 +126,35 @@ test('provider home displays authoritative counts and latest activity',async({pa
 test('admin stale pagination recovers and regular service areas remain areas',async({page}:{page:any},info:any)=>{
   test.setTimeout(60_000);
   const client=localAuditService();
-  const area=await client.from('profile_routes').select('id,origin').eq('geometry','RADIUS').limit(1).single();expect(area.error).toBeNull();
-  await login(page);
-  await page.goto('/admin/operations?view=USERS&q=a&page=999999');
-  await expect(page.locator('.admin-record-list article').first()).toBeVisible();
-  await expect(page.getByRole('textbox',{name:'Search Accounts'})).toHaveValue('a');
-  await expect(page.getByRole('navigation',{name:'Results pages'})).toContainText('Page 1 of');
-  const invalid=await page.goto('/admin/operations?view=USERS&page=1.5');expect(invalid?.status()).toBe(200);
-  await expect(page.locator('.admin-record-list article').first()).toBeVisible();
-  await page.goto(`/admin/operations?view=ROUTES&q=${encodeURIComponent(area.data!.origin)}`);
-  const link=page.locator(`a[href="/admin/operations/routes/${area.data!.id}?kind=PROFILE_ROUTE"]`);
-  const row=page.locator('.admin-record-list article').filter({has:link});
-  await expect(row.locator('small')).toContainText('Preferred area');
-  await expect(row.locator('.status')).toHaveText(/service area/i);
-  await expect(row).toContainText(`Area around ${area.data!.origin}`);
-  await expect(row).not.toContainText('→');
-  await link.click();
-  await expect(page.locator('dl div').filter({has:page.locator('dt').getByText('Type',{exact:true})}).locator('dd')).toHaveText('Preferred area');
-  await expect(page.locator('dl')).toContainText(`Area around ${area.data!.origin}`);
-  await expect(page.locator('.admin-operation-record-card .status')).toHaveText(/service area/i);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await page.screenshot({path:info.outputPath('admin-service-area.png'),fullPage:true});
+  const owner=await auditProvider(client,'admin-preferred-area');
+  let areaId='';
+  try{
+    const sample=checked(await client.from('profile_routes').select('origin,destination,origin_place_ref,origin_lat,origin_lng,destination_place_ref,destination_lat,destination_lng,area_center_place_ref,area_center_label,area_center_lat,area_center_lng,area_boundary_json').eq('geometry','RADIUS').order('id').limit(1).single());
+    const area=checked(await client.from('profile_routes').insert({...sample,geometry:'RADIUS',provider_profile_id:owner.provider_profile_id,created_by:owner.id}).select('id,origin').single());
+    areaId=area.id;
+    await login(page);
+    await page.goto('/admin/operations?view=USERS&q=a&page=999999');
+    await expect(page.locator('.admin-record-list article').first()).toBeVisible();
+    await expect(page.getByRole('textbox',{name:'Search Accounts'})).toHaveValue('a');
+    await expect(page.getByRole('navigation',{name:'Results pages'})).toContainText('Page 1 of');
+    const invalid=await page.goto('/admin/operations?view=USERS&page=1.5');expect(invalid?.status()).toBe(200);
+    await expect(page.locator('.admin-record-list article').first()).toBeVisible();
+    await page.goto(`/admin/operations?${new URLSearchParams({view:'ROUTES',q:`Audit Provider ${owner.suffix}`})}`);
+    const link=page.locator(`a[href="/admin/operations/routes/${areaId}?kind=PROFILE_ROUTE"]`);
+    const row=page.locator('.admin-record-list article').filter({has:link});
+    await expect(row.locator('small')).toContainText('Preferred area');
+    await expect(row.locator('.status')).toHaveText(/service area/i);
+    await expect(row).toContainText(`Area around ${area.origin}`);
+    await expect(row).not.toContainText('→');
+    await link.click();
+    await expect(page.locator('dl div').filter({has:page.locator('dt').getByText('Type',{exact:true})}).locator('dd')).toHaveText('Preferred area');
+    await expect(page.locator('dl')).toContainText(`Area around ${area.origin}`);
+    await expect(page.locator('.admin-operation-record-card .status')).toHaveText(/service area/i);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await page.screenshot({path:info.outputPath('admin-service-area.png'),fullPage:true});
+  }finally{
+    if(areaId)checked(await client.from('profile_routes').delete().eq('id',areaId).eq('provider_profile_id',owner.provider_profile_id));
+    checked(await client.from('audit_logs').delete().eq('actor_user_id',owner.id));
+    checked(await client.auth.admin.deleteUser(owner.id));
+  }
 });

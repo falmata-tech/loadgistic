@@ -19,7 +19,7 @@ export function providerHomeTabs({drivesTruck,canManageFleet}) {
   return [
     ...(drivesTruck ? [{id:'capacity',label:'My capacity'}] : []),
     ...(canManageFleet ? [{id:'vehicles',label:'Manage vehicles'}] : []),
-    {id:'market',label:'Find Transporters'}
+    {id:'market',label:'Find New Transporters'}
   ];
 }
 

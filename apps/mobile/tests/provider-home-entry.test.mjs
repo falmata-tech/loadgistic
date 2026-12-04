@@ -29,7 +29,7 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  const router={navigate:href=>calls.push({method:'navigate',href}),replace:href=>calls.push({method:'replace',href}),setParams:next=>{calls.push({method:'setParams',params:next});Object.assign(params,next);},canGoBack:()=>false};
  const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
  const common={BusinessPartners:'BusinessPartners',networkTrackingOrigin,withNetworkReturn,nativeNetworkDestination,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
-  useAccount:()=>account,useLocalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
+  useAccount:()=>account,useLocalSearchParams:()=>params,useGlobalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
   StyleSheet:{create:value=>value,absoluteFill:{}},Keyboard:{dismiss(){},addListener:()=>({remove(){}})},palette:{ink:'#0b1d3a'},
   languages:[],BackgroundNoticeLayout:{},navigationHeaderEdges:()=>['top'],blockChatReading(){},useChatUpdates:()=>({unreadCount:0,open(){}}),
  };
@@ -52,6 +52,25 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  function render(component,props={},deep=true){for(let pass=0;pass<10;pass++){dirty=false;slots=stores.get('shallow')||[];stores.set('shallow',slots);cursor=0;const tree=deep?resolve(React.createElement(component,props)):component(props);if(!dirty)return tree;}throw Error('Unsettled screen');}
  return{account,params,calls,compile,render,draftPane,setPath:next=>{path=next;}};
 }
+
+test('the native partner sheet stays suspended across a child route and restores the chosen tab on return',()=>{
+ const view=runtime();let focused=true;
+ const {BusinessPartners}=view.compile('../src/components/business-partners.tsx',{useIsFocused:()=>focused,AccountDirectoryNative:'AccountDirectoryNative'});
+ const workspace={id:'test-workspace',name:'Test workspace',permissions:{capacity:true,team:true}};
+ const props={workspace,initialView:'find'};
+ let tree=view.render(BusinessPartners,props);
+ find(tree,'WorkspaceTabs').props.onChange('CONNECTIONS');
+ tree=view.render(BusinessPartners,props);
+ assert.equal(find(tree,'Modal').props.visible,true);
+ assert.equal(find(tree,'AccountDirectoryNative').props.fromPartnersSheet,true);
+ focused=false;tree=view.render(BusinessPartners,props);
+ assert.equal(find(tree,'Modal').props.visible,false);
+ focused=true;tree=view.render(BusinessPartners,props);
+ assert.equal(find(tree,'Modal').props.visible,true);
+ assert.equal(find(tree,'WorkspaceTabs').props.value,'CONNECTIONS');
+ find(tree,'Modal').props.onRequestClose();
+ assert.equal(find(view.render(BusinessPartners,props),'Modal'),undefined);
+});
 
 test('provider Home eligibility is explicit and every other actor retains public discovery',()=>{
  assert.equal(typeof navigation.hasProviderHome,'function');
@@ -118,10 +137,24 @@ test('actual private entry retains guest/business access boundaries without a pr
   if(href==='/'){delete view.params.view;assert.equal(view.render(screen,{},false).type.name,'Capacity');}
  }
  for(const granted of [true,false]){
-  const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-workspace',permissions:{capacity:granted}}});
+  const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-workspace',kind:'SHIPPER',permissions:{capacity:granted,owner:false}}});
   const view=runtime({session,params:{view:'private'}}),screen=view.compile('../src/screens/capacity.tsx').default,tree=view.render(screen,{},false);
   if(granted){assert.equal(tree.type.name,'Capacity');assert.equal(tree.props.initialMode,'private');assert.equal(tree.props.business.workspaceId,'synthetic-workspace');}
-  else{assert.equal(tree.type,'Page');assert.equal(find(tree,'Copy').props.message,'Vehicles shared with you are not available for this account.');assert.equal(find(tree,'AppLink').props.href,'/business-account');}
+  else{assert.equal(tree.type,'Page');assert.equal(find(tree,'Copy').props.message,'Your team access does not include that page. Contact your workspace admin.');assert.equal(find(tree,'AppLink').props.href,'/business-account');}
+ }
+});
+
+test('actual broker private entry offers the licence action only to the owner',()=>{
+ for(const membershipRole of ['OWNER','ADMIN','STAFF']){
+  const owner=membershipRole==='OWNER';
+  const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-broker',kind:'BROKER',membershipRole,permissions:{capacity:false,owner}}});
+  const view=runtime({session,params:{view:'private'}}),screen=view.compile('../src/screens/capacity.tsx').default;
+  const tree=view.render(screen,{},false);
+  assert.equal(tree.type,'Page');
+  assert.equal(find(tree,'Copy').props.message,owner?'Submit your business licence to activate your network.':'Your team access does not include that page. Contact your workspace admin.');
+  const action=find(tree,'AppLink');
+  assert.equal(action.props.href,'/business-account');
+  assert.equal(action.props.message,owner?'Open documents':'Account');
  }
 });
 
@@ -133,7 +166,7 @@ test('actual provider Home defaults to authorized work, orders Market last and r
   [{drivesTruck:false,canManageFleet:false},['market']],
  ]){
   const view=runtime({session:provider(capabilities)}),screen=view.compile('../src/screens/account.tsx',{DriverHome:view.draftPane('capacity'),FleetScreen:view.draftPane('vehicles'),PublicCapacityHome:view.draftPane('market')}).default;
-  const tree=view.render(screen),tabs=find(tree,'WorkspaceTabs');assert.equal(tabs.props.value,ids[0]);assert.deepEqual(tabs.props.items.map(item=>item.id),ids);assert.equal(tabs.props.items.at(-1).message,'Find Transporters');assert.equal(tabs.props.balanced,true);assert.equal(find(tree,'Pane').props.name,ids[0]);
+  const tree=view.render(screen),tabs=find(tree,'WorkspaceTabs');assert.equal(tabs.props.value,ids[0]);assert.deepEqual(tabs.props.items.map(item=>item.id),ids);assert.equal(tabs.props.items.at(-1).message,'Find New Transporters');assert.equal(tabs.props.balanced,true);assert.equal(find(tree,'Pane').props.name,ids[0]);
   view.params.tab='market';const explicit=view.render(screen);assert.equal(find(explicit,'WorkspaceTabs').props.value,'market');assert.ok(find(explicit,'Pane',node=>node.props.name==='market'));
  }
 });
@@ -205,6 +238,16 @@ test('actual Home controls open default work from elsewhere and preserve a curre
   const view=runtime({path,params:{tab:'market',q:'Adama'}}),screen=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
   const tree=view.render(screen),home=find(tree,'Pressable',node=>node.props.accessibilityRole==='tab'&&node.props.accessibilityLabel==='Home');assert.ok(home);home.props.onPress();find(tree,'Pressable',node=>node.props.accessibilityRole==='button'&&node.props.accessibilityLabel==='Home').props.onPress();
   assert.deepEqual(view.calls,path==='/account'?[]:[{method:'navigate',href:'/account?tab=capacity'},{method:'navigate',href:'/account?tab=capacity'}]);assert.equal(view.params.tab,'market');assert.equal(view.params.q,'Adama');
+ }
+});
+
+test('the top Sign in button keeps the capacity return only from the private preview',()=>{
+ for(const [params,href] of [[{view:'private'},'/account?from=capacity'],[{view:'directory'},'/account']]){
+  const view=runtime({session:null,path:'/',params});
+  const shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
+  const signIn=find(view.render(shell),'Pressable',node=>node.props.accessibilityLabel==='Sign in');
+  signIn.props.onPress();
+  assert.deepEqual(view.calls,[{method:'navigate',href}]);
  }
 });
 

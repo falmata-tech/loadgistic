@@ -25,7 +25,7 @@ test('public cargo van filters and guest workspace entry retain their destinatio
  const retired=await page.request.get('/api/public/capacity?vehicleCategory=Courier+motorcycle');
  expect(retired.status()).toBe(400);
  const login=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});
- await expect(login).toHaveAttribute('href','/login');await login.click();
+ await expect(login).toHaveAttribute('href','/login?from=shared-capacity');await login.click();
  await expect(page.getByTestId('email-code-request-form')).toBeVisible();
  await page.screenshot({path:info.outputPath('transporter-login.png')});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

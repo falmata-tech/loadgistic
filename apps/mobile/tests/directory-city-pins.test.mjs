@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {directoryGroups,directoryGroupLabel} from '../../../src/lib/transporter-directory.ts';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import {directoryGroups,directoryGroupLabel,emptyDirectoryFilters} from '../../../src/lib/transporter-directory.ts';
 import {directoryClusterTap,nativeDirectoryPinLayout} from '../src/map/directory-pins.ts';
 
 const city=[39,9];
@@ -21,6 +23,16 @@ test('when controls occupy the viewport, both populations remain reachable and i
  const groups=directoryGroups([marker(true,0),marker(true,1),marker(false,0)]);
  const {slots,overflow}=nativeDirectoryPinLayout(groups,groups.map(()=>[40,40]),[80,80],[{left:0,top:0,right:80,bottom:80}]);
  assert.equal(slots.length,0);assert.equal(overflow.filter(m=>m.company).length,2);assert.equal(overflow.filter(m=>!m.company).length,1);
+});
+
+test('the selected fleet garage gets an available tap target before its nearby vehicle cluster',()=>{
+ const garage=marker(true,0),vehicles=[marker(false,0),marker(false,1),marker(false,2)];
+ const points=[[44,68],[48,48]],viewport=[123,128];
+ const outside=nativeDirectoryPinLayout([vehicles,[garage]],points,viewport,[]);
+ const inside=nativeDirectoryPinLayout([vehicles,[garage]],points,viewport,[],true);
+ assert.ok(outside.overflow.includes(garage));
+ assert.deepEqual(inside.slots[0].members,[garage]);
+ assert.equal(inside.overflow.includes(garage),false);
 });
 
 test('cluster taps zoom in bounded stages, ignore repeated input in flight and open a typed chooser at city scale',()=>{
@@ -47,4 +59,63 @@ test('a spread group leaves room for map controls on a phone while an identical 
  const members=[marker(false,1),marker(false,2)],camera={zoom:5,target:null,settleBy:0},viewport=[320,360];
  assert.equal(directoryClusterTap(members,camera,0,20,{points:[[20,100],[100,160]],viewport}).zoom,6);
  assert.equal(directoryClusterTap(members,camera,0,20,{points:[[120,140],[120,140]],viewport}).zoom,7);
+});
+
+function directoryNavigationRuntime(window){
+ const source=readFileSync(new URL('../../../src/lib/use-directory-navigation.ts',import.meta.url),'utf8');
+ const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}});
+ const slots=[];let index=0,cleanup;
+ const react={
+  useState(initial){const slot=index++;if(!(slot in slots))slots[slot]=typeof initial==='function'?initial():initial;return [slots[slot],value=>{slots[slot]=value;}];},
+  useCallback(fn){return fn;},
+  useEffect(effect){if(!cleanup)cleanup=effect()??(()=>{});},
+ };
+ const hooks={};
+ new Function('require','exports','window',outputText)(id=>id==='react'?react:{emptyDirectoryFilters},hooks,window);
+ return {
+  render(scope='member-workspace',keepCheckpoint=false){index=0;return hooks.useDirectoryNavigation('','',scope,keepCheckpoint);},
+  unmount(){cleanup?.();cleanup=undefined;slots.length=0;},
+ };
+}
+
+test('the retained fleet garage restores the fleet overview before vehicle and cluster drill-downs',()=>{
+ const {render}=directoryNavigationRuntime();
+ let nav=render();
+ nav.update({query:'fleet',list:true});
+ nav.select('fleet');nav=render();
+ const camera={center:city,zoom:9};
+ nav.remember({camera,scroll:36});
+ nav.beginClusterZoom();nav.openGroup(['vehicle-a','vehicle-b']);nav.select('fleet','vehicle-a');nav=render();
+ assert.equal(nav.view.truckId,'vehicle-a');
+ assert.equal(nav.backToFleet('other-fleet'),false);
+ assert.equal(nav.backToFleet('fleet'),true);
+ nav=render();
+ assert.equal(nav.view.truckId,'');
+ assert.deepEqual(nav.restored,{camera,scroll:36});
+ assert.equal(nav.back(),true);
+ nav=render();
+ assert.equal(nav.view.chosen,'');
+ assert.equal(nav.view.query,'fleet');
+ assert.equal(nav.view.list,true);
+});
+
+test('Expo consumes its scoped vehicle checkpoint once when the router replaces browser history state',()=>{
+ const history={state:{},replaceState(state){this.state=state;},pushState(state){this.state=state;}};
+ const {render,unmount}=directoryNavigationRuntime({history,addEventListener(){},removeEventListener(){}});
+ const nav=render('visitor',true);
+ nav.select('fleet','vehicle-a');
+ const camera={center:city,zoom:9};
+ nav.remember({camera,scroll:36});
+ nav.checkpoint();
+ unmount();
+ history.state={routerEntry:2};
+ assert.equal(render('different-workspace',true).view.truckId,'');
+ unmount();
+ history.state={routerEntry:1};
+ const restored=render('visitor',true);
+ assert.equal(restored.view.truckId,'vehicle-a');
+ assert.deepEqual(restored.restored,{camera,scroll:36});
+ unmount();
+ history.state={routerEntry:3};
+ assert.equal(render('visitor',true).view.truckId,'');
 });

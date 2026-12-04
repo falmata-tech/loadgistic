@@ -17,7 +17,7 @@ const dependencies={
  './profile-origin-navigation':{ProfileOriginLink:({href,children})=>jsxRuntime.jsx('a',{href,children})},
  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'./capacity-coverage-indicators':{CapacityCoverageIndicators:()=>null},
  'react/jsx-runtime':jsxRuntime,'next/link':{__esModule:true,default:'a'},
- 'lucide-react':{Building2:()=>null,CalendarClock:()=>null,MapPinned:()=>null,Phone:()=>null},
+ 'lucide-react':{ArrowUpRight:()=>null,FileText:()=>null,Phone:()=>null},
  './localization':{Text:({message,values})=>t(message,values),useTranslation:()=>({t})},
  '@/lib/capacity-sharing':{capacitySharingLabel:()=>''},'@/lib/i18n/update-label.js':{localizedUpdateLabel,localizedSavedUpdate},'@/lib/capacity-offer-decision.js':{capacityMatchMessages},
  '@/lib/capacity-load-preferences':{capacityLoadPreference},'@/lib/capacity-space-estimate.js':capacitySpace,
@@ -26,6 +26,7 @@ const dependencies={
  './public-truck-presentation.module.css':{__esModule:true,default:{summary:'summary'}},
  './public-identity-image':{PublicIdentityImage:()=>null},
  './public-identity-image.module.css':{__esModule:true,default:{mapPerson:'person'}},
+ './capacity-map-inspector.module.css':{__esModule:true,default:{vehicleHeader:'header'}},
  './partial-load-warning':{PartialLoadWarning:()=>null},'./truck-authority':{TruckAuthorityBadges:()=>null},'./example-cargo-photo':{ExampleCargoPhoto:()=>null},'./cargo-space-photo-panel':{BusinessCargoSpacePhoto:()=>null}
 };
 const compiled=ts.transpileModule(readFileSync('src/components/map-truck-details.tsx','utf8'),{
@@ -39,23 +40,29 @@ const base={provider_name:'Public provider',provider_handle:'public-provider',st
 
 test('web details label example vehicles and suppress their contact actions',()=>{
  const contacts={assigned_driver_phone:'+12025550100',contact_phone:'+12025550101'};
- const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo:true,location_is_demo:false}}));
  assert.match(html,/>Example vehicle</);assert.match(html,/>Transporter profile</);assert.match(html,/Public provider/);assert.match(html,/Assigned/);
  assert.doesNotMatch(html,/tel:|1202555010[01]/);
- const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
+ const disclosed=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo:true},examplesDisclosed:true}));
  assert.doesNotMatch(disclosed,/>Example vehicle</);
  assert.match(disclosed,/aria-label="Public provider vehicle summary"/);
  assert.doesNotMatch(disclosed,/Example vehicle/);
  assert.doesNotMatch(disclosed,/tel:/);
  for(const account_is_demo of [false,undefined,null,'true',1]){
-  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
+  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
   assert.doesNotMatch(normal,/Example vehicle/);
   assert.match(normal,/href="tel:\+12025550100"/);
+  assert.match(normal,/Call driver/);
+  assert.doesNotMatch(normal,/tel:\+12025550101|Call transporter/);
  }
+ const fallback=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,contact_phone:contacts.contact_phone}}));
+ assert.match(fallback,/href="tel:\+12025550101"/);
+ assert.match(fallback,/Call transporter/);
+ assert.doesNotMatch(fallback,/Call driver/);
 });
 
 test('identity details point to the provider and keep route estimates and proof in the route inspector',()=>{
- const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckDetails,{truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true},privateProfile:true}));
+ const html=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,id:'signal',capacity_confirmation_needed:true,location_is_last_reported:true},privateProfile:true}));
  assert.match(html,/href="\/@public-provider\?truck=signal#vehicle"/);
  assert.doesNotMatch(html,/\/\@Assigned|Available space|Current route|Current trip photo|Last reported area/);
 });

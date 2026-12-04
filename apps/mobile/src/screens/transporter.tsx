@@ -107,7 +107,7 @@ function Profile({handle,truck,vehicle,vehicleRequested,origin}:{handle:string;t
  </PublicCard>
  <View testID="profile-fleet-map" style={[styles.map,{height:Math.max(360,Math.min(690,height*.62))}]}><ProviderFleetMap handle={provider.handle}/></View>
  </ContentSafety>}</>;
- return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'Find Transporters',capacity:'Private Capacity Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}{privateVehicle?<ProfileVehicle handle={handle.toLowerCase()} id={truck} vehicle={vehicle} unavailable={guidance}>{publicProfile}</ProfileVehicle>:<>{guidance}{publicProfile}</>}
+ return <Page><View style={styles.workspace}>{origin&&<Button label={t('Back')+' · '+t({directory:'Find New Transporters',capacity:'Your Dispatch Network',tracking:'Shipment Tracking'}[origin])} secondary onPress={()=>{if(router.canGoBack())router.back();else router.replace({directory:'/?view=directory',capacity:'/?view=private',tracking:'/shipments'}[origin]);}}/>}{privateVehicle?<ProfileVehicle handle={handle.toLowerCase()} id={truck} vehicle={vehicle} unavailable={guidance}>{publicProfile}</ProfileVehicle>:<>{guidance}{publicProfile}</>}
  </View></Page>;
 }
 const styles=StyleSheet.create({

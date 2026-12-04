@@ -6,6 +6,29 @@
 .truckHeading>form{flex:none}.truckHeading>form .button{white-space:nowrap}
 @media(max-width:600px){.truckHeading>form{margin-left:auto}}
 
+/* Keep saved facts compact and leave the remaining height to the desktop map. */
+@media(min-width:761px){
+  .signalMap:global(.capacity-home-page)>:global(.capacity-summary-console){display:flex;flex-direction:column;gap:0}
+  .signalMap :global(.capacity-vehicle-summary-row){flex:none;padding:9px 12px;border-bottom:1px solid var(--line);background:#fff}
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary){flex:1;height:auto}
+
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail){
+    width:clamp(168px,20%,224px);gap:8px
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail > :is(button,a)){
+    width:100%;min-height:52px;padding:8px 10px;gap:8px
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail small){
+    font-size:.73rem;line-height:1.2;text-transform:none
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail strong){
+    font-size:.85rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere
+  }
+  .signalMap:global(.capacity-home-page) :global(.capacity-console:has(>.cargo-photo-panel) .capacity-location-map .capacity-map-key){
+    bottom:68px
+  }
+}
+
 /* FEAT-FLT-001: keep the selected-vehicle Capacity task map-led on phones. */
 @media(max-width:600px){
   .page{gap:10px}
@@ -15,5 +38,48 @@
   .truckHeading :global(.page-title){font-size:1.08rem;line-height:1.2;overflow-wrap:anywhere}
   .truckHeading :global(.page-subtitle){font-size:.7rem;line-height:1.25;overflow-wrap:anywhere}
   .truckHeading>:global(.status){margin:0;align-self:start}
-  .signalMap:global(.capacity-home-page){height:clamp(340px,calc(100dvh - 400px),560px)!important}
+}
+
+/* Give the phone map, editors, location and photo their own flow. */
+@media(max-width:760px){
+  .signalMap:global(.capacity-home-page){height:auto!important;overflow:visible;background:#fff}
+  .signalMap:global(.capacity-home-page)>:global(.capacity-summary-console){height:auto;gap:0}
+  .signalMap :global(.capacity-vehicle-summary-row){padding:8px 12px;border-bottom:1px solid var(--line)}
+
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map)){
+    display:grid;height:auto;gap:8px;grid-template-columns:minmax(0,1fr)
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-layout){
+    position:relative;inset:auto;height:clamp(212px,32dvh,300px)
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail){
+    position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:auto;max-height:none;min-width:0;
+    align-items:stretch;gap:5px;padding:0 8px;overflow:visible
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail > :is(button,a)){
+    width:100%;min-width:0;min-height:50px;grid-template-columns:1fr;place-items:center;align-content:center;
+    padding:4px;gap:3px;text-align:center;box-shadow:none
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-summary-toolrail small){
+    font-size:.68rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-location-dock){
+    position:static;grid-template-columns:18px minmax(0,1fr) auto auto;width:auto;min-width:0;margin:0 8px 8px;
+    padding:6px 8px;box-shadow:none
+  }
+  .signalMap:global(.capacity-home-page) :global(.driver-map-summary:not(.has-no-map) .capacity-location-dock--source){
+    grid-template-columns:18px minmax(0,1fr) auto
+  }
+  .signalMap:global(.capacity-home-page) :global(.capacity-location-dock > :is(.capacity-radius-action,.button)){
+    grid-column:auto;grid-row:auto;min-width:44px
+  }
+  .signalMap:global(.capacity-home-page) :global(.capacity-location-dock-copy > :is(strong,small)){
+    display:block;white-space:normal;overflow-wrap:anywhere;font-size:.69rem
+  }
+  .signalMap:global(.capacity-home-page.fleet-truck-capacity-workspace) > :global(.capacity-summary-console.capacity-console > .cargo-photo-panel){
+    position:static;width:auto;max-width:none;max-height:none;margin:0 8px 8px;box-shadow:none;overflow:visible
+  }
+  .signalMap:global(.capacity-home-page) :global(.capacity-console:has(>.cargo-photo-panel[open]) .capacity-location-map .leaflet-top.leaflet-left){
+    top:8px;bottom:auto
+  }
 }

@@ -1,6 +1,7 @@
 import {test,expect} from './browser-test';
-import {closeCapacityFilters} from './capacity-drawer-helper';
+import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {randomUUID} from 'node:crypto';
+import {initialCapacityCamera} from '../../src/lib/map-initial-camera.js';
 
 // Renderer stress fixture only: the local server supplies the selected truck;
 // its viewport response gets coincident geometry. No stored geography is changed.
@@ -13,8 +14,11 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
   expect(Array.isArray(data?.items),'PUBLIC_CAPACITY_INITIAL_ITEMS_ARRAY').toBe(true);
   const located=data.items.filter((item:{location_lat:number|null;location_lng:number|null})=>item.location_lat!=null&&item.location_lng!=null);
   expect(located.length,`PUBLIC_CAPACITY_LOCATED_ITEMS of ${data.items.length}`).toBeGreaterThan(0);
-  const original=located[0];
-  const lat=Number(original.location_lat),lng=Number(original.location_lng);
+  // Start with the signal that actually centers the public map. A first-ranked
+  // vehicle may be under the map's Search or Filter overlay at phone widths.
+  const {latitude:lat,longitude:lng}=initialCapacityCamera(located.map((item:{location_lat:number;location_lng:number})=>({latitude:item.location_lat,longitude:item.location_lng})));
+  const original=located.find((item:{location_lat:number;location_lng:number})=>Number(item.location_lat)===lat&&Number(item.location_lng)===lng);
+  expect(original,'the initial camera centers a located public example').toBeTruthy();
   const points=Array.from({length:5},(_,i)=>({lat:lat+Math.sin(i*Math.PI*2/5)*.17,lng:lng+Math.cos(i*Math.PI*2/5)*.17,label:`Test boundary ${i+1}`,place_ref:`test-${i}`}));
   const rendererId=randomUUID();let routeMode=false;
   await page.route('**/api/public/capacity?**',(route:any)=>{
@@ -58,7 +62,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
       }
       if(info.project.name.includes('mobile')){
         // Collapse details and pan the boundary into the open map on a phone.
-        const map=await page.locator('.public-map-canvas').boundingBox(),line=await page.locator(current).boundingBox();
+        const map=await page.locator('.public-capacity-map .leaflet-container').boundingBox(),line=await page.locator(current).boundingBox();
         const start={x:map.x+map.width*.5,y:map.y+map.height*.5};
         const dx=map.x+map.width*.35-line.x,dy=map.y+map.height*.55-line.y-line.height/2;
         const pane=page.locator('.leaflet-map-pane'),before=await pane.getAttribute('style');
@@ -71,7 +75,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await touch.detach();
         await expect(pane).not.toHaveAttribute('style',before!);await expect(page.locator('.leaflet-pan-anim')).toHaveCount(0);
       }
-      for(const [selector,label] of [[current,'Current route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','approximate location']]){
+      for(const [selector,label] of [[current,'Current route'],['.map-regular-corridor',mode==='area'?'Preferred area':'Preferred route'],['.map-location-privacy-circle','Current Location']]){
         const signal=page.locator(selector);
         await expect.poll(()=>signal.evaluate(async(element:SVGPathElement)=>{
           const signature=()=>{const m=element.getScreenCTM();return JSON.stringify([element.getAttribute('d'),m?.a,m?.d,m?.e,m?.f]);};
@@ -83,7 +87,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         // forced click; card/controls must not obscure the candidate.
         const point=await signal.evaluate((element:SVGPathElement)=>{
           const path=element as SVGPathElement,length=path.getTotalLength(),matrix=path.getScreenCTM()!;
-          const map=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
+          const map=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
           for(let i=0;i<300;i++){
             const raw=path.getPointAtLength(length*i/300).matrixTransform(matrix);
             const p={x:Math.round(raw.x),y:Math.round(raw.y)};
@@ -97,7 +101,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         // may scroll a clipped path and invalidate its screen-space coordinates.
         if(info.project.name.includes('mobile'))await page.touchscreen.tap(point!.x,point!.y);
         else await page.mouse.click(point!.x,point!.y);
-        const panel=page.getByRole('dialog');
+        const panel=capacityDetails(page);
         await expect(panel.getByRole('heading',{level:3}),`${mode} zoom ${zoom}: ${label}`).toContainText(new RegExp(label,'i'));
         await panel.getByRole('button',{name:'Close map signal details'}).click();
         await signal.focus();await page.keyboard.press('Enter');await expect(panel).toBeVisible();

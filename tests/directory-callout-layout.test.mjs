@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {directoryCalloutLayout,directoryLayoutWithOverflow} from '../src/lib/directory-callout-layout.js';
+import {directoryCalloutLayout} from '../src/lib/directory-callout-layout.js';
 
 const group=(key,x,y,count=1)=>({key,point:[x,y],count});
 const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
@@ -47,6 +47,17 @@ test('co-located fleets and drivers keep independent hit areas, counts and overf
  assert.ok(result.pins.every(pin=>pin.keys.every(key=>kinds.get(key)===pin.kind)));
 });
 
+test('a selected fleet keeps its depot callout when only one position is available',()=>{
+ const garage={...group('depot',58,59),kind:'company'};
+ const vehicles={...group('vehicles',58,59,6),kind:'truck'};
+ const viewport=[124,108],controls=[{left:0,right:73,top:0,bottom:108}];
+ const browse=directoryCalloutLayout([garage,vehicles],viewport,controls);
+ assert.deepEqual(browse.pins.map(pin=>pin.key),['vehicles']);
+ const selected=directoryCalloutLayout([{...garage,priority:true},vehicles],viewport,controls);
+ assert.deepEqual(selected.pins.map(pin=>pin.key),['depot']);
+ assert.deepEqual(selected.unplaced,['vehicles']);
+});
+
 test('cluster taps advance at most two zoom levels and open the list at city detail',async()=>{
  const {directoryClusterZoom}=await import('../src/lib/directory-cluster-zoom.js');
  assert.deepEqual([5,7,9,11,13].map(zoom=>directoryClusterZoom(zoom,20)),[7,9,11,13,null]);
@@ -59,13 +70,10 @@ test('cluster taps advance at most two zoom levels and open the list at city det
  assert.equal(directoryClusterZoom(7,20,{points:spread,viewport:[1200,800]}),9);
  assert.equal(directoryClusterZoom(7,20,{points:[[50,40],[50,40]],viewport:[320,220]}),9);
 });
-test('a typed overflow tray preserves the viewport and reserves its own touch targets',()=>{
- const records=[{...group('covered',15,12),kind:'company'},{...group('near-tray',260,207),kind:'truck'}];
+test('an unplaced group does not reserve bottom space from other markers',()=>{
+ const records=[{...group('covered',15,12),kind:'company'},{...group('bottom',260,207),kind:'truck'}];
  const view=[320,250],controls=[{left:0,right:105,top:0,bottom:95}];
- const result=directoryLayoutWithOverflow(records,view,controls);
- assert.deepEqual(result.tray,{left:6,right:298,top:184,bottom:228});
- assert.ok(result.unplaced.includes('covered'));
- assert.ok(result.pins.every(p=>!intersects(p.box,result.tray)));
- assert.deepEqual(directoryLayoutWithOverflow(records,view,controls),result);
- assert.equal(directoryLayoutWithOverflow(records.slice(1),view,[]).tray,null);
+ const result=directoryCalloutLayout(records,view,controls);
+ assert.deepEqual(result.unplaced,['covered']);
+ assert.deepEqual(result.pins.flatMap(pin=>pin.keys),['bottom']);
 });

@@ -37,6 +37,13 @@ export async function createRegisteredTrackingShipment(actor:any,input:any){
  return createProviderShipment(actor,input);
 }
 
+export function trackingFixtureLoopback(suffix:string){
+ if(!/^[0-9a-f]{8}$/.test(suffix))throw Error('LOCAL_TRACKING_FIXTURE_SUFFIX_REQUIRED');
+ // Each newly created shipment gets its own test-only origin rate bucket.
+ const octets=[0,2,4].map(offset=>Number.parseInt(suffix.slice(offset,offset+2),16));
+ return `127.${octets.join('.')}`;
+}
+
 export async function issueTrackingFixtureLink(page:any,sessionId:string,allowLocation=false){
  const response=await page.request.post(`/api/tracking/sessions/${sessionId}/links`,{data:{expiresInDays:1,allowLocation}});
  expect(response.status()).toBe(201);const result=await response.json();expect(result.ok).toBe(true);

@@ -15,6 +15,7 @@ import {TrackingLocationMap} from './tracking-location-map';
 import {TrackingSharing} from './tracking-sharing';
 import {SurfaceSkeleton} from './loading-state';
 import {trackingRefreshDelay,trackingShipmentActiveStatus} from '@/lib/tracking-refresh-policy.js';
+import {ArrowLeft} from 'lucide-react';
 type Business={id:string;name:string;handle:string};
 
 type Reply={ok?:boolean;data?:unknown};
@@ -135,6 +136,10 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
  const [error,setError]=React.useState(''),[loading,setLoading]=React.useState(true);
  const [page,setPage]=React.useState(1),[pageCount,setPageCount]=React.useState(1);
  const [draftReference,setDraftReference]=React.useState(''),[reference,setReference]=React.useState('');
+ const detailsId=React.useId();
+ const listHeading=React.useRef(null as HTMLHeadingElement|null);
+ const sessionTrigger=React.useRef(null as HTMLButtonElement|null);
+ const backControl=React.useRef(null as HTMLButtonElement|null);
  const requestSequence=React.useRef(0);
  const load=React.useCallback(async()=>{
   const sequence=++requestSequence.current;
@@ -161,6 +166,12 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
  },[workspaceId,page,reference]);
  React.useEffect(()=>{setInteractive(true);},[]);
  React.useEffect(()=>{void load();return()=>{requestSequence.current++;};},[load]);
+ React.useEffect(()=>{if(selected)backControl.current?.focus();},[selected]);
+ function closeDetails(){
+  const returnTarget=sessionTrigger.current?.isConnected?sessionTrigger.current:listHeading.current;
+  setSelected('');
+  returnTarget?.focus();
+ }
  function changePage(next:number){
   requestSequence.current++;setSessions(null);setSelected('');setError('');setLoading(true);setPage(next);
  }
@@ -170,11 +181,11 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
   requestSequence.current++;setSessions(null);setSelected('');setError('');setLoading(true);setPage(1);setReference(value);
  }
  return <section className="stack">
-  <h2><Text message="Tracking sessions"/></h2>
+  <h2 ref={listHeading} tabIndex={-1}><Text message="Tracking sessions"/></h2>
   {error?<p role="alert"><Text message={error}/></p>:null}
   {creating&&workspaceId&&canCreate?<CreateTrackingSession workspaceId={workspaceId}
    onCancel={()=>{setCreating(false);void load();}}
-   onCreated={session=>{setCreating(false);setSelected(session.id);void load();}}/>:<>
+   onCreated={session=>{sessionTrigger.current=null;setCreating(false);setSelected(session.id);void load();}}/>:<>
    {workspaceId&&canCreate?<button type="button" className="button" disabled={!interactive} onClick={()=>setCreating(true)}><Text message="Create Tracking session"/></button>:null}
    {workspaceId?<form className="stack" onSubmit={event=>{event.preventDefault();search(draftReference);}}>
     <label><Text message="Search by your shipment reference"/><input type="search" maxLength={80} value={draftReference} onChange={event=>setDraftReference(event.target.value)}/></label>
@@ -184,11 +195,18 @@ export function SessionList({workspaceId,canCreate=false,businesses=[],initialVe
    <button className="button secondary" disabled={loading} onClick={()=>void load()}><Text message="Refresh Tracking"/></button>
    {sessions===null&&loading?<SurfaceSkeleton label="Loading Tracking"/>:null}
    {sessions?.length===0&&!error?<p><Text message={reference?"No shipments match that reference.":"No Tracking sessions yet."}/></p>:null}
-   {sessions?.map(session=><button key={session.id} type="button" className="card text-left" onClick={()=>setSelected(session.id)}>
+   {sessions?.map(session=><button key={session.id} type="button" className="card text-left" aria-expanded={selected===session.id} aria-controls={selected===session.id?detailsId:undefined} onClick={event=>{
+    sessionTrigger.current=event.currentTarget;
+    if(selected===session.id)backControl.current?.focus();
+    else setSelected(session.id);
+   }}>
     <strong>{session.reference}</strong>{session.brokerReference?<span>{session.brokerReference}</span>:null}<span>{session.cargoSummary}</span><Text message={session.requestExpired?'This tracking request has expired.':session.state==='PENDING_PROVIDER'?'Waiting for provider':session.state==='CANCELLED'?'Tracking cancelled':'Provider connected'}/>
    </button>)}
   </>}
-  {selected?<TrackingSessionManager key={selected} sessionId={selected} workspaceId={workspaceId} businesses={businesses} initialVehicleSearch={initialVehicleSearch}/>:null}
+  {selected?<div id={detailsId} className="stack">
+   <div className="actions"><button ref={backControl} type="button" className="button secondary small" onClick={closeDetails}><ArrowLeft size={16} aria-hidden="true"/><Text message="Back"/></button></div>
+   <TrackingSessionManager key={selected} sessionId={selected} workspaceId={workspaceId} businesses={businesses} initialVehicleSearch={initialVehicleSearch}/>
+  </div>:null}
   {pageCount>1?<div className="actions">
    <button className="button secondary" disabled={loading||page===1} onClick={()=>changePage(page-1)}><Text message="Previous"/></button>
    <button className="button secondary" disabled={loading||page>=pageCount} onClick={()=>changePage(page+1)}><Text message="Next"/></button>

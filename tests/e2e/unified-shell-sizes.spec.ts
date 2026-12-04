@@ -13,9 +13,9 @@ test('account choices reveal concise benefits without crowding phone signup',asy
   await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toBeChecked();
   await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
   await page.getByRole('radio',{name:'Plan freight with your transporters'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your Private Capacity Network.')).toBeVisible();
+  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeVisible();
   await page.getByRole('radio',{name:'Manage vehicles and share capacity'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your Private Capacity Network.')).toBeHidden();
+  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeHidden();
   await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'See how Loadgistic works'})).toHaveAttribute('href','/about');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth),`signup overflow at ${width}px`).toBeLessThanOrEqual(width+1);
@@ -39,10 +39,10 @@ test('Expo signup presents the same account benefits on a narrow phone',async({p
  await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toHaveAttribute('aria-checked','true');
  await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
  await page.getByRole('radio',{name:'Plan freight with your transporters'}).click();
- await expect(page.getByText('See the capacity your transporters share in your Private Capacity Network.')).toBeVisible();
+ await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeVisible();
  await page.getByRole('radio',{name:'Manage vehicles and share capacity'}).click();
  await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
- await expect(page.getByText('See the capacity your transporters share in your Private Capacity Network.')).toHaveCount(0);
+ await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toHaveCount(0);
  await expect(page.getByRole('link',{name:'See how Loadgistic works'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
  await page.screenshot({path:info.outputPath('expo-signup-benefits-320.png')});
@@ -58,9 +58,9 @@ test('account entry and signed-in navigation remain usable across phone, tablet 
   await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toBeVisible();
   await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
   await page.getByRole('radio',{name:'Plan freight with your transporters'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your Private Capacity Network.')).toBeVisible();
+  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeVisible();
   await page.getByRole('radio',{name:'Manage vehicles and share capacity'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your Private Capacity Network.')).toBeHidden();
+  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeHidden();
   await expect(page.getByRole('link',{name:'See how Loadgistic works'})).toHaveAttribute('href','/about');
   await expect(page.getByRole('link',{name:'Sign in'}).last()).toBeVisible();
   const documentWidth=await page.evaluate(()=>document.documentElement.scrollWidth);

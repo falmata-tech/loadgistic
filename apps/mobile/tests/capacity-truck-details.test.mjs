@@ -29,32 +29,38 @@ function fixture(extra={}){return parseCapacityPage({items:[{id:'public-signal',
 function components({expanded=null,locale='en'}={}){
  const messages=locale==='en'?{}:{...JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),...nativeMessages[locale],...gpsMessages[locale]},calls=[],changes=[],translated=[];
  const t=(message,values={})=>{translated.push(message);return translateMessage(messages,message,values);};
- const dependencies={React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
+ const dependencies={React,formatWeekdayDate,PartialLoadWarning:"PartialLoadWarning",capacityCoverageLabel,CapacityCoverageIndicators:'CoverageIndicators',useState:initial=>[initial===null?expanded:initial,value=>changes.push(value)],useLanguage:()=>({t,locale}),Image:'Image',Pressable:'Pressable',Text:'Text',View:'View',Link:'Link',Linking:{openURL:async url=>{calls.push(url);}},AppIcon:'AppIcon',PublicCardImage:'PublicCardImage',TruckAuthorityBadges:'TruckAuthorityBadges',ErrorText:'ErrorText',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean))},palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526875'},apiOrigin:'http://127.0.0.1:3100',vehicleConfigurationImage:()=>'/truck.png',capacityStatusPresentation,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,capacitySharingLabel,externalDestination,localizedUpdateLabel,localizedSavedUpdate,capacityMatchMessages};
  const path='../src/components/capacity-truck-details.tsx',source=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(source,source.statements.filter(node=>!ts.isImportDeclaration(node))),compiled=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
  new Function(...Object.keys(dependencies),'exports',compiled)(...Object.values(dependencies),exports);return {...exports,calls,changes,translated,t};
 }
 test('vehicle actions retain the profile and use only published callback phones',async()=>{
- const c=components();let dismissed=false;const tree=c.CapacityTruckContact({truck:fixture(),onOpenProfile:()=>{dismissed=true;}}),call=nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');
- assert.ok(text(tree).includes('Call driver'));assert.ok(style(call).minHeight>=44);await call.props.onPress();assert.deepEqual(c.calls,['tel:+251922809000']);
+ const c=components();let dismissed=false;const tree=c.CapacityTruckContact({truck:fixture({contact_phone:'+251911111111'}),onOpenProfile:()=>{dismissed=true;}});
+ const calls=nodes(tree).filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');assert.equal(calls.length,1);
+ const call=calls[0];assert.equal(call.props.accessibilityLabel,'Call driver');assert.ok(style(call).minHeight>=44);await call.props.onPress();assert.deepEqual(c.calls,['tel:+251922809000']);
  assert.deepEqual(nodes(tree).find(node=>node.type==='Link').props.href,{pathname:'/transporter',params:{handle:'public-provider',origin:'capacity'}});
  nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link').props.onPress();assert.equal(dismissed,true);
+ const inlineLink=nodes(c.CapacityTruckContact({truck:fixture(),inline:true})).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link');
+ assert.equal(Array.isArray(inlineLink.props.style),false);assert.equal(inlineLink.props.style.minHeight,44);assert.equal(inlineLink.props.style.minWidth,142);
  const absent=fixture({assigned_driver_phone:'',contact_phone:'',phone:'+251911111111',driver_phone:'+251933333333'});
  assert.equal(nodes(c.CapacityTruckContact({truck:absent})).filter(node=>node.props?.accessibilityRole==='button').length,0);
  assert.ok(text(c.CapacityTruckContact({truck:absent})).includes('Transporter profile'));
  assert.equal(c.CapacityTruckContact({truck:{...absent,handle:''}}),null);
- const provider=fixture({assigned_driver_phone:null,contact_phone:'+251911111111'}),fallback=c.CapacityTruckContact({truck:provider});assert.ok(!text(fallback).includes('Call driver'));await nodes(fallback).find(node=>node.props?.accessibilityRole==='button').props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
+ const provider=fixture({assigned_driver_phone:null,contact_phone:'+251911111111'});
+ for(const truck of [provider,{...provider,driverPhone:'invalid'}]){
+  const fallback=c.CapacityTruckContact({truck}),action=nodes(fallback).find(node=>node.props?.accessibilityRole==='button');
+  assert.equal(action.props.accessibilityLabel,'Call transporter');await action.props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
+ }
 });
-test('phone details keep separate public identities, portrait, profile destination and freshness guidance',()=>{
- const c=components(),truck=fixture({capacity_confirmation_needed:true}),tree=c.CapacityTruckDetails({truck}),all=nodes(tree),provider=all.find(node=>node.type==='Text'&&text(node).includes('Public provider')),driver=all.find(node=>node.type==='Text'&&text(node)==='Public first name');
- assert.ok(provider&&driver);const group=provider.ancestors.find(ancestor=>driver.ancestors.includes(ancestor)&&style(ancestor).borderTopWidth===1);assert.equal(style(group).flexDirection,'row');
+test('the capacity header keeps concise public identity and portrait without location or contact prose',()=>{
+ const c=components(),truck=fixture({capacity_confirmation_needed:true}),tree=c.CapacityTruckDetails({truck,showAvailability:true}),all=nodes(tree);
+ assert.equal(all.filter(node=>node.type==='Text'&&text(node)==='Public first name · @public-provider').length,1);
  const portrait=all.find(node=>node.type==='PublicCardImage');assert.equal(portrait.props.path,truck.portrait);assert.equal(portrait.props.identity,'person');assert.equal(portrait.props.compact,true);
  assert.ok(text(tree).includes('Confirm availability directly.'));
- assert.ok(text(tree).includes('Location unavailable'));
  const oldLocation=fixture({capacity_confirmation_needed:false,location_is_last_reported:true,location_source:'MOBILE',location_lat:9,location_lng:38});
  const oldLocationText=text(c.CapacityTruckDetails({truck:oldLocation}));
- assert.match(oldLocationText,/Last reported area/);
- assert.doesNotMatch(oldLocationText,/Confirm availability directly|Location unavailable/);
- assert.ok(text(c.CapacityTruckDetails({truck:fixture({assigned_driver_phone:''})})).includes('Phone not published'));
+ assert.doesNotMatch(oldLocationText,/Last reported area|Confirm availability directly|Location unavailable|Phone not published|Available space/);
+ assert.match(text(c.CapacityTruckDetails({truck:{...truck,handle:''}})),/Public first name · Public provider/);
+ assert.doesNotMatch(text(c.CapacityTruckDetails({truck:{...truck,handle:'',provider:truck.driver}})),/Public first name · Public first name/);
 });
 test('vehicle details identify a trusted example and offer its profile instead of a callback',()=>{
  const c=components();
@@ -78,14 +84,14 @@ test('vehicle details identify a trusted example and offer its profile instead o
 test('partial space estimate appears only with report provenance and translates on the phone',()=>{
  const legacy=fixture({available_percent:50,available_percent_reported_at:null});
  assert.equal(legacy.availablePercent,null);
- assert.ok(!text(components().CapacityTruckDetails({truck:legacy})).includes('50%'));
+ assert.ok(!text(components().CapacityTruckDetails({truck:legacy,showAvailability:true})).includes('50%'));
  const reported=fixture({available_percent:40,available_percent_reported_at:'2026-10-26T10:00:00Z'});
  assert.equal(reported.availablePercent,40);
- assert.ok(text(components().CapacityTruckDetails({truck:reported})).includes('Available space: 40%'));
+ assert.ok(text(components().CapacityTruckDetails({truck:reported,showAvailability:true})).includes('Available space: 40%'));
  for(const locale of ['am','om']){
   const c=components({locale}),translated=c.t('Available space: {percent}%',{percent:40});
   assert.notEqual(translated,'Available space: 40%');
-  assert.ok(text(c.CapacityTruckDetails({truck:reported})).includes(translated));
+  assert.ok(text(c.CapacityTruckDetails({truck:reported,showAvailability:true})).includes(translated));
  }
 });
 test('an Empty vehicle shows its saved shipment preference in every supported language',()=>{
@@ -98,7 +104,7 @@ test('an Empty vehicle shows its saved shipment preference in every supported la
   const c=components({locale});
   for(const [accepts_full_load,accepts_partial_load,label] of preferences){
    const truck=fixture({status:'EMPTY',accepts_full_load,accepts_partial_load});
-   const details=text(c.CapacityTruckDetails({truck}));
+   const details=text(c.CapacityTruckDetails({truck,showAvailability:true}));
    assert.ok(details.includes(c.t('Available space: {percent}%',{percent:100})));
    assert.ok(details.includes(c.t(label)));
   }
@@ -114,9 +120,13 @@ test('document groups count only current reviews, expand public dates and disclo
 });
 test('contact and evidence labels translate in Amharic and Afaan Oromo without translating public identities',()=>{
  for(const locale of ['am','om']){
-  const c=components({expanded:'driver',locale}),truck=fixture({driver_verification_badges:[{type:'DRIVER_IDENTITY',verified:true,reviewedAt:'2026-10-22'}]}),details=c.CapacityTruckDetails({truck}),contact=c.CapacityTruckContact({truck}),value=text(details)+' '+text(contact);
+  const c=components({expanded:'driver',locale}),truck=fixture({driver_verification_badges:[{type:'DRIVER_IDENTITY',verified:true,reviewedAt:'2026-10-22'}]}),details=c.CapacityTruckDetails({truck}),contact=c.CapacityTruckContact({truck}),value=text(details)+' '+text(contact)+' '+text(c.CapacityDocumentGroups({truck}));
   for(const message of ['Call driver','Driver documents','Vehicle documents','Loadgistic reviewed','Driver license','{reviewed} of {total} reviewed']){const translated=c.t(message,{reviewed:1,total:1});assert.notEqual(translated,message,locale+': '+message);assert.ok(value.includes(translated),locale+': visible '+message);}
-  assert.ok(value.includes(truck.driver)&&value.includes(truck.provider));assert.ok(!c.translated.includes(truck.driver)&&!c.translated.includes(truck.provider),'record identities remain unaltered');
+  const providerCall=c.t('Call transporter');assert.notEqual(providerCall,'Call transporter');
+  assert.ok(text(c.CapacityTruckContact({truck:{...truck,driverPhone:'',providerPhone:'+251911111111'}})).includes(providerCall));
+  assert.ok(value.includes(truck.driver+' · @'+truck.handle));assert.ok(!value.includes(truck.provider));
+  assert.ok(text(c.CapacityTruckDetails({truck:{...truck,handle:''}})).includes(truck.driver+' · '+truck.provider));
+  assert.ok(!c.translated.includes(truck.driver)&&!c.translated.includes(truck.provider)&&!c.translated.includes('@'+truck.handle),'record identities remain unaltered');
  }
 });
 test('truck-only modal sizing keeps its map center and leaves sixteen-pixel viewport edges for content',()=>{
@@ -126,16 +136,16 @@ test('truck-only modal sizing keeps its map center and leaves sixteen-pixel view
  }
 });
 
-test('sample vehicle identity uses its published number and handle, while contact opens business signup',()=>{
+test('sample vehicle identity uses its published number and configuration with only the public profile action',()=>{
  const truck=fixture({account_is_demo:true,vehicle_make:'Isuzu',vehicle_model:'NPR',platform_number:'LG-TRK-007',provider_handle:'north-freight'});
- const c=components(),details=c.CapacityTruckDetails({truck,compact:true,examplesDisclosed:true}),body=text(details);
- assert.match(body,/LG-VEH-007 · @north-freight/);assert.doesNotMatch(body,/Example vehicle|Example network/);
- const contact=c.CapacityTruckContact({truck,profile:false,example:true,onOpenProfile:()=>{}});
+ const c=components(),details=c.CapacityTruckDetails({truck,examplesDisclosed:true}),body=text(details);
+ assert.ok(body.includes('LG-VEH-007 · '+c.t(truck.configuration)));assert.match(body,/@north-freight/);assert.doesNotMatch(body,/Example vehicle|Example network/);
+ const contact=c.CapacityTruckContact({truck,profile:false,onOpenProfile:()=>{}});
  const links=nodes(contact).filter(n=>n.type==='Link');
- assert.ok(links.some(link=>link.props.href==='/signup?from=capacity&setup=business'));
+ assert.equal(links.length,1);
  const publicProfile=links.find(link=>link.props.href.params?.handle==='north-freight');
  assert.deepEqual(publicProfile.props.href.params,{handle:'north-freight',origin:'capacity'});
- const granted=c.CapacityTruckContact({truck,profile:true,example:false,onOpenProfile:()=>{}});
+ const granted=c.CapacityTruckContact({truck,profile:true,onOpenProfile:()=>{}});
  assert.deepEqual(nodes(granted).find(n=>n.type==='Link').props.href.params,{handle:'north-freight',origin:'capacity',vehicle:'LG-VEH-007'});
  assert.deepEqual(c.calls,[]);
 });

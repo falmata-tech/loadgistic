@@ -39,12 +39,32 @@ test('truck location remains in view after owner map container resizes',async({p
  await page.locator('.fleet-truck-capacity-workspace').evaluate((host:HTMLElement)=>host.style.removeProperty('width'));
  await page.setViewportSize(original);await inView();
  await map.screenshot({path:info.outputPath('truck-location-after-resize.png')});
- // Opening a dialog must preserve the existing view, including the chosen zoom.
- const relative=async()=>{const point=(await marker.boundingBox())!,host=(await map.boundingBox())!;return {x:point.x-host.x,y:point.y-host.y};};
- const before=await relative();
- await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
+ // The marker artwork can move around its fixed geographic anchor as it fits
+ // the viewport. Measure the camera and the tip, after choosing a new zoom.
+ const frame=()=>map.evaluate((element:HTMLElement)=>{
+  const proxy=element.querySelector<HTMLElement>('.leaflet-proxy')!;
+  const camera=new DOMMatrixReadOnly(proxy.style.transform);
+  const tip=element.querySelector<SVGPolygonElement>('.map-point-callout:has(.capacity-setting-truck-marker) .map-pin-tip polygon')!;
+  const anchor=tip.points.getItem(1).matrixTransform(tip.getScreenCTM()!);
+  const host=element.getBoundingClientRect();
+  return {zoom:camera.a,centerX:camera.e,centerY:camera.f,anchorX:anchor.x-host.x,anchorY:anchor.y-host.y,width:host.width,height:host.height};
+ });
+ const fit=await frame();
+ await map.locator('.leaflet-control-zoom-out').click();
+ await expect.poll(async()=>(await frame()).zoom).toBe(fit.zoom/2);
+ await expect(map).not.toHaveClass(/leaflet-zoom-anim/);
+ await inView();
+ const editCapacity=page.getByRole('button',{name:/^Edit planned capacity:/});
+ await expect(editCapacity).toBeEnabled();
+ const before=await frame();
+ await editCapacity.click();
  const dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toHaveCount(0);
- await inView();const after=await relative();expect(Math.abs(after!.x-before!.x)).toBeLessThan(2);expect(Math.abs(after!.y-before!.y)).toBeLessThan(2);
+ await inView();const after=await frame();
+ const delta=(key:'centerX'|'centerY'|'anchorX'|'anchorY')=>Math.abs(after[key]-before[key]);
+ await info.attach('Fleet map camera before and after editor',{body:JSON.stringify({before,after}),contentType:'application/json'});
+ expect(after.zoom).toBe(before.zoom);
+ expect(delta('centerX')).toBeLessThan(2);expect(delta('centerY')).toBeLessThan(2);
+ expect(delta('anchorX')).toBeLessThan(2);expect(delta('anchorY')).toBeLessThan(2);
  }finally{
   checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
   if(vehicleId){checked(await service.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await auditDeleteVehicles(service,'id',vehicleId));}

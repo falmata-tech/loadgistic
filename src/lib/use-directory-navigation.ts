@@ -13,10 +13,12 @@ function saveEntry(entry:Entry,push=false){
  if(history)history[push?'pushState':'replaceState']({...history.state,loadgisticDirectory:entry},'');
 }
 
-export function useDirectoryNavigation(handle:string,initialQuery:string,accountScope:string){
+export function useDirectoryNavigation(handle:string,initialQuery:string,accountScope:string,keepCheckpointInMemory=false){
  const scope=['directory-v2',handle,initialQuery,accountScope].join('|');
  const [store]=React.useState(()=>{
-  const saved:Entry|undefined=browserHistory()?.state?.loadgisticDirectory??nativeProfileReturns.get(scope);
+  const history:Entry|undefined=browserHistory()?.state?.loadgisticDirectory;
+  const checkpoint=nativeProfileReturns.get(scope);
+  const saved=keepCheckpointInMemory?checkpoint??history:history??checkpoint;
   const root:View={chosen:handle,truckId:'',query:initialQuery,list:Boolean(initialQuery),filters:emptyDirectoryFilters,camera:null,scroll:0};
   return {entry:saved?.scope===scope?saved:{scope,view:root,parents:[]} as Entry};
  }) as [{entry:Entry},unknown];
@@ -56,14 +58,22 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
  function openGroup(clusterKeys:string[]){
   if(clusterKeys.length)pushView({clusterKeys,list:false,scroll:0});
  }
- function back(all=false){
+ function restoreParent(index:number){
   const prev=store.entry,depth=prev.parents.length;
-  if(!depth)return false;
-  const count=all?depth:1;
+  if(index<0||index>=depth)return false;
   const browser=browserHistory();
-  if(browser?.state?.loadgisticDirectory?.scope===scope)browser.go(-count);
-  else restore({...prev,parents:prev.parents.slice(0,depth-count),view:prev.parents[depth-count]});
+  if(browser?.state?.loadgisticDirectory?.scope===scope)browser.go(index-depth);
+  else restore({...prev,parents:prev.parents.slice(0,index),view:prev.parents[index]});
   return true;
+ }
+ function back(all=false){
+  return restoreParent(all?0:store.entry.parents.length-1);
+ }
+ function backToFleet(chosen:string){
+  const {view,parents}=store.entry;
+  if(view.chosen!==chosen)return false;
+  const isFleetOverview=(view:View)=>view.chosen===chosen&&!view.truckId&&!view.clusterKeys?.length&&!view.drilling;
+  return isFleetOverview(view)||restoreParent(parents.map(isFleetOverview).lastIndexOf(true));
  }
  const remember=React.useCallback((patch:Partial<Pick<View,'camera'|'scroll'>>)=>{
   store.entry={...store.entry,view:{...store.entry.view,...patch}};
@@ -73,8 +83,9 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   if(saved){nativeProfileReturns.delete(scope);restore(saved);}
  },[restore,scope]);
  function checkpoint(){
+  // Expo Router can replace the browser history payload as it opens a screen.
+  if(keepCheckpointInMemory||!browserHistory())nativeProfileReturns.set(scope,store.entry);
   if(browserHistory())saveEntry(store.entry);
-  else nativeProfileReturns.set(scope,store.entry);
  }
- return {view,restored,update,select,beginClusterZoom,openGroup,back,remember,checkpoint,resume};
+ return {view,restored,update,select,beginClusterZoom,openGroup,back,backToFleet,remember,checkpoint,resume};
 }

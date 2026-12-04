@@ -30,6 +30,22 @@ export function exampleNetworkManifest(){
   return {version:scenarios.version,repairs,operations};
 }
 
+export function exampleFleetPreferences(){
+  const {organizations,vehicles,capacities}=market.tables;
+  const demoFleets=new Set(organizations.filter(row=>/^org-public-fleet-0[1-8]$/.test(row.id)).map(row=>row.id));
+  const authored=new Set(scenarios.vehicles.filter(row=>row.preferred.some(route=>route.scope==='TRUCK')).map(row=>row.vehicle));
+  const reports=new Map(capacities.map(report=>[report.vehicle_id,report]));
+  return new Map(vehicles.filter(row=>demoFleets.has(row.organization_id)&&!authored.has(row.id)).map(vehicle=>{
+    // Copy the archived example's vetted corridor into separate service preferences.
+    // Later capacity, location and planned-trip updates never change this choice.
+    const saved=importableFixtureCapacity(reports.get(vehicle.id));
+    const stops=JSON.parse(saved.current_route_points_json).map(point=>point.place_ref);
+    if(stops.length<2||stops.length>5||stops.some(stop=>!stop)||new Set(stops).size!==stops.length)
+      throw Error('Invalid preferred demo corridor '+vehicle.id);
+    return [vehicle.id,[{key:'fleet-service-corridor',scope:'TRUCK',stops}]];
+  }));
+}
+
 // A caller must explicitly bind each source key. A hosted adapter can select a smaller
 // reviewed allowlist before binding. Missing IDs must never fall back to local IDs.
 export function bindExampleNetwork(rows,resolve){

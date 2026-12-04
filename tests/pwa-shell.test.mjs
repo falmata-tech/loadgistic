@@ -17,7 +17,7 @@ test('PWA launches into public discovery and keeps private pages network-first',
     ['/?view=directory', '/?view=private', '/track', '/featured', '/app/network']
   );
   assert.deepEqual(manifest.shortcuts.map(shortcut=>shortcut.name),[
-    'Find Transporters','Private Capacity Network','Track a shipment','Featured Transport Providers','Network'
+    'Find New Transporters','Your Dispatch Network','Track a shipment','Featured Transport Providers','Network'
   ]);
   assert.deepEqual(manifest.screenshots.map(screenshot=>screenshot.src),[
     '/landing/capacity-map-wide.png','/landing/capacity-map-phone.png'

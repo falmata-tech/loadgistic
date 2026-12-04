@@ -7,7 +7,7 @@ import {loadBusinessCapacity} from '../api/business-workspaces';
 import {useAccount} from '../session/provider';
 import {useWindowDimensions,View} from 'react-native';
 import CapacityMap from './CapacityMap';
-import {Button,Card,Copy,ErrorText,LoadingSpinner,Title} from './ui';
+import {Button,Card,ErrorText,LoadingSpinner,Title} from './ui';
 
 export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:string;id:string;vehicle:string;unavailable?:ReactNode;children:ReactNode}){
  const {height}=useWindowDimensions();
@@ -38,7 +38,7 @@ export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:
  if(!row)return <LoadingSpinner/>;
  if(row.error)return <><ErrorText message={row.error}/><Button secondary message="Try again" onPress={()=>{void refresh();}}/>{children}</>;
  if(!row.truck)return <>{unavailable}{children}</>;
- return <Card><Title message="Vehicle capacity profile"/><Title>{row.truck.truck}</Title><Copy>{[row.truck.platformNumber,row.truck.provider,row.truck.driver].filter(Boolean).join(' · ')}</Copy>
+ return <Card><Title message="Vehicle capacity profile"/>
    <View testID="profile-vehicle-capacity-map" style={{height:Math.max(340,Math.min(620,height*.65)),overflow:'hidden',borderRadius:10}}><CapacityMap profileVehicle selected={row.truck} items={[row.truck]} onSelect={()=>{}} onDeselect={()=>{}} topInset={10} trackingAllowed={Boolean(workspace?.permissions.tracking)} privatePhotoWorkspaceId={workspaceId}/></View>
   </Card>;
 }

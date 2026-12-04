@@ -23,10 +23,12 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
  }
  const buckets=[...locations.values()].map(records=>({
   records,shared:records.some(item=>item.kind!==records[0].kind),
+  priority:records.some(item=>item.priority),
   count:Math.max(...records.map(item=>item.count)),key:records.map(item=>item.key).sort()[0]
  }));
- const groups=buckets.sort((a,b)=>Number(b.shared)-Number(a.shared)||b.count-a.count||a.key.localeCompare(b.key))
-  .flatMap(bucket=>bucket.records.sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key)));
+ const prioritize=(a,b)=>Number(Boolean(b.priority))-Number(Boolean(a.priority));
+ const groups=buckets.sort((a,b)=>prioritize(a,b)||Number(b.shared)-Number(a.shared)||b.count-a.count||a.key.localeCompare(b.key))
+  .flatMap(bucket=>bucket.records.sort((a,b)=>prioritize(a,b)||b.count-a.count||a.key.localeCompare(b.key)));
  const directions=Object.values(markerCalloutOffsets([directoryPinSize,directoryPinSize]));
  const placed=[],overflow=[],unplaced=[];
  function freeSlot(record,touchRadius){
@@ -42,7 +44,7 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
   return null;
  }
  for(const record of groups){
-  const slot=freeSlot(record,radius+margin);
+  const slot=freeSlot(record,radius+margin)||(record.priority?freeSlot(record,22):null);
   if(slot)placed.push(slot);else overflow.push(record);
  }
  for(const record of overflow){
@@ -60,15 +62,4 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
   if(nearest)nearest.keys.push(record.key);else unplaced.push(record.key);
  }
  return {pins:placed,unplaced};
-}
-
-// The overflow tray overlays the map. Rendering more or fewer buttons must
-// never change its viewport and trigger another, conflicting group layout.
-export function directoryLayoutWithOverflow(records,viewport,controls=[]){
- const first=directoryCalloutLayout(records,viewport,controls);
- if(!first.unplaced.length)return {...first,tray:null};
- const [width,height]=viewport;
- const tray={left:6,right:Math.min(width-6,298),top:height-66,bottom:height-22};
- const second=directoryCalloutLayout(records,viewport,[...controls,tray]);
- return {...second,tray:second.unplaced.length?tray:null};
 }

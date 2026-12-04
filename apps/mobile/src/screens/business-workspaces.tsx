@@ -55,7 +55,7 @@ function WorkspaceChoice({startBusiness,continuation}:{startBusiness:boolean;con
  const invalid=!data&&Boolean(query.data);
  return <Page>{creating?<WorkspaceTaskHeader title={t('Create a shipper / broker workspace')} backMessage="Your workspaces" onBack={()=>{if(!busy&&!saved)setCreating(false);}}/>:<><Title message="Your workspaces"/><Copy message="Choose where you want to work."/></>}
   <ErrorText message={error||query.error||(invalid?t('Could not load this workspace. Please try again.'):'')}/>
-  {saved?<><Copy message="Your account is saved. Try again to open your workspace."/><Button message="Try again" busy={busy} onPress={()=>{void change('',{});}}/></>:creating?<>
+  {saved&&busy?<LoadingSpinner/>:saved?<><Copy message="Your account is saved. Try again to open your workspace."/><Button message="Try again" onPress={()=>{void change('',{});}}/></>:creating?<>
    <Field message="Account name" value={name} onChangeText={setName} maxLength={100} autoComplete="organization" editable={!busy}/>
    <Field message="Workspace username" value={'@'+handle} onChangeText={value=>setHandle(value.toLowerCase().replace(/^@/,''))} maxLength={61} autoCapitalize="none" autoCorrect={false} editable={!busy}/>
    <Copy message="Use letters, numbers, underscores or hyphens."/>

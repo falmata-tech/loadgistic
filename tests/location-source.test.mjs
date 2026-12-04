@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {locationSourceKind,locationSourceLabel,locationSourceColor,locationSourceSvg,capacityReportPosition,capacityPositionSource,capacityPositionSourceLabel} from '../src/lib/location-source.js';
+import {approximateLocationPlace} from '../src/lib/place-labels.js';
 test('published provenance distinguishes GPS and driver phone without relabeling retired sources',()=>{
   assert.equal(locationSourceKind('TELEMATICS'),'GPS');
   assert.equal(locationSourceKind('DEVICE_OBSCURED'),'MOBILE');
@@ -31,4 +32,12 @@ test('only an attributed and visible fix can produce a capacity device badge',()
  }
  assert.equal(capacityPositionSource({...base,source:'EXAMPLE'}),null);
  assert.equal(capacityPositionSourceLabel({...base,source:'GPS',simulated:true}),'Simulated GPS device');
+});
+
+test('capacity location names keep catalog spelling and omit generic area labels',()=>{
+ assert.equal(approximateLocationPlace(' Around  Bahir Dar, Ethiopia '),'Bahir Dar, Ethiopia');
+ assert.equal(approximateLocationPlace('Semera, Ethiopia'),'Semera, Ethiopia');
+ for(const area of [null,undefined,{},'','Around','Around current device area','Approximate location','Approximate area','Demo location']){
+  assert.equal(approximateLocationPlace(area),'');
+ }
 });

@@ -46,8 +46,7 @@ saved locale it cannot load.
 Given Featured opens on desktop or a phone with the public header and navigation\
 When the actual header/navigation heights differ from an old fixed subtraction\
 Then the existing shell fills only the remaining viewport\
-And its content and footer remain above fixed phone navigation, without outer
-page overflow\
+And its content remains above fixed phone navigation, without outer page overflow\
 And the vehicle board can scroll internally without losing its existing controls,
 cards, programme or sponsor content.
 
@@ -136,8 +135,8 @@ camera callback or accidental second selection\
 And large clusters keep bounded zoom/expansion rather than creating an
 unbounded fan of markers or moving saved locations.
 
-Given a web page uses the unified public or authenticated shell\
-When its copyright is shown\
+Given a visitor opens About or uses the web shell at desktop width\
+When the company information is shown\
 Then a compact normal-flow footer identifies the current year and MarketVision
 Technology, linking the company name to https://marketvisiontech.com\
 And existing relevant office details retain Jigjiga, Somali Region, Ethiopia\
@@ -145,9 +144,9 @@ And the shell reserves its space rather than covering maps, actions, required
 tile attribution, dialogs or fixed phone navigation\
 And full-height map pages still fit their viewport without an extra outer
 scrollbar, duplicate footer or cramped interactive controls\
-And desktop, narrow phone and authenticated role layouts are exercised before
-release. Native legal/footer placement must remain appropriate to the app's
-existing About/account structure rather than adding an obstructive overlay.
+And on compact web and in the mobile app, About is where visitors find the
+copyright, company link and location\
+And compact task screens use the reclaimed space for their content and navigation.
 
 ## October25 launch clarity and native structure — in progress
 
@@ -463,8 +462,8 @@ And no fake percentage, full-screen blocking overlay, or large loading headline 
 And skeleton decoration is hidden from assistive technology with one concise status\
 And fresh navigation reserves the pending surface's height, including a map-shaped
 placeholder on map routes, without guessing a signed-out header while authentication resolves\
-And short loading, empty and failure states keep the normal-flow company footer at
-the bottom of the available workspace rather than collapsing it toward the header\
+And desktop loading, empty and failure states keep the company footer at the bottom
+of the workspace, while compact task screens use the full room above navigation\
 And map read failure, retry and an empty response preserve the mounted map,
 reachable controls and its reserved height; a successful retry replaces only the results\
 And reduced-motion preference disables decorative animation\

@@ -5,7 +5,9 @@ import {capacityStatusPresentation} from '../../../src/lib/capacity-status-prese
 import {profileVehicleNumber} from '../../../src/lib/vehicle-number.js';
 import {directoryContactLinks} from '../../../src/lib/directory-contact.js';
 import {vehicleConfigurationImage} from '../../../src/lib/vehicle-configurations.ts';
-import {directoryGroupKind,directoryFleet,directorySelectedTruck} from '../../../src/lib/transporter-directory.ts';
+import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryGroupKind,directoryProviderDocuments,directoryProviderKind,directorySelectedTruck,directoryVehicleRows} from '../../../src/lib/transporter-directory.ts';
+import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
+import {partialLoadOwnerMessage,partialLoadOwnerSummary,partialLoadTrustMessage} from '../../../src/lib/partial-load-owners.js';
 import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,6 +24,30 @@ function compile(path,parameters){const parsed=ts.createSourceFile(path,readFile
 const presentation=compile('../src/components/public-card.tsx',host);
 function nodes(root){if(root===null||root===undefined||root===false)return[];if(Array.isArray(root))return root.flatMap(nodes);if(typeof root!=='object')return[{text:String(root)}];if(typeof root.type==='function')return nodes(root.type(root.props));return[root,...root.children.flatMap(nodes)];}
 function renderedText(tree){return nodes(tree).filter(node=>'text'in node).map(node=>node.text).join(' ');}
+
+test('current-route trust shows the concise state and discloses the full warning by choice',()=>{
+ let expanded=false;
+ const {PartialLoadWarning}=compile('../src/components/partial-load-warning.tsx',{
+  ...host,Copy:'Copy',partialLoadOwnerMessage,partialLoadOwnerSummary,partialLoadTrustMessage,
+  useState:()=>[expanded,value=>{expanded=value;}],
+ });
+ for(const value of ['VERIFIED','UNVERIFIED','UNCONFIRMED']){
+  const props={value,compact:true};
+  const closed=PartialLoadWarning(props),button=nodes(closed).find(node=>node.type==='Pressable');
+  assert.equal(button.props.accessibilityRole,'button');
+  assert.equal(button.props.accessibilityLabel,partialLoadOwnerSummary(value));
+  assert.equal(button.props.accessibilityState.expanded,false);
+  assert.ok(!renderedText(closed).includes(partialLoadTrustMessage));
+  button.props.onPress();
+  const open=PartialLoadWarning(props);
+  assert.equal(nodes(open).find(node=>node.type==='Pressable').props.accessibilityState.expanded,true);
+  assert.ok(renderedText(open).includes(partialLoadOwnerMessage(value)));
+  assert.ok(renderedText(open).includes(partialLoadTrustMessage));
+  expanded=false;
+ }
+ assert.equal(PartialLoadWarning({value:null,compact:true}),null);
+ assert.ok(renderedText(PartialLoadWarning({value:'UNCONFIRMED'})).includes(partialLoadTrustMessage));
+});
 
 test('selected directory contacts use only published links and discard a reply after leaving the card',async()=>{
  const dto={phone:'+1 (202) 555-0120',whatsapp:'+1 202 555 0121'};
@@ -251,6 +277,53 @@ test('vehicle links on the embedded directory require the exact private grant fo
   assert.equal(Boolean(link),visible);assert.deepEqual(requests,signedIn?[[workspace.id,{provider:provider.handle,vehicle}]]:[]);
   if(visible)assert.deepEqual(link.props.href,{pathname:'/transporter',params:{handle:provider.handle,vehicle,origin:'directory'}});
  }
+});
+
+test('public discovery offers one business signup on either a fleet vehicle or an independent vehicle',()=>{
+ const truck={id:'cargo-van',name:'Cargo van',number:'LG-VEH-F0103',configuration:'Cargo van',routes:[]};
+ const provider={handle:'sample-transport',name:'Sample transport',history:{brokers:3,deliveries:5},trucks:[truck]};
+ let workspace;const pushes=[];
+ const {DirectoryCard}=compile('../src/components/transporter-directory-card.tsx',{
+  ...host,useSafeAreaInsets:()=>({top:0,bottom:0}),useEffect(){},useFocusEffect(){},
+  useAccount:()=>({session:workspace?{state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:workspace}}:null}),
+  router:{push:href=>pushes.push(href)},
+  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),
+  directoryFacts,directoryFleet,directoryProviderDocuments,directoryProviderKind,directoryVehicleRows,directoryCorridorLabels,privatePartnersHref,
+ });
+ function card(company,vehicle,props={}){
+  return DirectoryCard({provider:{...provider,company},truck:vehicle,handle:'',signedIn:Boolean(workspace),business:Boolean(workspace?.permissions.capacity),...props});
+ }
+ const actions=(tree,label)=>nodes(tree).filter(n=>n.type==='Link'&&n.children.some(child=>child.props?.accessibilityLabel===label));
+ for(const company of [true,false]){
+  let savedSelection=false;
+  const tree=card(company,truck,{onProfile:()=>{savedSelection=true;}});
+  const links=actions(tree,'Dispatch this vehicle');
+  assert.deepEqual(links.map(link=>link.props.href),['/signup?setup=business']);
+  let prevented=false;links[0].props.onPress({preventDefault(){prevented=true;}});
+  assert.equal(savedSelection,true);
+  assert.equal(prevented,true);assert.equal(pushes.pop(),'/signup?setup=business');
+  assert.equal(links[0].children[0].props.style.minHeight,44);
+  assert.equal(actions(tree,'Add to your network').length,0);
+  assert.match(renderedText(tree),/Connect to check availability, space, location, and routes\./);
+ }
+ assert.deepEqual(actions(card(true,undefined),'Add to your network').map(link=>link.props.href),['/signup?setup=business']);
+ assert.deepEqual(actions(card(true,truck,{handle:provider.handle}),'Dispatch this vehicle').map(link=>link.props.href),['/signup?setup=business']);
+ assert.equal(actions(card(true,undefined,{handle:provider.handle}),'Dispatch this vehicle').length,0);
+
+ workspace={id:'private-workspace',permissions:{capacity:true,team:true}};
+ const member=card(true,truck);
+ assert.equal(actions(member,'Dispatch this vehicle').length,0);
+ assert.deepEqual(actions(member,'Request connection').map(link=>link.props.href),[privatePartnersHref('find',provider.handle,workspace.id)]);
+ assert.match(renderedText(member),/The transporter chooses which vehicles to share\./);
+ const embeddedMember=card(true,truck,{handle:provider.handle});
+ assert.equal(actions(embeddedMember,'Request connection').length,0);
+ assert.equal(actions(embeddedMember,'Add to your network').length,0);
+ workspace={...workspace,permissions:{...workspace.permissions,team:false}};
+ const readOnly=card(true,truck);
+ assert.equal(actions(readOnly,'Request connection').length,0);
+ assert.equal(actions(readOnly,'Add to your network').length,0);
+ assert.equal(actions(readOnly,'View transporter profile').length,1);
+ assert.equal(actions(card(true,undefined),'Add to your network').length,1);
 });
 
 test('multiple vehicles on the native directory draw only a neutral count; companies and individual vehicles keep their own artwork',()=>{

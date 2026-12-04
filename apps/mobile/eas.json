@@ -35,6 +35,13 @@
         "releaseStatus": "draft",
         "changesNotSentForReview": true
       }
+    },
+    "play-closed": {
+      "android": {
+        "track": "alpha",
+        "releaseStatus": "draft",
+        "changesNotSentForReview": true
+      }
     }
   }
 }

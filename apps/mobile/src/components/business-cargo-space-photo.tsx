@@ -1,7 +1,7 @@
 import {routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import {randomUUID} from 'expo-crypto';
-import {useEffect,useRef,useState} from 'react';
-import {Text,View} from 'react-native';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {StyleSheet,Text,View} from 'react-native';
 import {useAccountQuery} from '../hooks/account-query';
 import {useLanguage} from '../localization/provider';
 import {useAccount} from '../session/provider';
@@ -14,7 +14,7 @@ type Photo={id:string;vehicleId:string;receivedAt:string;contentPath:string};
 type BusinessPhotoState={photo:Photo|null;request:{id:string;status:string;requestedAt:string}|null};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspaceId:string;vehicleId:string;routeId?:string}){
+export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=false,showHeading=true,additionalActions}:{workspaceId:string;vehicleId:string;routeId?:string;compact?:boolean;showHeading?:boolean;additionalActions?:ReactNode}){
  const {t,locale}=useLanguage(),account=useAccount();
  const collection=`/api/business-workspaces/${workspaceId}/capacity/photos?vehicleId=${vehicleId}${routeId?'&routeId='+encodeURIComponent(routeId):''}`;
  const query=useAccountQuery<BusinessPhotoState>(collection);
@@ -49,13 +49,27 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspa
  }
 
  const received=photo?.receivedAt?routeReportTime(photo.receivedAt,locale)+' EAT':'';
- return <Card><View testID="business-cargo-space-photo" style={{gap:10}}>
-  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><AppIcon name="camera" size={18} color={palette.blue}/><Text accessibilityRole="header" style={{fontSize:16,fontWeight:'700',color:palette.ink}}>{t(routeId?'Route photo':'General vehicle photo')}</Text></View>
+ const photoStatus=photo?t('Photo received {date}',{date:received}):query.data?t('No photo yet'):'';
+ const contents=<View testID="business-cargo-space-photo" style={compact?styles.compact:styles.standard}>
+  {showHeading&&<View style={styles.heading}><AppIcon name="camera" size={compact?16:18} color={palette.blue}/><Text accessibilityRole="header" style={[styles.title,compact&&styles.compactTitle]}>{t(routeId?'Route photo':'General vehicle photo')}</Text></View>}
   {query.loading&&<LoadingSpinner accessibilityLabel={t('Loading photo')}/>}
   <ErrorText message={query.error?t(query.error):''}/>
-  {!!query.error&&<Button secondary message="Refresh" onPress={()=>{void query.reload();}}/>}
-  {photo?<View style={{gap:8}}><Copy>{t('Photo received {date}',{date:received})}</Copy><PrivateFile label={t('Open photo')} title={t('Cargo space photo')} imageLabel={t('Cargo space photo')} closeLabel={t('Close photo')} load={readPhoto}/></View>:query.data?<Copy message="No photo yet"/>:null}
-  {query.data&&(pending?<><Text accessibilityLiveRegion="polite" style={{color:palette.ink,fontWeight:'600'}}>{t('Photo requested')}</Text><Button secondary message="Refresh" disabled={query.refreshing} onPress={()=>{void query.reload();}}/></>:<Button secondary message={photo?'Request new photo':'Request photo'} busy={busy} disabled={query.refreshing} onPress={()=>{void requestPhoto();}}/>)}
+  {!!photoStatus&&(compact?<Text style={styles.metadata}>{photoStatus}</Text>:<Copy>{photoStatus}</Copy>)}
+  {query.data&&pending&&<Text accessibilityLiveRegion="polite" style={styles.pending}>{t('Photo requested')}</Text>}
+  {Boolean(additionalActions||query.error||photo||query.data)&&<View style={compact?styles.actionRow:styles.standard}>
+   {additionalActions}
+   {(!!query.error||Boolean(query.data&&pending))&&<Button secondary compact={compact} message="Refresh" disabled={query.refreshing} onPress={()=>{void query.reload();}}/>}
+   {photo&&<View style={compact&&styles.photoAction}><PrivateFile compact={compact} label={t('Open photo')} title={t('Cargo space photo')} imageLabel={t('Cargo space photo')} closeLabel={t('Close photo')} load={readPhoto}/></View>}
+   {query.data&&!pending&&<Button secondary compact={compact} message={photo?'Request new photo':'Request photo'} busy={busy} disabled={query.refreshing} onPress={()=>{void requestPhoto();}}/>}
+  </View>}
   <ErrorText message={error?t(error):''}/>
- </View></Card>;
+ </View>;
+ return compact?contents:<Card>{contents}</Card>;
 }
+
+const styles=StyleSheet.create({
+ standard:{gap:10},compact:{alignSelf:'stretch',gap:6},heading:{flexDirection:'row',alignItems:'center',gap:6},
+ title:{flexShrink:1,fontSize:16,fontWeight:'700',color:palette.ink},compactTitle:{fontSize:14,lineHeight:20},
+ metadata:{fontSize:12,lineHeight:16,color:palette.muted},pending:{color:palette.ink,fontWeight:'600'},
+ actionRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'flex-start',gap:6},photoAction:{flexShrink:1,maxWidth:'100%'},
+});

@@ -22,11 +22,12 @@ import {TrackingSharingError} from '@/lib/tracking-sharing/domain';
 import {getBusinessTrackingDetail} from '@/lib/tracking-sharing/server';
 import {accountOwnerVerification} from '@/lib/tracking-sharing/account-owner';
 import {getProviderGuestTracking} from '@/lib/provider-tracking.js';
+import {businessTrackingListQuery} from '@/lib/tracking-sessions/network-origin.js';
 import styles from '@/components/tracking-record.module.css';
 export const dynamic='force-dynamic';
 const text=(value:unknown)=>typeof value==='string'?value:'';
 const record=(value:unknown):Record<string,unknown>=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:{};
-export default async function BusinessTrackingDetailPage({params}:{params:Promise<{id:string}>}){
+export default async function BusinessTrackingDetailPage({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<Record<string,string|undefined>>}){
  const {user,workspace}=await requireBusinessWorkspace('tracking'),{id}=await params;
  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))notFound();
  let detail:Awaited<ReturnType<typeof getBusinessTrackingDetail>>;
@@ -37,7 +38,9 @@ export default async function BusinessTrackingDetailPage({params}:{params:Promis
  const owner=detail.isOwner?record(await getProviderGuestTracking(id,accountOwnerVerification(user.email||'',true).digest)):null;
  if(detail.isOwner&&owner?.recipient_role!=='OWNER')notFound();
  const events=Array.isArray(owner?.events)?owner.events.map(record):Array.isArray(shipment.events)?shipment.events.map(record):[];
- return <div className={`page tracking-detail-page ${styles.page}`}><PageHeader icon={CalendarClock} title={text(shipment.code)} subtitle={workspace.name} action={<Link className="button secondary" href="/app/business/tracking"><ArrowLeft aria-hidden="true"/><Text message="Tracking"/></Link>}/>
+ const listQuery=new URLSearchParams(businessTrackingListQuery(await searchParams,workspace.id)).toString();
+ const listHref='/app/business/tracking'+(listQuery?'?'+listQuery:'');
+ return <div className={`page tracking-detail-page ${styles.page}`}><PageHeader icon={CalendarClock} title={text(shipment.code)} subtitle={workspace.name} action={<Link className="button secondary" href={listHref}><ArrowLeft aria-hidden="true"/><Text message="Tracking"/></Link>}/>
   {demo?<DemoTrackingLabel/>:null}
   <TrackingLocationMap shipment={map}/>
   <section className={`provider-shipment-summary ${styles.summary}`}><header className={styles.summaryHeader}><div><small><Text message="Cargo"/></small><h2>{text(shipment.cargo_summary)}</h2></div><StatusPill status={text(shipment.operational_status)}/></header>

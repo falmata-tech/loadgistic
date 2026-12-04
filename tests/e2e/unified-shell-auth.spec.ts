@@ -6,7 +6,10 @@ import {expectBalancedProviderHomeTabs} from './provider-home-tabs-helper';
 test('one shell gains account navigation after sign-in and returns to Capacity after sign-out',async({page},info)=>{
  test.setTimeout(120_000);
  await page.goto('/');
- const header=page.locator('header.unified-site-header');
+ const header=page.locator('header.unified-site-header'),footer=page.locator('body>.site-copyright');
+ const compact=info.project.name==='mobile-chromium';
+ if(compact)await expect(footer).toBeHidden();
+ else await expect(footer).toBeVisible();
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  const visitorNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(visitorNavigation.getByRole('link',{name:'Track',exact:true})).toBeVisible();
@@ -28,13 +31,13 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
  const homeTabs=page.getByRole('navigation',{name:'Home views'});
  await expect(homeTabs.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
- await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Find Transporters']);
+ await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Find New Transporters']);
  await expect(header.locator('summary[aria-label="Account"]')).toBeVisible();
  const accountNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(accountNavigation.getByRole('link',{name:'Home'})).toHaveCount(1);
  await expect(accountNavigation.getByRole('link',{name:'Transport Network'})).toHaveCount(0);
  await expect(accountNavigation.getByRole('link',{name:'Network'})).toHaveCount(1);
- for(const name of ['Shared with you','Private Capacity Network'])await expect(accountNavigation.getByRole('link',{name,exact:true})).toHaveCount(0);
+ for(const name of ['Shared with you','Your Dispatch Network'])await expect(accountNavigation.getByRole('link',{name,exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('unified-shell-signed-in.png')});
  await expect(page.getByRole('navigation',{name:'Switch view'})).toHaveCount(0);
  await expect(page.getByRole('navigation',{name:'Capacity views'})).toHaveCount(0);
@@ -45,25 +48,31 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page.locator('.unified-app-main [data-view="vehicles"]')).toBeVisible();
  await accountNavigation.getByRole('link',{name:'Home',exact:true}).click();
  await expect(page).toHaveURL(/\/app\/home\/vehicles$/,{timeout:30_000});
- await expect(page.locator('body>.site-copyright')).toBeVisible();
- expect(await page.evaluate(()=>{
-  const footer=document.querySelector('.site-copyright')?.getBoundingClientRect();
-  const navigation=document.querySelector('.public-mobile-nav')?.getBoundingClientRect();
-  return Boolean(footer&&document.documentElement.scrollWidth<=innerWidth+2&&document.documentElement.scrollHeight<=innerHeight+2&&(!navigation||getComputedStyle(document.querySelector('.public-mobile-nav')!).display==='none'||footer.bottom<=navigation.top+1));
+ if(compact){
+  await expect(footer).toBeHidden();
+  await expect(accountNavigation).toBeVisible();
+ }else await expect(footer).toBeVisible();
+ const bottomEdge=compact?accountNavigation:footer;
+ expect(await bottomEdge.evaluate(element=>{
+  const bounds=element.getBoundingClientRect();
+  return bounds.bottom<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+2&&document.documentElement.scrollHeight<=innerHeight+2;
  })).toBe(true);
  await page.goto('/app/network');
  await expect(page.locator('header.unified-site-header')).toBeVisible();
  await expect(page.locator('.app-topbar')).toHaveCount(0);
- const footer=page.locator('body>.site-copyright');
  await expect(footer).toHaveCount(1);
- await expect(footer.getByRole('link',{name:'MarketVision Technology',exact:true})).toHaveAttribute('href','https://marketvisiontech.com/');
+ if(compact)await expect(footer).toBeHidden();
+ else{
+  await expect(footer).toBeVisible();
+  await expect(footer.getByRole('link',{name:'MarketVision Technology',exact:true})).toHaveAttribute('href','https://marketvisiontech.com/');
+ }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
  await header.locator('summary[aria-label="Account"]').click();
  await header.getByRole('button',{name:'Log out'}).click();
  await expect(page).toHaveURL(url=>url.pathname==='/',{timeout:30_000});
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'Site navigation'}).getByRole('link',{name:'Network',exact:true})).toHaveCount(0);
- await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true})).toBeVisible();
  await expect(visitorNavigation.getByRole('link',{name:'Track',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('unified-shell-signed-out.png')});
  }finally{

@@ -76,7 +76,10 @@ def inspect(functions, root):
                 for required_module in ('.netlify/dist/run/handlers/server.js', '.netlify/dist/run/handlers/request-context.cjs', '.netlify/dist/run/handlers/tracer.cjs'):
                     require(required_module in names, 'HANDLER_MODULE_MISSING')
             with file.open('rb') as stream:
-                digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+                checksum = hashlib.sha256()
+                for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                    checksum.update(chunk)
+                digest = checksum.hexdigest()
             summaries.append({'kind': 'NEXT_SERVER' if is_server else 'APPLICATION', 'sha256': digest, 'bytes': file.stat().st_size, 'entries': len(entries)})
     require(found_server, 'SERVER_BUNDLE_MISSING')
     return {'passed': True, 'bundles': summaries, 'rootLayout': True, 'nodeBundlerNone': True, 'privateEntries': 0}

@@ -45,9 +45,14 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     await expect(map.locator('.tracking-control-panel')).toHaveCount(0);
     await paintedBasemap(map);await page.screenshot({path:info.outputPath('tracking-route-only.png')});
     checked(await service.from('provider_shipments').update({operational_status:'LOADING'}).eq('id',shipmentId));
-    checked(await service.from('provider_shipment_events').insert({shipment_id:shipmentId,status:'LOADING',event_type:'LOCATION',location_area:'Synthetic reported area',location_lat:9.02,location_lng:38.76,location_precision_km:10,location_source:'DEVICE_OBSCURED',created_by:actor.id}));
+    const mappedPlace=checked(await service.from('place_catalog').select('latitude,longitude').eq('id','builtin:bishoftu').single());
+    checked(await service.from('provider_shipment_events').insert({shipment_id:shipmentId,status:'LOADING',event_type:'LOCATION',location_area:'Synthetic reported area',location_lat:mappedPlace.latitude,location_lng:mappedPlace.longitude,location_precision_km:10,location_source:'DEVICE_OBSCURED',created_by:actor.id}));
     await page.reload({waitUntil:'domcontentloaded'});
-    await expect(map.locator('.tracking-truck-marker')).toHaveCount(1);await expect(map.locator('[data-location-radius-km="10"]')).toBeVisible();
+    await expect(map.locator('.tracking-truck-marker')).toHaveCount(1);
+    const reportedArea=map.locator('.tracking-reported-area');
+    await expect(reportedArea.locator('strong')).toHaveText('Around Bishoftu, Ethiopia');
+    await expect(reportedArea).toHaveAttribute('data-location-radius-km','10');
+    await expect(reportedArea).toContainText('Within 10 km of the map pin');
     await expect(map.locator('.tracking-approximate-circle')).toHaveAttribute('stroke',capacityMapColors.location);
     await expectGeographicCallout(map.locator('.tracking-truck-marker'),map.locator('.tracking-approximate-circle'));
     await expectGeographicCallout(map.locator('.map-marker-callout:has(.tracking-city-marker)').first());
@@ -85,7 +90,7 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     try{
       const publicPage=await direct.newPage();
       await publicPage.goto('/@route-map-'+actor.suffix,{waitUntil:'domcontentloaded'});
-      const fallback=publicPage.locator('.provider-site-back').getByRole('link',{name:'Find Transporters',exact:true});
+      const fallback=publicPage.locator('.provider-site-back').getByRole('link',{name:'Find New Transporters',exact:true});
       await expect(fallback).toHaveAttribute('href','/',{timeout:45_000});
     }finally{await direct.close();}
     checked(await service.from('provider_shipments').update({operational_status:'COMPLETED',completed_at:new Date().toISOString()}).eq('id',shipmentId));

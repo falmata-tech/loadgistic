@@ -25,9 +25,9 @@ test('review login keeps one shell across provider Home, Network and public capa
   await expect(page).toHaveURL('http://localhost:8084/account?tab=capacity');
   await expect(page.getByRole('tab',{name:'My capacity',exact:true})).toBeVisible();
   await expect(page.getByRole('tab',{name:'Manage vehicles',exact:true})).toBeVisible();
-  await expect(page.getByRole('tab',{name:'Find Transporters',exact:true})).toBeVisible();
+  await expect(page.getByRole('tab',{name:'Find New Transporters',exact:true})).toBeVisible();
   await expect(page.getByRole('tab',{name:'My capacity',exact:true})).toHaveAttribute('aria-selected','true');
-  await expectBalancedProviderHomeTabs(page,page.getByRole('tablist').filter({has:page.getByRole('tab',{name:'My capacity',exact:true})}),'tab',['My capacity','Manage vehicles','Find Transporters']);
+  await expectBalancedProviderHomeTabs(page,page.getByRole('tablist').filter({has:page.getByRole('tab',{name:'My capacity',exact:true})}),'tab',['My capacity','Manage vehicles','Find New Transporters']);
   await expect(page.getByRole('button',{name:'Account',exact:true})).toBeVisible();
   await expect(page.getByRole('tab',{name:'My workspace',exact:true})).toHaveCount(0);
   await expect(page.getByRole('tab',{name:'Transport Network',exact:true})).toHaveCount(0);
@@ -48,7 +48,7 @@ test('review login keeps one shell across provider Home, Network and public capa
   await expect(page).toHaveURL('http://localhost:8084/account?tab=vehicles');
   await expect(page.getByRole('tab',{name:/^Vehicles/})).toBeVisible();
   await expect(page.getByRole('button',{name:/^Manage vehicle:/}).first()).toBeVisible({timeout:30_000});
-  await page.getByRole('tab',{name:'Find Transporters',exact:true}).click();
+  await page.getByRole('tab',{name:'Find New Transporters',exact:true}).click();
   await expect(page).toHaveURL('http://localhost:8084/account?tab=market');
   const directory=page.getByTestId('transporter-directory');await expect(directory).toBeVisible();
   await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
@@ -56,7 +56,7 @@ test('review login keeps one shell across provider Home, Network and public capa
   const provider=`review-nav-${actor.suffix}`;
   await page.goto(`http://localhost:8084/?q=Adama&provider=${provider}`);
   await expect(page).toHaveURL(url=>url.pathname==='/account'&&url.searchParams.get('tab')==='market'&&url.searchParams.get('q')==='Adama'&&url.searchParams.get('provider')===provider);
-  await expect(page.getByRole('tab',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('tab',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-selected','true');
   const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});await expect(search).toHaveValue('Adama');
   const filteredHomeUrl=page.url();await page.getByRole('tab',{name:'Home',exact:true}).click();await expect(page).toHaveURL(filteredHomeUrl);await expect(search).toHaveValue('Adama');
   await directory.getByRole('button',{name:'Close',exact:true}).click();

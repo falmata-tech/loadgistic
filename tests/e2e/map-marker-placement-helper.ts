@@ -13,10 +13,14 @@ export async function expectGeographicCallout(marker:Locator,area?:Locator){
   const center={x:box.left+box.width/2,y:box.top+box.height/2};
   const ux=anchor.x-center.x,uy=anchor.y-center.y;
   const dx=tip.x-base.x,dy=tip.y-base.y;
+  // A diagonal cluster pin can point through an unpainted corner of its box.
+  const clear=element.classList.contains('capacity-map-cluster')
+   ?Math.hypot(ux/(box.width/2),uy/(box.height/2))>1
+   :anchor.x<box.left||anchor.x>box.right||anchor.y<box.top||anchor.y>box.bottom;
   return {anchor,triangleOnly:svg.children.length===1,length:Math.hypot(dx,dy),
    aligned:(ux*dx+uy*dy)/(Math.hypot(ux,uy)*Math.hypot(dx,dy)),
    attached:base.x>=box.left&&base.x<=box.right&&base.y>=box.top&&base.y<=box.bottom,
-   clear:anchor.x<box.left||anchor.x>box.right||anchor.y<box.top||anchor.y>box.bottom,
+   clear,
    noninteractive:getComputedStyle(svg).pointerEvents==='none'&&getComputedStyle(triangle).pointerEvents==='none',
    hiddenFromReader:svg.getAttribute('aria-hidden')==='true',painted:getComputedStyle(triangle).fill!=='none'};
  });

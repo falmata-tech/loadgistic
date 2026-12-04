@@ -2611,3 +2611,28 @@ repeat the normal sign-in, current membership and exact record authorization.
 These changes are implemented locally under FEAT-MKT/IAM/MOB/SEO-001. Local
 tests, Android installation, hosted migration and publication remain separate
 receipts. Migration 300 only adds the bounded, service-only public sitemap query.
+
+## December 4 — Transport Network inspection and return paths
+
+Find New Transporters uses the selected broker or enterprise's accepted connections
+to exclude existing partners before rendering results, filters and markers.
+The service-role migration 311 lookup checks workspace membership and its
+revision. It reads the complete accepted transporter set separately from the
+capped connection history. Direct public profiles use the public directory.
+Android can read a complete older server response during a staged rollout.
+
+Wide maps keep the record beside the map. A phone starts with a compact details
+view and opens a focused sheet when needed. Keep return and primary actions in
+reach. Use separate route views for distinct trips and keep their capacity,
+timing and evidence together. Optional material follows the next usable action.
+Test reflow at 320 CSS pixels and check that headers and footers leave keyboard
+focus visible. [Android adaptive layouts](https://developer.android.com/develop/adaptive-apps/guides/canonical-layouts) · [GOV.UK Details](https://design-system.service.gov.uk/components/details/) · [W3C Reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow) · [W3C Focus Not Obscured](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum)
+
+The local refresh seeds stable vehicle-level service corridors from the reviewed
+demo catalog. The map keeps a fleet's published base and places each listed vehicle
+on its preferred corridor. Only the selected vehicle draws its route. Tracking
+retains validated workspace, origin and list-page context on the detail return.
+Only map clusters show counts. Search results and the fleet roster keep entries
+reachable when markers compete for room. The phone map opens directly to its
+workspace tabs. The private preview has one signup action, and the header keeps
+the existing sign-in path.
