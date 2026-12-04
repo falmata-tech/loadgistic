@@ -7,6 +7,10 @@ spec, implementation and tests. Read only the relevant contracts. Earlier produc
 notes are preserved in the [historical snapshot](PRODUCT_MASTER_HISTORY_20261020.md);
 they do not override the current specs or latest owner decisions.
 
+The [marketing agent handbook](operations/MARKETING_AGENT_HANDBOOK.md) maps
+the product narrative to roles, actual screens, synthetic sign-ins and capture
+guidance for the dedicated marketing agent.
+
 ## Purpose and people
 
 Loadgistic helps transport providers share vehicle capacity and routes with
