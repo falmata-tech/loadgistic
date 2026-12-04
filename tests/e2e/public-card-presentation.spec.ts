@@ -122,7 +122,7 @@ test('native Capacity facts remain readable while details close and selected exi
   if(hasLocation){
    await location.click();
    await expect(page.getByRole('heading',{name:'Current Location',exact:true})).toBeVisible();
-   await expect(page.getByText(`Within ${signal.location_precision_km||20} km`,{exact:true})).toBeVisible();
+   await expect(page.getByText(`Within ${signal.location_precision_km||20} km of the map pin`,{exact:true})).toBeVisible();
    await closeDetail.click();
    await expect(page.getByRole('heading',{name:'Current Location',exact:true})).toHaveCount(0);
    await expect(header).toBeVisible();

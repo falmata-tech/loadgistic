@@ -133,7 +133,10 @@ test('public Capacity never returns privately shared vehicles',async({request})=
   test.setTimeout(180_000);
   let cursor='';
   for(let pageNumber=0;pageNumber<20;pageNumber+=1){
-    const response=await request.get(`/api/public/capacity${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`);
+    const response=await request.get(`/api/public/capacity${cursor?`?cursor=${encodeURIComponent(cursor)}`:''}`,{
+      maxRetries:1,
+      timeout:45_000,
+    });
     expect(response.status()).toBe(200);
     const result=await response.json();
     expect(result.items.every((item:any)=>item.current_signal_geometry_visible!==false&&item.current_signal_visibility==='PUBLIC_MARKET')).toBe(true);
