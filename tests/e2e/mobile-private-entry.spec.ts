@@ -37,6 +37,9 @@ test('Expo discovery and private example map keep business signup reachable at p
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);
   const signup=page.getByRole('link',{name:'Build your own network',exact:true});await signup.click({trial:true});await expect(signup).toHaveAttribute('href','/signup?from=capacity&setup=business');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:info.outputPath('expo-private-'+width+'.png')});await signup.click();
+  await expect(page.getByRole('heading',{name:'Create an account',exact:true})).toBeVisible();
+  await expect(page.getByText('Choose your account type, then verify your email.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Sign in to see vehicles your transport partners share with you.',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toHaveAttribute('aria-checked','true');
  }
  expect(privateReads).toEqual([]);

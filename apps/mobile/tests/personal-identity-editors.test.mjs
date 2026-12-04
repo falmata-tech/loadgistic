@@ -168,9 +168,9 @@ test('a committed native public-identity save retries authoritative reading with
 });
 
 
-function authEntry({mode='LOGIN',params={},session={state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:'broker'}}}}={}){
+function authEntry({mode='LOGIN',params={},session={state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:'broker'}}},accountFeedback={},requestError}={}){
  const view=renderer(),destinations=[],requests=[];
- const account={error:'',requestCode:async email=>{requests.push(email);return'synthetic-handoff';},verifyCode:async()=>session};
+ const account={error:'',...accountFeedback,requestCode:async email=>{requests.push(email);if(requestError)throw requestError;return'synthetic-handoff';},verifyCode:async()=>session};
  const screen=view.compile('../src/screens/account.tsx',{...common,AppLink:'AppLink',useAccount:()=>account,usePathname:()=>'/account',useLocalSearchParams:()=>params,router:{replace:href=>destinations.push(href)},businessHome:()=>'/business',signupBenefits:{provider:[],business:[]}}).AuthEntry;
  return{render:()=>view.render(screen,{mode}),destinations,requests};
 }
@@ -179,9 +179,26 @@ test('private Capacity authentication explains the destination and keeps it thro
  assert.ok(find(tree,'Copy',node=>node.props.message==='Sign in to see vehicles your transport partners share with you.'));
  assert.equal(find(tree,'AppLink',node=>node.props.message==='Sign up').props.href,'/signup?from=capacity&setup=business');
  view=authEntry({mode:'SIGNUP',params:{from:'capacity',setup:'business'}});tree=view.render();
+ assert.ok(find(tree,'Copy',node=>node.props.message==='Choose your account type, then verify your email.'));
+ assert.equal(find(tree,'Copy',node=>node.props.message.startsWith('Sign in to see vehicles')),undefined);
  assert.equal(find(tree,'AppLink',node=>node.props.message==='Sign in').props.href,'/account?from=capacity');
  assert.equal(find(tree,'Pressable',node=>node.props.accessibilityRole==='radio'&&node.props.accessibilityState.checked).props.accessibilityLabel,'Plan freight with your transporters');
  const normal=authEntry().render();assert.ok(find(normal,'Copy',node=>node.props.message==='Enter your email to sign in securely.'));assert.equal(find(normal,'AppLink',node=>node.props.message==='Sign up').props.href,'/signup');
+});
+test('capacity signup leaves old sign-in feedback behind and still displays actual failures',async()=>{
+ const params={from:'capacity',setup:'business'},stale={error:'Please sign in again.',restoreRequiresSignIn:true};
+ const view=authEntry({mode:'SIGNUP',params,accountFeedback:stale,requestError:Error('Could not send a code.')});
+ let tree=view.render();
+ assert.equal(find(tree,'ErrorText').props.message,'');
+ find(tree,'Field',node=>node.props.message==='Email').props.onChangeText('new@example.test');
+ tree=view.render();find(tree,'Button',node=>node.props.label==='Send code').props.onPress();await settle();
+ assert.equal(find(view.render(),'ErrorText').props.message,'Could not send a code.');
+ assert.equal(find(authEntry({params,accountFeedback:stale}).render(),'ErrorText').props.message,stale.error);
+ const cleanup=authEntry({mode:'SIGNUP',params,accountFeedback:{...stale,cleanupRequired:true}}).render();
+ assert.equal(find(cleanup,'ErrorText').props.message,stale.error);
+ assert.ok(find(cleanup,'Button',node=>node.props.message==='Retry sign-out'));
+ const offline=authEntry({mode:'SIGNUP',params,accountFeedback:{error:'Could not reconnect.'}}).render();
+ assert.equal(find(offline,'ErrorText').props.message,'Could not reconnect.');
 });
 test('private Capacity code verification returns brokers to their map and does not send providers to broker-only Capacity',async()=>{
  for(const [role,from,permissions,expected] of [

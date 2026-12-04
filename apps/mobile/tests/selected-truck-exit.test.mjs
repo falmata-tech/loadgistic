@@ -294,7 +294,7 @@ test('the selected vehicle separates current and upcoming routes, preserves each
  const stops=['A','B','C'].map((label,i)=>({label,latitude:9+i,longitude:38+i}));
  const first={routeId:'route-one',points:stops.slice(0,2),reserved:100,inquiries:false};
  const second={routeId:'route-two',points:stops.slice(1),reserved:null,inquiries:true};
- const item={...f.item,vehicleId,platformNumber:'LG-VEH-A01',geometry:'ROUTE',status:'PARTIAL',currentRouteId,currentPoints:stops.slice(0,2),journeyStartAt:'2026-11-18T06:00:00Z',journeyEndAt:'2026-11-18T08:45:00Z',availablePercent:45,availablePercentReportedAt:'2026-11-18T06:00:00Z',matchedRoutes:['route-one']};
+ const item={...f.item,vehicleId,platformNumber:'LG-VEH-A01',geometry:'ROUTE',status:'PARTIAL',currentRouteId,currentPoints:stops.slice(0,2),journeyStartAt:'2026-11-18T06:00:00Z',journeyEndAt:'2026-11-18T08:45:00Z',availablePercent:85,availablePercentReportedAt:'2026-11-18T06:00:00Z',matchedRoutes:['route-one']};
  const update=plannedLegs=>{f.setSelected({...item,plannedLegs});f.render();f.render();};
  const all=()=>nodes(f.tree).map(({node})=>node);
  const press=label=>{const n=all().find(node=>node.type==='Pressable'&&label.test(node.props.accessibilityLabel||''));assert.ok(n,String(label));n.props.onPress();f.render();};
@@ -318,7 +318,13 @@ test('the selected vehicle separates current and upcoming routes, preserves each
  assert.equal(photo().props.additionalActions.props.href,`/business-tracking?workspace=${workspace}&vehicle=LG-VEH-A01&vehicleId=${vehicleId}&route=${currentRouteId}`);
  assert.equal(all().filter(node=>node.type==='CapacityTruckContact').length,1);
  const findText=text=>nodes(all().find(node=>node.type==='Modal')).find(({node})=>node.type==='Text'&&node.text?.some(value=>String(value).startsWith(text)));
- assert.equal(findText('Available space: 45%').ancestors.at(-1),findText('Estimate updated ').ancestors.at(-1));
+ const availability=findText('Available space: 85%');
+ const highlights=availability.ancestors.at(-1);
+ assert.deepEqual(availability.node.text,['Available space: 85%']);
+ assert.equal(availability.node.props.numberOfLines,undefined);
+ assert.equal(highlights,findText('Estimate updated ').ancestors.at(-1));
+ assert.equal(highlights.props.style.flexDirection,'column');
+ assert.equal(highlights.props.style.alignItems,'stretch');
  assert.equal(all().find(node=>node.type==='PartialLoadWarning').props.compact,true);
  const route=all().find(node=>node.type==='RouteStops');
  assert.deepEqual(route.props.stops,['A','B']);assert.equal(route.props.compact,true);

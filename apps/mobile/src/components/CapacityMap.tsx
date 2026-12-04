@@ -301,7 +301,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  {(currentRoute||leg)&&<View style={[styles.routeSummary,currentRoute&&styles.currentSummary,{borderLeftColor:choiceColor(active.kind,active.index)}]}>
   <View style={currentRoute?styles.currentHighlights:undefined}>
    <Text style={currentRoute?styles.currentAvailability:styles.summary}>{leg?plannedSpaceSummary(leg.reserved,t):selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>
-   {currentRoute&&<Text style={[styles.tripMeta,styles.freshness]}>{reportedAt?t('Estimate updated {time} EAT',{time:reportedAt}):localizedUpdateLabel(selected.capacityAge,t)}</Text>}
+   {currentRoute&&<Text style={styles.tripMeta}>{reportedAt?t('Estimate updated {time} EAT',{time:reportedAt}):localizedUpdateLabel(selected.capacityAge,t)}</Text>}
   </View>
   {currentRoute&&selected.status==='PARTIAL'&&<PartialLoadWarning compact value={selected.partialLoadOwners} example={selected.accountIsDemo===true}/>}
   {leg&&<Text style={styles.tripSpace}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>}
@@ -473,14 +473,13 @@ const styles=StyleSheet.create({
  inspectionTitle:{fontSize:18,lineHeight:24,fontWeight:'800',color:palette.ink},
  routeSummary:{padding:12,gap:7,borderWidth:1,borderLeftWidth:3,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:palette.canvas},
  currentSummary:{paddingHorizontal:10,paddingVertical:8,gap:5},
- currentHighlights:{flexDirection:'row',flexWrap:'wrap',alignItems:'baseline',columnGap:8,rowGap:2},
+ currentHighlights:{flexDirection:'column',alignItems:'stretch',gap:2},
  currentAvailability:{fontSize:16,lineHeight:22,fontWeight:'800',color:palette.ink},
  currentSchedule:{borderTopWidth:1,borderTopColor:palette.borderSoft,paddingTop:5},
  routeTimes:{flexDirection:'row',alignItems:'flex-start',gap:8},
  sameDayTimes:{flexDirection:'row',flexWrap:'wrap',columnGap:12,rowGap:2},
  routeStops:{borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,padding:12},
  compactStops:{paddingHorizontal:4,paddingVertical:2},
- freshness:{flexShrink:1,minWidth:0},
  currentActions:{borderTopWidth:1,borderTopColor:palette.borderSoft,paddingTop:8,gap:6,alignItems:'flex-start'},
  trackingAction:{minHeight:44,paddingHorizontal:10,paddingVertical:12,borderWidth:1,borderColor:palette.controlBorder,borderRadius:8,fontSize:13,lineHeight:18,fontWeight:'700',color:palette.bluePressed},
  controlIcon:{width:36,height:36,borderRadius:8,backgroundColor:palette.canvas,alignItems:'center',justifyContent:'center'},
