@@ -3,6 +3,7 @@ export const capacityIntroduction = Object.freeze({
   title: 'Plan freight with your transporters. Keep your customers informed',
   webDescription: 'See which vehicles have room on the routes you need. Once you agree on a load, follow it from pickup to delivery.',
   privateTitle: 'Your Dispatch Network',
+  privatePreviewTitle: 'See vehicle capacity as it updates. Coordinate dispatch with drivers.',
 });
 
 export const signupBenefits = Object.freeze({

@@ -4,6 +4,11 @@
   grid-template-rows: minmax(0, 1fr);
 }
 
+.compactWorkspace {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
 .mapSurface {
   position: relative;
   min-width: 0;
@@ -26,6 +31,21 @@
   color: var(--ink, #0b1d3a);
 }
 
+.compactInspector {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-block-size: min(200px, 46dvh);
+  overflow: hidden;
+  border-block-start: 1px solid var(--line, #d7dfeb);
+  background: #fff;
+  color: var(--ink, #0b1d3a);
+}
+
+.compactWorkspace .mapSurface :global(.public-map-legend) {
+  bottom: 10px;
+}
+
 .selectionBar {
   padding: 16px 18px 12px;
 }
@@ -39,6 +59,47 @@
 
 .selectionBar :global(.truck-inspection-identity) small {
   color: var(--muted, #526375);
+}
+
+.vehicleHeader {
+  display: grid;
+  gap: 8px;
+}
+
+.selectionBar :global(.truck-inspection-identity) > .identityPerson {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.identityPortrait {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.identityActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.identityActions :global(.button.small) {
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: .76rem;
+}
+
+.identityActions svg {
+  flex: none;
+}
+
+.identityDocuments {
+  display: grid;
+  gap: 10px;
 }
 
 .signalNavigation {
@@ -87,6 +148,65 @@
 .signalNavigation > :global(.map-info-bubble):focus-visible {
   outline: 2px solid var(--ink, #0b1d3a);
   outline-offset: 2px;
+}
+
+.compactInspector .selectionBar {
+  min-height: 0;
+  padding: 6px 9px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.compactInspector .vehicleHeader {
+  gap: 4px;
+}
+
+.compactInspector :global(.truck-inspection-hero) {
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 7px;
+}
+
+.compactInspector :global(.truck-inspection-image) {
+  min-height: 44px;
+}
+
+.compactInspector :global(.truck-inspection-image) img {
+  height: 40px;
+}
+
+.compactInspector :global(.truck-inspection-identity h3) {
+  font-size: 1rem;
+}
+
+.compactInspector :global(.truck-inspection-identity) {
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.compactInspector .identityActions,
+.compactInspector .signalNavigation {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.compactInspector .signalNavigation {
+  flex: none;
+  gap: 5px;
+  padding: 3px 9px 6px;
+  border-bottom: 0;
+}
+
+.compactInspector .signalNavigation > :global(.map-info-bubble),
+.compactInspector .identityActions > :global(.button) {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 80%;
+}
+
+.compactInspector .signalNavigation > :global(.map-info-bubble) > span small {
+  display: none;
 }
 
 @media (hover: hover) {
@@ -197,6 +317,168 @@ dialog.sheet:global(.capacity-info-card)::backdrop {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+:global(.capacity-info-content) .currentTripDetails:global(.map-signal-details) {
+  gap: 7px;
+}
+
+.currentStatus {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.currentStatus > :global(.signal-capacity-status) {
+  background: var(--blue-soft, #eef4ff);
+  color: var(--ink, #0b1d3a);
+}
+
+.currentStatus > :global(.signal-update) {
+  flex-basis: 100%;
+  padding: 0;
+  border: 0;
+  line-height: 1.32;
+}
+
+.currentTrust {
+  flex: 1 1 135px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.currentTrust[open] {
+  flex-basis: 100%;
+}
+
+.currentTrust summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  width: fit-content;
+  max-width: 100%;
+  padding-inline: 3px;
+  color: var(--ink, #0b1d3a);
+  cursor: pointer;
+  list-style: none;
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.currentTrust summary::-webkit-details-marker {
+  display: none;
+}
+
+.currentTrust summary svg {
+  flex: none;
+  color: var(--muted, #526375);
+}
+
+.currentTrust[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+
+.currentTrust :global(.alert) {
+  margin: 0 0 3px;
+  padding: 8px 10px;
+  font-size: .8rem;
+  line-height: 1.4;
+}
+
+.currentSchedule {
+  display: grid;
+  gap: 3px;
+  padding: 7px 10px;
+  border: 1px solid var(--line, #d7dfeb);
+  border-radius: 8px;
+  background: #f7f9fc;
+  font-size: .83rem;
+  line-height: 1.35;
+}
+
+.currentScheduleDate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.currentScheduleDate svg {
+  flex: none;
+  color: var(--signal-color);
+}
+
+.currentScheduleTimes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.currentScheduleFull,
+.currentNotes {
+  display: grid;
+  gap: 3px;
+}
+
+.currentNotes {
+  font-size: .82rem;
+  line-height: 1.35;
+}
+
+.currentTripDetails :global(.signal-route-stops) {
+  --stop-size: 1.4rem;
+  --route-shift: clamp(2.5rem, 21%, 5.5rem);
+}
+
+.currentTripDetails :global(.route-stop-connector) {
+  height: 13px;
+}
+
+.currentActivity {
+  display: grid;
+  gap: 7px;
+  padding-block-start: 7px;
+  border-block-start: 1px solid var(--line, #d7dfeb);
+}
+
+.currentActivity :global(.cargo-photo-panel) {
+  margin: 0;
+  border-radius: 8px;
+  border-color: var(--line, #d7dfeb);
+  box-shadow: none;
+}
+
+.currentActivity :global(.cargo-photo-inline > h4) {
+  padding: 8px 10px 3px;
+}
+
+.currentActivity :global(.cargo-photo-panel-body) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  padding: 3px 10px 8px;
+  border: 0;
+}
+
+.currentActivity :global(.cargo-photo-preview),
+.currentActivity :global(.cargo-photo-meta) {
+  display: contents;
+}
+
+.currentActivity :global(.cargo-photo-meta > span),
+.currentActivity :global(.cargo-photo-image),
+.currentActivity :global(.cargo-photo-panel-body > img),
+.currentActivity :global(.cargo-photo-panel-body > [role=alert]) {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.currentActivity :global(.cargo-photo-panel-body .button) {
+  font-size: .8rem;
+  padding-inline: 9px;
 }
 
 :is(.detailPane, .sheet) :global(.capacity-info-content) :global(.truck-inspection) {

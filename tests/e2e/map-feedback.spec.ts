@@ -1,4 +1,4 @@
-import {openCapacityFilters,closeCapacityFilters,capacityDetails,expectCapacityDetailLayout} from './capacity-drawer-helper';
+import {openCapacityFilters,closeCapacityFilters,capacityDetails,capacityIdentity,expectCapacityDetailLayout} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,7 @@ test('selected truck feedback stays readable through location denial and refresh
   }}));
   await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   await closeCapacityFilters(page);await selectVisibleVehicle(page);
-  await expect(page.locator('.map-info-bubble.truck')).toBeVisible({timeout:30000});
+  await expect(capacityIdentity(page)).toBeVisible({timeout:30000});
   await openCapacityFilters(page);await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
   await closeCapacityFilters(page);await selectVisibleVehicle(page);
@@ -58,11 +58,11 @@ test('selected truck feedback stays readable through location denial and refresh
   const captures=info.outputPath('map-feedback');
   mkdirSync(captures,{recursive:true});
   const widths=info.project.name.includes('mobile')?[[760,900],[390,844],[320,640]]:[[761,900],[1024,768],[1280,720]];
+  const firstDetail=page.getByRole('group',{name:'Map details',exact:true}).getByRole('button').first();
   for(const [width,height] of widths){
     await page.setViewportSize({width,height});
-    if(!await page.locator('.capacity-info-card').count())await page.locator('.map-info-bubble.truck').click();
-    await expect(page.locator('.map-capacity-sheet')).toBeVisible();
-    // This case reviews the truck summary, not the separate hover signal preview.
+    if(!await page.locator('.capacity-info-card').count())await firstDetail.click();
+    await expect(capacityDetails(page)).toBeVisible();
     await page.mouse.move(0,0);
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:15000});
     await assertReadableFeedback(page);
@@ -100,9 +100,9 @@ test('selected truck feedback stays readable through location denial and refresh
     await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',selectedTitle!);
     await assertReadableFeedback(page);
 
-    await page.locator('.map-info-bubble.truck').click();
+    await firstDetail.click();
     await page.getByRole('button',{name:'Close map signal details'}).click();
-    await expect(page.locator('.map-capacity-sheet')).toHaveCount(0);
+    await expect(capacityDetails(page)).toHaveCount(0);
     await openCapacityFilters(page);
     await expect(page.getByTestId('visitor-location-state')).toBeVisible();
     // Closing restores the mounted results and the retained location feedback.

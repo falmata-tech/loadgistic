@@ -1,9 +1,9 @@
 import React from 'react';
 import {capacityRouteStyle,type CapacityRouteKind} from '@/lib/capacity-route-style.js';
 
-type Props={labels:string[];kind:CapacityRouteKind;routeIndex?:number};
+type Props={labels:string[];kind:CapacityRouteKind;routeIndex?:number;compact?:boolean};
 
-export function RouteStops({labels,kind,routeIndex=0}:Props){
+export function RouteStops({labels,kind,routeIndex=0,compact=false}:Props){
   const arrow=React.useId();
   const style=capacityRouteStyle(kind,routeIndex);
   if(!labels.length)return null;
@@ -19,7 +19,7 @@ export function RouteStops({labels,kind,routeIndex=0}:Props){
           {index===0?<defs><marker id={arrow} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M1 1 L7 4 L1 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
           </marker></defs>:null}
-          <line x1={reverse?'97%':'3%'} x2={reverse?'3%':'97%'} y1="3" y2="19" stroke="currentColor" strokeWidth="1.8"
+          <line x1={reverse?'97%':'3%'} x2={reverse?'3%':'97%'} y1="3" y2={compact?'10':'19'} stroke="currentColor" strokeWidth="1.8"
             markerEnd={`url(#${arrow})`} markerStart={kind==='regular'?`url(#${arrow})`:undefined}/>
         </svg>:null}
       </li>;

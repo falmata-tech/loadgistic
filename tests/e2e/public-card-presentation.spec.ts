@@ -16,7 +16,6 @@ async function actualPortrait(target:Locator,label:string,path:string){
  await expect.poll(()=>portrait.evaluate(element=>{const image=element instanceof HTMLImageElement?element:element.querySelector('img');return Boolean(image?.complete&&image.naturalWidth>0);}),{timeout:30_000}).toBe(true);
  const expected=new URL(path,preview);expect(await portrait.evaluate(element=>{const image=element instanceof HTMLImageElement?element:element.querySelector('img');const source=new URL(image?.currentSrc||image?.src||'');return source.pathname+source.search;})).toBe(expected.pathname+expected.search);
 }
-async function settledNativeModal(page:Page){await expect.poll(()=>page.getByRole('button',{name:'Close map signal details',exact:true}).last().evaluate(element=>{for(let node:Element|null=element;node;node=node.parentElement)if(Number(getComputedStyle(node).opacity)<1)return false;return true;})).toBe(true);}
 
 async function featuredForProfileReview(page:Page){
  const response=await page.request.get('/api/mobile/public/featured');expect(response.ok()).toBe(true);
@@ -89,8 +88,11 @@ test('native Capacity facts remain readable while details close and selected exi
  test.setTimeout(150_000);const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');expect(response.ok()).toBe(true);const payload=await response.json(),signal=payload.items.find((item:{current_signal_geometry_visible?:boolean;assigned_driver_portrait_url?:string})=>item.current_signal_geometry_visible!==false&&item.assigned_driver_portrait_url)||payload.items.find((item:{current_signal_geometry_visible?:boolean})=>item.current_signal_geometry_visible!==false);expect(signal).toBeTruthy();const errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
  const percent=availableSpacePercent(signal.status,signal.available_percent,signal.available_percent_reported_at);
  const configurationLabel=vehicleConfigurationLabels[signal.cargo_configuration]||signal.cargo_configuration;
+ const hasLocation=signal.location_lat!=null&&signal.location_lng!=null&&['GPS','TELEMATICS','MOBILE','DEVICE_OBSCURED','EXAMPLE'].includes(signal.location_source);
+ const header=page.getByTestId('capacity-vehicle-header');
+ const closeDetail=page.getByRole('button',{name:'Close map signal details',exact:true}).or(page.getByTestId('capacity-side-inspector').getByRole('button',{name:'Back',exact:true}));
  for(const width of info.project.name==='mobile-chromium'?[390,320]:[1280]){
-  await page.setViewportSize({width,height:width===320?640:width===1280?900:844});const params=new URLSearchParams({truck:signal.id});await page.goto(`${preview}/?${params}`);await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible({timeout:45_000});
+  await page.setViewportSize({width,height:width===320?640:width===1280?900:844});const params=new URLSearchParams({truck:signal.id});await page.goto(`${preview}/?${params}`);await expect(header).toBeVisible({timeout:45_000});
   await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:configurationLabel,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
   const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===signal.cargo_configuration;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();const filterResponse=await applied;expect(filterResponse.status(),`Capacity filter HTTP status at ${width}px`).toBe(200);await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);
@@ -98,13 +100,12 @@ test('native Capacity facts remain readable while details close and selected exi
   await expect(marker).toBeVisible();
   await expect(marker).not.toHaveAccessibleName(/Demo location, Demo location/);
   if(percent!==null)await expect(marker).toContainText(`${percent}%`);
-  await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-  await settledNativeModal(page);
-  const title=page.getByRole('heading',{name:'Vehicle and driver',exact:true});
-  await expect(title).toBeVisible();
-  await bounded(page,title);
-  await expect(page.getByText(`${signal.assigned_driver_first_name} · ${signal.provider_name}`,{exact:true})).toBeVisible();
-  const profile=page.getByRole('link',{name:'Transporter profile',exact:true});
+  await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
+  await expect(header).toBeVisible();
+  await bounded(page,header);
+  const people=[...new Set([signal.assigned_driver_first_name,signal.provider_handle?'@'+signal.provider_handle:signal.provider_name].filter(Boolean))].join(' · ');
+  await expect(header.getByText(people,{exact:true})).toBeVisible();
+  const profile=header.getByRole('link',{name:'Transporter profile',exact:true});
   const profileURL=new URL(await profile.getAttribute('href')||'',preview);
   expect(profileURL.pathname).toBe('/transporter');
   expect(profileURL.searchParams.get('handle')).toBe(signal.provider_handle);
@@ -116,16 +117,26 @@ test('native Capacity facts remain readable while details close and selected exi
   await expect(confirmation).toHaveCount(signal.availability_geometry!=='ROUTE'&&signal.capacity_confirmation_needed?1:0);
   if(signal.account_is_demo){await expect(page.getByText('Example vehicle',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Call driver',exact:true})).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}
   await page.screenshot({path:info.outputPath(`native-truck-updates-${width}.png`),scale:'css'});
-  await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();await expect(title).toHaveCount(0);await expect(page.getByRole('button',{name:'Back to map',exact:true})).toBeVisible();
+  const location=page.getByRole('button',{name:'Current Location',exact:true});
+  await expect(location).toHaveCount(hasLocation?1:0);
+  if(hasLocation){
+   await location.click();
+   await expect(page.getByRole('heading',{name:'Current Location',exact:true})).toBeVisible();
+   await expect(page.getByText(`Within ${signal.location_precision_km||20} km`,{exact:true})).toBeVisible();
+   await closeDetail.click();
+   await expect(page.getByRole('heading',{name:'Current Location',exact:true})).toHaveCount(0);
+   await expect(header).toBeVisible();
+  }
+  await expect(page.getByRole('button',{name:'Back to map',exact:true})).toBeVisible();
   if(signal.availability_geometry==='ROUTE'){
    await expect(page.getByRole('button',{name:'View photo',exact:true})).toHaveCount(0);
-   await page.getByRole('button',{name:/^Current route/}).click();await settledNativeModal(page);
+   await page.getByRole('button',{name:/^Current route/}).click();await expect(page.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
    for(const point of signal.current_route_points)await expect(page.getByText(point.label,{exact:true}).last()).toBeVisible();
    if(signal.capacity_confirmation_needed)await expect(confirmation).toBeVisible();
    if(signal.account_is_demo)await expect(page.getByRole('button',{name:'View photo',exact:true})).toBeVisible();
-   await page.getByRole('button',{name:'Close map signal details',exact:true}).last().click();
+   await closeDetail.click();
   }
-  await page.getByRole('button',{name:'Back to map',exact:true}).click();await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);await expect(page.locator('.maplibregl-canvas').first()).toBeVisible();
+  await page.getByRole('button',{name:'Back to map',exact:true}).click();await expect(header).toHaveCount(0);await expect(page.locator('.maplibregl-canvas').first()).toBeVisible();
   await page.getByRole('button',{name:/^Vehicle filters/}).click();await expect(page.getByRole('button',{name:configurationLabel,exact:true})).toBeVisible();await page.getByRole('button',{name:'Close filters',exact:true}).click();
   await page.goto(`${preview}/transporter?handle=${encodeURIComponent(signal.provider_handle)}`);
   await expect(page.getByRole('heading',{name:signal.provider_name,exact:true})).toBeVisible({timeout:30_000});
@@ -138,11 +149,11 @@ test('native Capacity facts remain readable while details close and selected exi
   await page.goto(`${preview}/?${new URLSearchParams({provider:signal.provider_handle,truck:selectedTruck})}`);
   const market=await marketScope;expect(market.ok()).toBe(true);
   const selectedSignal=(await market.json()).items.find((item:{id:string})=>item.id===selectedTruck);expect(selectedSignal).toBeTruthy();
-  await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toBeVisible();
+  await expect(header).toBeVisible();
   const incompatible=selectedSignal.cargo_configuration==='Pickup truck'?'Cargo van':'Pickup truck';
   await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:vehicleConfigurationLabels[incompatible]||incompatible,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
   const excluded=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===incompatible;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();const excludedResult=await excluded;expect(excludedResult.ok()).toBe(true);expect((await excludedResult.json()).items.some((item:{id:string})=>item.id===selectedTruck)).toBe(false);
-  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});await expect(header).toHaveCount(0);
  }
  expect(errors).toEqual([]);
 });
@@ -169,11 +180,12 @@ test('web Featured account facts keep existing actions with readable phone typog
   const signal=payload.items.find((item:{current_signal_geometry_visible?:boolean;location_lat?:number|null;location_lng?:number|null})=>item.current_signal_geometry_visible!==false&&item.location_lat!=null&&item.location_lng!=null);
   expect(signal).toBeTruthy();
   await page.goto(`/?view=private&truck=${encodeURIComponent(signal.id)}`);
-  await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click({timeout:20_000});
-  await expect(page.locator('.truck-inspection')).toBeVisible();
-  await bounded(page,page.locator('.truck-inspection'));
-  await expect(page.locator('.truck-inspection').getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
-  if(signal.account_is_demo){await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);await expect(page.getByText('Example vehicle',{exact:true})).toHaveCount(0);await expect(page.locator('.truck-inspection a[href^="tel:"]')).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}await page.screenshot({path:info.outputPath(`web-truck-details-${width}.png`),scale:'css'});
+  const identity=page.getByTestId('capacity-vehicle-identity');
+  await expect(identity).toBeVisible({timeout:20_000});
+  await bounded(page,identity);
+  await expect(identity.getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Current Location',exact:true})).toBeVisible();
+  if(signal.account_is_demo){await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);await expect(page.getByText('Example vehicle',{exact:true})).toHaveCount(0);await expect(identity.locator('a[href^="tel:"]')).toHaveCount(0);expect(signal.assigned_driver_phone).toBeNull();}await page.screenshot({path:info.outputPath(`web-truck-details-${width}.png`),scale:'css'});
  }
  expect(errors).toEqual([]);
 });

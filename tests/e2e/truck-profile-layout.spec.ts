@@ -1,4 +1,4 @@
-import {capacityDetails,expectCapacityDetailLayout} from './capacity-drawer-helper';
+import {capacityDetails,capacityIdentity,expectCapacityDetailLayout} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 
 async function currentProfileSignal(page:any,predicate:(item:any)=>boolean){
@@ -18,14 +18,14 @@ test('compact preview fits the map and opens the public transporter profile with
  const truck=await currentProfileSignal(page,item=>Boolean(item.assigned_driver_first_name)&&item.driver_verification_badges?.length>0);
  const href=`/?view=private&truck=${encodeURIComponent(truck.id)}`;
  await page.goto(href);
- await page.locator('.map-info-bubble.truck').click({timeout:30000});
- const modal=capacityDetails(page,'Vehicle and driver'),sheet=modal.locator('.truck-inspection');
- const identity=page.locator('.public-capacity-map .truck-inspection-hero');
+ const identity=capacityIdentity(page);
+ await expect(identity).toBeVisible({timeout:30000});
  await expect(identity.locator('h3')).toHaveText(`${truck.vehicle_make} ${truck.vehicle_model}`);
  await expect(identity).toContainText(truck.provider_name);
- await expect(sheet).toContainText(truck.assigned_driver_first_name);
- await expect.poll(()=>identity.locator('img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
- const profile=sheet.getByRole('link',{name:'Transporter profile',exact:true});
+ await expect(identity).toContainText(truck.assigned_driver_first_name);
+ await expect.poll(()=>identity.locator('.truck-inspection-image img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+ await expect(page.getByRole('button',{name:'Vehicle and driver',exact:true})).toHaveCount(0);
+ const profile=identity.getByRole('link',{name:'Transporter profile',exact:true});
  await expect(profile).toHaveAttribute('href',`/@${truck.provider_handle}`);
  const box=await profile.boundingBox();
  expect(box!.height).toBeGreaterThanOrEqual(44);expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -40,12 +40,11 @@ test('compact preview fits the map and opens the public transporter profile with
  }
  await page.goto(href);
  await page.locator('.language-picker select:visible').selectOption('am');
- await page.locator('.map-info-bubble.truck').click();
  if(info.project.name.includes('mobile'))await page.setViewportSize({width:320,height:640});
  await expect(identity).toContainText(truck.provider_name);
- await expect.poll(()=>capacityDetails(page).locator('.capacity-info-content').evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
+ await expect.poll(()=>identity.evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
+ await expect(page.locator('.map-info-bubble.location')).toBeInViewport({ratio:1});
  await page.screenshot({path:info.outputPath('truck-profile-amharic.png')});
- await page.keyboard.press('Escape');
  await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });
 
@@ -78,6 +77,45 @@ test('current route connects consecutive stops and gives both travel times a cle
  await page.screenshot({path:info.outputPath('current-route-stops-and-clock.png'),scale:'css'});
 });
 
+test('a five-stop current route groups its date, trust disclosure and photo actions',async({page},info)=>{
+ test.setTimeout(90000);
+ const original=await currentProfileSignal(page,item=>item.account_is_demo===true&&item.current_route_points?.length>=5);
+ const truck={...original,available_percent:35,partial_load_owners:'UNCONFIRMED',
+  journey_start_at:'2026-12-04T06:51:00Z',journey_end_at:'2026-12-04T10:51:00Z',available_percent_reported_at:'2026-12-04T07:51:00Z',
+  current_route_points:original.current_route_points.slice(0,5)};
+ await page.route('**/api/public/capacity?**',route=>route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}}));
+ await page.setViewportSize(info.project.name==='mobile-chromium'?{width:320,height:640}:{width:1440,height:900});
+ await page.goto('/?view=private&truck='+encodeURIComponent(truck.id));
+ await page.getByRole('button',{name:'Current route',exact:true}).click();
+ const panel=capacityDetails(page,'Current route');
+ const trust=panel.locator('summary').filter({hasText:'Other loads not verified in Tracking'});
+ const advice=panel.getByText('Use shared space only with a driver or transport provider you trust.',{exact:false});
+ await expect(panel.getByText('Available space: 35%',{exact:true})).toBeVisible();
+ await expect(panel.getByText(/^Friday, December 4(?:, 2026)?$/)).toHaveCount(1);
+ await expect(panel.getByText('Departs 9:51 AM EAT',{exact:true})).toBeVisible();
+ await expect(panel.getByText('Arrives 1:51 PM EAT',{exact:true})).toBeVisible();
+ await expect(panel.locator('.route-stop-label')).toHaveText(truck.current_route_points.map((point:{label:string})=>point.label));
+ const freshness=panel.getByText(/^Estimate updated Friday, December 4.*10:51 AM EAT$/);
+ await expect(freshness).toBeVisible();
+ expect(await freshness.evaluate(element=>Boolean(element.compareDocumentPosition(element.closest('article')!.querySelector('ol')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+ await expect(trust).toBeVisible();
+ await expect(advice).toBeHidden();
+ await expect(panel.getByRole('link',{name:'Contact transporter',exact:true})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ const photo=panel.getByRole('region',{name:'Current trip photo',exact:true});
+ await expect(photo.getByRole('button',{name:'View photo',exact:true})).toBeVisible();
+ await expect(photo.getByRole('link',{name:'Request a new photo',exact:true})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ const scroll=panel.locator('.capacity-info-content');
+ const dimensions=await scroll.evaluate(element=>({contentHeight:element.scrollHeight,visibleHeight:element.clientHeight,overflowWidth:element.scrollWidth-element.clientWidth}));
+ expect(dimensions.overflowWidth).toBe(0);
+ if(info.project.name==='mobile-chromium')expect(dimensions.contentHeight-dimensions.visibleHeight).toBeLessThan(100);
+ console.log('Current route layout',JSON.stringify({viewport:page.viewportSize(),...dimensions}));
+ await page.screenshot({path:info.outputPath('compact-current-route.png'),scale:'css'});
+ await trust.focus();await page.keyboard.press('Enter');
+ await expect(panel.getByText(/Loadgistic has no verified Tracking records for the other loads on this vehicle/)).toBeVisible();
+ await expect(advice).toBeVisible();
+ await trust.click();await expect(advice).toBeHidden();
+});
+
 test('vehicle confirmation notice fits the desktop inspector and compact sheet',async({page}:{page:any},info:any)=>{
  test.setTimeout(60000);
  const original=await currentProfileSignal(page,item=>Boolean(item.assigned_driver_first_name)&&item.owner_verification_badges?.length>0);
@@ -102,28 +140,28 @@ test('vehicle confirmation notice fits the desktop inspector and compact sheet',
  await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });
 
-test('long names stay bounded and the example preview keeps phone details off the map',async({page}:{page:any})=>{
+test('long names stay bounded and the example preview hides contact data and missing location',async({page}:{page:any})=>{
  test.setTimeout(60000);
  const original=await currentProfileSignal(page,item=>item.account_is_demo===true);
  const companyPhone='+12025550194';
- const truck={...original,provider_name:'Long transporter name '.repeat(7),assigned_driver_first_name:'Long driver name '.repeat(6),vehicle_model:'Long vehicle model '.repeat(5),assigned_driver_phone:null,contact_phone:companyPhone};
+ const truck={...original,provider_name:'Long transporter name '.repeat(7),assigned_driver_first_name:'Long driver name '.repeat(6),vehicle_model:'Long vehicle model '.repeat(5),assigned_driver_phone:null,contact_phone:companyPhone,location_lat:null,location_lng:null};
  await page.route('**/api/public/capacity?**',(route:any)=>route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}}));
  const loaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/public/capacity'&&response.request().method()==='GET');
  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(original.id)}`,{waitUntil:'domcontentloaded'});
  const response=await loaded;expect(response.ok()).toBe(true);expect((await response.json()).items).toEqual([truck]);
  // The selected ID is unchanged; Leaflet titles do not update with its data.
  await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible({timeout:30000});
- await page.locator('.map-info-bubble.truck').click();
- const sheet=page.locator('.truck-inspection'),content=page.locator('.capacity-info-content');
- const identity=page.locator('.public-capacity-map .truck-inspection-hero');
+ const identity=capacityIdentity(page);
  await expect(identity).toContainText(truck.provider_name);
- await expect(sheet).toContainText(truck.assigned_driver_first_name);
+ await expect(identity).toContainText(truck.assigned_driver_first_name);
  await expect(identity.locator('h3')).toHaveText(`${truck.vehicle_make} ${truck.vehicle_model}`);
- await expect(sheet.locator('a[href^="tel:"]')).toHaveCount(0);
- expect(await content.evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
- const profile=sheet.getByRole('link',{name:'Transporter profile',exact:true});
+ await expect(identity.locator('a[href^="tel:"]')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Current Location',exact:true})).toHaveCount(0);
+ await expect(page.locator('.map-location-privacy-circle')).toHaveCount(0);
+ expect(await identity.evaluate((el:HTMLElement)=>el.scrollWidth-el.clientWidth)).toBe(0);
+ const profile=identity.getByRole('link',{name:'Transporter profile',exact:true});
  await profile.scrollIntoViewIfNeeded();await expect(profile).toBeInViewport();
- await page.getByRole('button',{name:'Close map signal details'}).click();await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
+ await expect(page.locator('.capacity-truck-map-marker.selected')).toBeVisible();
 });
 
 test('signed-out trip photos belong to the current example route and never send a real photo request',async({page},info)=>{
@@ -138,12 +176,10 @@ test('signed-out trip photos belong to the current example route and never send 
  page.on('request',req=>{if(req.method()!=='GET'&&req.url().includes('photo-requests'))sends.push(req.url());});
  await page.setViewportSize(info.project.name==='mobile-chromium'?{width:320,height:700}:{width:1280,height:820});
  await page.goto('/?view=private&truck='+encodeURIComponent(sample.id),{waitUntil:'domcontentloaded'});
- await page.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
- const vehicle=capacityDetails(page,'Vehicle and driver');
- await expect(page.locator('.public-capacity-map .truck-inspection-hero')).toContainText(sample.provider_name);
+ const vehicle=capacityIdentity(page);
+ await expect(vehicle).toContainText(sample.provider_name);
  await expect(vehicle.getByRole('button',{name:'View photo'})).toHaveCount(0);
  await expect(vehicle.getByText('Current trip photo')).toHaveCount(0);
- await vehicle.getByRole('button',{name:'Close map signal details'}).click();
  await page.getByRole('button',{name:'Current route',exact:true}).click();
  const current=capacityDetails(page,'Current route');
  await current.getByRole('button',{name:'View photo',exact:true}).click();

@@ -13,10 +13,12 @@ function saveEntry(entry:Entry,push=false){
  if(history)history[push?'pushState':'replaceState']({...history.state,loadgisticDirectory:entry},'');
 }
 
-export function useDirectoryNavigation(handle:string,initialQuery:string,accountScope:string){
+export function useDirectoryNavigation(handle:string,initialQuery:string,accountScope:string,keepCheckpointInMemory=false){
  const scope=['directory-v2',handle,initialQuery,accountScope].join('|');
  const [store]=React.useState(()=>{
-  const saved:Entry|undefined=browserHistory()?.state?.loadgisticDirectory??nativeProfileReturns.get(scope);
+  const history:Entry|undefined=browserHistory()?.state?.loadgisticDirectory;
+  const checkpoint=nativeProfileReturns.get(scope);
+  const saved=keepCheckpointInMemory?checkpoint??history:history??checkpoint;
   const root:View={chosen:handle,truckId:'',query:initialQuery,list:Boolean(initialQuery),filters:emptyDirectoryFilters,camera:null,scroll:0};
   return {entry:saved?.scope===scope?saved:{scope,view:root,parents:[]} as Entry};
  }) as [{entry:Entry},unknown];
@@ -81,8 +83,9 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   if(saved){nativeProfileReturns.delete(scope);restore(saved);}
  },[restore,scope]);
  function checkpoint(){
+  // Expo Router can replace the browser history payload as it opens a screen.
+  if(keepCheckpointInMemory||!browserHistory())nativeProfileReturns.set(scope,store.entry);
   if(browserHistory())saveEntry(store.entry);
-  else nativeProfileReturns.set(scope,store.entry);
  }
  return {view,restored,update,select,beginClusterZoom,openGroup,back,backToFleet,remember,checkpoint,resume};
 }

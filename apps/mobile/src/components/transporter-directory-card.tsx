@@ -1,7 +1,7 @@
 import {RouteStops} from './route-stops';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {Link,useFocusEffect} from 'expo-router';
+import {Link,router,useFocusEffect} from 'expo-router';
 import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {privatePartnersHref} from '../../../../src/lib/partner-workspace.js';
 import {directoryContactLinks} from '../../../../src/lib/directory-contact.js';
@@ -49,20 +49,35 @@ export function DirectoryVehicleLink({provider,number,onOpen}:{provider:Director
 }
 
 export function DirectoryCard({provider,truck,handle,business,signedIn,close,choose,paneWidth,onProfile,initialScroll,onScroll}:{provider:DirectoryProvider;truck?:DirectoryTruck;handle:string;business:boolean;signedIn:boolean;close:()=>void;choose:(id:string)=>void;paneWidth?:number;onProfile:()=>void;initialScroll:number;onScroll:(p:{scroll:number})=>void}){
- const {t,locale}=useLanguage(),insets=useSafeAreaInsets(),workspaceId=useAccount().session?.user.selectedBusinessWorkspace?.id;
+ const {t,locale}=useLanguage(),insets=useSafeAreaInsets(),workspace=useAccount().session?.user.selectedBusinessWorkspace;
  const [expanded,setExpanded]=useState(false),[coverageFor,setCoverageFor]=useState('');
  if(paneWidth&&expanded)setExpanded(false);
  const body=useRef<ScrollView>(null);
  useEffect(()=>{body.current?.scrollTo({y:initialScroll,animated:false});},[initialScroll,truck?.id,expanded]);
  const fleet=directoryFleet(provider);
- const actions=!handle||business||!signedIn;
+ const hasVehicle=Boolean(truck);
+ const dispatch=hasVehicle&&!signedIn;
+ const requestConnection=!handle&&hasVehicle&&signedIn&&business&&!provider.example&&workspace?.permissions.team===true;
+ const showPrimary=!signedIn||business&&(!hasVehicle||provider.example===true||requestConnection);
+ const primaryLabel=dispatch?'Dispatch this vehicle':requestConnection?'Request connection':business&&provider.example?'Your Dispatch Network':'Add to your network';
+ const primaryHref=!signedIn?'/signup?setup=business':provider.example?'/?view=private':privatePartnersHref('find',provider.handle,workspace?.id);
+ const actionCopy=dispatch?'Connect to check availability, space, location, and routes.':requestConnection?'The transporter chooses which vehicles to share.':null;
  const number=(n:number)=>n.toLocaleString(locale);
  const icon=(name:IconName,size=16,color:string=palette.muted)=><AppIcon name={name} size={size} color={color}/>;
  function openDestination(remember:boolean){
   if(remember)onProfile();
   if(expanded)setExpanded(false);
  }
- const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={()=>openDestination(!primary)} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{(!primary||Boolean(paneWidth))&&icon(primary?'network':'external',16,primary?palette.surface:palette.ink)}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
+ const link=(href:string,label:string,primary:boolean)=><Link href={href} onPress={event=>{
+  if('metaKey' in event&&(event.metaKey||event.altKey||event.ctrlKey||event.shiftKey))return;
+  const preserveSelection=!primary||dispatch;
+  openDestination(preserveSelection);
+  if(!preserveSelection)return;
+  // Keep the discovery screen in Expo's stack even when a touch click on the
+  // accessible web anchor would otherwise fall through to a document load.
+  event.preventDefault();
+  router.push(href);
+ }} asChild><Pressable accessibilityRole="link" accessibilityLabel={t(label)} style={StyleSheet.flatten([s.action,primary&&s.primary])}>{(!primary||Boolean(paneWidth))&&icon(primary?'network':'external',16,primary?palette.surface:palette.ink)}<Text style={[s.actionLabel,primary&&s.primaryLabel]}>{t(primary?label:'View profile')}</Text></Pressable></Link>;
  function stat(value:number,label:string,symbol:IconName,first=false){
   return <View accessible accessibilityLabel={t(label)+' · '+number(value)} style={[s.stat,first&&s.first]}><Text style={s.statValue}>{number(value)}</Text><View style={s.statLine}>{icon(symbol,14)}<Text style={s.statLabel}>{t(label)}</Text></View></View>;
  }
@@ -95,8 +110,11 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    {directoryProviderDocuments(provider).length>0&&<View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Reviewed provider documents')}</Text><View style={s.proofList}>{directoryProviderDocuments(provider).map(label=><View key={label} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(label)}</Text></View>)}</View></View>}
    {!truck&&Boolean(provider.serviceRoutes?.length)&&<View><Pressable accessibilityRole="button" accessibilityState={{expanded:coverageFor===provider.handle}} style={s.back} onPress={()=>setCoverageFor(coverageFor===provider.handle?'':provider.handle)}>{icon('route',16)}<Text style={s.backText}>{t('Service coverage')} ({provider.serviceRoutes!.length})</Text></Pressable>{coverageFor===provider.handle&&provider.serviceRoutes!.map((route,i)=><View style={s.corridor} key={i}><RouteStops kind="regular" stops={directoryCorridorLabels(route)}/></View>)}</View>}
   </ScrollView>
-  {actions&&<View style={s.actions}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
-   {(business||!signedIn)&&link(business?(provider.example?'/?view=private':privatePartnersHref('find',provider.handle,workspaceId)):'/signup?setup=business',business&&provider.example?'Your Dispatch Network':'Add to network',true)}</View>}
+  {(!handle||showPrimary)&&<View style={s.actions}>
+   {actionCopy&&<Text style={s.meta}>{t(actionCopy)}</Text>}
+   <View style={s.actionRow}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
+    {showPrimary&&link(primaryHref,primaryLabel,true)}</View>
+  </View>}
  </View>;
  return expanded?<Modal transparent animationType="slide" visible onRequestClose={()=>setExpanded(false)}>
   <View style={[s.backdrop,{paddingTop:insets.top+20,paddingBottom:insets.bottom}]}><Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onPress={()=>setExpanded(false)}/>{card}</View>
@@ -123,7 +141,8 @@ const s=StyleSheet.create({
  fleetHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},vehicleRow:{flexDirection:'row',minHeight:55,alignItems:'center',gap:8,padding:8,borderRadius:9,borderWidth:1,borderColor:palette.borderSoft},
  vehicleText:{flex:1,minWidth:0,gap:2},rowName:{fontSize:14,lineHeight:18,fontWeight:'700',color:palette.ink},
  back:{flexDirection:'row',alignItems:'center',gap:5,minHeight:44,alignSelf:'flex-start'},backText:{fontSize:13,fontWeight:'700',color:palette.bluePressed},
- actions:{flexDirection:'row',alignItems:'stretch',gap:8,paddingVertical:8,paddingHorizontal:12,borderTopWidth:1,borderColor:palette.borderSoft},
+ actions:{gap:6,paddingVertical:8,paddingHorizontal:12,borderTopWidth:1,borderColor:palette.borderSoft},
+ actionRow:{flexDirection:'row',alignItems:'stretch',gap:8},
  action:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,paddingVertical:7,paddingHorizontal:7,minHeight:44,borderWidth:1,borderColor:palette.borderSoft,borderRadius:9,backgroundColor:palette.surface},
  actionLabel:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.ink,textAlign:'center',flexShrink:1,minWidth:0,flexWrap:'wrap'},primary:{backgroundColor:palette.blue,borderColor:palette.blue},primaryLabel:{color:palette.surface,flex:1}
 });

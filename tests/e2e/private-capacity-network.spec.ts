@@ -7,6 +7,7 @@ test('signed-out visitors can open the Private invitation without accessing Netw
   await page.goto('/');
   await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
+  await expect(page.getByRole('heading',{level:1,name:'See vehicle capacity as it updates. Coordinate dispatch with drivers.',exact:true})).toHaveCount(1);
   const entry=page.getByTestId('private-capacity-entry');
   await expect(entry.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible({timeout:30_000});
   await expect(entry.getByRole('link',{name:'Sign in',exact:true})).toHaveCount(0);
@@ -75,11 +76,16 @@ test('Find New Transporters hides partners only for the selected business networ
   const service=localAuditService();
   const broker=await auditIdentity(service,'network-broker@loadgistic.local');
   const enterprise=await auditIdentity(service,'network-enterprise@loadgistic.local');
+  const discoveryResponse=()=>page.waitForResponse(response=>{
+    const url=new URL(response.url());
+    return url.pathname==='/api/account-connections'&&url.searchParams.get('view')==='discovery';
+  });
   const signOutBroker=await localSupportLogin(page,broker.id);
   try{
-    const connected=page.waitForResponse(r=>new URL(r.url()).searchParams.get('view')==='discovery'&&r.ok());
+    const connected=discoveryResponse();
     await page.goto(discoveryPath);
     const scopeResponse=await connected;
+    expect(scopeResponse.status()).toBe(200);
     expect((await scopeResponse.json()).handles).toContain(handle);
     await expect(directory.getByText('No accounts match this search.')).toBeVisible();
     await expect(result).toHaveCount(0);
@@ -95,6 +101,7 @@ test('Find New Transporters hides partners only for the selected business networ
     expect((await page.request.get(staleScope.href)).status()).toBe(409);
 
     await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
+    await expect(page.getByRole('heading',{level:1,name:'Your Dispatch Network',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Manage partners',exact:true}).click();
     const partner=page.getByRole('dialog',{name:'Manage partners'}).locator('article').filter({hasText:`@${handle}`});
     const shared=partner.getByRole('link',{name:'Shared vehicles'});
@@ -105,13 +112,19 @@ test('Find New Transporters hides partners only for the selected business networ
     await expect(returnPath.getByText('Shared vehicles',{exact:true})).toBeVisible();
     await returnPath.getByRole('link',{name:'Manage partners',exact:true}).click();
     await expect(partner.getByRole('link',{name:'Shared vehicles'})).toBeVisible();
-  }finally{await signOutBroker();}
+  }finally{
+    // Stop in-flight requests from the broker page before replacing browser cookies.
+    await page.goto('about:blank',{waitUntil:'commit'});
+    await signOutBroker();
+  }
 
   const signOutEnterprise=await localSupportLogin(page,enterprise.id);
   try{
-    const connected=page.waitForResponse(r=>new URL(r.url()).searchParams.get('view')==='discovery'&&r.ok());
+    const connected=discoveryResponse();
     await page.goto(discoveryPath);
-    expect((await (await connected).json()).handles).not.toContain(handle);
+    const scopeResponse=await connected;
+    expect(scopeResponse.status()).toBe(200);
+    expect((await scopeResponse.json()).handles).not.toContain(handle);
     await expect(result).toBeVisible({timeout:30000});
   }finally{await signOutEnterprise();}
 });

@@ -11,9 +11,10 @@ import {capacityDetailFrame} from '../src/map/capacity-detail-frame.ts';
 import {capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel} from '../src/theme/capacity-status-presentation.ts';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '../../../src/lib/map-initial-camera.js';
 import {locationRadiusMinimumZoom} from '../../../src/lib/map-signal-offset.js';
-import {availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
+import {availableSpacePercent,currentRouteSchedule,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
 import {localizedUpdateLabel} from '../../../src/lib/i18n/update-label.js';
 import {capacityJourneyInput} from '../../../src/lib/capacity-journey.js';
+import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js';
 import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import {createCapacityCameraIntent,expandCapacityCluster} from '../src/map/capacity-camera-intent.ts';
 
@@ -51,7 +52,7 @@ function fixture(currentVisible=true,topInset,bottomInset,props={}){
   createCapacityCameraIntent,expandCapacityCluster,
   mapStyle:{},DEFAULT_CAPACITY_CAMERA,initialCapacityCamera,palette:{success:capacityStatusPresentation.EMPTY.color},capacityMapColors,capacityStatusPresentation,capacityClusterLabel,capacityMarkerLabel,capacityDetailFrame,CapacityTruckDetails:'CapacityTruckDetails',CapacityTruckContact:'CapacityTruckContact',AppIcon:'AppIcon',Modal:'Modal',FlatList:'FlatList',useWindowDimensions:()=>({width:320,height:600}),Image:'Image',Pressable:'Pressable',ScrollView:'ScrollView',Text:'Text',View:'View',
   StyleSheet:{create:value=>value,absoluteFill:{}},Map:'NativeMap',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker',MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{focused:true},onLayout(){},onRegionDidChange(){}}),
-  RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,availableSpacePercent,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,localizedUpdateLabel,PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
+  RouteStops:'RouteStops',CapacityRouteKey:'CapacityRouteKey',markerLocation,signalBounds,signalPaths,plannedRouteBadge,locationRadiusMinimumZoom,availableSpacePercent,currentRouteSchedule,emptyShipmentPreferenceLabel,routeReportTime,plannedSpaceSummary,capacityRouteStyle,capacityTripSummary,capacityJourneyInput,capacityMatchMessages,localizedUpdateLabel,CapacityDocumentGroups:'CapacityDocumentGroups',TruckAuthorityBadges:'TruckAuthorityBadges',PartialLoadWarning:'PartialLoadWarning',ExampleCargoPhoto:'ExampleCargoPhoto',BusinessCargoSpacePhoto:'BusinessCargoSpacePhoto',createVisibleQuery:(_,commit)=>{commitPoints=commit;return {invalidate(){},moving(){},settled(){},refresh(){},close(){}};},
   vehicleConfigurationImage:()=>'/vehicle-configurations/mini-box-truck.png',apiOrigin:'https://loadgistic.example',useLanguage:()=>({locale:'en',t:(value,params={})=>value.replace(/\{(\w+)\}/g,(_,key)=>String(params[key]))})};
  new Function(...Object.keys(parameters),compiled)(...Object.values(parameters));
  const Component=parameters.exports.default;
@@ -80,11 +81,12 @@ test('wide capacity details share the map workspace and hardware Back returns to
  const find=(property,value)=>nodes(f.tree).find(({node})=>node.props[property]===value)?.node;
  f.tree.children[0].props.onLayout({nativeEvent:{layout:{width:840}}});f.render();
  assert.ok(find('testID','capacity-side-inspector'));
- find('accessibilityLabel','Vehicle and driver').props.onPress();f.render();
- assert.ok(find('testID','vehicle-overview-content'));
+ find('accessibilityLabel','Current Location').props.onPress();f.render();
+ assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Within 20 km')));
+ assert.ok(find('testID','capacity-vehicle-header'));
  assert.equal(nodes(f.tree).some(({node})=>node.type==='Modal'),false);
  assert.equal(f.back(),true);f.render();
- assert.ok(find('accessibilityLabel','Vehicle and driver'));
+ assert.ok(find('accessibilityLabel','Current Location'));
  assert.equal(f.selected,f.item);
  assert.equal(f.back(),undefined);
 });
@@ -134,13 +136,11 @@ test('the thin public radius clears at wide zoom while its location action stays
  zoomTo(3);
  assert.deepEqual(fill().props.data.features,[]);
  assert.deepEqual(layers().find(node=>node.props.id==='selected-signals').props.data.features,[]);
- assert.equal(layers().some(node=>node.props.accessibilityLabel==='Approximate location'),false);
- layers().find(node=>node.props.accessibilityLabel==='Vehicle and driver').props.onPress();f.render();
- layers().find(node=>node.props.accessibilityLabel==='Approximate location').props.onPress();f.render();
+ layers().find(node=>node.props.accessibilityLabel==='Current Location').props.onPress();f.render();
  assert.ok(layers().some(node=>node.text?.some(value=>typeof value==='string'&&value.includes('Within '))));
  layers().find(node=>node.type==='Modal').props.onRequestClose();f.render();
- assert.ok(layers().some(node=>node.props.testID==='vehicle-overview-content'));
- layers().find(node=>node.type==='Modal').props.onRequestClose();f.render();
+ assert.ok(layers().some(node=>node.props.testID==='capacity-vehicle-header'));
+ assert.ok(!layers().some(node=>node.type==='Modal'));
  zoomTo(8);
  assert.deepEqual(fill().props.data.features[0].geometry,initial,'zooming restores the same saved radius');
 });
@@ -160,47 +160,81 @@ test('selected exit uses an independent native button and restores the saved cam
  assert.equal(f.items[0],f.item,'the loaded map/filter result remains available after exit');
 });
 
-test('measured floating-control height moves exit, signal controls and error feedback into disjoint bounds',()=>{
+test('the map toolbar inset keeps exit and error separate from the selected vehicle panel',()=>{
  const inset=124,f=fixture(true,inset),all=nodes(f.tree),exit=all.find(({node})=>node.props.accessibilityLabel==='Back to map').node;
  const style=node=>Object.assign({},...[node.props.style].flat());
- const controls=all.find(({node})=>node.type==='ScrollView').node;
- assert.equal(style(exit).top,inset);assert.equal(style(controls).top,inset);
+ const controls=all.find(({node})=>node.props.testID==='capacity-phone-inspector').node;
+ assert.equal(style(exit).top,inset);assert.equal(style(controls).position,undefined);
  all.find(({node})=>node.type==='NativeMap').node.props.onDidFailLoadingMap();f.render();
  const error=nodes(f.tree).find(({node})=>node.props.accessibilityRole==='alert').node;
  assert.ok(style(error).top>=style(exit).top+style(exit).height,'error stays below the entire exit target');
- assert.ok(style(error).right>=style(controls).right+style(controls).width,'error stays left of the signal controls');
+ assert.ok(!nodes(f.tree).find(({node})=>node===error).ancestors.includes(controls),'error remains in the map');
  exit.props.onPress();f.render();assert.equal(f.calls.deselect,1);
  assert.deepEqual(f.calls.jump.at(-1),{...f.previous,padding:{top:0,right:0,bottom:0,left:0}});
 });
 
 test('a selected truck without public geometry has the same independent exit',()=>{
  const f=fixture(false),exits=nodes(f.tree).filter(({node})=>node.props.accessibilityLabel==='Back to map');
+ assert.equal(nodes(f.tree).some(({node})=>node.props.accessibilityLabel==='Current Location'),false);
  assert.equal(exits.length,1);assert.equal(exits[0].node.type,'Pressable');
  exits[0].node.props.onPress();f.render();
  assert.equal(f.selected,null);assert.equal(f.calls.deselect,1);assert.equal(f.calls.select,0);
  assert.deepEqual(f.calls.jump.at(-1),{...f.previous,padding:{top:0,right:0,bottom:0,left:0}});
 });
 
-test('a custom bottom inset moves selected controls without shortening the map',()=>{
- const f=fixture(true,124,112),all=nodes(f.tree);
- const controls=all.find(({node})=>node.type==='ScrollView').node;
+test('a custom bottom inset positions the map key without shortening the map',()=>{
+ const f=fixture(true,124,112);
  const style=node=>Object.assign({},...[node.props.style].flat());
- assert.equal(style(controls).bottom,112);
- const map=all.find(({node})=>node.type==='NativeMap').node;
+ const mapKey=fixture=>{
+  fixture.setSelected(null);fixture.render();
+  return nodes(fixture.tree).find(({node})=>node.props.accessibilityLabel==='Map key').ancestors.at(-1);
+ };
+ assert.equal(style(mapKey(f)).bottom,116);
+ const map=nodes(f.tree).find(({node})=>node.type==='NativeMap').node;
  assert.equal(style(map).flex,1);assert.equal(style(map).bottom,undefined);
- assert.equal(style(nodes(fixture().tree).find(({node})=>node.type==='ScrollView').node).bottom,8,'other callers preserve the existing default');
+ assert.equal(style(mapKey(fixture())).bottom,12,'other callers preserve the existing default');
 });
 
-test('truck details keep their selected public record and fixed contact outside scrolling evidence',()=>{
- const f=fixture(),button=nodes(f.tree).find(({node})=>node.props.accessibilityLabel==='Vehicle and driver').node;
- button.props.onPress();f.render();
- const all=nodes(f.tree),details=all.find(({node})=>node.type==='CapacityTruckDetails'),contact=all.find(({node})=>node.type==='CapacityTruckContact');
+test('the selected header keeps one vehicle identity and profile/contact actions outside the location sheet',()=>{
+ const f=fixture(),all=nodes(f.tree),details=all.find(({node})=>node.type==='CapacityTruckDetails'),contact=all.find(({node})=>node.type==='CapacityTruckContact');
+ const header=all.find(({node})=>node.props.testID==='capacity-vehicle-header').node;
  assert.equal(details.node.props.truck,f.item);assert.equal(contact.node.props.truck,f.item);
- assert.ok(details.ancestors.some(node=>node.type==='ScrollView'),'evidence can scroll inside the modal');
- assert.ok(contact.ancestors.every(node=>node.type!=='ScrollView'),'primary contact remains outside scrolling evidence');
- assert.equal(all.filter(({node})=>node.type==='NativeMap').length,1,'opening details keeps the same map mounted');
- const close=all.filter(({node})=>node.props.accessibilityLabel==='Close map signal details').at(-1).node;close.props.onPress();f.render();
+ assert.ok(details.ancestors.includes(header));assert.ok(contact.ancestors.includes(header));
+ assert.equal(contact.node.props.inline,true);
+ assert.equal(all.some(({node})=>node.props.accessibilityLabel==='Vehicle and driver'),false);
+ const location=all.find(({node})=>node.props.accessibilityLabel==='Current Location').node;
+ location.props.onPress();f.render();
+ assert.equal(nodes(f.tree).filter(({node})=>node.type==='NativeMap').length,1,'opening location keeps the same map mounted');
+ const close=nodes(f.tree).find(({node})=>node.props.accessibilityLabel==='Close map signal details').node;
+ close.props.onPress();f.render();
  assert.equal(nodes(f.tree).filter(({node})=>node.type==='Modal').length,0);assert.equal(f.selected,f.item,'closing details preserves selection');
+});
+
+test('last-reported location stays labelled historically and withdrawal dismisses its open sheet',()=>{
+ const f=fixture(),item={...f.item,locationIsLastReported:true,locationSource:'GPS'};
+ f.setSelected(item);f.render();
+ const location=nodes(f.tree).find(({node})=>node.props.accessibilityLabel==='Current Location').node;
+ location.props.onPress();f.render();
+ const visible=()=>nodes(f.tree).map(({node})=>node);
+ assert.ok(visible().some(node=>node.text?.includes('Last reported area')));
+ assert.ok(visible().some(node=>node.text?.includes('GPS device')));
+ f.setSelected({...item,currentVisible:false});f.render();
+ assert.ok(!visible().some(node=>node.type==='Modal'||node.props.accessibilityLabel==='Current Location'));
+});
+
+test('reviewed documents open from the selected header without introducing a location or photo action',()=>{
+ const f=fixture(false),item={...f.item,driverBadges:[{type:'DRIVER_IDENTITY',reviewed:true}],truckBadges:[]};
+ f.setSelected(item);f.render();
+ const visible=()=>nodes(f.tree).map(({node})=>node);
+ const actions=visible().find(node=>node.type==='CapacityTruckContact').props.additionalActions;
+ const buttons=nodes(actions).map(({node})=>node).filter(node=>node.type==='Pressable');
+ assert.deepEqual(buttons.map(button=>button.props.accessibilityLabel),['Documents']);
+ assert.ok(!visible().some(node=>node.props.accessibilityLabel==='Current Location'||node.type==='BusinessCargoSpacePhoto'));
+ buttons[0].props.onPress();f.render();
+ assert.equal(visible().find(node=>node.type==='CapacityDocumentGroups').props.truck,item);
+ visible().find(node=>node.type==='Modal').props.onRequestClose();f.render();
+ assert.ok(!visible().some(node=>node.type==='Modal'));
+ assert.ok(visible().some(node=>node.props.testID==='capacity-vehicle-header'));
 });
 
 test('the selected vehicle separates current and upcoming routes, preserves each photo and restores the matching parent',()=>{
@@ -208,7 +242,7 @@ test('the selected vehicle separates current and upcoming routes, preserves each
  const stops=['A','B','C'].map((label,i)=>({label,latitude:9+i,longitude:38+i}));
  const first={routeId:'route-one',points:stops.slice(0,2),reserved:100,inquiries:false};
  const second={routeId:'route-two',points:stops.slice(1),reserved:null,inquiries:true};
- const item={...f.item,vehicleId:'vehicle',geometry:'ROUTE',status:'PARTIAL',currentRouteId:'current-id',currentPoints:stops.slice(0,2),matchedRoutes:['route-one']};
+ const item={...f.item,vehicleId:'vehicle',geometry:'ROUTE',status:'PARTIAL',currentRouteId:'current-id',currentPoints:stops.slice(0,2),journeyStartAt:'2026-11-18T06:00:00Z',journeyEndAt:'2026-11-18T08:45:00Z',matchedRoutes:['route-one']};
  const update=plannedLegs=>{f.setSelected({...item,plannedLegs});f.render();f.render();};
  const all=()=>nodes(f.tree).map(({node})=>node);
  const press=label=>{const n=all().find(node=>node.type==='Pressable'&&label.test(node.props.accessibilityLabel||''));assert.ok(n,String(label));n.props.onPress();f.render();};
@@ -217,15 +251,25 @@ test('the selected vehicle separates current and upcoming routes, preserves each
  const hardwareBack=()=>{all().find(node=>node.type==='Modal').props.onRequestClose();f.render();};
  update([first,second]);
  const rootButtons=all().filter(node=>node.type==='Pressable').map(node=>node.props.accessibilityLabel);
- assert.ok(rootButtons.indexOf('Vehicle and driver')<rootButtons.indexOf('Current route'));
+ assert.ok(rootButtons.indexOf('Current Location')<rootButtons.indexOf('Current route'));
  assert.ok(rootButtons.indexOf('Current route')<rootButtons.indexOf('Planned routes'));
- assert.equal(rootButtons.includes('Approximate location'),false);
- press(/^Vehicle and driver$/);
- const general=all().find(node=>node.type==='CapacityTruckDetails').props.privatePhoto;
- assert.equal(general.type,'BusinessCargoSpacePhoto');assert.equal(general.props.routeId,undefined);
+ assert.equal(rootButtons.includes('Vehicle and driver'),false);
+ assert.equal(photo(),undefined);
+ const headerContact=all().find(node=>node.type==='CapacityTruckContact');
+ const generalAction=nodes(headerContact.props.additionalActions).find(({node})=>node.props.accessibilityLabel==='General vehicle photo').node;
+ generalAction.props.onPress();f.render();
+ assert.equal(photo().props.workspaceId,'example-workspace');assert.equal(photo().props.routeId,undefined);
  assert.equal(schedule(),undefined);hardwareBack();
  press(/^Current route/);assert.equal(schedule(),undefined);assert.equal(photo().props.routeId,'current-id');
- assert.ok(all().some(node=>node.type==='PartialLoadWarning'));hardwareBack();
+ assert.equal(photo().props.compact,true);
+ assert.equal(all().find(node=>node.type==='PartialLoadWarning').props.compact,true);
+ const route=all().find(node=>node.type==='RouteStops');
+ assert.deepEqual(route.props.stops,['A','B']);assert.equal(route.props.compact,true);
+ const date=currentRouteSchedule(item.journeyStartAt,item.journeyEndAt,'en').sharedDate;
+ assert.equal(all().filter(node=>node.text?.includes(date)).length,1);
+ assert.ok(all().some(node=>node.text?.includes('Departs 9:00 AM EAT')));
+ assert.ok(all().some(node=>node.text?.includes('Arrives 11:45 AM EAT')));
+ hardwareBack();
  press(/^Planned routes$/);assert.ok(schedule());assert.equal(photo(),undefined);
  const rows=nodes(schedule()).map(({node})=>node).filter(node=>node.type==='Pressable');
  assert.equal(rows.length,2);assert.match(rows[0].props.accessibilityLabel,/A → B.*Matches filters/);assert.doesNotMatch(rows[1].props.accessibilityLabel,/Matches filters/);
@@ -244,8 +288,8 @@ test('demonstration photo belongs only to the current trip and never issues an a
  f.setSelected({...f.item,accountIsDemo:true,geometry:'ROUTE',currentRouteId:'current-id',currentPoints:stops,plannedLegs:[{routeId:'later',points:stops,reserved:20}]});f.render();
  const find=type=>nodes(f.tree).find(({node})=>node.type===type)?.node;
  const press=label=>{nodes(f.tree).find(({node})=>node.type==='Pressable'&&label.test(node.props.accessibilityLabel||'')).node.props.onPress();f.render();};
- press(/^Vehicle and driver$/);assert.equal(find('CapacityTruckDetails').props.privatePhoto,null);
- press(/^Close map signal details$/);assert.equal(find('ExampleCargoPhoto'),undefined);
+ assert.equal(find('CapacityTruckContact').props.additionalActions,undefined);
+ assert.equal(find('ExampleCargoPhoto'),undefined);
  press(/^Current route/);assert.ok(find('ExampleCargoPhoto'));assert.equal(find('BusinessCargoSpacePhoto'),undefined);
  press(/^Close map signal details$/);press(/^Planned routes$/);assert.equal(find('ExampleCargoPhoto'),undefined);assert.equal(find('BusinessCargoSpacePhoto'),undefined);
 });
@@ -257,8 +301,7 @@ test('observed GPS and phone sources have matching artwork and detail; a route m
   const button=all().find(n=>n.props?.accessibilityRole==='button'&&n.props.accessibilityLabel?.includes('Test truck'));
   assert.ok(button);assert.equal(nodes(button).map(({node})=>node).find(n=>n.type==='AppIcon'&&['gps','phone','pin'].includes(n.props.name))?.props.name,icon||undefined);
   if(label)assert.ok(button.props.accessibilityLabel.includes(label));else assert.doesNotMatch(button.props.accessibilityLabel,/GPS|phone/i);
-  all().find(n=>n.type==='Pressable'&&n.props.accessibilityLabel==='Vehicle and driver').props.onPress();f.render();
-  const location=all().find(n=>n.type==='Pressable'&&n.props.accessibilityLabel==='Approximate location');
+  const location=all().find(n=>n.type==='Pressable'&&n.props.accessibilityLabel==='Current Location');
   if(!source){assert.equal(location,undefined);continue;}
   location.props.onPress();f.render();if(label)assert.ok(all().some(n=>n.text?.includes(label)));else assert.ok(!all().some(n=>n.text?.some(t=>/GPS device|driver phone|Driver’s phone/.test(t))));
  }

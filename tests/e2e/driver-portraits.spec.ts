@@ -1,4 +1,4 @@
-import {capacityDetails} from './capacity-drawer-helper';
+import {capacityIdentity} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
@@ -209,16 +209,13 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     const sample=(await preview.json()).items.find((row:{vehicle_id:string})=>row.vehicle_id===vehicleId);
     expect(sample).toBeTruthy();
     await publicPage.goto(`/?view=private&truck=${sample.id}`);
-    await publicPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    await expect(capacityDetails(publicPage,'Vehicle and driver').locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    await expect(capacityIdentity(publicPage).locator('[data-identity-kind="person"] img')).toHaveAttribute('src',firstUrl);
     networkContext=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()||undefined});
     const networkPage=await networkContext.newPage();
     viewer=await privateCapacityViewer(networkPage,vehicleId);
     await networkPage.goto(`/?view=private&truck=${sample.id}`);
-    await networkPage.getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    await networkPage.getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
-    await networkPage.locator('#vehicle').getByRole('button',{name:'Vehicle and driver',exact:true}).click();
-    await expect(capacityDetails(networkPage,'Vehicle and driver').locator('.truck-inspection-person.driver img')).toHaveAttribute('src',firstUrl);
+    await capacityIdentity(networkPage).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+    await expect(capacityIdentity(networkPage.locator('#vehicle')).locator('[data-identity-kind="person"] img')).toHaveAttribute('src',firstUrl);
     expect(await networkPage.content()).not.toContain('PrivateSurname');
     await publicPage.goto('/featured');await expect(tile).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

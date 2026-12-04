@@ -61,18 +61,25 @@ test('a spread group leaves room for map controls on a phone while an identical 
  assert.equal(directoryClusterTap(members,camera,0,20,{points:[[120,140],[120,140]],viewport}).zoom,7);
 });
 
-test('the retained fleet garage restores the fleet overview before vehicle and cluster drill-downs',()=>{
+function directoryNavigationRuntime(window){
  const source=readFileSync(new URL('../../../src/lib/use-directory-navigation.ts',import.meta.url),'utf8');
  const {outputText}=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,esModuleInterop:true}});
- const slots=[];let index=0;
+ const slots=[];let index=0,cleanup;
  const react={
   useState(initial){const slot=index++;if(!(slot in slots))slots[slot]=typeof initial==='function'?initial():initial;return [slots[slot],value=>{slots[slot]=value;}];},
   useCallback(fn){return fn;},
-  useEffect(){},
+  useEffect(effect){if(!cleanup)cleanup=effect()??(()=>{});},
  };
  const hooks={};
- new Function('require','exports',outputText)(id=>id==='react'?react:{emptyDirectoryFilters},hooks);
- const render=()=>{index=0;return hooks.useDirectoryNavigation('','','member-workspace');};
+ new Function('require','exports','window',outputText)(id=>id==='react'?react:{emptyDirectoryFilters},hooks,window);
+ return {
+  render(scope='member-workspace',keepCheckpoint=false){index=0;return hooks.useDirectoryNavigation('','',scope,keepCheckpoint);},
+  unmount(){cleanup?.();cleanup=undefined;slots.length=0;},
+ };
+}
+
+test('the retained fleet garage restores the fleet overview before vehicle and cluster drill-downs',()=>{
+ const {render}=directoryNavigationRuntime();
  let nav=render();
  nav.update({query:'fleet',list:true});
  nav.select('fleet');nav=render();
@@ -90,4 +97,25 @@ test('the retained fleet garage restores the fleet overview before vehicle and c
  assert.equal(nav.view.chosen,'');
  assert.equal(nav.view.query,'fleet');
  assert.equal(nav.view.list,true);
+});
+
+test('Expo consumes its scoped vehicle checkpoint once when the router replaces browser history state',()=>{
+ const history={state:{},replaceState(state){this.state=state;},pushState(state){this.state=state;}};
+ const {render,unmount}=directoryNavigationRuntime({history,addEventListener(){},removeEventListener(){}});
+ const nav=render('visitor',true);
+ nav.select('fleet','vehicle-a');
+ const camera={center:city,zoom:9};
+ nav.remember({camera,scroll:36});
+ nav.checkpoint();
+ unmount();
+ history.state={routerEntry:2};
+ assert.equal(render('different-workspace',true).view.truckId,'');
+ unmount();
+ history.state={routerEntry:1};
+ const restored=render('visitor',true);
+ assert.equal(restored.view.truckId,'vehicle-a');
+ assert.deepEqual(restored.restored,{camera,scroll:36});
+ unmount();
+ history.state={routerEntry:3};
+ assert.equal(render('visitor',true).view.truckId,'');
 });

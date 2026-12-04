@@ -27,7 +27,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
  const cameraState=useRef<{zoom:number;target:number|null;settleBy:number}>({zoom:5,target:null,settleBy:0});
  const [rows,setRows]=useState<DirectoryProvider[]>([]),[state,setState]=useState('loading'),[retry,setRetry]=useState(0);
- const nav=useDirectoryNavigation(handle,initialQuery,discoveryWorkspaceKey(discoveryWorkspace)||(signedIn?'signed-in':'visitor'));
+ const nav=useDirectoryNavigation(handle,initialQuery,discoveryWorkspaceKey(discoveryWorkspace)||(signedIn?'signed-in':'visitor'),!signedIn);
  const {chosen,truckId,list,query,filters}=nav.view, resume=nav.resume;
  const setList=(list:boolean)=>nav.update({list}),setQuery=(query:string)=>nav.update({query}),setFilters=(filters:DirectoryFilters)=>nav.update({filters});
  const listScroll=useRef<ScrollView>(null);

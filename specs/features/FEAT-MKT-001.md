@@ -51,9 +51,11 @@ parameters onto the public profile. Direct profile visitors can open the public
 directory.
 
 A selected vehicle has the same controls in the private map, signed-out preview
-and provider vehicle profile. Show Vehicle and driver first, Current route second,
-Planned routes third and Preferred routes last. Only show sections with published
-data. Approximate location opens from Vehicle and driver or the shared radius.
+and provider vehicle profile. Show the vehicle, its number and configuration,
+and driver once in the header. Provide Current Location, Current route, Planned
+routes and Preferred routes in that order when the corresponding information is
+available. Current Location opens the last reported area and source under existing
+visibility rules. Header actions open the authorized profile, documents or photos.
 A fleet driver appears on their assigned vehicle. Their fleet owns the public
 profile and contact link. An independently published provider can have their own
 profile.
@@ -110,10 +112,19 @@ Given a visitor wants a relationship, their network action opens business signup
 An eligible signed-in business can request the selected transporter through its
 ordinary Network permissions. The transporter retains control of vehicle sharing.
 
-Given a visitor opens Private Network, they can interact with operator-managed
+Given a visitor inspects a vehicle from an opted-in fleet or independent driver
+in Find New Transporters or its public profile map, the vehicle has a Dispatch this vehicle action. It
+opens business signup without creating a dispatch, requesting a connection, or
+reading private capacity. The transporter overview keeps Add to your network.
+Signed-in businesses use the existing connection workflow, and a business can
+inspect live availability, space, location and routes only after the transporter
+shares that vehicle with the business workspace.
+
+Given a visitor opens Your Dispatch Network, they can interact with operator-managed
 examples, inspect an illustrative cargo photo and try requesting an update.
-The preview cannot write a real request or notify a driver. The signup and sign-in
-actions remain reachable below the map. Authenticated private maps use real grants.
+The preview cannot write a real request or notify a driver. A single signup
+action sits below the map. Sign in remains in the header. Authenticated private
+maps use real grants.
 
 ## Visible Capacity freshness — November13 owner direction
 

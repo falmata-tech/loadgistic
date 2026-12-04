@@ -7,6 +7,10 @@ export function capacityDetails(page:Page|Locator,name?:string){
   return name?panel.filter({has:page.getByRole('heading',{name,level:3,exact:true})}):panel;
 }
 
+export function capacityIdentity(page:Page|Locator){
+  return page.getByTestId('capacity-vehicle-identity');
+}
+
 export async function expectCapacityDetailLayout(panel:Locator){
   await expect.poll(()=>panel.evaluate(element=>{
     const box=element.getBoundingClientRect();

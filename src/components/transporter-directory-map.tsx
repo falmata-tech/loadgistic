@@ -83,7 +83,7 @@ function DirectoryPins({groups,selected,onChoose,onDrill}:{onDrill:()=>void;grou
   return <MapCalloutMarker key={label} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} offset={slot.offset as Point} position={[m.point[1],m.point[0]]} className={styles.marker} tipColor={cluster?.ring||category.fill} shape={category.round?'round':'rect'} cornerRadius={category.round?0:12} html={directoryMarkerHtml(members,selected,t)} label={label} onClick={()=>activate(members)}/>;
  });
 }
-export default function TransporterDirectoryMap({handle='',business=false,signedIn=false,initialQuery='',workspaceId,discoveryWorkspace}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string;workspaceId?:string;discoveryWorkspace?:DiscoveryWorkspace}){
+export default function TransporterDirectoryMap({handle='',business=false,signedIn=false,canRequestConnection=false,initialQuery='',workspaceId,discoveryWorkspace}:{handle?:string;business?:boolean;signedIn?:boolean;canRequestConnection?:boolean;initialQuery?:string;workspaceId?:string;discoveryWorkspace?:DiscoveryWorkspace}){
  const {t}=useTranslation(),{blocked}=useBlockedProviders();
  const [providers,setProviders]=React.useState([] as DirectoryProvider[]),[error,setError]=React.useState(false),[busy,setBusy]=React.useState(true),[retry,setRetry]=React.useState(0);
  const nav=useDirectoryNavigation(handle,initialQuery,discoveryWorkspaceKey(discoveryWorkspace)||(signedIn?'signed-in':'visitor'));
@@ -187,6 +187,6 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
     {showingResults&&!visible.length&&<p className={styles.emptyResults}><Text message={busy?'Loading map':error?'Could not load transporters.':'No accounts match this search.'}/></p>}
    </div>
   </section>}
-  {!filterOpen&&!list&&!cluster.length&&provider&&<DirectoryCard workspaceId={workspaceId} provider={provider} truck={truck} handle={handle} business={business} signedIn={signedIn} close={closeCard} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}
+  {!filterOpen&&!list&&!cluster.length&&provider&&<DirectoryCard workspaceId={workspaceId} provider={provider} truck={truck} handle={handle} business={business} signedIn={signedIn} canRequestConnection={canRequestConnection} close={closeCard} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}
  </div>{!handle&&mapPool.some(p=>p.example)&&<small className={styles.exampleNotice}><Text message="This directory includes example profiles."/></small>}</div>;
 }

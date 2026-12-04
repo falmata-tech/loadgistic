@@ -4,7 +4,7 @@ import {offerNeedsConfirmation,capacityMatchMessages} from '../src/lib/capacity-
 import {savedLaneFilters} from '../src/lib/broker-saved-lanes.js';
 import {nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {nativePushDestination,nativePushMessage} from '../src/lib/native-push-policy.js';
-import {partialLoadOwnerMessage} from '../src/lib/partial-load-owners.js';
+import {partialLoadOwnerMessage,partialLoadOwnerSummary} from '../src/lib/partial-load-owners.js';
 import {safeNotificationPath} from '../src/lib/browser-alert-delivery.js';
 
 test('a newly edited offer with a week-old space estimate needs confirmation',()=>{
@@ -42,7 +42,12 @@ test('a Capacity alert opens only the named vehicle and contains generic copy',(
 test('example truck artwork cannot override a real private load-owner assessment',()=>{
  for(const state of ['VERIFIED','UNVERIFIED','UNCONFIRMED']){
   assert.equal(partialLoadOwnerMessage(state,true),partialLoadOwnerMessage(state,false));
+  assert.equal(partialLoadOwnerSummary(state,true),partialLoadOwnerSummary(state,false));
  }
  assert.equal(partialLoadOwnerMessage(null,true),partialLoadOwnerMessage('UNCONFIRMED'));
  assert.equal(partialLoadOwnerMessage(null,false),'');
+ assert.equal(partialLoadOwnerSummary(null,true),'Other loads not verified in Tracking');
+ assert.equal(partialLoadOwnerSummary(null,false),'');
+ assert.equal(partialLoadOwnerSummary('VERIFIED'),'Other tracked load owners verified');
+ assert.equal(partialLoadOwnerSummary('UNVERIFIED'),'Other loads include unverified owners');
 });

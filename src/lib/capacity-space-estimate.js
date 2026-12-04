@@ -1,4 +1,4 @@
-import {formatWeekdayDate} from './date-calendar.js';
+import {dateOnly,formatClockTime,formatWeekdayDate,todayDate} from './date-calendar.js';
 import {capacityLoadLabel} from './capacity-load-preferences.js';
 
 /**
@@ -36,4 +36,16 @@ export function plannedSpaceSummary(reserved,t){
 export function routeReportTime(timestamp,locale){
  if(typeof timestamp!=='string'||!Number.isFinite(Date.parse(timestamp)))return '';
  return formatWeekdayDate(timestamp,locale,{time:true});
+}
+
+export function currentRouteSchedule(starts,ends,locale){
+ const departure=routeReportTime(starts,locale),arrival=routeReportTime(ends,locale);
+ if(!departure||!arrival||dateOnly(starts)||dateOnly(ends))return {sharedDate:'',departure,arrival};
+ const zone='Africa/Addis_Ababa',start=new Date(starts),end=new Date(ends);
+ if(todayDate(start,zone)!==todayDate(end,zone))return {sharedDate:'',departure,arrival};
+ return {
+  sharedDate:formatWeekdayDate(start,locale,{timeZone:zone}),
+  departure:formatClockTime(start,locale,zone),
+  arrival:formatClockTime(end,locale,zone),
+ };
 }

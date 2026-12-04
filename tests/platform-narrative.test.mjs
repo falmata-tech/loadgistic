@@ -7,7 +7,7 @@ const audienceMessages=()=>platformAbout.audiences.flatMap(audience=>[audience.l
 
 test('the web introduction and shared About story are localized while phone map tabs stand on their own',async()=>{
   const catalogs=await loadEffectiveWebCatalogs();
-  const messages=[capacityIntroduction.title,capacityIntroduction.webDescription,platformAbout.title,platformAbout.body,...audienceMessages(),...signupBenefits.business,...signupBenefits.provider,'See how Loadgistic works','Plan freight with your transporters','Manage vehicles and share capacity','Work with your transporters','See the capacity your transporters share and follow shipments with your team.'];
+  const messages=[capacityIntroduction.title,capacityIntroduction.webDescription,capacityIntroduction.privateTitle,capacityIntroduction.privatePreviewTitle,platformAbout.title,platformAbout.body,...audienceMessages(),...signupBenefits.business,...signupBenefits.provider,'See how Loadgistic works','Plan freight with your transporters','Manage vehicles and share capacity','Work with your transporters','See the capacity your transporters share and follow shipments with your team.'];
   for(const locale of ['am','om','so']){
     const catalog=catalogs[locale];
     for(const message of messages)assert.ok(catalog[message]?.trim()&&catalog[message]!==message,`${locale}: ${message}`);
