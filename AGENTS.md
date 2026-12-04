@@ -145,6 +145,9 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   when a change spans those areas. Give shared fixtures and each emulator
   session one owner. The primary agent reviews the integrated result with the
   refreshed examples and records local and hosted readback separately.
+- Update the [marketing agent handbook](docs/operations/MARKETING_AGENT_HANDBOOK.md)
+  in the same change when a feature, screen, role, example fixture or claim it
+  covers changes. Recheck the affected route and role before documenting it.
 
 ## Commands
 
