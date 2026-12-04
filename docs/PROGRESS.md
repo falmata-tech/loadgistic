@@ -1,5 +1,13 @@
 # Current work and release status
 
+## Next combined web and Android batch
+
+Use the [release scope record](operations/RELEASE_SCOPE_REGISTER.md) to resume
+the owner's open decisions. The current web release is `82a4a03`. Await the
+owner's consolidated instructions before building, signing or publishing the
+next batch. The example-only marketing staff role and retirement of non-location
+simulation are outside this batch.
+
 ## December 4 — Transport Network and Android release candidate
 
 The local candidate keeps existing partners in Your Dispatch Network and

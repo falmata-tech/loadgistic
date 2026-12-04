@@ -357,6 +357,15 @@ layout, navigation or map behavior matters and close the session after checking.
 
 ## Production authority — FEAT-SEC-001
 
+- Before starting any web or Android release build, reconcile the owner's requests
+  in order against the current candidate, local and remote branches, and active
+  worktrees. Maintain the [release scope record](docs/operations/RELEASE_SCOPE_REGISTER.md)
+  as decisions change. Record what replaced an earlier request and carry open
+  items across turns, compaction and handoffs. Compare the final decisions with
+  the exact planned web source, hosted changes and Android build inputs. Ask a
+  focused question before building when an unresolved decision could change the
+  candidate. State partial, deferred and unverified work in the approval request
+  and final readback.
 - Owner decision, 2026-09-17: production changes are owner-only for now. The
   agent prepares and tests changes but must not apply hosted database writes,
   credentials/configuration changes, repository/environment protections, merges

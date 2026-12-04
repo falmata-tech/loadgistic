@@ -12,7 +12,7 @@ const id=key=>pilotUuid('corridors-test/'+key);
 const preferences=exampleFleetPreferences();
 function receipt(){
  return {rows:hostedExampleInventory.filter(v=>preferences.has(v.key)).map(v=>({
-  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:311,
+  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:312,
   facts:{owner:id(v.owner),handle:'hosted-example-'+v.owner,page:id(v.organization),excluded:null,
    stops:preferences.get(v.key)[0].stops.map((place_ref,index)=>({place_ref,label:place_ref,lng:index,lat:index})),routes:[]}
  }))};
@@ -43,7 +43,8 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>inspectHostedCorridors('other',source,release),/PROJECT/);
  assert.throws(()=>inspectHostedCorridors(LOADGISTIC_PROJECT,'short',release),/SOURCE/);
  for(const change of [
-  r=>r.rows.pop(),r=>r.rows[0].key=r.rows[1].key,r=>r.rows[0].source_sha='b'.repeat(40),r=>r.rows[0].schema=310,
+  r=>r.rows.pop(),r=>r.rows[0].key=r.rows[1].key,r=>r.rows[0].source_sha='b'.repeat(40),r=>r.rows[0].schema=311,
+  r=>r.rows.forEach(row=>{row.schema=313;}),
   r=>r.rows[0].facts.stops.reverse(),r=>r.rows[0].facts.owner='ordinary-account',r=>r.rows[0].facts.routes.push(sampleRoute,sampleRoute)
  ]){
   const data=receipt();change(data);
@@ -54,14 +55,19 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>hostedCorridorSql(plan),/PLAN_CHANGED/);
 });
 
-test('the owner can review the exact corridor packet before applying migration 311',()=>{
- const data=receipt();
- for(const row of data.rows)row.schema=310;
- const plan=planHostedCorridors(data,...meta);
- assert.equal(plan.observedSchema,310);
- assert.equal(plan.schema,311);
- assert.match(hostedCorridorSql(plan),/is distinct from 311/);
- assert.match(hostedCorridorSql(plan),/\|\|'-hosted-'\|\|'corridor-test'/);
+test('the owner can review prior inspection receipts while the corridor packet requires schema 312',()=>{
+ for(const observed of [310,311,312]){
+  const data=receipt();
+  for(const row of data.rows)row.schema=observed;
+  const plan=planHostedCorridors(data,...meta);
+  assert.equal(plan.observedSchema,observed);
+  assert.equal(plan.schema,312);
+  assert.match(hostedCorridorSql(plan),/is distinct from 312/);
+  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 312/);
+  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=312/);
+  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=312/);
+  assert.match(hostedCorridorSql(plan),/\|\|'-hosted-'\|\|'corridor-test'/);
+ }
 });
 
 test('rehearsal and forward use the same guarded corridor command and independent public readback',()=>{
