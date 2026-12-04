@@ -2614,7 +2614,7 @@ receipts. Migration 300 only adds the bounded, service-only public sitemap query
 
 ## December 4 — Transport Network inspection and return paths
 
-Find Transporters uses the selected broker or enterprise's accepted connections
+Find New Transporters uses the selected broker or enterprise's accepted connections
 to exclude existing partners before rendering results, filters and markers.
 The service-role migration 311 lookup checks workspace membership and its
 revision. It reads the complete accepted transporter set separately from the

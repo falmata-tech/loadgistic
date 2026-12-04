@@ -17,11 +17,11 @@ test('the network-led Market and About audiences fit and work in four languages'
     await expect(page.locator('.market-introduction p')).toHaveCount(1);
     await expect(page.locator('.market-introduction p')).toHaveText(translated(capacityIntroduction.webDescription));
     const choices=page.locator('.capacity-view-choice');
-    await expect(choices.getByRole('link',{name:translated('Find Transporters'),exact:true})).toHaveAttribute('aria-current','page');
+    await expect(choices.getByRole('link',{name:translated('Find New Transporters'),exact:true})).toHaveAttribute('aria-current','page');
     await expect(page.locator('.leaflet-container')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`market-${locale}.png`)});
-    await choices.getByRole('link',{name:translated('Private Capacity Network'),exact:true}).click();
+    await choices.getByRole('link',{name:translated('Your Dispatch Network'),exact:true}).click();
     await expect(page.getByTestId('private-capacity-entry')).toBeVisible();
     await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
     await expect(page).toHaveURL(/\/login\?from=shared-capacity/,{timeout:30_000});
@@ -110,9 +110,9 @@ test('native About stays audience-led in four supported languages and preserves 
     await expect(page.getByRole('radio',{name:translated(catalog,'Plan freight with your transporters'),exact:true})).toBeChecked();
     await page.goto('http://localhost:8084/');
     await expect(page.getByRole('heading',{name:translated(catalog,capacityIntroduction.title),exact:true})).toHaveCount(0);
-    await expect(page.getByRole('tab',{name:translated(catalog,'Find Transporters'),exact:true})).toHaveAttribute('aria-selected','true');
-    await page.getByRole('tab',{name:translated(catalog,'Private Capacity Network'),exact:true}).click();
-    await expect(page.getByRole('tab',{name:translated(catalog,'Private Capacity Network'),exact:true})).toHaveAttribute('aria-selected','true');
+    await expect(page.getByRole('tab',{name:translated(catalog,'Find New Transporters'),exact:true})).toHaveAttribute('aria-selected','true');
+    await page.getByRole('tab',{name:translated(catalog,'Your Dispatch Network'),exact:true}).click();
+    await expect(page.getByRole('tab',{name:translated(catalog,'Your Dispatch Network'),exact:true})).toHaveAttribute('aria-selected','true');
     await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
     await expect(page.getByRole('link',{name:translated(catalog,'Build your own network'),exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

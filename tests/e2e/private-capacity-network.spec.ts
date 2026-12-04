@@ -5,7 +5,7 @@ import {localSupportLogin} from './provider-support-helper';
 test('signed-out visitors can open the Private invitation without accessing Network or shared vehicles',async({page,request})=>{
   test.setTimeout(60_000);
   await page.goto('/');
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
   await expect(page).toHaveURL(/\/\?view=private$/,{timeout:30_000});
   const entry=page.getByTestId('private-capacity-entry');
   await expect(entry.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible({timeout:30_000});
@@ -42,9 +42,9 @@ test('provider manages private connections and vehicle sharing, then browses the
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   const home=page.getByRole('navigation',{name:'Home views'});
   await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'Find Transporters',exact:true}).click();
+  await home.getByRole('link',{name:'Find New Transporters',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(home.getByRole('link',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   const response=await page.request.get('/api/account-capacity');
   expect(response.status()).toBe(200);
@@ -58,7 +58,7 @@ test('provider manages private connections and vehicle sharing, then browses the
   }
 });
 
-test('Find Transporters hides partners only for the selected business network',async({page,request})=>{
+test('Find New Transporters hides partners only for the selected business network',async({page,request})=>{
   test.setTimeout(120_000);
   const handle='fikru-desta-transport';
   const listing=await request.get(`/api/public/transporter-directory?handle=${handle}`);
@@ -94,7 +94,7 @@ test('Find Transporters hides partners only for the selected business network',a
     staleScope.searchParams.set('membershipRevision',String(Number(staleScope.searchParams.get('membershipRevision'))+1));
     expect((await page.request.get(staleScope.href)).status()).toBe(409);
 
-    await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+    await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
     await page.getByRole('button',{name:'Manage partners',exact:true}).click();
     const partner=page.getByRole('dialog',{name:'Manage partners'}).locator('article').filter({hasText:`@${handle}`});
     const shared=partner.getByRole('link',{name:'Shared vehicles'});

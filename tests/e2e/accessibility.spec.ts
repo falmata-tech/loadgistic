@@ -102,7 +102,7 @@ test('unified account access keeps one responsive and touch-sized task',async({p
     const email=emailForm.locator('input[type="email"]');
     const emailAction=emailForm.getByRole('button',{name:/email.*code|continue.*email/i});
     const google=page.getByRole('button',{name:'Continue with Google'});
-    const back=page.locator('main').getByRole('link',{name:'Find Transporters',exact:true});
+    const back=page.locator('main').getByRole('link',{name:'Find New Transporters',exact:true});
     await expect(emailForm).toBeVisible();
     await expect(google).toHaveCount(0);
     await expect(page.locator('.auth-context-panel')).toHaveCount(0);

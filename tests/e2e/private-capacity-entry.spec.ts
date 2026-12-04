@@ -23,7 +23,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  };
  if(isPhone)await expect(results).toBeHidden();
  else await expect.poll(()=>isAlongsideMap(results)).toBe(true);
- await expect(page.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.getByRole('link',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-current','page');
  await page.screenshot({path:info.outputPath('all-transporters.png')});
  await view.getByRole('button',{name:'Directory filters',exact:true}).click();
  await view.locator('summary').filter({hasText:'Vehicle types offered'}).click();
@@ -83,7 +83,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(truckProfile).toHaveAttribute('href','/@'+sample.provider_handle);await truckProfile.click();await expect(page.getByRole('heading',{name:sample.provider_name,exact:true})).toBeVisible({timeout:30000});await expect(page.locator('#vehicle')).toHaveCount(0);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  const signup=entry.getByRole('link',{name:'Build your own network'});await expect(signup).toBeVisible();
- await expect(page.getByRole('link',{name:'Private Capacity Network',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(page.getByRole('link',{name:'Your Dispatch Network',exact:true})).toHaveAttribute('aria-current','page');
  await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(0);
  const bounds=await signup.boundingBox();expect(bounds).toBeTruthy();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width+1);
  await page.screenshot({path:info.outputPath('private-preview.png')});await signup.click();
@@ -346,14 +346,14 @@ test('an explicit directory link shows public service filters and the private ta
  await page.goto('/?view=directory&status=PARTIAL&locationSource=GPS&origin=stale-capacity-trip');
  await exercisePublicDirectoryFilters(page);
  expect(capacityRequests).toEqual([]);
- await page.getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+ await page.getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
  await expect(page).toHaveURL(url=>url.searchParams.toString()==='view=private');
  const dialog=await openCapacityFilterDialog(page);
  await expect(dialog.getByText('Vehicle availability',{exact:true})).toBeVisible();
  await expect(dialog.getByRole('combobox',{name:'Transporter type',exact:true})).toHaveCount(0);
  await expect(page.getByTestId('directory-filters')).toHaveCount(0);
  await dialog.getByRole('button',{name:'Close filters',exact:true}).click();
- await page.getByRole('link',{name:'Find Transporters',exact:true}).click();
+ await page.getByRole('link',{name:'Find New Transporters',exact:true}).click();
  await expect(page).toHaveURL(url=>url.searchParams.toString()==='view=directory');
  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Directory filters',exact:true})).toBeVisible();
 });

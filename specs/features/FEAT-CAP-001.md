@@ -1463,7 +1463,7 @@ Focused desktop/phone review plus native static checks precede owner visual revi
 
 ### Scenario: capacity inspection fits the workspace beside or above the map
 
-Given someone selects a vehicle in Private Capacity Network, the signed-out
+Given someone selects a vehicle in Your Dispatch Network, the signed-out
 capacity preview, or an authorized vehicle capacity profile\
 When the web map has room for two columns\
 Then the vehicle identity and the Vehicle and driver, Current route, Planned

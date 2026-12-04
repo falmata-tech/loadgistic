@@ -46,7 +46,7 @@ test('provider Home puts authorized work first and keeps Market last with explic
   [{drivesTruck:false,canManageFleet:false},['market'],'market'],
  ]){
   assert.deepEqual(providerHomeTabs(capabilities).map(tab=>tab.id),ids);
-  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Find Transporters');
+  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Find New Transporters');
   assert.equal(providerHomeTab(capabilities),work);
   assert.equal(providerHomeTab(capabilities,'unknown'),work);
   for(const id of ids)assert.equal(providerHomeTab(capabilities,id),id);

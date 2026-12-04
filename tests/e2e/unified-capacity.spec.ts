@@ -8,10 +8,10 @@ test('Capacity choices lead to the public map and account sign-in',async({page},
   test.setTimeout(90_000);
   await page.goto('/');
   const choice=page.getByRole('navigation',{name:'Capacity views'});
-  await expect(choice.getByRole('link',{name:'Find Transporters'})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('region',{name:'Find Transporters'})).toBeVisible();
+  await expect(choice.getByRole('link',{name:'Find New Transporters'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('region',{name:'Find New Transporters'})).toBeVisible();
   await page.screenshot({path:info.outputPath('public-capacity.png')});
-  await choice.getByRole('link',{name:'Private Capacity Network'}).click();
+  await choice.getByRole('link',{name:'Your Dispatch Network'}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private',{timeout:30_000});
   await expect(page.getByTestId('private-capacity-entry')).toBeVisible({timeout:30_000});
   await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
@@ -42,9 +42,9 @@ test('providers browse the directory and receive connections in a separate Netwo
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
   const home=page.getByRole('navigation',{name:'Home views'});
   await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'Find Transporters',exact:true}).click();
+  await home.getByRole('link',{name:'Find New Transporters',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(home.getByRole('link',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   await expect(page.getByRole('tablist',{name:'Network views'})).toHaveCount(0);
   const navigation=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)<980?'Mobile navigation':'Site navigation'});
@@ -67,7 +67,7 @@ test('signed-out Private Network entry is readable at narrow phone width in Amha
     await page.goto('/');
     await page.locator('.language-picker select:visible').selectOption(locale);
     const entry=page.locator('.capacity-view-choice a[href="/?view=private"]');
-    await expect(entry).toHaveText(messages['Private Capacity Network']);
+    await expect(entry).toHaveText(messages['Your Dispatch Network']);
     await Promise.all([
       page.waitForURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private',{waitUntil:'domcontentloaded',timeout:30_000}),
       entry.click(),

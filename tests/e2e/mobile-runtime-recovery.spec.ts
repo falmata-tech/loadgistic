@@ -33,7 +33,7 @@ test('mobile Featured recovers from unavailable and malformed responses without 
  await expect(page.getByRole('button',{name:'Hide schedule',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('featured-restored.png')});
  await page.getByRole('tab',{name:'Track',exact:true}).click();await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
- await page.getByRole('tab',{name:'Transport Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Find Transporters',exact:true})).toBeVisible();
+ await page.getByRole('tab',{name:'Transport Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Find New Transporters',exact:true})).toBeVisible();
  expect(errors).toEqual([]);
 });
 
@@ -61,7 +61,7 @@ for(const [name,message] of [['empty',''],['whitespace',' \t\n ']]){
   state='failed';await refresh();
   await expect(page.getByRole('alert')).toHaveText('Please try again.');
   await page.getByRole('tab',{name:'Track',exact:true}).click();await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
-  await page.getByRole('tab',{name:'Transport Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Find Transporters',exact:true})).toBeVisible();
+  await page.getByRole('tab',{name:'Transport Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Find New Transporters',exact:true})).toBeVisible();
   expect(errors).toEqual([]);
  });
 }
@@ -125,14 +125,14 @@ test('mobile link and code open one load, survive recoverable reads and clear on
 
 test('mobile private preview shows examples, sign-in and account creation alongside the public directory',async({page}:{page:Page})=>{
  await page.goto(preview+'/?view=private');
- await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Private Capacity Network',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Your Dispatch Network',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible();
  await expect(page.getByTestId('capacity-map-workspace').locator('[data-marker-id]').first()).toBeVisible({timeout:30000});
  await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/account\?from=capacity/);await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
  await page.getByRole('tab',{name:'Transport Network',exact:true}).click();
  await expect(page).toHaveURL(/localhost:8084\/$/);
- await expect(page.getByRole('tab',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('tab',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);
  await expect(page.getByTestId('directory-map-workspace')).toBeVisible();
 });

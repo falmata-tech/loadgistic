@@ -106,8 +106,8 @@ export default function App() {
   if(privateView&&session?.state==='JOIN_FLEET')return <Redirect href="/account"/>;
   if(hasProviderHome(session))return <Redirect href={providerHomeHref(session,params)}/>;
   if(privateView&&['TRANSPORTER','DRIVER'].includes(session?.user.role||''))return <Redirect href="/"/>;
-  if(privateView&&workspace&&params.workspace!==undefined&&params.workspace!==workspace.id)return <Page><Title message="Private Capacity Network"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/workspaces" message="Switch workspace"/></Page>;
-  if(privateView&&workspace?.kind==='BROKER'&&!business)return <Page><Title message="Private Capacity Network"/><Copy message="Submit your business licence to activate your network."/><AppLink href="/business-account" message="Open documents"/>{partners}</Page>;
+  if(privateView&&workspace&&params.workspace!==undefined&&params.workspace!==workspace.id)return <Page><Title message="Your Dispatch Network"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/workspaces" message="Switch workspace"/></Page>;
+  if(privateView&&workspace?.kind==='BROKER'&&!business)return <Page><Title message="Your Dispatch Network"/><Copy message="Submit your business licence to activate your network."/><AppLink href="/business-account" message="Open documents"/>{partners}</Page>;
   if(privateView&&session&&!business)return <Page><Copy message="Vehicles shared with you are not available for this account."/><AppLink href={workspace?"/business-account":"/account"} message="Account"/>{partners}</Page>;
   const initialQuery = typeof params.q === 'string' ? params.q : '';
   const initialMode=privateView?'private':'open';
@@ -237,7 +237,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
     {(showModeSwitch||business)&&<View style={styles.intro}>
       {(Boolean(workspaceName)||!showModeSwitch)&&<Text accessibilityRole="header" numberOfLines={workspaceName?1:undefined} style={styles.title}>{workspaceName||t(capacityIntroduction.privateTitle)}</Text>}
       {showModeSwitch&&<View style={styles.modeTabs} accessibilityRole="tablist">
-        {([['open','Find Transporters'],['private','Private Capacity Network']] as const).map(([value,label])=>{
+        {([['open','Find New Transporters'],['private','Your Dispatch Network']] as const).map(([value,label])=>{
           const isSelected=mode===value;
           return <Pressable key={value} accessibilityRole="tab" aria-selected={isSelected} accessibilityState={{selected:isSelected}} onPress={()=>changeMode(value)}
             style={({pressed})=>[styles.modeTab,(isSelected||pressed)&&styles.modeSelected]}>

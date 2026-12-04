@@ -26,7 +26,7 @@ export const dynamic='force-dynamic';
 export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}):Promise<Metadata>{
   const query=await searchParams;
   const privateView=Array.isArray(query.view)?query.view.includes('private'):query.view==='private';
-  return publicPageMetadata({path:'/',title:{absolute:privateView?'Private Capacity Network | Loadgistic':'Find Transporters & Build Your Freight Network | Loadgistic'},description:privateView?'Plan freight with privately shared vehicle capacity, current routes and upcoming journeys from your trusted transport partners.':'Discover transporters, connect with partners and build a private capacity network. Plan freight and follow agreed shipments with Loadgistic.',query,privateView});
+  return publicPageMetadata({path:'/',title:{absolute:privateView?'Your Dispatch Network | Loadgistic':'Find New Transporters & Build Your Freight Network | Loadgistic'},description:privateView?'Plan freight with privately shared vehicle capacity, current routes and upcoming journeys from your trusted transport partners.':'Discover transporters, connect with partners and build a private capacity network. Plan freight and follow agreed shipments with Loadgistic.',query,privateView});
 }
 
 export default async function HomePage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
@@ -89,7 +89,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     else if(user.role==='CUSTOMER'){
       const workspace=user.selected_business_workspace;
       if(!workspace)redirect('/app/business/account');
-      if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Private Capacity Network"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/workspaces"><Text message="Switch workspace"/></Link></main></>;
+      if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Your Dispatch Network"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/workspaces"><Text message="Switch workspace"/></Link></main></>;
       if(!workspace.permissions.capacity){
         licenceRequired=workspace.kind==='BROKER';
         capacityDenied=true;
@@ -112,8 +112,8 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
       <h1>{discoveryWorkspace&&broker?broker.name:<Text message={privateView&&user?capacityIntroduction.privateTitle:capacityIntroduction.title}/>}</h1>
       {!privateView&&!discoveryWorkspace&&<p><Text message={capacityIntroduction.webDescription}/></p>}
       {canViewShared?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
-        <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Find Transporters"/></a>
-        <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Private Capacity Network"/></a>
+        <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Find New Transporters"/></a>
+        <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Your Dispatch Network"/></a>
       </Localized>:null}
       {privateView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
         <Link href={{pathname:'/',query:{view:'private',partners:'connections',workspace:broker.id}}}><Text message="Manage partners"/></Link>
@@ -122,7 +122,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
       {privateView&&broker?<div className="private-network-tools"><BusinessPartners key={JSON.stringify([scope,raw.partners,raw.partnerQuery])} workspace={broker} initialView={raw.partners==='find'||raw.partners==='connections'?raw.partners:undefined} initialQuery={raw.partners==='find'?raw.partnerQuery?.trim().slice(0,120):''}/>{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}</div>:null}
     </header>
     <div className="capacity-view-body">
-      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Private Capacity Network':'Find Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(user?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(user)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?<div className="card stack"><Text message={licenceRequired?"Submit your business licence to activate your network.":"Your team access does not include that page. Contact your workspace admin."}/><Link className="button secondary small" href="/app/business/account"><Text message={licenceRequired?"Open documents":"Account"}/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
+      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Your Dispatch Network':'Find New Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(user?.selected_business_workspace?.permissions.capacity)} signedIn={Boolean(user)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?<div className="card stack"><Text message={licenceRequired?"Submit your business licence to activate your network.":"Your team access does not include that page. Contact your workspace admin."}/><Link className="button secondary small" href="/app/business/account"><Text message={licenceRequired?"Open documents":"Account"}/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
     </div>
   </main></>;
 }

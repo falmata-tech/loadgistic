@@ -63,8 +63,8 @@ test('guest private Capacity entry preserves public history and does not request
  const view=harness({showModeSwitch:true,initialFilters:{status:'PARTIAL'}});try{
   view.render();await settle();const tree=view.render();
   const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label);
-  tab('Find Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
-  tab('Private Capacity Network').props.onPress();
+  tab('Find New Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
+  tab('Your Dispatch Network').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}],'selecting Private keeps the map route; only an explicit sign-in action opens authentication');
   assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
  }finally{view.close();}
@@ -83,7 +83,7 @@ test('signed-out Private map ignores an obsolete visitor grant and suggests busi
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{
- for(const [mode,label,href] of [['open','Private Capacity Network','/?view=private'],['private','Find Transporters','/?view=directory']]){
+ for(const [mode,label,href] of [['open','Your Dispatch Network','/?view=private'],['private','Find New Transporters','/?view=directory']]){
   const view=harness({mode,business:mode==='private',showModeSwitch:true,session:{user:{role:'CUSTOMER'}}});try{
    view.render();await settle();const tree=view.render();
    find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label).props.onPress();

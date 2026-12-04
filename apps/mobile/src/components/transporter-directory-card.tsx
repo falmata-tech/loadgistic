@@ -96,7 +96,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    {!truck&&Boolean(provider.serviceRoutes?.length)&&<View><Pressable accessibilityRole="button" accessibilityState={{expanded:coverageFor===provider.handle}} style={s.back} onPress={()=>setCoverageFor(coverageFor===provider.handle?'':provider.handle)}>{icon('route',16)}<Text style={s.backText}>{t('Service coverage')} ({provider.serviceRoutes!.length})</Text></Pressable>{coverageFor===provider.handle&&provider.serviceRoutes!.map((route,i)=><View style={s.corridor} key={i}><RouteStops kind="regular" stops={directoryCorridorLabels(route)}/></View>)}</View>}
   </ScrollView>
   {actions&&<View style={s.actions}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
-   {(business||!signedIn)&&link(business?(provider.example?'/?view=private':privatePartnersHref('find',provider.handle,workspaceId)):'/signup?setup=business',business&&provider.example?'Private Capacity Network':'Add to network',true)}</View>}
+   {(business||!signedIn)&&link(business?(provider.example?'/?view=private':privatePartnersHref('find',provider.handle,workspaceId)):'/signup?setup=business',business&&provider.example?'Your Dispatch Network':'Add to network',true)}</View>}
  </View>;
  return expanded?<Modal transparent animationType="slide" visible onRequestClose={()=>setExpanded(false)}>
   <View style={[s.backdrop,{paddingTop:insets.top+20,paddingBottom:insets.bottom}]}><Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onPress={()=>setExpanded(false)}/>{card}</View>

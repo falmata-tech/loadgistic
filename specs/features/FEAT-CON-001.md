@@ -24,7 +24,7 @@ And the Shared with you switch stays visible as a reason to join
 And opening it leads to sign-in or account creation, not an email-only access form
 And existing authorized public-link Tracking remains usable without an account.
 
-Given a signed-in business opens Private Capacity Network
+Given a signed-in business opens Your Dispatch Network
 Then Manage partners opens a focused panel over the map
 And the panel shows incoming, outgoing, accepted and past connections
 And members with Capacity permission can find eligible accounts
@@ -33,17 +33,17 @@ And an accepted partner can open its explicitly shared vehicles
 And the selected workspace and membership revision bind every partner command
 And the business has one private map destination in its navigation.
 
-Given a broker or enterprise opens Find Transporters
+Given a broker or enterprise opens Find New Transporters
 When a listed provider has an accepted connection with the selected workspace
 Then the provider is omitted from discovery results, filters and markers
-And the provider's connection and shared vehicles remain accessible through Private Capacity Network.
+And the provider's connection and shared vehicles remain accessible through Your Dispatch Network.
 Pending and historical requests do not hide public providers. Another workspace,
 signed-out discovery and direct public transporter profiles retain their own view.
 
 Given a provider or assigned driver opens Network
 Then the provider's existing Connections and Vehicle sharing views remain available
 according to the current assignment and sharing permissions.
-The public Find Transporters directory remains available separately.
+The public Find New Transporters directory remains available separately.
 
 Given a team member opens Tracking from a private route or accepted partner
 Then Tracking checks the workspace and its current grant or relationship.
@@ -191,7 +191,7 @@ And public Track remains a visible navigation item for signed-out visitors;
 it is not a signed-in workspace destination, although authorized public links
 continue to work
 And providers use Network for their connections and vehicle shares, while
-businesses use Manage partners inside Private Capacity Network
+businesses use Manage partners inside Your Dispatch Network
 And signing in lands a provider on Home and a shipper/broker on Capacity unless
 an intentional protected destination sent the person to sign-in; signing out
 returns to public Capacity without a shell switch

@@ -162,10 +162,10 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   const webPage=await webContext.newPage(),nativePage=await expoContext.newPage();
   await webPage.setViewportSize({width:1440,height:900});
   await webPage.goto('/',{waitUntil:'domcontentloaded'});
-  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toBeVisible();
+  await expect(webPage.getByRole('link',{name:'Find New Transporters',exact:true})).toBeVisible();
   await webPage.screenshot({path:info.outputPath('example-network-desktop.png')});
   await webPage.setViewportSize({width:390,height:844});
-  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toBeVisible();
+  await expect(webPage.getByRole('link',{name:'Find New Transporters',exact:true})).toBeVisible();
   await webPage.screenshot({path:info.outputPath('example-network-phone.png')});
   await approveSyntheticBroker(service,actor,workspace.id);
   await webLogin(webPage,email,'customer');
@@ -184,12 +184,12 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   if(await copied.isVisible())expect(await webPage.evaluate(()=>navigator.clipboard.readText())).toBe(expectedInvite);
   else await expect(copyable).toHaveValue(expectedInvite);
   await webPage.getByRole('dialog',{name:'Manage partners'}).getByRole('button',{name:'Close',exact:true}).click();
-  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toBeVisible();
+  await expect(webPage.getByRole('link',{name:'Find New Transporters',exact:true})).toBeVisible();
   await webPage.screenshot({path:info.outputPath('private-network-empty-phone.png')});
   await webPage.goto('/?view=open&status=FULL&locationSource=GPS&origin=private-only');
-  await expect(webPage.getByRole('link',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(webPage.getByRole('link',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-current','page');
   await exercisePublicDirectoryFilters(webPage);
-  await webPage.getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+  await webPage.getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
   await expect(webPage.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible();
   await expect(webPage.getByTestId('transporter-directory')).toHaveCount(0);
   await webPage.goto('/?view=private&originPlaceRef=builtin%3Aaddis+ababa&destinationPlaceRef=builtin%3Aadama');
@@ -202,9 +202,9 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await webPage.screenshot({path:info.outputPath('web-saved-lane-390.png')});
   await nativeLogin(nativePage,email);
   await nativePage.goto('/?view=open&status=FULL&locationSource=GPS&origin=private-only',{waitUntil:'domcontentloaded'});
-  await expect(nativePage.getByRole('tab',{name:'Find Transporters',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(nativePage.getByRole('tab',{name:'Find New Transporters',exact:true})).toHaveAttribute('aria-selected','true');
   await exercisePublicDirectoryFilters(nativePage,true);
-  await nativePage.getByRole('tab',{name:'Private Capacity Network',exact:true}).click();
+  await nativePage.getByRole('tab',{name:'Your Dispatch Network',exact:true}).click();
   await expect(nativePage.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible();
   await expect(nativePage.getByTestId('transporter-directory')).toHaveCount(0);
   const loaded=nativePage.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/saved-lanes')&&response.request().method()==='GET');
@@ -338,7 +338,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   proof.stage='WEB_PHONE';record();
   await ownerWeb.goto('/?view=open&status=FULL&locationSource=GPS');
   await exercisePublicDirectoryFilters(ownerWeb);
-  await ownerWeb.getByRole('link',{name:'Private Capacity Network',exact:true}).click();
+  await ownerWeb.getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
   await expect(ownerWeb.locator('.leaflet-container')).toBeVisible();
   const privateApi=`/api/business-workspaces/${owned.workspaceId}/capacity`;
   const privateResult=await ownerWeb.request.get(privateApi);expect(privateResult.status()).toBe(200);
@@ -665,7 +665,7 @@ test('a private broker sees current space and the reserved estimate on the match
   const profileHref=(id:string)=>`/@${item.provider_handle}?${item.platform_number?'vehicle='+item.platform_number.replace(/^LG-TRK-/,'LG-VEH-'):'truck='+id}#vehicle`;
   await expect(detailLink).toHaveAttribute('href',profileHref(item.id));
   await detailLink.click();
-  const backToNetwork=page.locator('.provider-site-back').getByRole('link',{name:'Private Capacity Network',exact:true});
+  const backToNetwork=page.locator('.provider-site-back').getByRole('link',{name:'Your Dispatch Network',exact:true});
   await expect(backToNetwork).toBeVisible({timeout:45_000});
   // The selected report ID can change while the user inspects the profile.
   // A return must resolve the same authorized truck and keep its filtered map.

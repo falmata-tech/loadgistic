@@ -37,7 +37,7 @@ export default function BusinessTracking(){
  return <Shipments key={`${account.session.user.id}:${workspace.id}:${workspace.membershipRevision}`} workspaceId={workspace.id} canCreate={workspace.permissions.team}/>;
 }
 function UnavailableOrigin(){
- return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/?view=private" message="Private Capacity Network"/></Page>;
+ return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/?view=private" message="Your Dispatch Network"/></Page>;
 }
 function NetworkTracking({origin,workspace}:{origin:Exclude<NetworkTrackingOrigin,{kind:'invalid'}>;workspace:PartnerWorkspace}){
  const {t}=useLanguage();

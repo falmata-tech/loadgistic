@@ -2,7 +2,7 @@
 
 ## December 4 — Transport Network and Android release candidate
 
-The local candidate keeps existing partners in Private Capacity Network and
+The local candidate keeps existing partners in Your Dispatch Network and
 opens transporter and vehicle details beside wide maps or in focused phone
 views. Manage partners and Tracking expose contextual return links. The local
 database is at migration 311 and the refreshed Sheger fleet publishes 15

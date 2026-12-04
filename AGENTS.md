@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Find Transporters is an opt-in public directory with base-city and preferred-corridor markers. Private Capacity Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Find New Transporters is an opt-in public directory with base-city and preferred-corridor markers. Your Dispatch Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 

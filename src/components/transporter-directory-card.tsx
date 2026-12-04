@@ -110,7 +110,7 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
   </div>
   {(!handle||business||!signedIn)&&<div className={s.cardActions}>
     {!handle&&<ProfileOriginLink origin="directory" onClick={onProfile} className={s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle}><ArrowUpRight size={16}/><span><Text message="View profile"/></span></ProfileOriginLink>}
-    {(business||!signedIn)&&<a className={s.networkAction} href={network}><Network size={16}/><span><Text message={business&&provider.example?'Private Capacity Network':'Add to your network'}/></span></a>}
+    {(business||!signedIn)&&<a className={s.networkAction} href={network}><Network size={16}/><span><Text message={business&&provider.example?'Your Dispatch Network':'Add to your network'}/></span></a>}
   </div>}
  </section>;
  return expanded?<dialog ref={dialog} className={s.detailDialog} aria-label={t('Transporter details')} onCancel={e=>{e.preventDefault();setExpanded(false);}} onClick={e=>{if(e.target===dialog.current)setExpanded(false);}}>{card}</dialog>:card;
