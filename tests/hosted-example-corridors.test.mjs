@@ -54,6 +54,16 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>hostedCorridorSql(plan),/PLAN_CHANGED/);
 });
 
+test('the owner can review the exact corridor packet before applying migration 311',()=>{
+ const data=receipt();
+ for(const row of data.rows)row.schema=310;
+ const plan=planHostedCorridors(data,...meta);
+ assert.equal(plan.observedSchema,310);
+ assert.equal(plan.schema,311);
+ assert.match(hostedCorridorSql(plan),/is distinct from 311/);
+ assert.match(hostedCorridorSql(plan),/\|\|'-hosted-'\|\|'corridor-test'/);
+});
+
 test('rehearsal and forward use the same guarded corridor command and independent public readback',()=>{
  const plan=planHostedCorridors(receipt(),...meta);
  const dry=hostedCorridorSql(plan),forward=hostedCorridorSql(plan,{commit:true});

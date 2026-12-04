@@ -69,10 +69,12 @@ rollback;\n`;
 export function planHostedCorridors(receipt,projectRef,sourceSha,releaseId){
  const meta=metadata(projectRef,sourceSha,releaseId),rows=receipt?.rows;
  requireValue(Array.isArray(rows)&&rows.length===candidates.length&&new Set(rows.map(r=>r.key)).size===rows.length,'HOSTED_CORRIDOR_COMPLETE_RECEIPT_REQUIRED');
+ const observedSchema=rows[0]?.schema;
+ requireValue([310,schema].includes(observedSchema),'HOSTED_CORRIDOR_RECEIPT_SCHEMA_REQUIRED');
  const input=new Map(rows.map(row=>[row.key,row]));
  const entries=candidates.map(candidate=>{
   const row=input.get(candidate.key),facts=row?.facts;
-  requireValue(row&&row.project_ref===meta.projectRef&&row.source_sha===meta.sourceSha&&row.release_id===meta.releaseId&&row.schema===schema&&
+  requireValue(row&&row.project_ref===meta.projectRef&&row.source_sha===meta.sourceSha&&row.release_id===meta.releaseId&&row.schema===observedSchema&&
    facts&&facts.stops?.map(p=>p.place_ref).join('|')===candidate.preferred[0].stops.join('|')&&Array.isArray(facts.routes),
   'HOSTED_CORRIDOR_RECEIPT_SCOPE_CHANGED '+candidate.key);
   const {owner,handle,page,excluded,stops,routes}=facts;
@@ -85,13 +87,13 @@ export function planHostedCorridors(receipt,projectRef,sourceSha,releaseId){
   return {...candidate,facts:before,intent:digest([meta,candidate,before])};
  });
  requireValue(entries.some(e=>e.facts.excluded===null),'HOSTED_CORRIDOR_NO_QUALIFIED_TARGETS');
- return {...meta,schema,entries};
+ return {...meta,schema,observedSchema,entries};
 }
 
 function checkPlan(plan){
  const {projectRef,sourceSha,releaseId,entries}=plan;
  const replay=planHostedCorridors({rows:entries.map(e=>({key:e.key,facts:e.facts,
-  project_ref:projectRef,source_sha:sourceSha,release_id:releaseId,schema:plan.schema}))},projectRef,sourceSha,releaseId);
+  project_ref:projectRef,source_sha:sourceSha,release_id:releaseId,schema:plan.observedSchema}))},projectRef,sourceSha,releaseId);
  requireValue(digest(plan)===digest(replay),'HOSTED_CORRIDOR_PLAN_CHANGED');
  return replay;
 }
@@ -167,7 +169,7 @@ do $commands$ declare w record;route_id uuid;stamp int;fingerprint text;created 
   insert into public.audit_logs(actor_user_id,action,entity_type,entity_id,details)
   values(null,${quote(restoredAction)},'vehicle',(w.e->>'vehicle')::uuid,
    jsonb_build_object('release',${release},'intent',w.e->>'intent','route',route_id));`:
-  `route_id:=(pg_temp.apply_example_network_corridors(w.e||jsonb_build_object('vehicle',w.e->>'key','ids',jsonb_build_object(
+  `route_id:=(pg_temp.apply_example_network_corridors(w.e||jsonb_build_object('vehicle',(w.e->>'key')||'-hosted-'||${release},'ids',jsonb_build_object(
    'vehicle',w.e->>'vehicle','organization',w.e->>'organization','owner',w.facts->>'owner')),
     array[(w.e->>'vehicle')::uuid])#>>'{0,route}')::uuid;
   select r.corridor_revision,${rowDigest('r')} into strict stamp,fingerprint from public.profile_routes r where r.id=route_id;
