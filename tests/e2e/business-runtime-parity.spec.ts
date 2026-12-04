@@ -9,6 +9,7 @@ import type {BrowserContext,Page} from 'playwright-core';
 import {test,expect as baseExpect} from './browser-test';
 import {auditDeleteVehicles,auditFleetProvider,auditIdentity,auditTrackingOwnerLogin,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
+import {localSupportLogin} from './provider-support-helper';
 import {capacityDetails,capacityIdentity,chooseCapacityOptions,chooseTruckConfiguration} from './capacity-drawer-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
@@ -24,15 +25,18 @@ const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 function cleanupLocalBusinessWorkspace(owned:{workspaceId:string;ownerId:string;staffId:string;providerId:string;organizationId:string;connectionId:string;grantId:string;vehicleId:string},handle:string){
  if(process.env.NEXT_PUBLIC_SUPABASE_URL!=='http://127.0.0.1:55321')throw Error('LOCAL_BUSINESS_FIXTURE_REQUIRED');
  const savedLaneOnly=/^pilot-saved-lane-[0-9a-f]{8}$/.test(handle);
+ const teamAudit=/^team-audit-broker-[0-9a-f]{8}$/.test(handle);
+ const standalone=savedLaneOnly||teamAudit;
+ const wrongStandaloneMembers=savedLaneOnly?owned.ownerId!==owned.staffId:owned.ownerId===owned.staffId;
  if(!uuid.test(owned.workspaceId)||!uuid.test(owned.ownerId)||!uuid.test(owned.staffId)
-  ||(savedLaneOnly
-   ? owned.ownerId!==owned.staffId||Boolean(owned.providerId||owned.organizationId||owned.vehicleId||owned.connectionId||owned.grantId)
+  ||(standalone
+   ? wrongStandaloneMembers||Boolean(owned.providerId||owned.organizationId||owned.vehicleId||owned.connectionId||owned.grantId)
    : !/^journey-broker-[0-9a-f]{8}$/.test(handle)||!uuid.test(owned.providerId)||!uuid.test(owned.organizationId))
   ||owned.vehicleId&&!uuid.test(owned.vehicleId)||owned.connectionId&&!uuid.test(owned.connectionId)
   ||owned.grantId&&(!uuid.test(owned.grantId)||!uuid.test(owned.vehicleId)||!uuid.test(owned.connectionId)))
   throw Error('INVALID_BUSINESS_FIXTURE_SCOPE');
- const name=savedLaneOnly?'Synthetic saved lane':`Journey broker ${handle.slice(-8)}`;
- const exactConnection=savedLaneOnly?'false':`requester_id='${owned.workspaceId}'::uuid and requested_by='${owned.ownerId}'::uuid and recipient_id='${owned.organizationId}'::uuid`;
+ const name=savedLaneOnly?'Synthetic saved lane':`${teamAudit?'Team audit broker':'Journey broker'} ${handle.slice(-8)}`;
+ const exactConnection=standalone?'false':`requester_id='${owned.workspaceId}'::uuid and requested_by='${owned.ownerId}'::uuid and recipient_id='${owned.organizationId}'::uuid`;
  const connectionDiscovery=`select case when count(*)=0 then ''
   when count(*)=1 and bool_and(${exactConnection})
   then max(id::text) else 'INVALID_SCOPE' end from public.account_connections
@@ -79,10 +83,13 @@ function cleanupLocalBusinessWorkspace(owned:{workspaceId:string;ownerId:string;
    delete from public.audit_logs where entity_id=c;
    delete from public.account_connections where id=c and (requester_id=w or recipient_id=w);
   end if;
-  delete from public.verification_requests v
-    using public.business_verification_contexts x
+  with requests as (
+    delete from public.verification_requests v using public.business_verification_contexts x
     where x.workspace_id=w and x.request_id=v.id and v.subject_id=w and v.submitted_by='${owned.ownerId}'::uuid
-     and v.document_name='Synthetic freight broker licence';
+     and v.document_name='Synthetic freight broker licence'
+    returning v.id
+  ) delete from public.audit_logs using requests
+    where audit_logs.entity_type='verification_request' and audit_logs.entity_id=requests.id;
   delete from public.business_workspace_selections where workspace_id=w;
   delete from public.business_workspace_audit where workspace_id=w;
   delete from public.business_workspace_invitations where workspace_id=w;
@@ -574,6 +581,124 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   }catch(error){cleanupFailure=error;record();}
  }
  if(initialFailure||cleanupFailure)throw new AggregateError([initialFailure,cleanupFailure].filter(Boolean),'BUSINESS_RUNTIME_PARITY_FAILED');
+});
+
+test('revoked broker teammates retain Tracking and restored workspace admins retain role boundaries',async({browser},info)=>{
+ test.skip(process.env.LOADGISTIC_RUN_BUSINESS_RUNTIME_PARITY!=='1','Local opt-in requires web and Expo previews.');
+ test.skip(info.project.name!=='desktop-chromium','The test uses explicit phone-sized contexts.');
+ test.setTimeout(240_000);
+ const service=localAuditService(),nonce=randomUUID().slice(0,8),handle=`team-audit-broker-${nonce}`;
+ const ownerEmail=`team-audit-owner-${nonce}@loadgistic.local`,staffEmail=`team-audit-staff-${nonce}@loadgistic.local`;
+ const owned={workspaceId:'',ownerId:'',staffId:'',providerId:'',organizationId:'',connectionId:'',grantId:'',vehicleId:''};
+ const contexts:BrowserContext[]=[];
+ const ipBase=140+(parseInt(nonce.slice(-2),16)%70);
+ const phone=async(baseURL:string)=>{
+  const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+   extraHTTPHeaders:{'x-forwarded-for':`127.0.0.${ipBase+contexts.length}`}});
+  contexts.push(context);return context.newPage();
+ };
+ const proof={ownerLicence:false,permittedStaff:false,webRevoked:false,nativeRevoked:false,admin:false,cleaned:false};
+ const record=()=>writeFileSync(info.outputPath('broker-team-scope.json'),JSON.stringify(proof,null,2),{mode:0o600});
+ const licence='Submit your business licence to activate your network.';
+ const deniedCopy='Your team access does not include that page. Contact your workspace admin.';
+ try{
+  owned.ownerId=await createCustomer(service,ownerEmail,'Team owner');
+  owned.staffId=await createCustomer(service,staffEmail,'Team member');
+  const workspace=checked(await service.rpc('business_workspace_create',{actor_user_id:owned.ownerId,
+   command:{name:`Team audit broker ${nonce}`,handle,kind:'BROKER'}}));
+  owned.workspaceId=workspace.id;
+  const api=`/api/business-workspaces/${workspace.id}`;
+  const owner=await phone(expo);await nativeLogin(owner,ownerEmail);
+  await owner.goto('/?view=private');
+  await expect(owner.getByText(licence,{exact:true})).toBeVisible();
+  await expect(owner.getByRole('link',{name:'Open documents',exact:true})).toBeVisible();
+  proof.ownerLicence=true;record();
+  await approveSyntheticBroker(service,owned.ownerId,workspace.id);
+  const invited=checked(await service.rpc('business_workspace_command',{actor_user_id:owned.ownerId,target_workspace_id:workspace.id,
+   command:{action:'INVITE',expectedVersion:workspace.version,email:staffEmail,role:'STAFF',capacity:true,tracking:true}}));
+  checked(await service.rpc('business_workspace_accept_invitation',{actor_user_id:owned.staffId,invitation_id:invited.invitationId}));
+  const staff=await phone(expo),staffToken=await nativeLogin(staff,staffEmail);
+  const staffWeb=await phone(web),signOutStaffWeb=await localSupportLogin(staffWeb,owned.staffId);
+  try{
+   const staffRead=async(path:string)=>staff.request.get(api+path,{headers:{Authorization:`Bearer ${staffToken}`}});
+   await staff.goto('/?view=private');
+   await expect(staff.getByTestId('capacity-map-workspace')).toBeVisible();
+   expect((await staffRead('/capacity')).status()).toBe(200);
+   await staffWeb.goto('/?view=private');
+   await expect(staffWeb.locator('.leaflet-container')).toBeVisible();
+   proof.permittedStaff=true;record();
+
+   await owner.goto('/business-account');
+   await owner.getByRole('button',{name:'Team',exact:true}).click();
+   const editMember=async(promote:boolean)=>{
+    await owner.getByRole('button',{name:'Manage',exact:true}).click();
+    const capacity=owner.getByRole('switch',{name:'View shared capacity',exact:true});
+    await expect(capacity).toHaveAttribute('aria-checked',promote?'false':'true');
+    await capacity.click();
+    if(promote)await owner.getByRole('radio',{name:'Workspace admin',exact:true}).click();
+    const saved=owner.waitForResponse(response=>new URL(response.url()).pathname===api&&response.request().method()==='POST');
+    await owner.getByRole('button',{name:'Save changes',exact:true}).click();
+    expect((await saved).status()).toBe(200);
+    await expect(owner.getByRole('button',{name:'Invite teammate',exact:true})).toBeVisible();
+   };
+   await editMember(false);
+   expect((await staffRead('/capacity')).status()).toBe(403);
+   expect((await staffRead('/tracking')).status()).toBe(200);
+   await staff.goto('/?view=private');
+   await expect(staff.getByText(deniedCopy,{exact:true})).toBeVisible();
+   await expect(staff.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('href','/business-account');
+   await expect(staff.getByRole('link',{name:'Open documents',exact:true})).toHaveCount(0);
+   await expect(staff.getByTestId('capacity-map-workspace')).toHaveCount(0);
+   await staff.screenshot({path:info.outputPath('broker-staff-native-capacity-revoked.png')});
+   await staff.goto('/business-tracking');
+   await expect(staff.getByRole('heading',{name:'Tracking',exact:true})).toBeVisible();
+   proof.nativeRevoked=true;record();
+
+   await staffWeb.goto('/?view=private');
+   const webCapacity=staffWeb.getByRole('region',{name:'Your Dispatch Network',exact:true});
+   await expect(webCapacity).toContainText(deniedCopy);
+   await expect(webCapacity.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('href','/app/business/account');
+   await expect(webCapacity.getByRole('link',{name:'Open documents',exact:true})).toHaveCount(0);
+   await expect(staffWeb.locator('.leaflet-container')).toHaveCount(0);
+   await staffWeb.screenshot({path:info.outputPath('broker-staff-web-capacity-revoked.png')});
+   proof.webRevoked=true;record();
+
+   await editMember(true);
+   await staff.goto('/?view=private');
+   await expect(staff.getByTestId('capacity-map-workspace')).toBeVisible();
+   expect((await staffRead('/capacity')).status()).toBe(200);
+   expect((await staffRead('/tracking')).status()).toBe(200);
+   const directory=await staffRead('');
+   expect(directory.status()).toBe(200);
+   expect(await directory.json()).toMatchObject({workspace:{membershipRole:'ADMIN',permissions:{team:true,owner:false}}});
+   await staff.goto('/business-account');
+   await expect(staff.getByRole('button',{name:'Team',exact:true})).toBeVisible();
+   await expect(staff.getByRole('button',{name:'Documents',exact:true})).toHaveCount(0);
+   await staff.getByRole('button',{name:'Team',exact:true}).click();
+   await expect(staff.getByRole('button',{name:'Manage',exact:true})).toHaveCount(0);
+   await expect(staff.getByRole('button',{name:'Transfer ownership',exact:true})).toHaveCount(0);
+   await staff.getByRole('button',{name:'Invite teammate',exact:true}).click();
+   await expect(staff.getByRole('radio',{name:'Workspace admin',exact:true})).toHaveCount(0);
+   const invitationEmail=`team-audit-invite-${nonce}@loadgistic.local`;
+   await staff.getByLabel('Email',{exact:true}).fill(invitationEmail);
+   const invitation=staff.waitForResponse(response=>new URL(response.url()).pathname===api&&response.request().method()==='POST');
+   await staff.getByRole('button',{name:'Send invitation',exact:true}).click();
+   const response=await invitation;
+   expect(response.status()).toBe(200);
+   expect(response.request().postDataJSON()).toMatchObject({action:'INVITE',email:invitationEmail,role:'STAFF'});
+   await expect(staff.getByText(invitationEmail,{exact:true})).toBeVisible();
+   await staff.screenshot({path:info.outputPath('broker-workspace-admin-team.png')});
+   proof.admin=true;record();
+  }finally{await signOutStaffWeb();}
+ }finally{
+  await Promise.allSettled(contexts.map(context=>context.close()));
+  if(owned.workspaceId)cleanupLocalBusinessWorkspace(owned,handle);
+  for(const id of [owned.ownerId,owned.staffId].filter(Boolean)){
+   checked(await service.from('audit_logs').delete().eq('actor_user_id',id));
+   checked(await service.auth.admin.deleteUser(id));
+  }
+  proof.cleaned=true;record();
+ }
 });
 
 // Only newly created local CUSTOMER fixtures are removed after shipment/proof cleanup.

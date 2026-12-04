@@ -50,8 +50,8 @@ export function MapTruckIdentity({truck,onProfile=false,privateProfile=false,exa
       </div>
     </div>
     {!onProfile||phone||openDocuments?<div className={styles.identityActions}>
+      {phone?<a className="button secondary small" href={'tel:'+phone}><Phone size={15} aria-hidden="true"/><Text message={truck.assigned_driver_phone?'Call driver':'Call transporter'}/></a>:null}
       {!onProfile?<ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+(privateProfile?'?'+vehicleQuery+'#vehicle':'')}><ArrowUpRight size={15} aria-hidden="true"/><Text message={privateProfile?'Vehicle capacity profile':'Transporter profile'}/></ProfileOriginLink>:null}
-      {phone?<a className="button secondary small" href={'tel:'+phone}><Phone size={15} aria-hidden="true"/><Text message={truck.assigned_driver_phone?'Call driver':'Call'}/></a>:null}
       {openDocuments?<button className="button secondary small" type="button" aria-haspopup={documentsDialog?'dialog':undefined} onClick={openDocuments}><FileText size={15} aria-hidden="true"/><Text message="Documents"/></button>:null}
     </div>:null}
   </header>;

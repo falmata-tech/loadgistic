@@ -52,7 +52,13 @@ test('web details label example vehicles and suppress their contact actions',()=
   const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
   assert.doesNotMatch(normal,/Example vehicle/);
   assert.match(normal,/href="tel:\+12025550100"/);
+  assert.match(normal,/Call driver/);
+  assert.doesNotMatch(normal,/tel:\+12025550101|Call transporter/);
  }
+ const fallback=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,contact_phone:contacts.contact_phone}}));
+ assert.match(fallback,/href="tel:\+12025550101"/);
+ assert.match(fallback,/Call transporter/);
+ assert.doesNotMatch(fallback,/Call driver/);
 });
 
 test('identity details point to the provider and keep route estimates and proof in the route inspector',()=>{

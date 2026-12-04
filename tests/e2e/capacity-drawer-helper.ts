@@ -2,8 +2,9 @@ import {expect} from '@playwright/test';
 import {translateMessage} from '../../src/lib/i18n/core.js';
 import type {Locator,Page} from './browser-test';
 
-export function capacityDetails(page:Page|Locator,name?:string){
-  const panel=page.locator('.public-capacity-map .capacity-info-card');
+export function capacityDetails(scope:Page|Locator,name?:string){
+  const panel=scope.locator('.public-capacity-map .capacity-info-card');
+  const page='page' in scope?scope.page():scope;
   return name?panel.filter({has:page.getByRole('heading',{name,level:3,exact:true})}):panel;
 }
 

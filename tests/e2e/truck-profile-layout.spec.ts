@@ -80,9 +80,11 @@ test('current route connects consecutive stops and gives both travel times a cle
 test('a five-stop current route groups its date, trust disclosure and photo actions',async({page},info)=>{
  test.setTimeout(90000);
  const original=await currentProfileSignal(page,item=>item.account_is_demo===true&&item.current_route_points?.length>=5);
- const truck={...original,available_percent:35,partial_load_owners:'UNCONFIRMED',
+ const stops=['Dire Dawa, Ethiopia','Mieso, Ethiopia','Awash, Ethiopia','Adama, Ethiopia','Addis Ababa Distribution Centre, Ethiopia'];
+ let truck={...original,available_percent:35,partial_load_owners:'UNCONFIRMED',
   journey_start_at:'2026-12-04T06:51:00Z',journey_end_at:'2026-12-04T10:51:00Z',available_percent_reported_at:'2026-12-04T07:51:00Z',
-  current_route_points:original.current_route_points.slice(0,5)};
+  accepts_multi_pick:false,accepts_multi_drop:false,capacity_confirmation_needed:false,
+  current_route_points:stops.map((label,index)=>({...original.current_route_points[index],label}))};
  await page.route('**/api/public/capacity?**',route=>route.fulfill({json:{items:[truck],hasMore:false,nextCursor:null}}));
  await page.setViewportSize(info.project.name==='mobile-chromium'?{width:320,height:640}:{width:1440,height:900});
  await page.goto('/?view=private&truck='+encodeURIComponent(truck.id));
@@ -94,26 +96,40 @@ test('a five-stop current route groups its date, trust disclosure and photo acti
  await expect(panel.getByText(/^Friday, December 4(?:, 2026)?$/)).toHaveCount(1);
  await expect(panel.getByText('Departs 9:51 AM EAT',{exact:true})).toBeVisible();
  await expect(panel.getByText('Arrives 1:51 PM EAT',{exact:true})).toBeVisible();
- await expect(panel.locator('.route-stop-label')).toHaveText(truck.current_route_points.map((point:{label:string})=>point.label));
+ await expect(panel.locator('.route-stop-label')).toHaveText(stops);
  const freshness=panel.getByText(/^Estimate updated Friday, December 4.*10:51 AM EAT$/);
  await expect(freshness).toBeVisible();
  expect(await freshness.evaluate(element=>Boolean(element.compareDocumentPosition(element.closest('article')!.querySelector('ol')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
  await expect(trust).toBeVisible();
  await expect(advice).toBeHidden();
- await expect(panel.getByRole('link',{name:'Contact transporter',exact:true})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ await expect(panel.getByRole('link',{name:/^Contact transporter$|^Call /})).toHaveCount(0);
  const photo=panel.getByRole('region',{name:'Current trip photo',exact:true});
  await expect(photo.getByRole('button',{name:'View photo',exact:true})).toBeVisible();
- await expect(photo.getByRole('link',{name:'Request a new photo',exact:true})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ const requestPhoto=photo.getByRole('link',{name:'Request a new photo',exact:true});
+ await expect(requestPhoto).toHaveAttribute('href','/signup?audience=BUSINESS');
  const scroll=panel.locator('.capacity-info-content');
  const dimensions=await scroll.evaluate(element=>({contentHeight:element.scrollHeight,visibleHeight:element.clientHeight,overflowWidth:element.scrollWidth-element.clientWidth}));
- expect(dimensions.overflowWidth).toBe(0);
- if(info.project.name==='mobile-chromium')expect(dimensions.contentHeight-dimensions.visibleHeight).toBeLessThan(100);
  console.log('Current route layout',JSON.stringify({viewport:page.viewportSize(),...dimensions}));
+ expect(dimensions.overflowWidth).toBe(0);
+ expect(dimensions.contentHeight-dimensions.visibleHeight).toBeLessThanOrEqual(info.project.name==='mobile-chromium'?1:48);
  await page.screenshot({path:info.outputPath('compact-current-route.png'),scale:'css'});
+ await requestPhoto.click({trial:true});
  await trust.focus();await page.keyboard.press('Enter');
  await expect(panel.getByText(/Loadgistic has no verified Tracking records for the other loads on this vehicle/)).toBeVisible();
  await expect(advice).toBeVisible();
  await trust.click();await expect(advice).toBeHidden();
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:390,height:844});
+ truck={...truck,available_percent:20,accepts_multi_pick:true,accepts_multi_drop:true,current_route_points:truck.current_route_points.slice(0,3)};
+ await page.goto('/?view=private&truck='+encodeURIComponent(truck.id));
+ await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',/Available space: 20%/);
+ await expect(capacityIdentity(page).locator('a[href^="tel:"]')).toHaveCount(0);
+ await page.getByRole('button',{name:'Current route',exact:true}).click();
+ await expect(panel.getByText('Available space: 20%',{exact:true})).toBeVisible();
+ await expect(panel.getByText('Accepts multiple pickups and drops',{exact:true})).toBeVisible();
+ await expect(panel.locator('.route-stop-label')).toHaveText(stops.slice(0,3));
+ await expect.poll(()=>scroll.evaluate(element=>element.scrollHeight-element.clientHeight)).toBeLessThanOrEqual(1);
+ await expect(requestPhoto).toBeInViewport({ratio:1});
+ await page.screenshot({path:info.outputPath('three-stop-current-route.png'),scale:'css'});
 });
 
 test('vehicle confirmation notice fits the desktop inspector and compact sheet',async({page}:{page:any},info:any)=>{

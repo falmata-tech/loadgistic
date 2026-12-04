@@ -229,6 +229,9 @@ These are required evidence targets, not a claim that they already exist.
 
 Given an eligible Enterprise or a Freight Broker with current workspace-specific
 broker licence review, its authorized team may use the signed-in transporter
-directory and network. A pending broker may set up its workspace and submit a
-licence. Existing Tracking and workspace documents remain accessible while licence
-review is pending. A legacy receiver can still receive Tracking.
+directory and network. A pending broker may set up its workspace. The workspace
+owner sees the business licence action and can submit the licence. A teammate
+without Capacity access sees how to reach their workspace admin and keeps any
+separately granted Tracking access. Existing Tracking and owner document access
+remain available while licence review is pending. A legacy receiver can still
+receive Tracking.

@@ -107,8 +107,12 @@ export default function App() {
   if(hasProviderHome(session))return <Redirect href={providerHomeHref(session,params)}/>;
   if(privateView&&['TRANSPORTER','DRIVER'].includes(session?.user.role||''))return <Redirect href="/"/>;
   if(privateView&&workspace&&params.workspace!==undefined&&params.workspace!==workspace.id)return <Page><Title message="Your Dispatch Network"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/workspaces" message="Switch workspace"/></Page>;
-  if(privateView&&workspace?.kind==='BROKER'&&!business)return <Page><Title message="Your Dispatch Network"/><Copy message="Submit your business licence to activate your network."/><AppLink href="/business-account" message="Open documents"/>{partners}</Page>;
-  if(privateView&&session&&!business)return <Page><Copy message="Vehicles shared with you are not available for this account."/><AppLink href={workspace?"/business-account":"/account"} message="Account"/>{partners}</Page>;
+  if(privateView&&workspace&&!business){
+    const licenceRequired=workspace.kind==='BROKER'&&workspace.permissions.owner;
+    return <Page><Title message="Your Dispatch Network"/><Copy message={licenceRequired?'Submit your business licence to activate your network.':'Your team access does not include that page. Contact your workspace admin.'}/>
+      <AppLink href="/business-account" message={licenceRequired?'Open documents':'Account'}/>{partners}</Page>;
+  }
+  if(privateView&&session&&!business)return <Page><Copy message="Vehicles shared with you are not available for this account."/><AppLink href="/account" message="Account"/></Page>;
   const initialQuery = typeof params.q === 'string' ? params.q : '';
   const initialMode=privateView?'private':'open';
   let initialFilters:TruckFilters;

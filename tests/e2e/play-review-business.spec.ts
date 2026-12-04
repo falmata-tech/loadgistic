@@ -128,8 +128,10 @@ test('Play reviewer owner and teammate use one private business workspace throug
   evidence.stage='OWNER_SWITCH';record();
   await owner.getByRole('button',{name:'Account',exact:true}).click();
   await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();
+  const selectProvider=owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
   await owner.getByRole('button',{name:/Transport Provider.*Your vehicles/}).click();
-  await expect(owner.getByRole('tab',{name:'Home',exact:true})).toBeVisible();
+  expect((await selectProvider).status()).toBe(200);
+  await expect(owner.getByRole('tab',{name:'Home',exact:true})).toBeVisible({timeout:15_000});
   await owner.getByRole('button',{name:'Account',exact:true}).click();
   await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();
   await owner.getByRole('button',{name:new RegExp(`Play review ${nonce}`)}).click();

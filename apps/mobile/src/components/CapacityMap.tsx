@@ -244,6 +244,9 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const schedule=currentRoute?currentRouteSchedule(selected?.journeyStartAt,selected?.journeyEndAt,locale):{
   sharedDate:'',departure:routeReportTime(leg?.starts,locale),arrival:routeReportTime(leg?.ends,locale)
  };
+ const trackingAction=trackingHref?<AppLink style={currentRoute?styles.trackingAction:undefined} href={trackingHref} message="Open Tracking" onPress={()=>setInfo(null)}/>:null;
+ const routePhoto=privatePhotoWorkspaceId&&selected?.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId} compact={currentRoute} additionalActions={currentRoute?trackingAction:undefined}/>:null;
+ const exampleRoutePhoto=examplePhoto&&selected?.accountIsDemo&&currentRoute?<ExampleCargoPhoto key={selected.id+active.key} onOpenSignup={()=>setInfo(null)}/>:null;
  const menu=choices.map(choice=>{
   const matched=choiceMatches(choice),title=t(label(choice.kind,choice.index)),accent=choiceColor(choice.kind,choice.index);
   const meta=choice.kind==='location'&&selected?.locationIsLastReported?t('Last reported area')
@@ -264,11 +267,13 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   <CapacityTruckContact inline profile={Boolean(privatePhotoWorkspaceId)} hideProfile={profileVehicle} truck={selected} onOpenProfile={()=>setInfo(null)}
    additionalActions={hasDocuments||generalPhoto?<>{hasDocuments&&headerAction('documents','documents')}{generalPhoto&&headerAction('photo','camera')}</>:undefined}/>
  </View>;
- const detail=selected&&active?<View accessibilityViewIsModal={!sideInspection} style={[styles.infoCard,sideInspection?styles.sideDetail:styles.sheet]}><View style={styles.infoHeader}>
+ const activeKind=active?.kind;
+ const compactPhoneSheet=!sideInspection&&(currentRoute||activeKind==='location'||activeKind==='regular'||activeKind==='preferred'||activeKind==='planned');
+ const detail=selected&&active?<View accessibilityViewIsModal={!sideInspection} style={[styles.infoCard,sideInspection?styles.sideDetail:styles.sheet,!sideInspection&&(compactPhoneSheet?styles.compactSheet:styles.fullSheet)]}><View style={styles.infoHeader}>
   {(backChoice||sideInspection)&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={closeInspection} style={styles.close}><AppIcon name="back" size={20} color={palette.bluePressed}/></Pressable>}
   <View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:choiceColor(active.kind,active.index)}]}/><View style={styles.controlCopy}><Text accessibilityRole="header" style={styles.inspectionTitle}>{active.kind==='leg'?t('Scheduled trip {number}',{number:(paths[active.index]?.routeIndex??0)+1}):t(label(active.kind))}</Text>{!sideInspection&&<Text style={styles.tripMeta}>{selected.truck}</Text>}</View></View>
   {!sideInspection&&<Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><AppIcon name="close" size={20} color={palette.ink}/></Pressable>}
- </View><ScrollView key={active.key} style={styles.inspectionBody} contentContainerStyle={styles.inspectionContent} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+ </View><ScrollView key={active.key} style={compactPhoneSheet?styles.compactInspectionBody:styles.inspectionBody} contentContainerStyle={currentRoute?styles.currentInspectionContent:styles.inspectionContent} nestedScrollEnabled keyboardShouldPersistTaps="handled">
  {active.kind==='planned'?<View testID="planned-routes-list" style={styles.tripList}>{plannedChoices.map(choice=>{
   const number=(paths[choice.index].routeIndex??0)+1,scheduled=selected.plannedLegs![number-1];
   const summary=capacityTripSummary({current:false,number,points:scheduled.points,starts:scheduled.starts,ends:scheduled.ends,space:scheduled.reserved,locale,t});
@@ -294,11 +299,12 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  {regular&&!area&&<Text style={styles.summary}>{t('Both directions')}</Text>}
  {(currentRoute||leg)&&<View style={[styles.routeSummary,currentRoute&&styles.currentSummary,{borderLeftColor:choiceColor(active.kind,active.index)}]}>
   <View style={currentRoute?styles.currentHighlights:undefined}>
-   <Text style={styles.summary}>{leg?plannedSpaceSummary(leg.reserved,t):selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>
-   {currentRoute&&selected.status==='PARTIAL'&&<PartialLoadWarning compact value={selected.partialLoadOwners} example={selected.accountIsDemo===true}/>}
+   <Text style={currentRoute?styles.currentAvailability:styles.summary}>{leg?plannedSpaceSummary(leg.reserved,t):selectedSpace===null?t('Available space not reported'):t('Available space: {percent}%',{percent:selectedSpace})}</Text>
+   {currentRoute&&<Text style={[styles.tripMeta,styles.freshness]}>{reportedAt?t('Estimate updated {time} EAT',{time:reportedAt}):localizedUpdateLabel(selected.capacityAge,t)}</Text>}
   </View>
+  {currentRoute&&selected.status==='PARTIAL'&&<PartialLoadWarning compact value={selected.partialLoadOwners} example={selected.accountIsDemo===true}/>}
   {leg&&<Text style={styles.tripSpace}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>}
-  <View style={styles.routeTimes}><AppIcon name="calendar" size={17} color={palette.bluePressed}/><View style={styles.controlCopy}>
+  <View style={[styles.routeTimes,currentRoute&&styles.currentSchedule]}><AppIcon name="calendar" size={17} color={palette.bluePressed}/><View style={styles.controlCopy}>
    {schedule.sharedDate?<Text style={styles.tripSpace}>{schedule.sharedDate}</Text>:null}
    <View style={schedule.sharedDate?styles.sameDayTimes:styles.controlCopy}>
     {schedule.departure?<Text style={styles.infoText}>{t('Departs {time} EAT',{time:schedule.departure})}</Text>:null}
@@ -308,20 +314,18 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   </View></View>
   {!currentRoute&&reportedAt?<Text style={styles.update}>{t('Estimate updated {time} EAT',{time:reportedAt})}</Text>:null}
  </View>}
- {area?<View style={styles.areaPlaces}>{routeNames?.map((point,index)=><Text key={index} style={styles.areaPlace}>{point.label}</Text>)}</View>:<View style={[styles.routeStops,currentRoute&&styles.compactStops]}><RouteStops stops={(routeNames??[]).map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={paths[active.index]?.routeIndex??0} compact={currentRoute}/></View>}
+ {area?<View style={styles.areaPlaces}>{routeNames?.map((point,index)=><Text key={index} style={styles.areaPlace}>{point.label}</Text>)}</View>:<View style={currentRoute?styles.compactStops:styles.routeStops}><RouteStops stops={(routeNames??[]).map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={paths[active.index]?.routeIndex??0} compact={currentRoute}/></View>}
  {currentRoute&&currentLoad?<Text style={styles.tripSpace}>{t(currentLoad)}</Text>:null}
  {currentRoute&&capacityMatchMessages(selected.matchSources).map(message=><Text key={message} style={styles.tripMeta}>{t(message)}</Text>)}
  {currentRoute&&(selected.acceptsMultiPick||selected.acceptsMultiDrop)&&<Text style={styles.tripMeta}>{t(selected.acceptsMultiPick&&selected.acceptsMultiDrop?'Accepts multiple pickups and drops':selected.acceptsMultiPick?'Accepts multiple pickups':'Accepts multiple drops')}</Text>}
  {currentRoute&&selected.capacityConfirmationNeeded&&<Text style={styles.infoText}>{t('Confirm availability directly.')}</Text>}
- {currentRoute?<View style={styles.routeFollowUp}>
-  <Text style={[styles.tripMeta,styles.freshness]}>{reportedAt?t('Estimate updated {time} EAT',{time:reportedAt}):localizedUpdateLabel(selected.capacityAge,t)}</Text>
-  {trackingHref?<AppLink style={styles.trackingAction} href={trackingHref} message="Open Tracking" onPress={()=>setInfo(null)}/>:null}
- </View>:trackingHref?<AppLink href={trackingHref} message="Open Tracking" onPress={()=>setInfo(null)}/>:null}
- {privatePhotoWorkspaceId&&selected.vehicleId&&photoRouteId?<BusinessCargoSpacePhoto key={privatePhotoWorkspaceId+selected.vehicleId+photoRouteId} workspaceId={privatePhotoWorkspaceId} vehicleId={selected.vehicleId} routeId={photoRouteId} compact={currentRoute}/>:examplePhoto&&selected.accountIsDemo&&currentRoute?<ExampleCargoPhoto key={selected.id+active.key} onOpenSignup={()=>setInfo(null)}/>:null}
+ {currentRoute&&(trackingAction||routePhoto||exampleRoutePhoto)&&<View style={styles.currentActions}>
+  {!routePhoto&&trackingAction}{routePhoto||exampleRoutePhoto}
+ </View>}
+ {!currentRoute&&<>{trackingAction}{routePhoto}</>}
  </>}
 
  </ScrollView>
- {(!sideInspection||examplePhoto)&&(active.kind==='current'&&selectedSpace!==0||active.kind==='leg'&&leg?.inquiries&&leg.reserved!==100)&&<CapacityTruckContact routeOnly truck={selected} example={examplePhoto} onOpenProfile={()=>setInfo(null)}/>}
  </View>:null;
  return <MapCalloutViewport value={callouts.value}><View style={[styles.workspace,sideInspection&&styles.workspaceSplit]} onLayout={event=>setWorkspaceWidth(event.nativeEvent.layout.width)}>
  <View ref={host} collapsable={false} onLayout={event=>{measureModal();callouts.onLayout(event);}} onTouchStart={()=>cameraIntent.current?.gesture()} onPointerDown={()=>cameraIntent.current?.gesture()} style={styles.map}>
@@ -458,20 +462,26 @@ const styles=StyleSheet.create({
  phoneControl:{width:116},
  sideDetail:{flex:1,minHeight:0,maxWidth:'100%',borderWidth:0,borderRadius:0},
  sheetBackdrop:{flex:1,backgroundColor:'#0b1d3a66',alignItems:'center',justifyContent:'flex-end'},
- sheet:{flex:1,maxHeight:'86%',maxWidth:560,borderTopLeftRadius:20,borderTopRightRadius:20,borderBottomLeftRadius:0,borderBottomRightRadius:0},
+ sheet:{maxHeight:'86%',maxWidth:560,borderTopLeftRadius:20,borderTopRightRadius:20,borderBottomLeftRadius:0,borderBottomRightRadius:0},
+ fullSheet:{flex:1},
+ compactSheet:{flexShrink:1},
  inspectionBody:{flex:1,minHeight:0},
+ compactInspectionBody:{flexGrow:0,flexShrink:1,minHeight:0},
  inspectionContent:{padding:14,gap:12},
+ currentInspectionContent:{padding:12,gap:8},
  inspectionTitle:{fontSize:18,lineHeight:24,fontWeight:'800',color:palette.ink},
  routeSummary:{padding:12,gap:7,borderWidth:1,borderLeftWidth:3,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:palette.canvas},
  currentSummary:{paddingHorizontal:10,paddingVertical:8,gap:5},
- currentHighlights:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4},
+ currentHighlights:{flexDirection:'row',flexWrap:'wrap',alignItems:'baseline',columnGap:8,rowGap:2},
+ currentAvailability:{fontSize:16,lineHeight:22,fontWeight:'800',color:palette.ink},
+ currentSchedule:{borderTopWidth:1,borderTopColor:palette.borderSoft,paddingTop:5},
  routeTimes:{flexDirection:'row',alignItems:'flex-start',gap:8},
  sameDayTimes:{flexDirection:'row',flexWrap:'wrap',columnGap:12,rowGap:2},
  routeStops:{borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,padding:12},
- compactStops:{paddingHorizontal:10,paddingVertical:8},
- routeFollowUp:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8},
- freshness:{flexGrow:1,flexShrink:1},
- trackingAction:{minHeight:44,paddingHorizontal:8,paddingVertical:12,borderWidth:1,borderColor:palette.borderSoft,borderRadius:8,fontSize:13,lineHeight:18,fontWeight:'700',color:palette.bluePressed},
+ compactStops:{paddingHorizontal:4,paddingVertical:2},
+ freshness:{flexShrink:1,minWidth:0},
+ currentActions:{borderTopWidth:1,borderTopColor:palette.borderSoft,paddingTop:8,gap:6,alignItems:'flex-start'},
+ trackingAction:{minHeight:44,paddingHorizontal:10,paddingVertical:12,borderWidth:1,borderColor:palette.controlBorder,borderRadius:8,fontSize:13,lineHeight:18,fontWeight:'700',color:palette.bluePressed},
  controlIcon:{width:36,height:36,borderRadius:8,backgroundColor:palette.canvas,alignItems:'center',justifyContent:'center'},
  controlCopy:{flex:1,minWidth:0,gap:2},
  controlPressed:{backgroundColor:palette.blueSoft},

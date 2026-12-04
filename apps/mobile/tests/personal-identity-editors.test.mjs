@@ -285,6 +285,40 @@ test('workspace selection resumes a carried private vehicle only for the same ac
  }
 });
 
+test('a saved workspace selection shows progress during reload and retries a real failure without writing twice',async()=>{
+ const id='16000000-0000-4000-8000-000000000001';
+ const provider={state:'ACTIVE',user:{id,role:'TRANSPORTER',providerWorkspaceAvailable:true}};
+ const savedCopy='Your account is saved. Try again to open your workspace.';
+ const failure='Test session refresh failed';
+ for(const fail of [false,true]){
+  const view=renderer(),requests=[],destinations=[];
+  let resolveRefresh,rejectRefresh,reads=0;
+  const refresh=new Promise((resolve,reject)=>{resolveRefresh=resolve;rejectRefresh=reject;});
+  const account={busy:false,session:{state:'ACTIVE',user:{id,role:'CUSTOMER',providerWorkspaceAvailable:true}},
+   request:async(path,body)=>{requests.push({path,body});},reload:async()=>++reads===1?refresh:provider};
+  const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,
+   useAccountQuery:()=>({data:null,loading:false,error:''}),parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
+  let tree=view.render(screen);
+  const choice=find(tree,'Pressable',node=>nodes(node.props.children).some(child=>child.type==='Text'&&String(child.props.children)==='Transport Provider'));
+  choice.props.onPress();await settle();tree=view.render(screen);
+  assert.ok(find(tree,'LoadingSpinner'));
+  assert.equal(find(tree,'Copy',node=>node.props.message===savedCopy),undefined);
+  assert.equal(find(tree,'Button',node=>node.props.message==='Try again'),undefined);
+  assert.deepEqual(destinations,[]);
+  if(fail){
+   rejectRefresh(Error(failure));await settle();tree=view.render(screen);
+   assert.equal(find(tree,'LoadingSpinner'),undefined);
+   assert.ok(find(tree,'ErrorText',node=>node.props.message===failure));
+   assert.ok(find(tree,'Copy',node=>node.props.message===savedCopy));
+   find(tree,'Button',node=>node.props.message==='Try again').props.onPress();
+  }else resolveRefresh(provider);
+  await settle();
+  assert.deepEqual(requests,[{path:'/api/business-workspaces',body:{action:'SELECT',workspaceId:null}}]);
+  assert.equal(reads,fail?2:1);
+  assert.deepEqual(destinations,['/account']);
+ }
+});
+
 test('creating a brokerage opens Add partners in the selected new workspace unless a more specific private vehicle was requested',async()=>{
  const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002',vehicle='/@test-fleet?vehicle=LG-VEH-F0103';
  for(const [continuation,expected] of [['','/?view=private&partners=find&workspace='+w],[vehicle,'/transporter?handle=test-fleet&vehicle=LG-VEH-F0103']]){

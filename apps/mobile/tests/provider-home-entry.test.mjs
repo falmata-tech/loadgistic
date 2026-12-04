@@ -137,10 +137,24 @@ test('actual private entry retains guest/business access boundaries without a pr
   if(href==='/'){delete view.params.view;assert.equal(view.render(screen,{},false).type.name,'Capacity');}
  }
  for(const granted of [true,false]){
-  const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-workspace',permissions:{capacity:granted}}});
+  const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-workspace',kind:'SHIPPER',permissions:{capacity:granted,owner:false}}});
   const view=runtime({session,params:{view:'private'}}),screen=view.compile('../src/screens/capacity.tsx').default,tree=view.render(screen,{},false);
   if(granted){assert.equal(tree.type.name,'Capacity');assert.equal(tree.props.initialMode,'private');assert.equal(tree.props.business.workspaceId,'synthetic-workspace');}
-  else{assert.equal(tree.type,'Page');assert.equal(find(tree,'Copy').props.message,'Vehicles shared with you are not available for this account.');assert.equal(find(tree,'AppLink').props.href,'/business-account');}
+  else{assert.equal(tree.type,'Page');assert.equal(find(tree,'Copy').props.message,'Your team access does not include that page. Contact your workspace admin.');assert.equal(find(tree,'AppLink').props.href,'/business-account');}
+ }
+});
+
+test('actual broker private entry offers the licence action only to the owner',()=>{
+ for(const membershipRole of ['OWNER','ADMIN','STAFF']){
+  const owner=membershipRole==='OWNER';
+  const session=provider({role:'CUSTOMER',selectedBusinessWorkspace:{id:'synthetic-broker',kind:'BROKER',membershipRole,permissions:{capacity:false,owner}}});
+  const view=runtime({session,params:{view:'private'}}),screen=view.compile('../src/screens/capacity.tsx').default;
+  const tree=view.render(screen,{},false);
+  assert.equal(tree.type,'Page');
+  assert.equal(find(tree,'Copy').props.message,owner?'Submit your business licence to activate your network.':'Your team access does not include that page. Contact your workspace admin.');
+  const action=find(tree,'AppLink');
+  assert.equal(action.props.href,'/business-account');
+  assert.equal(action.props.message,owner?'Open documents':'Account');
  }
 });
 

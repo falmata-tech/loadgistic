@@ -3830,7 +3830,7 @@ dialog.capacity-info-card::backdrop{background:rgb(23 44 70 / 22%)}
 @media(min-width:761px) and (max-width:1180px){.unified-app-frame>.public-workspace-nav{top:66px}}
 @media(max-width:760px){.unified-app-main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}.public-mobile-nav:has(>button){display:flex}.public-mobile-nav>a,.public-mobile-nav>button{flex:1 1 0}.public-mobile-nav button{display:grid;min-width:0;min-height:54px;place-items:center;align-content:center;gap:3px;padding:5px 2px;border:0;border-radius:11px;background:transparent;color:#5d6c77;font-size:.66rem;font-weight:760}.public-mobile-nav button svg{width:21px;height:21px}.public-mobile-nav button.active{background:#eaf1ff;color:#155eef}}
 
-/* FEAT-UIX-001: one normal-flow company footer, with map shells using the space above it. */
+/* FEAT-UIX-001: the company footer remains on desktop and About. */
 body:has(>.site-copyright){display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}
 .site-copyright{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:3px 18px;min-height:38px;margin-top:auto;padding:7px 20px;border-top:1px solid #d7dfeb;background:#fff;color:#526375;font-size:.73rem;line-height:1.35}
 .site-copyright a{color:#155eef;font-weight:750;text-underline-offset:2px}
@@ -3842,7 +3842,10 @@ body:has(>.unified-app-frame .public-market-workspace),body:has(>.unified-app-fr
 .unified-app-main:has(.public-market-workspace),.unified-app-main:has(.capacity-home-page){display:flex;flex-direction:column}
 .unified-app-main:has(.public-market-workspace)>[data-view],.unified-app-main:has(.capacity-home-page)>[data-view]{flex:1;min-height:0;height:auto}
 .unified-app-main [data-view='capacity'] .capacity-home-page,.unified-app-main [data-view='capacity'] .capacity-summary-layout .capacity-location-map{height:100%;min-height:0}
-@media(max-width:760px){.site-copyright{min-height:42px;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;padding:4px 12px;font-size:.68rem}}
+@media(max-width:760px){
+  body:not(:has(>.about-page))>.site-copyright{display:none}
+  .site-copyright{min-height:42px;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;padding:4px 12px;font-size:.68rem}
+}
 @media(max-width:360px){body .unified-capacity-workspace.public-market-introduced{grid-template-rows:auto minmax(300px,1fr);gap:0}body .unified-capacity-workspace .market-introduction{padding-block:7px}}
 @media(max-width:360px) and (max-height:600px){body .unified-capacity-workspace.public-market-introduced{grid-template-rows:auto minmax(0,1fr)}}
 

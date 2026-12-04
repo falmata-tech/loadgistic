@@ -6,7 +6,10 @@ import {expectBalancedProviderHomeTabs} from './provider-home-tabs-helper';
 test('one shell gains account navigation after sign-in and returns to Capacity after sign-out',async({page},info)=>{
  test.setTimeout(120_000);
  await page.goto('/');
- const header=page.locator('header.unified-site-header');
+ const header=page.locator('header.unified-site-header'),footer=page.locator('body>.site-copyright');
+ const compact=info.project.name==='mobile-chromium';
+ if(compact)await expect(footer).toBeHidden();
+ else await expect(footer).toBeVisible();
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  const visitorNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(visitorNavigation.getByRole('link',{name:'Track',exact:true})).toBeVisible();
@@ -45,18 +48,24 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page.locator('.unified-app-main [data-view="vehicles"]')).toBeVisible();
  await accountNavigation.getByRole('link',{name:'Home',exact:true}).click();
  await expect(page).toHaveURL(/\/app\/home\/vehicles$/,{timeout:30_000});
- await expect(page.locator('body>.site-copyright')).toBeVisible();
- expect(await page.evaluate(()=>{
-  const footer=document.querySelector('.site-copyright')?.getBoundingClientRect();
-  const navigation=document.querySelector('.public-mobile-nav')?.getBoundingClientRect();
-  return Boolean(footer&&document.documentElement.scrollWidth<=innerWidth+2&&document.documentElement.scrollHeight<=innerHeight+2&&(!navigation||getComputedStyle(document.querySelector('.public-mobile-nav')!).display==='none'||footer.bottom<=navigation.top+1));
+ if(compact){
+  await expect(footer).toBeHidden();
+  await expect(accountNavigation).toBeVisible();
+ }else await expect(footer).toBeVisible();
+ const bottomEdge=compact?accountNavigation:footer;
+ expect(await bottomEdge.evaluate(element=>{
+  const bounds=element.getBoundingClientRect();
+  return bounds.bottom<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+2&&document.documentElement.scrollHeight<=innerHeight+2;
  })).toBe(true);
  await page.goto('/app/network');
  await expect(page.locator('header.unified-site-header')).toBeVisible();
  await expect(page.locator('.app-topbar')).toHaveCount(0);
- const footer=page.locator('body>.site-copyright');
  await expect(footer).toHaveCount(1);
- await expect(footer.getByRole('link',{name:'MarketVision Technology',exact:true})).toHaveAttribute('href','https://marketvisiontech.com/');
+ if(compact)await expect(footer).toBeHidden();
+ else{
+  await expect(footer).toBeVisible();
+  await expect(footer.getByRole('link',{name:'MarketVision Technology',exact:true})).toHaveAttribute('href','https://marketvisiontech.com/');
+ }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
  await header.locator('summary[aria-label="Account"]').click();
  await header.getByRole('button',{name:'Log out'}).click();

@@ -310,6 +310,13 @@ layout, navigation or map behavior matters and close the session after checking.
 
 ## Hands-on workflow verification
 
+- Complete the affected role and workflow checks on web and mobile before starting
+  a signed release build or submitting to a store. Use local development and
+  installed test builds for this work. Record actual task completion, permission
+  denials, desktop and phone visual checks, and native-specific acceptance. Test
+  a corrected workflow again before using a release build to verify it. Reuse an
+  existing signed artifact only when its executable inputs are identical to the
+  qualified source and its own installed-device checks pass.
 - Owner instruction, October20: agents may use actual Google Chrome to exercise
   Loadgistic web workflows without asking for browser permission each time.
   Verify the app, origin and environment first; use separate browser contexts

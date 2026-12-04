@@ -84,10 +84,11 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  expect(sample.current_route_id??null).toBeNull();
  await page.goto('/?view=private&truck='+sample.id,{waitUntil:'domcontentloaded'});
  await entry.getByRole('button',{name:'Current route',exact:true}).click({timeout:35000});
- await expect(page.getByText('Current trip photo',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'View photo'}).click();const image=page.getByRole('img',{name:'Cargo space'});
+ const tripPhoto=entry.getByRole('region',{name:'Current trip photo',exact:true});
+ await expect(tripPhoto).toBeVisible();
+ await tripPhoto.getByRole('button',{name:'View photo'}).click();const image=tripPhoto.getByRole('img',{name:'Cargo space'});
  await expect(image).toBeVisible();await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.naturalWidth)).toBeGreaterThan(0);
- await expect(page.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/signup?audience=BUSINESS');
+ await expect(tripPhoto.getByRole('link',{name:'Request a new photo'})).toHaveAttribute('href','/signup?audience=BUSINESS');
  await page.getByRole('button',{name:'Close map signal details'}).click();
  const truckProfile=capacityIdentity(page).getByRole('link',{name:'Transporter profile'});await expect(truckProfile).toBeVisible();
  await expect(truckProfile).toHaveAttribute('href','/@'+sample.provider_handle);await truckProfile.click();await expect(page.getByRole('heading',{name:sample.provider_name,exact:true})).toBeVisible({timeout:30000});await expect(page.locator('#vehicle')).toHaveCount(0);

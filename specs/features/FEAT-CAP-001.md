@@ -1475,6 +1475,11 @@ And available Current Location, Current route, Planned routes and Preferred rout
 controls occupy the same workspace below the header\
 And available controls follow that order and use the same accents as their
 map signals\
+And the vehicle header has one call action when an authorized phone is available.
+Call driver uses the assigned driver's published callback. Call transporter uses
+the published provider callback when the driver's callback is unavailable\
+And an example vehicle has no call action. Network signup remains available from
+the example workspace\
 And opening a signal keeps map gestures and zoom available while its details
 scroll within the pane\
 And a compact window opens the same information in a labelled bottom sheet,
@@ -1483,12 +1488,16 @@ returned to the opening control upon dismissal\
 And returning from a scheduled trip to the planned routes restores focus to
 that trip, while closing details preserves the selected vehicle, map and filters\
 And the separate selection exit restores the full map and previous camera\
+And on a compact map, Back to map stays reachable while panning and restores
+keyboard focus to the map. Both zoom controls remain clear of map attribution\
 And the identity, locations, tracking and route photos obey the existing
 authorization and visibility rules.
 
 The Current Location action and radius open the same permitted last reported
 location view. A hidden or missing location does not show a replacement action.
 Documents and any authorized vehicle photo stay available from the header.
+On a compact native screen, the Current Location sheet fits its summary and
+keeps its close action visible while longer localized content scrolls.
 
 This replaces the earlier centered read-only detail modal in these web
 workspaces. Tests exercise desktop and compact inspection, map gestures,
@@ -1500,9 +1509,12 @@ Given a visitor or authorized private network member opens a current route\
 When the trip has departure and arrival times on the same East Africa Time day\
 Then the full weekday and date appear once above the two 12-hour times\
 And an overnight trip shows the full date on each time\
-And available space, report freshness and other-load verification appear together\
-And the verification status opens the full tracking evidence and trust guidance\
-And the ordered stops and permitted contact, Tracking and photo actions remain reachable.
+And the estimate and its update time appear together\
+And a compact verification status opens the full tracking evidence and trust guidance\
+And ordered stops remain readable alongside a compact row of permitted Tracking
+and trip-photo actions\
+And opening a trip photo preserves the selected route when the viewer returns\
+And route details do not repeat the vehicle header's call action.
 
 ### Scenario: public vehicle details preserve contact and review tasks on native
 

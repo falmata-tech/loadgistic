@@ -53,7 +53,7 @@ function sameCamera(actual:CameraView,expected:CameraView){
  return actual.zoom===expected.zoom&&Math.hypot(actual.x-expected.x,actual.y-expected.y)<=1;
 }
 
-test('selected vehicle has a readable inspector and an attached exit restoring the filtered camera',async({page}:{page:any},info:any)=>{
+test('selected vehicle has a readable inspector and an exit restoring the filtered camera',async({page}:{page:any},info:any)=>{
  test.setTimeout(120000);
  const {truck,cleanup}=await currentPairModalFixture(page);
  try{
@@ -80,7 +80,7 @@ test('selected vehicle has a readable inspector and an attached exit restoring t
   await page.screenshot({path:info.outputPath('truck-marker-hover.png')});
  }
  await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(truck.id)}`);
- const drawer=page.locator('#capacity-filter-drawer'),card=page.locator('.capacity-info-card'),marker=page.locator('.capacity-truck-map-marker.selected'),exit=page.locator('.capacity-truck-exit');
+ const drawer=page.locator('#capacity-filter-drawer'),card=page.locator('.capacity-info-card'),marker=page.locator('.capacity-truck-map-marker.selected'),exit=page.getByRole('button',{name:'Back to map',exact:true}),map=page.locator('.leaflet-container');
  await expect(marker).toBeVisible({timeout:30000});await expect(drawer).toBeHidden();await expect(card).toHaveCount(0);
  const sourceBadge=marker.locator('[data-source="MOBILE"]');
  await expect(sourceBadge).toHaveCount(1);
@@ -126,12 +126,22 @@ test('selected vehicle has a readable inspector and an attached exit restoring t
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
  expect(sameCamera(await cameraView(page),before)).toBe(true);
+ await expect(exit).toHaveCount(1);
  const markerBox=await marker.boundingBox(),exitBox=await exit.boundingBox();expect(exitBox.width).toBe(44);expect(exitBox.height).toBe(44);
- expect(exitBox.x).toBeGreaterThan(markerBox.x+markerBox.width/2);expect(exitBox.x).toBeLessThan(markerBox.x+markerBox.width);
- await page.screenshot({path:info.outputPath('attached-exit.png')});
+ if(compact){
+  // A compact camera pan can move the marker offscreen and must leave the exit in place.
+  await map.focus();await page.keyboard.press('ArrowLeft');
+  await expect.poll(async()=>sameCamera(await cameraView(page),before)).toBe(false);
+  await expect(exit).toBeInViewport({ratio:1});
+  expect(await exit.boundingBox()).toEqual(exitBox);
+ }else{
+  expect(exitBox.x).toBeGreaterThan(markerBox.x+markerBox.width/2);expect(exitBox.x).toBeLessThan(markerBox.x+markerBox.width);
+ }
+ await page.screenshot({path:info.outputPath('selection-exit.png')});
  // Return from the direct link, pan/zoom the filtered map, then select and exit
  // twice. Selection must not overwrite the original camera or the query/draft.
  await exit.click();await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
+ if(compact)await expect(map).toBeFocused();
  const url=page.url();await page.getByRole('button',{name:'Search transporters',exact:true}).click();
  const search=drawer.getByRole('searchbox',{name:'Search transporters'});await search.fill('Unsubmitted draft');
  await drawer.getByRole('button',{name:'Close transporter search'}).click();
@@ -147,6 +157,7 @@ test('selected vehicle has a readable inspector and an attached exit restoring t
   // Changing the selected camera must not change the saved return position.
   await page.locator('.leaflet-control-zoom-in').click();
   await exit.focus();await page.keyboard.press('Enter');await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
+  if(compact)await expect(map).toBeFocused();
   await expect.poll(async()=>sameCamera(await cameraView(page),camera)).toBe(true);
   expect(page.url()).toBe(url);
  }

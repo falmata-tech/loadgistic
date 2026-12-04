@@ -59,7 +59,7 @@ test('Private preview contains the interactive sample and one signup action',()=
 });
 
 test('a signed-in broker goes directly to Private Network and sees licence guidance while review is pending',async()=>{
- const broker={id:'broker-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind:'BROKER',permissions:{capacity:false}}};
+ const broker={id:'broker-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind:'BROKER',permissions:{capacity:false,owner:true}}};
  const entry=page(broker);
  await assert.rejects(entry.module.default({searchParams:Promise.resolve({q:'partial'})}),/REDIRECT:\/\?view=private&q=partial/);
  assert.deepEqual(entry.calls,[['redirect','/?view=private&q=partial']]);
@@ -67,4 +67,17 @@ test('a signed-in broker goes directly to Private Network and sees licence guida
  assert.deepEqual(pending.calls,[]);
  assert.ok(nodes(tree).some(value=>value.props.message==='Submit your business licence to activate your network.'));
  assert.ok(!nodes(tree).some(value=>value.type==='PublicCapacityFeed'||value.props.message==='Example Network'));
+});
+
+test('broker teammates denied private capacity get account help without a licence action or vehicle data',async()=>{
+ for(const membershipRole of ['STAFF','ADMIN']){
+  const broker={id:'broker-teammate',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind:'BROKER',membershipRole,permissions:{capacity:false,owner:false}}};
+  const entry=page(broker),tree=await entry.module.default({searchParams:Promise.resolve({view:'private'})});
+  const all=nodes(tree),documents=all.find(value=>value.props.message==='Open documents');
+  assert.equal(documents,undefined);
+  assert.ok(all.some(value=>value.props.message==='Your team access does not include that page. Contact your workspace admin.'));
+  assert.ok(all.some(value=>value.type==='Link'&&value.props.href==='/app/business/account'&&value.props.children.props.message==='Account'));
+  assert.ok(!all.some(value=>value.type==='PublicCapacityFeed'||value.props.message==='Example Network'));
+  assert.deepEqual(entry.calls,[]);
+ }
 });

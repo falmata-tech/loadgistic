@@ -41,21 +41,20 @@ export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
  </View>;
 }
 
-/** Keep the two main actions reachable while the evidence is expanded. */
-export function CapacityTruckContact({truck,profile=false,hideProfile=false,routeOnly=false,example=false,inline=false,additionalActions,onOpenProfile}:{truck:CapacitySignal;profile?:boolean;hideProfile?:boolean;routeOnly?:boolean;example?:boolean;inline?:boolean;additionalActions?:ReactNode;onOpenProfile:()=>void}){
+export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,additionalActions,onOpenProfile}:{truck:CapacitySignal;profile?:boolean;hideProfile?:boolean;inline?:boolean;additionalActions?:ReactNode;onOpenProfile:()=>void}){
  const {t}=useLanguage(),[error,setError]=useState('');
- const destination=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone||truck.providerPhone}`);
- const signup=example&&truck.accountIsDemo;
- if(!destination&&!signup&&(routeOnly||hideProfile||!truck.handle)&&!additionalActions)return null;
+ const driver=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone}`);
+ const destination=driver||(truck.accountIsDemo?null:externalDestination(`tel:${truck.providerPhone}`));
+ const callLabel=t(driver?'Call driver':'Call transporter');
+ if(!destination&&(hideProfile||!truck.handle)&&!additionalActions)return null;
  return <View style={!inline&&styles.contact}>
   <View style={[styles.contactRow,inline&&styles.inlineActions]}>
-   {!routeOnly&&!hideProfile&&!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
+   {!!destination&&<Pressable accessibilityRole="button" accessibilityLabel={callLabel} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={[styles.call,inline&&styles.inlineCall]}>
+    <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{callLabel}</Text>
+   </Pressable>}
+   {!hideProfile&&!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
     <Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.profile,inline&&styles.inlineProfile])}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
    </Link>}
-   {signup&&<Link href="/signup?from=capacity&setup=business" asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.call}><AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(routeOnly?'Contact transporter':'Contact')}</Text></Pressable></Link>}
-   {!!destination&&<Pressable accessibilityRole="button" onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={[styles.call,inline&&styles.inlineCall]}>
-    <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(routeOnly?'Contact transporter':truck.driverPhone?'Call driver':'Call')}</Text>
-   </Pressable>}
    {additionalActions}
   </View>
   <ErrorText message={error?t(error):''}/>

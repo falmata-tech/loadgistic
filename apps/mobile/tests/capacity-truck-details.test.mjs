@@ -34,8 +34,9 @@ function components({expanded=null,locale='en'}={}){
  new Function(...Object.keys(dependencies),'exports',compiled)(...Object.values(dependencies),exports);return {...exports,calls,changes,translated,t};
 }
 test('vehicle actions retain the profile and use only published callback phones',async()=>{
- const c=components();let dismissed=false;const tree=c.CapacityTruckContact({truck:fixture(),onOpenProfile:()=>{dismissed=true;}}),call=nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');
- assert.ok(text(tree).includes('Call driver'));assert.ok(style(call).minHeight>=44);await call.props.onPress();assert.deepEqual(c.calls,['tel:+251922809000']);
+ const c=components();let dismissed=false;const tree=c.CapacityTruckContact({truck:fixture({contact_phone:'+251911111111'}),onOpenProfile:()=>{dismissed=true;}});
+ const calls=nodes(tree).filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');assert.equal(calls.length,1);
+ const call=calls[0];assert.equal(call.props.accessibilityLabel,'Call driver');assert.ok(style(call).minHeight>=44);await call.props.onPress();assert.deepEqual(c.calls,['tel:+251922809000']);
  assert.deepEqual(nodes(tree).find(node=>node.type==='Link').props.href,{pathname:'/transporter',params:{handle:'public-provider',origin:'capacity'}});
  nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link').props.onPress();assert.equal(dismissed,true);
  const inlineLink=nodes(c.CapacityTruckContact({truck:fixture(),inline:true})).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link');
@@ -44,7 +45,11 @@ test('vehicle actions retain the profile and use only published callback phones'
  assert.equal(nodes(c.CapacityTruckContact({truck:absent})).filter(node=>node.props?.accessibilityRole==='button').length,0);
  assert.ok(text(c.CapacityTruckContact({truck:absent})).includes('Transporter profile'));
  assert.equal(c.CapacityTruckContact({truck:{...absent,handle:''}}),null);
- const provider=fixture({assigned_driver_phone:null,contact_phone:'+251911111111'}),fallback=c.CapacityTruckContact({truck:provider});assert.ok(!text(fallback).includes('Call driver'));await nodes(fallback).find(node=>node.props?.accessibilityRole==='button').props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
+ const provider=fixture({assigned_driver_phone:null,contact_phone:'+251911111111'});
+ for(const truck of [provider,{...provider,driverPhone:'invalid'}]){
+  const fallback=c.CapacityTruckContact({truck}),action=nodes(fallback).find(node=>node.props?.accessibilityRole==='button');
+  assert.equal(action.props.accessibilityLabel,'Call transporter');await action.props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
+ }
 });
 test('the capacity header keeps concise public identity and portrait without location or contact prose',()=>{
  const c=components(),truck=fixture({capacity_confirmation_needed:true}),tree=c.CapacityTruckDetails({truck,showAvailability:true}),all=nodes(tree);
@@ -117,6 +122,8 @@ test('contact and evidence labels translate in Amharic and Afaan Oromo without t
  for(const locale of ['am','om']){
   const c=components({expanded:'driver',locale}),truck=fixture({driver_verification_badges:[{type:'DRIVER_IDENTITY',verified:true,reviewedAt:'2026-10-22'}]}),details=c.CapacityTruckDetails({truck}),contact=c.CapacityTruckContact({truck}),value=text(details)+' '+text(contact)+' '+text(c.CapacityDocumentGroups({truck}));
   for(const message of ['Call driver','Driver documents','Vehicle documents','Loadgistic reviewed','Driver license','{reviewed} of {total} reviewed']){const translated=c.t(message,{reviewed:1,total:1});assert.notEqual(translated,message,locale+': '+message);assert.ok(value.includes(translated),locale+': visible '+message);}
+  const providerCall=c.t('Call transporter');assert.notEqual(providerCall,'Call transporter');
+  assert.ok(text(c.CapacityTruckContact({truck:{...truck,driverPhone:'',providerPhone:'+251911111111'}})).includes(providerCall));
   assert.ok(value.includes(truck.driver+' · @'+truck.handle));assert.ok(!value.includes(truck.provider));
   assert.ok(text(c.CapacityTruckDetails({truck:{...truck,handle:''}})).includes(truck.driver+' · '+truck.provider));
   assert.ok(!c.translated.includes(truck.driver)&&!c.translated.includes(truck.provider)&&!c.translated.includes('@'+truck.handle),'record identities remain unaltered');
@@ -129,16 +136,16 @@ test('truck-only modal sizing keeps its map center and leaves sixteen-pixel view
  }
 });
 
-test('sample vehicle identity uses its published number and configuration, while route contact opens business signup',()=>{
+test('sample vehicle identity uses its published number and configuration with only the public profile action',()=>{
  const truck=fixture({account_is_demo:true,vehicle_make:'Isuzu',vehicle_model:'NPR',platform_number:'LG-TRK-007',provider_handle:'north-freight'});
  const c=components(),details=c.CapacityTruckDetails({truck,examplesDisclosed:true}),body=text(details);
  assert.ok(body.includes('LG-VEH-007 · '+c.t(truck.configuration)));assert.match(body,/@north-freight/);assert.doesNotMatch(body,/Example vehicle|Example network/);
- const contact=c.CapacityTruckContact({truck,profile:false,example:true,onOpenProfile:()=>{}});
+ const contact=c.CapacityTruckContact({truck,profile:false,onOpenProfile:()=>{}});
  const links=nodes(contact).filter(n=>n.type==='Link');
- assert.ok(links.some(link=>link.props.href==='/signup?from=capacity&setup=business'));
+ assert.equal(links.length,1);
  const publicProfile=links.find(link=>link.props.href.params?.handle==='north-freight');
  assert.deepEqual(publicProfile.props.href.params,{handle:'north-freight',origin:'capacity'});
- const granted=c.CapacityTruckContact({truck,profile:true,example:false,onOpenProfile:()=>{}});
+ const granted=c.CapacityTruckContact({truck,profile:true,onOpenProfile:()=>{}});
  assert.deepEqual(nodes(granted).find(n=>n.type==='Link').props.href.params,{handle:'north-freight',origin:'capacity',vehicle:'LG-VEH-007'});
  assert.deepEqual(c.calls,[]);
 });

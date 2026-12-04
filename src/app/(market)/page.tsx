@@ -91,7 +91,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
       if(!workspace)redirect('/app/business/account');
       if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Your Dispatch Network"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/workspaces"><Text message="Switch workspace"/></Link></main></>;
       if(!workspace.permissions.capacity){
-        licenceRequired=workspace.kind==='BROKER';
+        licenceRequired=workspace.kind==='BROKER'&&workspace.permissions.owner;
         capacityDenied=true;
       }
       scope=`${user.id}:${workspace.id}:${workspace.membershipRevision}`;

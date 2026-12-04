@@ -69,6 +69,13 @@ test('selected truck feedback stays readable through location denial and refresh
     await page.screenshot({path:path.join(captures,`selected-${width}.png`),scale:'css'});
   }
   await page.getByRole('button',{name:'Close map signal details'}).click();
+  await expect(capacityDetails(page)).toHaveCount(0);
+  await assertReadableFeedback(page);
+  if(info.project.name==='mobile-chromium'){
+    const zoomOut=await page.locator('.leaflet-control-zoom-out').boundingBox();
+    expect(zoomOut?.width).toBeGreaterThanOrEqual(44);
+    expect(zoomOut?.height).toBeGreaterThanOrEqual(44);
+  }
   // Hold a real viewport request, then fail it. The selected record must survive
   // both states, and retry must return to the actual local capacity adapter.
   let release:(()=>void)|undefined;

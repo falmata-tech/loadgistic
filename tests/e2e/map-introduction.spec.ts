@@ -4,6 +4,7 @@ import type {Browser,Page} from 'playwright-core';
 import {readFileSync} from 'node:fs';
 import {openCapacityFilterDialog} from './capacity-drawer-helper';
 const heading=capacityIntroduction.title;
+const previewHeading=capacityIntroduction.privatePreviewTitle;
 
 test('introduction stays above a usable map across screen sizes and languages',async({page}:{page:Page},info:{project:{name:string};outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);
@@ -12,12 +13,15 @@ test('introduction stays above a usable map across screen sizes and languages',a
  const sizes=mobile?[[320,640],[390,844],[760,900]]:[[761,900],[1024,768],[1280,800],[1920,1080]];
  for(const [width,height] of sizes){
   await page.setViewportSize({width,height});await page.locator('main').evaluate(el=>el.scrollTop=0);
-  await expect(page.getByRole('heading',{level:1,name:heading,exact:true})).toBeVisible();
+  const introHeading=page.getByRole('heading',{level:1,name:previewHeading,exact:true});
+  await expect(introHeading).toHaveCount(1);
+  if(width>760)await expect(introHeading).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.public-app-context')).toHaveCount(0);
   await expect(page.locator('.leaflet-container')).toBeVisible();
   const intro=await page.locator('.market-introduction').boundingBox(),map=await page.locator('.public-map-shell').boundingBox();
   expect(intro).not.toBeNull();expect(map!.y).toBeGreaterThanOrEqual(intro!.y+intro!.height);
-  const signup=await page.getByTestId('private-capacity-entry').locator(':scope > section').boundingBox();
+  const signup=await page.getByTestId('private-capacity-entry').getByRole('link',{name:'Build your own network',exact:true}).boundingBox();
   expect(signup).not.toBeNull();
   expect(map!.y+map!.height).toBeLessThanOrEqual(signup!.y+2);
   expect(map!.height).toBeGreaterThanOrEqual(Math.min(width<=760?320:360,height*.37));
@@ -42,7 +46,7 @@ test('introduction stays above a usable map across screen sizes and languages',a
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   await page.locator('main').evaluate(el=>el.scrollTop=0);
   await page.locator('.language-picker select:visible').selectOption(locale);
-  await expect(page.locator('.market-introduction h1')).toHaveText(messages[heading]);
+  await expect(page.locator('.market-introduction h1')).toHaveText(messages[previewHeading]);
   const intro=page.locator('.market-introduction');
   expect(await intro.evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
