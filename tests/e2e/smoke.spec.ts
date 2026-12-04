@@ -9,6 +9,7 @@ import {auditOpenTrackingProgress} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
 import {capacityDetails,capacityIdentity,expectCapacityDetailLayout,openCapacityFilters,openCapacityFilterDialog} from './capacity-drawer-helper';
 import { test, expect } from './browser-test';
+import type {Locator} from 'playwright-core';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {randomInt,randomUUID} from 'node:crypto';
 import path from 'node:path';
@@ -93,6 +94,26 @@ async function findCapacitySignal(page:any,query:Record<string,string>,predicate
     cursor=result.nextCursor;
   }
   return null;
+}
+
+async function expectPaintedCapacityRoute(signal:Locator,timeout=5_000){
+  const deadline=Date.now()+timeout;
+  await expect(signal).toBeAttached({timeout});
+  await expect.poll(()=>signal.evaluateAll(elements=>{
+    if(elements.length!==1)return false;
+    const path=elements[0];
+    if(!(path instanceof SVGGeometryElement)||!path.isConnected||!(path.getTotalLength()>0))return false;
+    const map=path.closest('.leaflet-container'),matrix=path.getScreenCTM(),style=getComputedStyle(path);
+    const strokeWidth=parseFloat(style.strokeWidth);
+    if(!map||!matrix||style.visibility!=='visible'||style.display==='none'||style.stroke==='none'
+      ||!(strokeWidth>0)||!(Number(style.strokeOpacity)>0)||!(Number(style.opacity)>0))return false;
+    // A horizontal or vertical SVG centerline has a zero axis, even when painted.
+    const bounds=path.getBoundingClientRect(),viewport=map.getBoundingClientRect();
+    const strokeX=strokeWidth*Math.hypot(matrix.a,matrix.c)/2,strokeY=strokeWidth*Math.hypot(matrix.b,matrix.d)/2;
+    return viewport.width>0&&viewport.height>0
+      &&bounds.right+strokeX>viewport.left&&bounds.left-strokeX<viewport.right
+      &&bounds.bottom+strokeY>viewport.top&&bounds.top-strokeY<viewport.bottom;
+  }),{timeout:Math.max(1,deadline-Date.now()),message:'The current route has a painted SVG stroke within the map'}).toBe(true);
 }
 
 test('public entry makes capacity immediately usable without an account',async({page}:{page:any})=>{
@@ -614,10 +635,10 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   for(const target of truckSummaryTargets){expect(target.width).toBeGreaterThanOrEqual(44);expect(target.height).toBeGreaterThanOrEqual(44);}
   await expect(capacityDetails(page,'Current Location')).toBeVisible();
   const partialAvailabilitySignal=page.locator('.map-current-route.capacity-partial');
-  await expect(partialAvailabilitySignal).toBeVisible();
+  await expectPaintedCapacityRoute(partialAvailabilitySignal);
   await expect(partialAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
-  const interactiveSignal=page.locator('.map-interactive-signal').first();
-  await expect(interactiveSignal).toBeVisible();
+  const interactiveSignal=partialAvailabilitySignal.and(page.locator('.map-interactive-signal'));
+  await expect(interactiveSignal).toBeAttached();
   await page.getByRole('button',{name:'Close map signal details'}).click();
   await interactiveSignal.focus();await page.keyboard.press('Enter');
   const signalInspector=page.locator('.capacity-info-card');
@@ -660,7 +681,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(emptyTruck).toBeTruthy();
   await page.goto(`/capacity?truck=${encodeURIComponent(emptyTruck.id)}`);
   const emptyAvailabilitySignal=page.locator('.map-current-route.capacity-empty');
-  await expect(emptyAvailabilitySignal).toBeVisible({timeout:30_000});
+  await expectPaintedCapacityRoute(emptyAvailabilitySignal,30_000);
   await expect(emptyAvailabilitySignal).toHaveAttribute('stroke',capacityMapColors.planned);
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bempty\b/);
   await expect(page.locator('.capacity-truck-map-marker.selected strong')).toHaveCount(0);
