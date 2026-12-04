@@ -69,6 +69,11 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 - Make layout and interaction hierarchy carry the explanation. Keep helper text
   short and use it for decisions, consequences and genuinely unfamiliar actions;
   do not cover weak structure with paragraphs that narrate the screen.
+- Keep the next action within easy reach. Put a deeper related task in a focused
+  view when it would otherwise bury the primary action below a long page. Keep
+  the current record and a visible return path in view, and restore the user's
+  selection, filters and place when they return. Review scroll and tab focus at
+  320 CSS pixels and in the affected native view.
 - A first-use or empty state must say what is missing, why it matters and the
   next useful action. An empty Capacity map must still orient a new provider or
   driver and lead them into publishing their first signal; never leave them to

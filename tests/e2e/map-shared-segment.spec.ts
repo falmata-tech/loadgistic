@@ -52,10 +52,10 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
     {
       // Keep the shared leg in the open map after fitting the complete service.
-      const map=await page.locator('.public-map-canvas').boundingBox(),line=await page.locator('.map-current-route').boundingBox();
+      const map=await page.locator('.public-capacity-map .leaflet-container').boundingBox(),line=await page.locator('.map-current-route').boundingBox();
       const dx=map.x+map.width*.5-line.x-line.width/2,dy=map.y+map.height*.65-line.y-line.height/2;
       const start=await page.evaluate(()=>{
-        const box=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
+        const box=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
         for(const fx of [.2,.3,.4])for(const fy of [.5,.6,.4]){
           const point={x:Math.round(box.left+box.width*fx),y:Math.round(box.top+box.height*fy)};
           const target=document.elementFromPoint(point.x,point.y);
@@ -92,7 +92,7 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     await expect.poll(async()=>{const value=await page.locator('.map-current-route').evaluate((el:SVGPathElement)=>JSON.stringify([el.getAttribute('d'),el.getScreenCTM()]));stableFrames=value===lastMatrix?stableFrames+1:0;lastMatrix=value;return stableFrames;},{intervals:[150,150,150,150]}).toBeGreaterThanOrEqual(3);
     const geometry=await page.evaluate(()=>{
       const current=document.querySelector<SVGPathElement>('.map-current-route')!,regular=document.querySelector<SVGPathElement>('.map-regular-corridor')!;
-      const map=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
+      const map=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
       const at=(path:SVGPathElement,t:number)=>path.getPointAtLength(path.getTotalLength()*t).matrixTransform(path.getScreenCTM()!);
       const exposed=(path:SVGPathElement,p:{x:number;y:number})=>p.x>map.left+15&&p.x<map.right-15&&p.y>map.top+15&&p.y<map.bottom-15&&document.elementFromPoint(p.x,p.y)===path;
       const preferredSamples=Array.from({length:1201},(_,i)=>at(regular,i/1200));
@@ -124,7 +124,7 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
   }
   // Consume inspection gestures only; ordinary background double-tap remains usable.
   const background=await page.evaluate(()=>{
-    const box=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
+    const box=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
     for(const fx of [.2,.4,.6,.8])for(const fy of [.3,.5,.7,.8]){
       const point={x:Math.round(box.left+box.width*fx),y:Math.round(box.top+box.height*fy)};
       const target=document.elementFromPoint(point.x,point.y);

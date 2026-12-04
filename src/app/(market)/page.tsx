@@ -108,7 +108,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     try{laneFilters=savedLaneFilters(mapQuery);}catch{/* Invalid searches cannot become saved lanes. */}
   }
   return <><PublicSiteIdentity/><PublicHeader user={user}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
-    <header className="market-introduction">
+    <header className={`market-introduction${user?'':' market-visitor-introduction'}`}>
       <h1>{discoveryWorkspace&&broker?broker.name:<Text message={privateView&&user?capacityIntroduction.privateTitle:capacityIntroduction.title}/>}</h1>
       {!discoveryWorkspace&&<p><Text message={privateView&&user?capacityIntroduction.privateDescription:capacityIntroduction.webDescription}/></p>}
       {canViewShared?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">

@@ -139,7 +139,16 @@ test('broker creates a pending load and shares link/code before a provider conne
   const results=await found;
   expect(results.status()).toBe(200);
   expect((await results.json()).data.sessions.map((row:{id:string})=>row.id)).toEqual([sessionId]);
-  await page.getByRole('button',{name:new RegExp(jobReference)}).click();
+  const trackingResult=page.getByRole('button',{name:new RegExp(jobReference)});
+  await trackingResult.click();
+  const backToSessions=page.getByRole('button',{name:'Back',exact:true});
+  await expect(backToSessions).toBeFocused();
+  await expect(backToSessions).toBeInViewport();
+  await backToSessions.click();
+  await expect(trackingResult).toBeFocused();
+  await expect(trackingResult).toHaveAttribute('aria-expanded','false');
+  await expect(searchReference).toHaveValue(jobReference);
+  await trackingResult.click();
   mark('BROKER_ISSUE_LINK');const issued=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}/links`&&response.request().method()==='POST',{timeout:25000});
   await page.getByRole('checkbox',{name:'Include approximate location when the provider has enabled it.',exact:true}).check();
   await page.getByRole('button',{name:'Create Tracking link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;

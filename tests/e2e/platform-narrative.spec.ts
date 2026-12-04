@@ -109,7 +109,7 @@ test('native About stays audience-led in four supported languages and preserves 
     await page.getByRole('link',{name:translated(catalog,platformAbout.audiences[0].action),exact:true}).click();
     await expect(page.getByRole('radio',{name:translated(catalog,'Plan freight with your transporters'),exact:true})).toBeChecked();
     await page.goto('http://localhost:8084/');
-    await expect(page.getByRole('heading',{name:translated(catalog,capacityIntroduction.title),exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:translated(catalog,capacityIntroduction.title),exact:true})).toHaveCount(0);
     await expect(page.getByRole('tab',{name:translated(catalog,'Find Transporters'),exact:true})).toHaveAttribute('aria-selected','true');
     await page.getByRole('tab',{name:translated(catalog,'Private Capacity Network'),exact:true}).click();
     await expect(page.getByRole('tab',{name:translated(catalog,'Private Capacity Network'),exact:true})).toHaveAttribute('aria-selected','true');

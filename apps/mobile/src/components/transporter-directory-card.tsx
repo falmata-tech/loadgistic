@@ -84,7 +84,6 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
     {truck.routes.length?truck.routes.map((r,i)=><View style={s.corridor} key={i}><RouteStops kind="regular" stops={directoryCorridorLabels(r)}/></View>):<Text style={s.meta}>{t('No preferred route published.')}</Text>}
     {Boolean(truck.routes.length||provider.base)&&<Text style={s.meta}>{t(truck.routes.length?'The vehicle pin marks its preferred corridor.':'The pin marks the transporter’s base city.')}</Text>}
    </View>}
-   <View style={s.metrics}>{stat(provider.history.brokers,'Connected brokers','users',true)}{stat(provider.history.deliveries,'Deliveries completed on Loadgistic','tracking')}</View>
    {!truck&&<View style={s.section}><View style={s.fleetHeader}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Fleet vehicles')}</Text><Text style={s.meta}>{number(provider.trucks.length)}</Text></View>
     {directoryVehicleRows(provider.trucks).map(v=><Pressable accessibilityRole="button" key={v.id} onPress={()=>choose(v.id)} style={s.vehicleRow}>
      <DirectoryMarkerArt group={[directoryEntryArt(provider,v)]} compact/><View style={s.vehicleText}><Text style={s.rowName}>{v.name}</Text><Text style={s.meta}>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</Text></View>
@@ -92,11 +91,12 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
     </Pressable>)}
     {!provider.trucks.length&&<Text style={s.meta}>{t('No public vehicles yet.')}</Text>}
    </View>}
+   <View style={s.metrics}>{stat(provider.history.brokers,'Connected brokers','users',true)}{stat(provider.history.deliveries,'Deliveries completed on Loadgistic','tracking')}</View>
    {directoryProviderDocuments(provider).length>0&&<View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Reviewed provider documents')}</Text><View style={s.proofList}>{directoryProviderDocuments(provider).map(label=><View key={label} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(label)}</Text></View>)}</View></View>}
    {!truck&&Boolean(provider.serviceRoutes?.length)&&<View><Pressable accessibilityRole="button" accessibilityState={{expanded:coverageFor===provider.handle}} style={s.back} onPress={()=>setCoverageFor(coverageFor===provider.handle?'':provider.handle)}>{icon('route',16)}<Text style={s.backText}>{t('Service coverage')} ({provider.serviceRoutes!.length})</Text></Pressable>{coverageFor===provider.handle&&provider.serviceRoutes!.map((route,i)=><View style={s.corridor} key={i}><RouteStops kind="regular" stops={directoryCorridorLabels(route)}/></View>)}</View>}
   </ScrollView>
   {actions&&<View style={s.actions}>{!handle&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
-   {(business||!signedIn)&&link(business?(provider.example?'/?view=private':privatePartnersHref('find',provider.handle,workspaceId)):'/signup?setup=business',business&&provider.example?'Private Capacity Network':'Add to your network',true)}</View>}
+   {(business||!signedIn)&&link(business?(provider.example?'/?view=private':privatePartnersHref('find',provider.handle,workspaceId)):'/signup?setup=business',business&&provider.example?'Private Capacity Network':'Add to network',true)}</View>}
  </View>;
  return expanded?<Modal transparent animationType="slide" visible onRequestClose={()=>setExpanded(false)}>
   <View style={[s.backdrop,{paddingTop:insets.top+20,paddingBottom:insets.bottom}]}><Pressable accessible={false} importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onPress={()=>setExpanded(false)}/>{card}</View>
@@ -125,5 +125,5 @@ const s=StyleSheet.create({
  back:{flexDirection:'row',alignItems:'center',gap:5,minHeight:44,alignSelf:'flex-start'},backText:{fontSize:13,fontWeight:'700',color:palette.bluePressed},
  actions:{flexDirection:'row',alignItems:'stretch',gap:8,paddingVertical:8,paddingHorizontal:12,borderTopWidth:1,borderColor:palette.borderSoft},
  action:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,paddingVertical:7,paddingHorizontal:7,minHeight:44,borderWidth:1,borderColor:palette.borderSoft,borderRadius:9,backgroundColor:palette.surface},
- actionLabel:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.ink,textAlign:'center',flexShrink:1},primary:{backgroundColor:palette.blue,borderColor:palette.blue},primaryLabel:{color:palette.surface}
+ actionLabel:{fontWeight:'700',fontSize:13,lineHeight:17,color:palette.ink,textAlign:'center',flexShrink:1,minWidth:0,flexWrap:'wrap'},primary:{backgroundColor:palette.blue,borderColor:palette.blue},primaryLabel:{color:palette.surface}
 });

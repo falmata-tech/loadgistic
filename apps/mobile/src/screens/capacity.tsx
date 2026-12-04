@@ -235,7 +235,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
   const networkHref=privateEmpty?(business?privatePartnersHref('find','',business.workspaceId):account?.networkHref):undefined;
   return <View style={styles.screen}>
     {(showModeSwitch||business)&&<View style={styles.intro}>
-      <Text accessibilityRole="header" numberOfLines={workspaceName?1:undefined} style={styles.title}>{workspaceName||t(business?capacityIntroduction.privateTitle:capacityIntroduction.title)}</Text>
+      {(workspaceName||!showModeSwitch)&&<Text accessibilityRole="header" numberOfLines={workspaceName?1:undefined} style={styles.title}>{workspaceName||t(capacityIntroduction.privateTitle)}</Text>}
       {showModeSwitch&&<View style={styles.modeTabs} accessibilityRole="tablist">
         {([['open','Find Transporters'],['private','Private Capacity Network']] as const).map(([value,label])=>{
           const isSelected=mode===value;

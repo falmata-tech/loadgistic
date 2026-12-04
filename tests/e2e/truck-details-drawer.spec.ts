@@ -47,6 +47,12 @@ async function cameraView(page:any){
  });
 }
 
+type CameraView=Awaited<ReturnType<typeof cameraView>>;
+function sameCamera(actual:CameraView,expected:CameraView){
+ // Leaflet rounds the pixel center when an odd-width map changes columns.
+ return actual.zoom===expected.zoom&&Math.hypot(actual.x-expected.x,actual.y-expected.y)<=1;
+}
+
 test('selected vehicle has a readable inspector and an attached exit restoring the filtered camera',async({page}:{page:any},info:any)=>{
  test.setTimeout(120000);
  const {truck,cleanup}=await currentPairModalFixture(page);
@@ -115,7 +121,7 @@ test('selected vehicle has a readable inspector and an attached exit restoring t
  await regular.click();expect(await card.evaluate((el:HTMLElement)=>getComputedStyle(el).getPropertyValue('--signal-color'))).toBe('#526276');await expect(card).toContainText('Both directions');await expect(card.locator('.signal-route-stops')).toHaveText(/Addis Ababa.*Adama/);
  await page.screenshot({path:info.outputPath('regular-modal.png')});
  await card.getByRole('button',{name:'Close map signal details'}).click();await expect(marker).toBeVisible();
- expect(await cameraView(page)).toEqual(before);
+ expect(sameCamera(await cameraView(page),before)).toBe(true);
  const markerBox=await marker.boundingBox(),exitBox=await exit.boundingBox();expect(exitBox.width).toBe(44);expect(exitBox.height).toBe(44);
  expect(exitBox.x).toBeGreaterThan(markerBox.x+markerBox.width/2);expect(exitBox.x).toBeLessThan(markerBox.x+markerBox.width);
  await page.screenshot({path:info.outputPath('attached-exit.png')});
@@ -137,7 +143,8 @@ test('selected vehicle has a readable inspector and an attached exit restoring t
   // Changing the selected camera must not change the saved return position.
   await page.locator('.leaflet-control-zoom-in').click();
   await exit.focus();await page.keyboard.press('Enter');await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
-  await expect.poll(()=>cameraView(page)).toEqual(camera);expect(page.url()).toBe(url);
+  await expect.poll(async()=>sameCamera(await cameraView(page),camera)).toBe(true);
+  expect(page.url()).toBe(url);
  }
  await page.getByRole('button',{name:'Search transporters',exact:true}).click();await expect(search).toHaveValue('Unsubmitted draft');
  }finally{await cleanup();}

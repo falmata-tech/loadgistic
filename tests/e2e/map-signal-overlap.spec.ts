@@ -58,7 +58,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
       }
       if(info.project.name.includes('mobile')){
         // Collapse details and pan the boundary into the open map on a phone.
-        const map=await page.locator('.public-map-canvas').boundingBox(),line=await page.locator(current).boundingBox();
+        const map=await page.locator('.public-capacity-map .leaflet-container').boundingBox(),line=await page.locator(current).boundingBox();
         const start={x:map.x+map.width*.5,y:map.y+map.height*.5};
         const dx=map.x+map.width*.35-line.x,dy=map.y+map.height*.55-line.y-line.height/2;
         const pane=page.locator('.leaflet-map-pane'),before=await pane.getAttribute('style');
@@ -83,7 +83,7 @@ test('coincident Planned routes and Preferred coverage remain separately tappabl
         // forced click; card/controls must not obscure the candidate.
         const point=await signal.evaluate((element:SVGPathElement)=>{
           const path=element as SVGPathElement,length=path.getTotalLength(),matrix=path.getScreenCTM()!;
-          const map=document.querySelector('.public-map-canvas')!.getBoundingClientRect();
+          const map=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
           for(let i=0;i<300;i++){
             const raw=path.getPointAtLength(length*i/300).matrixTransform(matrix);
             const p={x:Math.round(raw.x),y:Math.round(raw.y)};
