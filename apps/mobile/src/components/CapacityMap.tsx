@@ -452,7 +452,7 @@ const styles=StyleSheet.create({
  vehicleHeader:{padding:9,gap:6,borderBottomWidth:1,borderBottomColor:palette.borderSoft},
  headerAction:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,paddingHorizontal:7,paddingVertical:4,borderWidth:1,borderColor:palette.borderSoft,borderRadius:8},
  headerActionText:{fontSize:12,lineHeight:16,color:palette.bluePressed,fontWeight:'700',flexShrink:1},
- phoneInspector:{flexGrow:0,flexShrink:1,maxHeight:'59%',borderTopWidth:1,borderTopColor:palette.borderSoft,backgroundColor:palette.surface},
+ phoneInspector:{flexGrow:0,flexShrink:1,maxHeight:'64%',borderTopWidth:1,borderTopColor:palette.borderSoft,backgroundColor:palette.surface},
  phoneMenu:{flexGrow:0},
  phoneMenuContent:{alignItems:'stretch',paddingHorizontal:8,paddingVertical:6,gap:6},
  phoneControl:{width:116},

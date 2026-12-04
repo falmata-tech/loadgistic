@@ -39,7 +39,7 @@ test('vehicle actions retain the profile and use only published callback phones'
  assert.deepEqual(nodes(tree).find(node=>node.type==='Link').props.href,{pathname:'/transporter',params:{handle:'public-provider',origin:'capacity'}});
  nodes(tree).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link').props.onPress();assert.equal(dismissed,true);
  const inlineLink=nodes(c.CapacityTruckContact({truck:fixture(),inline:true})).find(node=>node.type==='Pressable'&&node.props.accessibilityRole==='link');
- assert.equal(Array.isArray(inlineLink.props.style),false);assert.equal(inlineLink.props.style.minHeight,44);
+ assert.equal(Array.isArray(inlineLink.props.style),false);assert.equal(inlineLink.props.style.minHeight,44);assert.equal(inlineLink.props.style.minWidth,142);
  const absent=fixture({assigned_driver_phone:'',contact_phone:'',phone:'+251911111111',driver_phone:'+251933333333'});
  assert.equal(nodes(c.CapacityTruckContact({truck:absent})).filter(node=>node.props?.accessibilityRole==='button').length,0);
  assert.ok(text(c.CapacityTruckContact({truck:absent})).includes('Transporter profile'));

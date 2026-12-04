@@ -50,10 +50,10 @@ export function CapacityTruckContact({truck,profile=false,hideProfile=false,rout
  return <View style={!inline&&styles.contact}>
   <View style={[styles.contactRow,inline&&styles.inlineActions]}>
    {!routeOnly&&!hideProfile&&!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
-    <Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.profile,inline&&styles.inlineButton])}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
+    <Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.profile,inline&&styles.inlineProfile])}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
    </Link>}
    {signup&&<Link href="/signup?from=capacity&setup=business" asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={styles.call}><AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(routeOnly?'Contact transporter':'Contact')}</Text></Pressable></Link>}
-   {!!destination&&<Pressable accessibilityRole="button" onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={[styles.call,inline&&styles.inlineButton]}>
+   {!!destination&&<Pressable accessibilityRole="button" onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={[styles.call,inline&&styles.inlineCall]}>
     <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{t(routeOnly?'Contact transporter':truck.driverPhone?'Call driver':'Call')}</Text>
    </Pressable>}
    {additionalActions}
@@ -109,7 +109,8 @@ const styles=StyleSheet.create({
  contact:{paddingHorizontal:12,paddingVertical:6,borderTopWidth:1,borderColor:palette.borderSoft,backgroundColor:'#fff'},
  contactRow:{flexDirection:'row',gap:8},
  inlineActions:{flexWrap:'wrap',gap:5},
- inlineButton:{flex:0,maxWidth:'100%',paddingHorizontal:8},
+ inlineProfile:{minWidth:142,paddingHorizontal:8},
+ inlineCall:{minWidth:92,paddingHorizontal:8},
  profile:{flex:1,minHeight:44,minWidth:44,borderWidth:1,borderColor:palette.border,borderRadius:8,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,padding:6},
  actionText:{color:palette.blue,fontSize:13,lineHeight:18,fontWeight:'700',flexShrink:1,textAlign:'center'},
  call:{flex:1,minHeight:44,minWidth:44,padding:6,borderRadius:8,backgroundColor:palette.blue,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6},
