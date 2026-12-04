@@ -28,6 +28,11 @@ export function BusinessPartners({workspace,initialView,initialQuery=''}:{worksp
    window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
   }
  }
+ function closeForNavigation(event:React.MouseEvent<HTMLDivElement>){
+  if(event.button!==0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+  const link=event.target instanceof Element?event.target.closest('a[href]'):null;
+  if(link&&!link.getAttribute('target'))close();
+ }
  return <><button ref={trigger} type="button" className="button secondary small" aria-haspopup="dialog" onClick={()=>{setVisited(true);setOpen(true);}}><UsersRound aria-hidden="true"/><Text message="Manage partners"/></button>
   {visited?<dialog ref={dialog} className={`${styles.dialog} ${styles.partnersDialog}`} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();close();}}>
    <header className={styles.partnersHeader}>
@@ -38,7 +43,7 @@ export function BusinessPartners({workspace,initialView,initialQuery=''}:{worksp
      <button type="button" className="icon-button" aria-label={t('Close')} onClick={close}><X aria-hidden="true"/></button>
     </div>
    </header>
-   <div ref={scroller} className={styles.partnersContent}><AccountNetwork activeView={open} workspace={workspace} canShareVehicles={false} canViewPrivateCapacity={workspace.permissions.capacity} initialView={initialView==='find'?'FIND':'CONNECTIONS'} initialQuery={initialQuery}/>
+   <div ref={scroller} className={styles.partnersContent} onClickCapture={closeForNavigation}><AccountNetwork activeView={open} workspace={workspace} canShareVehicles={false} canViewPrivateCapacity={workspace.permissions.capacity} initialView={initialView==='find'?'FIND':'CONNECTIONS'} initialQuery={initialQuery}/>
     {workspace.permissions.capacity&&workspace.permissions.team?<section className={styles.invite}><InviteTransporter/><p className="meta"><Text message="After signup, find the transporter here and send a connection request."/></p></section>:null}</div>
   </dialog>:null}</>;
 }
