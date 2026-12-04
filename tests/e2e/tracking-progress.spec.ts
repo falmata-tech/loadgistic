@@ -2,6 +2,7 @@ import {createRegisteredTrackingShipment as createProviderShipment,cleanupTracki
 import {auditOpenTrackingProgress} from './audit-helpers';
 import {auditDeleteVehicles} from './audit-helpers';
 import {test,expect} from './browser-test';
+import type {Response as PlaywrightResponse} from 'playwright-core';
 import {readFileSync} from 'node:fs';
 import {translateMessage} from '../../src/lib/i18n/core.js';
 import {localAuditService,checked,auditProvider,auditTrackingOwnerLogin} from './audit-helpers';
@@ -65,10 +66,25 @@ test('Tracking shows saved progress, explicit pending choice and problem recover
     expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipmentId).single()).operational_status).toBe('CREATED');
     async function save(label:string,status:string){
       if(['LOADING','UNLOADING'].includes(status))await page.locator('input[name=proof]').setInputFiles('public/icon-192.png');
-      const response=page.waitForResponse((r:any)=>r.request().isNavigationRequest()&&new URL(r.url()).pathname===`/app/provider-shipments/${shipmentId}`&&new URL(r.url()).searchParams.has('success'));
-      await page.getByRole('button',{name:`Save ${label}`,exact:true}).click();expect((await response).status()).toBe(200);await (await response).finished();
-      await expect(page.locator('.alert.success')).toBeVisible();await auditOpenTrackingProgress(page);
+      const shipmentPath=`/app/provider-shipments/${shipmentId}`,statusPath=`/api/provider-shipments/${shipmentId}/status`;
+      const destination=page.waitForResponse((response:PlaywrightResponse)=>{
+        const request=response.request(),submit=request.redirectedFrom();
+        return request.isNavigationRequest()&&request.method()==='GET'&&new URL(request.url()).pathname===shipmentPath
+          &&submit?.method()==='POST'&&new URL(submit.url()).pathname===statusPath;
+      });
+      await page.getByRole('button',{name:`Save ${label}`,exact:true}).click();
+      const saved=await destination;
+      const submitted=await saved.request().redirectedFrom()?.response();
+      expect(submitted?.status()).toBe(303);
+      expect(saved.status()).toBe(200);
+      expect(new URL(saved.url()).searchParams.get('success')).toBe('Tracking status updated.');
+      await saved.finished();
+      // Repeated saves reuse the redirect URL and flash. The current status changes on every step.
+      const current=page.getByRole('region',{name:'Shipment progress',exact:true}).locator('.status');
+      await expect(current).toHaveClass(new RegExp(`\\b${status.toLowerCase()}\\b`),{timeout:15_000});
+      await expect(page.locator('.alert.success')).toHaveText('Tracking status updated.');
       expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipmentId).single()).operational_status).toBe(status);
+      await auditOpenTrackingProgress(page);
     }
     await save('Loading','LOADING');await expect(steps).toHaveCount(1);await expect(steps.nth(0)).toContainText('En route');await expect(steps.nth(0)).toContainText('Next');
     await panel.screenshot({path:info.outputPath('tracking-loading.png')});
