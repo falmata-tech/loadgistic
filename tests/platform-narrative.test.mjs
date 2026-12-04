@@ -43,7 +43,7 @@ test('the homepage leads with network coordination and About explains each audie
   assert.match(platformAbout.body,/a vehicle with room to spare on a route you need.*manages the vehicle and driver.*decides who sees.*follow the shipment once both sides agree/i);
   assert.deepEqual(platformAbout.audiences.map(audience=>audience.id),['shipping','individual','company']);
   assert.match(platformAbout.audiences[0].facts[2][1],/Find transporters.*invite the ones you already work with/);
-  assert.match(platformAbout.audiences[0].facts[0][1],/shares a vehicle with your business.*authorized teammates.*Your Dispatch Network/);
+  assert.match(platformAbout.audiences[0].facts[0][1],/shares a vehicle with your business.*authorized teammates.*your dispatch network/);
   assert.match(platformAbout.audiences[0].facts[1][1],/Brokers.*expiring tracking link and code/);
   assert.match(platformAbout.audiences[1].facts[0][1],/available space.*routes.*permission to operate/);
   const gpsCopy=platformAbout.audiences[2].facts[1][1];
