@@ -1,4 +1,5 @@
 import {nativeNetworkDestination,withNetworkReturn} from '../navigation/network-return';
+import {customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask} from '../navigation/customer-app-link';
 import {privatePartnersHref} from '../../../../src/lib/partner-workspace.js';
 import {networkReturnIntent} from '../../../../src/lib/network-return-intent.js';
 import {useRef,useState} from 'react';
@@ -14,13 +15,15 @@ import {WorkspaceTaskHeader} from '../components/workspace-task';
 import {parseBusinessContext,type BusinessWorkspaceContext} from '../api/business-workspaces';
 
 export function businessHome(workspace:{permissions:{capacity:boolean;tracking:boolean}}|null|undefined){return workspace?.permissions.capacity?'/business-capacity':workspace?.permissions.tracking?'/business-tracking':'/business-account';}
-export default function BusinessWorkspaces({startBusiness=false,continuation}:{startBusiness?:boolean;continuation?:unknown}={}){
+export default function BusinessWorkspaces({startBusiness=false,continuation,customerContinuation}:{startBusiness?:boolean;continuation?:unknown;customerContinuation?:unknown}={}){
  const account=useAccount();
  if(account.busy)return <Page><LoadingSpinner/></Page>;
+ const customerTask=customerAppLinkTask(customerContinuation);
+ if(!account.session&&customerTask)return <Redirect href={customerAppLinkHref('/account',customerTask)}/>;
  if(!account.session)return <Redirect href={continuation&&networkReturnIntent(continuation)?withNetworkReturn('/account?from=capacity',continuation):startBusiness?'/account?from=business-setup':'/account?from=workspaces'}/>;
- return <WorkspaceChoice key={account.session.user.id} startBusiness={startBusiness} continuation={networkReturnIntent(continuation)}/>;
+ return <WorkspaceChoice key={account.session.user.id} startBusiness={startBusiness} continuation={networkReturnIntent(continuation)} customerTask={customerTask}/>;
 }
-function WorkspaceChoice({startBusiness,continuation}:{startBusiness:boolean;continuation:string}){
+function WorkspaceChoice({startBusiness,continuation,customerTask}:{startBusiness:boolean;continuation:string;customerTask:string}){
  const account=useAccount(),session=account.session!,{t}=useLanguage(),query=useAccountQuery<BusinessWorkspaceContext>('/api/business-workspaces'),eligibility=useAccountQuery<{canCreateProvider:boolean}>('/api/mobile/onboarding');
  const [creating,setCreating]=useState(startBusiness),[name,setName]=useState(''),[handle,setHandle]=useState(''),[city,setCity]=useState(''),[kind,setKind]=useState('BROKER'),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [saved,setSaved]=useState(false),lock=useRef(false),expectedSelection=useRef<{id:string|null;createdBroker:boolean}|null>(null);
@@ -43,7 +46,7 @@ function WorkspaceChoice({startBusiness,continuation}:{startBusiness:boolean;con
    }
    const createdBroker=expectedSelection.current?.createdBroker;
    expectedSelection.current=null;
-   const target=continuation?nativeNetworkDestination(updated,continuation):'';
+   const target=customerTask?customerAppLinkDestination(updated,customerTask,false):continuation?nativeNetworkDestination(updated,continuation):'';
    if(target)router.replace(target);
    else if(createdBroker&&updated.user.selectedBusinessWorkspace)router.replace(privatePartnersHref('find','',updated.user.selectedBusinessWorkspace.id));
    else if(updated.user.role==='CUSTOMER'&&updated.user.selectedBusinessWorkspace)router.replace(businessHome(updated.user.selectedBusinessWorkspace));

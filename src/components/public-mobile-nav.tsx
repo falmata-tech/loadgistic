@@ -5,7 +5,7 @@ import {usePathname,useRouter} from 'next/navigation';
 import {FileText,LockKeyhole,MoreHorizontal,X} from 'lucide-react';
 import {Localized,Text} from './localization';
 import {aboutDestination,activeSiteDestination,memberDestinations,phonePrimaryDestinations,publicDestinations,visitorDestinations,type SiteDestination,type SiteNavigationUser} from './site-navigation';
-import {AppInstallLink} from './app-install';
+import {AppInstallLink,GooglePlayLink} from './app-install';
 import styles from './public-navigation.module.css';
 
 export function PublicMobileNav({user,documentNavigation=false}:{user:SiteNavigationUser|null;documentNavigation?:boolean}){
@@ -40,7 +40,7 @@ export function PublicMobileNav({user,documentNavigation=false}:{user:SiteNaviga
    {utilityItems.map(item=>link(item))}
    {link(aboutDestination)}
    </>}
-   <div className={styles.legal}>{installLink}<NavigationLink href="/privacy" aria-current={pathname==='/privacy'?'page':undefined}><LockKeyhole aria-hidden="true"/><span><Text message="Privacy"/></span></NavigationLink><NavigationLink href="/terms" aria-current={pathname==='/terms'?'page':undefined}><FileText aria-hidden="true"/><span><Text message="Terms"/></span></NavigationLink></div>
+   <div className={styles.legal}>{installLink}<GooglePlayLink/><NavigationLink href="/privacy" aria-current={pathname==='/privacy'?'page':undefined}><LockKeyhole aria-hidden="true"/><span><Text message="Privacy"/></span></NavigationLink><NavigationLink href="/terms" aria-current={pathname==='/terms'?'page':undefined}><FileText aria-hidden="true"/><span><Text message="Terms"/></span></NavigationLink></div>
   </Localized>
   <Localized as="nav" copy={["aria-label"]} className="public-mobile-nav" aria-label="Mobile navigation">
    {primary.map(item=>link(item))}
@@ -53,7 +53,7 @@ export function PublicMobileNav({user,documentNavigation=false}:{user:SiteNaviga
     {moreUtility.length?<div className={styles.group} aria-hidden="true"/>:null}
     {moreUtility.map(item=>link(item))}
     {link(aboutDestination)}
-    {installLink}
+    <GooglePlayLink onOpen={()=>setMenuOpen(false)}/>
     <div className={styles.legal}><NavigationLink href="/privacy" aria-current={pathname==='/privacy'?'page':undefined}><Text message="Privacy"/></NavigationLink><NavigationLink href="/terms" aria-current={pathname==='/terms'?'page':undefined}><Text message="Terms"/></NavigationLink></div></div></div>:null}
  </>;
 }

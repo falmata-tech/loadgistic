@@ -1,11 +1,13 @@
 import {directoryClusterZoom} from '../../../../src/lib/directory-cluster-zoom.js';
-import {directoryCalloutLayout} from '../../../../src/lib/directory-callout-layout.js';
+import {directoryCalloutLayout,directoryMarkerDimensions} from '../../../../src/lib/directory-callout-layout.js';
 import {directoryGroupKind,type DirectoryMarker,type Point} from '../../../../src/lib/transporter-directory.ts';
 
 type Bounds={left:number;top:number;right:number;bottom:number};
-export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point[],viewport:Point,controls:Bounds[],insideFleet=false){
+export function nativeDirectoryPinLayout(groups:DirectoryMarker[][],points:Point[],viewport:Point,controls:Bounds[],providerKey?:string,selectedKey?:string){
  const records=groups.map((members,index)=>({
-  key:members[0].key,kind:directoryGroupKind(members),count:members.length,point:points[index],priority:insideFleet&&members[0].company,
+  key:members[0].key,kind:directoryGroupKind(members),count:members.length,point:points[index],
+  priority:members[0].key===providerKey||members.some(member=>member.key===selectedKey),
+  size:directoryMarkerDimensions(members.length===1&&Boolean(members[0].truck),members.length===1&&members[0].key===selectedKey).size,
  }));
  const byKey=new Map(groups.map((members,index)=>[members[0].key,{members,point:points[index]}]));
  const {pins,unplaced}=directoryCalloutLayout(records,viewport,controls);

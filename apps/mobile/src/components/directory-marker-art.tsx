@@ -1,13 +1,16 @@
 import {Image,StyleSheet,Text,View} from 'react-native';
 import {SvgXml} from 'react-native-svg';
-import {directoryDriverSvg,directoryGarageSvg,directoryMarkerArt,directoryClusterStyle,directoryClusterRoleSvg,type DirectoryArtSubject} from '../../../../src/lib/directory-marker-art';
+import {directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryMarkerArt,directoryClusterStyle,directoryClusterRoleSvg,type DirectoryArtSubject} from '../../../../src/lib/directory-marker-art';
+import {directoryMarkerDimensions} from '../../../../src/lib/directory-callout-layout.js';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
+import {AppIcon} from './app-icon';
+import {palette} from './ui';
 
-export function DirectoryMarkerArt({group,compact=false,insideFleet=false}:{group:DirectoryArtSubject[];compact?:boolean;insideFleet?:boolean}){
+export function DirectoryMarkerArt({group,compact=false,insideFleet=false,selected=false}:{group:DirectoryArtSubject[];compact?:boolean;insideFleet?:boolean;selected?:boolean}){
  const {t}=useLanguage();
- const {garage,driver,image}=directoryMarkerArt(group),size=compact?36:60;
- const face=compact?32:50,main=compact?26:43,badge=compact?16:25;
+ const {garage,driver,vehicle,image}=directoryMarkerArt(group),dimensions=directoryMarkerDimensions(vehicle,selected);
+ const size=compact?36:dimensions.size,face=compact?32:dimensions.face,main=face-7,badge=compact?16:Math.round(size*.36);
  const style=directoryClusterStyle(garage,insideFleet);
  if(group.length>1){
   const role=t(style.label);
@@ -18,16 +21,20 @@ export function DirectoryMarkerArt({group,compact=false,insideFleet=false}:{grou
   </View>;
  }
  return <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.wrap,{width:size,height:size}]}>
-  <View style={[styles.face,{width:face,height:face,borderRadius:garage?(compact?8:12):face/2,borderWidth:compact?2:3,borderColor:style.fill}]}>
-   {garage?<SvgXml xml={directoryGarageSvg} width={face-(compact?6:8)} height={face-(compact?6:8)}/>:image?<Image source={{uri:apiOrigin+image}} resizeMode="contain" style={{width:main,height:main}}/>:<SvgXml xml={directoryDriverSvg} width={main} height={main}/>}
+  <View style={[styles.face,selected&&styles.selected,{width:face,height:face,borderRadius:garage?(compact?8:12):face/2,borderWidth:compact?2:selected?4:3,borderColor:style.fill}]}>
+   {garage?<SvgXml xml={directoryGarageSvg} width={main} height={main}/>:driver?<SvgXml xml={directoryDriverSvg} width={main} height={main}/>:image?<Image source={{uri:apiOrigin+image}} resizeMode="contain" style={{width:main,height:main}}/>:<SvgXml xml={directoryCabinSvg} width={main} height={main}/>}
   </View>
-  {driver&&Boolean(image||garage)&&<View style={styles.driver}><SvgXml xml={directoryDriverSvg} width={badge} height={badge}/></View>}
+  {vehicle&&Boolean(image)&&<View style={styles.driver}><SvgXml xml={directoryCabinSvg} width={badge} height={badge}/></View>}
+  {selected&&<View style={[styles.close,vehicle&&styles.vehicleClose]}><AppIcon name="close" size={12} color={palette.surface}/></View>}
  </View>;
 }
 const styles=StyleSheet.create({
  cluster:{borderWidth:2,alignItems:'center',justifyContent:'center'},clusterCount:{fontSize:18,lineHeight:21,fontWeight:'800',textAlign:'center',fontVariant:['tabular-nums']},clusterRole:{fontSize:9,lineHeight:12,fontWeight:'700',textAlign:'center'},
  wrap:{position:'relative',justifyContent:'center',alignItems:'center'},
  face:{backgroundColor:'white',alignItems:'center',justifyContent:'center',overflow:'hidden'},
- driver:{position:'absolute',left:0,bottom:0},
+ selected:{shadowColor:palette.ink,shadowOpacity:.25,shadowOffset:{width:0,height:2},shadowRadius:4},
+ driver:{position:'absolute',left:1,bottom:1,borderWidth:1,borderColor:palette.borderSoft,borderRadius:5,backgroundColor:palette.surface},
+ close:{position:'absolute',right:0,top:0,width:22,height:22,borderRadius:11,borderWidth:2,borderColor:palette.surface,backgroundColor:palette.ink,alignItems:'center',justifyContent:'center'},
+ vehicleClose:{top:15},
 
 });

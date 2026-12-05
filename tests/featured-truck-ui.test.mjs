@@ -16,7 +16,7 @@ test('public Featured cards lead with account identity and link to that provider
   assert.match(venue,/provider\.fleet_size/);
   assert.match(venue,/provider\.public_capacity_available&&provider\.map_href/);
   assert.match(venue,/Transporter profile/);
-  assert.match(venue,/View available vehicles/);
+  assert.match(venue,/Explore example vehicles/);
   assert.doesNotMatch(venue,/truck\.driver_portrait_url/);
   assert.doesNotMatch(venue,/Disc3/);
   assert.match(venue,/entry\.type==='PROGRAMME_BREAK'/);

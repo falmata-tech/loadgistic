@@ -10,6 +10,11 @@ active release checkpoint in `docs/PROGRESS.md` first, then the applicable secti
 of `docs/PRODUCTION_AUTHORITY.md`. Existing source, target, artifact and approval
 records remain authoritative; this skill grants no additional permission.
 
+Before any release build or reuse of a signed artifact, apply the pre-build
+check in `docs/operations/RELEASE_SCOPE_REGISTER.md`. Reconcile the latest owner
+decisions with the candidate and other branches, and resolve scope questions
+before committing time to packaging or release CI.
+
 Resume the first incomplete dependency. Distinguish local implementation, focused
 tests, agent-led visual/workflow review, terminal same-source CI, signing and
 actual publication. Follow the October 22 visual-review rule in `AGENTS.md`;
@@ -44,7 +49,10 @@ Load provider detail only for the selected operation:
   user/private-file flows after promotion.
 - Android/Play: `docs/operations/GOOGLE_PLAY_SETUP.md`, the exact candidate's
   signing review and the current required installed-device checks. Verify track,
-  version, review state and tester link; tester eligibility is not enrollment.
+  version, review state and tester link. Reconcile the 12-person allowlists and
+  protect uninterrupted Closed enrollment. Review every depicted screen before
+  building, capture replacements from the installed candidate, and verify the
+  shared Play listing on both tracks. Keep the Internal opt-in link private.
 - Repeated release waste: the matching entry in `docs/AGENT_LESSONS.md`; improve
   the measured cause without adding unrelated features or redundant approvals.
 

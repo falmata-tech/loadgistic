@@ -1,5 +1,6 @@
-import {networkTrackingOrigin} from '../../../src/lib/tracking-sessions/network-origin.js';
+import {businessTrackingListQuery,networkTrackingOrigin} from '../../../src/lib/tracking-sessions/network-origin.js';
 import {nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
 import {networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  const calls=[],account={session,busy,error:'',request:async()=>({}),requestCode:async()=>'synthetic-handoff',verifyCode:async()=>account.session};
  const router={navigate:href=>calls.push({method:'navigate',href}),replace:href=>calls.push({method:'replace',href}),setParams:next=>{calls.push({method:'setParams',params:next});Object.assign(params,next);},canGoBack:()=>false};
  const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
- const common={BusinessPartners:'BusinessPartners',networkTrackingOrigin,withNetworkReturn,nativeNetworkDestination,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
+ const common={BusinessPartners:'BusinessPartners',businessTrackingListQuery,networkTrackingOrigin,customerLinkUuid,customerTrackingPage,withNetworkReturn,nativeNetworkDestination,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
   useAccount:()=>account,useLocalSearchParams:()=>params,useGlobalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
   StyleSheet:{create:value=>value,absoluteFill:{}},Keyboard:{dismiss(){},addListener:()=>({remove(){}})},palette:{ink:'#0b1d3a'},
   languages:[],BackgroundNoticeLayout:{},navigationHeaderEdges:()=>['top'],blockChatReading(){},useChatUpdates:()=>({unreadCount:0,open(){}}),
@@ -166,7 +167,7 @@ test('actual provider Home defaults to authorized work, orders Market last and r
   [{drivesTruck:false,canManageFleet:false},['market']],
  ]){
   const view=runtime({session:provider(capabilities)}),screen=view.compile('../src/screens/account.tsx',{DriverHome:view.draftPane('capacity'),FleetScreen:view.draftPane('vehicles'),PublicCapacityHome:view.draftPane('market')}).default;
-  const tree=view.render(screen),tabs=find(tree,'WorkspaceTabs');assert.equal(tabs.props.value,ids[0]);assert.deepEqual(tabs.props.items.map(item=>item.id),ids);assert.equal(tabs.props.items.at(-1).message,'Find New Transporters');assert.equal(tabs.props.balanced,true);assert.equal(find(tree,'Pane').props.name,ids[0]);
+  const tree=view.render(screen),tabs=find(tree,'WorkspaceTabs');assert.equal(tabs.props.value,ids[0]);assert.deepEqual(tabs.props.items.map(item=>item.id),ids);assert.equal(tabs.props.items.at(-1).message,'Discover Transporters');assert.equal(tabs.props.balanced,true);assert.equal(find(tree,'Pane').props.name,ids[0]);
   view.params.tab='market';const explicit=view.render(screen);assert.equal(find(explicit,'WorkspaceTabs').props.value,'market');assert.ok(find(explicit,'Pane',node=>node.props.name==='market'));
  }
 });
@@ -305,4 +306,21 @@ test('business members and new verified users reach business setup without a per
  assert.equal(view.render(account,{},false).type,'ChooseUsername');
  view.account.session={...pending,state:'JOIN_FLEET'};delete view.params.setup;
  assert.equal(view.render(account,{},false).type,'ChooseUsername');
+});
+
+test('linked business Tracking resumes its page and rejects a detail from a different selected workspace',()=>{
+ const id='11111111-1111-4111-8111-111111111111',workspaceId='22222222-2222-4222-8222-222222222222';
+ const workspace={id:workspaceId,permissions:{tracking:true,capacity:false},membershipRevision:2};
+ const view=runtime({session:provider({role:'CUSTOMER',selectedBusinessWorkspace:workspace}),params:{page:'3'}}),requests=[];
+ const screen=view.compile('../src/screens/business-tracking.tsx',{BusinessTrackingSessions:'BusinessTrackingSessions',
+  useAccountQuery:path=>{requests.push(path);return {data:null,loading:true};},useForegroundRefresh:()=>{}});
+ view.render(screen.default);
+ assert.deepEqual(requests,[`/api/business-workspaces/${workspaceId}/tracking?page=3`]);
+ view.params.id=id;view.params.workspace=id;requests.length=0;
+ assert.equal(find(view.render(screen.BusinessShipment),'Redirect').props.href,'/link-unavailable');
+ assert.deepEqual(requests,[]);
+ view.params.workspace=workspaceId;
+ const detail=view.render(screen.BusinessShipment);
+ assert.deepEqual(requests,[`/api/business-workspaces/${workspaceId}/tracking/${id}`]);
+ assert.equal(find(detail,'AppLink').props.href,'/business-tracking?page=3');
 });

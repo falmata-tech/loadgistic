@@ -34,6 +34,7 @@ function harness(name){
   '@/lib/capacity-map-loading.js':{capacityVehicleIdentity,currentCapacitySelection,loadCapacityMapWindow:()=>{throw Error('Unexpected map fetch');},reconcileCapacityMapWindow:()=>{throw Error('Unexpected map reconciliation');}},
   '@/lib/location-privacy.js':{BUSINESS_SEARCH_PRIVACY_KM:20,obscureCoordinate:()=>{throw Error('Unexpected location');},isValidCoordinate:()=>true},
   './capacity-configuration-picker':{CapacityConfigurationPicker:'Configuration'},'./capacity-multi-options':{CapacityMultiOptions:'Options'},'./ethiopia-place-input':{EthiopiaPlaceInput:'Place'},
+  './dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},
   './date-picker':{DateTimePicker:'DateTimePicker'},'./public-capacity-map':{PublicCapacityMap:'Map'},'./map-truck-details':{MapTruckIdentity:'VehicleIdentity',MapTruckDocuments:'VehicleDocuments'},'./loading-state':{LoadingIndicator:'Loading'},
   './capacity-search-results':{CapacitySearchResults:'Results',CapacityDocumentFilters:'Documents'}
  };
@@ -220,23 +221,38 @@ test('the profile worker retains its page and result without another request whe
  }finally{view.close();}
 });
 
-test('web availability query mode changes only successful form fields and leaves reported location independent',()=>{
+test('Dispatch coverage switches between area and route and clears incompatible journey controls',()=>{
  const view=harness('public-capacity-feed');try{
-  const props={...feedProps,query:{currentAreaPlaceRef:'area-ref',currentArea:'Addis Ababa',currentAreaRadiusKm:'50',originPlaceRef:'origin-ref',origin:'Adama',destinationPlaceRef:'destination-ref',destination:'Dire Dawa',directionMode:'EITHER',truckCityPlaceRef:'point-ref',truckCity:'Sebeta',locationSource:'GPS'}};
+  const props={...feedProps,apiPath:'/api/business-workspaces/11111111-1111-4111-8111-111111111111/capacity',query:{providers:'partner-a,partner-b',routeScope:'CURRENT',status:'PARTIAL',originPlaceRef:'origin-ref',origin:'Adama',destinationPlaceRef:'destination-ref',destination:'Dire Dawa',directionMode:'EITHER',truckCityPlaceRef:'point-ref',truckCity:'Sebeta',locationSource:'GPS'}};
   let tree=view.render(props);
+  find(tree,'Localized',node=>node.props['aria-label']==='Vehicle filters').props.onClick();tree=view.render();
   const groups=nodes(tree).filter(node=>node.type==='details'&&node.props['data-filter-section']);
-  assert.deepEqual(groups.map(node=>node.props['data-filter-section']),['vehicle','location','availability','more']);
-  assert.deepEqual(groups.map(node=>Boolean(node.props.open)),[true,false,false,false]);
-  assert.ok(nodes(groups[0]).includes(groups[1]),'Vehicle location sits inside Vehicle');
-  assert.equal(find(groups[1],'Place',node=>node.props.placeRefName==='truckCityPlaceRef').props.defaultPlaceRef,'point-ref');
+  assert.deepEqual(groups.map(node=>node.props['data-filter-section']),['providers','vehicle','location','availability','more']);
+  assert.deepEqual(groups.map(node=>Boolean(node.props.open)),[false,true,false,false,false]);
+  assert.ok(nodes(groups[1]).includes(groups[2]),'Vehicle location sits inside Vehicle');
+  assert.equal(find(groups[2],'Place',node=>node.props.placeRefName==='truckCityPlaceRef').props.defaultPlaceRef,'point-ref');
+  assert.equal(find(groups[0],'DispatchProviderFilter').props.value,'partner-a,partner-b');
   const mode=value=>find(tree,'button',node=>nodes(node).some(child=>child.type==='Text'&&child.props.message===value));
-  assert.equal(mode('Route').props['aria-pressed'],true,'existing route links open their route query');
+  const scope=()=>find(tree,'select',node=>node.props.name==='routeScope');
+  assert.equal(mode('Route'),undefined);
+  assert.equal(mode('Area'),undefined);
+  assert.deepEqual(nodes(scope()).filter(node=>node.type==='option').map(node=>node.props.value),['','CURRENT','PLANNED','PREFERRED']);
+  assert.equal(find(tree,'Options',node=>node.props.name==='status').props.options.some(([value])=>value==='FULL'),false);
   let area=find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA'),route=find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE');assert.equal(area.props.disabled,true);assert.equal(route.props.disabled,false);
-  mode('Area').props.onClick();tree=view.render();area=find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA');route=find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE');assert.equal(area.props.disabled,false);assert.equal(route.props.disabled,true);assert.equal(route.props.hidden,true);assert.equal(find(route,'Options',node=>node.props.name==='stopOption'),undefined);assert.ok(find(find(tree,'details',node=>node.props['data-filter-section']==='more'),'Options',node=>node.props.name==='stopOption'),'Stops stay outside the inactive route fieldset');
-  assert.equal(find(area,'Place').props.placeRefName,'currentAreaPlaceRef');assert.equal(find(area,'Place').props.defaultPlaceRef,'area-ref');assert.equal(find(area,'select').props.defaultValue,'50');assert.equal(find(route,'Place').props.defaultPlaceRef,'origin-ref','inactive route fields remain mounted with saved draft values');assert.ok(find(tree,'Place',node=>node.props.placeRefName==='truckCityPlaceRef'));
-  mode('Route').props.onClick();tree=view.render();assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE').props.disabled,false);assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA').props.disabled,true);assert.equal(nodes(tree).some(node=>node.props?.name==='availabilityGeometry'||node.props?.name==='preferredOnly'),false);
+  scope().props.onChange({target:{value:'PLANNED'}});tree=view.render();
+  assert.equal(find(tree,'Place',node=>node.props.placeRefName==='originPlaceRef').props.defaultPlaceRef,'origin-ref');
+  assert.equal(find(tree,'Options',node=>node.props.name==='status').props.value,'');
+  scope().props.onChange({target:{value:'PREFERRED'}});tree=view.render();assert.equal(mode('Route').props['aria-pressed'],true);
+  mode('Area').props.onClick();tree=view.render();area=find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA');route=find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE');assert.equal(area.props.disabled,false);assert.equal(route.props.disabled,true);assert.equal(route.props.hidden,true);
+  assert.equal(find(tree,'input',node=>node.props.name==='geometry').props.value,'RADIUS');assert.equal(find(area,'Place').props.placeRefName,'currentAreaPlaceRef');assert.equal(find(route,'Place').props.defaultPlaceRef,'');
+  assert.ok(!find(tree,'Place',node=>node.props.placeRefName==='truckCityPlaceRef'));assert.ok(!find(tree,'Options',node=>['status','stopOption','freshness','locationSource'].includes(node.props.name)));
+  mode('Route').props.onClick();tree=view.render();assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='geometry').props.value,'ROUTE');
+  scope().props.onChange({target:{value:'PLANNED'}});tree=view.render();assert.equal(mode('Area'),undefined);assert.equal(find(tree,'Options',node=>node.props.name==='status').props.options[1][1],'Partly reserved');assert.equal(find(tree,'DispatchProviderFilter').props.value,'partner-a,partner-b');
  }finally{view.close();}
 });
-test('web starts with an Area query and collapses unused physical vehicle location',()=>{
- const view=harness('public-capacity-feed');try{const tree=view.render({...feedProps,query:{}});assert.equal(find(tree,'button',node=>nodes(node).some(child=>child.type==='Text'&&child.props.message==='Area'))?.props['aria-pressed'],true);assert.ok(!find(tree,'details',node=>node.props['data-filter-section']==='location').props.open);}finally{view.close();}
+test('web preview starts with a route, and retains existing area deep links',()=>{
+ const view=harness('public-capacity-feed');try{
+  let tree=view.render({...feedProps,query:{}});assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE').props.disabled,false);assert.ok(!find(tree,'details',node=>node.props['data-filter-section']==='location').props.open);
+  tree=view.render({...feedProps,query:{currentAreaPlaceRef:'area',currentArea:'Adama'}});assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA').props.disabled,false);assert.ok(!find(tree,'DispatchProviderFilter'));
+ }finally{view.close();}
 });

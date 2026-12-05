@@ -9,6 +9,7 @@ import { Page, Title, Copy, Field, Button, ErrorText, palette, LoadingSpinner } 
 import {Choices} from '../components/choices';
 import {WorkspaceAction,WorkspaceFact,WorkspaceTaskHeader} from '../components/workspace-task';
 import {parseBusinessDirectory,type BusinessWorkspaceDirectory,type BusinessMember} from '../api/business-workspaces';
+import {ExampleVisibilitySetting} from '../components/example-visibility-setting';
 import AccountDetails from './account-details';
 import AccountSecurity from './account-security';
 import {BusinessDocuments} from '../components/business-documents';
@@ -65,7 +66,7 @@ function Account({workspaceId}:{workspaceId:string}){
     {group.signOut&&<Button secondary message="Sign out" onPress={()=>{void account.signOut().then(()=>router.replace('/account')).catch(error=>setError(error instanceof Error?error.message:t('Could not confirm sign out. Please try again.')));}}/>}
    </View>)}
   </>}
-  {task==='PERSONAL'&&<AccountDetails embedded/>}
+  {task==='PERSONAL'&&<><AccountDetails embedded/><ExampleVisibilitySetting/></>}
   {task==='SECURITY'&&<AccountSecurity embedded/>}
   {data&&task==='DETAILS'&&<BusinessDetails data={data} onChanged={changed}/>}
   {data&&task==='DOCUMENTS'&&data.workspace.permissions.owner&&<BusinessDocuments workspaceId={workspaceId} canManage/>}

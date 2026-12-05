@@ -24,6 +24,15 @@ test('HTTP group parsing rejects repeated keys and only the sole incompatible fu
  assert.throws(()=>capacityFilterParams(new URLSearchParams('minAvailablePercent=40&minAvailablePercent=50')),/INVALID_CAPACITY_FILTER/);
  for(const value of ['status=EMPTY&status=PARTIAL','status=PARTIAL&loadType=FTL','vehicleCategory=Cargo+van&vehicleCategory=Pickup+truck','locationSource=GPS&locationSource=MANUAL'])assert.throws(()=>capacityFilterParams(new URLSearchParams(value)),/INVALID_CAPACITY_FILTER/);
 });
+test('Dispatch provider selection and Preferred coverage use the business query only',()=>{
+ const business={business:true};
+ const preferred=capacityFilterParams(new URLSearchParams('providers=Fleet-b,fleet-a,FLEET-B&routeScope=PREFERRED&geometry=RADIUS&currentAreaPlaceRef=selected'),business);
+ assert.equal(preferred.providers,'fleet-a,fleet-b');
+ assert.equal(preferred.geometry,'RADIUS');
+ assert.equal(preferred.routeScope,'PREFERRED');
+ for(const query of ['providers=fleet-a','routeScope=PREFERRED&geometry=ROUTE'])assert.throws(()=>capacityFilterParams(new URLSearchParams(query)),/INVALID_CAPACITY_FILTER/);
+ for(const query of ['providers=fleet-a&providers=fleet-b','providers=fleet-a,','providers=fleet-a%2Fsub','routeScope=PREFERRED','routeScope=PREFERRED&geometry=RADIUS&directionMode=DIRECT','routeScope=PREFERRED&geometry=ROUTE&currentAreaPlaceRef=selected','routeScope=PREFERRED&geometry=RADIUS&status=FULL','routeScope=PREFERRED&geometry=ROUTE&locationSource=GPS','routeScope=PREFERRED&geometry=ROUTE&nearLat=9&nearLng=38'])assert.throws(()=>capacityFilterParams(new URLSearchParams(query),business),/INVALID_CAPACITY_FILTER/);
+});
 test('bounded configuration allowlist exactly matches the established catalog',()=>{
  const catalog=readFileSync(new URL('../src/lib/vehicle-configurations.ts',import.meta.url),'utf8').matchAll(/\{ name: '([^']+)', image:/g);
  assert.deepEqual([...CAPACITY_FILTER_CHOICES.vehicleCategory].sort(),[...catalog].map(match=>match[1]).sort());

@@ -1,5 +1,6 @@
 import {routeBadgePoint} from '../../../../src/lib/capacity-route-style.js';
 import { offsetSignalPath,signalLaneZoom,signalLaneLimit } from '../../../../src/lib/map-signal-offset.js';
+import {preferredCoverageAnchor} from '../../../../src/lib/transporter-directory.ts';
 import type { CapacitySignal, SignalPoint } from '../api/public-capacity.ts';
 export type LngLat=[number,number];
 export function project([longitude,latitude]:LngLat,zoom:number) {
@@ -10,6 +11,7 @@ export function unproject({x,y}:{x:number;y:number},zoom:number):LngLat {const s
 const coordinates=(points:SignalPoint[]):LngLat[]=>points.map(p=>[p.longitude,p.latitude]);
 const close=(points:LngLat[])=>points.length?[...points,points[0]]:points;
 export function markerLocation(item:CapacitySignal):LngLat|null {
+ if(item.matchedPreferred){const coverage=item.regular[0];return coverage?preferredCoverageAnchor(coverage.geometry,coordinates(coverage.points)):null;}
  if(item.currentVisible&&item.latitude!==null&&item.longitude!==null)return[item.longitude,item.latitude];
  if(item.currentVisible&&item.geometry==='ROUTE'&&item.currentPoints.length>=2){
   const points=coordinates(item.currentPoints),lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1]));

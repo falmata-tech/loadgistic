@@ -42,7 +42,7 @@ test('retired selection stays unselected with owner lock until the assigned driv
   // The retained choice has no published report. The map must not invent one.
   await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('button',{name:'Edit approximate location'})).toContainText('Not set');
   expect(checked(await db.from('telematics_location_sources').select('source,manual_latitude,manual_longitude,selected_by,precision_km,revision').eq('vehicle_id',vehicles[0]).single())).toEqual(legacyBefore);
-  await expect(page.getByRole('button',{name:'Edit planned capacity: Off Duty'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit current capacity: Off Duty'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Edit approximate location'}).first()).toBeVisible();
   checked(await db.rpc('update_fleet_driver_access',{actor_user_id:owner.id,command:{driver_user_id:driver.id,vehicle_id:vehicles[0],can_manage_capacity:false,can_manage_tracking:true}}));
   await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByTestId('restricted-driver-map')).toContainText('Choose GPS or Phone');

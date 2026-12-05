@@ -68,7 +68,7 @@ test('Capacity details humanize enum display while preserving status and Off Dut
  const record={id,view:'CAPACITY',platform_number:'LG-002',status:'PARTIAL',visibility:'PRIVATE_NETWORK',availability_geometry:'ROUTE',make:'Make',model:'Model',owner_name:'Fleet'};
  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record}});
  const tree=await page({params:Promise.resolve({view:'capacity',id}),searchParams:Promise.resolve({})});
- assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Your Dispatch Network'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
+ assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Dispatch Vehicles'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
  const form=all(tree,'form').find(n=>n.props.action===`/api/admin/records/capacity/${id}`);assert.ok(form);assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='OFF_DUTY'));
 });
 test('Driver Open owner names the exact organization kind missing from the bounded Driver projection',async()=>{

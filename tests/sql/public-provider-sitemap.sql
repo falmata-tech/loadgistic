@@ -27,7 +27,7 @@ begin
   previous:=item.handle;
  end loop;
  update public.company_pages set directory_listed=false where provider_profile_id=provider_id;
- if exists(select from public.public_transporter_sitemap('') where handle=account_handle) then raise exception 'DIRECTORY_WITHDRAWAL_IGNORED';end if;
+ if not exists(select from public.public_transporter_sitemap('') where handle=account_handle) then raise exception 'LEGACY_DIRECTORY_FLAG_STILL_CONTROLS_INDEX';end if;
  update public.company_pages set directory_listed=true,published=false where provider_profile_id=provider_id;
  if exists(select from public.public_transporter_sitemap('') where handle=account_handle) then raise exception 'UNPUBLISHED_ACCOUNT_INDEXED';end if;
  update public.company_pages set published=true where provider_profile_id=provider_id;

@@ -3,6 +3,11 @@ import {buildExampleNetworkGeneration} from './example-network-generation.mjs';
 import {FREIGHT_EXAMPLE_REPLACEMENTS,freightExampleReplacementSql} from './freight-vehicle-catalog.mjs';
 import {exampleFleetPreferences,localExampleUuid} from './example-network-fixtures.mjs';
 
+const localOnlyPreferences=new Map([['veh-trans-2',{
+  organizationId:localExampleUuid('org-transporter'),
+  preferred:[{key:'addis-local-distribution',scope:'TRUCK',stops:['osm:node/837433823','builtin:addis ababa']}]
+}]]);
+
 export function localExampleFreightSql(quote){
   const replacements=FREIGHT_EXAMPLE_REPLACEMENTS.filter(row=>row.scope==='local');
   return freightExampleReplacementSql()+`
@@ -23,7 +28,10 @@ export function localExampleGenerationSql({anchor,releaseId,quote}){
   });
   const generation=buildExampleNetworkGeneration({asOf:anchor,releaseId,inventory:sourceInventory});
   const preferences=exampleFleetPreferences();
-  const rows=generation.vehicles.map(row=>({...row,vehicle_id:localExampleUuid(row.vehicle),preferred:preferences.get(row.vehicle)}));
+  const rows=generation.vehicles.map(row=>{
+    const local=localOnlyPreferences.get(row.vehicle);
+    return {...row,vehicle_id:localExampleUuid(row.vehicle),preferred:local?.preferred??preferences.get(row.vehicle),preferredOrganization:local?.organizationId};
+  });
   return `
 select id from public.demo_world_control where id=1 for update;
 do $generation$
@@ -45,6 +53,8 @@ begin
    raise exception 'LOCAL_EXAMPLE_REPORTER_CHANGED %',e->>'vehicle';end if;
   bound:=e||jsonb_build_object('ids',jsonb_build_object('vehicle',v.id,'owner',owner_id,'driver',driver,'organization',v.organization_id,'profile',v.provider_profile_id));
   if e?'preferred' then
+   if e?'preferredOrganization' and v.organization_id is distinct from (e->>'preferredOrganization')::uuid then
+    raise exception 'LOCAL_EXAMPLE_CORRIDOR_OWNER_CHANGED %',e->>'vehicle';end if;
    perform pg_temp.apply_example_network_corridors(bound,array[v.id]);
   end if;
   if coalesce(c.market_status,c.status::text)='OFF_DUTY' then bound:=bound||'{"current":null,"plans":[],"preview":false}'::jsonb;

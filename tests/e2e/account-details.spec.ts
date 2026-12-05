@@ -177,7 +177,7 @@ test('a verified broker chooses only the business username and opens the private
   expect(before.data.username).toEqual(expect.any(String));
   await expect(page.getByText('@'+before.data.username,{exact:true})).toHaveCount(0);
   await page.goto('/?view=private');await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private');
-  const privateNetwork=page.getByRole('region',{name:'Your Dispatch Network',exact:true});
+  const privateNetwork=page.getByRole('region',{name:'Dispatch Vehicles',exact:true});
   await expect(privateNetwork).toBeVisible();
   await expect(privateNetwork).toContainText('Submit your business licence to activate your network.');
   await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');

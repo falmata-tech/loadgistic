@@ -132,8 +132,9 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   setInfo(null);
   onSelect(item);
  };
+ const coverageResults=items.some(item=>item.matchedPreferred);
  const clusterLabel=(status:CapacitySignal['status'],count:number,mine?:boolean)=>
-  `${mine?t('Your vehicles')+' · ':''}${t(capacityClusterLabel(status),{count})}`;
+  `${mine?t('Your vehicles')+' · ':''}${t(coverageResults?'{count} vehicles':capacityClusterLabel(status),{count})}`;
  const showPoint=async(point:VisiblePoint)=>{
   cameraIntent.current?.gesture();
   if(selected){open(locationChoice??currentChoice);return;}
@@ -317,7 +318,9 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  </View>}
  {area?<View style={styles.areaPlaces}>{routeNames?.map((point,index)=><Text key={index} style={styles.areaPlace}>{point.label}</Text>)}</View>:<View style={currentRoute?styles.compactStops:styles.routeStops}><RouteStops stops={(routeNames??[]).map(point=>point.label)} kind={regular?'regular':leg?'leg':'current'} routeIndex={paths[active.index]?.routeIndex??0} compact={currentRoute}/></View>}
  {currentRoute&&currentLoad?<Text style={styles.tripSpace}>{t(currentLoad)}</Text>:null}
- {currentRoute&&capacityMatchMessages(selected.matchSources).map(message=><Text key={message} style={styles.tripMeta}>{t(message)}</Text>)}
+ {currentRoute&&capacityMatchMessages(selected.matchSources?.filter(source=>source==='Current route')).map(message=><Text key={message} style={styles.tripMeta}>{t(message)}</Text>)}
+ {leg&&active&&paths[active.index]&&pathMatches(paths[active.index])&&<Text style={styles.tripMeta}>{t('Matched by Planned route')}</Text>}
+ {regular&&selected.matchedPreferred&&<Text style={styles.tripMeta}>{t(area?'Matched by Preferred area':'Matched by Preferred route')}</Text>}
  {currentRoute&&(selected.acceptsMultiPick||selected.acceptsMultiDrop)&&<Text style={styles.tripMeta}>{t(selected.acceptsMultiPick&&selected.acceptsMultiDrop?'Accepts multiple pickups and drops':selected.acceptsMultiPick?'Accepts multiple pickups':'Accepts multiple drops')}</Text>}
  {currentRoute&&selected.capacityConfirmationNeeded&&<Text style={styles.infoText}>{t('Confirm availability directly.')}</Text>}
  {currentRoute&&(trackingAction||routePhoto||exampleRoutePhoto)&&<View style={styles.currentActions}>
@@ -363,26 +366,28 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
     if(point.cluster===null&&!item)return null;
     const status=point.status||item!.status;
     const isOwn=point.mine||Boolean(item&&ownIds.has(item.id));
-    const percent=point.cluster===null&&item?availableSpacePercent(item.status,item.availablePercent,item.availablePercentReportedAt):null;
+    const coverage=point.cluster===null?item?.matchedPreferred:coverageResults;
+    const pinColor=coverage?colors.regular:capacityColors[status];
+    const percent=point.cluster===null&&item&&!coverage?availableSpacePercent(item.status,item.availablePercent,item.availablePercentReportedAt):null;
     const load=emptyShipmentPreferenceLabel(percent,item?.acceptedLoads);
     const position=item&&point.cluster===null?observedPosition(item):null;
     const device=position?capacityPositionSource(position):null;
     const source=position?capacityPositionSourceLabel(position):'';
     const pointLabel=point.cluster!==null
       ? (zoom<MAX_CAPACITY_ZOOM
-        ? `${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(capacityMarkerLabel(status))})}`
+        ? coverage?clusterLabel(status,point.count,isOwn):`${isOwn?t('Your vehicles')+'. ':''}${t('{count} {status} vehicles. Zoom in.',{count:point.count,status:t(capacityMarkerLabel(status))})}`
         : clusterLabel(status,point.count,isOwn))
-      : `${isOwn?t('Your vehicle')+', ':''}${item!.accountIsDemo&&!examplesDisclosed?t('Example vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${item!.matchedRoutes?.length||item!.plannedLegs?.length?t('Current route')+', ':''}${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${source?', '+t(source):''}`;
+      : coverage?`${item!.truck}, ${item!.driver}, ${t('Preferred coverage')}`:`${isOwn?t('Your vehicle')+', ':''}${item!.accountIsDemo&&!examplesDisclosed?t('Example vehicle')+', ':''}${item!.truck}, ${item!.driver}, ${item!.matchedRoutes?.length||item!.plannedLegs?.length?t('Current route')+', ':''}${percent===null?t('Available space not reported'):t('Available space: {percent}%',{percent})}${load?', '+t(load):''}${source?', '+t(source):''}`;
     const dimension=point.cluster!==null?58:selected?(isOwn?88:78):isOwn?64:54;
-    return <MarkerCallout key={point.key} id={point.key} lngLat={point.coordinate} size={[dimension,dimension]} color={capacityColors[status]} spread={!selected?offsets[point.key]:undefined} onPress={()=>void showPoint(point)}>
-     <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:capacityColors[status]},isOwn&&styles.ownCluster]:styles.markerContents}>
+    return <MarkerCallout key={point.key} id={point.key} lngLat={point.coordinate} size={[dimension,dimension]} color={pinColor} spread={!selected?offsets[point.key]:undefined} onPress={()=>void showPoint(point)}>
+     <View accessible accessibilityRole="button" accessibilityLabel={pointLabel} style={point.cluster!==null?[styles.cluster,{backgroundColor:pinColor},isOwn&&styles.ownCluster]:styles.markerContents}>
       {point.cluster!==null?<>
        <Text style={[styles.count,{color:'#fff'}]}>{point.count}</Text>
-       <Text style={[styles.clusterStatus,{color:'#fff'}]}>{t(capacityMarkerLabel(status))}</Text>
+       <Text style={[styles.clusterStatus,{color:'#fff'}]}>{t(coverage?'Vehicles':capacityMarkerLabel(status))}</Text>
        {isOwn&&<View pointerEvents="none" style={styles.ownBadge}><Text style={styles.ownBadgeText}>★</Text></View>}
       </>:<View style={[styles.truckWrap,isOwn&&styles.ownTruckWrap]}>
        {selectedId===item!.id&&<View pointerEvents="none" style={styles.selectedOutline}/>}
-       <View style={[styles.truck,selectedId===item!.id&&styles.selected,{borderColor:capacityColors[status]}]}>
+       <View style={[styles.truck,selectedId===item!.id&&styles.selected,{borderColor:pinColor}]}>
         <Image source={{uri:apiOrigin+vehicleConfigurationImage(item!.configuration)}} resizeMode="contain" style={styles.image}/>
        </View>
        {device&&<View pointerEvents="none" style={[styles.sourceBadge,{borderColor:locationSourceColor(item!.locationSource)}]}>
@@ -399,11 +404,11 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   <Pressable accessibilityRole="button" accessibilityLabel={t('Map key')} accessibilityState={{expanded:legendOpen}} onPress={()=>setLegendOpen(open=>!open)} style={styles.mapKeyToggle}><Text style={styles.mapKeyTitle}>{t('Map key')}</Text><AppIcon name={legendOpen?'chevronDown':'chevronUp'} size={14} color={palette.ink}/></Pressable>
   {legendOpen&&<ScrollView style={{flexShrink:1}} contentContainerStyle={styles.mapKeyItems}>
    {ownSignalIds.length>0&&<View style={styles.mapKeyItem}><Text style={{width:16,textAlign:'center',color:palette.ink}}>★</Text><Text style={styles.mapKeyText}>{t('Your vehicle')}</Text></View>}
-   <View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.EMPTY.color}]}/><Text style={styles.mapKeyText}>{t('Empty')}</Text></View>
+   {!coverageResults&&<><View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.EMPTY.color}]}/><Text style={styles.mapKeyText}>{t('Empty')}</Text></View>
    <View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.PARTIAL.color}]}/><Text style={styles.mapKeyText}>{t('Partial')}</Text></View>
    {(Boolean(privatePhotoWorkspaceId)||items.some(item=>item.status==='FULL'))&&<View style={styles.mapKeyItem}><View style={[styles.mapKeyDot,{backgroundColor:capacityStatusPresentation.FULL.color}]}/><Text style={styles.mapKeyText}>{t('Full')}</Text></View>}
    <View style={styles.mapKeyItem}><View style={styles.mapKeyLocation}/><Text style={styles.mapKeyText}>{t('Approximate location')}</Text></View>
-   <CapacityRouteKey kind="current"/><CapacityRouteKey kind="leg"/><CapacityRouteKey kind="leg" index={1}/>
+   <CapacityRouteKey kind="current"/><CapacityRouteKey kind="leg"/><CapacityRouteKey kind="leg" index={1}/></>}
    <View style={styles.mapKeyItem}><View style={styles.mapKeyPreferredArea}/><Text style={styles.mapKeyText}>{t('Preferred area')}</Text></View>
    <CapacityRouteKey kind="regular"/>
   </ScrollView>}

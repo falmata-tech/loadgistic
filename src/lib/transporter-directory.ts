@@ -1,9 +1,10 @@
 import {canonicalVehicleNumber} from './vehicle-number.js';
+import {serviceAreaContainsPoint} from './route-matching.js';
 
 export type Point=[number,number];
 export type DirectoryStop={label:string;point:Point};
-export type DirectoryTruck={id:string;name:string;number:string;configuration:string;ownership:boolean;licence:boolean;permission:boolean;routes:DirectoryStop[][]};
-export type DirectoryProvider={providerDocuments?:string[];serviceRoutes?:DirectoryStop[][];handle:string;name:string;example?:boolean;history:{brokers:number;deliveries:number};company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
+export type DirectoryTruck={id:string;name:string;number:string;configuration:string;ownership:boolean;licence:boolean;permission:boolean;routes:DirectoryStop[][];areas?:DirectoryStop[][]};
+export type DirectoryProvider={providerDocuments?:string[];serviceRoutes?:DirectoryStop[][];handle:string;name:string;example?:boolean;hasPublicProfile?:boolean;history:{brokers:number;deliveries:number};company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
 export type DirectoryPage={items:DirectoryProvider[];next:string|null};
 export type DirectoryMarker={key:string;name:string;point:Point;company:boolean;provider:DirectoryProvider;truck?:DirectoryTruck};
 
@@ -40,6 +41,16 @@ export function corridorMidpoint(route?:{point:Point}[]):Point|null{
  }
  return null;
 }
+
+export function preferredCoverageAnchor(geometry:'ROUTE'|'RADIUS',points:Point[]):Point|null{
+ if(geometry==='ROUTE')return corridorMidpoint(points.map(point=>({point})));
+ if(points.length<3)return null;
+ const first=points[0],last=points.at(-1)!;
+ const boundary=first[0]===last[0]&&first[1]===last[1]?points.slice(0,-1):points;
+ if(boundary.length<3)return null;
+ const [lng,lat]=boundary.reduce<Point>((sum,point)=>[sum[0]+point[0],sum[1]+point[1]],[0,0]);
+ return [lng/boundary.length,lat/boundary.length];
+}
 export function directoryFleet(provider:DirectoryProvider){
  return provider.company||(provider.totalTrucks??provider.trucks.length)>1;
 }
@@ -51,38 +62,35 @@ export function directorySelectedTruck(provider:DirectoryProvider|undefined,id:s
 }
 
 export function directoryMarkerLabel(marker:DirectoryMarker){
- if(!marker.truck)return marker.provider.name+' · @'+marker.provider.handle;
+ if(!marker.truck)return marker.provider.name==='@'+marker.provider.handle?marker.provider.name:marker.provider.name+' · @'+marker.provider.handle;
  return [marker.provider.name,'@'+marker.provider.handle,marker.truck.name,marker.truck.number].filter(Boolean).join(' · ');
 }
 
 export function directoryResultDetail(provider:DirectoryProvider,role:string,truck=directorySelectedTruck(provider,'')){
- return ['@'+provider.handle,truck?.number,role].filter(Boolean).join(' · ');
+ return [provider.name==='@'+provider.handle?'':'@'+provider.handle,truck?.number,role].filter(Boolean).join(' · ');
 }
 
-export function directoryGroupKind(group:Pick<DirectoryMarker,'company'>[]){
- return group[0]?.company?'company':'truck';
+export function directoryGroupKind(group:Pick<DirectoryMarker,'company'|'truck'>[]){
+ return group[0]?.company?'company':group[0]?.truck?'truck':'driver';
 }
 
 export function directoryGroupLabel(group:DirectoryMarker[],insideFleet:boolean){
  const area=directoryAreaGroup(group);
  if(directoryGroupKind(group)==='company')return area?'Fleet operators in this area':'Fleet operators';
- if(insideFleet)return area?'Vehicles in this area':'Fleet vehicles';
+ if(insideFleet&&directoryGroupKind(group)==='truck')return area?'Vehicles in this area':'Fleet vehicles';
  return area?'Independent drivers in this area':'Independent drivers';
 }
 
-export function directoryMarkers(providers:DirectoryProvider[],fleet?:DirectoryProvider,selectedTruck?:DirectoryTruck){
+export function directoryMarkers(providers:DirectoryProvider[],selectedProvider?:DirectoryProvider,selectedTruck?:DirectoryTruck){
  const items:DirectoryMarker[]=[];
- if(fleet){
-  const company=directoryFleet(fleet);
-  if(fleet.base&&(company||!fleet.trucks.length))items.push({key:fleet.handle,name:fleet.name,point:fleet.base,company,provider:fleet,truck:undefined});
-  for(const truck of selectedTruck?fleet.trucks.filter(vehicle=>vehicle.id===selectedTruck.id):fleet.trucks){
-   const point=corridorMidpoint(truck.routes[0])||fleet.base;
-   if(point)items.push({key:truck.id,name:truck.name,point,company:false,provider:fleet,truck});
+ for(const provider of selectedProvider?[selectedProvider]:providers){
+  const company=directoryFleet(provider);
+  const point=company?provider.base:provider.base||corridorMidpoint(provider.serviceRoutes?.[0]||provider.trucks[0]?.routes[0]);
+  if(point)items.push({key:provider.handle,name:provider.name,point,company,provider});
+  if(selectedProvider)for(const truck of selectedTruck?provider.trucks.filter(vehicle=>vehicle.id===selectedTruck.id):provider.trucks){
+   const point=corridorMidpoint(truck.routes[0])||provider.base;
+   if(point)items.push({key:truck.id,name:truck.name,point,company:false,provider,truck});
   }
- }else for(const provider of providers){
-  const single=directorySelectedTruck(provider,'');
-  const point=corridorMidpoint(single?.routes[0])||provider.base;
-  if(point)items.push({key:provider.handle,name:provider.name,point,company:directoryFleet(provider),provider,truck:single});
  }
  return items;
 }
@@ -95,7 +103,7 @@ export function directoryAreaGroup(markers:DirectoryMarker[]){
 export function directoryGroups(markers:DirectoryMarker[]){
  const groups=new Map<string,DirectoryMarker[]>();
  for(const item of markers){
-  const key=(item.company?'company:':'truck:')+item.point.join(',');
+  const key=directoryGroupKind([item])+':'+item.point.join(',');
   const group=groups.get(key);
   if(group)group.push(item);else groups.set(key,[item]);
  }
@@ -104,7 +112,7 @@ export function directoryGroups(markers:DirectoryMarker[]){
 
 export function directoryMatches(provider:DirectoryProvider,query:string){
  const value=canonicalVehicleNumber(query.trim().replace(/^@/,'')).toLowerCase();
- return !value||[provider.name,provider.handle,provider.city,...(provider.serviceRoutes||[]).flat().map(stop=>stop.label),...provider.trucks.flatMap(truck=>[truck.name,canonicalVehicleNumber(truck.number),truck.configuration,...truck.routes.flat().map(stop=>stop.label)])].some(field=>field?.toLowerCase().includes(value));
+ return !value||[provider.name,provider.handle,provider.city,...(provider.serviceRoutes||[]).flat().map(stop=>stop.label),...provider.trucks.flatMap(truck=>[truck.name,canonicalVehicleNumber(truck.number),truck.configuration,...[...truck.routes,...(truck.areas||[])].flat().map(stop=>stop.label)])].some(field=>field?.toLowerCase().includes(value));
 }
 export function directoryFacts(truck:DirectoryTruck){
  return [truck.ownership?'Verified ownership':'',truck.permission?'Verified permission to operate':'',truck.licence?'Verified operating licence':''].filter(Boolean);
@@ -133,41 +141,70 @@ export function directoryProviderDocuments(p:DirectoryProvider){return (p.provid
 function containsService(route:DirectoryStop[],from:string,to:string){
  return (!from||route.some(stop=>stop.label===from))&&(!to||route.some(stop=>stop.label===to));
 }
+function publishedPlaces(providers:DirectoryProvider[]){
+ const places=new Map<string,Point|null>();
+ function add({label,point}:DirectoryStop){
+  const saved=places.get(label);
+  if(saved===undefined)places.set(label,point);
+  else if(saved&&(saved[0]!==point[0]||saved[1]!==point[1]))places.set(label,null);
+ }
+ for(const provider of providers){
+  if(provider.city&&provider.base)add({label:provider.city,point:provider.base});
+  for(const route of provider.serviceRoutes||[])route.forEach(add);
+  for(const truck of provider.trucks){truck.routes.forEach(route=>route.forEach(add));truck.areas?.forEach(area=>area.forEach(add));}
+ }
+ return places;
+}
+const geographicPoint=([lng,lat]:Point)=>({lng,lat});
+function areaCovers(area:DirectoryStop[],places:Map<string,Point|null>,from:string,to=''){
+ const boundary=area.map(stop=>geographicPoint(stop.point));
+ return [from,to].every(label=>{
+  if(!label)return true;
+  const point=area.find(stop=>stop.label===label)?.point||places.get(label);
+  return Boolean(point&&serviceAreaContainsPoint(geographicPoint(point),boundary));
+ });
+}
 export function directoryOptions(rows:DirectoryProvider[],key:DirectoryFilterKey,filters:DirectoryFilters){
  if(key==='operator')return ['Fleet operator','Independent driver'];
  if(key==='accountProof')return Object.values(documentNames);
  if(key==='fleetSize')return Object.keys(fleetSizes);
  if(key==='brokers'||key==='deliveries')return Object.keys(minimums);
  const values=new Set<string>();
+ const coverage=key==='from'||key==='to',from=key==='to'?filters.from:'';
+ const places=coverage?publishedPlaces(rows):new Map<string,Point|null>();
  for(const p of rows){
   if(key==='base'&&p.city)values.add(p.city);
   if(key==='equipment')for(const v of p.trucks){if(v.configuration)values.add(v.configuration);}
-  if(key==='from'||key==='to'){
+  if(coverage){
    const routes=[...(p.serviceRoutes||[]),...p.trucks.flatMap(v=>v.routes)];
    for(const route of routes){
-    if(key==='to'&&filters.from&&!containsService(route,filters.from,''))continue;
-    for(const stop of route)if(stop.label&&(key!=='to'||stop.label!==filters.from))values.add(stop.label);
+    if(from&&!containsService(route,from,''))continue;
+    for(const stop of route)if(stop.label&&stop.label!==from)values.add(stop.label);
+   }
+   for(const area of p.trucks.flatMap(v=>v.areas||[]))if(areaCovers(area,places,from)){
+    for(const label of places.keys())if(label&&label!==from&&areaCovers(area,places,label))values.add(label);
    }
   }
  }
  return [...values].sort((a,b)=>a.localeCompare(b));
 }
 export function filterDirectory(rows:DirectoryProvider[],filters:DirectoryFilters,query:string){
+ const hasCoverage=Boolean(filters.from||filters.to);
+ const places=hasCoverage?publishedPlaces(rows):new Map<string,Point|null>();
  return rows.flatMap(p=>{
   if(!directoryMatches(p,query)||filters.base&&p.city!==filters.base)return [];
   if(filters.operator&&directoryProviderKind(p)!==filters.operator)return [];
   if(filters.accountProof&&!directoryProviderDocuments(p).includes(filters.accountProof))return [];
   const total=p.totalTrucks??p.trucks.length;
   const range=fleetSizes[filters.fleetSize];
-  if(filters.fleetSize&&(!range||total<range[0]||total>range[1]))return [];
+  if(filters.fleetSize&&(p.hasPublicProfile===false||!range||total<range[0]||total>range[1]))return [];
   for(const key of ['brokers','deliveries'] as const){
    if(filters[key]&&(!minimums[filters[key]]||(p.history?.[key]??0)<minimums[filters[key]]))return [];
   }
-  const hasCoverage=Boolean(filters.from||filters.to);
   const accountServes=hasCoverage&&Boolean(p.serviceRoutes?.some(route=>containsService(route,filters.from,filters.to)));
   if(!filters.equipment&&(!hasCoverage||accountServes))return [p];
   const trucks=p.trucks.filter(v=>(!filters.equipment||v.configuration===filters.equipment)&&
-   (!hasCoverage||accountServes||v.routes.some(route=>containsService(route,filters.from,filters.to))));
+   (!hasCoverage||accountServes||v.routes.some(route=>containsService(route,filters.from,filters.to))||v.areas?.some(area=>areaCovers(area,places,filters.from,filters.to))));
   return trucks.length?[{...p,trucks,totalTrucks:total}]:[];
  });
 }
@@ -182,6 +219,12 @@ export function directoryCorridorLabels(route:DirectoryTruck['routes'][number]){
  return country&&names.every(parts=>parts.length>1&&parts.at(-1)===country)&&new Set(cities).size===new Set(labels).size?cities:labels;
 }
 
+export function directoryPreferredCoverage(provider:DirectoryProvider,truck?:DirectoryTruck){
+ const vehicle=truck||(!directoryFleet(provider)?provider.trucks[0]:undefined);
+ return {routes:truck?truck.routes:provider.serviceRoutes?.length?provider.serviceRoutes:vehicle?.routes||[],areas:vehicle?.areas||[]};
+}
+
 export function directoryVehicleRows(trucks:DirectoryTruck[]){
- return [...trucks].sort((a,b)=>Number(b.routes.length>0)-Number(a.routes.length>0)||directoryFacts(b).length-directoryFacts(a).length);
+ const covered=(vehicle:DirectoryTruck)=>Number(Boolean(vehicle.routes.length||vehicle.areas?.length));
+ return [...trucks].sort((a,b)=>covered(b)-covered(a)||directoryFacts(b).length-directoryFacts(a).length);
 }

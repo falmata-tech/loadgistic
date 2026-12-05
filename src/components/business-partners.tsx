@@ -37,7 +37,7 @@ export function BusinessPartners({workspace,initialView,initialQuery=''}:{worksp
   {visited?<dialog ref={dialog} className={`${styles.dialog} ${styles.partnersDialog}`} aria-labelledby={titleId} onCancel={event=>{event.preventDefault();close();}}>
    <header className={styles.partnersHeader}>
     <Localized as="nav" copy={['aria-label']} className={styles.partnersPath} aria-label="Back">
-     <button type="button" onClick={close}><ChevronLeft size={16} aria-hidden="true"/><Text message="Your Dispatch Network"/></button>
+     <button type="button" onClick={close}><ChevronLeft size={16} aria-hidden="true"/><Text message="Dispatch Vehicles"/></button>
     </Localized>
     <div className={styles.heading}><div><h2 id={titleId}><Text message="Manage partners"/></h2><p className="meta">{workspace.name}</p></div>
      <button type="button" className="icon-button" aria-label={t('Close')} onClick={close}><X aria-hidden="true"/></button>

@@ -11,17 +11,17 @@ test('truck location remains in view after owner map container resizes',async({p
  await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
  checked(await service.rpc('refresh_provider_capacity_location',{actor_user_id:actor.id,command:{vehicle_id:vehicleId,approximate_lat:9.03,approximate_lng:38.76,location_precision_km:20}}));
  await auditLogin(page,actor.email);await page.goto(`/app/fleet/${vehicleId}`);
- await page.getByRole('button',{name:'Edit planned capacity: Off Duty',exact:true}).click();
- const firstCapacity=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+ await page.getByRole('button',{name:'Edit current capacity: Off Duty',exact:true}).click();
+ const firstCapacity=page.getByRole('dialog',{name:'Current capacity',exact:true});
  await firstCapacity.getByRole('button',{name:'Empty',exact:true}).click();
- await expect(firstCapacity.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
+ await expect(firstCapacity.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
  for(const [label,name] of [['City 1','Addis Ababa'],['City 2','Sebeta']]){
   await firstCapacity.getByRole('combobox',{name:label,exact:true}).fill(name);
   await firstCapacity.getByRole('option',{name:new RegExp(`^${name}, Ethiopia`)}).first().click();
  }
  const saved=page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity')&&response.request().method()==='POST');
  await firstCapacity.getByRole('button',{name:'Save',exact:true}).click();expect(await (await saved).json()).toMatchObject({ok:true});
- await expect(firstCapacity).toHaveCount(0);await expect(page.getByRole('button',{name:'Edit planned capacity: Available space: 100%',exact:true})).toBeEnabled({timeout:15000});
+ await expect(firstCapacity).toHaveCount(0);await expect(page.getByRole('button',{name:'Edit current capacity: Available space: 100%',exact:true})).toBeEnabled({timeout:15000});
  const map=page.getByTestId('capacity-summary').locator('.leaflet-container');await expect(map).toBeVisible();
  const marker=map.locator('.capacity-setting-truck-marker');await expect(marker).toBeVisible();
  async function inView(){
@@ -39,32 +39,38 @@ test('truck location remains in view after owner map container resizes',async({p
  await page.locator('.fleet-truck-capacity-workspace').evaluate((host:HTMLElement)=>host.style.removeProperty('width'));
  await page.setViewportSize(original);await inView();
  await map.screenshot({path:info.outputPath('truck-location-after-resize.png')});
- // The marker artwork can move around its fixed geographic anchor as it fits
- // the viewport. Measure the camera and the tip, after choosing a new zoom.
+ // The painted callout can shift to stay on screen. Measure Leaflet's geographic
+ // anchor separately from the SVG tip after choosing a new zoom.
  const frame=()=>map.evaluate((element:HTMLElement)=>{
   const proxy=element.querySelector<HTMLElement>('.leaflet-proxy')!;
   const camera=new DOMMatrixReadOnly(proxy.style.transform);
-  const tip=element.querySelector<SVGPolygonElement>('.map-point-callout:has(.capacity-setting-truck-marker) .map-pin-tip polygon')!;
-  const anchor=tip.points.getItem(1).matrixTransform(tip.getScreenCTM()!);
+  const icon=element.querySelector<HTMLElement>('.leaflet-marker-icon.map-point-callout:has(.capacity-setting-truck-marker)')!;
+  const bounds=icon.getBoundingClientRect();
+  const tip=icon.querySelector<SVGPolygonElement>('.map-pin-tip polygon')!;
+  const paintedTip=tip.points.getItem(1).matrixTransform(tip.getScreenCTM()!);
   const host=element.getBoundingClientRect();
-  return {zoom:camera.a,centerX:camera.e,centerY:camera.f,anchorX:anchor.x-host.x,anchorY:anchor.y-host.y,width:host.width,height:host.height};
+  // Leaflet applies -iconAnchor as the icon's pixel margins.
+  const anchorX=bounds.x-Number.parseFloat(icon.style.marginLeft)-host.x;
+  const anchorY=bounds.y-Number.parseFloat(icon.style.marginTop)-host.y;
+  return {zoom:camera.a,centerX:camera.e,centerY:camera.f,anchorX,anchorY,tipX:paintedTip.x-host.x,tipY:paintedTip.y-host.y,width:host.width,height:host.height};
  });
  const fit=await frame();
  await map.locator('.leaflet-control-zoom-out').click();
  await expect.poll(async()=>(await frame()).zoom).toBe(fit.zoom/2);
- await expect(map).not.toHaveClass(/leaflet-zoom-anim/);
+ await expect(map.locator('.leaflet-map-pane')).not.toHaveClass(/\bleaflet-zoom-anim\b/);
  await inView();
- const editCapacity=page.getByRole('button',{name:/^Edit planned capacity:/});
+ const editCapacity=page.getByRole('button',{name:/^Edit current capacity:/});
  await expect(editCapacity).toBeEnabled();
  const before=await frame();
  await editCapacity.click();
- const dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toHaveCount(0);
+ const dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toHaveCount(0);
  await inView();const after=await frame();
- const delta=(key:'centerX'|'centerY'|'anchorX'|'anchorY')=>Math.abs(after[key]-before[key]);
+ const delta=(key:'centerX'|'centerY'|'anchorX'|'anchorY'|'tipX'|'tipY')=>Math.abs(after[key]-before[key]);
  await info.attach('Fleet map camera before and after editor',{body:JSON.stringify({before,after}),contentType:'application/json'});
  expect(after.zoom).toBe(before.zoom);
  expect(delta('centerX')).toBeLessThan(2);expect(delta('centerY')).toBeLessThan(2);
  expect(delta('anchorX')).toBeLessThan(2);expect(delta('anchorY')).toBeLessThan(2);
+ expect(delta('tipX')).toBeLessThan(2);expect(delta('tipY')).toBeLessThan(2);
  }finally{
   checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
   if(vehicleId){checked(await service.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await auditDeleteVehicles(service,'id',vehicleId));}

@@ -114,7 +114,11 @@ test('Expo selected fleet corridor route saves updates removes without changing 
  try{
   await page.setViewportSize({width:390,height:844});await page.goto(preview+'/account');await page.getByLabel('Email',{exact:true}).fill(data.owner.email);const since=Date.now();await page.getByRole('button',{name:'Send code',exact:true}).click();await page.getByLabel('Sign-in code',{exact:true}).fill(await localMailpitNumericCode(data.owner.email,since,'Your Loadgistic sign-in code'));await page.getByRole('button',{name:'Sign in',exact:true}).last().click();await expect(page.getByRole('tab',{name:'Home',exact:true})).toBeVisible({timeout:30_000});
   const fleet=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet'&&response.request().method()==='GET');await page.goto(preview+'/fleet');const payload=await (await fleet).json();
-  const vehicle=(id:string)=>{const item=payload.vehicles.find((row:{id:string})=>row.id===id) as {make:string;model:string;plate:string}|undefined;expect(item).toBeDefined();return page.getByRole('button',{name:`Manage vehicle: ${item!.make} ${item!.model} · ${item!.plate}`,exact:true});};
+  const vehicle=(id:string)=>{
+   const item=payload.vehicles.find((row:{id:string})=>row.id===id) as {make:string;model:string;platformNumber:string}|undefined;
+   expect(item?.platformNumber).toMatch(/^LG-VEH-/);
+   return page.getByRole('button',{name:`Manage vehicle: ${item!.make} ${item!.model} · ${item!.platformNumber}`,exact:true});
+  };
   const openVehicle=async(id:string)=>{await vehicle(id).click();await expect(page.getByRole('button',{name:'Back to vehicles',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'Network',exact:true})).toBeVisible();};
   const backToVehicles=async()=>{await page.getByRole('button',{name:'Back to vehicles',exact:true}).click();};
   const reopenRoutes=async()=>{const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/regular-service'&&response.request().method()==='GET');await expect(page.getByRole('button',{name:'Update preferred coverage',exact:true})).toBeVisible();await page.getByRole('button',{name:'Update preferred coverage',exact:true}).click();expect((await loaded).ok()).toBe(true);await expect(page.getByRole('dialog').getByRole('progressbar')).toHaveCount(0,{timeout:30000});};

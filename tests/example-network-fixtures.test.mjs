@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {bindExampleNetwork,exampleFleetPreferences,exampleNetworkManifest,localExampleUuid} from '../scripts/example-network-fixtures.mjs';
+import {localExampleGenerationSql} from '../scripts/example-network-generation-local.mjs';
 
 test('the archived 17 partial and 13 empty reports receive only authored ordered planned stops',()=>{
   const {repairs}=exampleNetworkManifest();
@@ -33,4 +34,22 @@ test('each demo fleet has vehicle-specific public corridors with stable service 
     assert.ok(routes.every(route=>route.scope==='TRUCK'));
     assert.ok(new Set(routes.map(route=>route.stops.join('|'))).size>=5);
   }
+});
+
+test('local refresh adds one legacy fleet corridor without adding a hosted target or replacing the area',()=>{
+  let rows;
+  const sql=localExampleGenerationSql({anchor:'2026-12-04T12:00:00Z',releaseId:'local-corridor-test',quote:value=>{
+    if(value.startsWith('[{'))rows=JSON.parse(value);
+    return "'"+value.replaceAll("'","''")+"'";
+  }});
+  const placed=rows.filter(row=>row.preferredOrganization);
+  assert.equal(placed.length,1);
+  assert.equal(placed[0].vehicle,'veh-trans-2');
+  assert.equal(placed[0].vehicle_id,localExampleUuid('veh-trans-2'));
+  assert.equal(placed[0].preferredOrganization,localExampleUuid('org-transporter'));
+  assert.deepEqual(placed[0].preferred,[{key:'addis-local-distribution',scope:'TRUCK',stops:['osm:node/837433823','builtin:addis ababa']}]);
+  assert.equal(rows.find(row=>row.vehicle==='veh-trans-1').preferred,undefined);
+  assert.equal(exampleFleetPreferences().has('veh-trans-2'),false);
+  assert.equal(exampleNetworkManifest().operations.some(row=>row.vehicle==='veh-trans-2'),false);
+  assert.match(sql,/v\.organization_id is distinct from \(e->>'preferredOrganization'\)::uuid/);
 });

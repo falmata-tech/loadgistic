@@ -1,3 +1,4 @@
+import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import {phoneInstallationProof} from '../src/lib/phone-location-contract.js';
 import {locationSourceKind} from '../src/lib/location-source.js';
 import {capacityLocationSource,selectedCapacityLocation} from '../src/lib/capacity-location-selection.js';
@@ -11,10 +12,20 @@ import ts from 'typescript';
 import { z } from 'zod';
 const regularSource=readFileSync('src/lib/mobile/regular-contract.ts','utf8').replace("import { z } from 'zod';",'').replace("import { mobileCatalogPlace } from './place-projection.js';",'').replaceAll('export ','');
 const {regularService}=new Function('z','mobileCatalogPlace',ts.transpile(regularSource)+';return {regularService};')(z,mobileCatalogPlace);
-const source = readFileSync(new URL('../src/lib/mobile/capacity-contract.ts', import.meta.url), 'utf8').replace("import { z } from 'zod';", '').replace("import { mobileCatalogPlace } from './place-projection.js';", '').replace("import { capacityLoadPreference } from '../capacity-load-preferences.js';", '').replace("import {isValidCoordinate} from '../location-privacy.js';", '').replace("import {regularService} from './regular-contract';",'').replace("import {capacityLocationSource,selectedCapacityLocation} from '../capacity-location-selection.js';",'').replace("import {phoneInstallationProof} from '../phone-location-contract.js';",'').replace("import {locationSourceKind} from '../location-source.js';",'').replaceAll('export ', '');
+const source = readFileSync(new URL('../src/lib/mobile/capacity-contract.ts', import.meta.url), 'utf8').replace("import { z } from 'zod';", '').replace("import { mobileCatalogPlace } from './place-projection.js';", '').replace("import { capacityLoadPreference } from '../capacity-load-preferences.js';", '').replace("import {isValidCoordinate} from '../location-privacy.js';", '').replace("import {regularService} from './regular-contract';",'').replace("import {capacityLocationSource,selectedCapacityLocation} from '../capacity-location-selection.js';",'').replace("import {phoneInstallationProof} from '../phone-location-contract.js';",'').replace("import {locationSourceKind} from '../location-source.js';",'').replace("import {profileVehicleNumber} from '../vehicle-number.js';",'').replaceAll('export ', '');
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText;
-const { capacityCommand, projectMobileCapacity } = new Function('phoneInstallationProof','locationSourceKind','capacityLocationSource','selectedCapacityLocation','z', 'mobileCatalogPlace', 'capacityLoadPreference', 'isValidCoordinate','regularService', compiled + '; return { capacityCommand, projectMobileCapacity };')(phoneInstallationProof,locationSourceKind,capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,regularService);
+const { capacityCommand, projectMobileCapacity } = new Function('phoneInstallationProof','locationSourceKind','capacityLocationSource','selectedCapacityLocation','z', 'mobileCatalogPlace', 'capacityLoadPreference', 'isValidCoordinate','regularService','profileVehicleNumber', compiled + '; return { capacityCommand, projectMobileCapacity };')(phoneInstallationProof,locationSourceKind,capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,regularService,profileVehicleNumber);
 const id = '00000000-0000-4000-8000-000000000001';
+test('signed-in mobile capacity projects a canonical vehicle number and keeps the registration fallback',()=>{
+ const projected=projectMobileCapacity({vehicles:[
+  {id,platform_number:'lg-trk-f0102',plate:'B1234'},
+  {id:'older',plate:'C5678'},
+  {id:'legacy',platform_number:'unexpected-value',plate:'D9012'},
+ ]},'driver','DRIVER');
+ assert.deepEqual(projected.vehicles.map(({platformNumber,plate})=>[platformNumber,plate]),[
+  ['LG-VEH-F0102','B1234'],['','C5678'],['','D9012'],
+ ]);
+});
 test('new capacity fixes cap at20 while an actual historical40-km point remains40',()=>{
  const command={action:'LOCATION',vehicleId:id,approximateLat:9,approximateLng:38,locationPrecisionKm:20};
  assert.equal(capacityCommand.safeParse(command).success,true);assert.equal(capacityCommand.safeParse({...command,locationPrecisionKm:40}).success,false);

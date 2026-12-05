@@ -104,7 +104,9 @@ repair, not permission to raise the timeout or skip eligibility checks.
 
 Given an authorized eight-provider draft or publish command\
 When eligibility is evaluated during the save\
-Then the authoritative eligible-account set may be reused within that command\
+Then the final eligibility read checks the selected providers against the same
+authoritative public projection and the selected vehicles against the same
+publication and driver-assignment rules\
 And every selected vehicle retains its existing policy, active assignment,
 account ownership and eligibility rechecks\
 And invalid or revoked selections still reject atomically without partial days,
@@ -112,6 +114,11 @@ slots, rotation turns or audit success\
 And timing, account order, sponsor records and permissions remain unchanged\
 And the actual REST save and administrator readback complete within the existing
 timeout with measured margin on the qualified fixture; no timeout is widened.
+
+Migrations 325 and 327 remove the global scan from the manual save. The
+unscoped public projection and overview keep their existing results and access
+rules. `tests/sql/featured-save-eligibility-once.sql` verifies eight selections,
+atomic rejection of revoked eligibility, and audit and sponsor state in a rollback.
 
 ### Scenario: Featured overview returns the current seven-day roster within the database deadline
 

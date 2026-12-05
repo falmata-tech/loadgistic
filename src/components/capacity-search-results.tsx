@@ -44,7 +44,7 @@ export function CapacitySearchResults({query,mapQuery=query,view,searchPath,apiP
    if(mounted.current&&!controller.signal.aborted&&wanted.current?.identity===desired.identity)setResponse({identity:desired.identity,data});
   }).catch(()=>{if(mounted.current&&!controller.signal.aborted&&wanted.current?.identity===desired.identity)setFailure(desired.identity);}).finally(finish);
  },[identity,completed,response?.identity,failure]);
- function target(handle:string){const params=new URLSearchParams(mapQuery);params.delete('q');params.delete('truck');params.delete('resultKind');params.set('provider',handle);return `${searchPath}?${params}`;}
+ function target(handle:string){const params=new URLSearchParams(mapQuery);for(const key of ['q','truck','vehicle','providers','resultKind'])params.delete(key);params.set('provider',handle);return `${searchPath}?${params}`;}
  if(!identity)return render?render(null):null;
  const content=<section className="capacity-result-panel" aria-live="polite" aria-busy={loading}>
   {loading?<LoadingIndicator label="Finding transporters"/>:failed?<div role="alert" className="capacity-result-empty"><Text message="Search is temporarily unavailable. Please try again."/><button type="button" className="button secondary" onClick={()=>setRetry((v:number)=>v+1)}><RefreshCw/><Text message="Try again"/></button></div>:result?.filterError?<p role="alert"><FeedbackText message={result.filterError} fallback="Search is temporarily unavailable. Please try again."/></p>:<>

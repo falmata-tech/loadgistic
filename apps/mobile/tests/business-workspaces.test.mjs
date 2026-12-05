@@ -29,6 +29,17 @@ test('native transport and local proxy share bounded authenticated business path
   assert.equal(businessApiPathAllowed(denied),false);
   assert.equal(allowedPath(denied),false);
  }
+ const providers=`/api/business-workspaces/${workspace}/capacity/providers`;
+ assert.equal(businessApiPathAllowed(providers),true);
+ assert.equal(allowedPath(providers),true);
+ assert.equal(businessApiArrayResponse(providers),false);
+ const visibility='/api/account/example-visibility';
+ assert.equal(businessApiPathAllowed(visibility),true);
+ assert.equal(allowedPath(visibility),true);
+ for(const denied of [`${providers}?actor=other`,`${providers}/${foreign}`,`${visibility}?actor=other`,`${visibility}/extra`]){
+  assert.equal(businessApiPathAllowed(denied),false);
+  assert.equal(allowedPath(denied),false);
+ }
 });
 test('native broker photo paths stay within one authenticated workspace and bounded query',()=>{
  const collection=`/api/business-workspaces/${workspace}/capacity/photos`;

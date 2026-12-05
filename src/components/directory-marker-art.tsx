@@ -1,8 +1,8 @@
-import {directoryClusterRoleSvg,directoryClusterStyle,directoryDriverSvg,directoryGarageSvg,directoryMarkerArt,directoryMarkerNumber,type DirectoryArtSubject} from '@/lib/directory-marker-art';
+import {directoryCabinSvg,directoryClusterRoleSvg,directoryClusterStyle,directoryDriverSvg,directoryGarageSvg,directoryMarkerArt,directoryMarkerNumber,type DirectoryArtSubject} from '@/lib/directory-marker-art';
 import styles from './transporter-directory.module.css';
 
-export function directoryMarkerHtml(group:DirectoryArtSubject[],showNumber=false,translate:(label:string)=>string=label=>label){
- const {garage,driver,image}=directoryMarkerArt(group);
+export function directoryMarkerHtml(group:DirectoryArtSubject[],showNumber=false,translate:(label:string)=>string=label=>label,selected=false){
+ const {garage,driver,vehicle,image}=directoryMarkerArt(group);
  const category=directoryClusterStyle(garage,showNumber);
  if(group.length>1){
   const role=translate(category.label);
@@ -13,11 +13,12 @@ export function directoryMarkerHtml(group:DirectoryArtSubject[],showNumber=false
  }
  // The only image URL comes from the local configuration catalog. SVG paths
  // are static and the count is an integer. Names and numbers are rendered as text.
- const main=garage?directoryGarageSvg:image?'<img alt="" src="'+image+'"/>':directoryDriverSvg;
- const badge=driver&&image?'<span class="'+styles.driverBadge+'">'+directoryDriverSvg+'</span>':'';
+ const main=garage?directoryGarageSvg:driver?directoryDriverSvg:image?'<img alt="" src="'+image+'"/>':directoryCabinSvg;
+ const badge=vehicle&&image?'<span class="'+styles.driverBadge+'">'+directoryCabinSvg+'</span>':'';
  const number=showNumber&&group.length===1?directoryMarkerNumber(group[0].truck?.number):'';
  const tag=number?'<span class="'+styles.pinNumber+'">'+number+'</span>':'';
- return '<span class="'+styles.artFace+'" style="--directory-accent:'+category.fill+'"><span class="'+styles.artMain+(garage?' '+styles.garageFace:'')+'">'+main+'</span>'+badge+tag+'</span>';
+ const close=selected?'<span class="'+styles.markerClose+(vehicle?' '+styles.vehicleClose:'')+'" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="m3 3 6 6m0-6-6 6"/></svg></span>':'';
+ return '<span class="'+styles.artFace+(selected?' '+styles.selectedArt:'')+'" style="--directory-accent:'+category.fill+'"><span class="'+styles.artMain+(garage?' '+styles.garageFace:'')+'">'+main+'</span>'+badge+tag+close+'</span>';
 }
 
 export function DirectoryRowArt({marker}:{marker:DirectoryArtSubject}){

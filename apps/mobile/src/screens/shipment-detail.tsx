@@ -42,10 +42,14 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
  useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') generation.current++; }); return () => listener.remove(); }, []);
  const visible = (version: number) => active.current && generation.current === version && AppState.currentState === 'active';
  const locationMode = data.mode === 'LOCATION_AND_STATUS';
- const needsLocation = locationMode && ['TO_PICKUP', 'IN_TRANSIT'].includes(selected);
+ const usesGps = locationMode && (data.locationSource || data.location?.source) === 'GPS';
+ const usesPhone = locationMode && !usesGps;
+ const travelStep = locationMode && ['TO_PICKUP', 'IN_TRANSIT'].includes(selected);
+ const needsLocation = usesPhone && travelStep;
  const validChoice = data.nextStatuses.includes(selected);
  async function save(action: 'STATUS' | 'LOCATION') {
-  if (lock.current) return;
+  if (lock.current || (action === 'LOCATION' && (!usesPhone || !data.canLocate)) ||
+      (action === 'STATUS' && travelStep && !data.canLocate)) return;
   setFeedbackAt(action);
   if (action === 'STATUS' && (!validChoice || selected === 'ISSUE' && !note.trim())) { setError('Choose an available step. Add a note when reporting an issue.'); return; }
   if(action==='STATUS'&&['LOADING','UNLOADING'].includes(selected)&&!proof.file){setError(t('Attach photo proof when recording loading or unloading.'));return;}
@@ -64,7 +68,7 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
   finally { lock.current = false; setBusy(false); }
  }
  useEffect(() => { autoUpdate.current = () => {
-  if (!foregroundTrackingDue({ status: data.status, canLocate: data.canLocate, mode: data.mode, foreground: active.current && AppState.currentState === 'active', busy: lock.current, lastAttempt: lastAttempt.current, lastUpdate: data.location?.updatedAt || '' })) return;
+  if (!foregroundTrackingDue({ status: data.status, canLocate: usesPhone && data.canLocate, mode: data.mode, foreground: active.current && AppState.currentState === 'active', busy: lock.current, lastAttempt: lastAttempt.current, lastUpdate: data.location?.updatedAt || '' })) return;
   lastAttempt.current = Date.now(); void save('LOCATION');
  }; });
  useFocusEffect(useCallback(() => {
@@ -86,14 +90,15 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
    })}
    {data.nextStatuses.includes('ISSUE') && <Button secondary message="Report an issue" busy={busy} onPress={() => { setSelected('ISSUE'); proof.setFile(null); }} />}
    {validChoice && <><Copy>{t('Selected: {status}',{status:t(statusLabel(selected))})}</Copy><Field label={t(selected === 'ISSUE' ? 'What happened? (required)' : 'Update note (optional)')} value={note} onChangeText={setNote} maxLength={1000} multiline editable={!busy} />
+    {travelStep && !usesPhone && !data.canLocate && <Copy message="Assigned Driver only"/>}
     {needsLocation && <Copy>{t(data.canLocate ? 'Saving this travel step also shares your approximate phone location.' : 'The assigned driver must save this travel step from their phone.')}</Copy>}
     {['LOADING', 'UNLOADING', 'ISSUE'].includes(selected) && <>{selected==='ISSUE'?<Copy message="Photo proof (optional)"/>:<Copy message="Photo proof required"/>}<FilePicker imagesOnly file={proof.file} onChange={proof.setFile} disabled={busy} /></>}
-    <Button label={t('Save: {status}',{status:t(statusLabel(selected))})} busy={busy} disabled={needsLocation && !data.canLocate} onPress={() => { void save('STATUS'); }} /></>}
+    <Button label={t('Save: {status}',{status:t(statusLabel(selected))})} busy={busy} disabled={travelStep && !data.canLocate} onPress={() => { void save('STATUS'); }} /></>}
    {feedbackAt === 'STATUS' && feedback}
    <Button secondary message="Close" onPress={()=>{setShowUpdate(false);setSelected('');setNote('');proof.setFile(null);setError('');}}/>
   </Card>}
-  {locationMode && <Card><Title message={"Approximate location"}/><Copy>{data.location ? `${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}` : t('No location shared yet.')}</Copy>
-   {data.canLocate && data.nextStatuses.length > 0 && <><Copy message={"Location privacy"}/><Choices value={radius} options={privacyRadii.filter(value=>value<=10).map(value => ({ id: String(value), label: `${value} km radius` }))} onChange={setRadius} disabled={busy} /><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={() => { void save('LOCATION'); }} /></>}
+  {locationMode && <Card><Title message={"Approximate location"}/>{usesGps&&<Copy message="This shipment uses the vehicle’s GPS device for location."/>}<Copy>{data.location ? `${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}` : t('No location shared yet.')}</Copy>
+   {usesPhone && data.canLocate && data.nextStatuses.length > 0 && <><Copy message={"Location privacy"}/><Choices value={radius} options={privacyRadii.filter(value=>value<=10).map(value => ({ id: String(value), label: `${value} km radius` }))} onChange={setRadius} disabled={busy} /><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={() => { void save('LOCATION'); }} /></>}
    {feedbackAt === 'LOCATION' && feedback}
   </Card>}
   <PartialLoadWarning value={data.partialLoadOwners}/>

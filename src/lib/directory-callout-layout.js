@@ -1,6 +1,11 @@
 import {markerCalloutOffsets} from './map-marker-callout.js';
 
 export const directoryPinSize=60;
+export function directoryMarkerDimensions(vehicle=false,selected=false){
+ if(vehicle)return selected?{size:60,face:50}:{size:52,face:43};
+ if(selected)return {size:70,face:58};
+ return {size:directoryPinSize,face:50};
+}
 const margin=2;
 const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -11,7 +16,7 @@ function bounds([x,y],radius){
 // Place same-coordinate groups first. When several nearby positions cannot fit
 // separate tap targets, their members share a local chooser until zoom separates them.
 export function directoryCalloutLayout(records,viewport,controls=[]){
- const [width,height]=viewport,radius=directoryPinSize/2;
+ const [width,height]=viewport;
  if(width<=0||height<=0)return {pins:[],unplaced:[]};
  const visible=records.filter(({point:[x,y]})=>x>=0&&y>=0&&x<=width&&y<=height);
  // Reserve both kinds at a shared public point before parking ordinary nearby
@@ -29,10 +34,10 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
  const prioritize=(a,b)=>Number(Boolean(b.priority))-Number(Boolean(a.priority));
  const groups=buckets.sort((a,b)=>prioritize(a,b)||Number(b.shared)-Number(a.shared)||b.count-a.count||a.key.localeCompare(b.key))
   .flatMap(bucket=>bucket.records.sort((a,b)=>prioritize(a,b)||b.count-a.count||a.key.localeCompare(b.key)));
- const directions=Object.values(markerCalloutOffsets([directoryPinSize,directoryPinSize]));
  const placed=[],overflow=[],unplaced=[];
- function freeSlot(record,touchRadius){
-  const [x,y]=record.point;
+ function freeSlot(record,touchRadius=(record.size||directoryPinSize)/2+margin){
+  const [x,y]=record.point,size=record.size||directoryPinSize,radius=size/2;
+  const directions=Object.values(markerCalloutOffsets([size,size]));
   for(const [dx,dy] of directions){
    // Slide only along the edge of the short pin, never farther from its anchor.
    const sx=dx?dx:clamp(clamp(x,touchRadius,width-touchRadius)-x,-radius,radius);
@@ -44,7 +49,7 @@ export function directoryCalloutLayout(records,viewport,controls=[]){
   return null;
  }
  for(const record of groups){
-  const slot=freeSlot(record,radius+margin)||(record.priority?freeSlot(record,22):null);
+  const slot=freeSlot(record)||(record.priority?freeSlot(record,22):null);
   if(slot)placed.push(slot);else overflow.push(record);
  }
  for(const record of overflow){

@@ -178,7 +178,7 @@ function checkedBefore(plan,receipt){
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-const requiredSchema=311;
+const requiredSchema=327;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,

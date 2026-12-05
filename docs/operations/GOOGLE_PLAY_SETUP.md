@@ -1,5 +1,67 @@
 # Loadgistic Google Play setup
 
+## Internal and Closed release workflow
+
+Use the approved 12-person roster for both allowlists. Keep those testers
+actively enrolled in Closed Alpha through the continuous testing window when
+Play Console requires it. An account that opts into Internal can receive only
+Internal releases until it opts out and rejoins Closed. To get faster feedback
+during that window, use separately authorized Google accounts for Internal or
+wait to have the same accounts opt into Internal. The country commitments for
+Closed are Ethiopia and the United States. Record the enrolled count separately
+from the number of addresses on the allowlist.
+
+Qualify the locally built signed bundle once. Bind the manual upload approval
+to the commit, version code, hash, track selections and screenshot changes.
+Submit the approved bundle to Internal for quick feedback and reuse the same
+version from Play's bundle library for Closed Alpha after the agreed checks.
+Record the visible release state and verify install or update with an eligible
+account for each track. Keep the Internal opt-in link in the protected tester
+handoff. The web navigation links only to the Closed opt-in page. The Install
+page also has the [canonical store listing](https://play.google.com/store/apps/details?id=com.loadgistic.app)
+for testers who already joined. Use the canonical listing URL for a direct badge
+once Play exposes the listing to its intended audience. Remove account, locale,
+or session parameters copied from a specific browser for the default link.
+
+### Screenshot check for every mobile release
+
+1. Before building, compare changes to navigation, screen layouts, copy and
+   available workflows against the Play Console Graphics inventory and
+   `resources/marketing/google-play/listing-en-US.json`. Name the depicted
+   workflow and role for each screenshot and record keep, replace or remove.
+2. Check the kept assets on the exact candidate. When a depicted screen has
+   moved, changed substantially, or been removed, capture the current screen
+   from the installed candidate with synthetic data or remove the obsolete
+   image. Include the screenshot hash, build code and affected listing locale
+   in the release record. Use actual in-app screens and keep login codes,
+   contacts and developer controls out of the captures.
+3. Review the assets that Internal and Closed testers receive. Play uses the
+   main store listing graphics across test tracks. Update the shared listing
+   once, check any configured custom listing that applies, and verify the
+   tester-facing presentation on both tracks with eligible accounts.
+4. Coordinate the listing and Closed build submission. Send necessary asset
+   changes together with the approved release when possible. Play may review
+   listing edits and may restart its review timing when more changes are
+   submitted. Track the bundle, review state, and visible listing separately.
+
+[Testing tracks and opt-in](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en) ·
+[Closed testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en) ·
+[Preview asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) ·
+[Review and publishing timing](https://support.google.com/googleplay/android-developer/answer/9859654?hl=en)
+
+### Next candidate graphics review
+
+The November 30 upload receipt contains four phone screenshots from Android
+1.2.0 (12). Compare the currently selected Play Console images with that
+receipt before editing the listing.
+
+| Previous capture | Next candidate decision |
+| --- | --- |
+| Open Market map | Replace. The old header, tab labels and capacity map depict a different public experience. Capture Discover Transporters or the signed-out Dispatch preview under its current label. |
+| Vehicle filters | Replace. Capture the authorized Dispatch filters with date, route intent and partner choices from the release. |
+| Guest Tracking entry | Recheck. Capture again if the visible navigation, input flow or screen text differs from the installed candidate. |
+| Synthetic shipment detail | Replace. Capture an agreed shipment with the approved tracking mode and current navigation. The earlier image contains old location and timestamp presentation. |
+
 ## November 30 pilot release
 
 The release handoff records Android 1.2.0 (12) available on Internal testing. Closed Alpha for Ethiopia and the United States and five English listing updates had been submitted to Google for review. The closed track used the existing twelve-account tester list. Individual enrollment and installation on the owner’s phone still needed confirmation. The December 2 local development changes require a newer release. [Internal testing link](https://play.google.com/apps/internaltest/4700942405023499701) · [Merged pilot release](https://github.com/falmata-tech/loadgistic/pull/48)

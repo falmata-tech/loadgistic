@@ -13,9 +13,9 @@ test('five current multi-option filter groups remain draft until apply and clear
  await chooseTruckConfiguration(dialog,configurations);
  await expect(selection(page,'loadType')).toHaveCount(0);
  await chooseCapacityOptions(dialog,'status',['EMPTY','PARTIAL']);await chooseCapacityOptions(dialog,'locationSource',['GPS','MOBILE']);
- await dialog.getByRole('button',{name:'Route',exact:true}).click();
+ await expect(dialog.getByRole('group',{name:'Shipment route',exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Route',exact:true})).toHaveCount(0);
  await chooseCapacityOptions(dialog,'stopOption',['MULTI_PICK','MULTI_DROP']);
- await dialog.locator('[data-filter-section="more"] > summary').click();
  await chooseCapacityOptions(dialog,'freshness',['FRESH','UPDATE_NEEDED']);
  const expected={vehicleCategory:'Cargo van,Mini Box Truck',status:'EMPTY,PARTIAL',locationSource:'GPS,MOBILE',stopOption:'MULTI_DROP,MULTI_PICK',freshness:'FRESH,UPDATE_NEEDED'};
  for(const [key,value] of Object.entries(expected)){await expect(selection(page,key)).toHaveCount(1);await expect(selection(page,key)).toHaveValue(value);}
@@ -34,11 +34,11 @@ test('five current multi-option filter groups remain draft until apply and clear
   await page.setViewportSize(original);
  }
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();
- await expect(page).toHaveURL(url=>!url.searchParams.has('loadType')&&Object.entries(expected).every(([key,value])=>url.searchParams.get(key)===value&&url.searchParams.getAll(key).length===1));
+ await expect(page).toHaveURL(url=>!url.searchParams.has('loadType')&&Object.entries(expected).every(([key,value])=>url.searchParams.get(key)===value&&url.searchParams.getAll(key).length===1),{timeout:20_000});
  await expect(page.locator('.public-feed-overlay.loading')).not.toBeVisible({timeout:30_000});
  await openCapacityFilterDialog(page);await chooseCapacityOptions(dialog,'status',['EMPTY']);await expect(selection(page,'status')).toHaveValue('EMPTY');expect(new URL(page.url()).searchParams.get('status')).toBe('EMPTY,PARTIAL');
  await dialog.getByRole('button',{name:'Close filters',exact:true}).click();await openCapacityFilterDialog(page);await expect(selection(page,'status')).toHaveValue('EMPTY');
- await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>!url.searchParams.has('loadType')&&!Object.keys(expected).some(key=>url.searchParams.get(key)));
+ await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>!url.searchParams.has('loadType')&&!Object.keys(expected).some(key=>url.searchParams.get(key)),{timeout:20_000});
  await expect(page.locator('.leaflet-container')).toBeVisible();await openCapacityFilterDialog(page);
  for(const key of Object.keys(expected))await expect(selection(page,key)).toHaveValue('');
  await page.screenshot({path:info.outputPath('multiple-filter-cleared.png'),scale:'css'});

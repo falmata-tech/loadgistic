@@ -14,6 +14,6 @@ export async function getDirectoryContact(client:PublicRpc,handle:string){
  ]);
  if(listing.error||profile.error)throw Error('Public transporter contacts unavailable.');
  const entry=Array.isArray(listing.data)&&listing.data.length===1?listing.data[0]:null;
- if(entry?.handle!==handle||entry.company!==company||entry.example!==false)return none;
+ if(entry?.handle!==handle||entry.company!==company||entry.example!==false||entry.hasPublicProfile===false)return none;
  return publishedProviderContacts(profile.data,company,false);
 }

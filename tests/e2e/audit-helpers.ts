@@ -1,4 +1,4 @@
-import {createAuditUser} from '../../scripts/local-scenario-user.mjs';
+import {createAuditUser,isContinuityTestEndpoint} from '../../scripts/local-scenario-user.mjs';
 export {createAuditUser};
 import {expect} from '@playwright/test';
 import type {Page} from 'playwright-core';
@@ -9,7 +9,7 @@ import {readFileSync} from 'node:fs';
 export function localAuditService(){
  nextEnv.loadEnvConfig(process.cwd(),true,{info(){},error(){}});
  const endpoint=process.env.NEXT_PUBLIC_SUPABASE_URL||'';const url=new URL(endpoint);
- if(!['127.0.0.1','localhost'].includes(url.hostname)||url.port!=='55321')throw new Error('LOCAL_LOADGISTIC_REQUIRED');
+ if(!['127.0.0.1','localhost'].includes(url.hostname)||(url.port!=='55321'&&!isContinuityTestEndpoint(url)))throw new Error('LOCAL_LOADGISTIC_REQUIRED');
  return createClient(endpoint,process.env.SUPABASE_SERVICE_ROLE_KEY||'',{auth:{persistSession:false,autoRefreshToken:false}});
 }
 export async function choosePersonalUsername(page:Page,username:string,next:string){
@@ -23,7 +23,7 @@ export function checked(result:any){expect(result.error).toBeNull();return resul
 // The Play consent workflow explicitly opts out and exercises the visible prompt.
 export async function acceptAuditContentPolicy(service:any,id:string){
  const endpoint=new URL(service.supabaseUrl);
- if(!['127.0.0.1','localhost'].includes(endpoint.hostname)||endpoint.port!=='55321')throw Error('LOCAL_FIXTURE_CONSENT_REQUIRED');
+ if(!['127.0.0.1','localhost'].includes(endpoint.hostname)||(endpoint.port!=='55321'&&!isContinuityTestEndpoint(endpoint)))throw Error('LOCAL_FIXTURE_CONSENT_REQUIRED');
  const identity=checked(await service.auth.admin.getUserById(id)).user;
  if(identity.app_metadata?.loadgistic_review)return;
  const synthetic=identity.app_metadata?.fixture_source==='loadgistic'||/@(?:loadgistic\.local|example\.test)$/.test(identity.email||'');
@@ -96,7 +96,7 @@ export async function auditFleetProvider(service:any,prefix:string){
 
 // Disposable fixtures only: production history uses restricted foreign keys.
 export async function auditDeleteVehicles(service:any,column:string,value:string|string[]){
- const url=new URL(service.supabaseUrl);if(!['localhost','127.0.0.1'].includes(url.hostname)||url.port!=='55321'||!['id','provider_profile_id','organization_id'].includes(column))throw Error('LOCAL_FIXTURE_DELETION_REQUIRED');
+ const url=new URL(service.supabaseUrl);if(!['localhost','127.0.0.1'].includes(url.hostname)||(url.port!=='55321'&&!isContinuityTestEndpoint(url))||!['id','provider_profile_id','organization_id'].includes(column))throw Error('LOCAL_FIXTURE_DELETION_REQUIRED');
  let query=service.from('vehicles').select('id');query=Array.isArray(value)?query.in(column,value):query.eq(column,value);
  const rows=checked(await query),ids=rows.map((row:{id:string})=>row.id);
  if(ids.length)checked(await service.from('vehicle_capacity_sharing').delete().in('vehicle_id',ids));

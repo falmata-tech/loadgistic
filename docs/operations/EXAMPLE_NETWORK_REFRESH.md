@@ -4,13 +4,14 @@ Use the same example accounts that visitors and signed-in testers will open. Aft
 
 ## Local development
 
-Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in All Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted truck in the private workspace. Check that a new customer can still start with an empty network. In the directory, only published preferred corridors belong on a truck's card. A private photo belongs to a specific trip and requires the appropriate grant.
+Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in Discover Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted vehicle in Dispatch Vehicles. Check that a new customer can start with an empty network. Only published preferred coverage belongs on a vehicle's directory card. A private photo belongs to a specific trip and requires the appropriate grant.
 
-The initial local fixture setup lists only the reviewed, published example
-provider pages. Refreshing existing examples preserves a provider's later
-opt-out. Verify an ordinary published transporter alongside a marked example.
-Both may show public truck identity. Only the marked example can share a
-capacity report into the visitor preview.
+Check a basic listing alongside a published full profile and a marked example.
+Every eligible transporter has a basic directory listing. Full-profile vehicle
+identity, service coverage and chosen contacts follow the published profile.
+Only trusted example capacity appears in the visitor preview. Confirm that
+**Hide example accounts** removes examples from signed-in browse and partner
+screens while leaving existing Tracking reachable.
 
 Every deployment includes an all-vehicle generation. Each active example keeps
 its vehicle identity, audience and report history. The new report has an actual
@@ -61,6 +62,19 @@ The hosted public examples use operator-owned providers and existing assignments
 After an approved release, reload the directory and signed-out preview against the public domain. Check a named public provider and a fleet vehicle. Try a fully reserved future trip and a route/date combination that should produce no match. With an authorized private test account, verify the expected trucks and photos, then switch to an unrelated or empty workspace to verify isolation. Record actual responses, the application version and the hosted schema version.
 
 The data operation aborts on a changed binding or a failed readback. An ambiguous network result needs a fresh readback before any retry. For an application rollback, keep permission and photo isolation in place and use the reviewed prior deployment. Restore only the affected example fields against the exact report and current revision. A later driver edit needs a new review. Never roll back newer customer operations or restore production from the rehearsal database.
+
+### Four-vehicle preferred coverage follow-up
+
+The earlier hosted corridor packet covered 74 of the 78 listed fleet vehicles in its readback. Local schema 323 confirmed the coverage below. Verify these exact vehicle numbers again against the target environment before deciding whether any hosted change is needed.
+
+| Vehicle number | Preferred coverage decision |
+| --- | --- |
+| `LG-VEH-F0102` | Reuse the authored Holeta → Addis Ababa → Sebeta route. Keep the fleet-wide corridor it inherits. |
+| `LG-VEH-F0108` | Reuse the authored Addis Ababa → Debre Birhan → Dessie route. Keep the fleet-wide corridor it inherits. |
+| `LG-VEH-6F3C48777D` | Keep the valid five-point Addis Ababa preferred area. Local Discover shows it as an area. Verify hosted area readback after migration 313 before considering a change. |
+| `LG-VEH-4841B152BB` | The local-only refresh adds a stable Lekwuanda → Addis Ababa preferred corridor for this exact vehicle and fleet. The same catalog stops appear in the fixture's current local trip. The two records remain independent. |
+
+Current and planned trips describe operations in Dispatch. Preferred routes and areas describe usual service in Discover. Keep the existing hosted compiler inventory and use a separately reviewed packet if a hosted preferred record needs to be added. Check each vehicle's owner, assignment, current preferred state and public projection before any write.
 
 ## Optional sample shipment ratings
 

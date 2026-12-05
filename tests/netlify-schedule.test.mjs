@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {existsSync} from 'node:fs';
 import {dueNativeOperations,executeNativePushSchedule,config} from '../netlify/functions/native-push.mjs';
+import {dispatchTrackingContinuity} from '../src/lib/tracking-sessions/dispatch-continuity.js';
 import {verifyManagedOperationsSignature,
   MANAGED_OPERATIONS_TIMESTAMP_HEADER,MANAGED_OPERATIONS_SIGNATURE_HEADER
 } from '../src/lib/managed-operations-auth.js';
@@ -9,6 +10,27 @@ import {verifyManagedOperationsSignature,
 const origin='https://loadgistic.example';
 const url=`${origin}/.netlify/functions/native-push`;
 const minute=value=>Date.UTC(2026,10,11,0,value);
+
+test('continuity is opt-in on the existing minute schedule and calls only the bounded database sweep',async()=>{
+  const calls=[];
+  const createClient=()=>({rpc(name,args){
+    calls.push([name,args]);
+    return {abortSignal:async signal=>{
+      assert.equal(signal.aborted,false);
+      return {data:{opened:1,recovered:0,ended:0,busy:false},error:null};
+    }};
+  }});
+  assert.deepEqual(await dispatchTrackingContinuity({environment:{},createClient}),{enabled:false});
+  await assert.rejects(dispatchTrackingContinuity({environment:{LOADGISTIC_TRACKING_CONTINUITY_ENABLED:'true',
+    NEXT_PUBLIC_SUPABASE_URL:'https://wrong-project.invalid'},createClient}),/TRACKING_CONTINUITY_TARGET_REQUIRED/);
+  assert.equal(calls.length,0);
+
+  const local={LOADGISTIC_TRACKING_CONTINUITY_ENABLED:'true',NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:55321'};
+  const response=await executeNativePushSchedule(new Request(url),{now:minute(9),environment:local,
+    push:async()=>({enabled:false}),trackingContinuity:input=>dispatchTrackingContinuity({...input,createClient})});
+  assert.equal(response.status,204);
+  assert.deepEqual(calls,[['sweep_tracking_continuity',{requested_limit:50}]]);
+});
 
 test('one published cron keeps existing push, email and operations cadences',()=>{
   assert.equal(config.schedule,'* * * * *');

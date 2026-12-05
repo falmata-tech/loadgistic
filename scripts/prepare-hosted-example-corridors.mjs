@@ -9,7 +9,7 @@ import {LOADGISTIC_PROJECT} from './lib/security-advisor.mjs';
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const hash=/^[0-9a-f]{64}$/;
-const schema=311;
+const schema=327;
 const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
 const json=value=>quote(JSON.stringify(value))+'::jsonb';
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -40,7 +40,7 @@ function projection(){
   or s.owner_key is distinct from w.owner then 'FLEET_BINDING_CHANGED'
  when not public.capacity_example_account(w.organization,null) or public.business_vehicle_review_scope(w.vehicle) then 'EXAMPLE_SCOPE_CHANGED'
  when s.active is not true or s.publication_status is distinct from 'LIVE' then 'VEHICLE_UNPUBLISHED'
- when p.id is null or o.handle is null or p.published is not true or p.directory_listed is not true
+ when p.id is null or o.handle is null or p.published is not true
   or o.public_visibility is distinct from 'PUBLIC' or o.content_hidden is distinct from false or o.review_workspace is distinct from false
   or o.type is distinct from 'TRANSPORT_COMPANY' or not public.provider_scope_can_publish(w.organization,null) then 'DIRECTORY_UNPUBLISHED'
  end excluded,
@@ -70,7 +70,7 @@ export function planHostedCorridors(receipt,projectRef,sourceSha,releaseId){
  const meta=metadata(projectRef,sourceSha,releaseId),rows=receipt?.rows;
  requireValue(Array.isArray(rows)&&rows.length===candidates.length&&new Set(rows.map(r=>r.key)).size===rows.length,'HOSTED_CORRIDOR_COMPLETE_RECEIPT_REQUIRED');
  const observedSchema=rows[0]?.schema;
- requireValue([310,schema].includes(observedSchema),'HOSTED_CORRIDOR_RECEIPT_SCHEMA_REQUIRED');
+ requireValue([310,311,312,schema].includes(observedSchema),'HOSTED_CORRIDOR_RECEIPT_SCHEMA_REQUIRED');
  const input=new Map(rows.map(row=>[row.key,row]));
  const entries=candidates.map(candidate=>{
   const row=input.get(candidate.key),facts=row?.facts;

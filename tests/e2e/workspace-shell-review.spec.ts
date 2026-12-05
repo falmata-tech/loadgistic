@@ -80,7 +80,7 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await expect(page.getByTestId('capacity-planning-editor').locator('#regular-service-form input[name="expectedDriverId"]')).toHaveValue(currentTruck.assigned_driver.id);
   await capture(page,path.join(output,`${project}-driver-regular-service.png`));
   await page.getByRole('button',{name:'Close editor'}).click();
-  await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
+  await page.getByRole('button',{name:/^Edit current capacity:/}).click();
   await expect(page.getByTestId('capacity-form')).toBeVisible();
   await capture(page,path.join(output,`${project}-driver-capacity-editor.png`));
   await page.getByRole('button',{name:'Close editor'}).click();
@@ -108,7 +108,7 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await page.getByLabel('Shipper or broker account email',{exact:true}).fill(ownerEmail);
   await page.getByLabel('Status and approximate location').check();
   await page.getByRole('button',{name:'Start Tracking'}).click();
-  await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Agreement and sharing',exact:true})).toBeVisible();
   const tracking=page.getByRole('link',{name:'Open Tracking'}),trackingPath=await tracking.getAttribute('href');
   expect(trackingPath).toMatch(/^\/app\/provider-shipments\/[a-f0-9-]{36}$/);
   shipmentId=trackingPath!.split('/').at(-1)!;

@@ -22,7 +22,7 @@ export type CapacitySignal = {
   locationAge: string; locationIsLastReported?:boolean; locationPlace?:string;
   configuration:string; locationSource?:'GPS'|'MOBILE'|'EXAMPLE'|null;exampleLocationSource?:'GPS'|'MOBILE'|null;locationIsDemo?:boolean;
   geometry:'ROUTE'|'RADIUS'|null; currentVisible:boolean; currentPoints:SignalPoint[];
-  currentRouteId?:string; matchedRoutes?:string[];
+  currentRouteId?:string; matchedRoutes?:string[]; matchedPreferred?:boolean;
   plannedLegs?:{routeId?:string;reserved?:number|null;spaceUpdatedAt?:string;points:SignalPoint[];starts:string;ends:string;inquiries:boolean}[];
   precisionKm:number; regular:RegularSignal[];
 };
@@ -72,7 +72,8 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
     if (!id || !driver) continue;
     const locationSource=locationSourceKind(row.location_source),retired=row.location_source==='MANUAL'||row.location_source==='MANUAL_ADMIN';
     if(row.location_source!=null&&!retired&&!locationSource)throw new Error('Invalid capacity response');
-    const currentVisible=row.current_signal_geometry_visible!==false;
+    const matchedPreferred=privateNetwork&&row.matched_preferred===true;
+    const currentVisible=!matchedPreferred&&row.current_signal_geometry_visible!==false;
     const latitude=currentVisible&&locationSource?coordinate(row.location_lat,90):null,longitude=currentVisible&&locationSource?coordinate(row.location_lng,180):null;
     const locationPlace=locationSource&&latitude!==null&&longitude!==null?approximateLocationPlace(row.location_area):'';
     const exampleLocationSource=locationSource==='EXAMPLE'&&row.account_is_demo===true&&latitude!==null&&longitude!==null&&(row.example_location_source==='GPS'||row.example_location_source==='MOBILE')?row.example_location_source:null;
@@ -96,7 +97,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
       configuration:text(row.cargo_configuration),geometry:row.availability_geometry==='ROUTE'?'ROUTE':null,
       journeyStartAt:currentVisible&&row.availability_geometry==='ROUTE'?publicDate(row.journey_start_at):'',
       journeyEndAt:currentVisible&&row.availability_geometry==='ROUTE'?publicDate(row.journey_end_at):'',
-      currentVisible,
+      currentVisible,matchedPreferred,
       currentPoints:currentVisible&&row.availability_geometry==='ROUTE'?points(row.current_route_points):[],
       precisionKm:typeof row.location_precision_km==='number'&&Number.isFinite(row.location_precision_km)&&row.location_precision_km>0?row.location_precision_km:20,
       currentRouteId:currentVisible?routeIdentifier(row.current_route_id):'',
@@ -140,7 +141,7 @@ export async function loadCapacity(baseUrl: string, query: string, signal: Abort
     if (!response.ok) throw new Error('Capacity is temporarily unavailable. Please try again.');
     const page = parseCapacityPage(await response.json());
     if (signal.aborted) throw new Error('Request cancelled');
-    for (const item of page.items) items.set(item.id, item);
+    for (const item of page.items) if(item.accountIsDemo===true)items.set(item.id, item);
     onPage([...items.values()]);
     if (!page.hasMore) return;
     cursor = page.nextCursor!;

@@ -3,8 +3,9 @@ const kmChoices=(values:readonly number[])=>values.map(value=>[String(value),`${
 /** Shared user-facing filter choices for the web and Expo clients. */
 export const CAPACITY_FILTER_PRESENTATION={
   groups:{
+    providers:{label:'Transport providers',icon:'users'},
     vehicle:{label:'Vehicle',icon:'truck'},
-    availability:{label:'Area or route',icon:'route'},
+    availability:{label:'Journey or preferred coverage',icon:'route'},
     location:{label:'Vehicle location',icon:'pin'},
     more:{label:'More filters',icon:'filters'},
   },
@@ -12,7 +13,7 @@ export const CAPACITY_FILTER_PRESENTATION={
   nearbyDistance:{defaultKm:20,choices:kmChoices([5,10,20,50,100])},
   routeDistance:{defaultKm:50,choices:kmChoices([10,25,50,100,200])},
   locationSource:{label:'Location source',anyLabel:'Any location source',options:[['GPS','GPS device'],['MOBILE','Driver’s phone']] as const},
-  routeScope:{label:'Space on',options:[['','Any route'],['CURRENT','Current route'],['PLANNED','Planned routes']] as const},
+  routeScope:{label:'Search by',options:[['','All journeys'],['CURRENT','Current journey'],['PLANNED','Upcoming planned journeys'],['PREFERRED','Preferred coverage']] as const},
   availableSpace:{label:'Available space',options:[['','Any amount'],['25','25% or more'],['50','50% or more'],['75','75% or more']] as const},
   privatePhoto:{label:'Cargo space photo',options:[['','Any photo status'],['present','With photo'],['12','Within 12 hours'],['24','Within 24 hours'],['72','Within 3 days'],['168','Within 7 days']] as const},
   stops:{label:'Stops',anyLabel:'Any stop pattern',options:[['MULTI_PICK','Multiple pickups'],['MULTI_DROP','Multiple drop-offs']] as const},
@@ -31,21 +32,21 @@ export const CAPACITY_FILTER_PRESENTATION={
 /** The same status filter represents physical load now or reserved space on a future route. */
 export function routeStatusChoices(privateNetwork:boolean,scope?:string):[string,string][]{
   const planned=privateNetwork&&scope==='PLANNED';
-  const choices:[string,string][]=[['EMPTY',planned?'No space reserved':'Empty vehicle'],['PARTIAL',planned?'Partly reserved':'Partly loaded']];
-  if(privateNetwork)choices.push(['FULL',planned?'Fully reserved':'Full']);
-  return choices;
+  return [['EMPTY',planned?'No space reserved':'Empty vehicle'],['PARTIAL',planned?'Partly reserved':'Partly loaded']];
 }
 
 type CapacityFilterGroup=keyof typeof CAPACITY_FILTER_PRESENTATION.groups;
 export const CAPACITY_FILTER_DEFAULT_SECTIONS:Readonly<Record<CapacityFilterGroup,boolean>>={
-  vehicle:true,availability:false,location:false,more:false,
+  providers:false,vehicle:true,availability:false,location:false,more:false,
 };
 
 export type CapacityQueryShape='AREA'|'ROUTE';
-type RouteQuery={origin?:string;originLabel?:string;originPlaceRef?:string;destination?:string;destinationLabel?:string;destinationPlaceRef?:string;departAfter?:string;arriveBy?:string};
+type RouteQuery={geometry?:string;currentArea?:string;currentAreaLabel?:string;currentAreaPlaceRef?:string;origin?:string;originLabel?:string;originPlaceRef?:string;destination?:string;destinationLabel?:string;destinationPlaceRef?:string;departAfter?:string;arriveBy?:string};
 /** This selects a search shape, never the vehicle offer's geometry or source. */
 export function initialCapacityQueryShape(query:RouteQuery):CapacityQueryShape{
-  return [query.departAfter,query.arriveBy,query.originPlaceRef,query.origin,query.originLabel,query.destinationPlaceRef,query.destination,query.destinationLabel].some(value=>Boolean(value?.trim()))?'ROUTE':'AREA';
+  if(query.geometry==='RADIUS')return 'AREA';
+  const hasRoute=[query.departAfter,query.arriveBy,query.originPlaceRef,query.origin,query.originLabel,query.destinationPlaceRef,query.destination,query.destinationLabel].some(Boolean);
+  return !hasRoute&&[query.currentAreaPlaceRef,query.currentArea,query.currentAreaLabel].some(Boolean)?'AREA':'ROUTE';
 }
 /** Keep inactive drafts locally, while sending only the applied query shape. */
 export function capacityQueryForShape<T extends object>(draft:T,shape:CapacityQueryShape):Partial<T>{

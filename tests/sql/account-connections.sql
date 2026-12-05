@@ -11,17 +11,19 @@ begin
  raise exception 'EXPECTED_DIRECTORY_DENIAL';
 end $$;
 do $test$
-declare provider_owner uuid:=gen_random_uuid();business_owner uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();
+declare provider_owner uuid:=gen_random_uuid();fleet_owner uuid:=gen_random_uuid();business_owner uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();
  provider_id uuid:=gen_random_uuid();workspace_fixture_id uuid:=gen_random_uuid();org_id uuid:=gen_random_uuid();vehicle_fixture_id uuid:=gen_random_uuid();
  alternate_workspace uuid:=gen_random_uuid();other_relation uuid;connection_id uuid;request_result jsonb;provider_page jsonb;driver_connection uuid;vehicle_grant jsonb;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
   (provider_owner,'provider-'||provider_owner||'@example.invalid',now(),'{}'),
+  (fleet_owner,'fleet-'||fleet_owner||'@example.invalid',now(),'{}'),
   (business_owner,'business-'||business_owner||'@example.invalid',now(),'{}'),
   (staff_id,'staff-'||staff_id||'@example.invalid',now(),'{}'),
   (driver_id,'driver-'||driver_id||'@example.invalid',now(),'{}'),
   (outsider,'outsider-'||outsider||'@example.invalid',now(),'{}');
  update profiles set role='DRIVER',active=true,first_name='Amina' where id=provider_owner;
+ update profiles set role='TRANSPORTER',active=true where id=fleet_owner;
  update profiles set role='SHIPPER',active=true,first_name='Hana' where id in(business_owner,staff_id,outsider);
  update profiles set role='DRIVER',active=true,first_name='Tarek' where id=driver_id;
  insert into provider_profiles(id,user_id,business_name,handle)
@@ -34,11 +36,11 @@ begin
  insert into organizations(id,name,handle,type) values(org_id,'Synthetic fleet','directory-fleet-'||substr(org_id::text,1,8),'TRANSPORT_COMPANY');
  insert into company_pages(organization_id,published) values(org_id,true);
  insert into organization_members(user_id,organization_id,membership_role) values
-  (provider_owner,org_id,'OWNER'),(driver_id,org_id,'DRIVER');
+  (fleet_owner,org_id,'OWNER'),(driver_id,org_id,'DRIVER');
  insert into vehicles(id,organization_id,label,category,active) values(vehicle_fixture_id,org_id,'Synthetic vehicle','TRUCK',true);
  insert into drivers(organization_id,user_id,name,active) values(org_id,driver_id,'Synthetic driver',true);
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by,active)
- values(driver_id,vehicle_fixture_id,provider_owner,true);
+ values(driver_id,vehicle_fixture_id,fleet_owner,true);
 
  select payload into provider_page from account_directory_page(business_owner,'Synthetic hauler',0,12) limit 1;
  perform pg_temp.assert_connection(provider_page->>'id'=provider_id::text and provider_page->>'kind'='PROVIDER_PROFILE'
@@ -84,8 +86,7 @@ begin
   business_owner,workspace_fixture_id,null,null,100,'{}'::jsonb)),'BUSINESS_MAP_QUERY_SAFE');
  perform pg_temp.assert_connection((grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id)->>'created')='false','DUPLICATE_VEHICLE_GRANT');
  perform pg_temp.connection_denied(format('select public.grant_account_capacity_access(%L,%L,%L)',staff_id,driver_connection,vehicle_fixture_id));
- update profiles set role='TRANSPORTER' where id=provider_owner;
- perform pg_temp.assert_connection((revoke_account_capacity_access(provider_owner,(vehicle_grant->>'id')::uuid,1)->>'revoked')='true',
+ perform pg_temp.assert_connection((revoke_account_capacity_access(fleet_owner,(vehicle_grant->>'id')::uuid,1)->>'revoked')='true',
   'PROVIDER_OWNER_REVOKES_DRIVER_GRANT');
  perform pg_temp.assert_connection(not public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'REVOKED_GRANT_HIDDEN');
  vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id);

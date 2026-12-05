@@ -3,7 +3,7 @@ import {currentRouteSchedule,routeReportTime} from '../../../src/lib/capacity-sp
 import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import {capacitySetupSteps,nextCapacitySetup} from '../../../src/lib/capacity-setup.js';
 import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js';
-import {capacityJourneyInput,capacityJourneyWindow} from '../../../src/lib/capacity-journey.js';
+import {capacityJourneyInput,capacityJourneyTime,capacityJourneyWindow} from '../../../src/lib/capacity-journey.js';
 import {capacityCoverageLabel} from '../../../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../../../src/lib/i18n/update-label.js';
 import test from 'node:test';
@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {currentCapacityLocation} from '../src/api/capacity.ts';
+import {ApiError} from '../src/api/response.ts';
 import {workspaceCapabilities} from '../src/navigation/destinations.ts';
 import {currentDrivingTruck} from '../src/navigation/current-driving-pair.ts';
 import {DEFAULT_CAPACITY_CAMERA,initialCapacityCamera} from '../../../src/lib/map-initial-camera.js';
@@ -52,7 +53,7 @@ const place=label=>({placeRef:label,label,coordinate:[38.7,9.0]});
 const service=(vehicleId=vehicleA,driverId=driverA)=>({id:vehicleId,vehicleId,driverId,geometry:'ROUTE',route:[place('Adama'),place('Addis Ababa')],center:place('Adama'),boundary:[]});
 const native=Object.fromEntries(['ActivityIndicator','Redirect','Page','Title','Copy','Card','Button','ErrorText','Choices','Cities','PlacePicker','View','Text','Pressable','ScrollView','Modal','SafeAreaView','Switch','Image','Field','WorkspaceSection','WorkspaceAction','WorkspaceTaskHeader','WorkspaceFact','TrackingMap','Map','Camera','AppIcon','AppLink','TruckLocationSource','CargoSpacePhoto'].map(name=>[name,name]));
 const t=(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match));
-const common={TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityMatchMessages,capacityJourneyInput,capacityJourneyWindow,JourneyTimeFields:'JourneyTimeFields',capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...native,cargoPhotoCollectionPath,availableSpacePercent,emptyShipmentPreferenceLabel,capacityMapColors,currentCapacityLocation,locationSourceKind,locationSourceLabel,capacityStatusPresentation,WorkspaceTaskPane:({active,children})=>active?{type:'View',props:{children}}:null,workspaceCapabilities,currentDrivingTruck,PublicImage:'PublicImage',useLanguage:()=>({t,locale:'en'}),StyleSheet:{create:value=>value,absoluteFill:{}},emptyPlace:()=>({placeRef:'',label:'',coordinate:null}),CoveragePreview:'CoveragePreview',palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526375',border:'#cbd5e1'},useFocusEffect(){},useForegroundRefresh(){},locationAreaLabel:area=>area,capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,capacityLoadExplanation:value=>value,AppState:{currentState:'active',addEventListener:()=>({remove(){}})},mapStyle:{}};
+const common={TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityMatchMessages,capacityJourneyInput,capacityJourneyTime,capacityJourneyWindow,currentRouteSchedule,JourneyTimeFields:'JourneyTimeFields',capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...native,cargoPhotoCollectionPath,availableSpacePercent,emptyShipmentPreferenceLabel,capacityMapColors,currentCapacityLocation,locationSourceKind,locationSourceLabel,capacityStatusPresentation,WorkspaceTaskPane:({active,children})=>active?{type:'View',props:{children}}:null,workspaceCapabilities,currentDrivingTruck,PublicImage:'PublicImage',useLanguage:()=>({t,locale:'en'}),StyleSheet:{create:value=>value,absoluteFill:{}},emptyPlace:()=>({placeRef:'',label:'',coordinate:null}),CoveragePreview:'CoveragePreview',palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526375',border:'#cbd5e1'},useFocusEffect(){},useForegroundRefresh(){},locationAreaLabel:area=>area,capacitySharingLabel:value=>value,capacityLoadLabel:value=>value,capacityLoadExplanation:value=>value,AppState:{currentState:'active',addEventListener:()=>({remove(){}})},mapStyle:{}};
 
 function regular(){
  const view=renderer(),requests=[],paths=[];let data={services:[service(),service(vehicleB,driverB),{...service(),vehicleId:'',driverId:'',id:'legacy'}]},saved=0;
@@ -105,18 +106,22 @@ test('Home discards an open regular editor when the active driver assignment cha
  truck.driverId=driverB;tree=view.render(screen);assert.equal(find(tree,'RegularService'),undefined,'a new active pair must not inherit the previous open editor');assert.equal(find(tree,'Modal'),undefined);assert.equal(find(tree,'TrackingMap'),undefined,'a stale session cannot display the new driver’s job as the owner’s own');assert.ok(find(tree,'Copy',node=>node.props.message==='Choose the vehicle you drive under Manage vehicles.'));
 });
 
-test('driver Home names Capacity and Location consistently and opens the assigned vehicle editor',()=>{
- const view=renderer(),truck={id:vehicleA,driverId:driverA,driver:'Assigned driver',label:'Courier car',plate:'LOCAL',canLocate:false,canSetManualLocation:false,canSetPhoneLocation:true,location:null,current:null,regularServices:[]};
+test('driver Home displays the canonical vehicle number and opens the assigned vehicle editor',()=>{
+ const view=renderer(),truck={id:vehicleA,driverId:driverA,driver:'Assigned driver',label:'Cargo van',platformNumber:'LG-VEH-D0026',plate:'LOCAL',canLocate:false,canSetManualLocation:false,canSetPhoneLocation:true,location:null,current:null,regularServices:[]};
  const screen=compileDriverHome(view,{...common,DriverLocationEditor:'DriverLocationEditor',useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:true},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:'',shareLocation(){}}),RegularService:'RegularService',CapacityEditor:'CapacityEditor'});
  let tree=view.render(screen);
- const capacity=find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update planned capacity');
+ const capacity=find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update current capacity');
  const location=find(tree,'Pressable',node=>node.props.accessibilityLabel==='Set vehicle location');
- assert.ok(nodes(capacity).some(node=>node.type==='Text'&&node.props.children.includes('Planned capacity')));
+ assert.ok(find(tree,'Text',node=>node.props.children.includes('LG-VEH-D0026')));
+ assert.equal(find(tree,'Text',node=>node.props.children.includes('LOCAL')),undefined);
+ assert.ok(nodes(capacity).some(node=>node.type==='Text'&&node.props.children.includes('Current capacity')));
  assert.ok(nodes(location).some(node=>node.type==='Text'&&node.props.children.includes('Location')));
  assert.ok(!nodes(tree).some(node=>node.type==='Text'&&node.props.children.some(value=>['Available space','Truck location'].includes(value))));
  location.props.onPress();tree=view.render(screen);
  assert.equal(find(tree,'Modal').props.visible,true);
  assert.equal(find(tree,'DriverLocationEditor').props.truck.id,vehicleA);
+ truck.platformNumber='';tree=view.render(screen);
+ assert.ok(find(tree,'Text',node=>node.props.children.includes('LOCAL')));
 });
 
 test('selected fleet capacity exposes Usual routes only for the selected assigned pair and an owner',()=>{
@@ -134,7 +139,7 @@ test('selected fleet capacity exposes Usual routes only for the selected assigne
 });
 
 test('Account settings has no provider-wide regular editor while preserving the profile and documents',()=>{
- const view=renderer(),screen=view.compile('../src/screens/account-settings.tsx',{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'TRANSPORTER',name:'Local provider'},access:{granted:true}},busy:false}),hasWorkspace:()=>true,accountSections:()=>['PROFILE'],Profile:'Profile',RegularService:'RegularService',Documents:'Documents',AccountDetails:'AccountDetails',Security:'Security',DriverPhoto:'DriverPhoto'}).default;
+ const view=renderer(),screen=view.compile('../src/screens/account-settings.tsx',{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'TRANSPORTER',name:'Local provider'},access:{granted:true}},busy:false}),hasWorkspace:()=>true,accountSections:()=>['PROFILE'],Profile:'Profile',RegularService:'RegularService',Documents:'Documents',AccountDetails:'AccountDetails',ExampleVisibilitySetting:'ExampleVisibilitySetting',Security:'Security',DriverPhoto:'DriverPhoto'}).default;
  let tree=view.render(screen);assert.equal(find(tree,'RegularService'),undefined);assert.equal(find(tree,'Profile'),undefined);find(tree,'WorkspaceAction',node=>node.props.message==='Transporter profile').props.onPress();tree=view.render(screen);assert.ok(find(tree,'Profile'));find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);find(tree,'WorkspaceAction',node=>node.props.message==='Provider documents').props.onPress();tree=view.render(screen);assert.ok(find(tree,'Documents'));
 });
 
@@ -150,11 +155,11 @@ test('selected Fleet capacity keeps its map in first use and provides four focus
  const screen=view.compile('../src/screens/manage-capacity.tsx',{...common,RegularService:'RegularService',ProfileSetup:'ProfileSetup',useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:true,profilePublished:false},error:'',reload:async()=>{}}),useCapacityLocation:(_truck,paused)=>{pauses.push(paused);return{busy:false,error:''};},capacitySharingMode:()=> 'PUBLIC',CAPACITY_SHARING_CHOICES:[],CAPACITY_LOAD_CHOICES:[],privacyRadii:[20]}).default;
  let tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:false});assert.equal(pauses.at(-1),true);
  let map=find(tree,'TrackingMap');assert.ok(map,'first use still renders the map');assert.equal(map.props.fill,true);assert.equal(map.props.location,null,'no device fix is invented');assert.equal(map.props.vehicleConfiguration,'Box truck');assert.equal(map.props.regular.length,0);assert.ok(find(tree,'Text',node=>node.props.children?.includes?.('No signal on the map yet')));assert.equal(find(tree,'ProfileSetup'),undefined,'account setup does not leak into a vehicle task');
- for(const label of ['Update planned capacity','Update sharing settings','Update preferred coverage','Set vehicle location'])assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel===label),`${label} is reachable from the map`);
+ for(const label of ['Update current capacity','Update sharing settings','Update preferred coverage','Set vehicle location'])assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel===label),`${label} is reachable from the map`);
  assert.equal(find(tree,'Field'),undefined,'opening Fleet does not start editing');
  tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});assert.equal(pauses.at(-1),false);
- find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update planned capacity').props.onPress();tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'TrackingMap'),'the selected map stays mounted underneath the editor');assert.ok(find(tree,'Button',node=>node.props.message==='Save planned capacity'));assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Close capacity editor'));
- for(const heading of ['Planned capacity','Shipments accepted','Planned route'])assert.ok(find(tree,'Text',node=>node.props.children===heading||(Array.isArray(node.props.children)&&node.props.children.includes(heading))),`${heading} gives the capacity task a clear place in the workflow`);
+ find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update current capacity').props.onPress();tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'TrackingMap'),'the selected map stays mounted underneath the editor');assert.ok(find(tree,'Button',node=>node.props.message==='Save current capacity'));assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Close capacity editor'));
+ for(const heading of ['Current capacity','Shipments accepted','Current route'])assert.ok(find(tree,'Text',node=>node.props.children===heading||(Array.isArray(node.props.children)&&node.props.children.includes(heading))),`${heading} gives the capacity task a clear place in the workflow`);
  for(const icon of ['truck','boxes','route'])assert.ok(find(tree,'AppIcon',node=>node.props.name===icon),`${icon} identifies a capacity section`);
  find(tree,'Pressable',node=>node.props.accessibilityLabel==='Close capacity editor').props.onPress();tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});assert.equal(find(tree,'Modal').props.visible,false);assert.ok(find(tree,'TrackingMap'));
 });
@@ -164,14 +169,24 @@ test('saved capacity geometry stays on the owner map and sharing opens only its 
  const truck={id:vehicleA,driverId:driverA,driver:'Assigned driver',label:'Fleet truck',plate:'LOCAL',configuration:'Box truck',canLocate:false,location:null,current,regularServices:[]};
  const screen=view.compile('../src/screens/manage-capacity.tsx',{...common,RegularService:'RegularService',ProfileSetup:'ProfileSetup',useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:true,profilePublished:true},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:''}),capacitySharingMode:()=> 'PRIVATE',CAPACITY_SHARING_CHOICES:[['PRIVATE','Private']],CAPACITY_LOAD_CHOICES:[],privacyRadii:[20]}).default;
  let tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});let map=find(tree,'TrackingMap');assert.deepEqual(map.props.coverage.places,route);assert.equal(map.props.coverage.partial,false);assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update sharing settings').props.disabled===false);
- find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update sharing settings').props.onPress();tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'Button',node=>node.props.message==='Save sharing settings'));assert.equal(find(find(tree,'Modal'),'Text',node=>node.props.children==='Planned capacity'||(Array.isArray(node.props.children)&&node.props.children.includes('Planned capacity'))),undefined,'the Sharing editor does not repeat Planned capacity controls');assert.ok(find(tree,'TrackingMap'),'saved geometry stays mounted beneath the focused task');
+ find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update sharing settings').props.onPress();tree=view.render(screen,{embedded:true,vehicleId:vehicleA,active:true});assert.equal(find(tree,'Modal').props.visible,true);assert.ok(find(tree,'Button',node=>node.props.message==='Save sharing settings'));assert.equal(find(find(tree,'Modal'),'Text',node=>node.props.children==='Current capacity'||(Array.isArray(node.props.children)&&node.props.children.includes('Current capacity'))),undefined,'the Sharing editor does not repeat Current capacity controls');assert.ok(find(tree,'TrackingMap'),'saved geometry stays mounted beneath the focused task');
+ const props={embedded:true,vehicleId:vehicleA,active:true};
+ const title=message=>find(find(tree,'Modal'),'Text',node=>node.props.accessibilityRole==='header'&&node.props.children.includes(message));
+ find(tree,'Pressable',node=>node.props.accessibilityLabel==='Close capacity editor').props.onPress();tree=view.render(screen,props);
+ find(tree,'Pressable',node=>node.props.accessibilityLabel==='Update current capacity').props.onPress();tree=view.render(screen,props);
+ assert.ok(title('Update current capacity'));
+ find(tree,'TripPlanEditor').props.onOpenChange(true);tree=view.render(screen,props);
+ assert.ok(title('Planned routes'));assert.equal(find(tree,'TripPlanEditor').props.showHeading,false);
+ assert.equal(find(tree,'Button',node=>node.props.message==='Save current capacity'),undefined);
+ find(tree,'TripPlanEditor').props.onOpenChange(false);tree=view.render(screen,props);
+ assert.ok(title('Update current capacity'));assert.ok(find(tree,'Button',node=>node.props.message==='Save current capacity'));
 });
 
 const currentArea=status=>({status,visibility:'PRIVATE',sharingMode:'PRIVATE',updatedAt:'2026-10-26',acceptedLoads:'BOTH',availabilityGeometry:'RADIUS',route:[place('Addis Ababa'),place('Adama')],boundary:[place('Sululta'),place('Bishoftu'),place('Sebeta')],areaCenter:place('Addis Ababa'),acceptsMultiPick:true,acceptsMultiDrop:false});
-function capacityEditor(current,locale='en',changes={}){
+function capacityEditor(current,locale='en',changes={},request=async()=>({})){
  const view=renderer(),requests=[],truck={id:vehicleA,driverId:driverA,driver:'Assigned driver',canLocate:false,publishedLocationSource:'GPS',selectedLocationSource:'GPS',location:{coordinate:[38.7,9],radius:10,area:'Saved reported point',updatedAt:'2026-10-26'},current,...changes};
  const catalog=locale==='en'?{}:JSON.parse(readFileSync(new URL(`../../../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8'));
- const component=view.compile('../src/screens/manage-capacity.tsx',{...common,capacityLoadExplanation,useLanguage:()=>({t:(message,values)=>translateMessage(catalog,message,values)}),RegularService:'RegularService',ProfileSetup:'ProfileSetup',useAccount:()=>({request:async(path,body)=>{requests.push({path,body});return{};}}),capacitySharingMode:()=> 'PRIVATE',CAPACITY_SHARING_CHOICES:[['PRIVATE','Private']],CAPACITY_LOAD_CHOICES:[],privacyRadii:[1,3,5,10,20]}).CapacityEditor;
+ const component=view.compile('../src/screens/manage-capacity.tsx',{...common,ApiError,capacityLoadExplanation,useLanguage:()=>({locale,t:(message,values)=>translateMessage(catalog,message,values)}),RegularService:'RegularService',ProfileSetup:'ProfileSetup',useAccount:()=>({request:async(path,body)=>{requests.push({path,body});return request(path,body);}}),capacitySharingMode:()=> 'PRIVATE',CAPACITY_SHARING_CHOICES:[['PRIVATE','Private']],CAPACITY_LOAD_CHOICES:[],privacyRadii:[1,3,5,10,20]}).CapacityEditor;
  const props={truck,canPublish:true,section:'CAPACITY',onSaved(){},onCancel(){}};
  return{render:(next={})=>view.render(component,{...props,...next}),requests};
 }
@@ -195,7 +210,7 @@ test('opening planned routes focuses that task and returning preserves the curre
  assert.ok(draft);draft.props.onChangeText('32');
  find(tree,'TripPlanEditor').props.onOpenChange(true);tree=editor.render();
  assert.equal(find(tree,'TripPlanEditor').props.open,true);
- assert.equal(find(tree,'Button',node=>node.props.message==='Save planned capacity'),undefined);
+ assert.equal(find(tree,'Button',node=>node.props.message==='Save current capacity'),undefined);
  find(tree,'TripPlanEditor').props.onOpenChange(false);tree=editor.render();
  assert.equal(find(tree,'Field',node=>node.props.keyboardType==='number-pad').props.value,'32');
  assert.equal(editor.requests.length,0);
@@ -207,23 +222,104 @@ test('an open native capacity form submits only the review that the transporter 
   const tree=editor.render({reviewEvent:opened});
   find(tree,'Switch',node=>node.props.accessibilityLabel==='I confirmed the available space').props.onValueChange(true);
   const refreshed=editor.render({reviewEvent:'second-loading-event'});
-  find(refreshed,'Button',node=>node.props.message==='Save planned capacity').props.onPress();
+  find(refreshed,'Button',node=>node.props.message==='Save current capacity').props.onPress();
   await settle();
   assert.equal(editor.requests[0].body.confirmSpace,true);
   assert.equal(editor.requests[0].body.capacityReviewEvent,opened);
  }
 });
 
-test('native new Planned capacity groups optional times with route cities',()=>{
- const tree=capacityEditor(null).render();
+test('a timed-out current capacity save reviews the latest report without claiming a matching update',async()=>{
+ const opened={...currentArea('PARTIAL'),availabilityGeometry:'ROUTE',id:'opened-report',availablePercent:40,availablePercentReportedAt:'2026-10-26'};
+ const latest={...opened,id:'another-report',availablePercent:62};
+ let saved=0;
+ const editor=capacityEditor(opened,'en',{},async(_path,body)=>{
+  if(body)throw new ApiError(0,'REQUEST_TIMEOUT','The request took too long.');
+  return {canPublish:true,vehicles:[{id:vehicleA,driverId:driverA,current:latest}]};
+ });
+ const render=()=>editor.render({onSaved:()=>saved++});
+ const save=tree=>find(tree,'Button',node=>node.props.message==='Save current capacity');
+ find(render(),'Field',node=>node.props.message==='Available space').props.onChangeText('62');
+ save(render()).props.onPress();await settle();
+ const tree=render();
+ assert.equal(saved,0);
+ assert.equal(save(tree).props.disabled,true);
+ assert.ok(find(tree,'ErrorText',node=>node.props.message.startsWith('Check the latest report')));
+ assert.ok(find(tree,'Copy',node=>node.props.children.includes('Available space: 62%')));
+ assert.equal(find(tree,'Field',node=>node.props.message==='Available space').props.value,'62');
+ assert.equal(find(tree,'Button',node=>node.props.message==='Continue editing'),undefined);
+ save(tree).props.onPress();await settle();
+ assert.deepEqual(editor.requests.map(({path,body})=>[path,body?.expectedReportId]),[
+  ['/api/mobile/capacity','opened-report'],['/api/mobile/capacity',undefined],
+ ]);
+});
+
+test('an uncertain save needs scoped review before resuming a draft with the same report revision',async()=>{
+ const opened={...currentArea('PARTIAL'),availabilityGeometry:'ROUTE',id:'opened-report',availablePercent:40,availablePercentReportedAt:'2026-10-26'};
+ let authorized=false,failSave=true,saved=0;
+ const editor=capacityEditor(opened,'en',{},async(_path,body)=>{
+  if(body&&failSave)throw new ApiError(0,'CONNECTION_FAILED','Could not connect.');
+  return {canPublish:authorized,vehicles:[{id:vehicleA,driverId:driverA,current:opened}]};
+ });
+ const render=()=>editor.render({onSaved:()=>saved++});
+ const button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ find(render(),'Field',node=>node.props.message==='Available space').props.onChangeText('62');
+ button(render(),'Save current capacity').props.onPress();await settle();
+ let tree=render();
+ assert.ok(find(tree,'ErrorText',node=>node.props.message.startsWith('Could not check')));
+ assert.equal(button(tree,'Save current capacity').props.disabled,true);
+ assert.equal(button(tree,'Continue editing'),undefined);
+ assert.equal(find(tree,'Copy',node=>node.props.children.includes('Available space: 40%')),undefined);
+ authorized=true;
+ button(tree,'Refresh').props.onPress();await settle();
+ tree=render();
+ assert.ok(find(tree,'ErrorText',node=>node.props.message.startsWith('The saved report has not changed')));
+ assert.equal(button(tree,'Save current capacity').props.disabled,true);
+ button(tree,'Continue editing').props.onPress();
+ tree=render();
+ assert.equal(find(tree,'Field',node=>node.props.message==='Available space').props.value,'62');
+ assert.equal(button(tree,'Save current capacity').props.disabled,false);
+ failSave=false;
+ button(tree,'Save current capacity').props.onPress();await settle();
+ assert.equal(saved,1);
+ assert.equal(editor.requests.at(-1).body.expectedReportId,'opened-report');
+});
+
+test('native Current capacity keeps optional times compact and shows the saved Ethiopia schedule',()=>{
+ const editor=capacityEditor({...currentArea('EMPTY'),availabilityGeometry:'ROUTE',journeyStartAt:'2027-02-03T04:30:00.000Z',journeyEndAt:'2027-02-03T08:00:00.000Z'});
+ const toggle=tree=>find(tree,'Pressable',node=>node.props.accessibilityLabel==='Journey times (optional)');
+ let tree=editor.render();
  assert.equal(currentChoice(tree,'Planned area'),undefined);
- assert.ok(find(tree,'JourneyTimeFields'));
+ assert.equal(find(tree,'JourneyTimeFields'),undefined);
+ assert.equal(toggle(tree).props.accessibilityState.expanded,false);
+ assert.ok(find(tree,'Copy',node=>node.props.children.includes('Departs 7:30 AM EAT · Arrives 11:00 AM EAT')));
+ toggle(tree).props.onPress();tree=editor.render();
+ const fields=find(tree,'JourneyTimeFields');
+ assert.equal(fields.props.departure,'2027-02-03T07:30');
+ assert.equal(fields.props.arrival,'2027-02-03T11:00');
+ assert.equal(fields.props.showHeading,false);
+});
+
+test('native Current capacity reopens the time controls for an incomplete date draft',async()=>{
+ const editor=capacityEditor({...currentArea('EMPTY'),availabilityGeometry:'ROUTE'});
+ const toggle=tree=>find(tree,'Pressable',node=>node.props.accessibilityLabel==='Journey times (optional)');
+ toggle(editor.render()).props.onPress();
+ find(editor.render(),'JourneyTimeFields').props.onDeparture('2027-02-03T');
+ toggle(editor.render()).props.onPress();
+ const collapsed=editor.render();
+ assert.ok(find(collapsed,'Copy',node=>node.props.message==='Enter a valid journey date and time.'));
+ find(collapsed,'Button',node=>node.props.message==='Save current capacity').props.onPress();
+ await settle();
+ assert.equal(editor.requests.length,0);
+ const reopened=editor.render();
+ assert.equal(toggle(reopened).props.accessibilityState.expanded,true);
+ assert.equal(find(reopened,'JourneyTimeFields').props.departure,'2027-02-03T');
 });
 
 test('native report of Partial space pairs saved cities with normalized journey times',async()=>{
  const editor=capacityEditor({...currentArea('EMPTY'),availabilityGeometry:'ROUTE'});
  let tree=editor.render();currentChoice(tree,'Partial').props.onPress();tree=editor.render();
- const submit=()=>find(tree,'Button',node=>node.props.message==='Save planned capacity').props.onPress();
+ const submit=()=>find(tree,'Button',node=>node.props.message==='Save current capacity').props.onPress();
  const estimate=()=>find(tree,'Field',node=>node.props.message==='Available space');
  submit();await settle();tree=editor.render();
  assert.equal(editor.requests.length,0);
@@ -231,9 +327,13 @@ test('native report of Partial space pairs saved cities with normalized journey 
  estimate().props.onChangeText('100');tree=editor.render();submit();await settle();
  assert.equal(editor.requests.length,0);
  tree=editor.render();estimate().props.onChangeText('65');
+ const toggle=()=>find(tree,'Pressable',node=>node.props.accessibilityLabel==='Journey times (optional)');
+ toggle().props.onPress();tree=editor.render();
  find(tree,'JourneyTimeFields').props.onDeparture('2027-02-03 07:30');
  find(tree,'JourneyTimeFields').props.onArrival('2027-02-03 11:00');
- tree=editor.render();submit();await settle();
+ tree=editor.render();toggle().props.onPress();tree=editor.render();
+ assert.equal(find(tree,'JourneyTimeFields'),undefined);
+ submit();await settle();
  const {body}=editor.requests[0];assert.equal(body.availablePercent,65);assert.equal(body.availabilityGeometry,'ROUTE');
  assert.deepEqual(body.currentRoutePlaces,[{placeRef:'Addis Ababa'},{placeRef:'Adama'}]);
  assert.equal(body.journeyStartAt,'2027-02-03T04:30:00.000Z');
@@ -250,7 +350,7 @@ test('native Partial sharing requires a planned route with distinct cities',asyn
  assert.deepEqual(fields().props.items.map(item=>item.placeRef),['Adama','']);
  submit();await settle();tree=render();
  assert.equal(editor.requests.length,0);
- assert.equal(find(tree,'ErrorText').props.message,'Choose the cities for a planned route.');
+ assert.equal(find(tree,'ErrorText').props.message,'Choose the cities for the current route.');
  fields().props.onChange([place('Adama'),place('Adama')]);
  tree=render();submit();await settle();tree=render();
  assert.equal(editor.requests.length,0);
@@ -344,8 +444,8 @@ test('unselected Capacity cannot capture or publish while Off Duty remains usabl
  for(const selectedLocationSource of [null,'MANUAL','MANUAL_ADMIN','INFERRED']){
   const editor=capacityEditor(currentArea('EMPTY'),'en',{selectedLocationSource,canLocate:true});let tree=editor.render();
   assert.equal(find(tree,'Button',node=>node.props.message==='Share vehicle location'),undefined);
-  const save=find(tree,'Button',node=>node.props.message==='Save planned capacity');assert.equal(save.props.disabled,true);save.props.onPress();await settle();assert.deepEqual(editor.requests,[]);
-  currentChoice(tree,'Off Duty').props.onPress();tree=editor.render();find(tree,'Button',node=>node.props.message==='Save planned capacity').props.onPress();await settle();assert.equal(editor.requests.length,1);assert.equal(editor.requests[0].body.status,'OFF_DUTY');
+  const save=find(tree,'Button',node=>node.props.message==='Save current capacity');assert.equal(save.props.disabled,true);save.props.onPress();await settle();assert.deepEqual(editor.requests,[]);
+  currentChoice(tree,'Off Duty').props.onPress();tree=editor.render();find(tree,'Button',node=>node.props.message==='Save current capacity').props.onPress();await settle();assert.equal(editor.requests.length,1);assert.equal(editor.requests[0].body.status,'OFF_DUTY');
  }
 });
 

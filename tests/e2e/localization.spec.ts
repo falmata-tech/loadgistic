@@ -12,7 +12,7 @@ test('journey time selection shows the Gregorian weekday while picking and submi
  const full=(iso:string)=>new Intl.DateTimeFormat('en-US',{calendar:'gregory',timeZone:'UTC',weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(new Date(iso+'T12:00:00Z'));
  await page.goto('/?view=private&geometry=ROUTE&departAfter='+initial+'T09%3A15',{waitUntil:'domcontentloaded'});
  const filter=await openCapacityFilterDialog(page,'availability');
- await filter.getByRole('button',{name:'Route',exact:true}).click();
+
  const field=filter.getByRole('group',{name:'Depart after',exact:true});
  const date=field.locator('.date-picker-trigger'),clock=field.getByRole('group',{name:'Time',exact:true}),hour=clock.getByLabel('Hour'),minute=clock.getByLabel('Minute'),period=clock.getByLabel('AM/PM');
  await expect(date).toHaveText(calendarDay(initial,'en').label);await expect(hour).toHaveValue('9');await expect(minute).toHaveValue('15');await expect(period).toHaveValue('AM');
@@ -112,7 +112,7 @@ test('profile headings and filter distances translate without rewriting transpor
   const dialog=page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.locator('[data-filter-section="availability"] summary').click();
-  await dialog.getByRole('button',{name:t('Route'),exact:true}).click();
+  await expect(dialog.getByRole('group',{name:t('Shipment route'),exact:true})).toBeVisible();
   const departure=dialog.getByRole('group',{name:t('Depart after'),exact:true});
   await expect(departure.getByRole('button',{name:t('Choose date'),exact:true})).toBeVisible();
   await expect(departure.getByRole('group',{name:t('Time'),exact:true}).getByLabel('AM/PM')).toBeVisible();

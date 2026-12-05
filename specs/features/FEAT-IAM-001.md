@@ -12,6 +12,26 @@ rollout: Replace local signed-cookie identity with Supabase Auth in local develo
 
 # Identity and access
 
+## Example account visibility
+
+Given a signed-in person with access to Discover, Dispatch, Featured or partner management\
+When they enable **Hide example accounts** in Account\
+Then their saved preference follows the same identity across web, Android and business workspace switches\
+And example accounts are omitted from those browsing surfaces, including results with existing partner connections and shared vehicles\
+And result totals, provider choices and feed pages use the filtered dataset\
+And Featured omits example provider cards and transporter sponsors, preserves
+the published times of the remaining slots and still shows active advertisers.
+
+Existing shipment access, role permissions, grants, connection requests and audit
+history retain their own authorization and lifecycle. Disabling the setting makes
+existing examples visible again. Explicitly opening the example workspace uses a
+separate public example projection.
+
+Only server-managed example provenance is accepted. A mailbox alias, user-editable
+metadata, or a seeded co-owner alongside an ordinary owner never makes a real
+account an example. Signed-out visitors continue to see eligible Discover entries
+and the example-only Dispatch preview.
+
 ## November 17 personal shipment-owner account access — local implementation
 
 Related: BASE-FE-001, BASE-BE-001, FEAT-TRK-001, FEAT-PLY-001 and NR-87.

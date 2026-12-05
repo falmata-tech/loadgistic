@@ -35,7 +35,8 @@ export function trackingWorkspace(value: unknown) {
 }
 export function trackingDetail(value: unknown, actor: { id: string; role: string }, nextStatuses: string[]) {
   const data = row(value), location = row(data.latest_location);
-  return { ...trackingSummary(data), mode: text(data.tracking_mode), nextStatuses, partialLoadOwners:text(data.partial_load_owners),
+  return { ...trackingSummary(data), mode: text(data.tracking_mode), nextStatuses,
+    locationSource:data.tracking_mode==='LOCATION_AND_STATUS'&&(data.tracking_location_source==='GPS'||data.tracking_location_source==='MOBILE')?data.tracking_location_source:null, partialLoadOwners:text(data.partial_load_owners),
     canLocate: ['DRIVER','TRANSPORTER'].includes(actor.role) && data.assigned_driver_user_id === actor.id,
     pickupDate: text(data.expected_pickup_date), deliveryDate: text(data.expected_delivery_date),
     canManageRecipients: false, canAddPartner:data.can_add_partner===true,

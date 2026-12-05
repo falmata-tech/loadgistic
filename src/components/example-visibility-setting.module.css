@@ -1,0 +1,5 @@
+.preference{margin-top:16px;padding-top:12px;border-top:1px solid var(--border,#d7dfeb)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;cursor:pointer}
+.row strong,.row small{display:block}
+.row small{margin-top:3px;color:var(--muted,#536475);line-height:1.35}
+.row input{width:20px;height:20px;flex:none;accent-color:var(--primary,#155eef)}

@@ -11,6 +11,77 @@ rollout: Qualify228 and229 locally with permission, state-transition, file, web 
 
 # Guest tracking
 
+## Agreed GPS reporting window
+
+A shipment owner can propose an optional GPS reporting term. The proposal
+states the longest gap without a usable report before review. The default and
+minimum are 30 minutes. Both participants acknowledge the same saved version.
+The transporter can decline or ask the shipment owner to revise it. After a
+GPS agreement connects, either authorized side can propose an amendment. The
+other side must agree to the exact new revision before the timer changes.
+Business and transporter staff act only
+with their existing Tracking authority. Loadgistic records the agreed text,
+window and acceptance time beside the shipment.
+
+Show the agreed pickup, delivery, cargo summary, chosen tracking mode and
+required handover proof in one review before acceptance. Reuse the shipment's
+existing data. Allow short optional handling or handover instructions, visible
+only to the authorized participants. The review shows the effective interval
+in minutes or hours. The server sets the timer from the accepted record, never
+from a current preference, an unaccepted proposal or a frontend clock.
+
+> Keep the assigned GPS tracker reporting from pickup until delivery is
+> confirmed or the shipment is formally resolved. Contact your shipment
+> partner and Loadgistic Support if reporting stops. If a usable GPS update
+> does not arrive within the agreed window, Loadgistic will open a review.
+> Verified concerns may lead to restrictions or a report through authorized
+> channels.
+
+Given an unfinished shipment needs an assigned GPS device, attempts to remove,
+disable or reassign that device are rejected on the server. The last unfinished
+protected shipment must finish or be formally resolved before ordinary removal.
+Support can review a faulty device without deleting shipment history. A phone's
+location permission and the user's ability to seek help remain available.
+
+Given a confirmed pickup and a mutually accepted term, measure the gap from
+the later of pickup and the latest usable GPS observation for the current
+vehicle, assignment and source. An older buffered fix, a duplicate or a receipt
+without a usable position cannot restart the clock. Staff can record a confirmed
+connectivity or service outage as the reason for dismissing the review.
+Before the deadline show the last report time and a recovery action. At the
+agreed deadline create a single review for this interruption and notify the
+shipment owner, assigned driver and responsible transporter manager as their
+permissions allow. One physical gap can affect several agreements. Each starts
+review at its own deadline and reveals only its own shipment. An interrupted
+connection alone is evidence of lost reporting. It does not establish fraud.
+
+Given a review was opened, new reports update its recovery evidence. The
+transporter can submit supporting evidence through Support. Authorized staff
+record a reason to dismiss, apply a temporary hold on new work or restore
+access. Active shipment handovers, recovery reporting, Support and sign-in
+remain reachable while new work is on hold. Subsequent cases on the same
+vehicle do not silently clear another review or hold.
+
+Last known location is scoped to authorized parties and purpose. An
+operator-reviewed disclosure records the verified authority, lawful basis,
+minimum data, timestamp and case. Any opt-in sighting request shares only the
+minimum description and broad area approved for the specific case. Volunteers
+can report a sighting privately. Recovery and law enforcement handle contact
+with the vehicle. No automated public listing or outreach follows a missed fix.
+
+A Tracking request begun from a capacity report keeps its exact eligible trip
+and vehicle context. Direct Tracking keeps its independent pickup and delivery
+route. It needs no duplicate capacity listing. Neither start creates a space
+reservation or changes estimated capacity by itself.
+
+Qualify exact-deadline, distinct deadlines on one vehicle, old-client omissions,
+unaccepted revisions, unauthorized device and case access, delayed and replayed
+fixes, confirmed service outages, reviewed restoration, concurrent completion
+and tracker changes, and privacy projections. Roll out the optional terms to
+qualified clients before enabling scheduled interruption reviews. Rollback can
+turn off new proposals and new scheduled reviews while preserving active
+agreements, review evidence and existing Tracking access.
+
 ## Agreed truck identity
 
 Given an authorized recipient opens a shipment, the truck attached to that

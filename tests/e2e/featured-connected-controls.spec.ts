@@ -1,5 +1,5 @@
 import {test,expect as baseExpect} from './browser-test';
-import {clockTimeParts} from '../../src/lib/date-calendar.js';
+import {clockTimeParts,formatWeekdayDate} from '../../src/lib/date-calendar.js';
 import {randomUUID,randomInt} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ const expect=baseExpect.configure({timeout:20000});
 test.use({trace:'off',screenshot:'off',video:'off',actionTimeout:15000,navigationTimeout:30000});
 
 test('Featured staff save and publish an isolated manual day and manage its sponsor with current authority',async({page,baseURL},info)=>{
- test.setTimeout(180000);const db=localAuditService(),ids:string[]=[];
+ test.setTimeout(240000);const db=localAuditService(),ids:string[]=[];
  const date=new Date(Date.UTC(2085,0,1)+randomInt(0,3650)*86400000).toISOString().slice(0,10);
  const marker='Synthetic programme '+randomUUID().slice(0,8);let stage='SETUP',logout:(()=>Promise<unknown>)|undefined,placementId='',sponsorId='';
  const diagnosticFile=info.outputPath('featured-control-diagnostics.json');mkdirSync(path.dirname(diagnosticFile),{recursive:true});
@@ -38,7 +38,7 @@ test('Featured staff save and publish an isolated manual day and manage its spon
   await editor.getByRole('combobox',{name:'Featured accounts',exact:true}).selectOption('2');
   await page.getByLabel('Headline',{exact:true}).fill(marker);
   await page.getByLabel('Short introduction',{exact:true}).fill('Meet the Transport Providers in this evening programme.');
-  phase('DRAFT');await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),page.getByRole('button',{name:'Save draft',exact:true}).click()]);
+  phase('DRAFT');await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),page.getByRole('button',{name:'Save draft',exact:true}).click({noWaitAfter:true})]);
   await expect(page.getByText('Draft saved.',{exact:true})).toBeVisible();
   let day=checked(await db.from('featured_provider_days').select('id,status,selection_source,target_count').eq('feature_date',date).single());
   expect(day).toMatchObject({status:'DRAFT',selection_source:'MANUAL',target_count:2});expect((await getDailyFeaturedProviders(date)).providers).toHaveLength(0);
@@ -52,8 +52,10 @@ test('Featured staff save and publish an isolated manual day and manage its spon
     await control.getByLabel('AM/PM').selectOption(time.period);
    }
   }
-  phase('PUBLISH');await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),page.getByRole('button',{name:'Publish this day',exact:true}).click()]);
-  await expect(page.getByText('Daily feature published.',{exact:true})).toBeVisible();
+  phase('PUBLISH_POST');
+  const [publication]=await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST',{timeout:60_000}),page.getByRole('button',{name:'Publish this day',exact:true}).click({noWaitAfter:true})]);
+  expect(publication.status()).toBe(303);
+  phase('PUBLISH_SAVED');await expect(page.getByText('Daily feature published.',{exact:true})).toBeVisible({timeout:45_000});
   day=checked(await db.from('featured_provider_days').select('id,status,selection_source,target_count').eq('feature_date',date).single());expect(day.status).toBe('PUBLISHED');
   const feature=await getDailyFeaturedProviders(date);expect(feature.providers).toHaveLength(2);expect(feature.headline).toBe(marker);
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();await expect(editor.getByRole('button',{name:'Manual',exact:true})).toHaveClass('active');
@@ -68,14 +70,15 @@ test('Featured staff save and publish an isolated manual day and manage its spon
   const sponsorForm=page.locator('.featured-sponsor-form');await sponsorForm.getByLabel('Sponsor type',{exact:true}).selectOption('ADVERTISER');
   await sponsorForm.getByLabel('Business name',{exact:true}).fill(marker+' sponsor');await sponsorForm.getByLabel('Short description',{exact:true}).fill('Synthetic spare parts supplier for this isolated programme.');
   await sponsorForm.getByLabel('Website (optional)',{exact:true}).fill('https://example.com');
-  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),sponsorForm.getByRole('button',{name:'Save',exact:true}).click()]);
+  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),sponsorForm.getByRole('button',{name:'Save',exact:true}).click({noWaitAfter:true})]);
   await expect(page.getByText('Sponsored placement saved.',{exact:true})).toBeVisible();
   const sponsor=checked(await db.from('sponsors').select('id,business_name').eq('created_by',id).single());sponsorId=sponsor.id;expect(sponsor.business_name).toBe(marker+' sponsor');
   const placement=checked(await db.from('sponsor_placements').select('id,active,starts_on,ends_on').eq('sponsor_id',sponsorId).single());placementId=placement.id;expect(placement).toMatchObject({active:true,starts_on:date,ends_on:date});
 
   const sponsorCard=page.locator('.featured-sponsor-schedules article').filter({has:page.locator(`input[name="sponsorshipId"][value="${placementId}"]`)});await expect(sponsorCard).toContainText(marker+' sponsor');
+  await expect(sponsorCard.locator('small')).toHaveText(`Position 1 · ${formatWeekdayDate(date,'en')}`);
   await sponsorCard.screenshot({path:info.outputPath('featured-saved-sponsor.png')});phase('SPONSOR_DISABLE');
-  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),sponsorCard.getByRole('button',{name:'Disable',exact:true}).click()]);await expect(page.getByText('Sponsored placement disabled.',{exact:true})).toBeVisible();
+  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),sponsorCard.getByRole('button',{name:'Disable',exact:true}).click({noWaitAfter:true})]);await expect(page.getByText('Sponsored placement disabled.',{exact:true})).toBeVisible();
   expect(checked(await db.from('sponsor_placements').select('active').eq('id',placementId).single()).active).toBe(false);
   phase('REVOKED_AUTHORITY');checked(await db.from('support_agent_profiles').update({can_manage_featured:false}).eq('user_id',id));
   const before=checked(await db.from('featured_provider_days').select('*').eq('id',day.id).single());

@@ -28,7 +28,7 @@ async function readIdentifiers(ids,query,errorCode){
   return rows;
 }
 
-export async function loadFeaturedTruckCandidates(client,date,providers){
+export async function loadFeaturedTruckCandidates(client,date,providers,{includePreviewSignals=true}={}){
   const theme=FEATURED_PROVIDER_DAY;
   const vehicles=await readFeaturedRows(()=>client.from('vehicles')
     .select('id,organization_id,provider_profile_id,platform_number,label,category,make,model,cargo_configuration,active')
@@ -39,11 +39,11 @@ export async function loadFeaturedTruckCandidates(client,date,providers){
   const [assignments,capacities,regularSignals]=await Promise.all([
     readFeaturedRows(()=>client.rpc('featured_eligible_truck_links',{configurations:theme.configurations}).order('vehicle_id'),
       'SUPABASE_FEATURED_DRIVERS_FAILED'),
-    readIdentifiers(vehicleIds,ids=>client.from('capacities')
+    includePreviewSignals?readIdentifiers(vehicleIds,ids=>client.from('capacities')
       .select('id,vehicle_id,visibility,market_status,status,updated_at').in('vehicle_id',ids).order('updated_at',{ascending:false}).order('id',{ascending:false}),
-      'SUPABASE_FEATURED_CAPACITY_FAILED'),
-    readIdentifiers(vehicleIds,ids=>client.rpc('featured_truck_regular_signals',{requested_vehicle_ids:ids}).order('vehicle_id'),
-      'SUPABASE_FEATURED_REGULAR_FAILED')
+      'SUPABASE_FEATURED_CAPACITY_FAILED'):[],
+    includePreviewSignals?readIdentifiers(vehicleIds,ids=>client.rpc('featured_truck_regular_signals',{requested_vehicle_ids:ids}).order('vehicle_id'),
+      'SUPABASE_FEATURED_REGULAR_FAILED'):[]
   ]);
   const assignmentByVehicle=new Map();
   for(const assignment of assignments||[])if(!assignmentByVehicle.has(assignment.vehicle_id))assignmentByVehicle.set(assignment.vehicle_id,assignment);

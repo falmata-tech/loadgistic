@@ -278,12 +278,12 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
    stage='EXPO_DRIVER_PREVIEW';manifest();
    const driverExpo=await browserPage(390,expo);
    await nativeLogin(driverExpo,`photo-driver-${nonce}@loadgistic.local`);
-   await expect(driverExpo.getByText('Available space: 65% · Your Dispatch Network',{exact:true})).toBeVisible({timeout:20000});
-   await driverExpo.getByRole('button',{name:'Update planned capacity',exact:true}).click();
+   await expect(driverExpo.getByText('Available space: 65% · Dispatch Vehicles',{exact:true})).toBeVisible({timeout:20000});
+   await driverExpo.getByRole('button',{name:'Update current capacity',exact:true}).click();
    const space=driverExpo.getByLabel('Available space',{exact:true});
    await expect(space).toHaveValue('65');
    await space.fill('');
-   await driverExpo.getByRole('button',{name:'Save planned capacity',exact:true}).click();
+   await driverExpo.getByRole('button',{name:'Save current capacity',exact:true}).click();
    await expect(driverExpo.getByText('Enter 1% to 99% of space still free.',{exact:true})).toBeVisible();
    await driverExpo.getByRole('button',{name:'Close',exact:true}).click();
    const photoTool=driverExpo.getByRole('button',{name:'Cargo space photo',exact:true});
@@ -309,9 +309,9 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   },{timeout:45000});
   await driverPage.goto('/app/home',{waitUntil:'domcontentloaded'});
   const plannedCapacity=driverPage.getByTestId('capacity-summary')
-   .getByRole('button',{name:'Edit planned capacity: Available space: 65%',exact:true});
+   .getByRole('button',{name:'Edit current capacity: Available space: 65%',exact:true});
   await plannedCapacity.click();
-  const editor=driverPage.getByRole('dialog',{name:'Planned capacity',exact:true});
+  const editor=driverPage.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(editor.getByRole('spinbutton',{name:'Available space',exact:true})).toHaveValue('65');
   await editor.getByRole('button',{name:'Cancel',exact:true}).click();
   const driverPanel=driverPage.locator('details.cargo-photo-panel');

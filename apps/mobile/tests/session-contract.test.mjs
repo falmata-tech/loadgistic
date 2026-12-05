@@ -7,6 +7,8 @@ test('native session requires a complete valid identity and authorization projec
 });
 test('session projection discards unexpected fields and does not promote onboarding access', () => {
  const parsed = parseSession({ ...session, privateStorageKey: 'never-copy', user: { ...session.user, staffPermissions: ['ALL'] } });
- assert.deepEqual(parsed,{...session,user:{...session.user,username:'',usernameChosen:false}});
+ assert.deepEqual(parsed,{...session,user:{...session.user,username:'',usernameChosen:false,hideExamples:false}});
  assert.equal(parseSession({ ...session, state: 'ONBOARDING' }).access, null);
+ assert.equal(parseSession({...session,user:{...session.user,hideExamples:true}}).user.hideExamples,true);
+ assert.throws(()=>parseSession({...session,user:{...session.user,hideExamples:'true'}}));
 });

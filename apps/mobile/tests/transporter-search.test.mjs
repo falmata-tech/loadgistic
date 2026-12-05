@@ -63,8 +63,8 @@ test('guest private Capacity entry preserves public history and does not request
  const view=harness({showModeSwitch:true,initialFilters:{status:'PARTIAL'}});try{
   view.render();await settle();const tree=view.render();
   const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label);
-  tab('Find New Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
-  tab('Your Dispatch Network').props.onPress();
+  tab('Discover Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
+  tab('Dispatch Vehicles').props.onPress();
   assert.deepEqual(view.routerCalls,[{method:'replace',href:'/?view=private'}],'selecting Private keeps the map route; only an explicit sign-in action opens authentication');
   assert.equal(view.mapLoads.length,0);assert.equal(view.requests.length,0);
  }finally{view.close();}
@@ -77,13 +77,13 @@ test('signed-out Private map ignores an obsolete visitor grant and suggests busi
   const tree=view.render();
   assert.equal(map(tree).props.examplePhoto,true);assert.equal(view.mapLoads.length,1);assert.equal(view.requests.length,0);
   assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in'),undefined);
-  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.accessibilityLabel==='Build your own network').props.href,'/signup?from=capacity&setup=business');
+  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Build your own network').props.href,'/signup?from=capacity&setup=business');
   assert.ok(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'));
  }finally{view.close();}
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{
- for(const [mode,label,href] of [['open','Your Dispatch Network','/?view=private'],['private','Find New Transporters','/?view=directory']]){
+ for(const [mode,label,href] of [['open','Dispatch Vehicles','/?view=private'],['private','Discover Transporters','/?view=directory']]){
   const view=harness({mode,business:mode==='private',showModeSwitch:true,session:{user:{role:'CUSTOMER'}}});try{
    view.render();await settle();const tree=view.render();
    find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label).props.onPress();

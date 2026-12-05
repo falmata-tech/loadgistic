@@ -4,25 +4,30 @@ import {capacityRouteAlignmentMatch,capacityRoutePointMatch} from './route-match
 const noMatch=()=>({matched:false,label:null});
 const coordinate=place=>({lat:place.center_lat,lng:place.center_lng});
 
-function routeLabels(points,filters,origin,destination,area){
+function routeLabels(points,filters,origin,destination,area,source){
   const labels=[];
   if(origin&&destination){
     const query={origin_lat:origin.center_lat,origin_lng:origin.center_lng,destination_lat:destination.center_lat,destination_lng:destination.center_lng};
     const match=capacityRouteAlignmentMatch(query,points,{originRadiusKm:filters.originRadiusKm,destinationRadiusKm:filters.destinationRadiusKm,directionMode:filters.directionMode==='EITHER'?'EITHER':'DIRECT'});
     if(!match.matched)return null;
-    labels.push(`Planned route aligns · ${Math.round(match.origin_distance_km)} km / ${Math.round(match.destination_distance_km)} km`);
+    labels.push(`${source} aligns · ${Math.round(match.origin_distance_km)} km / ${Math.round(match.destination_distance_km)} km`);
   }
   const single=origin&&destination?null:origin||destination;
   for(const [place,radiusKm] of [[single,origin?filters.originRadiusKm:filters.destinationRadiusKm],[area,filters.currentAreaRadiusKm]]){
     if(!place)continue;
     const match=capacityRoutePointMatch(coordinate(place),points,{radiusKm});
     if(!match.matched)return null;
-    labels.push(`Planned route passes within ${Math.round(match.distance_km)} km of ${place.place_label}`);
+    labels.push(`${source} passes within ${Math.round(match.distance_km)} km of ${place.place_label}`);
   }
   return labels;
 }
 
 export function capacityGeographicMatch(item,filters={},originPlace=null,destinationPlace=null,areaPlace=null){
+  if(filters.routeScope==='PREFERRED'){
+    // The authorized business projection already matched and narrowed this coverage.
+    if(item.matched_preferred!==true||!item.recurring_corridors?.length)return noMatch();
+    return {matched:true,label:null,sources:[filters.geometry==='RADIUS'?'Preferred area':'Preferred route']};
+  }
   if(item.current_signal_geometry_visible===false||item.availability_geometry!=='ROUTE'||item.current_route_points?.length<2||!Array.isArray(item.current_route_points)||filters.geometry==='RADIUS')return noMatch();
   const window=capacityJourneyWindow(filters.departAfter,filters.arriveBy);
   const statuses=String(filters.status||'').split(',').filter(Boolean);
@@ -39,8 +44,9 @@ export function capacityGeographicMatch(item,filters={},originPlace=null,destina
     if(window.end&&!(Date.parse(route.ends)<=Date.parse(window.end)))continue;
     if(statuses.length&&!statuses.includes(route.status))continue;
     if(filters.minAvailablePercent&&(route.free==null||route.free<Number(filters.minAvailablePercent)))continue;
-    const labels=routeLabels(route.points,filters,originPlace,destinationPlace,areaPlace);
-    if(labels)return {matched:true,label:labels.length?labels.join(' · '):null,...(labels.length?{sources:['Planned route']}:{})};
+    const source=route.id==='current'?'Current route':'Planned route';
+    const labels=routeLabels(route.points,filters,originPlace,destinationPlace,areaPlace,source);
+    if(labels)return {matched:true,label:labels.length?labels.join(' · '):null,...(labels.length?{sources:[source]}:{})};
   }
   return noMatch();
 }

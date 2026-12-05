@@ -1,4 +1,5 @@
 import {nativeNetworkDestination,withNetworkReturn} from '../navigation/network-return';
+import {customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask} from '../navigation/customer-app-link';
 import type {AccountSession} from '../session/contract';
 import FleetScreen from './fleet';
 import {DriverHome} from './driver-home';
@@ -24,6 +25,7 @@ import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSpinner, pale
 import {signupBenefits} from '../../../../src/lib/platform-copy.js';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Please try again.';
 function loginContinuation(session:AccountSession,from:unknown,continuation?:unknown){
+ if(from==='app-link')return customerAppLinkDestination(session,continuation);
  const target=continuation&&from==='capacity'?nativeNetworkDestination(session,continuation):'';
  if(target)return target;
  if((from==='workspaces'||from==='business-setup')&&(session.state!=='JOIN_FLEET'||session.user.businessWorkspaceEligible))return from==='business-setup'?'/workspaces?start=business':'/workspaces';
@@ -36,6 +38,7 @@ function loginContinuation(session:AccountSession,from:unknown,continuation?:unk
 function completedSignInDestination(session:AccountSession,mode:'LOGIN'|'SIGNUP',audience:'BUSINESS'|'PROVIDER',from:unknown,continuation:unknown){
  const target=loginContinuation(session,from,continuation);
  if(target)return target;
+ if(from==='app-link'&&customerAppLinkTask(continuation)&&(session.state==='JOIN_FLEET'||session.state==='ACTIVE'))return customerAppLinkHref('/account',continuation);
  const businessSetup=mode==='SIGNUP'?audience==='BUSINESS':from==='capacity';
  if(businessSetup&&(session.state==='ONBOARDING'||session.state==='JOIN_FLEET'&&session.user.businessWorkspaceEligible)){
   return session.user.businessInvitations?.length?'/workspaces':'/workspaces?start=business';

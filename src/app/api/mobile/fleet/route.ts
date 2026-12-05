@@ -8,6 +8,7 @@ import { retiredVehiclePage, setVehicleLifecycle } from '@/lib/lifecycle.js';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { errorMessage } from '@/lib/errors';
 import {getProviderPublication} from '@/lib/provider-authority.js';
+import {profileVehicleNumber} from '@/lib/vehicle-number.js';
 export const runtime = 'nodejs';
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const createTruck = z.object({ action: z.literal('ADD_TRUCK'), make: z.string().trim().min(1).max(100), model: z.string().trim().min(1).max(100), plate: z.string().trim().max(40), cargoConfiguration: z.string().refine(value => VEHICLE_CONFIGURATIONS.some(item => item.name === value)), trailerInterchangeable: z.boolean().default(false), supportedTrailerConfigurations: z.array(z.string()).max(15).default([]),useBasis:z.enum(['OWNED','FINANCED','PERMISSION']) }).strict();
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
       configurations: VEHICLE_CONFIGURATIONS, invitations: invitations.map(item => ({ id: item.id, name: item.driver_name, email: item.email, expiresAt: item.expires_at, sentAt: item.email_sent_at })),
       retired: retired.items.map((value: unknown) => { const item = object(value); return { id: String(item.id), label: [item.platform_number, item.make, item.model].filter(Boolean).join(" · ") }; }), retiredPage: retired.page, retiredPageCount: retired.pageCount,
       vehicles: workspace.vehicles.map((value: unknown) => { const row = object(value), driver = object(row.assigned_driver),capacity=latest.get(String(row.id)); return {
-        id: String(row.id || ''), make: String(row.make || ''), model: String(row.model || ''), plate: String(row.plate || ''), configuration: String(row.cargo_configuration || row.category || ''),
+        id: String(row.id || ''), make: String(row.make || ''), model: String(row.model || ''), platformNumber:profileVehicleNumber(row.platform_number), plate: String(row.plate || ''), configuration: String(row.cargo_configuration || row.category || ''),
         interchangeable: row.trailer_interchangeable === true, supported: Array.isArray(row.supported_trailer_configurations) ? row.supported_trailer_configurations.filter((item: unknown) => typeof item === 'string') : [],
         useBasis:['OWNED','FINANCED','PERMISSION'].includes(String(row.use_basis))?row.use_basis:null,
         publicationState:row.publication_status,authority:row.authority,

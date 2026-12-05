@@ -8,6 +8,8 @@ import {Text} from './localization';
 
 type InstallPrompt=Event&{prompt:()=>Promise<{outcome:'accepted'|'dismissed'}>};
 type InstallWindow=Window&{loadgisticInstallPrompt?:InstallPrompt};
+const closedPlayUrl='https://play.google.com/apps/testing/com.loadgistic.app';
+const playListingUrl='https://play.google.com/store/apps/details?id=com.loadgistic.app';
 
 function takeAppInstallPrompt(){
  const source=window as InstallWindow;
@@ -27,7 +29,23 @@ export function AppInstallLink({className,onOpen,documentNavigation=false}:{clas
   if(!prompt)return;
   event.preventDefault();
   void prompt.prompt().catch(()=>router.push('/install'));
- }}><Download aria-hidden="true"/><span><Text message="Install app"/></span></NavigationLink>;
+ }}><Download aria-hidden="true"/><span><Text message="Install to desktop"/></span></NavigationLink>;
+}
+
+export function GooglePlayLink({onOpen}:{onOpen?:()=>void}){
+ return <a className="google-play-link" href={closedPlayUrl} onClick={onOpen}>
+  <img src="/google-play-badge.png" alt="Get it on Google Play" width={646} height={250}/>
+ </a>;
+}
+
+export function AndroidInstallLinks(){
+ return <section className="public-information-heading container app-install-page app-install-android stack" aria-labelledby="android-install-title">
+  <h2 id="android-install-title"><Text message="Android app"/></h2>
+  <div className="app-install-actions">
+   <a className="button" href={closedPlayUrl}><Text message="Join Android closed testing"/></a>
+   <a className="button secondary" href={playListingUrl}><Text message="Open Google Play listing"/></a>
+  </div>
+ </section>;
 }
 
 export function AppInstall(){

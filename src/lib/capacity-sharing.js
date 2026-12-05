@@ -1,16 +1,13 @@
 export const CAPACITY_SHARING_CHOICES = [
-  ['PUBLIC', 'Example Network'],
   ['PRIVATE', 'Your Dispatch Network'],
-  ['BOTH', 'Example Network + Private Network'],
 ];
 
-export function capacitySharingMode(value, legacyVisibility) {
-  if (value === 'EXCLUSIVE' || value === 'UNSHARED') return 'PRIVATE';
-  return CAPACITY_SHARING_CHOICES.some(([mode]) => mode === value)
-    ? value : legacyVisibility === 'OPEN' ? 'PUBLIC' : 'PRIVATE';
+export function capacitySharingMode(value) {
+  return value==='UNSHARED'?'UNSHARED':'PRIVATE';
 }
 
 export function capacitySharingLabel(value) {
-  if (value === 'EXCLUSIVE' || value === 'UNSHARED') return 'Your Dispatch Network';
+  if (value === 'UNSHARED') return 'Not shared';
+  if (['PUBLIC','BOTH','EXCLUSIVE'].includes(value)) return 'Your Dispatch Network';
   return CAPACITY_SHARING_CHOICES.find(([mode]) => mode === value)?.[1] || 'Sharing not specified';
 }

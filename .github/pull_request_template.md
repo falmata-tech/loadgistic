@@ -14,6 +14,7 @@
 
 ## Operational review
 
+- Release scope record and decisions superseded, deferred or still unverified, if this PR prepares a release:
 - Observability impact:
 - Rollout and rollback:
 - Data migration:

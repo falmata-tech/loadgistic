@@ -9,7 +9,7 @@ import { Card, Title, Copy, Field, Button, ErrorText } from './ui';
 import { ConfigurationPicker, type Configuration } from './configuration-picker';
 import type {TruckAuthority} from './truck-authority';
 import {WorkspaceFact} from './workspace-task';
-export type ManagedTruck = { id: string; make: string; model: string; plate: string; configuration: string; image: string; driver: string | null; interchangeable: boolean; supported: string[];publicationState:string;authority?:TruckAuthority;useBasis?:'OWNED'|'FINANCED'|'PERMISSION'|null };
+export type ManagedTruck = { id: string; make: string; model: string; platformNumber?:string; plate: string; configuration: string; image: string; driver: string | null; interchangeable: boolean; supported: string[];publicationState:string;authority?:TruckAuthority;useBasis?:'OWNED'|'FINANCED'|'PERMISSION'|null };
 export function TruckControls({ truck, configurations, reload, onReadbackPending }: { truck: ManagedTruck; configurations: Configuration[]; reload: () => Promise<void>; onReadbackPending?:(pending:boolean)=>void }) {
  const account = useAccount(), lock = useRef(false), [saved,setSaved] = useState(false), [editing, setEditing] = useState(false), [make, setMake] = useState(truck.make), [model, setModel] = useState(truck.model), [plate, setPlate] = useState(truck.plate), [configuration, setConfiguration] = useState(truck.configuration), [error, setError] = useState(''), [busy, setBusy] = useState(false);
  const [useBasis,setUseBasis]=useState(truck.useBasis||'');

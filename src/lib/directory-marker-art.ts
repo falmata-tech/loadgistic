@@ -1,6 +1,6 @@
 import {capacityStatusPresentation} from './capacity-status-presentation.js';
 import {vehicleConfigurationImage} from './vehicle-configurations';
-import {directoryFleet,directoryGroupKind,directorySelectedTruck,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from './transporter-directory';
+import {directoryFleet,directoryGroupKind,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from './transporter-directory';
 
 // These fixed drawings are used in Leaflet and by react-native-svg. A vehicle
 // uses the same configuration photograph as the private capacity map.
@@ -19,16 +19,17 @@ export const directoryGarageSvg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox
  <path d="M11.4 32v1.7m4.8-1.7v1.7m4.7-1.7v1.7m6.2-1.7v1.7m4.7-1.7v1.7m4.8-1.7v1.7" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>
 </svg>`;
 export const directoryDriverSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.75" fill="white" stroke="#233658" stroke-width="1.6"/><circle cx="14" cy="8.2" r="3.3" fill="#526276"/><path d="M6.3 18.4c.7-4.1 3.4-6.1 7.7-6.1s7 2 7.7 6.1" fill="#d7dfeb" stroke="#233658" stroke-width="1.55" stroke-linecap="round"/><circle cx="14" cy="18.7" r="4.8" fill="#fff" stroke="#233658" stroke-width="1.85"/><path d="m9.6 17.2 4.4 1.9 4.4-1.9m-4.4 1.9v4.2" fill="none" stroke="#233658" stroke-width="1.65" stroke-linecap="round"/></svg>';
+export const directoryCabinSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2.5 18V8l3-4h11l5 6v8Z" fill="#fff" stroke="#233658" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.5 10h12" stroke="#647b98" stroke-width="1.2"/><circle cx="10" cy="8" r="2" fill="#233658"/><path d="M6.5 13c0-2 1.6-3.3 3.5-3.3s3.4 1.3 3.5 3.3" fill="#526276"/><circle cx="14.7" cy="13.1" r="3.1" fill="#fff" stroke="#233658" stroke-width="1.2"/><path d="m12 12 2.7 1.5 2.7-1.5m-2.7 1.5v2" fill="none" stroke="#233658" stroke-width="1.1"/><path d="M6 18v2m12-2v2" stroke="#233658" stroke-linecap="round" stroke-width="1.9"/></svg>';
 
 export type DirectoryArtSubject=Pick<DirectoryMarker,'company'|'truck'>;
 export function directoryEntryArt(provider:DirectoryProvider,vehicle?:DirectoryTruck):DirectoryArtSubject{
- return {company:!vehicle&&directoryFleet(provider),truck:vehicle||directorySelectedTruck(provider,'')};
+ return {company:!vehicle&&directoryFleet(provider),truck:vehicle};
 }
 export function directoryMarkerArt(group:DirectoryArtSubject[]){
  const kind=directoryGroupKind(group);
  const vehicleCluster=kind==='truck'&&group.length>1;
  const truck=group.length===1?group[0].truck:undefined;
- return {vehicleCluster,garage:kind==='company',driver:kind==='truck'&&!vehicleCluster,image:kind==='truck'&&truck?vehicleConfigurationImage(truck.configuration):null};
+ return {vehicleCluster,garage:kind==='company',driver:kind==='driver'&&group.length===1,vehicle:Boolean(truck),image:truck?vehicleConfigurationImage(truck.configuration):null};
 }
 export function directoryClusterStyle(company:boolean,insideFleet=false){
  return company?{fill:capacityStatusPresentation.PARTIAL.color,ring:'#0b1d3a',text:'#fff',round:false,label:'Fleets'}

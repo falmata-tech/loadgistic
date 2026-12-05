@@ -2,6 +2,7 @@ import {test,expect} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
+import type {Page} from 'playwright-core';
 import {createAuditUser,localAuditService,checked,auditProvider,auditDeleteVehicles} from './audit-helpers';
 import {updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {localSupportLogin} from './provider-support-helper';
@@ -137,7 +138,7 @@ test('Play public reporting reaches moderation, hide and restore are effective, 
  }finally{await adminContext?.close();await remove(service,subject);await remove(service,staff);}
 });
 
-test('Play native reviewer uses normal login and accepted terms; private guest scopes revoke and ordinary accounts are denied',async({page}:{page:any})=>{
+test('Play native reviewer uses normal login and accepted terms; private guest scopes revoke and ordinary accounts are denied',async({page}:{page:Page})=>{
  test.setTimeout(180000);const service=localAuditService(),actor=await auditProvider(service,'play-review',{contentPolicyAccepted:false}),ordinary=await auditProvider(service,'play-normal');const password=randomUUID()+randomUUID();const trackingDigest=(randomUUID()+randomUUID()).replaceAll('-',''),capacityDigest=(randomUUID()+randomUUID()).replaceAll('-','');
  try{
   checked(await service.auth.admin.updateUserById(actor.id,{password,app_metadata:{loadgistic_review:true}}));
@@ -147,7 +148,12 @@ test('Play native reviewer uses normal login and accepted terms; private guest s
   expect((await page.request.post('/api/mobile/review-access',{data:{email:ordinary.email,password:normalPassword}})).status()).toBe(401);
   await page.goto('http://localhost:8084/review-access');await page.getByLabel('Review account email',{exact:true}).fill(actor.email);await page.getByLabel('Review account password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).last().click();
   await expect(page.getByText('Before you share',{exact:true})).toBeVisible({timeout:60000});await page.screenshot({path:'.local/play-policy-native-content-consent-phone.png'});expect(checked(await service.from('user_policy_acceptances').select('user_id').eq('user_id',actor.id))).toHaveLength(0);
-  await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Accept and continue',exact:true}).click();await expect(page.getByText('Before you share',{exact:true})).not.toBeVisible();expect(checked(await service.from('user_policy_acceptances').select('user_id').eq('user_id',actor.id))).toHaveLength(1);
+  await page.getByRole('checkbox').check();
+  const accepted=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/account/policy'&&response.request().method()==='POST');
+  await page.getByRole('button',{name:'Accept and continue',exact:true}).click();
+  expect((await accepted).status()).toBe(200);
+  await expect(page.getByText('Before you share',{exact:true})).toBeHidden({timeout:20000});
+  expect(checked(await service.from('user_policy_acceptances').select('user_id').eq('user_id',actor.id))).toHaveLength(1);
   checked(await service.from('company_pages').update({published:true}).eq('provider_profile_id',actor.provider_profile_id));
   const truck=checked(await service.rpc('create_provider_vehicle',{actor_user_id:actor.id,command:{make:'Review',model:'Synthetic truck',plate:'PLAY-'+actor.suffix,cargo_configuration:'Mini Box Truck',use_basis:'OWNED'}})).id;
   expect(checked(await service.rpc('set_provider_driving_mode',{actor_user_id:actor.id,requested_drives_truck:true}))).toBe(true);

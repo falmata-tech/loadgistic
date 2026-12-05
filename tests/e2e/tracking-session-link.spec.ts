@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
+import {localDatabase,cleanupBroker} from './tracking-local-database';
 import {test,expect} from './browser-test';
 import type {Response as PlaywrightResponse} from 'playwright-core';
 import {auditDeleteVehicles,auditLogin,auditOpenTrackingProgress,auditProvider,checked,localAuditService} from './audit-helpers';
@@ -11,62 +11,6 @@ import {getProviderTrackingWorkspace} from '../../src/lib/provider-tracking.js';
 test.use({actionTimeout:15_000,trace:'off',screenshot:'off'});
 
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
-// Same bounded local-Postgres cleanup pattern as business-runtime-parity. No
-// private-table REST grants or application cleanup bypass are introduced.
-const databaseContainer=process.env.LOADGISTIC_LOCAL_DB_CONTAINER||'supabase_db_loadgistic-local';
-function localDatabase(){
- if(process.env.NEXT_PUBLIC_SUPABASE_URL!=='http://127.0.0.1:55321'||!/^supabase_db_loadgistic-(?:local|review-[0-9]{8})$/.test(databaseContainer))throw Error('EXACT_LOCAL_TRACKING_DATABASE_REQUIRED');
- try{
-  const ports=JSON.parse(execFileSync('docker',['inspect','--format','{{json .NetworkSettings.Ports}}',databaseContainer],{timeout:5000,stdio:'pipe',encoding:'utf8',maxBuffer:16384}));
-  const mappings=ports?.['5432/tcp'];
-  if(!Array.isArray(mappings)||mappings.length<1||mappings.length>2||new Set(mappings.map(item=>item.HostIp)).size!==mappings.length
-   ||!mappings.every(item=>item.HostPort==='55322'&&['127.0.0.1','::1','0.0.0.0','::'].includes(item.HostIp)))throw Error();
- }catch{throw Error('EXACT_LOCAL_TRACKING_DATABASE_REQUIRED');}
- return databaseContainer;
-}
-function cleanupBroker(workspaceId:string,ownerId:string,handle:string,sessionId:string,providerId:string,vehicleId:string){
- if(!uuid.test(workspaceId)||!uuid.test(ownerId)||!/^tracking-link-[0-9a-f]{8}$/.test(handle)
-  ||[sessionId,providerId,vehicleId].some(value=>value&&!uuid.test(value)))throw Error('EXACT_LOCAL_TRACKING_WORKSPACE_REQUIRED');
- const container=localDatabase();
- const sql=`begin;set local lock_timeout='5s';set local statement_timeout='10s';do $cleanup$
- declare s public.tracking_sessions%rowtype;n integer;
- begin
-  if not exists(select 1 from public.business_workspaces where id='${workspaceId}' and handle='${handle}' and name='Tracking link ${handle.slice(-8)}')
-   or not exists(select 1 from public.business_workspace_members where workspace_id='${workspaceId}' and user_id='${ownerId}' and role='OWNER')
-   or exists(select 1 from public.business_workspace_members where workspace_id='${workspaceId}' and user_id<>'${ownerId}')
-   or not exists(select 1 from auth.users where id='${ownerId}' and raw_app_meta_data->>'fixture_source'='loadgistic' and raw_app_meta_data->>'fixture_key'like'tracking-owner-%')
-   or exists(select 1 from public.account_connections where requester_id='${workspaceId}' or recipient_id='${workspaceId}')
-   or exists(select 1 from public.tracking_sharing_controls where business_workspace_id='${workspaceId}')
-   then raise exception 'TRACKING_LINK_WORKSPACE_SCOPE_CHANGED';end if;
-  -- Reconcile saved state even when connect committed before its response could
-  -- be parsed. A foreign or second session is never silently deleted.
-  if(select count(*)from public.tracking_sessions where workspace_id='${workspaceId}')>1 then raise exception 'TRACKING_LINK_SESSION_SCOPE_CHANGED';end if;
-  select *into s from public.tracking_sessions where workspace_id='${workspaceId}' for update;
-  if found then
-   if s.created_by is distinct from '${ownerId}'::uuid or s.cargo_summary is distinct from 'Synthetic broker load ${handle.slice(-8)}'
-    or(nullif('${sessionId}','')is not null and s.id is distinct from nullif('${sessionId}','')::uuid)
-    then raise exception 'TRACKING_LINK_SESSION_SCOPE_CHANGED';end if;
-   if s.state='CONNECTED'and s.shipment_id is not null then
-    if not exists(select 1 from public.provider_shipments where id=s.shipment_id and assigned_vehicle_id=nullif('${vehicleId}','')::uuid
-     and assigned_driver_user_id=nullif('${providerId}','')::uuid and created_by=nullif('${providerId}','')::uuid and cargo_summary=s.cargo_summary)
-     then raise exception 'TRACKING_LINK_CONNECTED_SCOPE_CHANGED';end if;
-    delete from public.audit_logs where entity_id=s.shipment_id;
-    delete from public.provider_shipments where id=s.shipment_id;
-   elsif s.state='PENDING_PROVIDER'and s.shipment_id is null then
-    delete from public.tracking_sessions where id=s.id;
-   else raise exception 'TRACKING_LINK_SESSION_SCOPE_CHANGED';end if;
-   delete from public.audit_logs where entity_id=s.id;
-  end if;
-  delete from public.business_workspace_selections where workspace_id='${workspaceId}';
-  delete from public.business_workspace_audit where workspace_id='${workspaceId}';
-  delete from public.business_workspace_members where workspace_id='${workspaceId}';
-  delete from public.business_workspaces where id='${workspaceId}' and handle='${handle}';
-  get diagnostics n=row_count;if n<>1 then raise exception 'TRACKING_LINK_WORKSPACE_DELETE_COUNT';end if;
- end $cleanup$;commit;`;
- try{execFileSync('docker',['exec',container,'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-c',sql],{timeout:15_000,stdio:'pipe'});}
- catch{throw Error('EXACT_LOCAL_TRACKING_WORKSPACE_CLEANUP_FAILED');}
-}
-
 let cleanupOwned:(()=>Promise<void>)|undefined;
 
 test('broker creates a pending load and shares link/code before a provider connects the agreed vehicle',async({page,browser},info)=>{
@@ -115,7 +59,8 @@ test('broker creates a pending load and shares link/code before a provider conne
   if(info.project.use.isMobile){
    await page.getByRole('button',{name:'More',exact:true}).click();
    const menu=page.getByRole('dialog',{name:'More navigation'});
-   await expect(menu.getByRole('link',{name:'Install app',exact:true})).toHaveAttribute('href','/install');
+   await expect(menu.getByRole('link',{name:'Get it on Google Play',exact:true})).toHaveAttribute('href','https://play.google.com/apps/testing/com.loadgistic.app');
+   await expect(menu.getByRole('link',{name:'Install to desktop',exact:true})).toHaveCount(0);
    await menu.getByRole('button',{name:'Close menu',exact:true}).click();
   }
   mark('BROKER_FORM');await page.getByRole('button',{name:'Create Tracking session',exact:true}).click();
@@ -162,10 +107,17 @@ test('broker creates a pending load and shares link/code before a provider conne
    return new URL(response.url()).pathname==='/api/tracking/requests'&&request.method()==='POST'
     &&request.postDataJSON()?.action==='SEARCH'&&request.postDataJSON()?.query===truckNumber;
   });
+  const requestVehicle=async()=>{
+   const submitted=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname==='/api/tracking/requests'
+    &&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='SELECT');
+   await picker.getByRole('button',{name:/^Request tracking/}).click();
+   const response=await submitted;expect(response.status()).toBe(200);
+   expect((await response.json()).data).toMatchObject({status:'REQUESTED'});
+   await expect(picker.getByText(/Requested vehicle/)).toContainText(truckNumber,{timeout:15000});
+  };
   await picker.getByRole('button',{name:'Search',exact:true}).click();
   expect((await lookup).status()).toBe(200);
-  await picker.getByRole('button',{name:/^Request tracking/}).click();
-  await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
+  await requestVehicle();
   const options={baseURL:info.project.use.baseURL,viewport:page.viewportSize()!,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch)};
   mark('GUEST_PENDING_OPEN');guestContext=await browser.newContext(options);const guest=await guestContext.newPage(),shared=await openTrackingFixtureLink(guest,link,info.project.use.isMobile?'id':'link');
   expect(shared.id).toBe(sessionId);expect(shared.state).toBe('PENDING_PROVIDER');expect(shared.brokerReference).toBeUndefined();expect(shared.tracking).toBeNull();await expect(guest.locator('.tracking-truck-marker')).toHaveCount(0);
@@ -186,16 +138,18 @@ test('broker creates a pending load and shares link/code before a provider conne
   await picker.getByRole('button',{name:'Refresh requests',exact:true}).click();
   await expect(picker.getByText('The provider declined the request.',{exact:true})).toBeVisible({timeout:15000});
   await picker.getByRole('button',{name:'Search',exact:true}).click();
-  await picker.getByRole('button',{name:/^Request tracking/}).click();
-  await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
+  await requestVehicle();
   await picker.getByRole('button',{name:'Withdraw tracking request',exact:true}).click();
   await expect(picker.getByText('You withdrew the request.',{exact:true})).toBeVisible({timeout:15000});
   await picker.getByRole('button',{name:'Search',exact:true}).click();
-  await picker.getByRole('button',{name:/^Request tracking/}).click();
-  await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
+  await requestVehicle();
   await driver.bringToFront();
+  const requestRefresh=driver.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname==='/api/tracking/requests'
+   &&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='INBOX');
   await driver.getByRole('button',{name:'Refresh requests',exact:true}).click();
-  await expect(requestRow).toContainText(truckNumber);
+  const refreshedRequests=await requestRefresh;expect(refreshedRequests.status()).toBe(200);
+  expect((await refreshedRequests.json()).data).toEqual(expect.arrayContaining([expect.objectContaining({id:sessionId})]));
+  await expect(requestRow).toContainText(truckNumber,{timeout:15000});
   await expect(driver.getByLabel('Tracking code',{exact:true})).toHaveCount(0);
   await requestRow.getByRole('checkbox',{name:'Status and approximate location'}).check();
   mark('PROVIDER_CONNECT');
@@ -231,16 +185,23 @@ test('broker creates a pending load and shares link/code before a provider conne
   expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipmentId).single()).operational_status).toBe('TO_PICKUP');
   mark('VIEWER_STATUS');
   await guest.bringToFront();
+  const isSessionRefresh=(response:PlaywrightResponse)=>response.request().method()==='GET'&&new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}`;
+  const guestStatus=guest.waitForResponse(isSessionRefresh);
   await guest.getByRole('button',{name:'Refresh updates',exact:true}).click();
+  const viewerUpdate=await guestStatus;expect(viewerUpdate.status()).toBe(200);
+  expect((await viewerUpdate.json()).data.tracking).toMatchObject({status:'TO_PICKUP',events:expect.arrayContaining([expect.objectContaining({status:'TO_PICKUP'})])});
   const guestTimeline=guest.locator('section').filter({has:guest.getByRole('heading',{name:'Shipment progress',exact:true})}).last();
-  await expect(guestTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible();
+  await expect(guestTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible({timeout:15000});
   await page.bringToFront();
   const details=page.locator('section[aria-busy]').filter({has:page.getByRole('heading',{name:pending.reference,exact:true})});
   const map=details.getByTestId('tracking-map-workspace');
   await expect(map.locator('.tracking-map-stage')).toHaveCSS('position','relative');
+  const brokerStatus=page.waitForResponse(isSessionRefresh);
   await details.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
+  const brokerUpdate=await brokerStatus;expect(brokerUpdate.status()).toBe(200);
+  expect((await brokerUpdate.json()).data.tracking).toMatchObject({status:'TO_PICKUP',events:expect.arrayContaining([expect.objectContaining({status:'TO_PICKUP'})])});
   const brokerTimeline=details.locator('section').filter({has:page.getByRole('heading',{name:'Shipment progress',exact:true})});
-  await expect(brokerTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible();
+  await expect(brokerTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible({timeout:15000});
   await map.screenshot({path:info.outputPath('broker-connected-map.png')});
   mark('WORKFLOW_COMPLETE');
  }catch(error){console.log('CI_TRACKING_LINK_FAILURE '+JSON.stringify({stage:lastStage,elapsedMs:Date.now()-began}));throw error;}

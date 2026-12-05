@@ -37,8 +37,11 @@ test('Featured without sponsors keeps the provider board usable',async({page}:{p
     await page.goto('/featured');
     await expect(page.locator('.featured-truck-tile').first()).toBeVisible();
     await expect(page.locator('.transport-expo-experience')).toHaveClass(/without-sponsors/);
-    await expect(page.locator('.expo-sponsored-rail')).toHaveCount(0);
     const mobile=(page.viewportSize()?.width||0)<=760;
+    const sponsors=page.locator('.expo-sponsored-rail');
+    await expect(sponsors.locator('.expo-sponsored-card')).toHaveCount(0);
+    if(mobile)await expect(sponsors).toBeHidden();
+    else await expect(sponsors.getByText('No sponsors are scheduled for this programme.',{exact:true})).toBeVisible();
     const navigation=page.getByRole('navigation',{name:mobile?'Mobile navigation':'Site navigation'});
     await expect(navigation.getByRole('link',{name:'Transport Network',exact:true})).toBeVisible();
   }finally{await restore();}
@@ -125,13 +128,13 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toBeVisible();
   const filterDialog=await openCapacityFilterDialog(page);
   await expect(filterDialog.getByRole('group',{name:'Vehicle availability',exact:true})).toBeVisible();
   await openCapacityFilterDialog(page,'availability');
-  await filterDialog.getByRole('button',{name:'Route',exact:true}).click();
+
   await choosePlace(filterDialog,'Origin','Adama',/Adama, Ethiopia/i);
   await choosePlace(filterDialog,'Destination','Hawassa',/Hawassa, Ethiopia/i);
   await expect(filterDialog.getByRole('group',{name:'Vehicle type',exact:true})).toBeVisible();
@@ -223,11 +226,11 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(providerDialog.getByText('Programme time')).toBeVisible();
   const featuredProfile=providerDialog.getByRole('link',{name:'Transporter profile'});
   await expect(featuredProfile).toHaveAttribute('href',/^\/@[a-z0-9-]+$/);
-  const featuredMap=providerDialog.getByRole('link',{name:'View available vehicles'});
+  const featuredMap=providerDialog.getByRole('link',{name:'Explore example vehicles'});
   if(await featuredMap.count()){
-    await expect(featuredMap).toHaveAttribute('href',/^\/\?provider=.+$/);
+    await expect(featuredMap).toHaveAttribute('href',/^\/\?view=example&provider=.+$/);
     await featuredMap.click();
-    await expect(page).toHaveURL(/\?provider=.+$/);
+    await expect(page).toHaveURL(/\?view=example&provider=.+$/);
     await expect(providerDialog).toBeHidden();
     await expect(page.locator('.public-capacity-map')).toBeVisible();
     await expect.poll(()=>page.locator('.capacity-truck-map-marker,.capacity-map-cluster').count()).toBeGreaterThan(0);
@@ -294,8 +297,8 @@ test('public mobile shell keeps every visitor destination directly reachable',as
     const workspaceNav=page.getByRole('navigation',{name:'Site navigation'});
     await expect(workspaceNav).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
-    await expect(workspaceNav.getByRole('link')).toHaveCount(7);
-    for(const label of ['Featured','Track','About','Install app','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
+    await expect(workspaceNav.getByRole('link')).toHaveCount(8);
+    for(const label of ['Featured','Track','About','Install to desktop','Get it on Google Play','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
     await Promise.all([
       page.waitForURL(/\/privacy$/),
@@ -393,7 +396,7 @@ test('route filters accept either endpoint without requiring the other',async({p
   await page.goto('/capacity');
   await openCapacityFilters(page);
   const filterDialog=await openCapacityFilterDialog(page,'availability');
-  await filterDialog.getByRole('button',{name:'Route',exact:true}).click();
+
   await choosePlace(filterDialog,'Origin','Adama',/Adama, Ethiopia/i);
   await filterDialog.getByRole('button',{name:'Show vehicles'}).click();
   await expect(page).toHaveURL(/originPlaceRef=/);
@@ -403,7 +406,7 @@ test('route filters accept either endpoint without requiring the other',async({p
 
   await page.goto('/capacity');
   await openCapacityFilterDialog(page,'availability');
-  await filterDialog.getByRole('button',{name:'Route',exact:true}).click();
+
   await choosePlace(filterDialog,'Destination','Hawassa',/Hawassa, Ethiopia/i);
   await filterDialog.getByRole('button',{name:'Show vehicles'}).click();
   await expect(page).toHaveURL(/destinationPlaceRef=/);
@@ -792,7 +795,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
   await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
   await expect(fleet).toBeVisible();
-  await page.locator('.provider-site-back').getByRole('link',{name:'Find New Transporters'}).click();
+  await page.locator('.provider-site-back').getByRole('link',{name:'Discover Transporters'}).click();
   await expect(publicFleet).toBeVisible();
   await directory.getByRole('button',{name:'Show all transporters'}).click();
   await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
@@ -945,7 +948,7 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   shipmentId=(await created.json()).id;
   expect(checked(await service.from('provider_shipments').select('passing_place_ref').eq('id',shipmentId).single()).passing_place_ref).toBeNull();
   await expect(page.getByText('Tracking started')).toBeVisible({timeout:10_000});
-  await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Agreement and sharing',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Copy code',exact:true})).toHaveCount(0);
   const openTracking=page.getByRole('link',{name:'Open Tracking'});
   const trackingHref=await openTracking.getAttribute('href');
@@ -1030,7 +1033,7 @@ test('assigned Driver shares only an approximate location during travel',async({
   const shipmentId=(await startResponse.json()).id;expect(shipmentId).toMatch(/^[0-9a-f-]{36}$/);
   try{
   await expect(page.getByText('Tracking started')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Share Tracking link',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Agreement and sharing',exact:true})).toBeVisible();
   expect(new URL((await page.getByRole('link',{name:'Open Tracking',exact:true}).getAttribute('href'))!,page.url()).pathname.split('/').at(-1)).toBe(shipmentId);
   expect(checked(await pair.service.from('provider_shipments').select('assigned_vehicle_id,assigned_driver_user_id,tracking_mode').eq('id',shipmentId).single())).toEqual({assigned_vehicle_id:pair.vehicleId,assigned_driver_user_id:pair.actorId,tracking_mode:'LOCATION_AND_STATUS'});
   await Promise.all([
@@ -1174,7 +1177,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   expect(zones.legendOverlapsDock).toBe(false);
   expect(zones.legendOverlapsAttribution).toBe(false);
   expect(zones.dockOverlapsAttribution).toBe(false);
-  const availabilityControl=page.getByRole('button',{name:/^Edit planned capacity:/});
+  const availabilityControl=page.getByRole('button',{name:/^Edit current capacity:/});
   const availabilityText=await availabilityControl.getAttribute('aria-label');
   const emptyAvailability=Boolean(availabilityText?.includes('Available space: 100%'));
   const expectedCapacityColor=capacityStatusPresentation[emptyAvailability?'EMPTY':'PARTIAL'].color;
@@ -1214,10 +1217,10 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(planningEditor.getByRole('button',{name:/^Preferred route Both directions$/})).toHaveAttribute('aria-pressed','true');
   await expect(planningEditor.getByText('Route cities',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Close editor'}).click();
-  await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
+  await page.getByRole('button',{name:/^Edit current capacity:/}).click();
   await expect(page.getByRole('heading',{name:'Availability'})).toBeVisible();
   await expect(page.getByRole('group',{name:'Shipments accepted'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Planned route'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Partial',exact:true}).click();
   const availableSpace=page.getByLabel('Available space',{exact:true});
   await expect(availableSpace).toBeVisible();
@@ -1228,7 +1231,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Approximate current location'})).toHaveCount(0);
   await page.goto('/app/home/market');
   await expect(page).toHaveURL(/\/app\/home\/market$/);
-  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Find New Transporters'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Discover Transporters'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();

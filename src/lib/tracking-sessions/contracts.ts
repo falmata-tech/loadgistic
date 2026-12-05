@@ -2,6 +2,18 @@ import {z} from 'zod';
 import {dateOnly} from '../date-calendar.js';
 
 export const partialLoadOwnersSchema=z.enum(['VERIFIED','UNVERIFIED','UNCONFIRMED']);
+export const continuityTermsInput=z.object({
+ reportingWindowMinutes:z.number().int().min(30).max(2147483647),
+ handlingNote:z.string().trim().max(500).regex(/^[^\u0000-\u001f\u007f-\u009f]*$/u).optional()
+}).strict();
+const continuityTerm=z.object({
+ revision:z.number().int().positive(),reportingWindowMinutes:continuityTermsInput.shape.reportingWindowMinutes,
+ proposedBySide:z.enum(['OWNER','PROVIDER']),handlingNote:z.string(),agreementText:z.string().min(1),proposedAt:z.string().datetime({offset:true}),acceptedAt:z.string().datetime({offset:true}).nullable()
+}).strict();
+export const continuityTermsView=z.object({
+ continuityAvailable:z.boolean().optional(),lastDecline:z.object({revision:z.number().int().positive(),decidedAt:z.string().datetime({offset:true})}).strict().nullish(),
+ proposed:continuityTerm.nullable(),accepted:continuityTerm.nullable(),canPropose:z.boolean(),canDecide:z.boolean()
+}).strict();
 export const trackingSessionId=z.string().uuid();
 export const trackingLinkToken=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const trackingLinkCode=z.string().trim().toUpperCase().transform(value=>value.replace(/-/g,''))
@@ -12,6 +24,7 @@ export const trackingRoutePoint=z.object({placeRef:z.string().min(1).max(150),la
 export const trackingSessionLink=z.object({id:trackingSessionId,createdAt:z.string(),expiresAt:z.string(),revokedAt:z.string().nullable(),allowLocation:z.boolean()}).strict();
 const location=z.object({coordinate:trackingRoutePoint.shape.coordinate,radiusKm:z.number().positive().max(20),label:z.string(),updatedAt:z.string(),source:z.enum(['GPS','MOBILE']),demo:z.literal(true).optional()}).strict();
 export const trackingSessionView=z.object({
+ continuityTerms:continuityTermsView.optional(),
  partialLoadOwners:partialLoadOwnersSchema.nullish(),
  id:trackingSessionId,reference:z.string(),brokerReference:brokerReference.optional(),requestExpired:z.boolean().optional(),state:z.enum(['PENDING_PROVIDER','CONNECTED','CANCELLED']),revision:z.number().int().nonnegative(),
  workspaceId:trackingSessionId.nullable(),shipmentId:trackingSessionId.nullable(),route:z.array(trackingRoutePoint).min(2).max(3),cargoSummary:z.string(),pickupDate:date,deliveryDate:date,
@@ -22,7 +35,7 @@ export type TrackingSessionView=z.infer<typeof trackingSessionView>;
 export type TrackingSessionLink=z.infer<typeof trackingSessionLink>;
 export type TrackingSessionAccess={session:TrackingSessionView;grant:string;expiresAt:string};
 export type TrackingSessionIssue={link:{id:string;url:string;code:string;expiresAt:string;allowLocation:boolean}};
-export const trackingSessionCreate=z.object({workspaceId:trackingSessionId,route:z.array(z.object({placeRef:z.string().trim().min(1).max(150)}).strict()).min(2).max(3),brokerReference:brokerReference.optional(),cargoDescription:z.string().trim().min(3).max(500),pickupDate:date,deliveryDate:z.string().refine(value=>Boolean(dateOnly(value)))}).strict()
+export const trackingSessionCreate=z.object({workspaceId:trackingSessionId,route:z.array(z.object({placeRef:z.string().trim().min(1).max(150)}).strict()).min(2).max(3),brokerReference:brokerReference.optional(),cargoDescription:z.string().trim().min(3).max(500),pickupDate:date,deliveryDate:z.string().refine(value=>Boolean(dateOnly(value))),continuityTerms:continuityTermsInput.optional()}).strict()
  .refine(input=>new Set(input.route.map(point=>point.placeRef)).size===input.route.length,{message:'Choose different cities.'})
  .refine(input=>!input.pickupDate||input.deliveryDate>=input.pickupDate,{message:'Delivery cannot be before pickup.'});
 export const trackingSessionReferenceSearch=z.object({workspaceId:trackingSessionId,page:z.number().int().min(1).max(10000),reference:brokerReference.refine(value=>value.length>0)}).strict();

@@ -12,7 +12,7 @@ import {JourneyTimeFields} from './journey-time-fields';
 import {Switch} from './branded-switch';
 import {Button,Card,Copy,ErrorText,Field,LoadingSpinner,palette,Title} from './ui';
 
-export function TripPlanEditor({vehicle,open,onOpenChange,onBusy,onUpdate,onStart}:{vehicle:string;open:boolean;onOpenChange:(open:boolean)=>void;onBusy?:(busy:boolean)=>void;onUpdate?:()=>void;onStart:()=>void}){
+export function TripPlanEditor({vehicle,open,showHeading=true,onOpenChange,onBusy,onUpdate,onStart}:{vehicle:string;open:boolean;showHeading?:boolean;onOpenChange:(open:boolean)=>void;onBusy?:(busy:boolean)=>void;onUpdate?:()=>void;onStart:()=>void}){
  const {request}=useAccount(),{t,locale}=useLanguage();
  const [plan,setPlan]=useState<TripPlan|null>(null),[index,setIndex]=useState<number|null>(null);
  const [points,setPoints]=useState<Place[]>([]),[starts,setStarts]=useState(''),[ends,setEnds]=useState(''),[inquiries,setInquiries]=useState(false);
@@ -40,7 +40,7 @@ export function TripPlanEditor({vehicle,open,onOpenChange,onBusy,onUpdate,onStar
   void refresh({revision:plan.revision,assignment:plan.assignment,legs});
  }
  if(!open)return <Button secondary message="Manage planned routes" onPress={()=>{onOpenChange(true);void refresh();}}/>;
- return <Card><Title message="Planned routes"/><ErrorText message={error}/>
+ return <Card>{showHeading?<Title message="Planned routes"/>:null}<ErrorText message={error}/>
  {!!error&&<Button secondary message="Refresh" onPress={()=>void refresh()}/>}
  {busy&&!plan&&<LoadingSpinner/>}
  {plan&&index===null&&!starting&&<>

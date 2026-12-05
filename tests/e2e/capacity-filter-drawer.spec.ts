@@ -56,9 +56,10 @@ async function exercise(page:any,info:any,path:string,api:string){
   await page.screenshot({path:info.outputPath(`${path==='/'?'open':'private'}-filter-groups.png`),scale:'css'});
   await openCapacityFilterDialog(page,'availability');
   const routeSection=dialog.locator('[data-query-shape="ROUTE"]');
-  await dialog.getByRole('button',{name:'Route',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Route',exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole('combobox',{name:'Search by'}).locator('option')).toHaveText(['All journeys','Current journey','Upcoming planned journeys']);
   await expectDomOrder(routeSection,['#capacity-route-origin','#capacity-route-destination','#capacity-origin-radius','#capacity-destination-radius','#capacity-route-direction']);
-  await dialog.getByRole('button',{name:'Area',exact:true}).click();
   await dialog.locator('[data-filter-section="location"] > summary').click();
   await expect(dialog.locator('[data-filter-group="loadType"]')).toHaveCount(0);
   await chooseCapacityOptions(dialog,'status',['EMPTY']);
@@ -69,7 +70,6 @@ async function exercise(page:any,info:any,path:string,api:string){
   await citySuggestion.click();
   const city=await dialog.locator('input[name="truckCityPlaceRef"]').inputValue();expect(city).toBeTruthy();
   await dialog.locator('#capacity-truck-location-radius').selectOption('25');
-  await dialog.getByRole('button',{name:'Route',exact:true}).click();
   await dialog.getByLabel('Origin (optional)',{exact:true}).fill('Addis Ababa');
   await dialog.locator('#capacity-route-origin-results .place-result').first().click();
   const originRadius=dialog.locator('#capacity-origin-radius');
@@ -162,30 +162,23 @@ test('private Capacity entry has no email-code drawer',async({page}:{page:any})=
  expect((await page.request.get('/api/shared-capacity')).status()).toBe(410);
 });
 
-test('Area and Route query drafts stay editable but only the applied shape reaches the map',async({page})=>{
- await page.goto('/?view=private');const dialog=await openCapacityFilterDialog(page,'availability');
- await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveAttribute('aria-pressed','true');
- await dialog.getByRole('combobox',{name:'Area',exact:true}).fill('Addis Ababa');
- const choices=dialog.locator('#capacity-area-city-results');await expect(choices).toBeVisible();
- expect(await choices.evaluate((list:HTMLElement)=>({position:getComputedStyle(list).position,insideSection:list.getBoundingClientRect().bottom<=list.closest('[data-filter-section]')!.getBoundingClientRect().bottom}))).toEqual({position:'relative',insideSection:true});
- await dialog.getByRole('option',{name:/^Addis Ababa, Ethiopia/i}).first().click();
- await expect(dialog.locator('#capacity-area-radius')).toHaveValue('50');
- const areaRef=await dialog.locator('input[name="currentAreaPlaceRef"]').inputValue();expect(areaRef).toBeTruthy();
- await dialog.getByRole('button',{name:'Route',exact:true}).click();
- await dialog.getByRole('combobox',{name:'Origin (optional)',exact:true}).fill('Adama');
- await dialog.locator('#capacity-route-origin-results .place-result').first().click();
- const originRef=await dialog.locator('input[name="originPlaceRef"]').inputValue();expect(originRef).toBeTruthy();
- await dialog.getByRole('button',{name:'Area',exact:true}).click();
+test('an existing area filter link keeps its city and radius without the Preferred coverage controls',async({page})=>{
+ await page.goto('/?view=private&currentArea=Addis%20Ababa&currentAreaRadiusKm=50');
+ const dialog=await openCapacityFilterDialog(page,'availability');
+ await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveCount(0);
  await expect(dialog.getByRole('combobox',{name:'Area',exact:true})).toHaveValue(/Addis Ababa/);
- await expect(dialog.locator('[data-query-shape="ROUTE"]')).toHaveAttribute('disabled','');
+ await expect(dialog.locator('#capacity-area-radius')).toHaveValue('50');
  await expect(dialog.locator('[data-query-shape="ROUTE"]')).toBeHidden();
- await dialog.getByRole('button',{name:'Route',exact:true}).click();
- await expect(dialog.getByRole('combobox',{name:'Origin (optional)',exact:true})).toHaveValue(/Adama/);
- await dialog.getByRole('button',{name:'Area',exact:true}).click();
- await chooseCapacityOptions(dialog,'stopOption',['MULTI_PICK']);
+ await expect(dialog.locator('[data-query-shape="ROUTE"]')).toHaveAttribute('disabled','');
+ const choices=dialog.locator('#capacity-area-city-results');
+ await dialog.getByRole('combobox',{name:'Area',exact:true}).fill('Adama');
+ await expect(choices).toBeVisible();
+ expect(await choices.evaluate((list:HTMLElement)=>({position:getComputedStyle(list).position,insideSection:list.getBoundingClientRect().bottom<=list.closest('[data-filter-section]')!.getBoundingClientRect().bottom}))).toEqual({position:'relative',insideSection:true});
+ await dialog.getByRole('option',{name:/^Adama, Ethiopia/i}).first().click();
+ const areaRef=await dialog.locator('input[name="currentAreaPlaceRef"]').inputValue();expect(areaRef).toBeTruthy();
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();
- await expect(page).toHaveURL(url=>url.searchParams.get('currentAreaPlaceRef')===areaRef&&url.searchParams.get('currentAreaRadiusKm')==='50'&&!url.searchParams.has('originPlaceRef')&&!url.searchParams.has('destinationPlaceRef')&&!url.searchParams.has('directionMode')&&url.searchParams.get('stopOption')==='MULTI_PICK');
- const query=new URL(page.url()).searchParams;expect(query.has('availabilityGeometry')).toBe(false);expect(query.has('preferredOnly')).toBe(false);
- const response=await page.request.get(`/api/public/capacity?${query}`);expect(response.ok()).toBe(true);expect((await response.json()).filterError).toBeFalsy();
- await openCapacityFilterDialog(page,'availability');await expect(dialog.getByRole('combobox',{name:'Area',exact:true})).toHaveValue(/Addis Ababa/);await expect(dialog.locator('input[name="currentAreaPlaceRef"]')).toHaveValue(areaRef);await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page).toHaveURL(url=>url.searchParams.get('currentAreaPlaceRef')===areaRef&&url.searchParams.get('currentAreaRadiusKm')==='50'&&!url.searchParams.get('originPlaceRef')&&!url.searchParams.get('geometry'));
+ const response=await page.request.get(`/api/public/capacity?${new URL(page.url()).searchParams}`);
+ expect(response.ok()).toBe(true);
+ expect((await response.json()).filterError).toBeFalsy();
 });

@@ -1,3 +1,4 @@
+import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {capacityLocationSource,selectedCapacityLocation} from '../src/lib/capacity-location-selection.js';
@@ -10,7 +11,7 @@ import {isValidCoordinate} from '../src/lib/location-privacy.js';
 import {phoneInstallationProof} from '../src/lib/phone-location-contract.js';
 import {locationSourceKind} from '../src/lib/location-source.js';
 const source=readFileSync('src/lib/mobile/capacity-contract.ts','utf8').replace(/^import .*;$/gm,'').replaceAll('export ','');
-const {projectMobileCapacity}=new Function('capacityLocationSource','selectedCapacityLocation','z','mobileCatalogPlace','capacityLoadPreference','isValidCoordinate','phoneInstallationProof','locationSourceKind','regularService',ts.transpile(source)+';return {projectMobileCapacity};')(capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,phoneInstallationProof,locationSourceKind,()=>[]);
+const {projectMobileCapacity}=new Function('capacityLocationSource','selectedCapacityLocation','z','mobileCatalogPlace','capacityLoadPreference','isValidCoordinate','phoneInstallationProof','locationSourceKind','regularService','profileVehicleNumber',ts.transpile(source)+';return {projectMobileCapacity};')(capacityLocationSource,selectedCapacityLocation,z,mobileCatalogPlace,capacityLoadPreference,isValidCoordinate,phoneInstallationProof,locationSourceKind,()=>[],profileVehicleNumber);
 const point=(hour,area)=>({lat:9,lng:38,radius:20,updatedAt:`2026-10-15T${hour}:00:00Z`,area});
 test('GPS publication is not replaced by newer unselected phone or captured positions',()=>{
  const published=point('10','Published'),phone=point('12','Phone'),captured=point('13','Captured');

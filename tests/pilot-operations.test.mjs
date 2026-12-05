@@ -11,8 +11,8 @@ test('a newly edited offer with a week-old space estimate needs confirmation',()
  const now=Date.parse('2026-12-01T15:00:00Z');
  assert.equal(offerNeedsConfirmation('PARTIAL','2026-12-01T14:00:00Z','2026-11-24T14:00:00Z',now),true);
  assert.equal(offerNeedsConfirmation('PARTIAL','2026-12-01T14:00:00Z','2026-12-01T14:00:00Z',now),false);
- assert.deepEqual(capacityMatchMessages(['Planned route','Preferred area','Planned route','untrusted']),
-  ['Matched by Planned route','Matched by Preferred area']);
+ assert.deepEqual(capacityMatchMessages(['Current route','Planned route','Preferred area','Planned route','untrusted']),
+  ['Matched by Current route','Matched by Planned route','Matched by Preferred area']);
 });
 
 test('saved lane reopens a route without retaining a spot date, GPS position, or truck ID',()=>{
@@ -20,6 +20,15 @@ test('saved lane reopens a route without retaining a spot date, GPS position, or
   departAfter:'2026-12-01T10:00:00Z',nearLat:'9.03',truck:'any'}),
  {origin:'One',destination:'Two',provider:'partner-1'});
  assert.throws(()=>savedLaneFilters({provider:'https://elsewhere.example'}),/INVALID_BUSINESS_INPUT/);
+});
+
+test('a saved Dispatch search keeps the preferred shape and selected network providers',()=>{
+ assert.deepEqual(savedLaneFilters({routeScope:'PREFERRED',geometry:'RADIUS',currentAreaPlaceRef:'builtin:adama',currentAreaRadiusKm:'25',providers:'fleet-b,Fleet-a,fleet-a'}),{
+  routeScope:'PREFERRED',geometry:'RADIUS',currentAreaPlaceRef:'builtin:adama',currentAreaRadiusKm:'25',providers:'fleet-a,fleet-b'
+ });
+ assert.deepEqual(savedLaneFilters({routeScope:'CURRENT',providers:'only-fleet'}),{routeScope:'CURRENT',providers:'only-fleet'});
+ assert.throws(()=>savedLaneFilters({routeScope:'PREFERRED',geometry:'RADIUS',originPlaceRef:'builtin:adama'}),/INVALID_BUSINESS_INPUT/);
+ assert.throws(()=>savedLaneFilters({providers:'fleet-a,https://elsewhere.example'}),/INVALID_BUSINESS_INPUT/);
 });
 
 test('the first Phone report names the person who can send it',()=>{

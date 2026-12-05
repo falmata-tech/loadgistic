@@ -10,7 +10,7 @@ import {accountHref,type SiteNavigationUser} from './site-navigation';
 export function SiteTopbar({user,documentNavigation=false,signInFromCapacity=false}:{user:SiteNavigationUser|null;documentNavigation?:boolean;signInFromCapacity?:boolean}){
  return <header className="public-header unified-site-header"><div className="container public-nav">
   <Logo href={['DRIVER','TRANSPORTER'].includes(user?.role||'')?'/app/home':'/'} documentNavigation={documentNavigation}/>
-  {user&&(!['SUPPORT','ADMIN'].includes(user.role)||user.canManageSupport)?<ChatAlerts identity={user.id} allowHandoverAlerts={user.active===true&&['DRIVER','TRANSPORTER'].includes(user.role)} documentNavigation={documentNavigation}/>:null}
+  {user&&(!['SUPPORT','ADMIN'].includes(user.role)||user.canManageSupport)?<ChatAlerts key={user.id} identity={user.id} allowHandoverAlerts={user.active===true&&['DRIVER','TRANSPORTER'].includes(user.role)} documentNavigation={documentNavigation}/>:null}
   <div className="public-header-language"><LanguagePicker/></div>
   <div className="public-session-compact" data-testid="public-session-action">
    {user?<StaffAccount name={user.accountName||user.name} username={user.username} exampleAccount={user.exampleAccount} href={accountHref(user)} ariaLabel="Account" documentNavigation={documentNavigation}/>

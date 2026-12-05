@@ -24,7 +24,7 @@ const find=(tree,match)=>{const node=nodes(tree).find(match);assert.ok(node,'exp
 const native=Object.fromEntries(['Modal','Pressable','ScrollView','Image','Text','View'].map(name=>[name,name]));
 const ui=Object.fromEntries(['Page','Title','Button','Copy','ErrorText'].map(name=>[name,name]));
 ui.palette={ink:'#0b1d3a',border:'#cbd5e1'};
-const common={'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
+const common={'./dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
 
 test('native freight pickers preserve Pickup truck artwork and canonical values behind translated labels',()=>{
  const options=[{name:'Pickup truck',image:'/vehicle-configurations/pickup-truck.jpg'},{name:'Cargo van',image:'/vehicle-configurations/cargo-van.jpg'}];
@@ -99,7 +99,7 @@ test('native filter groups are ordered, icon-led, accessible and keep hidden dra
  const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{throw new Error('unused GPS');}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}});
  const render=()=>screen.render('DiscoveryFilters',{initial:{originPlaceRef:'origin-ref',originLabel:'Addis Ababa',originRadiusKm:'25',destinationPlaceRef:'destination-ref',destinationLabel:'Adama',destinationRadiusKm:'50'},configurations:[],onApply(){},onClose(){}});
  const headings=()=>nodes(render()).filter(node=>node.type==='Pressable'&&node.props.testID===undefined&&Object.values(presentation.groups).some(group=>group.label===node.props.accessibilityLabel));
- assert.deepEqual(headings().map(node=>node.props.accessibilityLabel),['Vehicle','Vehicle location','Area or route','More filters']);
+ assert.deepEqual(headings().map(node=>node.props.accessibilityLabel),['Vehicle','Vehicle location',presentation.groups.availability.label,'More filters']);
  assert.deepEqual(headings().map(node=>node.props['aria-expanded']),[true,false,false,false]);
  const vehicle=nodes(find(render(),node=>node.props?.testID==='capacity-filter-vehicle'));
  const vehicleTypeIndex=vehicle.findIndex(node=>node.type==='MultipleConfigurationPicker');
@@ -118,7 +118,7 @@ test('native filter groups are ordered, icon-led, accessible and keep hidden dra
  assert.ok(cityIndex>=0&&cityIndex<nearbyIndex&&nearbyIndex<sourceIndex,'location proceeds from city to nearby area to source');
  assert.ok(nodes(render()).some(node=>node.type==='AppIcon'&&node.props.name==='truck'));
  assert.equal(nodes(render()).some(node=>node.type==='PlacePicker'&&node.props.label==='Origin'),false);
- headings().find(node=>node.props.accessibilityLabel==='Area or route').props.onPress();
+ headings().find(node=>node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
  assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.value.label,'Addis Ababa','expanding the group reveals the saved route');
  const routeNodes=nodes(find(render(),node=>node.props?.testID==='capacity-filter-availability'));
  const routeIndex=predicate=>routeNodes.findIndex(predicate);
@@ -137,9 +137,9 @@ test('native filter groups are ordered, icon-led, accessible and keep hidden dra
  const stopsIndex=moreNodes.findIndex(node=>node.type?.name==='Options'&&node.props.label==='Stops');
  assert.ok(updatedIndex>=0&&stopsIndex>updatedIndex&&documentsIndex>stopsIndex,'freshness and independent stops precede document checks');
  find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.onChange({placeRef:'adama-ref',label:'Adama'});
- headings().find(node=>node.props.accessibilityLabel==='Area or route').props.onPress();
+ headings().find(node=>node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
  assert.equal(nodes(render()).some(node=>node.type==='PlacePicker'&&node.props.label==='Origin'),false,'closing a section hides its controls');
- headings().find(node=>node.props.accessibilityLabel==='Area or route').props.onPress();
+ headings().find(node=>node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
  assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.value.label,'Adama','reopening keeps the unsubmitted filter draft');
 });
 
@@ -152,7 +152,7 @@ test('native filter controls consume the shared web/Expo labels, radii and defau
  const expand=label=>{const button=find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel===label);if(!button.props['aria-expanded'])button.props.onPress();};
  const locationHeader=find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle location');
  assert.equal(locationHeader.props['aria-expanded'],false,'a saved city keeps its filter section collapsed');
- expand('Area or route');expand('Vehicle location');expand('More filters');
+ expand(presentation.groups.availability.label);expand('Vehicle location');expand('More filters');
  const optionGroups=()=>nodes(render()).filter(node=>typeof node.type==='function'&&Array.isArray(node.props.choices)).map(node=>node.type(node.props));
  const radioLabels=tree=>nodes(tree).filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='radio').map(node=>node.props.accessibilityLabel);
  assert.deepEqual(radioLabels(optionGroups().find(group=>nodes(group).some(node=>node.type==='Text'&&node.props.children==='Origin range'))),presentation.routeDistance.choices.map(([,label])=>label));
@@ -172,36 +172,49 @@ test('native filter controls consume the shared web/Expo labels, radii and defau
  assert.deepEqual(docs.map(node=>node.props.options),presentation.documents.groups.map(group=>group.options));
 });
 
-test('native Area/Route query drafts survive switching while Apply prunes only the inactive shape',()=>{
+test('only Preferred coverage offers area and route, with independent drafts and no trip filters',()=>{
  const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{throw new Error('unused GPS');}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}}),applied=[];
- const initial={currentAreaPlaceRef:'area-ref',currentAreaLabel:'Addis Ababa',currentAreaRadiusKm:'25',originPlaceRef:'origin-ref',originLabel:'Adama',originRadiusKm:'50',destinationPlaceRef:'destination-ref',destinationLabel:'Dire Dawa',directionMode:'EITHER',stopOption:'MULTI_PICK',truckCityPlaceRef:'point-ref',truckCityLabel:'Sebeta',locationSource:'GPS',status:'PARTIAL'};
- const render=()=>screen.render('DiscoveryFilters',{initial,configurations:[],onApply:value=>applied.push(value),onClose(){}});
- find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Area or route').props.onPress();
- const mode=label=>find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel===label&&node.props.accessibilityRole==='radio');
- assert.equal(mode('Route').props.accessibilityState.checked,true);mode('Area').props.onPress();
- let area=find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Area');assert.deepEqual(area.props.value,{placeRef:'area-ref',label:'Addis Ababa'});area.props.onChange({placeRef:'second-area',label:'Bishoftu'});
- mode('Route').props.onPress();assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.value.placeRef,'origin-ref');
- const timeFields=()=>find(render(),node=>node.type==='JourneyTimeFields');
- timeFields().props.onDeparture('2027-02-03 07:30');timeFields().props.onArrival('2027-02-03 11:00');
- find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();assert.equal(applied[0].currentAreaPlaceRef,undefined);assert.equal(applied[0].currentAreaLabel,undefined);assert.equal(applied[0].currentAreaRadiusKm,undefined);assert.equal(applied[0].originPlaceRef,'origin-ref');assert.equal(applied[0].truckCityPlaceRef,'point-ref');assert.equal(applied[0].locationSource,'GPS');
- assert.equal(applied[0].departAfter,'2027-02-03T04:30:00.000Z');assert.equal(applied[0].arriveBy,'2027-02-03T08:00:00.000Z');
- mode('Area').props.onPress();assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Area').props.value.placeRef,'second-area');find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();assert.equal(applied[1].currentAreaPlaceRef,'second-area');assert.equal(applied[1].currentAreaRadiusKm,'25');for(const key of ['originPlaceRef','originLabel','originRadiusKm','destinationPlaceRef','destinationLabel','directionMode'])assert.equal(applied[1][key],undefined,key);assert.equal(applied[1].stopOption,'MULTI_PICK','stop preferences remain independent of query shape');assert.equal(applied[1].status,'PARTIAL');assert.equal(applied[1].truckCityPlaceRef,'point-ref');assert.equal(initial.currentAreaPlaceRef,'area-ref');
+ const initial={routeScope:'CURRENT',providers:'fleet-a,fleet-b',originPlaceRef:'old-route',originLabel:'Adama',truckCityPlaceRef:'old-location',locationSource:'GPS',status:'PARTIAL'};
+ const render=()=>screen.render('DiscoveryFilters',{initial,configurations:[],privateBusiness:true,providerScope:{workspaceId:'workspace',request:async()=>({items:[]})},onApply:value=>applied.push(value),onClose(){}});
+ const button=label=>find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel===label);
+ const group=label=>find(render(),node=>typeof node.type==='function'&&node.props.label===label);
+ const selectScope=label=>{const field=group('Search by');find(field.type(field.props),node=>node.props.accessibilityLabel===label).props.onPress();};
+ button(presentation.groups.availability.label).props.onPress();
+ assert.equal(nodes(render()).some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Area'),false);
+ button(presentation.groups.providers.label).props.onPress();
+ assert.equal(find(render(),node=>node.type==='DispatchProviderFilter').props.value,'fleet-a,fleet-b');
+ selectScope('Preferred coverage');
+ assert.equal(button('Route').props.accessibilityState.checked,true);
+ assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.value.placeRef,'');
+ assert.equal(nodes(render()).some(node=>node.props.label==='Vehicle availability'||node.props.accessibilityLabel==='Vehicle location'||node.type==='JourneyTimeFields'),false);
+ find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.onChange({placeRef:'new-route',label:'Adama'});
+ button('Area').props.onPress();
+ find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Area').props.onChange({placeRef:'new-area',label:'Bishoftu'});
+ button('Show vehicles').props.onPress();
+ assert.equal(applied[0].geometry,'RADIUS');assert.equal(applied[0].currentAreaPlaceRef,'new-area');assert.equal(applied[0].originPlaceRef,undefined);
+ for(const key of ['status','truckCityPlaceRef','locationSource'])assert.equal(applied[0][key],'',key);
+ assert.equal(applied[0].providers,initial.providers);
+ button('Route').props.onPress();assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.value.placeRef,'new-route');
+ button('Show vehicles').props.onPress();assert.equal(applied[1].geometry,'ROUTE');assert.equal(applied[1].currentAreaPlaceRef,undefined);
+ selectScope('Upcoming planned journeys');assert.equal(nodes(render()).some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Area'),false);
+ assert.ok(find(render(),node=>node.type==='JourneyTimeFields'));
 });
 
-test('private filters distinguish current loads from future reservations, including an unreported estimate',()=>{
+test('private filters distinguish current loads and future reservations without a Full choice',()=>{
  const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}});
  const applied=[];
- const render=(privateRoutes=true)=>screen.render('DiscoveryFilters',{initial:{},configurations:[],privateRoutes,onApply:value=>applied.push(value),onClose(){}});
+ const render=(privateRoutes=true)=>screen.render('DiscoveryFilters',{initial:{originPlaceRef:'origin',originLabel:'Adama'},configurations:[],privateRoutes,onApply:value=>applied.push(value),onClose(){}});
  const group=(tree,label)=>nodes(tree).find(node=>typeof node.type==='function'&&node.props.label===label);
  const choose=(label,choice)=>{const options=group(render(),label);find(options.type(options.props),node=>node.props.accessibilityLabel===choice).props.onPress();};
- assert.equal(group(render(false),'Space on'),undefined);
- assert.ok(group(render(),'Vehicle availability').props.choices.some(([value,label])=>value==='FULL'&&label==='Full'));
- choose('Space on','Planned routes');
+ find(render(),node=>node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
+ assert.equal(group(render(false),'Search by'),undefined);
+ assert.equal(group(render(),'Vehicle availability').props.choices.some(([value])=>value==='FULL'),false);
+ choose('Search by','Upcoming planned journeys');
  const status=group(render(),'Vehicle availability');
- assert.deepEqual(status.props.choices,[['','Any status'],['EMPTY','No space reserved'],['PARTIAL','Partly reserved'],['FULL','Fully reserved']]);
- choose('Vehicle availability','Fully reserved');
+ assert.deepEqual(status.props.choices,[['','Any status'],['EMPTY','No space reserved'],['PARTIAL','Partly reserved']]);
+ choose('Vehicle availability','Partly reserved');
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
- assert.deepEqual(applied,[{routeScope:'PLANNED',status:'FULL'}]);
+ assert.equal(applied[0].routeScope,'PLANNED');assert.equal(applied[0].status,'PARTIAL');assert.equal(applied[0].originPlaceRef,'origin');
  choose('Vehicle availability','Any status');
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
  assert.equal(applied[1].routeScope,'PLANNED');assert.equal(applied[1].status,'');

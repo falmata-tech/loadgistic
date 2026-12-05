@@ -69,3 +69,19 @@ test('guest policy rejects pending connected facts and any proof marker before t
  assert.throws(()=>guestTrackingSession({...connected,tracking:{...connected.tracking,events:[{id,status:'LOADING',createdAt:'',note:'',hasProof:true}]}}));
  assert.throws(()=>guestTrackingSession({...connected,tracking:{...connected.tracking,review:{rating:5,note:'Private account review'}}}));
 });
+
+test('native tracking negotiation admits only the authenticated request and detail paths; guest payloads reject private terms',()=>{
+ const detail='/api/tracking/sessions/'+id,requests='/api/tracking/requests';
+ for(const [path,method] of [[detail,'GET'],[requests,'POST']]){
+  assert.equal(trackingSessionApiPathAllowed(path+'?terms=1',method),true);
+  for(const query of ['?terms=2','?terms=true','?terms=1&terms=1','?terms=1&grant=anything'])assert.equal(trackingSessionApiPathAllowed(path+query,method),false);
+  assert.equal(trackingSessionApiPathAllowed(path+'?terms=1',method==='GET'?'POST':'GET'),false);
+ }
+ const availability='/api/tracking/terms-availability';
+ assert.equal(trackingSessionApiPathAllowed(availability,'GET'),true);
+ for(const [suffix,method] of [['','POST'],['','DELETE'],['?terms=1','GET'],['?code=value','GET']])assert.equal(trackingSessionApiPathAllowed(availability+suffix,method),false);
+ assert.equal(trackingSessionApiPathAllowed(detail+'/continuity','GET'),true);
+ for(const [suffix,method] of [['','POST'],['','DELETE'],['?grant=secret','GET'],['?terms=1','GET']])assert.equal(trackingSessionApiPathAllowed(detail+'/continuity'+suffix,method),false);
+ for(const path of ['/api/tracking/access?terms=1',detail+'/proof/'+other+'?terms=1','/api/tracking/sessions?terms=1'])assert.equal(trackingSessionApiPathAllowed(path),false);
+ assert.throws(()=>guestTrackingSession({...view(),continuityTerms:{proposed:null,accepted:null,canPropose:false,canDecide:false}}));
+});

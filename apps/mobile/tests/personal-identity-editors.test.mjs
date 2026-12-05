@@ -1,5 +1,6 @@
 import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
 import {nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask} from '../src/navigation/customer-app-link.ts';
 import {networkReturnIntent} from '../../../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +15,7 @@ function renderer(){
  const stores=new Map();let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){}};
- function compile(path,values){values={nativeNetworkDestination,withNetworkReturn,networkReturnIntent,privatePartnersHref,...values};const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
+ function compile(path,values){values={nativeNetworkDestination,withNetworkReturn,networkReturnIntent,privatePartnersHref,customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask,...values};const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const id=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(id)||[];stores.set(id,slots);cursor=0;return resolve(tree.type(tree.props),`${id}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  return{compile,render:(component,props={})=>resolve(React.createElement(component,props))};
 }
@@ -22,7 +23,7 @@ const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flat
 const find=(tree,type,match=()=>true)=>nodes(tree).find(node=>node.type===type&&match(node));
 const settle=async()=>{for(let index=0;index<8;index++)await Promise.resolve();};
 const nativeComponents=Object.fromEntries(['ProviderCorridors','ActivityIndicator','LoadingSpinner','Redirect','Page','Title','Copy','Card','Button','ErrorText','View','Text','Pressable','Image','Field','Security','Profile','WorkspaceSection','WorkspaceFact','WorkspaceTaskHeader','WorkspaceTaskPane','WorkspaceAction','AppIcon','PublicImage','PublicCardImage','FilePicker','Switch'].map(name=>[name,name]));
-const native={...nativeComponents,useLocalSearchParams:()=>({})};
+const native={...nativeComponents,ExampleVisibilitySetting:'ExampleVisibilitySetting',useLocalSearchParams:()=>({})};
 class ApiError extends Error{constructor(status){super('Synthetic access response');this.status=status;}}
 const common={...native,useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
 
@@ -174,6 +175,19 @@ function authEntry({mode='LOGIN',params={},session={state:'ACTIVE',user:{role:'C
  const screen=view.compile('../src/screens/account.tsx',{...common,AppLink:'AppLink',useAccount:()=>account,usePathname:()=>'/account',useLocalSearchParams:()=>params,router:{replace:href=>destinations.push(href)},businessHome:()=>'/business',signupBenefits:{provider:[],business:[]}}).AuthEntry;
  return{render:()=>view.render(screen,{mode}),destinations,requests};
 }
+test('the email code resumes a protected shipment with the reloaded workspace, or asks the user to switch',async()=>{
+ const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002';
+ const workspace={id:w,permissions:{tracking:true,capacity:false}},task=`/business-shipment?id=${id}&workspace=${w}`;
+ for(const [selected,available,expected] of [[workspace,[workspace],task],[null,[workspace],customerAppLinkHref('/workspaces',task)],[null,[],'/link-unavailable']]){
+  const session={state:'ACTIVE',user:{role:selected?'CUSTOMER':'TRANSPORTER',selectedBusinessWorkspace:selected,businessWorkspaces:available}};
+  const view=authEntry({params:{from:'app-link',continue:task},session});let tree=view.render();
+  find(tree,'Field',node=>node.props.message==='Email').props.onChangeText('member@example.test');tree=view.render();
+  await find(tree,'Button',node=>node.props.label==='Send code').props.onPress();tree=view.render();
+  find(tree,'Field',node=>node.props.message==='Sign-in code').props.onChangeText('123456');tree=view.render();
+  await find(tree,'Button',node=>node.props.label==='Sign in').props.onPress();
+  assert.deepEqual(view.destinations,[expected]);
+ }
+});
 test('private Capacity authentication explains the destination and keeps it through sign-up and sign-in links',()=>{
  let view=authEntry({params:{from:'capacity'}}),tree=view.render();
  assert.ok(find(tree,'Copy',node=>node.props.message==='Sign in to see vehicles your transport partners share with you.'));
@@ -299,6 +313,25 @@ test('workspace selection resumes a carried private vehicle only for the same ac
   assert.deepEqual(requests,[{action:'SELECT',workspaceId:w}]);
   assert.deepEqual(destinations,success?['/transporter?handle=test-fleet&vehicle=LG-VEH-F0103']:[]);
   if(!success)assert.ok(find(view.render(screen,{continuation:target}),'ErrorText',n=>Boolean(n.props.message)));
+ }
+});
+
+test('a linked business shipment resumes after workspace selection only with current membership permission',async()=>{
+ const actor='16000000-0000-4000-8000-000000000001',workspaceId='16000000-0000-4000-8000-000000000002',shipmentId='16000000-0000-4000-8000-000000000003';
+ const task=`/business-shipment?id=${shipmentId}&workspace=${workspaceId}`;
+ const workspace={id:workspaceId,actorId:actor,actorRole:'CUSTOMER',membershipRole:'STAFF',name:'Selected business',handle:'selected-business',city:null,kind:'SHIPPER',version:1,membershipRevision:3,permissions:{owner:false,team:false,capacity:false,tracking:true}};
+ for(const hasTracking of [true,false]){
+  const view=renderer(),requests=[],destinations=[],data={actorId:actor,selectedWorkspaceId:null,workspaces:[workspace],invitations:[]};
+  const account={busy:false,session:{state:'ACTIVE',user:{id:actor,role:'TRANSPORTER',businessWorkspaces:[workspace]}},
+   request:async(path,body)=>{requests.push({path,body});return workspace;},
+   reload:async()=>({state:'ACTIVE',user:{id:actor,role:'CUSTOMER',selectedBusinessWorkspace:{...workspace,permissions:{...workspace.permissions,tracking:hasTracking}}}})};
+  const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,
+   useAccountQuery:path=>({data:path==='/api/business-workspaces'?data:undefined}),parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
+  const tree=view.render(screen,{customerContinuation:task});
+  const choice=find(tree,'Pressable',node=>nodes(node.props.children).some(n=>n.type==='Text'&&String(n.props.children)==='Selected business'));
+  await choice.props.onPress();await settle();
+  assert.deepEqual(requests,[{path:'/api/business-workspaces',body:{action:'SELECT',workspaceId}}]);
+  assert.deepEqual(destinations,[hasTracking?task:'/link-unavailable']);
  }
 });
 

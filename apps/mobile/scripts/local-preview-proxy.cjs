@@ -14,6 +14,9 @@ const allowedPath = (value,method) => {
 function previewBackendPort(env=process.env){
  const value=env.LOADGISTIC_PREVIEW_BACKEND_PORT;
  if(value===undefined)return 3100;
+ if(value==='3110'&&env.LOADGISTIC_CONTINUITY_E2E_LOCAL_STACK==='1'
+  &&env.LOADGISTIC_LOCAL_DB_CONTAINER==='supabase_db_loadgistic-continuity-local'
+  &&env.NEXT_PUBLIC_SUPABASE_URL==='http://127.0.0.1:58321')return 3110;
  if(value!=='3100'&&value!=='3101')throw new Error('LOCAL_PREVIEW_BACKEND_PORT_INVALID');
  return Number(value);
 }

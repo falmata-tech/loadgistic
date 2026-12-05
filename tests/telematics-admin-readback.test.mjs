@@ -5,7 +5,8 @@ import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 import {adminDemoIntake,adminDeviceProvisionCommand,adminDeviceRegistrationCommand} from '../src/lib/telematics-admin-provision.js';
 import {isDemoAdminSpare,gpsDeviceDisplayLabel} from '../src/lib/demo-admin-spare.js';
-import {selectLocationSchema} from '../src/lib/telematics-contract.js';
+import {assignDeviceSchema,selectLocationSchema} from '../src/lib/telematics-contract.js';
+import {z} from 'zod';
 
 test('saved Demo spare has a stable display name when its vehicle assignment changes',()=>{
  const spare={imei:'990000000000013',synthetic:true,label:'Demo GPS for Truck 02'};
@@ -21,7 +22,7 @@ function loadReadback({record,query,cohort={'company-truck':{imei:'9900000000000
  new Function('require','exports',code)(name=>{
   if(name==='./supabase-adapter.js')return {createSupabaseAdminClient:()=>client||({from:()=>query})};
   if(name==='./platform-admin/supabase.js')return {getAdminOperationRecord:record};
-  if(name==='./telematics-contract.js')return {deviceCommandSchema:{parse:value=>value},selectLocationSchema};
+  if(name==='./telematics-contract.js')return {deviceCommandSchema:{parse:value=>value},assignDeviceSchema,selectLocationSchema};
   if(name==='./telematics-gateway-auth.js')return {};
   if(name==='./demo-motion-cohort.js')return {DEMO_MOTION_COHORT:cohort};
   if(name==='./demo-admin-spare.js')return {DEMO_ADMIN_SPARE:{vehicleId:randomUUID(),imei:'990000000000013',label:'Demo GPS for Truck 02'},isDemoAdminSpare};
@@ -38,6 +39,19 @@ test('retired Manual commands never reach the database, while Phone and GPS keep
  assert.deepEqual(calls,[]);
  for(const source of ['MOBILE','GPS'])assert.deepEqual(await select(actor,{...command,source}),{source});
  assert.deepEqual(calls,['MOBILE','GPS'].map(source=>({name:'select_telematics_location_source',args:{actor_user_id:actor.id,command:{...command,source}}})));
+});
+
+test('detaching a tracker used by a shipment returns an actionable conflict from the device API',async()=>{
+ const assign=loadReadback({method:'assignOwnedDevice',client:{rpc:async()=>({data:null,error:{message:'GPS_DEVICE_HAS_ACTIVE_TRACKING'}})}});
+ const code=ts.transpileModule(readFileSync(new URL('../src/lib/telematics-http.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ class MobileError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
+ const exports={},ports={'zod':{z},'./mobile/server':{MobileError},'./telematics.js':{assignOwnedDevice:assign},'./rate-limit.js':{checkRateLimit:async()=>({allowed:true})}};
+ new Function('require','exports',code)(name=>ports[name],exports);
+ await assert.rejects(exports.mutateTelematics({id:randomUUID()},{action:'ASSIGN',input:{deviceId:randomUUID(),vehicleId:null,expectedRevision:new Date().toISOString()}}),error=>{
+  const failure=exports.telematicsFailure(error);
+  return failure.status===409&&failure.code==='GPS_DEVICE_HAS_ACTIVE_TRACKING'&&failure.message.includes('contact Support');
+ });
+ assert.equal(exports.telematicsFailure(new Error('Unexpected internal detail')).status,503);
 });
 
 test('Admin spare command and engine step-up are refused without revealing the device to another provider',async()=>{

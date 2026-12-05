@@ -3,6 +3,8 @@ import {test,expect} from './browser-test';
 const preview=process.env.EXPO_WEB_BASE_URL||'http://localhost:8084';
 test('Expo discovery and private example map keep business signup reachable at phone sizes',async({page},info)=>{
  test.skip(info.project.name!=='mobile-chromium');test.setTimeout(120_000);
+ const duplicateKeys:string[]=[];
+ page.on('console',event=>{if(event.text().includes('Encountered two children with the same key'))duplicateKeys.push(event.text());});
  const privateReads:string[]=[];page.on('request',r=>{const path=new URL(r.url()).pathname;if(/^\/api\/(?:business-workspaces\/[^/]+\/capacity|mobile\/(?:visitor\/capacity|account-capacity))/.test(path))privateReads.push(path);});
  for(const width of [390,320]){
   await page.setViewportSize({width,height:width===320?640:844});await page.goto(preview+'/');
@@ -13,10 +15,20 @@ test('Expo discovery and private example map keep business signup reachable at p
   await directory.getByRole('button',{name:'Close',exact:true}).click();await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
   await directory.getByRole('textbox',{name:'Search transporters'}).fill('abebe-owner-operator');await directory.getByRole('button',{name:'Abebe',exact:true}).click();
   await expect(directory.getByRole('link',{name:'View transporter profile'})).toHaveAttribute('href',/transporter\?handle=/);
-  const dispatch=directory.getByRole('link',{name:'Dispatch this vehicle',exact:true});
+  const dispatch=directory.getByRole('link',{name:'Connect with this transporter',exact:true});
   await expect(dispatch).toHaveCount(1);
   await expect(dispatch).toHaveAttribute('href','/signup?setup=business');
-  await expect(directory.getByText('Connect to check availability, space, location, and routes.',{exact:true})).toBeVisible();
+  await expect(directory.getByText('Connect with this transporter to dispatch their vehicles using current location, routes and available space.',{exact:true})).toBeVisible();
+  await directory.getByTestId('directory-fleet-list').getByRole('button').first().click();
+  await expect(directory.getByRole('button',{name:'Live location',exact:true})).toBeInViewport();
+  await page.screenshot({path:info.outputPath('expo-discovery-'+width+'.png')});
+  const notice=directory.getByTestId('directory-connect-notice');
+  await directory.getByRole('button',{name:'Live location',exact:true}).click();
+  await directory.getByRole('button',{name:'Planned route',exact:true}).click();
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toBeInViewport({ratio:1});
+  await expect(notice).toHaveText('Connect with this transporter to dispatch their vehicles.');
+  if(width===320)await page.screenshot({path:info.outputPath('expo-discovery-notice.png')});
   if(width===390){
    const headings=await directory.getByTestId('directory-provider-card').getByRole('heading').allTextContents();
    await dispatch.click();
@@ -27,11 +39,11 @@ test('Expo discovery and private example map keep business signup reachable at p
    await expect(directory.getByTestId('directory-provider-card').getByRole('heading')).toHaveText(headings);
    await directory.getByRole('link',{name:'View transporter profile',exact:true}).click();
    const profile=page.getByTestId('profile-fleet-map');
-   await expect(profile.getByRole('link',{name:'Dispatch this vehicle',exact:true})).toBeVisible({timeout:30000});
+   await expect(profile.getByRole('link',{name:'Connect with this transporter',exact:true})).toBeVisible({timeout:30000});
    await page.goBack();
    await expect(dispatch).toBeVisible({timeout:30000});
   }else await dispatch.click({trial:true});
-  await page.getByRole('tab',{name:'Your Dispatch Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Your Dispatch Network'})).toHaveAttribute('aria-selected','true');
+  await page.getByRole('tab',{name:'Dispatch Vehicles',exact:true}).click();await expect(page.getByRole('tab',{name:'Dispatch Vehicles'})).toHaveAttribute('aria-selected','true');
   await expect(page.getByTestId('capacity-map-workspace')).toBeVisible();
   await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toHaveCount(0);
   await expect(page.getByText('Example vehicles',{exact:true})).toHaveCount(0);
@@ -42,5 +54,6 @@ test('Expo discovery and private example map keep business signup reachable at p
   await expect(page.getByText('Sign in to see vehicles your transport partners share with you.',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toHaveAttribute('aria-checked','true');
  }
+ expect(duplicateKeys).toEqual([]);
  expect(privateReads).toEqual([]);
 });

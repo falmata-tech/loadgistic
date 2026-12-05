@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Find New Transporters is an opt-in public directory with base-city and preferred-corridor markers. Your Dispatch Network uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Discover Transporters lists eligible transport providers by default and shows full profile details where published. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 
@@ -145,6 +145,9 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   when a change spans those areas. Give shared fixtures and each emulator
   session one owner. The primary agent reviews the integrated result with the
   refreshed examples and records local and hosted readback separately.
+- Update the [marketing agent handbook](docs/operations/MARKETING_AGENT_HANDBOOK.md)
+  in the same change when a feature, screen, role, example fixture or claim it
+  covers changes. Recheck the affected route and role before documenting it.
 
 ## Commands
 
@@ -354,6 +357,15 @@ layout, navigation or map behavior matters and close the session after checking.
 
 ## Production authority — FEAT-SEC-001
 
+- Before starting any web or Android release build, reconcile the owner's requests
+  in order against the current candidate, local and remote branches, and active
+  worktrees. Maintain the [release scope record](docs/operations/RELEASE_SCOPE_REGISTER.md)
+  as decisions change. Record what replaced an earlier request and carry open
+  items across turns, compaction and handoffs. Compare the final decisions with
+  the exact planned web source, hosted changes and Android build inputs. Ask a
+  focused question before building when an unresolved decision could change the
+  candidate. State partial, deferred and unverified work in the approval request
+  and final readback.
 - Owner decision, 2026-09-17: production changes are owner-only for now. The
   agent prepares and tests changes but must not apply hosted database writes,
   credentials/configuration changes, repository/environment protections, merges
