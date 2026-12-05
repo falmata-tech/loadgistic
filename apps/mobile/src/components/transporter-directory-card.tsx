@@ -91,7 +91,6 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
   <ScrollView ref={body} scrollEventThrottle={100} onScroll={e=>onScroll({scroll:e.nativeEvent.contentOffset.y})} style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
    {truck&&<View style={s.section}>
     <View style={s.previewActions}>{([['location','Live location'],['route','Current route'],['calendar','Planned route']] as const).map(([name,label])=><Pressable key={label} accessibilityRole="button" onPress={notice.show} style={({pressed})=>[s.previewAction,pressed&&s.previewPressed]}>{icon(name,15,palette.bluePressed)}<Text style={s.previewLabel}>{t(label)}</Text></Pressable>)}</View>
-    {notice.visible&&<View accessibilityLiveRegion="polite" style={s.notice} testID="directory-connect-notice">{icon('info',16,palette.bluePressed)}<Text style={s.noticeLabel}>{t(previewMessage)}</Text></View>}
    </View>}
    {routes.length>0&&<View style={s.section}>
     <View style={s.routeHeading}>{icon('route',16,palette.bluePressed)}<Text accessibilityRole="header" style={s.sectionTitle}>{t(routes.length>1?'Preferred routes':'Preferred route')}</Text></View>
@@ -118,10 +117,10 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,close,cho
    {directoryProviderDocuments(provider).length>0&&<View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Reviewed provider documents')}</Text><View style={s.proofList}>{directoryProviderDocuments(provider).map(label=><View key={label} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(label)}</Text></View>)}</View></View>}
    {truck&&!paneWidth&&!expanded&&<Pressable accessibilityRole="button" style={s.back} onPress={()=>setExpanded(true)}>{icon('chevronUp',16)}<Text style={s.backText}>{t('Expand details')}</Text></Pressable>}
   </ScrollView>
-  {(!handle&&publicProfile||showPrimary)&&<View style={s.actions}>
-   {showPrimary&&<Text style={s.meta}>{t(connectionMessage)}</Text>}
-   <View style={s.actionRow}>{!handle&&publicProfile&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
-    {showPrimary&&link(primaryHref,'Connect with this transporter',true)}</View>
+  {(!handle&&publicProfile||showPrimary||notice.visible)&&<View style={s.actions}>
+   {notice.visible?<View accessibilityLiveRegion="polite" style={s.notice} testID="directory-connect-notice">{icon('info',16,palette.bluePressed)}<Text style={s.noticeLabel}>{t(previewMessage)}</Text></View>:showPrimary?<Text style={s.meta}>{t(connectionMessage)}</Text>:null}
+   {(!handle&&publicProfile||showPrimary)&&<View style={s.actionRow}>{!handle&&publicProfile&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
+    {showPrimary&&link(primaryHref,'Connect with this transporter',true)}</View>}
   </View>}
  </View>;
  return expanded?<Modal transparent animationType="slide" visible onRequestClose={()=>setExpanded(false)}>

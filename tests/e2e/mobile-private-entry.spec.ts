@@ -24,6 +24,7 @@ test('Expo discovery and private example map keep business signup reachable at p
   await directory.getByRole('button',{name:'Live location',exact:true}).click();
   await directory.getByRole('button',{name:'Planned route',exact:true}).click();
   await expect(notice).toHaveCount(1);
+  await expect(notice).toBeInViewport({ratio:1});
   await expect(notice).toHaveText('Connect with this transporter to dispatch their vehicles.');
   if(width===320)await page.screenshot({path:info.outputPath('expo-discovery-notice.png')});
   if(width===390){

@@ -88,7 +88,6 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,canReques
   <div className={s.cardBody} ref={body} onScroll={e=>onScroll({scroll:e.currentTarget.scrollTop})}>
    {truck&&<section className={s.vehicle}>
     <div className={s.previewActions}>{([[LocateFixed,'Live location'],[Route,'Current route'],[CalendarDays,'Planned route']] as const).map(([Signal,label])=><button type="button" key={label} onClick={notice.show}><Signal size={16} aria-hidden="true"/><Text message={label}/></button>)}</div>
-    {notice.visible&&<div className={s.connectNotice} role="status" data-testid="directory-connect-notice"><Info size={16} aria-hidden="true"/><Text message={previewMessage}/></div>}
    </section>}
    {(routes.length>0||areas.length>0)&&<section className={s.routeSection}>
     {routes.length>0&&<><h3 className={s.routeTitle}><Route size={16} aria-hidden="true"/><Text message={routes.length===1?'Preferred route':'Preferred routes'}/></h3>
@@ -117,14 +116,14 @@ export function DirectoryCard({provider,truck,handle,business,signedIn,canReques
     <div><dt><PackageCheck size={15}/><Text message="Deliveries completed on Loadgistic"/></dt><dd>{provider.history.deliveries.toLocaleString(locale)}</dd></div>
    </dl>}
   </div>
-  {(!handle&&publicProfile||showNetworkAction)&&<div className={s.cardActions}>
-   {showNetworkAction&&<p id={actionDescription}><Text message={connectionMessage}/></p>}
-   <div className={s.actionLinks}>
+  {(!handle&&publicProfile||showNetworkAction||notice.visible)&&<div className={s.cardActions}>
+   {notice.visible?<div className={s.connectNotice} id={actionDescription} role="status" data-testid="directory-connect-notice"><Info size={16} aria-hidden="true"/><Text message={previewMessage}/></div>:showNetworkAction?<p id={actionDescription}><Text message={connectionMessage}/></p>:null}
+   {(!handle&&publicProfile||showNetworkAction)&&<div className={s.actionLinks}>
     {!handle&&publicProfile&&<ProfileOriginLink origin="directory" onClick={onProfile} className={s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle}><ArrowUpRight size={16} aria-hidden="true"/><span><Text message="View profile"/></span></ProfileOriginLink>}
     {showNetworkAction&&<a className={s.networkAction} href={network} onClick={onProfile} aria-describedby={actionDescription}>
      <Network size={16} aria-hidden="true"/><span><Text message="Connect with this transporter"/></span>
     </a>}
-   </div>
+   </div>}
   </div>}
  </section>;
  return expanded?<dialog ref={dialog} className={s.detailDialog} aria-label={t('Transporter details')} onCancel={e=>{e.preventDefault();setExpanded(false);}} onClick={e=>{if(e.target===dialog.current)setExpanded(false);}}>{card}</dialog>:card;

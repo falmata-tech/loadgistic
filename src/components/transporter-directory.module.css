@@ -179,7 +179,7 @@
 .previewActions button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: 700 12px/1.23 system-ui; overflow-wrap: anywhere; cursor: pointer; }
 .previewActions button:hover, .previewActions button:focus-visible { border-color: var(--blue); background: var(--accent-soft); }
 .previewActions svg, .connectNotice svg { flex: none; color: var(--blue-ink); }
-.connectNotice { display: flex; align-items: flex-start; gap: 6px; margin-block-start: 6px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--accent-soft); color: var(--text); font-size: 12px; }
+.connectNotice { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--accent-soft); color: var(--text); font-size: 12px; }
 .muted { margin: 5px 0; }
 .metrics { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
 .metrics > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: 9px; }

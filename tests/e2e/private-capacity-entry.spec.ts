@@ -396,6 +396,7 @@ test('a guest opens business signup from an independent vehicle',async({page},in
  for(const name of ['Live location','Current route','Planned route']){
   await card.getByRole('button',{name,exact:true}).click();
   await expect(notice).toHaveCount(1);
+  await expect(notice).toBeInViewport({ratio:1});
   await expect(notice).toHaveText('Connect with this transporter to dispatch their vehicles.');
  }
  await expect(notice).toHaveCount(0,{timeout:7000});
