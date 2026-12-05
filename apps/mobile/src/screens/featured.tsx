@@ -23,7 +23,7 @@ function Portrait({account,large=false}:{account:Account;large?:boolean}){
  const image=Boolean(account.portrait&&failed!==account.portrait);
  return <View accessible={!image} accessibilityRole={!image?'image':undefined} accessibilityLabel={!image?account.name:undefined} style={[styles.portrait,large&&styles.largePortrait]}>{image?<Image source={{uri:apiOrigin+account.portrait}} accessibilityLabel={account.name} onError={()=>setFailed(account.portrait)} resizeMode="cover" style={styles.portraitImage}/>:<AppIcon name={account.isCompany?'profile':'user'} size={large?64:46} color={palette.muted}/>}</View>;
 }
-function DetailLink({href,label,icon,onPress,primary=false}:{href:{pathname:'/transporter';params:{handle:string}}|{pathname:'/';params:{provider:string}};label:string;icon:'profile'|'truck';onPress:()=>void;primary?:boolean}){
+function DetailLink({href,label,icon,onPress,primary=false}:{href:{pathname:'/transporter';params:{handle:string}}|{pathname:'/';params:{view:'example';provider:string}};label:string;icon:'profile'|'truck';onPress:()=>void;primary?:boolean}){
  return <Link href={href} asChild><Pressable accessibilityRole="link" onPress={onPress} style={StyleSheet.flatten([styles.detailAction,primary&&styles.primaryAction])}><AppIcon name={icon} size={18} color={primary?'#fff':palette.blue}/><Text style={[styles.detailActionText,primary&&styles.primaryActionText]}>{label}</Text></Pressable></Link>;
 }
 export default function FeaturedScreen(){
