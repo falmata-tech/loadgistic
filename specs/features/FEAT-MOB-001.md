@@ -1225,6 +1225,25 @@ under the approved MarketVision account. It contains no upload/debug certificate
 service credential or signing key. GET/HEAD of this exact static statement are
 independent of Auth health; mutation-origin checks remain unchanged.
 
+Given a customer opens a canonical web link for Home, business Tracking or a
+shipment, provider Tracking or a shipment, business Account, member Support,
+Verification, or a fleet vehicle\
+When the app restores an existing session or completes email sign-in\
+Then the existing native task receives only the validated identifiers and
+supports an explicit workspace switch when the account belongs to that workspace\
+And a refreshed membership without Tracking permission denies the linked shipment
+before loading it\
+And fleet details are selected only from the authorized Fleet response, with
+the supported Capacity, Details, Documents or Location tab requested by the link\
+And a direct business shipment link can return to its bounded Tracking list page.
+
+Android claims the exact customer paths and fixed-length record path patterns.
+The native parser also validates the full UUID and query. Web-only platform
+admin, staff, unsupported editors and private attachment URLs stay in the browser.
+The primary evidence is the manifest contract test, parser and role tests,
+actual email sign-in handler and confirmed workspace-switch tests, and fleet and
+business Tracking presentation tests. No database migration is required.
+
 Verification distinguishes parser/configuration tests, the compiled native
 intent inventory, actual cold/warm emulator routing, deployed HTTPS association
 readback and operating-system domain verification. Explicitly targeting the app

@@ -70,9 +70,9 @@ test('all cursor pages load automatically and duplicate rows collapse', async ()
  let calls = 0, result;
  await loadCapacity('https://loadgistic.com', '', new AbortController().signal, items => result = items, async (_url, options) => {
  assert.equal(options.credentials, 'omit'); calls++;
- return Response.json({ items: [row('a'), ...(calls === 2 ? [row('b')] : [])], hasMore: calls === 1, nextCursor: calls === 1 ? 'page2' : null });
+ return Response.json({ items: [row('a',{account_is_demo:true}),row('unconfirmed',{account_is_demo:'true',location_is_demo:true}), ...(calls === 2 ? [row('b',{account_is_demo:true})] : [])], hasMore: calls === 1, nextCursor: calls === 1 ? 'page2' : null });
  });
- assert.equal(calls, 2); assert.equal(result.length, 2);
+ assert.equal(calls, 2); assert.deepEqual(result.map(item=>item.id),['a','b']);
 });
 test('repeated cursors fail instead of silently looping or truncating', async () => {
  await assert.rejects(loadCapacity('https://loadgistic.com', '', new AbortController().signal, () => {}, async () => Response.json({ items: [], hasMore: true, nextCursor: 'same' })), /finish loading/);

@@ -4235,6 +4235,11 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .app-install-page .button{width:fit-content;min-height:44px}
 [data-pwa-installed=true] [data-pwa-install-link]{display:none!important}
 @media(display-mode:standalone){[data-pwa-install-link]{display:none!important}}
+.google-play-link{display:inline-flex;align-items:center;justify-content:center;width:136px;min-height:52px;padding:0!important;border-radius:9px;justify-self:start}
+.google-play-link img{display:block;width:136px;max-width:100%;height:auto}
+.about-install{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+@media(max-width:760px){[data-pwa-install-link]{display:none!important}}
+@media(min-width:761px){.featured-workspace-page .transport-expo-experience.without-sponsors{grid-template-areas:"command command" "board sponsor";grid-template-columns:minmax(0,1fr) minmax(200px,278px)}}
 @media(max-width:760px){.about-install{display:block;margin-block:0 24px}.about-install .button{min-height:44px}}
 
 .broker-saved-lanes{margin-top:.65rem;padding:.65rem .8rem}
@@ -4289,6 +4294,10 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .map-marker-callout:is(.capacity-truck-map-marker,.capacity-map-cluster).empty{--pin-color:var(--capacity-empty)}
 .map-marker-callout:is(.capacity-truck-map-marker,.capacity-map-cluster).partial{--pin-color:var(--capacity-partial)}
 .map-marker-callout:is(.capacity-truck-map-marker,.capacity-map-cluster).full{--pin-color:var(--capacity-full)}
+.map-marker-callout:is(.capacity-truck-map-marker,.capacity-map-cluster).preferred{--pin-color:var(--capacity-preferred)}
+.capacity-truck-map-marker.vehicle-image-marker.preferred .vehicle-marker-image,.capacity-map-cluster.preferred{background:var(--capacity-preferred)}
+.capacity-truck-map-marker.vehicle-image-marker.selected.preferred .vehicle-marker-image{outline:2px solid var(--capacity-preferred);outline-offset:5px;box-shadow:0 0 0 5px #fff}
+.capacity-marker-tooltip.preferred,.capacity-cluster-picker.preferred .leaflet-popup-content-wrapper{border-left:4px solid var(--capacity-preferred)!important}
 .tracking-truck-marker.map-marker-callout{--pin-color:var(--capacity-location)}
 .capacity-truck-map-marker.map-marker-callout::after,.tracking-truck-marker.map-marker-callout>span::after{display:none}
 .capacity-truck-map-marker.map-marker-callout .vehicle-marker-image{top:50%;transform:translate(-50%,-50%)}

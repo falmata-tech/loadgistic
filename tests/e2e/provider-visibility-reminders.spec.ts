@@ -26,7 +26,7 @@ test('a listed transporter can open a directory reminder and control absence ema
   await action.click();
   await expect(page).toHaveURL(/\/app\/company-page/);
   await expect(page.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
-  checked(await db.from('company_pages').update({directory_listed:false}).eq('provider_profile_id',actor.provider_profile_id));
+  checked(await db.from('provider_profiles').update({city:'Adama',city_lat:8.54,city_lng:39.27,city_place_ref:'builtin:adama'}).eq('id',actor.provider_profile_id));
   await page.getByRole('button',{name:/^Updates/}).first().click({timeout:60_000});
   await page.evaluate(()=>window.dispatchEvent(new Event('loadgistic-chat-refresh')));
   await expect(action).toHaveCount(0);

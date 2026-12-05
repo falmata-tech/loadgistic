@@ -25,8 +25,8 @@ import {savedLaneFilters} from '@/lib/broker-saved-lanes.js';
 export const dynamic='force-dynamic';
 export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}):Promise<Metadata>{
   const query=await searchParams;
-  const privateView=Array.isArray(query.view)?query.view.includes('private'):query.view==='private';
-  return publicPageMetadata({path:'/',title:{absolute:privateView?'Your Dispatch Network | Loadgistic':'Find New Transporters & Build Your Freight Network | Loadgistic'},description:privateView?'Plan freight with privately shared vehicle capacity, current routes and upcoming journeys from your trusted transport partners.':'Discover transporters, connect with partners and build a private capacity network. Plan freight and follow agreed shipments with Loadgistic.',query,privateView});
+  const privateView=[query.view].flat().some(view=>view==='private'||view==='example');
+  return publicPageMetadata({path:'/',title:{absolute:privateView?'Dispatch Vehicles | Loadgistic':'Discover Transporters & Build Your Freight Network | Loadgistic'},description:privateView?'Plan freight with privately shared vehicle capacity, current routes and upcoming journeys from your trusted transport partners.':'Discover transporters, connect with partners and build a private capacity network. Plan freight and follow agreed shipments with Loadgistic.',query,privateView});
 }
 
 export default async function HomePage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
@@ -35,8 +35,10 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const legacyPrivateLink=!raw.view&&Boolean(raw.vehicle||raw.truck||raw.provider||Object.keys(CAPACITY_FILTER_CHOICES).some(key=>raw[key]));
   const partnerIntent=raw.partners?networkPartnersIntent(raw.view,raw.partners,raw.partnerQuery,raw.workspace):'';
   const user=raw.view==='private'||legacyPrivateLink?await getPrivateCapacityEntryUser(partnerIntent):await getCurrentUser({allowLimited:true});
-  const privateView=raw.view==='private'||!user&&legacyPrivateLink;
+  const exampleView=raw.view==='example';
+  const privateView=exampleView||raw.view==='private'||!user&&legacyPrivateLink;
   const signedOutPrivate=privateView&&!user;
+  const examplePreview=exampleView||signedOutPrivate;
   if(signedOutPrivate&&partnerIntent)redirect(networkLoginHref(partnerIntent));
   const directoryView=raw.view==='directory'||raw.view==='open';
   if(user?.role==='CUSTOMER'&&!privateView&&!directoryView){
@@ -46,7 +48,7 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     }
     redirect('/?'+target);
   }
-  if(user?.active===true&&['DRIVER','TRANSPORTER'].includes(user.role)&&(await getWorkspaceAccess(user)).granted){
+  if(!exampleView&&user?.active===true&&['DRIVER','TRANSPORTER'].includes(user.role)&&(await getWorkspaceAccess(user)).granted){
     if(directoryView){
       const directoryQuery=new URLSearchParams();
       if(raw.q?.trim())directoryQuery.set('q',raw.q.trim().slice(0,100));
@@ -60,15 +62,15 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     redirect(search?`/app/home/market?${search}`:'/app/home');
   }
   const canViewShared=!user||user.role==='CUSTOMER';
-  if(privateView&&user&&user.role!=='CUSTOMER')redirect('/');
+  if(privateView&&!exampleView&&user&&user.role!=='CUSTOMER')redirect('/');
   let selections:CapacityFilterGroups;let filterError:string|undefined;
   let photoFilters:Partial<ReturnType<typeof privatePhotoFilterValues>>={};
   try{
-    selections=capacityFilterRecord(privateView?input:{});
+    selections=capacityFilterRecord(privateView?input:{},{business:privateView&&!exampleView&&user?.role==='CUSTOMER'});
     if(privateView&&((raw.vehicle&&!profileVehicleNumber(raw.vehicle))||
       (raw.truck&&!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(raw.truck))||
       (raw.provider&&!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(raw.provider))))throw Error('INVALID_CAPACITY_FILTER');
-    if(privateView&&user?.role==='CUSTOMER')photoFilters=privatePhotoFilterValues(input);
+    if(privateView&&!exampleView&&user?.role==='CUSTOMER')photoFilters=privatePhotoFilterValues(input);
   }catch{
     filterError='Check your search and vehicle filters.';
     selections=Object.fromEntries(Object.keys(CAPACITY_FILTER_CHOICES).map(key=>[key,Array.isArray(input[key])?'INVALID_CAPACITY_FILTER':raw[key]||''])) as CapacityFilterGroups;
@@ -77,24 +79,24 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const query={ownerDocs:raw.ownerDocs||'',driverDocs:raw.driverDocs||'',truckDocs:raw.truckDocs||'',q:raw.q||'',provider:raw.provider||'',vehicle:profileVehicleNumber(raw.vehicle),truck:raw.truck||'',status:raw.status||'',vehicleCategory:raw.vehicleCategory||'',stopOption:raw.stopOption||'',freshness:raw.freshness||'',locationSource:raw.locationSource||'',truckCityPlaceRef:raw.truckCityPlaceRef||'',truckCity:raw.truckCity||'',truckLocationRadiusKm:raw.truckLocationRadiusKm||'',currentAreaPlaceRef:raw.currentAreaPlaceRef||'',currentArea:raw.currentArea||'',currentAreaRadiusKm:raw.currentAreaRadiusKm||'',originPlaceRef:raw.originPlaceRef||'',origin:raw.origin||'',originRadiusKm:raw.originRadiusKm||'',destinationPlaceRef:raw.destinationPlaceRef||'',destination:raw.destination||'',destinationRadiusKm:raw.destinationRadiusKm||'',directionMode:raw.directionMode||'',nearLat:raw.nearLat||'',nearLng:raw.nearLng||'',nearRadiusKm:raw.nearRadiusKm||''};
   const {loadType:_retiredSelection,...visibleSelections}=selections;
   Object.assign(query,visibleSelections);
-  const mapQuery={...query,...photoFilters,q:'',...(privateView?{view:'private'}:{})};
+  const mapQuery={...query,...photoFilters,q:'',...(privateView?{view:exampleView?'example':'private'}:{})};
   const denied={items:[],hasMore:false,nextCursor:null,pageSize:14,filterError};
   const unavailable={...denied,loadError:'Could not finish loading vehicles. Please try again.'};
   let apiPath='/api/public/capacity',searchApiPath: string|undefined,scope='public';
   let initial;
   let licenceRequired=false,capacityDenied=false;
   if(privateView){
-    if(!user){scope='private-preview';initial=filterError?denied:await listPublicCapacityCursor(mapQuery,{pageSize:14}).catch(()=>unavailable);}
+    if(!user||exampleView){scope='private-preview';initial=filterError?denied:await listPublicCapacityCursor(mapQuery,{pageSize:14}).catch(()=>unavailable);}
     else if(!user.active)redirect('/signup?verified=1');
     else if(user.role==='CUSTOMER'){
       const workspace=user.selected_business_workspace;
       if(!workspace)redirect('/app/business/account');
-      if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Your Dispatch Network"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/workspaces"><Text message="Switch workspace"/></Link></main></>;
+      if(input.workspace!==undefined&&input.workspace!==workspace.id)return <><PublicHeader user={user}/><main className="page stack"><h1><Text message="Dispatch Vehicles"/></h1><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/workspaces"><Text message="Switch workspace"/></Link></main></>;
       if(!workspace.permissions.capacity){
         licenceRequired=workspace.kind==='BROKER'&&workspace.permissions.owner;
         capacityDenied=true;
       }
-      scope=`${user.id}:${workspace.id}:${workspace.membershipRevision}`;
+      scope=`${user.id}:${workspace.id}:${workspace.membershipRevision}:${user.hide_examples===true}`;
       apiPath=`/api/business-workspaces/${workspace.id}/capacity`;
       searchApiPath=`${apiPath}/search`;
       initial=filterError||capacityDenied?{...denied,pageSize:100}:await listBusinessCapacity(user.id,workspace.id,mapQuery).catch(()=>({...unavailable,pageSize:100}));
@@ -104,28 +106,32 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const discoveryWorkspace=user?.role==='CUSTOMER'&&user.active&&broker&&broker.kind!=='RECEIVER'
     ?{id:broker.id,membershipRevision:broker.membershipRevision}:undefined;
   let laneFilters={};
-  if(privateView&&broker?.kind==='BROKER'&&broker.permissions.capacity&&!filterError){
+  if(privateView&&!exampleView&&broker?.kind==='BROKER'&&broker.permissions.capacity&&!filterError){
     try{laneFilters=savedLaneFilters(mapQuery);}catch{/* Invalid searches cannot become saved lanes. */}
   }
-  const heading=privateView
+  const heading=exampleView?<Text message="Example dispatch network"/>:privateView
     ?<Text message={signedOutPrivate?capacityIntroduction.privatePreviewTitle:capacityIntroduction.privateTitle}/>
     :discoveryWorkspace&&broker?broker.name:<Text message={capacityIntroduction.title}/>;
+  const previewReturn=exampleView&&user?(user.role==='CUSTOMER'?'/?view=private':['DRIVER','TRANSPORTER'].includes(user.role)?'/app/network':'/'):undefined;
+  const filtered=Boolean(raw.q)||Object.entries(mapQuery).some(([key,value])=>key!=='view'&&Boolean(value));
+  const offerExample=privateView&&!exampleView&&!user?.hide_examples&&broker&&!filterError&&!filtered&&
+    (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
   return <><PublicSiteIdentity/><PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
     <header className={`market-introduction${user?'':' market-visitor-introduction'}`}>
       <h1>{heading}</h1>
       {!privateView&&!discoveryWorkspace&&<p><Text message={capacityIntroduction.webDescription}/></p>}
-      {canViewShared?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
-        <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Find New Transporters"/></a>
-        <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Your Dispatch Network"/></a>
+      {canViewShared&&!exampleView?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
+        <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></a>
+        <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch Vehicles"/></a>
       </Localized>:null}
-      {privateView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
+      {privateView&&!exampleView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
         <Link href={{pathname:'/',query:{view:'private',partners:'connections',workspace:broker.id}}}><Text message="Manage partners"/></Link>
         <span aria-hidden="true">›</span><span aria-current="page"><Text message="Shared vehicles"/></span>
       </Localized>:null}
-      {privateView&&broker?<div className="private-network-tools"><BusinessPartners key={JSON.stringify([scope,raw.partners,raw.partnerQuery])} workspace={broker} initialView={raw.partners==='find'||raw.partners==='connections'?raw.partners:undefined} initialQuery={raw.partners==='find'?raw.partnerQuery?.trim().slice(0,120):''}/>{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}</div>:null}
+      {privateView&&!exampleView&&broker?<div className="private-network-tools"><BusinessPartners key={JSON.stringify([scope,raw.partners,raw.partnerQuery])} workspace={broker} initialView={raw.partners==='find'||raw.partners==='connections'?raw.partners:undefined} initialQuery={raw.partners==='find'?raw.partnerQuery?.trim().slice(0,120):''}/>{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}{offerExample?<Link href="/?view=example" className="button secondary small"><Text message="Explore example vehicles"/></Link>:null}</div>:null}
     </header>
     <div className="capacity-view-body">
-      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Your Dispatch Network':'Find New Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(broker?.permissions.capacity)} signedIn={Boolean(user)} canRequestConnection={Boolean(broker?.permissions.team)}/>:signedOutPrivate?<PrivateCapacityEntry><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?<div className="card stack"><Text message={licenceRequired?"Submit your business licence to activate your network.":"Your team access does not include that page. Contact your workspace admin."}/><Link className="button secondary small" href="/app/business/account"><Text message={licenceRequired?"Open documents":"Account"}/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
+      <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Dispatch Vehicles':'Discover Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory hideExamples={user?.hide_examples} workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(broker?.permissions.capacity)} signedIn={Boolean(user)} canRequestConnection={Boolean(broker?.permissions.team)}/>:examplePreview?<PrivateCapacityEntry returnHref={previewReturn}><PublicCapacityFeed key={scope} preview apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?<div className="card stack"><Text message={licenceRequired?"Submit your business licence to activate your network.":"Your team access does not include that page. Contact your workspace admin."}/><Link className="button secondary small" href="/app/business/account"><Text message={licenceRequired?"Open documents":"Account"}/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>
     </div>
   </main></>;
 }

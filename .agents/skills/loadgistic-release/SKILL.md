@@ -49,7 +49,10 @@ Load provider detail only for the selected operation:
   user/private-file flows after promotion.
 - Android/Play: `docs/operations/GOOGLE_PLAY_SETUP.md`, the exact candidate's
   signing review and the current required installed-device checks. Verify track,
-  version, review state and tester link; tester eligibility is not enrollment.
+  version, review state and tester link. Reconcile the 12-person allowlists and
+  protect uninterrupted Closed enrollment. Review every depicted screen before
+  building, capture replacements from the installed candidate, and verify the
+  shared Play listing on both tracks. Keep the Internal opt-in link private.
 - Repeated release waste: the matching entry in `docs/AGENT_LESSONS.md`; improve
   the measured cause without adding unrelated features or redundant approvals.
 

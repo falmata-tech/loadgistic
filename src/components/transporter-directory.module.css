@@ -98,9 +98,13 @@
 
 .artFace { display: grid; place-items: center; position: relative; width: 100%; height: 100%; isolation: isolate; }
 .artMain { position: relative; display: block; width: 83%; height: 83%; overflow: hidden; border: 3px solid var(--directory-accent); border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #23365826; }
+.selectedArt .artMain { border-width: 4px; box-shadow: 0 0 0 2px #fff, 0 2px 7px #23365844; }
+.markerClose { position: absolute; inset-block-start: 0; inset-inline-end: 0; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid white; border-radius: 50%; color: white; background: var(--ink); }
+.markerClose.vehicleClose { inset-block-start: 15px; }
+.markerClose svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .garageFace { border-radius: 11px; }
 .artFace .artMain svg, .artFace .artMain img, .map .artFace .artMain img { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 90%; height: 90%; object-fit: contain; }
-.driverBadge { position: absolute; left: 0; bottom: 0; width: 42%; height: 42%; }
+.driverBadge { position: absolute; left: 1px; bottom: 1px; width: 39%; height: 39%; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
 .driverBadge svg { display: block; width: 100%; height: 100%; }
 .clusterFace { width: 83%; height: 83%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-sizing: border-box; background: var(--cluster-fill); border: 2px solid #fff; outline: 2px solid var(--cluster-ring); color: #fff; line-height: 1; font-family: system-ui; }
 .vehicleCluster { border-radius: 50%; }
@@ -159,21 +163,23 @@
 .expand { display: none; cursor: pointer; }
 .dismiss:hover, .expand:hover { background: var(--accent-soft); }
 .cardBody { padding: 14px 16px; }
-.city, .vehicleIdentity, .routeTitle, .proofs li, .metrics dt, .fleetHeading, .back { display: flex; align-items: center; gap: 7px; }
-.city { margin-bottom: 10px; color: var(--muted); font-size: 13px; line-height: 1.25; }
-.vehicleIdentity { padding: 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); }
-.vehicleIdentity > .rowArt { width: 48px; height: 48px; }
-.vehicleFacts:not(:empty) { margin-top: 9px; }
-.vehicleFacts .city { margin: 0; }
+.city, .routeTitle, .proofs li, .metrics dt, .fleetHeading, .back { display: flex; align-items: center; gap: 7px; }
+.city { margin: 10px 0 6px; color: var(--muted); font-size: 13px; line-height: 1.25; }
 .vehicleText { display: grid; flex: 1; min-width: 0; gap: 2px; }
-.vehicleText h3, .vehicleText strong { margin: 0; color: var(--ink); font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
-.vehicleText small, .number, .muted { color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
-.number, .fleetHeading span, .metrics dd { font-variant-numeric: tabular-nums; }
+.vehicleText strong { margin: 0; color: var(--ink); font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.vehicleText small, .muted { color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.profileHandle, .fleetHeading span, .metrics dd { font-variant-numeric: tabular-nums; }
 .proofs { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; margin: 7px 0 0; list-style: none; }
 .proofs li { gap: 4px; padding: 3px 7px; border-radius: 5px; background: var(--accent-soft); color: var(--blue-ink); font-size: 12px; font-weight: 650; }
 .routeSection, .providerDocuments { margin-top: 14px; }
 .routeTitle { margin: 0 0 7px; color: var(--text); font-size: 14px; }
 .corridor { position: relative; margin: 6px 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); color: var(--text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.routeTitle:not(:first-child) { margin-block-start: 10px; }
+.previewActions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+.previewActions button { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; min-width: 0; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: 700 12px/1.23 system-ui; overflow-wrap: anywhere; cursor: pointer; }
+.previewActions button:hover, .previewActions button:focus-visible { border-color: var(--blue); background: var(--accent-soft); }
+.previewActions svg, .connectNotice svg { flex: none; color: var(--blue-ink); }
+.connectNotice { display: flex; align-items: flex-start; gap: 6px; margin-block-start: 6px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--accent-soft); color: var(--text); font-size: 12px; }
 .muted { margin: 5px 0; }
 .metrics { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
 .metrics > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px; padding: 9px; }
@@ -195,8 +201,10 @@
 .cardActions a { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 6px 8px; border-radius: 8px; text-align: center; text-decoration: none; font-size: 13px; font-weight: 700; line-height: 1.2; }
 .cardActions a span { min-width: 0; overflow-wrap: anywhere; }
 .profileAction { background: var(--surface); border: 1px solid var(--line); color: var(--text); }
+.cardActions .profileAction { flex: .8; }
 .profileAction:hover { background: var(--surface-soft); }
 .networkAction { background: var(--blue); border: 1px solid var(--blue); color: #fff; }
+.cardActions .networkAction { flex: 1.35; }
 .networkAction:hover { background: var(--blue-ink); }
 
 .contacts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }

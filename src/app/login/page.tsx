@@ -38,7 +38,7 @@ export default async function LoginPage({
     <PublicHeader/>
     <PublicAuthShell
       variant="login"
-      taskKicker={<Text message={from==='tracking'?'Tracking':from==='support'?'Support':sharedEntry?'Your Dispatch Network':'Account'}/>}
+      taskKicker={<Text message={from==='tracking'?'Tracking':from==='support'?'Support':sharedEntry?'Dispatch Vehicles':'Account'}/>}
       title={codeStep?'Enter your code':'Sign in'}
       description={codeStep
         ?<Text message="We sent a six-digit code to {email}." values={{email:maskedProviderSignupEmail(handoff?.email||'')}}/>
@@ -50,7 +50,7 @@ export default async function LoginPage({
       </div>
       <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href="/signup"><Text message="Sign up"/></Link></p>
       {fixturePassword?<LocalFixtureLogin from={from} continuation={continuation}/>:null}
-      <p className="auth-driver-hint"><Text message="Added by your company? Use the email your fleet owner registered for you."/></p>
+      <p className="auth-driver-hint"><Text message="Added as a driver by a transporter on Loadgistic? Use the email they registered for you."/></p>
       <p className="auth-privacy-note"><LockKeyhole aria-hidden="true"/><Text message="Your login email stays private."/></p>
     </PublicAuthShell>
   </>;

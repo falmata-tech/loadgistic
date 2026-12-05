@@ -7,7 +7,7 @@ do $test$
 declare
  actor uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); admin_id uuid;
  workspace uuid; licence_id uuid; request_id uuid; request_source verification_requests%rowtype;
- lane jsonb; items jsonb; work_session uuid:=gen_random_uuid(); stale timestamp with time zone:=now()-interval '4 days';
+ lane jsonb; items jsonb; preferred_lane jsonb; preferred_saved jsonb; work_session uuid:=gen_random_uuid(); stale timestamp with time zone:=now()-interval '4 days';
 begin
  select id into strict admin_id from profiles where role='ADMIN' and active limit 1;
  insert into auth.users(id,email,email_confirmed_at) values
@@ -25,6 +25,24 @@ begin
  if jsonb_array_length(items)<>1 or items->0->>'name'<>'Regular lane' or not (items->0->>'privateMarket')::boolean
  then raise exception 'SAVED_LANE_WRITE_FAILED';end if;
  if broker_lane_command(actor,workspace,lane)<>items then raise exception 'SAVED_LANE_RETRY_CHANGED_ID';end if;
+ preferred_lane:=jsonb_build_object('action','SAVE','name','Preferred service area','privateMarket',true,
+  'filters',jsonb_build_object('currentAreaPlaceRef','builtin:adama','currentAreaRadiusKm','25',
+    'routeScope','PREFERRED','geometry','RADIUS','providers','fleet-a,fleet-b'));
+ select value into strict preferred_saved from jsonb_array_elements(broker_lane_command(actor,workspace,preferred_lane))
+  where value->>'name'='Preferred service area';
+ if preferred_saved->'filters' is distinct from preferred_lane->'filters' then raise exception 'SAVED_PREFERRED_FILTERS_CHANGED';end if;
+ begin
+  perform broker_lane_command(actor,workspace,preferred_lane||'{"filters":{"routeScope":"PREFERRED","geometry":"RADIUS","origin":"Adama"}}');
+  raise exception 'SAVED_INCOMPATIBLE_PREFERRED_SHAPE';
+ exception when raise_exception then if sqlerrm<>'INVALID_BUSINESS_INPUT' then raise;end if;
+ end;
+ begin
+  perform broker_lane_command(actor,workspace,preferred_lane||'{"filters":{"routeScope":"CURRENT","providers":"fleet-a,https://invalid.example"}}');
+  raise exception 'SAVED_INVALID_PROVIDER_HANDLE';
+ exception when raise_exception then if sqlerrm<>'INVALID_BUSINESS_INPUT' then raise;end if;
+ end;
+ if broker_lane_command(actor,workspace,jsonb_build_object('action','REMOVE','id',preferred_saved->>'id'))<>items
+ then raise exception 'EXISTING_SAVED_LANE_CHANGED';end if;
  begin
   perform broker_lane_command(other,workspace,'{"action":"LIST"}');
   raise exception 'CROSS_WORKSPACE_READ';

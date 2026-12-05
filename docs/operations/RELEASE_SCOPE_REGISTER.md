@@ -21,6 +21,15 @@ Keep this record current for the active release. Use the available conversation,
 
 The owner requested one batch for the remaining decisions and will supply the consolidated instructions before the new build. Prepare source and local evidence under that scope. Start release builds only after the scope is complete and the owner directs work to resume.
 
+The December 4 production roster readback found 152 marked marketplace examples
+and three private Play-review identities. All 155 had unique owner-controlled
+aliases in the requested pattern. Two additional driver aliases lacked trusted
+example markers and were excluded from the testing handoff. The confirmed cohort
+contains one private reviewer brokerage and no marked ordinary business owner
+or platform staff login. The alias list and exact relationship snapshot are in
+the protected local production roster. The owner paused the app changes at the
+current source and test checkpoint while requesting this roster.
+
 | Decision | State and acceptance evidence to carry forward |
 | --- | --- |
 | Negotiated Tracking continuity | On [the separate feature branch](https://github.com/falmata-tech/loadgistic/tree/feat/tracking-continuity). Integrate with current main and rehearse across the current hosted ledger. Migrations 305–309 were intentionally skipped in the published release. Confirm per-agreement consent and duration, review on missed valid GPS reporting, device guard, several shipments on one vehicle, staff review and recovery. Preserve status-only Tracking and active handover access. |
@@ -29,6 +38,13 @@ The owner requested one batch for the remaining decisions and will supply the co
 | Routine example refresh and preferred routes | All 145 reviewed vehicles passed the release-time refresh readback. One inactive example and both private reviewers kept their intended status. Production has 74 added fleet vehicle corridors. Four listed example fleet vehicles lack authored corridors and use a base-city fallback. Author and review coherent routes for that exact subset before publishing updates. Track compiler compatibility with the current ledger in the checked-in tests. |
 | Nested navigation and compact details | Contextual returns and several redesigned panels shipped. Review the remaining high-value nested workflows in the consolidated batch with populated records, an obvious return path, and state restoration. Track concrete missing screens and role variants in the release evidence. |
 | Production role and installed Play verification | Public live web and local signed-in role checks passed. Verify a populated, authorized synthetic network on hosted web and the correct Android version on the closed track once available. Keep native link handling, applicable notification delivery, and emulator or physical hardware evidence distinct. |
+| Discover Transporters | Replaces the previous tab label. Grow the selected operator marker, provide a clear close action, and reveal smaller owned-vehicle markers. Use one connection action and a short explanation when a visitor tries private dispatch signals. Show preferred coverage without exposing current location or trips. |
+| Discover inclusion and public Dispatch separation | Latest clarification. Eligible operating transporters appear in Discover without turning on public capacity or publishing a full profile. Keep account restrictions, private reviewer scope, chosen contact disclosure and ordinary listing safeguards. The signed-out Dispatch preview accepts only verified example capacity. Ordinary capacity and live shipment signals use private grants and signed-in workspaces. |
+| Dispatch Vehicles | Replaces the previous dispatch tab label. Compare current, upcoming, and preferred coverage independently. Test direction, reverse matching, intermediate stops, radius coverage and a selected subset of connected providers. Remove Full from the dispatch filter picker while preserving existing saved values and vehicle states. |
+| First-use examples | Offer a separate public-data example preview to signed-in businesses and transport providers. Keep new real networks empty and preserve normal invitations and grants. Verify that opening a preview creates no relationship, shipment, or private request. Use existing connected local example roles for rehearsal. |
+| Owner-managed example cohort and visibility | Added after the discovery and dispatch work. Inventory the exact marked production and local accounts and their provider, vehicle, business, staff and private reviewer roles. Reconcile ownership and authored data before changing credentials or publication. Give owner-operated identities distinct aliases under the approved mailbox and require normal proof of mailbox access. Keep privileged review and automated fixture identities bounded to their purpose. Make trusted example provenance available to the app and fixtures. Test the user preference to hide examples across discovery, dispatch, partner lists and other relevant surfaces, including existing example relationships. Preserve real records, grants and historical Tracking. Keep audit and delivery receipts separate from user-visible example data. |
+| Featured and entry navigation | Restore the desktop sponsor section and test active, missing, and disabled schedules with permitted Admin and Staff. Show Install to desktop on desktop and the official Play closed-test badge where there is room. Use the transporter wording for drivers joining through web sign-in. |
+| Android Internal and Closed tracks | Qualify one locally signed bundle, verify both allowlists against the approved 12-person roster, distribute Internal privately and reuse the approved artifact for Closed Alpha in Ethiopia and the United States. Preserve continuous Closed enrollment. Compare every Play screenshot with the candidate and verify both tester-facing listings. The web badge links to Closed only. See [the Play release procedure](GOOGLE_PLAY_SETUP.md#internal-and-closed-release-workflow). |
 
 ## Decisions excluded from the next batch
 
@@ -36,5 +52,5 @@ The owner requested one batch for the remaining decisions and will supply the co
 - The example-only marketing staff role is deferred. The marketing agent can use the existing isolated local fixtures and scoped operator procedures.
 - The interactive mockup was withdrawn. The actual app received the scoped changes to discovery, private dispatch, and responsive panels.
 - Broker capacity reservation requests were superseded by transporter-maintained estimates. Keep current space, dated future reservations, preferred corridors, and agreed Tracking separate.
-- The duplicate broker Network nav item was superseded by Manage partners within Your Dispatch Network. Provider Network remains its own workflow.
+- The duplicate broker Network nav item was superseded by Manage partners within Dispatch Vehicles. Provider Network remains its own workflow.
 - The existing place catalog was kept after the GeoNames comparison. New accepted location reports can resolve a nearby name from the already shared point. Historical generic labels can remain until a newer accepted report.

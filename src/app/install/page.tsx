@@ -1,6 +1,6 @@
 import {publicPageMetadata} from '@/lib/seo.js';
 import Link from 'next/link';
-import {AppInstall} from '@/components/app-install';
+import {AndroidInstallLinks,AppInstall} from '@/components/app-install';
 import {PublicHeader} from '@/components/public-header';
 import {Text} from '@/components/localization';
 
@@ -9,6 +9,7 @@ export const metadata=publicPageMetadata({path:'/install',title:'Loadgistic on y
 export default function InstallPage(){
  return <><PublicHeader/><main className="public-app-page public-information-workspace">
   <AppInstall/>
+  <AndroidInstallLinks/>
   <div className="container app-install-page"><Link className="button secondary" href="/"><Text message="Home"/></Link></div>
  </main></>;
 }

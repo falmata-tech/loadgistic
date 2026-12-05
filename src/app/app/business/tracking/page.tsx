@@ -28,7 +28,7 @@ export default async function BusinessTrackingPage({searchParams}:{searchParams:
     :origin.kind==='partner'?{items:await accountDirectoryPort(undefined,{scope:{id:workspace.id,membershipRevision:workspace.membershipRevision}}).connections(user.id)}:null;
    suggestion=resolveNetworkTracking(origin,workspace,payload);
   }
-  if(!suggestion)return <div className="page stack"><PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>}/><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/?view=private"><Text message="Your Dispatch Network"/></Link></div>;
+  if(!suggestion)return <div className="page stack"><PageHeader icon={ClipboardCheck} title={<Text message="Tracking"/>}/><p><Text message="This selection is no longer available in this workspace."/></p><Link className="button secondary" href="/?view=private"><Text message="Dispatch Vehicles"/></Link></div>;
  }
  const listQuery=businessTrackingListQuery(query,workspace.id);
  const result=await listBusinessTracking(user.id,workspace.id,Number(listQuery.page)||1);

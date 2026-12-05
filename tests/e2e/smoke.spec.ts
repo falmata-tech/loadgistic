@@ -125,13 +125,13 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();
-  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network',exact:true}).click();
+  await page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
   const drawer=await openCapacityFilters(page);
   await expect(drawer.getByRole('searchbox',{name:'Search transporters'})).toBeVisible();
   const filterDialog=await openCapacityFilterDialog(page);
   await expect(filterDialog.getByRole('group',{name:'Vehicle availability',exact:true})).toBeVisible();
   await openCapacityFilterDialog(page,'availability');
-  await filterDialog.getByRole('button',{name:'Route',exact:true}).click();
+
   await choosePlace(filterDialog,'Origin','Adama',/Adama, Ethiopia/i);
   await choosePlace(filterDialog,'Destination','Hawassa',/Hawassa, Ethiopia/i);
   await expect(filterDialog.getByRole('group',{name:'Vehicle type',exact:true})).toBeVisible();
@@ -223,11 +223,11 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(providerDialog.getByText('Programme time')).toBeVisible();
   const featuredProfile=providerDialog.getByRole('link',{name:'Transporter profile'});
   await expect(featuredProfile).toHaveAttribute('href',/^\/@[a-z0-9-]+$/);
-  const featuredMap=providerDialog.getByRole('link',{name:'View available vehicles'});
+  const featuredMap=providerDialog.getByRole('link',{name:'Explore example vehicles'});
   if(await featuredMap.count()){
-    await expect(featuredMap).toHaveAttribute('href',/^\/\?provider=.+$/);
+    await expect(featuredMap).toHaveAttribute('href',/^\/\?view=example&provider=.+$/);
     await featuredMap.click();
-    await expect(page).toHaveURL(/\?provider=.+$/);
+    await expect(page).toHaveURL(/\?view=example&provider=.+$/);
     await expect(providerDialog).toBeHidden();
     await expect(page.locator('.public-capacity-map')).toBeVisible();
     await expect.poll(()=>page.locator('.capacity-truck-map-marker,.capacity-map-cluster').count()).toBeGreaterThan(0);
@@ -294,8 +294,8 @@ test('public mobile shell keeps every visitor destination directly reachable',as
     const workspaceNav=page.getByRole('navigation',{name:'Site navigation'});
     await expect(workspaceNav).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
-    await expect(workspaceNav.getByRole('link')).toHaveCount(7);
-    for(const label of ['Featured','Track','About','Install app','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
+    await expect(workspaceNav.getByRole('link')).toHaveCount(8);
+    for(const label of ['Featured','Track','About','Install to desktop','Get it on Google Play','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
     await Promise.all([
       page.waitForURL(/\/privacy$/),
@@ -393,7 +393,7 @@ test('route filters accept either endpoint without requiring the other',async({p
   await page.goto('/capacity');
   await openCapacityFilters(page);
   const filterDialog=await openCapacityFilterDialog(page,'availability');
-  await filterDialog.getByRole('button',{name:'Route',exact:true}).click();
+
   await choosePlace(filterDialog,'Origin','Adama',/Adama, Ethiopia/i);
   await filterDialog.getByRole('button',{name:'Show vehicles'}).click();
   await expect(page).toHaveURL(/originPlaceRef=/);
@@ -403,7 +403,7 @@ test('route filters accept either endpoint without requiring the other',async({p
 
   await page.goto('/capacity');
   await openCapacityFilterDialog(page,'availability');
-  await filterDialog.getByRole('button',{name:'Route',exact:true}).click();
+
   await choosePlace(filterDialog,'Destination','Hawassa',/Hawassa, Ethiopia/i);
   await filterDialog.getByRole('button',{name:'Show vehicles'}).click();
   await expect(page).toHaveURL(/destinationPlaceRef=/);
@@ -792,7 +792,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
   await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
   await expect(fleet).toBeVisible();
-  await page.locator('.provider-site-back').getByRole('link',{name:'Find New Transporters'}).click();
+  await page.locator('.provider-site-back').getByRole('link',{name:'Discover Transporters'}).click();
   await expect(publicFleet).toBeVisible();
   await directory.getByRole('button',{name:'Show all transporters'}).click();
   await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('BlueLine');
@@ -1228,7 +1228,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(page.getByRole('heading',{name:'Approximate current location'})).toHaveCount(0);
   await page.goto('/app/home/market');
   await expect(page).toHaveURL(/\/app\/home\/market$/);
-  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Find New Transporters'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Discover Transporters'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'List',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();

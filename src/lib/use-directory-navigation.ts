@@ -5,6 +5,20 @@ export type DirectoryCamera={center:Point;zoom:number};
 type View={drilling?:boolean;clusterKeys?:string[];chosen:string;truckId:string;query:string;list:boolean;filters:DirectoryFilters;camera:DirectoryCamera|null;scroll:number};
 type Entry={scope:string;view:View;parents:View[]};
 const nativeProfileReturns=new Map<string,Entry>();
+export function useDirectoryPreviewNotice(scope:string){
+ const [active,setActive]=React.useState('');
+ const timer=React.useRef(undefined as ReturnType<typeof setTimeout>|undefined);
+ React.useEffect(()=>{
+  setActive('');
+  return ()=>clearTimeout(timer.current);
+ },[scope]);
+ function show(){
+  clearTimeout(timer.current);
+  setActive(scope);
+  timer.current=setTimeout(()=>setActive(''),5000);
+ }
+ return {show,visible:active===scope};
+}
 function browserHistory(){
  return typeof window!=='undefined'&&typeof window.history?.replaceState==='function'?window.history:null;
 }
@@ -69,11 +83,11 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
  function back(all=false){
   return restoreParent(all?0:store.entry.parents.length-1);
  }
- function backToFleet(chosen:string){
+ function backToProvider(chosen:string){
   const {view,parents}=store.entry;
   if(view.chosen!==chosen)return false;
-  const isFleetOverview=(view:View)=>view.chosen===chosen&&!view.truckId&&!view.clusterKeys?.length&&!view.drilling;
-  return isFleetOverview(view)||restoreParent(parents.map(isFleetOverview).lastIndexOf(true));
+  const isProviderOverview=(view:View)=>view.chosen===chosen&&!view.truckId&&!view.clusterKeys?.length&&!view.drilling;
+  return isProviderOverview(view)||restoreParent(parents.map(isProviderOverview).lastIndexOf(true));
  }
  const remember=React.useCallback((patch:Partial<Pick<View,'camera'|'scroll'>>)=>{
   store.entry={...store.entry,view:{...store.entry.view,...patch}};
@@ -87,5 +101,5 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   if(keepCheckpointInMemory||!browserHistory())nativeProfileReturns.set(scope,store.entry);
   if(browserHistory())saveEntry(store.entry);
  }
- return {view,restored,update,select,beginClusterZoom,openGroup,back,backToFleet,remember,checkpoint,resume};
+ return {view,restored,update,select,beginClusterZoom,openGroup,back,backToProvider,remember,checkpoint,resume};
 }

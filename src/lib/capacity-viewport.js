@@ -1,6 +1,6 @@
 import {isValidCoordinate} from './location-privacy.js';
 import {contentBlocks} from './content-blocks.js';
-import {canonicalCapacityFilters} from './capacity-filter-values.js';
+import {canonicalCapacityFilters,capacityProviderHandles} from './capacity-filter-values.js';
 export const MAX_MAP_TRUCKS=140;
 // Wrapped world copies cannot be sent as invalid west/east filter coordinates.
 export function worldCapacityViewport([west,south,east,north]) {
@@ -39,6 +39,7 @@ export function capacityDatabaseFilters(filters={},places=[]){
   ...(filters.blocked?{blocked_handles:contentBlocks(filters.blocked)}:{}),
   owner_docs:filters.ownerDocs||null,driver_docs:filters.driverDocs||null,truck_docs:filters.truckDocs||null,
   capacity_id:filters.capacityId||filters.truck||null,provider:filters.provider||null,status:selections.status||null,geometry:filters.geometry||null,
+  ...(selections.providers?{provider_handles:capacityProviderHandles(selections.providers)}:{}),
   vehicle_category:selections.vehicleCategory||null,load_type:selections.loadType||null,stop_option:selections.stopOption||null,freshness:selections.freshness||null,
   ...(selections.locationSource&&filters.exampleLocations==='0'?{observed_source_only:true}:{}),
   location_source:selections.locationSource||null,q:filters.q||null,

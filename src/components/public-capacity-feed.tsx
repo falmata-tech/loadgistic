@@ -18,6 +18,7 @@ import {
   Search,
   SlidersHorizontal,
   Truck,
+  UsersRound,
   X
 } from 'lucide-react';
 import {matchesProfileVehicle,profileVehicleNumber} from '@/lib/vehicle-number.js';
@@ -30,6 +31,7 @@ import {capacityJourneyInput} from '@/lib/capacity-journey.js';
 import {CAPACITY_FILTER_DEFAULT_SECTIONS,CAPACITY_FILTER_PRESENTATION as filterPresentation,routeStatusChoices,initialCapacityQueryShape} from '@/lib/capacity-filter-presentation';
 import {CapacityConfigurationPicker} from './capacity-configuration-picker';
 import {CapacityMultiOptions} from './capacity-multi-options';
+import {DispatchProviderFilter} from './dispatch-provider-filter';
 import { EthiopiaPlaceInput } from './ethiopia-place-input';
 import { PublicCapacityMap } from './public-capacity-map';
 import { MapTruckDocuments, MapTruckIdentity } from './map-truck-details';
@@ -172,6 +174,15 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   }
   const [statusFilter,setStatusFilter]=React.useState(query.status||'');
   const [routeScope,setRouteScope]=React.useState(query.routeScope||'');
+  const [providerFilter,setProviderFilter]=React.useState(query.providers||'');
+  const [journeyChanged,setJourneyChanged]=React.useState(false);
+  const preferred=routeScope==='PREFERRED';
+  const journeyDraft=journeyChanged?{}:query;
+  function changeRouteScope(scope:string){
+    if(scope===routeScope)return;
+    setRouteScope(scope);setStatusFilter('');
+    if(scope==='PREFERRED'||preferred){setJourneyChanged(true);setQueryShape('ROUTE');setAreaCityName('');setFreshnessFilter('');setStopFilter('');setPhotoFilter('');setTruckCityName('');setNearFilterEnabled(false);setLocationSourceFilter('');}
+  }
   const [vehicleFilter,setVehicleFilter]=React.useState(query.vehicleCategory||'');
   const [locationSourceFilter,setLocationSourceFilter]=React.useState(query.locationSource||'');
   const [stopFilter,setStopFilter]=React.useState(query.stopOption||'');
@@ -362,7 +373,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
       :['denied','timeout','unavailable','outside','error'].includes(locationState)
         ?'Retry location permission'
         :'Use my location';
-  const activeFilterCount=[query.routeScope,query.ownerDocs,query.driverDocs,query.truckDocs,query.status,query.vehicleCategory,query.minAvailablePercent,query.locationSource,query.stopOption,query.freshness,query.photoPresent,
+  const activeFilterCount=[query.routeScope,query.providers,query.ownerDocs,query.driverDocs,query.truckDocs,query.status,query.vehicleCategory,query.minAvailablePercent,query.locationSource,query.stopOption,query.freshness,query.photoPresent,
     query.currentAreaPlaceRef||query.currentArea,query.originPlaceRef||query.origin,query.destinationPlaceRef||query.destination,query.departAfter,query.arriveBy,
     query.truckCityPlaceRef||query.truckCity||(query.nearLat&&query.nearLng)].filter(Boolean).length;
   const clearSearchParams=new URLSearchParams(query);
@@ -382,7 +393,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
   const privateAccountMap=apiPath==='/api/account-capacity'||apiPath.startsWith('/api/business-workspaces/');
   const privateRouteFilters=privateAccountMap||apiPath==='/api/shared-capacity'||apiPath==='/api/public/capacity';
-  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?privatePartnersHref('find','',businessWorkspaceId):"/app/network"}><Text message={businessWorkspaceId?"Add partners":"Open Network"}/></Link></>:<><Text message="No matching available vehicles."/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
+  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?privatePartnersHref('find','',businessWorkspaceId):"/app/network"}><Text message={businessWorkspaceId?"Add partners":"Open Network"}/></Link></>:<><Text message={query.routeScope==='PREFERRED'?'No vehicles match this preferred coverage.':'No matching available vehicles.'}/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
 
   const searchControls=<form className="capacity-people-search-form" onSubmit={event=>{event.preventDefault();search.submit();}}><div className={searchStyles.field}>
     <label className="sr-only" htmlFor="capacity-market-search"><Text message="Search transporters"/></label><Search aria-hidden="true"/>
@@ -438,23 +449,26 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
       <div className="capacity-filter-dialog-head"><div><h2 id="capacity-filter-title"><Text message="Vehicle filters"/></h2></div><Localized as="button" copy={["aria-label"]} type="button" onClick={closeFilters} aria-label="Close filters"><X aria-hidden="true"/></Localized></div>
       <div className="capacity-detail-fields">
         {query.provider||query.truck?<p className="capacity-identity-filter"><Text message="Showing selected profile vehicles"/> <Link href={clearSearchHref}><Text message="Show all transporters"/></Link></p>:null}
+        {businessWorkspaceId&&!query.provider&&!query.truck&&!query.vehicle?<details className="capacity-filter-section" data-filter-section="providers">
+          <summary><UsersRound aria-hidden="true"/><strong><Text message={filterPresentation.groups.providers.label}/></strong><ChevronDown aria-hidden="true"/></summary>
+          <div className="capacity-filter-section-body">{filterOpen?<DispatchProviderFilter apiPath={apiPath} value={providerFilter} onChange={setProviderFilter}/>:null}</div>
+        </details>:query.providers?<input type="hidden" name="providers" value={query.providers}/>:null}
         <details className="capacity-filter-section" data-filter-section="vehicle" open>
           <summary><Truck aria-hidden="true"/><strong><Text message={filterPresentation.groups.vehicle.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">
             <div className="capacity-primary-selects">
               <CapacityConfigurationPicker multiple value={vehicleFilter} onChange={setVehicleFilter}/>
-              {privateRouteFilters?<label><Text message={filterPresentation.routeScope.label}/><select name="routeScope" value={routeScope} onChange={event=>setRouteScope(event.target.value)}>{filterPresentation.routeScope.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label>:null}
-              <CapacityMultiOptions name="status" label="Vehicle availability" anyLabel={privateRouteFilters?'Any status':'Any available vehicle'} options={routeStatusChoices(privateRouteFilters,routeScope)} value={statusFilter} onChange={setStatusFilter}/>
-              <label htmlFor="capacity-min-available-percent"><Text message={filterPresentation.availableSpace.label}/><select id="capacity-min-available-percent" name="minAvailablePercent" defaultValue={query.minAvailablePercent||''}>{filterPresentation.availableSpace.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label>
+              {!preferred?<><CapacityMultiOptions name="status" label="Vehicle availability" anyLabel={privateRouteFilters?'Any status':'Any available vehicle'} options={routeStatusChoices(privateRouteFilters,routeScope)} value={statusFilter} onChange={setStatusFilter}/>
+              <label htmlFor="capacity-min-available-percent"><Text message={filterPresentation.availableSpace.label}/><select id="capacity-min-available-percent" name="minAvailablePercent" defaultValue={journeyDraft.minAvailablePercent||''}>{filterPresentation.availableSpace.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label></>:null}
             </div>
-            <details className="capacity-filter-section" data-filter-section="location">
+            {!preferred?<details className="capacity-filter-section" data-filter-section="location">
               <summary><MapPinned aria-hidden="true"/><strong><Text message={filterPresentation.groups.location.label}/></strong><ChevronDown aria-hidden="true"/></summary>
               <div className="capacity-filter-section-body">
                 <fieldset className="capacity-truck-location-filter">
                   <legend className="sr-only"><Text message="Vehicle location"/></legend>
                   <div className="capacity-geography-filter">
-                    <div className="form-group"><label htmlFor="capacity-truck-city"><Text message="In or near a city"/></label><EthiopiaPlaceInput id="capacity-truck-city" name="truckCity" placeRefName="truckCityPlaceRef" defaultPlaceRef={query.truckCityPlaceRef||''} defaultValue={query.truckCity||''} onChange={event=>{setTruckCityName(event.target.value);setNearFilterEnabled(false);}} placeholder="Choose a city or town"/></div>
-                    <div className="form-group"><label htmlFor="capacity-truck-location-radius"><Text message="Distance from city"/></label><select id="capacity-truck-location-radius" name="truckLocationRadiusKm" disabled={!truckCityName.trim()&&!query.truckCityPlaceRef} defaultValue={query.truckLocationRadiusKm||String(filterPresentation.cityDistance.defaultKm)}>{filterPresentation.cityDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></div>
+                    <div className="form-group"><label htmlFor="capacity-truck-city"><Text message="In or near a city"/></label><EthiopiaPlaceInput id="capacity-truck-city" name="truckCity" placeRefName="truckCityPlaceRef" defaultPlaceRef={journeyDraft.truckCityPlaceRef||''} defaultValue={journeyDraft.truckCity||''} onChange={event=>{setTruckCityName(event.target.value);setNearFilterEnabled(false);}} placeholder="Choose a city or town"/></div>
+                    <div className="form-group"><label htmlFor="capacity-truck-location-radius"><Text message="Distance from city"/></label><select id="capacity-truck-location-radius" name="truckLocationRadiusKm" disabled={!truckCityName.trim()&&!journeyDraft.truckCityPlaceRef} defaultValue={journeyDraft.truckLocationRadiusKm||String(filterPresentation.cityDistance.defaultKm)}>{filterPresentation.cityDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></div>
                   </div>
                   <label className="checkbox-label" htmlFor="capacity-near-enabled"><input id="capacity-near-enabled" type="checkbox" checked={nearFilterEnabled} disabled={!near||Boolean(truckCityName.trim())} onChange={event=>setNearFilterEnabled(event.target.checked)}/><span><Text message="Show vehicles near my area"/></span></label>
                   {nearFilterEnabled&&near?<><input type="hidden" name="nearLat" value={near.lat}/><input type="hidden" name="nearLng" value={near.lng}/><label htmlFor="capacity-near-radius"><span><Text message="Distance"/></span><select id="capacity-near-radius" name="nearRadiusKm" defaultValue={query.nearRadiusKm||String(filterPresentation.nearbyDistance.defaultKm)}>{filterPresentation.nearbyDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></label></>:null}
@@ -462,34 +476,35 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
                   <CapacityMultiOptions name="locationSource" label={filterPresentation.locationSource.label} anyLabel={filterPresentation.locationSource.anyLabel} options={filterPresentation.locationSource.options} value={locationSourceFilter} onChange={setLocationSourceFilter}/>
                 </fieldset>
               </div>
-            </details>
+            </details>:null}
           </div>
         </details>
         <details className="capacity-filter-section" data-filter-section="availability">
           <summary><Route aria-hidden="true"/><strong><Text message={filterPresentation.groups.availability.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">
-            <div className="segmented-control geometry-choice"><button type="button" aria-pressed={queryShape==='AREA'} onClick={()=>setQueryShape('AREA')}><CircleDotDashed aria-hidden="true"/><Text message="Area"/></button><button type="button" aria-pressed={queryShape==='ROUTE'} onClick={()=>setQueryShape('ROUTE')}><Route aria-hidden="true"/><Text message="Route"/></button></div>
-            <fieldset className="capacity-route-filter" data-query-shape="AREA" disabled={queryShape!=='AREA'} hidden={queryShape!=='AREA'} style={queryShape!=='AREA'?{display:'none'}:undefined}>
-              <div className="capacity-geography-filter"><div className="form-group"><label htmlFor="capacity-area-city"><Text message="Area"/></label><EthiopiaPlaceInput id="capacity-area-city" name="currentArea" placeRefName="currentAreaPlaceRef" defaultPlaceRef={query.currentAreaPlaceRef||''} defaultValue={query.currentArea||''} onChange={event=>setAreaCityName(event.target.value)} placeholder="Choose a city or town"/></div>
-              <div className="form-group"><label htmlFor="capacity-area-radius"><Text message="Distance from city"/></label><select id="capacity-area-radius" name="currentAreaRadiusKm" disabled={!areaCityName.trim()&&!query.currentAreaPlaceRef} defaultValue={query.currentAreaRadiusKm||String(filterPresentation.cityDistance.defaultKm)}>{filterPresentation.cityDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></div></div>
+            {privateRouteFilters?<label><Text message={filterPresentation.routeScope.label}/><select name="routeScope" value={routeScope} onChange={event=>changeRouteScope(event.target.value)}>{filterPresentation.routeScope.options.filter(([value])=>businessWorkspaceId||value!=='PREFERRED').map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label>:null}
+            {preferred?<><input type="hidden" name="geometry" value={queryShape==='AREA'?'RADIUS':'ROUTE'}/><div className="segmented-control geometry-choice"><button type="button" aria-pressed={queryShape==='AREA'} onClick={()=>setQueryShape('AREA')}><CircleDotDashed aria-hidden="true"/><Text message="Area"/></button><button type="button" aria-pressed={queryShape==='ROUTE'} onClick={()=>setQueryShape('ROUTE')}><Route aria-hidden="true"/><Text message="Route"/></button></div></>:null}
+            <fieldset key={preferred?'preferred-area':'area'} className="capacity-route-filter" data-query-shape="AREA" disabled={queryShape!=='AREA'} hidden={queryShape!=='AREA'} style={queryShape!=='AREA'?{display:'none'}:undefined}>
+              <div className="capacity-geography-filter"><div className="form-group"><label htmlFor="capacity-area-city"><Text message="Area"/></label><EthiopiaPlaceInput id="capacity-area-city" name="currentArea" placeRefName="currentAreaPlaceRef" defaultPlaceRef={journeyDraft.currentAreaPlaceRef||''} defaultValue={journeyDraft.currentArea||''} onChange={event=>setAreaCityName(event.target.value)} placeholder="Choose a city or town"/></div>
+              <div className="form-group"><label htmlFor="capacity-area-radius"><Text message="Distance from city"/></label><select id="capacity-area-radius" name="currentAreaRadiusKm" disabled={!areaCityName.trim()&&!journeyDraft.currentAreaPlaceRef} defaultValue={journeyDraft.currentAreaRadiusKm||String(filterPresentation.cityDistance.defaultKm)}>{filterPresentation.cityDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></div></div>
             </fieldset>
-            <fieldset className="capacity-route-filter" data-query-shape="ROUTE" disabled={queryShape!=='ROUTE'} hidden={queryShape!=='ROUTE'} style={queryShape!=='ROUTE'?{display:'none'}:undefined}>
-            <fieldset className="capacity-route-filter"><legend><Text message="Shipment route"/></legend><div className="capacity-main-route">
-              <div className="form-group"><label htmlFor="capacity-route-origin"><Text message="Origin "/><small><Text message="(optional)"/></small></label><EthiopiaPlaceInput id="capacity-route-origin" name="origin" placeRefName="originPlaceRef" defaultPlaceRef={query.originPlaceRef||''} defaultValue={query.origin||''} placeholder="City or town"/></div>
-              <div className="form-group"><label htmlFor="capacity-route-destination"><Text message="Destination "/><small><Text message="(optional)"/></small></label><EthiopiaPlaceInput id="capacity-route-destination" name="destination" placeRefName="destinationPlaceRef" defaultPlaceRef={query.destinationPlaceRef||''} defaultValue={query.destination||''} placeholder="City or town"/></div>
+            <fieldset key={preferred?'preferred-route':'route'} className="capacity-route-filter" data-query-shape="ROUTE" disabled={queryShape!=='ROUTE'} hidden={queryShape!=='ROUTE'} style={queryShape!=='ROUTE'?{display:'none'}:undefined}>
+            <fieldset className="capacity-route-filter"><legend><Text message={preferred?'Preferred route':'Shipment route'}/></legend><div className="capacity-main-route">
+              <div className="form-group"><label htmlFor="capacity-route-origin"><Text message="Origin "/><small><Text message="(optional)"/></small></label><EthiopiaPlaceInput id="capacity-route-origin" name="origin" placeRefName="originPlaceRef" defaultPlaceRef={journeyDraft.originPlaceRef||''} defaultValue={journeyDraft.origin||''} placeholder="City or town"/></div>
+              <div className="form-group"><label htmlFor="capacity-route-destination"><Text message="Destination "/><small><Text message="(optional)"/></small></label><EthiopiaPlaceInput id="capacity-route-destination" name="destination" placeRefName="destinationPlaceRef" defaultPlaceRef={journeyDraft.destinationPlaceRef||''} defaultValue={journeyDraft.destination||''} placeholder="City or town"/></div>
             </div></fieldset>
-            <fieldset className="capacity-route-filter">
+            {!preferred?<fieldset className="capacity-route-filter">
               <legend><Text message="Journey times (optional)"/></legend>
               <div className="capacity-journey-inputs">
-                <DateTimePicker label="Depart after" name="departAfter" defaultValue={capacityJourneyInput(query.departAfter)}/>
-                <DateTimePicker label="Arrive by" name="arriveBy" defaultValue={capacityJourneyInput(query.arriveBy)}/>
+                <DateTimePicker label="Depart after" name="departAfter" defaultValue={capacityJourneyInput(journeyDraft.departAfter)}/>
+                <DateTimePicker label="Arrive by" name="arriveBy" defaultValue={capacityJourneyInput(journeyDraft.arriveBy)}/>
               </div>
               <p className="meta"><Text message="Times use UTC+3."/></p>
-            </fieldset>
+            </fieldset>:null}
             <div className="capacity-geography-filter route">
-              <label htmlFor="capacity-origin-radius"><span><Text message="Origin range"/></span><select id="capacity-origin-radius" name="originRadiusKm" defaultValue={query.originRadiusKm||String(filterPresentation.routeDistance.defaultKm)}>{filterPresentation.routeDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></label>
-              <label htmlFor="capacity-destination-radius"><span><Text message="Destination range"/></span><select id="capacity-destination-radius" name="destinationRadiusKm" defaultValue={query.destinationRadiusKm||String(filterPresentation.routeDistance.defaultKm)}>{filterPresentation.routeDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></label>
-              <label htmlFor="capacity-route-direction"><span><Text message={filterPresentation.routeDirection.label}/></span><select id="capacity-route-direction" name="directionMode" defaultValue={query.directionMode||'DIRECT'}>{filterPresentation.routeDirection.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label>
+              <label htmlFor="capacity-origin-radius"><span><Text message="Origin range"/></span><select id="capacity-origin-radius" name="originRadiusKm" defaultValue={journeyDraft.originRadiusKm||String(filterPresentation.routeDistance.defaultKm)}>{filterPresentation.routeDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></label>
+              <label htmlFor="capacity-destination-radius"><span><Text message="Destination range"/></span><select id="capacity-destination-radius" name="destinationRadiusKm" defaultValue={journeyDraft.destinationRadiusKm||String(filterPresentation.routeDistance.defaultKm)}>{filterPresentation.routeDistance.choices.map(([value])=><option value={value} key={value}><Text message="Within {distance} km" values={{distance:value}}/></option>)}</select></label>
+              {!preferred?<label htmlFor="capacity-route-direction"><span><Text message={filterPresentation.routeDirection.label}/></span><select id="capacity-route-direction" name="directionMode" defaultValue={journeyDraft.directionMode||'DIRECT'}>{filterPresentation.routeDirection.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}</select></label>:null}
             </div>
             </fieldset>
           </div>
@@ -497,8 +512,8 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
         <details className="capacity-filter-section" data-filter-section="more">
           <summary><SlidersHorizontal aria-hidden="true"/><strong><Text message={filterPresentation.groups.more.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">
-            <CapacityMultiOptions name="freshness" label={filterPresentation.freshness.label} anyLabel={filterPresentation.freshness.anyLabel} options={filterPresentation.freshness.options} value={freshnessFilter} onChange={setFreshnessFilter} icon={<Clock3 aria-hidden="true"/>}/>
-            {businessWorkspaceId?<div className="form-group">
+            {!preferred?<CapacityMultiOptions name="freshness" label={filterPresentation.freshness.label} anyLabel={filterPresentation.freshness.anyLabel} options={filterPresentation.freshness.options} value={freshnessFilter} onChange={setFreshnessFilter} icon={<Clock3 aria-hidden="true"/>}/>:null}
+            {businessWorkspaceId&&!preferred?<div className="form-group">
               <label htmlFor="capacity-photo-filter"><Text message={filterPresentation.privatePhoto.label}/></label>
               <select id="capacity-photo-filter" value={photoFilter} onChange={event=>setPhotoFilter(event.target.value)}>
                 {filterPresentation.privatePhoto.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}
@@ -506,7 +521,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
               {photoFilter?<input type="hidden" name="photoPresent" value="true"/>:null}
               {photoFilter&&photoFilter!=='present'?<input type="hidden" name="photoMaxAgeHours" value={photoFilter}/>:null}
             </div>:null}
-            <CapacityMultiOptions name="stopOption" label={filterPresentation.stops.label} anyLabel={filterPresentation.stops.anyLabel} options={filterPresentation.stops.options} value={stopFilter} onChange={setStopFilter} icon={<MapPinned aria-hidden="true"/>}/>
+            {!preferred?<CapacityMultiOptions name="stopOption" label={filterPresentation.stops.label} anyLabel={filterPresentation.stops.anyLabel} options={filterPresentation.stops.options} value={stopFilter} onChange={setStopFilter} icon={<MapPinned aria-hidden="true"/>}/>:null}
             <CapacityDocumentFilters query={query}/>
           </div>
         </details>

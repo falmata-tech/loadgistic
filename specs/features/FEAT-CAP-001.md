@@ -3,13 +3,30 @@ id: FEAT-CAP-001
 title: Example capacity and private vehicle publication
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-FLT-001, FEAT-GEO-001, FEAT-MAT-001, FEAT-MKT-001, FEAT-PRV-001, FEAT-SHR-001]
 problem: Shipment owners need current, location-relevant truck availability from their own transport networks. Visitors need an example of how that network works.
-behavior: Providers publish one latest Empty, Partial or Full signal and share each vehicle explicitly with partners. Public Example Network only contains inventory from operator-managed example accounts. Capacity matches require a valid planned route. Preferred service belongs to transporter discovery. Approximate vehicle location is separate. Planned routes support optional journey timestamps. Older signals carry separate capacity and location ages. Email guest Capacity and exact-coordinate disclosure are unavailable.
+behavior: Providers publish one latest Empty, Partial or Full signal and share each vehicle explicitly with partners. Public Example Network only contains inventory from operator-managed example accounts. Journey matches require a valid work route. Preferred service describes ordinary coverage independently from operational capacity. Approximate vehicle location is separate. Planned routes support optional journey timestamps. Older signals carry separate capacity and location ages. Email guest Capacity and exact-coordinate disclosure are unavailable.
 contracts: [CurrentCapacitySignal, CapacityStatus, AvailabilityGeometry, CapacityPlaceSequence, CapacityAreaBoundary, RegularCapacitySignal, CapacityFreshnessStage, CapacityFreshnessPresentation, PublicCapacityProjection, PublicMicrositeTruckProjection, CapacityCursorPage, VisitorLocationQuery, CapacityMapProjection, CapacityProof, DutyCommand]
 observability: [capacity_audit, capacity_route_audit, public_capacity_query, cursor_outcome, location_query_outcome, freshness]
 rollout: Apply the additive journey migration after testing publication and search on a local restore. Retain historical Planned area data while limiting active publication to ordered routes. Roll back by restoring the previous publication and discovery functions while preserving capacity, journey and audit history. Use the managed backend for the entire workflow.
 ---
 
 # Example capacity and private vehicle publication
+
+## Search in Dispatch Vehicles
+
+The active business workspace can limit results to any subset of its eligible
+transport providers. Filtering applies within the private grant set and before
+pagination. Start with current or upcoming journeys. Apply route, direction,
+time and space constraints to the same journey. Full remains a valid saved
+capacity state and older links retain their meaning. The current filter picker
+focuses on reports that can offer space.
+
+Preferred coverage is a separate search of the provider's ordinary service.
+It can use a preferred route or area. Test the requested stops against one
+ordered corridor or a single matching area. Either direction can qualify for a
+preferred corridor. Area distance uses spatial geometry and does not claim a
+direction of travel. The preferred result carries no current trip estimate,
+live location or shipment proof. A private connection remains required to read
+actual vehicle dispatch details.
 
 ## Multiple routes per truck
 

@@ -40,6 +40,16 @@ export async function listBusinessCapacity(actorId:string,workspaceId:string,fil
   error instanceof Error&&/FORBIDDEN/.test(error.message)?'BUSINESS_FORBIDDEN':'BUSINESS_UNAVAILABLE');}
 }
 
+const capacityProviders=z.array(z.object({handle:z.string().regex(/^[a-z0-9][a-z0-9_-]{1,63}$/),name:z.string().min(1)}).strict());
+export async function listBusinessCapacityProviders(actorId:string,workspaceId:string,client:BusinessRpcPort=createSupabaseAdminClient()){
+ businessId(actorId);businessId(workspaceId);
+ const {data,error}=await client.rpc('business_capacity_provider_options',{actor_user_id:actorId,target_workspace_id:workspaceId});
+ if(error)throw new BusinessWorkspaceError(error.message.includes('BUSINESS_FORBIDDEN')?'BUSINESS_FORBIDDEN':'BUSINESS_UNAVAILABLE');
+ const result=capacityProviders.safeParse(data);
+ if(!result.success)throw new BusinessWorkspaceError('BUSINESS_UNAVAILABLE');
+ return result.data;
+}
+
 const searchItem=z.object({key:z.string(),kind:z.enum(['COMPANY','OWNER_OPERATOR','SELF_MANAGED_DRIVER']),title:z.string(),subtitle:z.string().nullable(),description:z.string().nullable(),identifier:z.string().nullable(),handle:z.string(),capacity_id:z.string().nullable(),city:z.string().nullable(),status:z.string().nullable(),owner:z.string(),driver:z.string().nullable(),account_name:z.string().nullable(),manager_name:z.string().nullable(),documents:z.array(z.unknown()),matching_trucks:z.number().int().positive()}).strict();
 const searchResult=z.object({items:z.array(searchItem),total:z.number().int().nonnegative(),page:z.number().int().positive(),pageSize:z.literal(15),hasMore:z.boolean()}).strict();
 export function businessCapacitySearchPort(client:BusinessRpcPort=createSupabaseAdminClient()){

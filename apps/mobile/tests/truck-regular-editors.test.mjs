@@ -134,7 +134,7 @@ test('selected fleet capacity exposes Usual routes only for the selected assigne
 });
 
 test('Account settings has no provider-wide regular editor while preserving the profile and documents',()=>{
- const view=renderer(),screen=view.compile('../src/screens/account-settings.tsx',{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'TRANSPORTER',name:'Local provider'},access:{granted:true}},busy:false}),hasWorkspace:()=>true,accountSections:()=>['PROFILE'],Profile:'Profile',RegularService:'RegularService',Documents:'Documents',AccountDetails:'AccountDetails',Security:'Security',DriverPhoto:'DriverPhoto'}).default;
+ const view=renderer(),screen=view.compile('../src/screens/account-settings.tsx',{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'TRANSPORTER',name:'Local provider'},access:{granted:true}},busy:false}),hasWorkspace:()=>true,accountSections:()=>['PROFILE'],Profile:'Profile',RegularService:'RegularService',Documents:'Documents',AccountDetails:'AccountDetails',ExampleVisibilitySetting:'ExampleVisibilitySetting',Security:'Security',DriverPhoto:'DriverPhoto'}).default;
  let tree=view.render(screen);assert.equal(find(tree,'RegularService'),undefined);assert.equal(find(tree,'Profile'),undefined);find(tree,'WorkspaceAction',node=>node.props.message==='Transporter profile').props.onPress();tree=view.render(screen);assert.ok(find(tree,'Profile'));find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);find(tree,'WorkspaceAction',node=>node.props.message==='Provider documents').props.onPress();tree=view.render(screen);assert.ok(find(tree,'Documents'));
 });
 

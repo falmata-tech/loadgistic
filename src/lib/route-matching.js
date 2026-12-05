@@ -169,6 +169,20 @@ function pointInsidePolygon(point,boundary){
   return inside;
 }
 
+/** Tests a published boundary without adding an assumed service radius. */
+export function serviceAreaContainsPoint(point,boundary){
+  if(typeof point?.lat!=='number'||typeof point?.lng!=='number'||!isValidCoordinate(point.lat,point.lng))return false;
+  const points=validGeometryPoints(boundary);
+  if(!validAreaBoundary(points))return false;
+  if(pointInsidePolygon(point,points))return true;
+  return points.some((start,index)=>{
+    const end=points[(index+1)%points.length];
+    return point.lat>=Math.min(start.lat,end.lat)&&point.lat<=Math.max(start.lat,end.lat)
+      &&point.lng>=Math.min(start.lng,end.lng)&&point.lng<=Math.max(start.lng,end.lng)
+      &&Math.abs((end.lng-start.lng)*(point.lat-start.lat)-(end.lat-start.lat)*(point.lng-start.lng))<1e-12;
+  });
+}
+
 export function serviceAreaGeometryMatch(point,boundary,options={}){
   const valid=point?.lat!==null&&point?.lat!==undefined&&point?.lat!==''&&point?.lng!==null&&point?.lng!==undefined&&point?.lng!=='';
   const query={lat:Number(point?.lat),lng:Number(point?.lng)};

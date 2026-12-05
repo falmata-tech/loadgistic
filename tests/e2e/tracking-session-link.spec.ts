@@ -115,7 +115,8 @@ test('broker creates a pending load and shares link/code before a provider conne
   if(info.project.use.isMobile){
    await page.getByRole('button',{name:'More',exact:true}).click();
    const menu=page.getByRole('dialog',{name:'More navigation'});
-   await expect(menu.getByRole('link',{name:'Install app',exact:true})).toHaveAttribute('href','/install');
+   await expect(menu.getByRole('link',{name:'Get it on Google Play',exact:true})).toHaveAttribute('href','https://play.google.com/apps/testing/com.loadgistic.app');
+   await expect(menu.getByRole('link',{name:'Install to desktop',exact:true})).toHaveCount(0);
    await menu.getByRole('button',{name:'Close menu',exact:true}).click();
   }
   mark('BROKER_FORM');await page.getByRole('button',{name:'Create Tracking session',exact:true}).click();

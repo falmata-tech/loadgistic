@@ -16,13 +16,23 @@ test('Android claims only HTTPS paths with a supported Loadgistic destination',(
   assert.deepEqual([...filter.category].sort(),['BROWSABLE','DEFAULT']);
   for(const entry of filter.data){
    assert.equal(entry.scheme,'https');assert.equal(entry.host,'loadgistic.com');
-   assert.equal(Boolean(entry.path)!==Boolean(entry.pathPrefix),true);
+   assert.equal([entry.path,entry.pathPrefix,entry.pathPattern].filter(Boolean).length,1);
    assert.notEqual(entry.pathPrefix,'/');assert.notEqual(entry.pathPrefix,'/app/');
-   assert.ok(!/^\/(?:admin|api|support)(?:\/|$)/.test(entry.path||entry.pathPrefix));
+   assert.ok(!/^\/(?:admin|api|staff|support)(?:\/|$)/.test(entry.path||entry.pathPrefix||entry.pathPattern));
    const suffix=entry.pathPrefix==='/track/'?'x'.repeat(43):'public-provider';
-   const url='https://loadgistic.com'+(entry.path||entry.pathPrefix+suffix);
+   const url='https://loadgistic.com'+(entry.path||entry.pathPattern?.replaceAll('.','a')||entry.pathPrefix+suffix);
    assert.notEqual(normalizeNativeLink(url),'/link-unavailable',url);
   }
+ }
+});
+test('customer record patterns open fixed-length IDs and leave other workspace paths to the browser',()=>{
+ const data=config.android.intentFilters.flatMap(filter=>filter.data);
+ const records=['/app/business/tracking','/app/provider-shipments','/app/fleet'];
+ const uuid='/........-....-....-....-............';
+ assert.deepEqual(data.filter(entry=>entry.pathPattern).map(entry=>entry.pathPattern).sort(),records.map(route=>route+uuid).sort());
+ for(const route of [...records,'/app/home','/app/home/vehicles','/app/business/account','/app/support','/app/verification']){
+  assert.ok(data.some(entry=>entry.path===route),route);
+  assert.ok(!data.some(entry=>entry.pathPrefix&&route.startsWith(entry.pathPrefix)),route);
  }
 });
 test('website association uses the actual Play signing certificate without debug or upload keys',()=>{

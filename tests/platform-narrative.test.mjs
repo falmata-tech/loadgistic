@@ -17,7 +17,7 @@ test('the web introduction and shared About story are localized while phone map 
     if(file.startsWith('src/'))assert.match(source,/capacityIntroduction\.title/);
     else assert.doesNotMatch(source,/capacityIntroduction\.title/);
     assert.doesNotMatch(source,/capacityIntroduction\.body/);
-    assert.match(source,/Find New Transporters/);assert.match(source,/Your Dispatch Network/);
+    assert.match(source,/Discover Transporters/);assert.match(source,/Dispatch Vehicles/);
   }
   for(const file of ['src/components/about-audiences.tsx','apps/mobile/src/screens/about.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');
@@ -28,7 +28,7 @@ test('the web introduction and shared About story are localized while phone map 
 test('signup benefits match the actual two account jobs across web and native',()=>{
   assert.equal(signupBenefits.business.length,3);
   assert.equal(signupBenefits.provider.length,3);
-  assert.match(signupBenefits.business.join(' '),/your transporters share.*Your Dispatch Network.*agreed shipments.*connect with transporters/i);
+  assert.match(signupBenefits.business.join(' '),/your transporters share.*your dispatch network.*agreed shipments.*connect with transporters/i);
   assert.match(signupBenefits.provider.join(' '),/one vehicle.*permission to operate.*available space.*phone location.*GPS/i);
   for(const file of ['src/app/signup/page.tsx','apps/mobile/src/screens/account.tsx']){
     const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8');

@@ -21,8 +21,9 @@ export function capacityMapData(items: CapacitySignal[]): Record<CapacityStatus,
   };
   for (const item of items) {
     const coordinate = markerLocation(item);
-    if (coordinate) result[item.status].features.push({type: 'Feature', id: item.id,
-      properties: {id: item.id, status: item.status}, geometry: {type: 'Point', coordinates: coordinate}});
+    const status=item.matchedPreferred?'EMPTY':item.status;
+    if (coordinate) result[status].features.push({type: 'Feature', id: item.id,
+      properties: {id: item.id, status}, geometry: {type: 'Point', coordinates: coordinate}});
   }
   return result;
 }

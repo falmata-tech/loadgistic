@@ -20,10 +20,8 @@ begin
  values(provider,owner_id,'Reminder test provider','reminder-'||owner_id);
  insert into public.company_pages(provider_profile_id,published,directory_listed) values(provider,true,false);
  perform public.accept_content_policy(owner_id,'2026-10-09');
- perform pg_temp.check_reminder(public.provider_visibility_snapshot(owner_id)#>'{items}'='[]','directory opt out');
- update public.company_pages set directory_listed=true where provider_profile_id=provider;
  snapshot:=public.provider_visibility_snapshot(owner_id);
- perform pg_temp.check_reminder(snapshot#>>'{items,0,approvalKind}'='DIRECTORY_BASE' and snapshot->>'reminderEmail'='false','missing opted-in map pin');
+ perform pg_temp.check_reminder(snapshot#>>'{items,0,approvalKind}'='DIRECTORY_BASE' and snapshot->>'reminderEmail'='false','automatic directory listing missing a map pin');
  update public.provider_profiles set city_lat=9.1,city_lng=38.8 where id=provider;
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(owner_id)->'items'='[]','directory fixed');
  perform pg_temp.check_reminder(not (public.provider_visibility_snapshot(customer)?'reminderEmail'),'non-provider preferences hidden');
@@ -109,6 +107,6 @@ begin
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(employee)#>>'{items,0,approvalKind}'='STALE_SPACE','new active grant restores the action');
  signal:=public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',vehicle,'status','OFF_DUTY'));
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(employee)->'items'='[]','explicit Off Duty stays quiet');
- raise notice 'PASS directory opt-in, private grants, current authority, stale/missing routes, resolution, consent, inactive email leases';
+ raise notice 'PASS automatic directory listing, private grants, current authority, stale/missing routes, resolution, consent, inactive email leases';
 end $regression$;
 rollback;

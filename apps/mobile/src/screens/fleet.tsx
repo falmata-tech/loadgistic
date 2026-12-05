@@ -1,6 +1,7 @@
 import {useLanguage} from '../localization/provider';
 import {WorkspaceTabs,WorkspaceTaskHeader,WorkspaceFact,WorkspaceTaskPane} from '../components/workspace-task';
 import {workspaceCapabilities} from '../navigation/destinations';
+import {customerFleetSelection} from '../navigation/customer-app-link';
 import {fleetDriverEditorKey} from '../navigation/current-driving-pair';
 import {ProviderPublicationNotice,TruckAuthorityBadges,TruckPublicationControl,type ProviderPublication} from '../components/truck-authority';
 import CapacityManagement from '../screens/manage-capacity';
@@ -10,7 +11,7 @@ import { useRef, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {Switch} from '../components/branded-switch';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { apiOrigin } from '../api/http';
 import { useAccountQuery } from '../hooks/account-query';
 import { useAccount } from '../session/provider';
@@ -22,17 +23,21 @@ type Driver = { isOwner:boolean; id: string; name: string; email: string; phone:
 type Fleet = { publication:ProviderPublication;currentDriverId:string|null;currentDrivenVehicleId:string|null;canAddTruck:boolean;retired: { id: string; label: string }[]; retiredPage: number; retiredPageCount: number; invitations: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }[]; canManage: boolean; canManageDrivers: boolean; vehicles: Truck[]; drivers: Driver[]; configurations: { name: string; image: string }[]; driverPage: number; driverPageCount: number };
 export default function FleetScreen({embeddedHome=false}:{embeddedHome?:boolean}={}) {
  const account=useAccount();
+ const {id,view}=useLocalSearchParams<{id?:string;view?:string}>();
+ const selection=embeddedHome?null:customerFleetSelection(id,view);
  if(account.busy)return <Page><LoadingSpinner/></Page>;
  if(!account.session||!workspaceCapabilities(account.session).canManageFleet)return <Redirect href="/account"/>;
- return <OwnerFleet key={account.session.user.id} embeddedHome={embeddedHome}/>;
+ if(!embeddedHome&&(id!==undefined||view!==undefined)&&!selection)return <Redirect href="/link-unavailable"/>;
+ return <OwnerFleet key={`${account.session.user.id}:${selection?.id||''}:${selection?.view||''}`} embeddedHome={embeddedHome} selection={selection}/>;
 }
-function OwnerFleet({embeddedHome}:{embeddedHome:boolean}){
+function OwnerFleet({embeddedHome,selection}:{embeddedHome:boolean;selection:ReturnType<typeof customerFleetSelection>}){
  const {t}=useLanguage();
  const account = useAccount(), lock = useRef(false); const [retiredPage, setRetiredPage] = useState(1), [supported, setSupported] = useState<string[]>([]); const [error, setError] = useState(''), [page, setPage] = useState(1), [mode, setMode] = useState<'truck' | 'driver' | null>(null), [saving, setSaving] = useState(false);
  const [make, setMake] = useState(''), [model, setModel] = useState(''), [plate, setPlate] = useState(''), [configuration, setConfiguration] = useState('');
  const [useBasis,setUseBasis]=useState<''|'OWNED'|'FINANCED'|'PERMISSION'>('');
  const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [choosing, setChoosing] = useState(false);
- const [selected,setSelected]=useState(''),[view,setView]=useState('TRUCKS'),[archive,setArchive]=useState(false);
+ const [selected,setSelected]=useState(selection?`truck:${selection.id}`:''),[view,setView]=useState('TRUCKS'),[archive,setArchive]=useState(false);
+ const [openedFromLink,setOpenedFromLink]=useState(Boolean(selection));
  const { data, error: loadError, reload, reloadConfirmed } = useAccountQuery<Fleet>(`/api/mobile/fleet?driverPage=${page}&retiredPage=${retiredPage}`);
  const confirmReload=async()=>{if(!await reloadConfirmed())throw Error('Your change is saved. Refresh to load the updated details.');};
  const openTruckForm=()=>{setSelected('');setUseBasis('');setMake('');setModel('');setPlate('');setConfiguration('');setSupported([]);setError('');setMode('truck');};
@@ -41,7 +46,8 @@ function OwnerFleet({embeddedHome}:{embeddedHome:boolean}){
   setMode(null); setMake(''); setModel(''); setPlate(''); setName(''); setEmail(''); setPhone(''); await reload();
  } catch (error) { setError(error instanceof Error ? error.message : 'Could not save.'); } finally { lock.current = false; setSaving(false); } };
  const truck=data?.vehicles.find(item=>selected===`truck:${item.id}`),driver=data?.drivers.find(item=>selected===`driver:${item.id}`);
- if(truck&&data)return <Page><TruckWorkspace key={truck.id} truck={truck} data={data} reload={confirmReload} loadError={loadError} onBack={()=>setSelected('')}/></Page>;
+ if(truck&&data)return <Page><TruckWorkspace key={truck.id} truck={truck} data={data} reload={confirmReload} loadError={loadError} initialTab={openedFromLink?selection?.view.toUpperCase():undefined} onBack={()=>{setOpenedFromLink(false);setSelected('');}}/></Page>;
+ if(openedFromLink&&data&&!truck)return <Page><Title message="This link cannot be opened"/><Button message="Back to vehicles" onPress={()=>{setOpenedFromLink(false);setSelected('');}}/></Page>;
  if(driver&&data)return <Page><DriverWorkspace key={fleetDriverEditorKey(driver)} driver={driver} trucks={data.vehicles} onSaved={confirmReload} loadError={loadError} onBack={()=>setSelected('')}/></Page>;
  return <Page>{mode?<WorkspaceTaskHeader title={t(mode==='truck'?'Add vehicle':'Add driver')} backMessage="Back to vehicles" onBack={()=>{if(!saving)setMode(null);}}/>:embeddedHome?null:<Title message="Manage vehicles"/>}<ErrorText message={error || loadError} />
   {!data && !loadError && <LoadingSpinner />}{!data && !!loadError && <Button message="Try again" onPress={() => { setError(''); void reload(); }} />}
@@ -60,8 +66,8 @@ function OwnerFleet({embeddedHome}:{embeddedHome:boolean}){
   <Modal visible={choosing} animationType="slide" onRequestClose={() => setChoosing(false)}><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}><Title message={"Vehicle type"}/><Button secondary message="Close" onPress={() => setChoosing(false)} />{data?.configurations.map(item => <Pressable key={item.name} accessibilityRole="button" accessibilityLabel={t(item.name)} onPress={() => { setConfiguration(item.name); setChoosing(false); }} style={{ flexDirection: 'row', alignItems: 'center', padding: 12, borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 12, gap: 12 }}><Image source={{ uri: apiOrigin + item.image }} style={{ width: 90, height: 70 }} resizeMode="contain" /><Text style={{ flex: 1 }}>{t(item.name)}</Text></Pressable>)}</ScrollView></SafeAreaView></Modal>
  </Page>;
 }
-function TruckWorkspace({truck,data,reload,loadError,onBack}:{truck:Truck;data:Fleet;reload:()=>Promise<void>;loadError:string;onBack:()=>void}){
- const [tab,setTab]=useState('SIGNALS'),[blocked,setBlocked]=useState(false),{t}=useLanguage();
+function TruckWorkspace({truck,data,reload,loadError,initialTab='SIGNALS',onBack}:{truck:Truck;data:Fleet;reload:()=>Promise<void>;loadError:string;initialTab?:string;onBack:()=>void}){
+ const [tab,setTab]=useState(initialTab==='LOCATION'&&!data.canManage?'SIGNALS':initialTab),[blocked,setBlocked]=useState(false),{t}=useLanguage();
  return <><WorkspaceTaskHeader title={`${truck.make} ${truck.model}`} subtitle={`${truck.plate} · ${truck.configuration}`} backMessage="Back to vehicles" onBack={()=>{if(!blocked)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs value={tab} items={[{id:'SIGNALS',message:'Capacity'},{id:'DETAILS',message:'Details'},{id:'DOCUMENTS',message:'Documents'},...(data.canManage?[{id:'LOCATION',message:'Location source'}]:[])]} onChange={setTab}/>
   <WorkspaceTaskPane active={tab==='SIGNALS'}><CapacityManagement embedded vehicleId={truck.id} active={tab==='SIGNALS'}/></WorkspaceTaskPane>
   <WorkspaceTaskPane active={tab==='DETAILS'}><Card><WorkspaceFact message="Driver" value={truck.driver||t('No driver assigned')}/><WorkspaceFact message="Vehicle type" value={truck.configuration}/><WorkspaceFact message="Plate" value={truck.plate}/><TruckAuthorityBadges authority={truck.authority}/>{data.publication&&<TruckPublicationControl vehicleId={truck.id} state={truck.publicationState} publication={data.publication} onSaved={reload}/>}</Card>{data.canManage&&<><TruckControls truck={truck} configurations={data.configurations} reload={reload} onReadbackPending={setBlocked}/>{data.publication&&!data.publication.canPublish&&<ProviderPublicationNotice publication={data.publication}/>}</>}</WorkspaceTaskPane>

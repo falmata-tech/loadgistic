@@ -9,6 +9,7 @@ import ts from 'typescript';
 import {workspaceCapabilities} from '../apps/mobile/src/navigation/destinations.ts';
 import {aboutDestination,accountSections,hasWorkspace,activeDestination,isWorkspace,navigationTarget,phoneDestinations,publicDestinations,workspaceDestinations,workspaceRoleLabel} from '../apps/mobile/src/navigation/destinations.ts';
 import {fleetDriverEditorKey} from '../apps/mobile/src/navigation/current-driving-pair.ts';
+import {customerFleetSelection} from '../apps/mobile/src/navigation/customer-app-link.ts';
 import {currentCapacityLocation} from '../apps/mobile/src/api/capacity.ts';
 import {providerHomeTab,providerHomeTabs,providerWorkspaceCapabilities} from '../src/lib/provider-workspace.js';
 import {paginateResults} from '../src/lib/pagination.js';
@@ -26,7 +27,7 @@ function runtime(){
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useEffect(){},useId:()=> 'scoped-field'};
  Object.assign(React,hooks);
  const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','FileText','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
- const common={DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
+ const common={DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
  function compile(path,ports={}){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={},args={...common,...ports};if(/\bconst styles\s*=/.test(source))delete args.styles;new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/children`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  common.WorkspaceTaskPane=compile('apps/mobile/src/components/workspace-task.tsx',{useEffect:callback=>callback()}).WorkspaceTaskPane;
@@ -46,7 +47,7 @@ test('provider Home puts authorized work first and keeps Market last with explic
   [{drivesTruck:false,canManageFleet:false},['market'],'market'],
  ]){
   assert.deepEqual(providerHomeTabs(capabilities).map(tab=>tab.id),ids);
-  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Find New Transporters');
+  assert.equal(providerHomeTabs(capabilities).at(-1).label,'Discover Transporters');
   assert.equal(providerHomeTab(capabilities),work);
   assert.equal(providerHomeTab(capabilities,'unknown'),work);
   for(const id of ids)assert.equal(providerHomeTab(capabilities,id),id);
@@ -93,6 +94,26 @@ test('native publication distinguishes the single unreviewed truck from a paused
 test('native publication denial remains an error and does not claim the truck went live',async()=>{
  const view=runtime();let reloads=0;const ui=view.compile('apps/mobile/src/components/truck-authority.tsx',{useAccount:()=>({request:async()=>{throw Error('Provider verification is required.');}})}),props={vehicleId:'truck',state:'DRAFT',publication:{...publication,canPublish:true,qualifyingTruckCount:1},onSaved:async()=>{reloads++;}};
  let tree=view.render(ui.TruckPublicationControl,props);find(tree,'Button').props.onPress();await settle();tree=view.render(ui.TruckPublicationControl,props);assert.equal(find(tree,'ErrorText').props.message,'Provider verification is required.');assert.equal(find(tree,'Button').props.message,'Go live');assert.equal(reloads,0);
+});
+test('native fleet opens only the requested vehicle in the authorized fleet response',()=>{
+ const id='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
+ const account={session:{state:'ACTIVE',user:{id:'owner',role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true}}};
+ const data={canManage:true,canAddTruck:true,publication,vehicles:[{id,make:'Isuzu',model:'NPR',configuration:'Mini Box Truck'}],
+  drivers:[],retired:[],invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
+ const params={id,view:'documents'},view=runtime(),requests=[];
+ const screen=view.compile('apps/mobile/src/screens/fleet.tsx',{useAccount:()=>account,useLocalSearchParams:()=>params,
+  useAccountQuery:path=>{requests.push(path);return {data,error:''};},ProviderPublicationNotice:'ProviderPublicationNotice',
+  TruckAuthorityBadges:'TruckAuthorityBadges',TruckPublicationControl:'TruckPublicationControl'}).default;
+ let tree=view.render(screen);
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.title,'Isuzu NPR');
+ assert.equal(find(tree,'WorkspaceTabs').props.value,'DOCUMENTS');
+ assert.equal(find(tree,'Documents').props.scope.id,id);
+ find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);
+ assert.equal(find(tree,'WorkspaceTabs').props.value,'TRUCKS');
+ params.id=other;tree=view.render(screen);
+ assert.equal(find(tree,'Title').props.message,'This link cannot be opened');
+ assert.equal(find(tree,'Documents'),undefined);
+ assert.ok(requests.every(path=>path==='/api/mobile/fleet?driverPage=1&retiredPage=1'));
 });
 test('native fleet adds a financed Draft without silently choosing it as the owner driving truck',async()=>{
  const view=runtime(),writes=[],account={session:{state:'ACTIVE',user:{id:'owner',role:'DRIVER',operatingModel:'SELF_MANAGED_DRIVER',ownsProviderAccount:true,canManageFleet:true,drivesTruck:true},access:{granted:true}},request:async(path,body)=>writes.push({path,body})};

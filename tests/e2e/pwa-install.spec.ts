@@ -2,20 +2,22 @@ import {test,expect} from './browser-test';
 
 test.use({serviceWorkers:'allow'});
 
-test('Install app is reachable from navigation and private pages use a generic offline fallback',async({page,context},info)=>{
+test('desktop install, Google Play and the private offline fallback respect the viewport',async({page,context},info)=>{
  test.setTimeout(120000);
  const phone=info.project.name.includes('mobile');
  await page.goto('/about');
- const install=phone?page.locator('main').getByRole('link',{name:'Install app',exact:true}):
-  page.getByRole('navigation',{name:'Site navigation'}).getByRole('link',{name:'Install app',exact:true});
- await expect(install).toHaveAttribute('href','/install');
+ const rail=page.getByRole('navigation',{name:'Site navigation'});
+ const play=(phone?page.locator('main'):rail).getByRole('link',{name:'Get it on Google Play',exact:true});
+ await expect(play).toBeVisible();
+ await expect(play).toHaveAttribute('href','https://play.google.com/apps/testing/com.loadgistic.app');
+ if(phone)await expect(page.locator('main [data-pwa-install-link]')).toBeHidden();
  if(!phone){
-  const rail=page.getByRole('navigation',{name:'Site navigation'});
+  const install=rail.getByRole('link',{name:'Install to desktop',exact:true});
+  await expect(install).toHaveAttribute('href','/install');
   const about=await rail.getByRole('link',{name:'About',exact:true}).boundingBox();
   const entry=await install.boundingBox();
   expect(entry!.y).toBeGreaterThan(about!.y);
- }
- await page.evaluate(()=>{
+  await page.evaluate(()=>{
   const event=Object.assign(new Event('beforeinstallprompt',{cancelable:true}),{
    prompt:async()=>{document.documentElement.dataset.testPwaPrompt='shown';return {outcome:'dismissed'};}
   });
@@ -33,7 +35,11 @@ test('Install app is reachable from navigation and private pages use a generic o
  await install.click();
  await expect(page).toHaveURL(/\/install$/,{timeout:25000});
  await expect(page.getByRole('heading',{name:'Install Loadgistic',exact:true})).toBeVisible();
- await expect(page.getByText('Open your browser menu and choose Install app or Add to Home screen.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Open your browser menu and choose Install app or Add to Home screen.',{exact:true})).toBeVisible();
+ }else await page.goto('/install');
+ const android=page.getByRole('region',{name:'Android app'});
+ await expect(android.getByRole('link',{name:'Join Android closed testing'})).toHaveAttribute('href','https://play.google.com/apps/testing/com.loadgistic.app');
+ await expect(android.getByRole('link',{name:'Open Google Play listing'})).toHaveAttribute('href','https://play.google.com/store/apps/details?id=com.loadgistic.app');
  await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),{timeout:20000});
  expect(await page.evaluate(async()=>{
   const urls=(await Promise.all((await caches.keys()).map(async key=>(await (await caches.open(key)).keys()).map(request=>new URL(request.url).pathname)))).flat();

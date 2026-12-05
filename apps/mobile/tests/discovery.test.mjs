@@ -69,6 +69,20 @@ test('area place and radius reach public, shared, account and business maps with
  assert.equal(filterCount(filters),2);
  assert.equal(discoveryParams('',{}).has('currentAreaPlaceRef'),false);
 });
+
+test('a preferred Dispatch result places its marker on the matched corridor without showing the current trip',()=>{
+ const shielded={...raw,matched_preferred:true,current_signal_geometry_visible:false,location_lat:9.4,location_lng:39.1,location_source:'GPS',planned_legs:[{route_id:'private',route_points:raw.current_route_points}]};
+ const vehicle=parseCapacityPage({items:[shielded],hasMore:false},true).items[0];
+ assert.equal(vehicle.matchedPreferred,true);
+ assert.equal(vehicle.currentVisible,false);
+ assert.equal(vehicle.latitude,null);
+ assert.equal(vehicle.longitude,null);
+ assert.deepEqual(vehicle.currentPoints,[]);
+ assert.deepEqual(vehicle.plannedLegs,[]);
+ const marker=markerLocation(vehicle);assert.ok(marker);
+ assert.notDeepEqual(marker,[39.1,9.4]);
+ assert.ok(signalPaths(vehicle,9).every(path=>path.kind==='regular'));
+});
 test('mutually exclusive load filters cannot accidentally hide all trucks',()=>{
  assert.equal(changeSpace({status:'PARTIAL'},'FTL').status,'');assert.equal(changeAvailability({loadType:'FTL'},'PARTIAL').loadType,'');assert.equal(changeSpace({status:'EMPTY'},'PTL').status,'EMPTY');
 });

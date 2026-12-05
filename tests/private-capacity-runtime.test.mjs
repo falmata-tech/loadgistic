@@ -28,8 +28,8 @@ test('the public Capacity page uses the business workspace for Shared with you',
   const source=fs.readFileSync(path.join(root,'src/app/(market)/page.tsx'),'utf8');
   assert.doesNotMatch(source,/lib\/repository\.js|lib\/private-capacity\.js/);
   assert.match(source,/listBusinessCapacity/);
-  assert.match(source,/if\(privateView&&user&&user\.role!=='CUSTOMER'\)redirect\('\/'\)/);
-  assert.match(source,/signedOutPrivate\?<PrivateCapacityEntry><PublicCapacityFeed[^>]+preview[^>]+/);
+  assert.match(source,/if\(privateView&&!exampleView&&user&&user\.role!=='CUSTOMER'\)redirect\('\/'\)/);
+  assert.match(source,/examplePreview\?<PrivateCapacityEntry[^>]*><PublicCapacityFeed[^>]+preview[^>]+apiPath="\/api\/public\/capacity"/);
   assert.doesNotMatch(source,/if\(!user\)redirect\('\/login\?from=shared-capacity'\)/);
 });
 

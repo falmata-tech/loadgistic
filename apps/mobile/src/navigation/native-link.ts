@@ -1,6 +1,7 @@
 import {networkReturnIntent,networkWorkspaceHref} from '../../../../src/lib/network-return-intent.js';
 import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {initialPrivateCapacityFilters,privateCapacityLinkFields} from '../api/discovery.ts';
+import {customerAppLinkHref,customerAppLinkTask,customerLinkUuid} from './customer-app-link.ts';
 // This runs before Router's query parser. Do not log incoming URLs: they may
 // contain credentials even when rejected. No network or session mutation here.
 const unavailable = '/link-unavailable';
@@ -9,7 +10,31 @@ const simpleRoutes = new Set(['/', '/account', '/account-details', '/account-set
   '/regular-service', '/support', '/billing', '/documents', '/profile',
   '/featured', '/visitor-tracking', '/about', '/privacy', '/delete-account', '/review-access', '/workspaces', '/link-unavailable']);
 const recordRoutes = new Set(['/shipment-detail', '/shipment-manage', '/visitor-shipment', '/support-chat']);
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuid=customerLinkUuid;
+const workspaceAliases=new Map([
+ ['/app/business/tracking','/business-tracking'],['/app/business/account','/business-account'],
+ ['/app/provider-shipments','/shipments'],['/app/verification','/documents'],['/app/fleet','/fleet'],['/app/home/vehicles','/fleet']
+]);
+const recordAliases=new Map([
+ ['/app/business/tracking','/business-shipment'],['/app/provider-shipments','/shipment-detail'],['/app/fleet','/fleet']
+]);
+
+function customerWebsiteLink(route:string,params:URLSearchParams){
+ if(route==='/app/home')return params.size?unavailable:'/account';
+ if(route==='/app/support'){
+  if(!params.size)return customerAppLinkHref('/account','/support');
+  if(params.size===1&&params.has('conversation'))return customerAppLinkHref('/account','/support-chat?'+new URLSearchParams({id:params.get('conversation')!}));
+  if(params.size===2&&params.get('new')==='1'&&params.get('category')==='GPS_SETUP')return customerAppLinkHref('/account','/support?category=GPS_SETUP');
+  return unavailable;
+ }
+ const alias=workspaceAliases.get(route);
+ if(alias)return customerAppLinkHref('/account',alias+(params.size?'?'+params:''));
+ const lastSlash=route.lastIndexOf('/'),record=recordAliases.get(route.slice(0,lastSlash));
+ if(!record)return '';
+ if(!uuid.test(route.slice(lastSlash+1))||params.has('id'))return unavailable;
+ params.set('id',route.slice(lastSlash+1));
+ return customerAppLinkHref('/account',record+'?'+params);
+}
 
 export function normalizeNativeLink(path: unknown, development = false): string {
   if (typeof path !== 'string' || path.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(path)) return unavailable;
@@ -39,13 +64,19 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     // Only the link token is carried by a Tracking URL. The separate code is
     // entered in the screen; a link never grants access by itself.
     const trackingLink=route.match(/^\/track\/([A-Za-z0-9_-]{43})$/);
-    if(trackingLink)return url.search?unavailable:`/visitor-tracking?linkToken=${trackingLink[1]}`;
+    if(trackingLink)return url.search||url.hash?unavailable:`/visitor-tracking?linkToken=${trackingLink[1]}`;
     if (route === '/track') route = '/visitor-tracking';
     const sharedAlias=route==='/shared-capacity'||route==='/app/business/capacity';
     const profileAlias=route.match(/^\/(?:@|%40|(?:app\/)?providers\/|companies\/)([a-z0-9][a-z0-9_-]{1,63})$/i);
     if(url.hash&&(!(route==='/transporter'||profileAlias)||!url.searchParams.has('vehicle')&&!url.searchParams.has('truck')))return unavailable;
     const entries = [...url.searchParams.entries()];
     if (entries.some(([key, value]) => /[\u0000-\u001f\u007f]/.test(key + value))) return unavailable;
+    const website=customerWebsiteLink(route,new URLSearchParams(entries));
+    if(website)return website;
+    if((route==='/account'||route==='/workspaces')&&url.searchParams.get('from')==='app-link'){
+      if(entries.length!==2||!entries.some(([key])=>key==='continue'))return unavailable;
+      return customerAppLinkHref(route,url.searchParams.get('continue'));
+    }
     const params = new URLSearchParams();
     if(route==='/visitor-tracking'&&entries.length){
       if(entries.length!==1||entries[0][0]!=='linkToken'||!/^[A-Za-z0-9_-]{43}$/.test(entries[0][1]))return unavailable;
@@ -104,7 +135,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
         else return unavailable;
       }
       if(url.searchParams.get('example')==='1'){params.delete('truck');params.delete('vehicle');}
-    } else if(route==='/app/business/tracking'||route==='/business-tracking'){
+    } else if(route==='/business-tracking'){
       route='/business-tracking';
       if(entries.length){
         const fields=entries.map(([key])=>key);
@@ -115,6 +146,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
           else{if(!uuid.test(value))return unavailable;params.set(key,value.toLowerCase());}
         }
       }
+    } else if(route==='/fleet'&&entries.length){
+      return customerAppLinkTask(route+'?'+url.searchParams)||unavailable;
     } else if (recordRoutes.has(route)) {
       if (entries.length !== 1 || entries[0][0] !== 'id' || !uuid.test(entries[0][1])) return unavailable;
       params.set('id', entries[0][1]);
@@ -127,7 +160,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       }
       for(const [key,value]of entries){
         if(key==='q'&&value.length<=120)params.set('q',value);
-        else if(key==='view'&&(value==='private'||value==='directory'))params.set('view',value);
+        else if(key==='view'&&['private','directory','example'].includes(value))params.set('view',value);
         else if(key==='workspace'&&url.searchParams.get('view')==='private'&&uuid.test(value))params.set(key,value.toLowerCase());
         else if(key==='partners'&&url.searchParams.get('view')==='private'&&['connections','find'].includes(value))params.set(key,value);
         else if(key==='partnerQuery'&&url.searchParams.get('view')==='private'&&url.searchParams.get('partners')==='find'&&value.length<=120)params.set(key,value);

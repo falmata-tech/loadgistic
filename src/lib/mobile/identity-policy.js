@@ -22,5 +22,5 @@ export function mobileIdentity(user) {
     organizationName: user.organization_name || null,
     businessName: user.provider_business_name || null,
     operatingModel: independentOperatingModel(user.provider_operating_model) || null,
-    ...mobileBusinessContext(user) };
+    hideExamples:user.hide_examples===true,...mobileBusinessContext(user) };
 }

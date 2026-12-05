@@ -9,6 +9,18 @@ declare
   eastern_area jsonb:='[{"lat":9.10,"lng":41.80},{"lat":9.10,"lng":42.90},{"lat":9.60,"lng":42.90},{"lat":9.60,"lng":41.80}]';
   item jsonb;query jsonb;
 begin
+  item:=jsonb_build_object('recurring_corridors','[
+   {"geometry":"ROUTE","route_points":[{"lat":9,"lng":38},{"lat":9,"lng":39}]},
+   {"geometry":"ROUTE","route_points":[{"lat":9,"lng":42},{"lat":9,"lng":43}]}
+  ]'::jsonb);
+  query:='{"route_scope":"PREFERRED","geometry":"ROUTE","origin_lat":9,"origin_lng":38.5,
+   "destination_lat":9,"destination_lng":42.5,"origin_radius_km":5,"destination_radius_km":5}';
+  if public.private_preferred_coverage_matches(item,query)<>'[]' then raise exception 'SPLIT_PREFERRED_OFFERS_MATCHED';end if;
+  if jsonb_array_length(public.private_preferred_coverage_matches(item,query||'{"destination_lng":38.6}'))<>1
+   then raise exception 'PREFERRED_NESTED_SEGMENT_NOT_FOUND';end if;
+  if exists(select from unnest(array['anon','authenticated','service_role']) caller
+   where has_function_privilege(caller,'public.private_preferred_coverage_matches(jsonb,jsonb)','execute'))
+   then raise exception 'PREFERRED_INTERNAL_MATCHER_EXPOSED';end if;
   item:=jsonb_build_object('status','PARTIAL','availability_geometry','RADIUS',
     'capacity_area_boundary',addis_area,'current_route_points','[]'::jsonb,
     'recurring_corridors',jsonb_build_array(jsonb_build_object('geometry','ROUTE','route_points',current_route)),
@@ -92,7 +104,8 @@ do $published$
 declare
  owner_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();broker_id uuid:=gen_random_uuid();foreign_id uuid:=gen_random_uuid();
  organization_id uuid:=gen_random_uuid();vehicle_id uuid;workspace_id uuid;connection_id uuid;grant_id uuid;capacity_id uuid;route_id uuid;
- digest text:=encode(gen_random_bytes(32),'hex');query jsonb;profile_query jsonb;area_places jsonb;route_places jsonb;route_first jsonb;local_route_first jsonb;local_route_last jsonb;
+ digest text:=encode(gen_random_bytes(32),'hex');query jsonb;profile_query jsonb;preferred_query jsonb;preferred_payload jsonb;
+ area_places jsonb;route_places jsonb;route_first jsonb;local_route_first jsonb;local_route_last jsonb;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
  (owner_id,'offer-owner-'||owner_id||'@example.invalid',now(),'{"fixture_source":"loadgistic"}','{}'),
@@ -172,6 +185,23 @@ begin
    or (select count(*) from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))<>0
  then raise exception 'PREFERRED_REVERSE_ROUTE_NOT_DISCOVERABLE';end if;
  perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),0,'PREFERRED_REVERSE_DIRECTION',true);
+ preferred_query:=(query-'status')||'{"route_scope":"PREFERRED","geometry":"ROUTE"}';
+ select p.payload into strict preferred_payload from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query) p;
+ if preferred_payload->'matched_preferred' is distinct from 'true'::jsonb
+  or preferred_payload->'current_signal_geometry_visible' is distinct from 'false'::jsonb
+  or preferred_payload->'current_route_points' is distinct from '[]'::jsonb
+  or preferred_payload->'planned_legs' is distinct from '[]'::jsonb
+  or preferred_payload->>'available_percent' is not null or preferred_payload->>'location_lat' is not null
+  or preferred_payload ? 'partial_load_owners'
+  or preferred_payload#>>'{recurring_corridors,0,id}' is distinct from route_id::text
+ then raise exception 'PREFERRED_ROUTE_PROJECTION_INCLUDES_TRIP_OR_LOSES_COVERAGE';end if;
+ if exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query||'{"viewport":[38,8,39,10]}'))
+  or exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query||'{"min_available_percent":1}'))
+  or exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query||'{"depart_after":"2026-12-04T12:00:00Z"}'))
+ then raise exception 'PREFERRED_ROUTE_USED_UNRELATED_VIEWPORT_OR_ACCEPTED_TRIP_FILTER';end if;
+ if not exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,
+  preferred_query||'{"origin_lat":9.320,"origin_lng":42.45,"viewport":[41.9,9.1,42.9,9.6]}'))
+ then raise exception 'PREFERRED_ROUTE_LOST_INTERMEDIATE_SEGMENT';end if;
  query:=jsonb_build_object('capacity_id',capacity_id,'origin_lat',9.006,'origin_lng',38.732,
    'destination_lat',9.296,'destination_lng',42.115,'origin_radius_km',5,'destination_radius_km',5);
  if exists(select 1 from public_capacity_page(query,null,null,14))
@@ -179,8 +209,15 @@ begin
  then raise exception 'CURRENT_PREFERRED_ENDPOINTS_SPLIT';end if;
  perform pg_temp.assert_public_profile_offer217(query||jsonb_build_object('q','offer-'||organization_id),0,'NO_CROSS_OFFER_ENDPOINTS');
  -- Current and Preferred offers remain one vehicle even when both cover the same place.
- perform replace_provider_regular_capacity(owner_id,route_id,jsonb_build_object('vehicle_id',vehicle_id,'expected_driver_id',driver_id,
+ route_id:=replace_provider_regular_capacity(owner_id,route_id,jsonb_build_object('vehicle_id',vehicle_id,'expected_driver_id',driver_id,
    'geometry','RADIUS','area_center_place_ref','builtin:addis ababa','area_boundary_places',area_places));
+ preferred_query:=jsonb_build_object('capacity_id',capacity_id,'route_scope','PREFERRED','geometry','RADIUS',
+  'area_lat',9.006,'area_lng',38.732,'area_radius_km',5);
+ select p.payload into strict preferred_payload from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query) p;
+ if preferred_payload#>>'{recurring_corridors,0,id}' is distinct from route_id::text
+  or preferred_payload#>>'{recurring_corridors,0,geometry}' is distinct from 'RADIUS'
+  or exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,preferred_query||'{"area_lat":9.35,"area_lng":42.80}'))
+ then raise exception 'PREFERRED_AREA_WRONG_BOUNDARY_OR_DISTANCE';end if;
  query:=jsonb_build_object('capacity_id',capacity_id,'status','PARTIAL',
    'origin_lat',9.006,'origin_lng',38.732,'destination_lat',8.919,'destination_lng',38.600,
    'origin_radius_km',5,'destination_radius_km',5);
@@ -253,6 +290,8 @@ begin
   raise exception 'FOREIGN_WORKSPACE_CAPACITY_LEAK';
  exception when others then if sqlerrm<>'BUSINESS_FORBIDDEN' then raise;end if;end;
  perform revoke_account_capacity_access(owner_id,grant_id,1);
+ if exists(select from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,
+  preferred_query||jsonb_build_object('capacity_id',capacity_id))) then raise exception 'PREFERRED_COVERAGE_SURVIVED_GRANT_REVOCATION';end if;
  if exists(select 1 from account_capacity_filtered_page(broker_id,digest,null,null,100,query))
    or exists(select 1 from business_capacity_filtered_page(broker_id,workspace_id,null,null,100,query))
    or (select count(*) from public_capacity_page(query,null,null,14))<>1

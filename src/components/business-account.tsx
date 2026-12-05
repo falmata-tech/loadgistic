@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {Building2,Check,Headphones,Mail,MapPin,MoreHorizontal,Pencil,Plus,Shield,UserRound,Users,X} from 'lucide-react';
 import type {BusinessCommand,BusinessMember,BusinessPendingInvitation,BusinessWorkspaceDirectory} from '@/lib/business-workspaces/contracts';
+import {ExampleVisibilitySetting} from './example-visibility-setting';
 import {AccountDetailsForm} from './account-details-form';
 import {BusinessDocuments} from './business-documents';
 import {businessRequest} from './business-workspace-choice';
@@ -12,7 +13,7 @@ import styles from './business-workspace.module.css';
 
 type Task={kind:'PERSONAL'}|{kind:'DETAILS'}|{kind:'INVITE'}|{kind:'MEMBER';member:BusinessMember}|{kind:'ARCHIVE'}|{kind:'LEAVE'}|{kind:'TRANSFER';member:BusinessMember}|null;
 const roleLabel=(role:string)=>role==='OWNER'?'Owner':role==='ADMIN'?'Workspace admin':'Team member';
-export function BusinessAccount({initial,name,email,firstName,lastName,phone,exampleAccount}:{initial:BusinessWorkspaceDirectory;name:string;email:string;firstName?:string;lastName?:string;phone?:string|null;exampleAccount?:boolean}){
+export function BusinessAccount({initial,name,email,firstName,lastName,phone,exampleAccount,hideExamples}:{initial:BusinessWorkspaceDirectory;name:string;email:string;firstName?:string;lastName?:string;phone?:string|null;exampleAccount?:boolean;hideExamples?:boolean}){
  const router=useRouter();
  const [directory,setDirectory]:[BusinessWorkspaceDirectory,(value:BusinessWorkspaceDirectory)=>void]=React.useState(initial);
  const [task,setTask]:[Task,(value:Task)=>void]=React.useState(null);
@@ -78,6 +79,7 @@ export function BusinessAccount({initial,name,email,firstName,lastName,phone,exa
    </section>
    <section className={styles.accountCard}>
     <div className={styles.sectionHeading}><h2><UserRound aria-hidden="true"/> <Text message="Your account"/></h2><button type="button" className="button secondary small" onClick={()=>setTask({kind:'PERSONAL'})}><Pencil aria-hidden="true"/><Text message="Edit your details"/></button></div><dl><div><dt><Text message="Name"/></dt><dd>{name}</dd></div><div><dt><Text message="Sign-in email"/></dt><dd>{email}</dd></div></dl>
+    <ExampleVisibilitySetting initial={hideExamples===true}/>
     <div className={styles.accountLinks}><Link className="button secondary small" href="/app/support"><Headphones aria-hidden="true"/><Text message="Software support"/></Link></div>
     <div className={styles.accountLinks}><Link href="/privacy"><Text message="Privacy"/></Link><Link href="/delete-account"><Text message="Delete account and data"/></Link><form action="/api/auth/logout" method="post"><button type="submit" className="button secondary small"><Text message="Log out"/></button></form></div>
    </section>

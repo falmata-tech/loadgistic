@@ -8,8 +8,8 @@ import {nativeDirectoryPinLayout,directoryClusterTap} from '../map/directory-pin
 import {AppIcon} from './app-icon';
 import {palette} from './ui';
 import {MarkerCallout,MapCalloutViewport,useCalloutViewport} from './marker-callout';
-import {directoryPinSize} from '../../../../src/lib/directory-callout-layout.js';
 import {directoryClusterStyle,directoryEntryArt,directoryMarkerNumber,type DirectoryArtSubject} from '../../../../src/lib/directory-marker-art';
+import {directoryMarkerDimensions} from '../../../../src/lib/directory-callout-layout.js';
 import {DirectoryMarkerArt} from './directory-marker-art';
 import {useDirectoryNavigation} from '../../../../src/lib/use-directory-navigation';
 import {DirectoryCard} from './transporter-directory-card';
@@ -18,11 +18,12 @@ import {useLanguage} from '../localization/provider';
 import {useBlockedProviders} from '../hooks/content-blocks';
 import {useAccount} from '../session/provider';
 import {discoveryWorkspaceKey,readMobileDiscoveryConnections,readTransporterDiscovery,type DiscoveryWorkspace} from '../../../../src/lib/transporter-discovery';
-import {directoryGroupLabel,directoryFleet,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directoryFilterGroups,directoryProviderKind,directorySelectedTruck,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,type Point,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
+import {directoryGroupLabel,directoryGroups,directoryMarkerLabel,directoryResultDetail,directoryMarkers,directoryOptions,directoryFilterGroups,directoryProviderKind,directorySelectedTruck,filterDirectory,directoryFilterLabels,emptyDirectoryFilters,type DirectoryFilterKey,type DirectoryFilters,type Point,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from '../../../../src/lib/transporter-directory';
 
 const directoryMaxZoom=20;
 export function TransporterDirectory({handle='',business=false,signedIn=false,initialQuery='',discoveryWorkspace}:{handle?:string;business?:boolean;signedIn?:boolean;initialQuery?:string;discoveryWorkspace?:DiscoveryWorkspace}){
- const focused=useIsFocused(),{request}=useAccount();
+ const focused=useIsFocused(),{request,session}=useAccount();
+ const hideExamples=session?.user.hideExamples===true;
  const {t}=useLanguage(),{blocked}=useBlockedProviders(),cam=useRef<CameraRef>(null);
  const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
  const cameraState=useRef<{zoom:number;target:number|null;settleBy:number}>({zoom:5,target:null,settleBy:0});
@@ -55,7 +56,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   return()=>{inFlight?.abort();subscription.remove();};
  },[handle,retry,resume,discoveryWorkspace,request]));
  const [filterOpen,setFilterOpen]=useState(false),[field,setField]=useState<DirectoryFilterKey|null>(null);
- const pool=useMemo(()=>(rows as DirectoryProvider[]).filter(p=>!blocked.includes(p.handle)),[rows,blocked]);
+ const pool=useMemo(()=>(rows as DirectoryProvider[]).filter(p=>!blocked.includes(p.handle)&&(handle||!hideExamples||!p.example)),[rows,blocked,handle,hideExamples]);
  const mapPool=useMemo(()=>filterDirectory(pool,filters,''),[pool,filters]);
  const visible=query?filterDirectory(mapPool,emptyDirectoryFilters,query):mapPool;
  const count=Object.values(filters).filter(Boolean).length;
@@ -75,7 +76,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  function updateFilter(key:DirectoryFilterKey,value:string){nav.update({filters:{...filters,[key]:value,...(key==='from'?{to:''}:{})},clusterKeys:[]});setField(null);}
  const {provider,truck,markers,groups}=useMemo(()=>{
   const provider=mapPool.find(p=>p.handle===chosen);
-  const truck=directorySelectedTruck(provider,truckId);
+  const truck=truckId?directorySelectedTruck(provider,truckId):undefined;
   const markers=directoryMarkers(mapPool,provider,truck);
   return {provider,truck,markers,groups:directoryGroups(markers)};
  },[mapPool,chosen,truckId]);
@@ -88,7 +89,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
  const [projected,setProjected]=useState<{source:DirectoryMarker[][];points:Point[]}|null>(null);
  const viewport=callouts.value;
  const hasMapToolbar=!handle&&(!wide||Boolean(provider));
- const insideFleet=Boolean(provider&&directoryFleet(provider));
+ const selectedKey=truck?.id||(!handle?provider?.handle:undefined);
  useEffect(()=>{
   const instance=map.current;
   if(!focused||!instance||!ready||!viewport.size)return;
@@ -103,12 +104,10 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   const [width,height]=viewport.size;
   const obstacles=[{left:0,top:height-17,right:width,bottom:height}];
   if(hasMapToolbar)obstacles.push(toolbar);
-  return nativeDirectoryPinLayout(groups,projected.points,viewport.size,obstacles,insideFleet);
- },[viewport.size,projected,groups,hasMapToolbar,toolbar,insideFleet]);
- const routes=truck?.routes||[];
- const points=routes.length
-  ?[...routes.flatMap(route=>route.map(stop=>stop.point)),...markers.filter(marker=>marker.company).map(marker=>marker.point)]
-  :markers.length?markers.map(marker=>marker.point):provider?.base?[provider.base]:[];
+  return nativeDirectoryPinLayout(groups,projected.points,viewport.size,obstacles,provider?.handle,selectedKey);
+ },[viewport.size,projected,groups,hasMapToolbar,toolbar,provider?.handle,selectedKey]);
+ const routes=truck?.routes||[],areas=truck?.areas||[];
+ const points=[...markers.map(m=>m.point),...[...routes,...areas].flatMap(shape=>shape.map(stop=>stop.point))];
  const frame=JSON.stringify(points.length?[Math.min(...points.map(p=>p[0])),Math.min(...points.map(p=>p[1])),Math.max(...points.map(p=>p[0])),Math.max(...points.map(p=>p[1]))]:null);
  const restoredCamera=nav.restored.camera;
  const selectionHeight=provider?viewport.size?.[1]:undefined;
@@ -124,9 +123,12 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   }
  },[frame,restoredCamera,selectionHeight,hasMapToolbar]);
  useEffect(()=>{if(focused&&ready)fit();},[focused,ready,fit]);
- function select(p:DirectoryProvider,v?:DirectoryTruck){nav.select(p.handle,v&&directoryFleet(p)?v.id:'');setFilterOpen(false);}
+ function select(p:DirectoryProvider,v?:DirectoryTruck){nav.select(p.handle,v?.id||'');setFilterOpen(false);}
  function selectMarker(marker:DirectoryMarker){
-  if(marker.company&&marker.provider.handle===provider?.handle&&nav.backToFleet(provider.handle))return;
+  if(marker.provider.handle===provider?.handle&&(!marker.truck||marker.truck.id===truckId)){
+   if(truckId&&nav.backToProvider(provider.handle))return;
+   if(!marker.truck){if(!handle)nav.back(true);return;}
+  }
   select(marker.provider,marker.truck);
  }
  function openPin(members:DirectoryMarker[],points:Point[],now:number){
@@ -139,7 +141,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
    cam.current.easeTo({center:action.center,zoom:action.zoom,duration:280});
   }
  }
- function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToFleet(provider.handle))nav.back();}
+ function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToProvider(provider.handle))nav.back();}
  const button=(label:string,action:()=>void,key=label,subject?:DirectoryArtSubject,subtitle?:string,accessibilityLabel=label)=><Pressable key={key} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={subtitle} onPress={action} style={({pressed})=>[subject?s.choice:s.row,pressed&&s.pressed]}>{subject&&<DirectoryMarkerArt group={[subject]} compact/>}<View style={s.choiceText}><Text style={subject?s.resultTitle:s.link}>{label}</Text>{!!subtitle&&<Text style={s.detail}>{subtitle}</Text>}</View>{subject&&<AppIcon name="next" size={16} color={palette.muted}/>}</Pressable>;
  function returnToDirectory(){setFilterOpen(false);nav.back(true);}
  function closeCard(){nav.back();}
@@ -161,15 +163,18 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
   <View style={s.canvas} onLayout={callouts.onLayout}>
   <Map ref={map} onRegionDidChange={event=>{const state=cameraState.current;state.zoom=event.nativeEvent.zoom;if(event.nativeEvent.userInteraction||state.target!==null&&Math.abs(state.zoom-state.target)<.05)state.target=null;callouts.onRegionDidChange(event);nav.remember({camera:{center:event.nativeEvent.center,zoom:event.nativeEvent.zoom}});}} style={s.map} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>setReady(true)}>
    <Camera ref={cam} maxZoom={directoryMaxZoom} initialViewState={{center:[39.5,9],zoom:5}}/>
+   {areas.map((area,i)=><GeoJSONSource key={truck?.id+':area:'+i} id={'directory-area-'+i} data={{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[...area.map(stop=>stop.point),area[0].point]]}}}><Layer id={'directory-area-fill-'+i} type="fill" paint={{'fill-color':capacityRouteStyle('regular').color,'fill-opacity':.12}}/><Layer id={'directory-area-outline-'+i} type="line" paint={{'line-color':capacityRouteStyle('regular').color,'line-width':capacityRouteStyle('regular').width,'line-dasharray':capacityRouteStyle('regular').dash}}/></GeoJSONSource>)}
    {routes.map((r,i)=><GeoJSONSource key={truck?.id+':'+i} id={'directory-route-'+i} data={{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:r.map(stop=>stop.point)}}}><Layer id={'directory-line-'+i} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityRouteStyle('regular').color,'line-width':capacityRouteStyle('regular').width,'line-dasharray':capacityRouteStyle('regular').dash}}/></GeoJSONSource>)}
-   {slots.map(({members:group,points,offset})=>{const m=group[0],number=provider&&group.length===1?directoryMarkerNumber(m.truck?.number):'',categoryStyle=directoryClusterStyle(m.company,Boolean(provider)),square=!categoryStyle.round;
-    return <MarkerCallout key={m.key} id={'directory-'+m.key} lngLat={m.point} size={[directoryPinSize,directoryPinSize]} faceSize={[50,50]} shape={square?'rect':'round'} cornerRadius={square?12:undefined} color={group.length>1?categoryStyle.ring:categoryStyle.fill} offset={offset} onPress={()=>openPin(group,points,Date.now())}>
-     <View accessible accessibilityLabel={group.length===1?directoryMarkerLabel(m):t(directoryClusterStyle(m.company,Boolean(provider)).label)+' ('+group.length+') · '+group.map(directoryMarkerLabel).join(' / ')} style={s.markerBody}><DirectoryMarkerArt group={group} insideFleet={Boolean(provider)}/>{!!number&&<Text allowFontScaling={false} numberOfLines={1} style={s.pinNumber}>{number}</Text>}</View>
+   {slots.map(({members:group,points,offset})=>{const m=group[0],selected=group.length===1&&m.key===selectedKey,number=provider&&group.length===1?directoryMarkerNumber(m.truck?.number):'',categoryStyle=directoryClusterStyle(m.company,Boolean(m.truck)),square=!categoryStyle.round;
+    const {size,face}=directoryMarkerDimensions(group.length===1&&Boolean(m.truck),selected);
+    const name=(selected?t('Close')+' · ':'')+(group.length===1?directoryMarkerLabel(m):t(categoryStyle.label)+' ('+group.length+') · '+group.map(directoryMarkerLabel).join(' / '));
+    return <MarkerCallout key={m.key} id={'directory-'+m.key} lngLat={m.point} size={[size,size]} faceSize={[face,face]} shape={square?'rect':'round'} cornerRadius={square?12:undefined} color={group.length>1?categoryStyle.ring:categoryStyle.fill} offset={offset} onPress={()=>openPin(group,points,Date.now())}>
+     <View accessible accessibilityLabel={name} style={[s.markerBody,{width:size,height:size}]}><DirectoryMarkerArt group={group} insideFleet={Boolean(m.truck)} selected={selected}/>{!!number&&<Text allowFontScaling={false} numberOfLines={1} style={s.pinNumber}>{number}</Text>}</View>
     </MarkerCallout>;})}
   </Map>
-  {hasMapToolbar&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={s.toolbarButton} onPress={returnToDirectory}><AppIcon name="back" size={17} color={palette.blue}/><Text style={s.link}>{t('Find New Transporters')}</Text></Pressable>:<><Pressable accessibilityRole="button" accessibilityLabel={t('Find transporters')} accessibilityState={{expanded:list}} onPress={()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);}} style={s.toolbarButton}><AppIcon name="search" size={16} color={palette.blue}/><Text style={s.link}>{t('Find transporters')}</Text></Pressable>{filtersButton}</>}</View>}
+  {hasMapToolbar&&<View style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>{provider?<Pressable accessibilityRole="button" accessibilityLabel={t('Show all transporters')} style={[s.toolbarButton,!wide&&s.compactBack]} onPress={returnToDirectory}><AppIcon name="back" size={17} color={palette.blue}/>{wide&&<Text style={s.link}>{t('Discover Transporters')}</Text>}</Pressable>:<><Pressable accessibilityRole="button" accessibilityLabel={t('Find transporters')} accessibilityState={{expanded:list}} onPress={()=>{nav.update({list:!list,clusterKeys:[]});setFilterOpen(false);}} style={s.toolbarButton}><AppIcon name="search" size={16} color={palette.blue}/><Text style={s.link}>{t('Find transporters')}</Text></Pressable>{filtersButton}</>}</View>}
   {state==='ready'&&pool.length>0&&!mapPool.length&&!filterOpen&&!resultsOpen&&<View style={s.notice}><Text>{t('No accounts match this search.')}</Text>{button(t('Clear filters'),()=>{setFilters(emptyDirectoryFilters);setQuery('');})}</View>}
-  {(state!=='ready'||!rows.length)&&<View style={s.notice}><Text>{t(state==='error'?'Could not load transporters.':state==='loading'?'Loading map':'No transporters are listed here yet.')}</Text>{state==='error'&&button(t('Retry'),()=>setRetry(v=>v+1))}</View>}
+  {(state!=='ready'||!pool.length)&&<View style={s.notice}><Text>{t(state==='error'?'Could not load transporters.':state==='loading'?'Loading map':'No transporters are listed here yet.')}</Text>{state==='error'&&button(t('Retry'),()=>setRetry(v=>v+1))}</View>}
   </View>
   {filterOpen&&<View testID="directory-filters" style={paneStyle}>
    <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Directory filters')}</Text>{button(t('Close'),()=>setFilterOpen(false))}</View>
@@ -195,10 +200,11 @@ const s=StyleSheet.create({
  filterGroup:{paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#d7dfeb'},
  exampleNotice:{fontSize:12,lineHeight:16,color:'#526375',backgroundColor:'#f3f6fa',borderTopColor:'#d7dfeb',borderTopWidth:1,paddingHorizontal:10,paddingVertical:3},
  workspace:{flex:1,minHeight:0},
- markerBody:{width:60,height:60,alignItems:'center'},
+ markerBody:{alignItems:'center',justifyContent:'center'},
  choiceText:{flex:1,minWidth:0,gap:3},detail:{fontSize:12,lineHeight:17,color:palette.muted},
  choice:{minHeight:60,flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:10,paddingVertical:8,backgroundColor:palette.surface,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10},
  toolbarButton:{flexDirection:'row',alignItems:'center',gap:6,minHeight:44,paddingHorizontal:9,borderRadius:8},
+ compactBack:{width:44,justifyContent:'center'},
  resultTitle:{fontSize:14,lineHeight:19,color:palette.ink,fontWeight:'700'},
  pressed:{backgroundColor:palette.blueSoft},
  pinNumber:{position:'absolute',top:0,maxWidth:60,height:14,lineHeight:12,paddingHorizontal:4,borderWidth:1,borderRadius:4,borderColor:'#d7dfeb',backgroundColor:'white',color:'#233658',fontWeight:'700',fontSize:9,includeFontPadding:false,fontVariant:['tabular-nums']},

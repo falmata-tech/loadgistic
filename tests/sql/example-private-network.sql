@@ -13,7 +13,7 @@ begin
  values(actor,actor||'@example.invalid',now(),case when example then '{"fixture_source":"loadgistic"}'::jsonb else '{}'::jsonb end);
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=actor;
  insert into public.provider_profiles(id,user_id,business_name,handle) values(profile,actor,'Synthetic network vehicle','network-'||substr(actor::text,1,12));
- insert into public.company_pages(provider_profile_id,published) values(profile,true);
+ insert into public.company_pages(provider_profile_id,published,account_name) values(profile,true,'Synthetic network vehicle');
  perform public.accept_content_policy(actor,'2026-10-09');
  truck:=(public.create_provider_vehicle(actor,jsonb_build_object('make','Isuzu','model','Network test','plate','NET-'||substr(actor::text,1,8),
   'cargo_configuration','Mini Box Truck','use_basis','OWNED'))->>'id')::uuid;
@@ -33,6 +33,7 @@ declare real_actor uuid:=gen_random_uuid();example_actor uuid:=gen_random_uuid()
  plan jsonb; legs jsonb; reverse_leg jsonb; route_query jsonb;
  owner_digest text:=encode(gen_random_bytes(32),'hex'); sharing jsonb; result jsonb;
  second_session uuid; second_load uuid; original_offer uuid; original_event uuid; new_event uuid; enterprise_review uuid;
+ example_provider uuid; example_connection uuid; example_grant uuid;
 begin
  real_truck:=pg_temp.vehicle(real_actor,false);
  example_truck:=pg_temp.vehicle(example_actor,true);
@@ -114,6 +115,49 @@ begin
  perform pg_temp.require(shared_payload->>'partial_load_owners'='VERIFIED'
   and not shared_payload::text like '%Synthetic confidential cargo%','private capacity returns only aggregate context');
  perform pg_temp.require(public.business_shared_partial_load_context(enterprise_workspace,real_truck) is null,'no vehicle grant leaks load-owner state');
+
+ -- Hiding examples changes only this person's marketplace reads. Existing
+ -- grant provenance and the agreed shipment remain available to their owners.
+ select provider_profile_id into example_provider from public.vehicles where id=example_truck;
+ example_connection:=(public.request_account_connection(broker,'PROVIDER_PROFILE',example_provider)->>'id')::uuid;
+ perform public.decide_account_connection(example_actor,example_connection,'ACCEPT');
+ example_grant:=(public.grant_account_capacity_access(example_actor,example_connection,example_truck)->>'id')::uuid;
+ perform pg_temp.require((select count(*)=2 from public.business_capacity_provider_options(broker,broker_workspace)),
+  'provider picker shows both approved providers by default');
+ perform pg_temp.require((select count(*)=2 and min(total_count)=2 from public.account_directory_page(broker,'Synthetic network vehicle',0,12)),
+  'example directory result and count available by default');
+ perform pg_temp.require(public.set_own_example_visibility(broker,true),'hide examples saved');
+ perform pg_temp.require((select count(*)=1 and min(total_count)=1 from public.account_directory_page(broker,'Synthetic network vehicle',0,12)),
+  'example account removed before latest directory pagination');
+ perform pg_temp.require((select count(*)=1 from public.account_connection_list(broker) where payload->>'status'='ACCEPTED'
+  and payload->>'id'=connection::text),'real partner stays visible');
+ perform pg_temp.require(not exists(select 1 from public.account_connection_list(broker) where payload->>'id'=example_connection::text),
+  'example partner hidden from the list');
+ perform pg_temp.require((select count(*)=1 from public.business_capacity_filtered_page(broker,broker_workspace)
+  where payload->>'vehicle_id'=real_truck::text) and not exists(select 1 from public.business_capacity_filtered_page(broker,broker_workspace)
+  where payload->>'vehicle_id'=example_truck::text),'only real capacity remains visible');
+ perform pg_temp.require((select count(*)=1 from public.business_capacity_provider_options(broker,broker_workspace)),
+  'provider picker only offers visible capacity');
+ perform pg_temp.require((public.business_capacity_search(broker,broker_workspace,'Synthetic network vehicle')->>'total')::int=1,
+  'dispatch search count excludes example providers');
+ perform pg_temp.require(public.account_capacity_grant_valid(example_grant)
+  and public.tracking_session_detail(broker,session) is not null
+  and not loadgistic_identity.hides_examples(enterprise),
+  'grant and existing Tracking intact, preference belongs only to its actor');
+ perform pg_temp.require(not public.set_own_example_visibility(broker,false),'show examples saved');
+ perform pg_temp.require(not loadgistic_identity.hides_examples(broker),'show examples can be restored');
+ perform pg_temp.require(exists(select 1 from public.account_connection_list(broker)
+  where payload->>'id'=example_connection::text),'example connection restored without a new request');
+
+ update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id=enterprise;
+ perform pg_temp.require(loadgistic_identity.is_example_subject('BUSINESS',enterprise_workspace),'verified example business owner label');
+ insert into public.business_workspace_members(workspace_id,user_id,role) values(enterprise_workspace,broker,'OWNER');
+ perform pg_temp.require(not loadgistic_identity.is_example_subject('BUSINESS',enterprise_workspace),'real co-owner prevents example business label');
+ delete from public.business_workspace_members where workspace_id=enterprise_workspace and user_id=broker;
+ update auth.users set raw_app_meta_data='{}' where id=enterprise;
+ perform pg_temp.require(not has_function_privilege('authenticated','public.set_own_example_visibility(uuid,boolean)','EXECUTE')
+  and not has_table_privilege('authenticated','loadgistic_identity.hidden_example_preferences','SELECT'),'SQL clients cannot inspect or mutate another preference');
+
 
  -- A dated return can be searched independently of the truck's current outbound space.
  plan:=public.vehicle_trip_workspace(real_actor,real_truck);

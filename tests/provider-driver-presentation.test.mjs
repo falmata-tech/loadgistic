@@ -17,7 +17,7 @@ test('public and private capacity label the actual assigned person Driver withou
   const row={id:'capacity',vehicle_id:vehicleId,provider_kind:kind,provider_organization_id:kind==='FLEET_TRANSPORTER'?providerId:null,provider_profile_id:kind==='FLEET_TRANSPORTER'?null:providerId,assigned_driver_first_name:'Assigned',updated_at:'2026-10-14T00:00:00Z',location_updated_at:'2026-10-14T00:00:00Z',status:'EMPTY',driver_documents:[reviewed('DRIVER_IDENTITY')],vehicle_documents:[reviewed('VEHICLE_OWNERSHIP')],authorization_documents:[],authority:emptyTruckAuthority()};
   await withResponses(call=>{
    if(call.path==='/rest/v1/rpc/public_capacity_page'||call.path==='/rest/v1/rpc/account_capacity_filtered_page')return [{payload:row}];
-   if(call.path==='/rest/v1/rpc/capacity_owner_documents')return [{subject_id:providerId,subject_type:kind==='FLEET_TRANSPORTER'?'ORGANIZATION':'PROVIDER_PROFILE',documents:[reviewed('IDENTITY')]}];
+   if(call.path==='/rest/v1/rpc/capacity_owner_documents')return [{subject_id:providerId,subject_type:kind==='FLEET_TRANSPORTER'?'ORGANIZATION':'PROVIDER_PROFILE',documents:[reviewed('IDENTITY')],account_is_demo:audience==='public'}];
    assert.fail('Unexpected projection query');
   },async calls=>{
    const page=audience==='public'?await listSupabasePublicCapacityCursor():await listSupabaseAccountCapacity(ownerId,'a'.repeat(64));assert.equal(page.items.length,1);const item=page.items[0];
@@ -32,15 +32,21 @@ test('public and private capacity label the actual assigned person Driver withou
 test('public and private Capacity use only the bounded trusted account provenance field',async()=>{
  for(const audience of ['public','private'])for(const marker of [true,false,undefined,'true',1]){
   const row={id:'capacity',vehicle_id:vehicleId,provider_profile_id:providerId,status:'EMPTY',assigned_driver_first_name:'Assigned',updated_at:'2026-10-14T00:00:00Z',location_updated_at:'2026-10-14T00:00:00Z',
-   account_is_demo:true,location_is_demo:true,user_metadata:{is_demo:true,fixture_source:'loadgistic'}};
+   account_is_demo:true,location_is_demo:true,user_metadata:{is_demo:true,fixture_source:'loadgistic'},
+   contact_phone:'+12025550123',assigned_driver_phone:'+12025550124'};
   await withResponses(call=>{
    if(call.path==='/rest/v1/rpc/public_capacity_page'||call.path==='/rest/v1/rpc/account_capacity_filtered_page')return [{payload:row}];
    if(call.path==='/rest/v1/rpc/capacity_owner_documents')return [{subject_id:providerId,subject_type:'PROVIDER_PROFILE',documents:[],account_is_demo:marker}];
    assert.fail('Unexpected projection query');
   },async calls=>{
    const page=audience==='public'?await listSupabasePublicCapacityCursor():await listSupabaseAccountCapacity(ownerId,'a'.repeat(64));
-   assert.equal(page.items[0].account_is_demo,marker===true);
-   assert.equal(page.items[0].location_is_demo,true,'saved fix provenance is independent');
+   if(audience==='public'&&marker!==true)assert.deepEqual(page.items,[],'an unconfirmed provider cannot appear in the public Dispatch preview');
+   else{
+    assert.equal(page.items[0].account_is_demo,marker===true);
+    assert.equal(page.items[0].location_is_demo,true,'saved fix provenance is independent');
+    assert.equal(page.items[0].contact_phone,marker===true?null:row.contact_phone);
+    assert.equal(page.items[0].assigned_driver_phone,marker===true?null:row.assigned_driver_phone);
+   }
    assert.equal(calls.length,2,'reuse the existing bounded owner read');
   });
  }

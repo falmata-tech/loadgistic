@@ -40,7 +40,7 @@ test('native transporter profile opens public vehicle details from its scoped di
   expect(errors).toEqual([]);
 });
 
-test('provider profile rails align and Find New Transporters clears the provider scope',async({page},info)=>{
+test('provider profile rails align and Discover Transporters clears the provider scope',async({page},info)=>{
   test.setTimeout(120_000);
   const phone=info.project.name==='mobile-chromium';
   await page.setViewportSize(phone?{width:320,height:640}:{width:1440,height:920});
@@ -53,7 +53,7 @@ test('provider profile rails align and Find New Transporters clears the provider
   const hero=page.locator('.provider-map-profile .provider-site-hero');
   const about=page.locator('.profile-map-information');
   const map=page.getByTestId('transporter-directory');
-  const back=page.getByRole('link',{name:'Find New Transporters',exact:true});
+  const back=page.getByRole('link',{name:'Discover Transporters',exact:true});
   await expect(hero.getByRole('heading',{level:1})).toBeVisible();
   await expect(hero.getByRole('heading',{name:'Account documents'})).toBeVisible();
   await expect(about.getByRole('heading',{name:'Shipment ratings'})).toBeVisible();
@@ -187,7 +187,7 @@ test('opening a vehicle profile and returning install the right document policie
   await expect(page.getByText('Loading video…',{exact:true})).toHaveCount(0);
   const marketDocument=page.waitForResponse(response=>response.request().isNavigationRequest()
     &&new URL(response.url()).pathname==='/');
-  await page.getByRole('link',{name:'Find New Transporters',exact:true}).click();
+  await page.getByRole('link',{name:'Discover Transporters',exact:true}).click();
   const marketPolicy=(await marketDocument).headers()['content-security-policy'];
   expect(marketPolicy).not.toContain(playerOrigin);
   expect(marketPolicy).not.toContain(thumbnailOrigin);

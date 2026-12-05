@@ -31,6 +31,7 @@ export type ManagedCurrentUser = {
   lastName?:string|null;
   publicCallbackPhone?:string|null;
   exampleAccount?:boolean;
+  hide_examples?:boolean;
   role:string;
   platform_role?:string;
   provider_workspace_available?:boolean;

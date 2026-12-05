@@ -5,7 +5,8 @@ import {capacityStatusPresentation} from '../../../src/lib/capacity-status-prese
 import {profileVehicleNumber} from '../../../src/lib/vehicle-number.js';
 import {directoryContactLinks} from '../../../src/lib/directory-contact.js';
 import {vehicleConfigurationImage} from '../../../src/lib/vehicle-configurations.ts';
-import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryGroupKind,directoryProviderDocuments,directoryProviderKind,directorySelectedTruck,directoryVehicleRows} from '../../../src/lib/transporter-directory.ts';
+import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryGroupKind,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleRows} from '../../../src/lib/transporter-directory.ts';
+import {directoryMarkerDimensions} from '../../../src/lib/directory-callout-layout.js';
 import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
 import {partialLoadOwnerMessage,partialLoadOwnerSummary,partialLoadTrustMessage} from '../../../src/lib/partial-load-owners.js';
 import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
@@ -287,51 +288,55 @@ test('public discovery offers one business signup on either a fleet vehicle or a
   ...host,useSafeAreaInsets:()=>({top:0,bottom:0}),useEffect(){},useFocusEffect(){},
   useAccount:()=>({session:workspace?{state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:workspace}}:null}),
   router:{push:href=>pushes.push(href)},
-  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),
-  directoryFacts,directoryFleet,directoryProviderDocuments,directoryProviderKind,directoryVehicleRows,directoryCorridorLabels,privatePartnersHref,
+  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),useDirectoryPreviewNotice:()=>({show(){},visible:false}),
+  directoryFacts,directoryFleet,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleRows,directoryCorridorLabels,privatePartnersHref,
  });
  function card(company,vehicle,props={}){
   return DirectoryCard({provider:{...provider,company},truck:vehicle,handle:'',signedIn:Boolean(workspace),business:Boolean(workspace?.permissions.capacity),...props});
  }
  const actions=(tree,label)=>nodes(tree).filter(n=>n.type==='Link'&&n.children.some(child=>child.props?.accessibilityLabel===label));
+ const connect='Connect with this transporter';
  for(const company of [true,false]){
   let savedSelection=false;
   const tree=card(company,truck,{onProfile:()=>{savedSelection=true;}});
-  const links=actions(tree,'Dispatch this vehicle');
+  const links=actions(tree,connect);
   assert.deepEqual(links.map(link=>link.props.href),['/signup?setup=business']);
   let prevented=false;links[0].props.onPress({preventDefault(){prevented=true;}});
   assert.equal(savedSelection,true);
   assert.equal(prevented,true);assert.equal(pushes.pop(),'/signup?setup=business');
   assert.equal(links[0].children[0].props.style.minHeight,44);
-  assert.equal(actions(tree,'Add to your network').length,0);
-  assert.match(renderedText(tree),/Connect to check availability, space, location, and routes\./);
+  assert.match(renderedText(tree),/Connect with this transporter to dispatch their vehicles using current location, routes and available space\./);
  }
- assert.deepEqual(actions(card(true,undefined),'Add to your network').map(link=>link.props.href),['/signup?setup=business']);
- assert.deepEqual(actions(card(true,truck,{handle:provider.handle}),'Dispatch this vehicle').map(link=>link.props.href),['/signup?setup=business']);
- assert.equal(actions(card(true,undefined,{handle:provider.handle}),'Dispatch this vehicle').length,0);
+ assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),['/signup?setup=business']);
+ assert.deepEqual(actions(card(true,truck,{handle:provider.handle}),connect).map(link=>link.props.href),['/signup?setup=business']);
+ assert.deepEqual(actions(card(true,undefined,{handle:provider.handle}),connect).map(link=>link.props.href),['/signup?setup=business']);
 
  workspace={id:'private-workspace',permissions:{capacity:true,team:true}};
  const member=card(true,truck);
- assert.equal(actions(member,'Dispatch this vehicle').length,0);
- assert.deepEqual(actions(member,'Request connection').map(link=>link.props.href),[privatePartnersHref('find',provider.handle,workspace.id)]);
- assert.match(renderedText(member),/The transporter chooses which vehicles to share\./);
+ assert.deepEqual(actions(member,connect).map(link=>link.props.href),[privatePartnersHref('find',provider.handle,workspace.id)]);
+ assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),[privatePartnersHref('find',provider.handle,workspace.id)]);
  const embeddedMember=card(true,truck,{handle:provider.handle});
- assert.equal(actions(embeddedMember,'Request connection').length,0);
- assert.equal(actions(embeddedMember,'Add to your network').length,0);
+ assert.equal(actions(embeddedMember,connect).length,0);
  workspace={...workspace,permissions:{...workspace.permissions,team:false}};
  const readOnly=card(true,truck);
- assert.equal(actions(readOnly,'Request connection').length,0);
- assert.equal(actions(readOnly,'Add to your network').length,0);
+ assert.equal(actions(readOnly,connect).length,0);
  assert.equal(actions(readOnly,'View transporter profile').length,1);
- assert.equal(actions(card(true,undefined),'Add to your network').length,1);
+ assert.equal(actions(card(true,undefined),connect).length,0);
+ const basic={...provider,company:true,hasPublicProfile:false,trucks:[]};
+ workspace={id:'private-workspace',permissions:{capacity:true,team:true}};
+ const basicCard=card(true,undefined,{provider:basic});
+ assert.deepEqual(actions(basicCard,connect).map(link=>link.props.href),[privatePartnersHref('find',basic.handle,workspace.id)]);
+ assert.equal(actions(basicCard,'View transporter profile').length,0);
+ assert.doesNotMatch(renderedText(basicCard),/Fleet vehicles|Deliveries completed on Loadgistic|Connected brokers/);
 });
 
 test('multiple vehicles on the native directory draw only a neutral count; companies and individual vehicles keep their own artwork',()=>{
- const {directoryMarkerArt,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg}=compile('../../../src/lib/directory-marker-art.ts',{capacityStatusPresentation,vehicleConfigurationImage,directoryGroupKind,directoryFleet,directorySelectedTruck});
- const art=compile('../src/components/directory-marker-art.tsx',{...host,directoryMarkerArt,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg,SvgXml:'SvgXml'}).DirectoryMarkerArt;
+ const {directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg}=compile('../../../src/lib/directory-marker-art.ts',{capacityStatusPresentation,vehicleConfigurationImage,directoryGroupKind,directoryFleet});
+ const art=compile('../src/components/directory-marker-art.tsx',{...host,directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg,directoryMarkerDimensions,SvgXml:'SvgXml'}).DirectoryMarkerArt;
  const a={company:false,truck:{configuration:'Cargo van'}},b={company:false,truck:{configuration:'Pickup truck'}},fleet={company:true};
  const vehicles=nodes(art({group:[a,b]}));assert.equal(vehicles.filter(node=>node.text==='2').length,1);assert.equal(vehicles.some(n=>n.type==='Image'||n.type==='SvgXml'),false);
- const single=nodes(art({group:[a]}));assert.ok(single.some(n=>n.type==='Image'));assert.ok(single.some(n=>n.type==='SvgXml'&&n.props.xml===directoryDriverSvg));
+ const single=nodes(art({group:[a]}));assert.ok(single.some(n=>n.type==='Image'));assert.ok(single.some(n=>n.type==='SvgXml'&&n.props.xml===directoryCabinSvg));
+ const driver=nodes(art({group:[{company:false}],selected:true}));assert.ok(driver.some(n=>n.type==='SvgXml'&&n.props.xml===directoryDriverSvg));assert.ok(driver.some(n=>n.type==='AppIcon'&&n.props.name==='close'));assert.equal(driver.some(n=>n.type==='Image'),false);
  const companies=nodes(art({group:[fleet,fleet]}));assert.equal(companies.filter(n=>n.text==='2').length,1);assert.ok(companies.some(n=>n.text==='Fleets'));assert.ok(vehicles.some(n=>n.text==='Drivers'));assert.equal(companies.some(n=>n.type==='Image'),false);
  for(const single of [a,{company:true}]){const face=nodes(art({group:[single]})).find(n=>n.type==='View'&&n.props.style?.some?.(part=>part?.borderWidth===3));assert.ok(face.props.style.some(part=>part?.borderColor===directoryClusterStyle(single.company).fill));}
  const own=nodes(art({group:[a,b],insideFleet:true}));assert.ok(own.some(n=>n.text==='Vehicles'));assert.equal(own.some(n=>n.type==='SvgXml'||n.type==='Image'),false);

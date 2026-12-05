@@ -8,6 +8,17 @@ export const CAPACITY_FILTER_CHOICES=Object.freeze({
  locationSource:Object.freeze(['GPS','MOBILE'])
 });
 const fail=()=>{throw new Error('INVALID_CAPACITY_FILTER');};
+export const MAX_CAPACITY_PROVIDERS=32;
+export function capacityProviderHandles(value){
+ if(value===undefined||value===null||value==='')return[];
+ if(typeof value!=='string'&&!Array.isArray(value)||typeof value==='string'&&value.length>MAX_CAPACITY_PROVIDERS*65)fail();
+ const parts=Array.isArray(value)?value:value.split(',');
+ if(parts.length>MAX_CAPACITY_PROVIDERS)fail();
+ return [...new Set(parts.map(part=>{
+  if(typeof part!=='string'||!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(part))fail();
+  return part.toLowerCase();
+ }))].sort();
+}
 function minimumAvailablePercent(value){
  if(value===undefined||value===null||value==='')return'';
  if(typeof value!=='string'&&typeof value!=='number')fail();
@@ -34,17 +45,23 @@ export function capacityFilterValue(key,values){return capacityFilterValues(key,
 export function parseCapacityFilterValues(value,key){return capacityFilterValue(key,value)||null;}
 export function canonicalCapacityFilters(filters={}){
  const result=Object.fromEntries(Object.keys(CAPACITY_FILTER_CHOICES).map(key=>[key,capacityFilterValue(key,filters[key])]));
- if(filters.routeScope){if(!['CURRENT','PLANNED'].includes(filters.routeScope))fail();result.routeScope=filters.routeScope;}
+ if(filters.routeScope){if(!['CURRENT','PLANNED','PREFERRED'].includes(filters.routeScope))fail();result.routeScope=filters.routeScope;}
+ const providers=capacityProviderHandles(filters.providers);
+ if(providers.length)result.providers=providers.join(',');
  result.minAvailablePercent=minimumAvailablePercent(filters.minAvailablePercent);
  try{
   const journey=capacityJourneyWindow(filters.departAfter,filters.arriveBy);
   if(journey.start)result.departAfter=journey.start;
   if(journey.end)result.arriveBy=journey.end;
  }catch{return fail();}
+ if(result.routeScope==='PREFERRED'){
+  if(!['ROUTE','RADIUS'].includes(filters.geometry)||[result.status,result.loadType,result.minAvailablePercent,result.departAfter,result.arriveBy,result.freshness,result.stopOption,result.locationSource].some(Boolean))fail();
+  result.geometry=filters.geometry;
+ }
  if(result.loadType==='FTL'&&result.status==='PARTIAL')fail();
  return result;
 }
-export function capacityFilterParams(params){
+export function capacityFilterParams(params,{business=false}={}){
  const seen=new Set();for(const [key]of params){if(seen.has(key))fail();seen.add(key);}
  const input={};
  for(const key of Object.keys(CAPACITY_FILTER_CHOICES)){
@@ -52,15 +69,24 @@ export function capacityFilterParams(params){
  }
  const minimum=params.getAll('minAvailablePercent');if(minimum.length>1)fail();
  input.routeScope=params.get('routeScope')||'';
+ input.providers=params.get('providers')||'';
+ if(!business&&(input.providers||input.routeScope==='PREFERRED'))fail();
+ if(input.routeScope==='PREFERRED'){
+  input.geometry=params.get('geometry')||'';
+  const inactive=input.geometry==='RADIUS'
+   ?['origin','originPlaceRef','originRadiusKm','destination','destinationPlaceRef','destinationRadiusKm','directionMode']
+   :['currentArea','currentAreaPlaceRef','currentAreaRadiusKm'];
+  if([...inactive,'photoPresent','photoMaxAgeHours','truckCity','truckCityPlaceRef','truckLocationRadiusKm','nearLat','nearLng','nearRadiusKm'].some(key=>params.get(key)))fail();
+ }
  input.minAvailablePercent=minimum[0]||'';
  input.departAfter=params.get('departAfter')||'';
  input.arriveBy=params.get('arriveBy')||'';
  return canonicalCapacityFilters(input);
 }
-export function capacityFilterRecord(record){
+export function capacityFilterRecord(record,options){
  const params=new URLSearchParams();
  for(const [key,value]of Object.entries(record)){
   if(value===undefined)continue;if(typeof value!=='string')fail();params.append(key,value);
  }
- return capacityFilterParams(params);
+ return capacityFilterParams(params,options);
 }

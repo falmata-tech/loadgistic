@@ -82,6 +82,9 @@ safe projection remain unchanged; timing qualification belongs to FEAT-FTR-001.
 ## Contract ownership
 
 - Public page: Sponsors panel beside the Daily Featured Trucks board on wide screens and above it on narrow screens
+  when a placement is active. A wide page with no current placement still shows
+  the Sponsors section with its empty state. A compact view reserves this space
+  for the programme when there are no active sponsors.
 - Administrator: sponsor catalogue plus bounded schedule, position, and active state
 - Application services: sponsor-kind validation, overlapping-date validation, provider eligibility, safe projection, schedule attribution, and audited managed commands in the platform admin port
 - Persistence: additive sponsor catalogue and sponsor-placement schedule tables

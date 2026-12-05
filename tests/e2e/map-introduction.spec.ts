@@ -16,7 +16,7 @@ test('introduction stays above a usable map across screen sizes and languages',a
   const introHeading=page.getByRole('heading',{level:1,name:previewHeading,exact:true});
   await expect(introHeading).toHaveCount(1);
   if(width>760)await expect(introHeading).toBeVisible();
-  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Your Dispatch Network'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles'})).toHaveAttribute('aria-current','page');
   await expect(page.locator('.public-app-context')).toHaveCount(0);
   await expect(page.locator('.leaflet-container')).toBeVisible();
   const intro=await page.locator('.market-introduction').boundingBox(),map=await page.locator('.public-map-shell').boundingBox();
@@ -64,7 +64,7 @@ test('server response contains the introduction and search metadata before JavaS
   await expect(page.locator('.market-introduction h1')).toHaveText(heading);
   await expect(page.locator('.market-introduction p')).toHaveCount(1);
   await expect(page.locator('.market-introduction p')).toHaveText(capacityIntroduction.webDescription);
-  await expect(page).toHaveTitle('Find New Transporters & Build Your Freight Network | Loadgistic');
+  await expect(page).toHaveTitle('Discover Transporters & Build Your Freight Network | Loadgistic');
   await expect(page.locator('meta[name=description]')).toHaveAttribute('content','Discover transporters, connect with partners and build a private capacity network. Plan freight and follow agreed shipments with Loadgistic.');
  }finally{await context.close();}
 });

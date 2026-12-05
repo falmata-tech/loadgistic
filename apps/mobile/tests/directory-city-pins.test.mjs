@@ -29,10 +29,19 @@ test('the selected fleet garage gets an available tap target before its nearby v
  const garage=marker(true,0),vehicles=[marker(false,0),marker(false,1),marker(false,2)];
  const points=[[44,68],[48,48]],viewport=[123,128];
  const outside=nativeDirectoryPinLayout([vehicles,[garage]],points,viewport,[]);
- const inside=nativeDirectoryPinLayout([vehicles,[garage]],points,viewport,[],true);
+ const inside=nativeDirectoryPinLayout([vehicles,[garage]],points,viewport,[],garage.key,garage.key);
  assert.ok(outside.overflow.includes(garage));
  assert.deepEqual(inside.slots[0].members,[garage]);
  assert.equal(inside.overflow.includes(garage),false);
+});
+
+test('a selected independent provider and its revealed vehicle at one city keep separate tap targets',()=>{
+ const driver=marker(false,0),vehicle={...marker(false,1),truck:{id:'van'}};
+ const groups=directoryGroups([driver,vehicle]);
+ const layout=nativeDirectoryPinLayout(groups,[[156,91],[156,91]],[320,188],[],driver.key,driver.key);
+ assert.equal(layout.overflow.length,0);assert.equal(layout.slots.length,2);
+ assert.deepEqual(layout.slots.map(slot=>slot.members),[[driver],[vehicle]]);
+ assert.notDeepEqual(layout.slots[0].offset,layout.slots[1].offset);
 });
 
 test('cluster taps zoom in bounded stages, ignore repeated input in flight and open a typed chooser at city scale',()=>{
@@ -87,8 +96,8 @@ test('the retained fleet garage restores the fleet overview before vehicle and c
  nav.remember({camera,scroll:36});
  nav.beginClusterZoom();nav.openGroup(['vehicle-a','vehicle-b']);nav.select('fleet','vehicle-a');nav=render();
  assert.equal(nav.view.truckId,'vehicle-a');
- assert.equal(nav.backToFleet('other-fleet'),false);
- assert.equal(nav.backToFleet('fleet'),true);
+ assert.equal(nav.backToProvider('other-fleet'),false);
+ assert.equal(nav.backToProvider('fleet'),true);
  nav=render();
  assert.equal(nav.view.truckId,'');
  assert.deepEqual(nav.restored,{camera,scroll:36});

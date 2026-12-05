@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directoryResultDetail,directorySelectedTruck,directoryVehicleRows,directoryMarkers,directoryProviderDocuments,directoryOptions,directoryProviderKind,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
+import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directoryPreferredCoverage,directoryResultDetail,directorySelectedTruck,directoryVehicleRows,directoryMarkers,directoryProviderDocuments,directoryOptions,directoryProviderKind,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
 const stop=(label,x)=>({label,point:[x,0]});
 const route=[stop('A',0),stop('B',1),stop('C',10)];
 const box={id:'box',name:'Box',number:'1',configuration:'Box',licence:false,ownership:false,permission:false,routes:[route]};
@@ -21,20 +21,24 @@ test('combined directory filters match one vehicle and one preferred corridor, i
  assert.deepEqual(match[0].trucks,[box]);assert.equal(directoryMarkers(match)[0].company,true);
  for(const filters of [{equipment:'Flat',from:'A'},{from:'A',to:'E'},{base:'Other'}])assert.equal(filterDirectory([fleet],{...emptyDirectoryFilters,...filters},'').length,0);
 });
-test('companies stay at their base with one truck; an independent truck keeps its own corridor pin',()=>{
+test('independent providers and fleets each reveal vehicle pins without moving their base anchor',()=>{
  const company={...fleet,trucks:[box]},independent={...company,name:'Owner',handle:'owner',company:false,trucks:[{...box,id:'owner-truck',number:'2'}]};
  const [companyPin,ownerPin]=directoryMarkers([company,independent]);
  assert.deepEqual(companyPin.point,company.base);assert.equal(companyPin.company,true);assert.equal(companyPin.truck,undefined);
  assert.equal(directorySelectedTruck(company,''),undefined);assert.equal(directorySelectedTruck(company,box.id),box);
  assert.equal(directorySelectedTruck(company,independent.trucks[0].id),undefined);
- assert.deepEqual(directoryMarkers([company],company,independent.trucks[0]),[companyPin]);
- assert.deepEqual(ownerPin.point,[5,0]);assert.equal(ownerPin.company,false);assert.equal(directorySelectedTruck(independent,''),independent.trucks[0]);
- assert.equal(directoryMarkerLabel(companyPin),'Fleet · @fleet');assert.equal(directoryMarkerLabel(ownerPin),'Owner · @owner · Box · 2');
+ assert.deepEqual(directoryMarkers([company],company)[0],companyPin);
+ assert.deepEqual(ownerPin.point,independent.base);assert.equal(ownerPin.company,false);assert.equal(directorySelectedTruck(independent,''),independent.trucks[0]);
+ const [driver,vehicle]=directoryMarkers([company,independent],independent);
+ assert.deepEqual(driver,ownerPin);assert.deepEqual(vehicle.point,[5,0]);
+ assert.equal(directoryMarkerLabel(companyPin),'Fleet · @fleet');assert.equal(directoryMarkerLabel(ownerPin),'Owner · @owner');
+ assert.equal(directoryMarkerLabel(vehicle),'Owner · @owner · Box · 2');
+ assert.deepEqual(directoryGroups(directoryMarkers([],{...independent,base:[5,0]})).map(directoryGroupKind),['driver','truck']);
  const sameCity={...ownerPin,point:companyPin.point};
  for(const [fleets,drivers] of [[1,1],[2,1],[1,2],[2,2]]){
   const members=[...Array.from({length:fleets},(_,i)=>({...companyPin,key:'fleet'+i})),...Array.from({length:drivers},(_,i)=>({...sameCity,key:'driver'+i}))];
   const groups=directoryGroups(members);
-  assert.deepEqual(groups.map(directoryGroupKind),['company','truck']);
+  assert.deepEqual(groups.map(directoryGroupKind),['company','driver']);
   assert.deepEqual(groups.map(g=>g.length),[fleets,drivers]);
   assert.ok(groups.every(g=>g.every(m=>m.company===g[0].company)));
  }
@@ -43,6 +47,13 @@ test('companies stay at their base with one truck; an independent truck keeps it
  const [filtered]=filterDirectory([personalFleet],{...emptyDirectoryFilters,operator:'Independent driver',equipment:'Box'},'');
  assert.equal(directoryFleet(filtered),true);assert.equal(directorySelectedTruck(filtered,''),undefined);
  assert.equal(filterDirectory([filtered],{...emptyDirectoryFilters,from:'A'},'')[0].totalTrucks,2);
+});
+test('preferred coverage keeps the selected vehicle’s public route and area separate',()=>{
+ const area=[stop('North',20),stop('Central',21),{label:'East',point:[20,1]}];
+ const vehicle={...box,areas:[area]},provider={...fleet,company:false,trucks:[vehicle],serviceRoutes:[flat.routes[0]]};
+ assert.deepEqual(directoryPreferredCoverage(provider),{routes:provider.serviceRoutes,areas:[area]});
+ assert.deepEqual(directoryPreferredCoverage(provider,vehicle),{routes:[route],areas:[area]});
+ assert.deepEqual(directoryPreferredCoverage({...provider,serviceRoutes:undefined}),{routes:[route],areas:[area]});
 });
 test('overlapping fleet trucks with identical makes have distinct identities within one transporter',()=>{
  const company={...fleet,trucks:[box,{...box,id:'second',number:'2'}]};
@@ -77,6 +88,15 @@ test('account results keep the public handle and vehicle number searchable in ei
  }
  assert.equal(directoryResultDetail(driver,'Independent driver'),'@freight-driver · LG-VEH-O05 · Independent driver');
  assert.equal(directoryResultDetail(fleet,'Fleet operator'),'@fleet · Fleet operator');
+});
+
+test('a basic provider can be found by handle without implying a published fleet size',()=>{
+ const basic={...fleet,name:'@independent',handle:'independent',company:false,hasPublicProfile:false,trucks:[],history:{brokers:0,deliveries:0}};
+ const [marker]=directoryMarkers([basic]);
+ assert.equal(directoryMarkerLabel(marker),'@independent');
+ assert.equal(directoryResultDetail(basic,'Independent driver'),'Independent driver');
+ assert.deepEqual(filterDirectory([basic],emptyDirectoryFilters,'@independent'),[basic]);
+ assert.deepEqual(filterDirectory([basic],{...emptyDirectoryFilters,fleetSize:'0'},''),[]);
 });
 
 test('public discovery matches the provider and a single published service corridor',()=>{

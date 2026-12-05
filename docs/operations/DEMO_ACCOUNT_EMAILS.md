@@ -9,6 +9,24 @@ email-code login can be used locally and live. The protected roster is
 owner inbox, full mappings, Auth snapshots, SMTP credentials and mail database
 backups out of Git and deployment artifacts.
 
+For the December 4 production inventory, use the protected
+`.local/dispatch-discovery-batch/production-roster/PRODUCTION-DEMO-ROSTER.md`.
+The ordinary marketplace cohort has 152 marked identities. Three separate
+private Play reviewers use the same owner-controlled alias pattern. The latest
+readback found no ordinary example brokerage, enterprise, Admin or Staff login.
+The local prepared brokerage and enterprise can rehearse their workflows today.
+The local Admin and Staff fixtures cover operational screens.
+
+To stage new hosted examples, bind each proposed email alias to a reviewed
+fixture key and role before provisioning. Check for existing Auth users, active
+workspaces, owner membership and trusted provenance. Use the supported Auth
+Admin operation with verified ownership and keep the real sign-in flow based on
+email codes. Seed the exact new workspace, review and approved relationship
+scope with separate data receipts. Keep private Play identities in their review
+scope. A live platform staff identity needs a separate permissions review and
+the smallest role that covers the intended test. Populate and verify the
+ordinary buyer workflows on local fixtures before the hosted release review.
+
 ## Applied scope and evidence
 
 - Live project `tpwyyzoqijjmbvsmmvcm`: 152 identities tagged

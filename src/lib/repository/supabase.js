@@ -132,6 +132,7 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     return {items:[],clusters:(data||[]).map(row=>row.payload||row),nextCursor:null,hasMore:false,pageSize};
   }
   const rows=[];
+  const ownerEvidence=new Map();
   let scanCursor=cursor,scanComplete=false,scanPages=0;
   while(rows.length<=pageSize&&!scanComplete&&scanPages<25){
     const {data,error}=await client.rpc('public_capacity_page',{
@@ -139,7 +140,10 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     });
     if(error)throw new Error('SUPABASE_PUBLIC_CAPACITY_FAILED',{cause:error});
     const batch=(data||[]).map(row=>row.payload||row);
-    rows.push(...batch.filter(row=>row.current_signal_geometry_visible!==false));
+    const candidates=batch.filter(row=>row.current_signal_geometry_visible!==false);
+    const evidence=await capacityOwnerEvidence(client,candidates.filter(row=>!ownerEvidence.has(row.provider_organization_id||row.provider_profile_id)));
+    for(const [id,owner] of evidence)ownerEvidence.set(id,owner);
+    rows.push(...candidates.filter(row=>ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.accountIsDemo===true));
     scanPages+=1;
     scanComplete=batch.length<=pageSize;
     const tail=batch.at(-1);
@@ -148,7 +152,6 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
   }
   const hasMore=rows.length>pageSize;
   const selected=rows.slice(0,pageSize);
-  const ownerEvidence=await capacityOwnerEvidence(client,selected);
   const items=selected.map(row=>{
     const recurring=(row.recurring_corridors||[]).map(signal=>({
       ...signal,geometry:signal.geometry==='RADIUS'?'RADIUS':'ROUTE',
@@ -161,13 +164,12 @@ export async function listSupabasePublicCapacityCursor(filters={},options={}){
     const capacityAge=capacityUpdatePresentation(row.updated_at);
     const currentGeometryVisible=row.current_signal_geometry_visible!==false;
     const locationAge=currentGeometryVisible?capacityUpdatePresentation(row.location_updated_at,{kind:'location'}):null;
-    const accountIsDemo=ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.accountIsDemo===true;
-    const preview=accountIsDemo&&row.example_itinerary===true;
-    const base={...row,planned_legs:preview?row.planned_legs:undefined,matched_routes:preview?row.matched_routes:undefined,example_itinerary:preview||undefined,...capacityContactProjection(row,accountIsDemo),provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
+    const preview=row.example_itinerary===true;
+    const base={...row,planned_legs:preview?row.planned_legs:undefined,matched_routes:preview?row.matched_routes:undefined,example_itinerary:preview||undefined,...capacityContactProjection(row,true),provider_kind:undefined,driver_documents:undefined,vehicle_documents:undefined,authorization_documents:undefined,
       recurring_corridors:recurring,current_route_points:validPlacePoints(row.current_route_points,row.availability_geometry==='ROUTE'?2:0),
       capacity_area_boundary:validPlacePoints(row.capacity_area_boundary,row.availability_geometry==='RADIUS'?3:0),
       driver_kind:driverKind,driver_kind_label:'Driver',
-      account_is_demo:accountIsDemo,
+      account_is_demo:true,
       owner_verification_badges:ownerEvidence.get(row.provider_organization_id||row.provider_profile_id)?.badges||[],
       driver_verification_badges:verificationBadges('DRIVER',row.driver_documents),
       truck_verification_badges:publicVehicleAuthorityBadges(row.authority,truckDocumentBadges(row.vehicle_documents,row.authorization_documents,row.vehicle_id,row.platform_number)),
@@ -235,7 +237,8 @@ function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
     route_points:validPlacePoints(signal.route_points,signal.geometry==='RADIUS'?0:2),
     area_boundary:validPlacePoints(signal.area_boundary,signal.geometry==='RADIUS'?3:0)
   }));
-  const nearCenterDistance=hasNear&&Number.isFinite(Number(row.location_lat))&&Number.isFinite(Number(row.location_lng))
+  const currentGeometryVisible=row.matched_preferred!==true&&row.current_signal_geometry_visible!==false;
+  const nearCenterDistance=hasNear&&currentGeometryVisible&&row.location_lat!=null&&row.location_lng!=null&&Number.isFinite(Number(row.location_lat))&&Number.isFinite(Number(row.location_lng))
     ?distanceBetweenKm({lat:nearLat,lng:nearLng},{lat:Number(row.location_lat),lng:Number(row.location_lng)}):null;
   const distance=nearCenterDistance==null?null
     :possibleDistanceRange(nearCenterDistance,Number(row.location_precision_km||20),BUSINESS_SEARCH_PRIVACY_KM);
@@ -255,7 +258,7 @@ function projectPrivateCapacityRow(row,hasNear,nearLat,nearLng){
     location_is_last_reported:locationAge.lastReported,
     accepts_full_load:Boolean(row.accepts_full_load),accepts_partial_load:Boolean(row.accepts_partial_load),
     accepts_multi_pick:Boolean(row.accepts_multi_pick),accepts_multi_drop:Boolean(row.accepts_multi_drop),
-    current_signal_geometry_visible:true,near_center_distance_km:nearCenterDistance};
+    current_signal_geometry_visible:currentGeometryVisible,near_center_distance_km:nearCenterDistance};
 }
 
 export async function listSupabaseAccountCapacity(actorId,emailDigest,filters={},options={}){
@@ -567,7 +570,7 @@ export async function getSupabaseDailyFeaturedProviders(date=ethiopiaDate()){
   const schedule=assignFeaturedSponsors(featuredSchedule(day,featureDate,providerKeys,aliases),sponsoredProviders);
   return {feature_date:featureDate,base_place:expo.title,expo_group:expo,week:regionalExpoWeekForDate(featureDate),
     headline:day.public_headline||'Daily Featured Transporters',
-    introduction:day.public_introduction||`Meet transporters based in ${expo.title}, then find their current vehicles in Open capacity.`,
+    introduction:day.public_introduction||'Meet the transport accounts in today’s showcase.',
     tiktok_url:day.tiktok_url,broadcast_start_time:schedule.config.dayStart,broadcast_end_time:schedule.config.dayEnd,
     schedule,walkthroughs:schedule.walkthroughs,sponsored_providers:sponsoredProviders,providers,published:true};
 }
@@ -610,13 +613,13 @@ export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate()){
       profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,...safe}=candidate;
     featured.push({...safe,provider_key:key,truck_key:key,
       public_capacity_available:Number(candidate.active_capacity_count)>0,
-      map_href:Number(candidate.active_capacity_count)>0?`/?provider=${encodeURIComponent(candidate.handle)}`:null,
+      map_href:Number(candidate.active_capacity_count)>0?`/?view=example&provider=${encodeURIComponent(candidate.handle)}`:null,
       position:slot.slot_position});
     providerKeys.push(key);aliases.set(`vehicle:${slot.vehicle_id}`,key);aliases.set(key,key);
   }
   const schedule=assignFeaturedSponsors(featuredSchedule(day,featureDate,providerKeys,aliases),sponsoredProviders);
   return {feature_date:featureDate,base_place:theme.label,expo_group:theme,week:[],theme,
     headline:day.public_headline||'Daily Featured Transport Providers',
-    introduction:day.public_introduction||'Meet the transport accounts in today’s showcase and explore the vehicles they publish.',
+    introduction:day.public_introduction||'Meet the transport accounts in today’s showcase.',
     tiktok_url:day.tiktok_url,tiktok_broadcast_status:day.tiktok_broadcast_status||'NOT_SCHEDULED',broadcast_start_time:schedule.config.dayStart,broadcast_end_time:schedule.config.dayEnd,schedule,walkthroughs:schedule.walkthroughs,sponsored_providers:sponsoredProviders,providers:featured,published:true};
 }

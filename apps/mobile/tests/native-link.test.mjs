@@ -2,6 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import queryString from 'query-string';
 import { normalizeNativeLink as normalize } from '../src/navigation/native-link.ts';
+import { customerAppLinkDestination,customerAppLinkHref,customerFleetSelection } from '../src/navigation/customer-app-link.ts';
+
+const linkId='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
+const otherId='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
+const taskOf=path=>new URL(path,'https://loadgistic.com').searchParams.get('continue');
 
 test('known public and protected destinations preserve identifiers without granting sessions', () => {
   const id='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
@@ -12,6 +17,8 @@ test('known public and protected destinations preserve identifiers without grant
   for (const route of ['shipment-detail','shipment-manage','visitor-shipment','support-chat']) assert.equal(normalize(`loadgistic://${route}?id=${id}`),`/${route}?id=${id}`);
   assert.equal(normalize('loadgistic:///account'),'/account');
   assert.equal(normalize('loadgistic:///?view=directory&q=Awash'),'/?view=directory&q=Awash');
+  assert.equal(normalize('https://loadgistic.com/?view=example'),'/?view=example');
+  assert.equal(normalize('/?view=example&workspace='+id),'/link-unavailable');
   assert.equal(normalize('loadgistic:///?view=unpublished'),'/link-unavailable');
 });
 test('the website Tracking entry opens link-and-code entry without granting access',()=>{
@@ -180,9 +187,78 @@ test('business Tracking links pass bounded selectors only to the authorized Trac
  const id='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
  for(const q of ['workspace='+id+'&connection='+id,'workspace='+id+'&vehicleId='+id+'&route='+id+'&report='+id,
    'workspace='+id+'&vehicleId='+id+'&route='+id+'&vehicle=LG-TRK-A']){
-  assert.equal(normalize('/app/business/tracking?'+q),'/business-tracking?'+q.replace('LG-TRK-A','LG-VEH-A'));
+  const destination='/business-tracking?'+q.replace('LG-TRK-A','LG-VEH-A');
+  assert.equal(normalize('/app/business/tracking?'+q),customerAppLinkHref('/account',destination));
+  assert.equal(normalize('/business-tracking?'+q),destination);
  }
  for(const q of ['role=broker','report='+id,'workspace='+id+'&connection=invalid','workspace='+id+'&connection='+id+'&code=absent'])
   assert.equal(normalize('/business-tracking?'+q),'/link-unavailable');
  assert.equal(normalize('/?view=private&workspace='+id+'&partners=connections'),'/?view=private&workspace='+id+'&partners=connections');
+});
+
+test('customer HTTPS routes reach their exact native task and preserve validated record identity',()=>{
+ const cases=[
+  ['/app/business/tracking','/business-tracking'],['/app/business/tracking?page=3','/business-tracking?page=3'],
+  [`/app/business/tracking/${linkId.toUpperCase()}?page=3&workspace=${otherId}`,`/business-shipment?page=3&workspace=${otherId}&id=${linkId}`],
+  ['/app/provider-shipments','/shipments'],[`/app/provider-shipments/${linkId}`,`/shipment-detail?id=${linkId}`],
+  ['/app/business/account','/business-account'],['/app/support','/support'],
+  [`/app/support?conversation=${linkId}`,`/support-chat?id=${linkId}`],
+  ['/app/support?new=1&category=GPS_SETUP','/support?category=GPS_SETUP'],['/app/verification','/documents'],
+  ['/app/fleet','/fleet'],['/app/home/vehicles','/fleet'],
+  [`/app/fleet/${linkId}?view=documents`,`/fleet?view=documents&id=${linkId}`],
+ ];
+ for(const [url,task] of cases){
+  assert.equal(normalize('https://loadgistic.com'+url),customerAppLinkHref('/account',task),url);
+  assert.equal(taskOf(normalize(url)),task,url);
+  assert.equal(normalize(normalize(url)),normalize(url),url);
+ }
+ assert.equal(normalize('https://loadgistic.com/app/home'),'/account');
+ assert.deepEqual(customerFleetSelection(linkId.toUpperCase(),'location'),{id:linkId,view:'location'});
+ assert.equal(customerFleetSelection(linkId,'unpublished'),null);
+ assert.equal(customerFleetSelection([linkId],'documents'),null);
+});
+
+test('customer links reject unrelated descendants and arbitrary continuations before sign-in',()=>{
+ for(const path of [
+  '/app/home?tab=unpublished','/app/provider-shipments/new','/app/fleet/drivers/new','/admin','/admin/operations','/staff',
+  `/app/business/tracking/${linkId}/proof`,`/app/business/tracking/${linkId}?workspace=unknown`,
+  `/app/business/tracking/${linkId}?token=private`,`/app/business/tracking/${linkId}?id=${linkId}`,
+  `/app/business/tracking/${linkId}?page=10001`,`/app/business/tracking/${linkId}?page=1&page=2`,
+  `/app/provider-shipments/${'z'.repeat(8)}${linkId.slice(8)}`,`/app/provider-shipments/${linkId}?code=private`,
+  `/app/provider-shipments/${linkId}%2Fextra`,`/app/fleet/${linkId}?view=edit`,`/app/support?conversation=${linkId}&before=${otherId}`,
+  '/app/support?new=1&category=ACCOUNT','/app/verification?redirect=/admin',
+ ])assert.equal(normalize('https://loadgistic.com'+path),'/link-unavailable',path);
+ for(const target of ['/admin','/staff','https://external.example','//external.example',`/shipment-detail?id=${linkId}&role=ADMIN`,
+  `/business-tracking?connection=${linkId}`,`/fleet?id=${linkId}&view=admin`, '/shipment-detail?id=bad']){
+  for(const entry of ['/account','/workspaces'])assert.equal(normalize(entry+'?'+new URLSearchParams({from:'app-link',continue:target})),'/link-unavailable',target);
+ }
+});
+
+test('post-login route is authorized by the selected audience and business workspace',()=>{
+ const original={id:linkId,permissions:{capacity:true,tracking:true}},other={id:otherId,permissions:{capacity:false,tracking:true}};
+ const create=(user,state='ACTIVE')=>({state,user:{usernameChosen:true,businessWorkspaces:[],...user}});
+ const driver=create({role:'DRIVER',operatingModel:'COMPANY_DRIVER',canManageFleet:false});
+ const fleet=create({role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true});
+ const business=create({role:'CUSTOMER',selectedBusinessWorkspace:original,businessWorkspaces:[original,other]});
+ const shipment=`/business-shipment?id=${linkId}&workspace=${otherId}`;
+ const provider=`/shipment-detail?id=${linkId}`;
+ const fleetDetail=`/fleet?id=${linkId}&view=location`;
+ assert.equal(customerAppLinkDestination(fleet,provider),provider);
+ assert.equal(customerAppLinkDestination(driver,provider),provider);
+ assert.equal(customerAppLinkDestination(fleet,fleetDetail),fleetDetail);
+ assert.equal(customerAppLinkDestination(driver,fleetDetail),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(business,provider),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(business,shipment),customerAppLinkHref('/workspaces',shipment));
+ assert.equal(normalize(customerAppLinkHref('/workspaces',shipment)),customerAppLinkHref('/workspaces',shipment));
+ assert.equal(customerAppLinkDestination(business,shipment,false),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(create({...business.user,selectedBusinessWorkspace:other}),shipment,false),shipment);
+ assert.equal(customerAppLinkDestination(create({...business.user,businessWorkspaces:[original]}),shipment),'/link-unavailable');
+ const linkedRoute=`/business-tracking?workspace=${other.id}&route=${linkId}&vehicleId=${linkId}&vehicle=LG-VEH-01`;
+ assert.equal(customerAppLinkDestination(business,linkedRoute),'/link-unavailable');
+ const linkedDetail=shipment+`&route=${linkId}&vehicleId=${linkId}&vehicle=LG-VEH-01`;
+ assert.equal(customerAppLinkDestination(create({...business.user,selectedBusinessWorkspace:other}),linkedDetail),shipment);
+ assert.equal(customerAppLinkDestination(business,`/business-shipment?id=${linkId}`),`/business-shipment?id=${linkId}&workspace=${original.id}`);
+ for(const role of ['ADMIN','SUPPORT'])assert.equal(customerAppLinkDestination(create({role}),'/support'),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(create({role:'DRIVER'},'JOIN_FLEET'),provider),'');
+ assert.equal(customerAppLinkDestination(create({...fleet.user,usernameChosen:false}),fleetDetail),'');
 });

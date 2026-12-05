@@ -4,7 +4,7 @@
   "status": "copy_revision_pending_owner_review",
   "appName": "Loadgistic",
   "shortDescription": "Plan freight with your transporters. Keep your customers informed.",
-  "fullDescription": "See which vehicles have room on the routes you need. Once you agree on a load, follow it from pickup to delivery.\n\nPLAN WITH YOUR TRANSPORTERS\nLicensed freight brokers and enterprises can see available space, planned routes, and approximate vehicle locations shared with their business in the Private Capacity Network. Find or invite transporters from your workspace. Contact your transporter directly to confirm availability and terms.\n\nSHARE AVAILABLE SPACE\nIndependent drivers can manage availability and routes for a vehicle they own or have permission to operate. Fleet operators can organize vehicles, assign drivers, and choose who sees each vehicle’s capacity. Assigned drivers can update the vehicle they drive when their fleet gives them access.\n\nKEEP CUSTOMERS INFORMED\nOnce the work is agreed, follow shipment progress and shared delivery proof. Give an authorized customer an expiring tracking link and a separate code.\n\nLocation sharing is optional and requires permission. Transporters choose who sees their vehicles’ approximate locations. If you choose Phone for an active shipment and allow background location, updates can continue when the app is in the background. Transport providers can also ask Loadgistic to help connect a compatible GPS tracker. Notifications are optional. Arrange transport and payment directly with the provider.\n\nAvailable in English, Amharic, Afaan Oromo, and Somali.",
+  "fullDescription": "See which vehicles have room on the routes you need. Once you agree on a load, follow it from pickup to delivery.\n\nPLAN WITH YOUR TRANSPORTERS\nLicensed freight brokers and enterprises can see available space, planned routes, and approximate vehicle locations shared with their business in the Dispatch Vehicles workspace. Find or invite transporters from your workspace. Contact your transporter directly to confirm availability and terms.\n\nSHARE AVAILABLE SPACE\nIndependent drivers can manage availability and routes for a vehicle they own or have permission to operate. Fleet operators can organize vehicles, assign drivers, and choose who sees each vehicle’s capacity. Assigned drivers can update the vehicle they drive when their fleet gives them access.\n\nKEEP CUSTOMERS INFORMED\nOnce the work is agreed, follow shipment progress and shared delivery proof. Give an authorized customer an expiring tracking link and a separate code.\n\nLocation sharing is optional and requires permission. Transporters choose who sees their vehicles’ approximate locations. If you choose Phone for an active shipment and allow background location, updates can continue when the app is in the background. Transport providers can also ask Loadgistic to help connect a compatible GPS tracker. Notifications are optional. Arrange transport and payment directly with the provider.\n\nAvailable in English, Amharic, Afaan Oromo, and Somali.",
   "featureGraphic": {
     "source": "resources/marketing/google-play/feature-graphic.svg",
     "export": "feature-graphic-1024x500.png",
@@ -38,13 +38,13 @@
       "title": "See capacity from your transporters",
       "altText": "An authorized private capacity map with signals from the transporters sharing with this synthetic recipient.",
       "status": "awaiting_final_standalone_capture",
-      "draftObservation": "Check sign-in and signup on compact Android screens before capturing Private Capacity Network. See WEB-MOB-019.",
+      "draftObservation": "Show the signed-in Dispatch Vehicles tab with current, upcoming and preferred coverage distinct. Verify compact layouts before capture.",
       "captureRequirement": "Capture the authorized synthetic shared map after normal reviewer access; never lead with an empty email-entry form or reveal an email/code."
     },
     {
       "id": "01-capacity",
       "title": "Find room for your next load",
-      "altText": "A preview map with clearly labeled example vehicles, transporter search and vehicle filters.",
+      "altText": "The signed-out Dispatch Vehicles preview with representative example capacity. Discover Transporters can be captured separately if needed.",
       "status": "awaiting_final_standalone_capture"
     },
     {
@@ -83,11 +83,11 @@
     "source": "Actual Android display at this resolution, without cropping, stretching or invented UI.",
     "privacy": "Use public or private synthetic records only. Exclude credentials, private contact addresses, developer menus and overlays.",
     "requiredEvidence": "Source build/commit, exact image hash, actual device/capture dimensions, visible workflow, privacy inspection and owner review. Refresh from the final standalone binary before submission.",
-    "presentationReview": "October13 UI cleanup is local and awaiting owner visual approval. Earlier code7 captures predate the revised cards, search panel and map coverage; do not treat browser preview screenshots as final Android store exports."
+    "presentationReview": "For each candidate, compare each asset in Play Console with the current Android screen, role, navigation and labels. Capture any needed replacements from the installed candidate. Verify the shared store listing from Internal and Closed tester accounts."
   },
   "releaseNotes": {
     "status": "draft_for_next_verified_binary",
-    "text": "Find transporters by service area and verification. Manage partners in the Private Capacity Network and see space on current and upcoming trips. Open supported Loadgistic web links in the app."
+    "text": "Discover Transporters by service coverage. See space on current and upcoming trips in Dispatch Vehicles. Open supported Loadgistic web links in the app."
   },
   "references": [
     "https://support.google.com/googleplay/android-developer/answer/9866151?hl=en",

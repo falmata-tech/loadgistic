@@ -8,7 +8,7 @@ import {PublicIdentityImage} from './public-identity-image';
 import styles from './featured-sponsors.module.css';
 
 type Sponsor={sponsor_kind:string;name:string;handle?:string;description?:string;profile_image_url?:string;website_url?:string;phone?:string};
-export function FeaturedSponsors({providers}:{providers:Sponsor[]}){
+export function FeaturedSponsors({providers,showEmpty=false}:{providers:Sponsor[];showEmpty?:boolean}){
   const {t}=useTranslation();
   const [index,setIndex]=React.useState(0),[paused,setPaused]=React.useState(false);
   const [reduced,setReduced]=React.useState(false);
@@ -27,7 +27,10 @@ export function FeaturedSponsors({providers}:{providers:Sponsor[]}){
     },8000);
     return ()=>window.clearInterval(timer);
   },[count,paused,reduced]);
-  if(!count)return null;
+  if(!count)return showEmpty?<aside className={`${styles.panel} ${styles.empty} expo-sponsored-rail`} aria-label={t('Sponsors')}>
+    <div className={styles.top}><h3><Text message="Sponsors"/></h3></div>
+    <p className={styles.note}><Text message="No sponsors are scheduled for this programme."/></p>
+  </aside>:null;
   const current=index%count,sponsor=providers[current],advertiser=sponsor.sponsor_kind==='ADVERTISER';
   const step=(direction:number)=>{setIndex((current+count+direction)%count);setPaused(true);};
   return <aside className={styles.panel+' expo-sponsored-rail'} ref={rail} aria-label={t('Sponsors')}>
