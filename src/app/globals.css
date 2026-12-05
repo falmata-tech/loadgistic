@@ -4233,6 +4233,7 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .about-install{display:none}
 .app-install-page{max-width:36rem}
 .app-install-page .button{width:fit-content;min-height:44px}
+.app-install-actions{display:flex;flex-wrap:wrap;gap:10px}
 [data-pwa-installed=true] [data-pwa-install-link]{display:none!important}
 @media(display-mode:standalone){[data-pwa-install-link]{display:none!important}}
 .google-play-link{display:inline-flex;align-items:center;justify-content:center;width:136px;min-height:52px;padding:0!important;border-radius:9px;justify-self:start}

@@ -220,6 +220,22 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await nativePage.getByRole('button',{name:'Weekly corridor',exact:true}).click();
   await expect(nativePage).toHaveURL(url=>url.searchParams.get('originPlaceRef')==='builtin:addis ababa'&&url.searchParams.get('view')==='private');
   await nativePage.screenshot({path:info.outputPath('expo-reopened-lane-390.png')});
+
+  await webPage.goto('/app/business/account');
+  const webExamples=webPage.getByRole('switch',{name:'Hide example accounts'});
+  await expect(webExamples).not.toBeChecked();
+  await webExamples.check();
+  await expect(webExamples).toBeChecked();
+  await webPage.goto('/?view=private');
+  await expect(webPage.getByRole('link',{name:'Explore example vehicles'})).toHaveCount(0);
+  await nativePage.goto('/business-account');
+  await nativePage.getByRole('button',{name:'Account details',exact:true}).click();
+  const nativeExamples=nativePage.getByRole('switch',{name:'Hide example accounts'});
+  await expect(nativeExamples).toBeChecked();
+  await nativeExamples.click();
+  await expect(nativeExamples).not.toBeChecked();
+  await webPage.goto('/?view=private');
+  await expect(webPage.getByRole('link',{name:'Explore example vehicles'})).toBeVisible();
  }catch(error){
   testFailure=error;
   throw error;

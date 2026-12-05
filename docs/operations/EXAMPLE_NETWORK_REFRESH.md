@@ -4,13 +4,14 @@ Use the same example accounts that visitors and signed-in testers will open. Aft
 
 ## Local development
 
-Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in All Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted truck in the private workspace. Check that a new customer can still start with an empty network. In the directory, only published preferred corridors belong on a truck's card. A private photo belongs to a specific trip and requires the appropriate grant.
+Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in Discover Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted vehicle in Dispatch Vehicles. Check that a new customer can start with an empty network. Only published preferred coverage belongs on a vehicle's directory card. A private photo belongs to a specific trip and requires the appropriate grant.
 
-The initial local fixture setup lists only the reviewed, published example
-provider pages. Refreshing existing examples preserves a provider's later
-opt-out. Verify an ordinary published transporter alongside a marked example.
-Both may show public truck identity. Only the marked example can share a
-capacity report into the visitor preview.
+Check a basic listing alongside a published full profile and a marked example.
+Every eligible transporter has a basic directory listing. Full-profile vehicle
+identity, service coverage and chosen contacts follow the published profile.
+Only trusted example capacity appears in the visitor preview. Confirm that
+**Hide example accounts** removes examples from signed-in browse and partner
+screens while leaving existing Tracking reachable.
 
 Every deployment includes an all-vehicle generation. Each active example keeps
 its vehicle identity, audience and report history. The new report has an actual

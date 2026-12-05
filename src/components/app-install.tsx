@@ -41,7 +41,7 @@ export function GooglePlayLink({onOpen}:{onOpen?:()=>void}){
 export function AndroidInstallLinks(){
  return <section className="container app-install-page stack" aria-labelledby="android-install-title">
   <h2 id="android-install-title"><Text message="Android app"/></h2>
-  <div className="button-row">
+  <div className="app-install-actions">
    <a className="button" href={closedPlayUrl}><Text message="Join Android closed testing"/></a>
    <a className="button secondary" href={playListingUrl}><Text message="Open Google Play listing"/></a>
   </div>
