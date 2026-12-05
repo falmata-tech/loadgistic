@@ -4062,6 +4062,10 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .capacity-filter-section-body>.capacity-truck-location-filter>legend{padding:0}
 .capacity-filter-section-body>.capacity-route-filter{background:#fff}
 .capacity-filter-section-body>.capacity-route-filter legend{color:#0b1d3a}
+.capacity-filter-dialog [data-query-shape="ROUTE"]>fieldset,.capacity-filter-dialog .capacity-main-route{grid-column:1/-1;min-width:0}
+.capacity-filter-dialog .capacity-main-route{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.capacity-filter-dialog .capacity-main-route .form-group>label{flex-wrap:wrap}
+.capacity-filter-dialog .capacity-main-route .place-combobox input{width:100%;min-width:0}
 .capacity-signal-group h3{display:flex;align-items:center;gap:8px}
 .capacity-signal-group h3>svg{width:19px;height:19px;flex:0 0 auto;color:#155eef}
 .capacity-journey-fields{min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px;margin:0}

@@ -1,4 +1,5 @@
 {
+  "Not shared": "Lama wadaagin",
   "No vehicles match this preferred coverage.": "Gaadiid ku habboon aaggan adeegga lama helin.",
   "Join Android closed testing": "Ku biir tijaabada xiran ee Android",
   "Open Google Play listing": "Fur bogga Google Play",
@@ -1314,7 +1315,7 @@
   "Help customers plan and track their freight": "Ka caawi macaamiisha inay qorsheeyaan rarkooda oo la socdaan halka uu marayo",
   "Help me find transport": "Gaadiid ii raadiya",
   "Help one customer at a time.": "Hal macmiil markiiba caawi.",
-  "Help people recognize the driver behind the vehicle. Your photo may appear in public capacity and Featured.": "Dadka tus darawalka gaariga wada. Sawirkaagu wuxuu ka muuqan karaa suuqa furan iyo bandhigga.",
+  "Your photo helps transport partners identify you. It may also appear in Featured.": "Sawirkaagu wuxuu ka caawiyaa wada-hawlgalayaasha gaadiidka inay ku gartaan. Waxa kale oo uu ka muuqan karaa qaybta la soo xulay.",
   "Help with your account, vehicles or shipments.": "Caawin ku saabsan akoonkaaga, gaadiidkaaga ama rarkaaga.",
   "Hide past requests": "Qari codsiyadii hore",
   "Hide reported content": "Qari waxa laga soo cawday",

@@ -12,7 +12,7 @@ const id=key=>pilotUuid('corridors-test/'+key);
 const preferences=exampleFleetPreferences();
 function receipt(){
  return {rows:hostedExampleInventory.filter(v=>preferences.has(v.key)).map(v=>({
-  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:312,
+  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:323,
   facts:{owner:id(v.owner),handle:'hosted-example-'+v.owner,page:id(v.organization),excluded:null,
    stops:preferences.get(v.key)[0].stops.map((place_ref,index)=>({place_ref,label:place_ref,lng:index,lat:index})),routes:[]}
  }))};
@@ -26,7 +26,7 @@ test('the offline receipt and plan are bound to the exact 117 source vehicles ac
  assert.match(sql,/provider_capacity_place_points/);
  assert.match(sql,/business_vehicle_review_scope/);
  assert.match(sql,/s\.owner_key is distinct from w\.owner/);
- assert.match(sql,/p\.directory_listed is not true/);
+ assert.doesNotMatch(sql,/p\.directory_listed is not true/);
  const data=receipt();
  data.rows[0].facts.routes.push(sampleRoute);
  data.rows[1].facts.excluded='DIRECTORY_UNPUBLISHED';
@@ -55,17 +55,17 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>hostedCorridorSql(plan),/PLAN_CHANGED/);
 });
 
-test('the owner can review prior inspection receipts while the corridor packet requires schema 312',()=>{
- for(const observed of [310,311,312]){
+test('the owner can review prior inspection receipts while the corridor packet requires schema 323',()=>{
+ for(const observed of [310,311,312,323]){
   const data=receipt();
   for(const row of data.rows)row.schema=observed;
   const plan=planHostedCorridors(data,...meta);
   assert.equal(plan.observedSchema,observed);
-  assert.equal(plan.schema,312);
-  assert.match(hostedCorridorSql(plan),/is distinct from 312/);
-  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 312/);
-  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=312/);
-  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=312/);
+  assert.equal(plan.schema,323);
+  assert.match(hostedCorridorSql(plan),/is distinct from 323/);
+  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 323/);
+  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=323/);
+  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=323/);
   assert.match(hostedCorridorSql(plan),/\|\|'-hosted-'\|\|'corridor-test'/);
  }
 });

@@ -1,4 +1,5 @@
 {
+  "Not shared": "አልተጋራም",
   "No vehicles match this preferred coverage.": "ከመደበኛው የአገልግሎት ክልል ጋር የሚዛመድ ተሽከርካሪ የለም።",
   "Join Android closed testing": "የአንድሮይድ ዝግ ሙከራን ይቀላቀሉ",
   "Open Google Play listing": "በጉግል ፕሌይ ይክፈቱ",
@@ -2449,7 +2450,7 @@
   "Refresh vehicle location": "የተሽከርካሪውን አካባቢ ያድሱ",
   "Share vehicle location": "የተሽከርካሪውን አካባቢ ያጋሩ",
   "Vehicle location": "ተሽከርካሪው ያለበት አካባቢ",
-  "Help people recognize the driver behind the vehicle. Your photo may appear in public capacity and Featured.": "ሰዎች የተሽከርካሪውን ሹፌር እንዲያውቁ ያግዟቸው። ፎቶዎ በክፍት ጭነት ቦታና በተመረጡ ተሽከርካሪዎች ገጽ ሊታይ ይችላል።",
+  "Your photo helps transport partners identify you. It may also appear in Featured.": "ፎቶዎ የመጓጓዣ አጋሮችዎ እንዲለዩዎት ይረዳቸዋል። ፎቶዎ በተመረጡ አቅራቢዎች ክፍልም ሊታይ ይችላል።",
   "Daily Featured Vehicles": "የዕለቱ የቀረቡ ተሽከርካሪዎች",
   "A rotating showcase, not a ranking. Programme times are not vehicle availability.": "ተሽከርካሪዎች በተራ ይቀርባሉ፤ የደረጃ ውድድር አይደለም። የፕሮግራሙ ሰዓት ተሽከርካሪው ነፃ የሚሆንበትን ጊዜ አያመለክትም።",
   "Vehicle showcase": "የተሽከርካሪ ትውውቅ",

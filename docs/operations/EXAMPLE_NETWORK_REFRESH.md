@@ -63,6 +63,19 @@ After an approved release, reload the directory and signed-out preview against t
 
 The data operation aborts on a changed binding or a failed readback. An ambiguous network result needs a fresh readback before any retry. For an application rollback, keep permission and photo isolation in place and use the reviewed prior deployment. Restore only the affected example fields against the exact report and current revision. A later driver edit needs a new review. Never roll back newer customer operations or restore production from the rehearsal database.
 
+### Four-vehicle preferred coverage follow-up
+
+The earlier hosted corridor packet covered 74 of the 78 listed fleet vehicles in its readback. Local schema 323 confirmed the coverage below. Verify these exact vehicle numbers again against the target environment before deciding whether any hosted change is needed.
+
+| Vehicle number | Preferred coverage decision |
+| --- | --- |
+| `LG-VEH-F0102` | Reuse the authored Holeta → Addis Ababa → Sebeta route. Keep the fleet-wide corridor it inherits. |
+| `LG-VEH-F0108` | Reuse the authored Addis Ababa → Debre Birhan → Dessie route. Keep the fleet-wide corridor it inherits. |
+| `LG-VEH-6F3C48777D` | Keep the valid five-point Addis Ababa preferred area. Local Discover shows it as an area. Verify hosted area readback after migration 313 before considering a change. |
+| `LG-VEH-4841B152BB` | The local-only refresh adds a stable Lekwuanda → Addis Ababa preferred corridor for this exact vehicle and fleet. The same catalog stops appear in the fixture's current local trip. The two records remain independent. |
+
+Current and planned trips describe operations in Dispatch. Preferred routes and areas describe usual service in Discover. Keep the existing hosted compiler inventory and use a separately reviewed packet if a hosted preferred record needs to be added. Check each vehicle's owner, assignment, current preferred state and public projection before any write.
+
 ## Optional sample shipment ratings
 
 The shipment-history packet has a separate scope from the 145-vehicle generation. It demonstrates ten completed, status-only agreements on the example profile for Dawit Mekonnen Transport. One operator-owned enterprise requests the agreements. The assigned driver accepts each agreement and records loading and unloading. The enterprise approves each handover and submits a star rating. The public profile explains that its vehicles and shipment history are samples. The demonstration has no written customer feedback. A loading event may create a capacity reminder for the sample driver. The packet first requires an empty reminder slot, records the exact new reminder in its receipt and clears only that generated reminder within the transaction. The vehicle's capacity report stays intact.
