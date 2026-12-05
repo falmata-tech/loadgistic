@@ -237,7 +237,7 @@ export async function getAdminFeaturedProviderDay(user,date){
   const {data,client,featureDate,expo}=await readFeaturedDay(user,date);
   const {providerCandidates,sponsorships}=sponsorCatalogue(data);
   const day=data?.day||null;const slots=data?.slots||[];
-  const allCandidates=await loadFeaturedTruckCandidates(client,featureDate,providerCandidates);
+  const allCandidates=await loadFeaturedTruckCandidates(client,featureDate,providerCandidates,{includePreviewSignals:false});
   const selectedIds=new Set(slots.map(slot=>slot.vehicle_id));
   const byAccount=new Map();
   for(const candidate of allCandidates){

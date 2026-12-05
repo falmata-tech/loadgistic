@@ -6,6 +6,7 @@ begin
  loop
   next_handle:=previous_handle;
   for listing in select * from public.transporter_directory_page(previous_handle,'') loop
+   if listing->>'handle'<=next_handle then raise exception 'NON_CANONICAL_OR_DUPLICATE_DIRECTORY_CURSOR';end if;
    next_handle:=listing->>'handle';
    for vehicle_id in select (truck->>'id')::uuid from jsonb_array_elements(listing->'trucks') truck loop
     if vehicle_id=any(seen) then raise exception 'VEHICLE_LISTED_UNDER_MULTIPLE_ACCOUNTS';end if;
@@ -21,6 +22,23 @@ begin
   previous_handle:=next_handle;
  end loop;
 end $affiliation$;
+do $rename$
+declare owner uuid:=gen_random_uuid(); provider uuid:=gen_random_uuid();
+ original text:='zz-discover-retired-'||left(owner::text,8);
+ canonical text:='zy-discover-current-'||left(owner::text,8);
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(owner,'directory-rename-'||owner||'@example.invalid',now());
+ update public.profiles set active=true,role='DRIVER' where id=owner;
+ insert into public.provider_profiles(id,user_id,business_name,handle) values(provider,owner,'Directory rename fixture',original);
+ insert into public.company_pages(provider_profile_id,published) values(provider,false);
+ update public.provider_profiles set handle=canonical where id=provider;
+ if not exists(select 1 from public.account_public_handles where handle=original and subject_id=provider) then
+  raise exception 'RENAMED_TEST_HANDLE_RESERVATION_MISSING';end if;
+ if (select count(*) from public.transporter_directory_page('',canonical) d where d->>'handle'=canonical)<>1
+  or exists(select 1 from public.transporter_directory_page('',original))
+  or exists(select 1 from public.transporter_directory_page(canonical,'') d where d->>'handle'=canonical)
+  then raise exception 'RETIRED_HANDLE_DUPLICATES_DISCOVERY_PROVIDER';end if;
+end $rename$;
 do $test$
 declare owner_id uuid; profile_id uuid; account_handle text; result jsonb; truck jsonb; original jsonb;
  buyer uuid:=gen_random_uuid();buyer_workspace uuid;provider_connection uuid;member_revision bigint;

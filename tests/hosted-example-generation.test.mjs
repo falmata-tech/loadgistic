@@ -47,7 +47,7 @@ test('recurring plan binds all 143 standard and two different privately isolated
  assert.ok(entries.filter(e=>e.catalogChange).every(e=>e.catalogChange.controller_id===e.ids.owner&&e.catalogChange.vehicle_id===e.ids.vehicle));
  assert.ok(captureHostedGeneration(planOf(rows)).startsWith('begin read only;'));
  for(const options of [{},{commit:true},{restore:true},{commit:true,restore:true}])
-  assert.match(hostedGenerationSql(planOf(rows),beforeOf(rows),options),/is distinct from 323 then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
+  assert.match(hostedGenerationSql(planOf(rows),beforeOf(rows),options),/is distinct from 324 then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
 });
 test('role, reporter, provenance, audience and complete inventory are required to propose any writes',()=>{
  const rows=inventory(),single=(patch,key=rows[0].key)=>rows.map(r=>r.key===key?{...r,...patch}:r);

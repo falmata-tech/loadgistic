@@ -224,7 +224,10 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await webPage.goto('/app/business/account');
   const webExamples=webPage.getByRole('switch',{name:'Hide example accounts'});
   await expect(webExamples).not.toBeChecked();
-  await webExamples.check();
+  const visibilitySaved=(target:Page)=>target.waitForResponse(response=>new URL(response.url()).pathname==='/api/account/example-visibility'&&response.request().method()==='POST');
+  const webSaved=visibilitySaved(webPage);
+  await webExamples.click();
+  expect((await webSaved).status()).toBe(200);
   await expect(webExamples).toBeChecked();
   await webPage.goto('/?view=private');
   await expect(webPage.getByRole('link',{name:'Explore example vehicles'})).toHaveCount(0);
@@ -232,7 +235,9 @@ test('a broker saves a private lane in Chrome and reopens it in Expo',async({bro
   await nativePage.getByRole('button',{name:'Account details',exact:true}).click();
   const nativeExamples=nativePage.getByRole('switch',{name:'Hide example accounts'});
   await expect(nativeExamples).toBeChecked();
+  const nativeSaved=visibilitySaved(nativePage);
   await nativeExamples.click();
+  expect((await nativeSaved).status()).toBe(200);
   await expect(nativeExamples).not.toBeChecked();
   await webPage.goto('/?view=private');
   await expect(webPage.getByRole('link',{name:'Explore example vehicles'})).toBeVisible();

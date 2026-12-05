@@ -9,7 +9,7 @@ import {LOADGISTIC_PROJECT} from './lib/security-advisor.mjs';
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const hash=/^[0-9a-f]{64}$/;
-const schema=323;
+const schema=324;
 const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
 const json=value=>quote(JSON.stringify(value))+'::jsonb';
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');

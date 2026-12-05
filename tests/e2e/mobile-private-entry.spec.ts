@@ -3,6 +3,8 @@ import {test,expect} from './browser-test';
 const preview=process.env.EXPO_WEB_BASE_URL||'http://localhost:8084';
 test('Expo discovery and private example map keep business signup reachable at phone sizes',async({page},info)=>{
  test.skip(info.project.name!=='mobile-chromium');test.setTimeout(120_000);
+ const duplicateKeys:string[]=[];
+ page.on('console',event=>{if(event.text().includes('Encountered two children with the same key'))duplicateKeys.push(event.text());});
  const privateReads:string[]=[];page.on('request',r=>{const path=new URL(r.url()).pathname;if(/^\/api\/(?:business-workspaces\/[^/]+\/capacity|mobile\/(?:visitor\/capacity|account-capacity))/.test(path))privateReads.push(path);});
  for(const width of [390,320]){
   await page.setViewportSize({width,height:width===320?640:844});await page.goto(preview+'/');
@@ -52,5 +54,6 @@ test('Expo discovery and private example map keep business signup reachable at p
   await expect(page.getByText('Sign in to see vehicles your transport partners share with you.',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('radio',{name:'Plan freight with your transporters',exact:true})).toHaveAttribute('aria-checked','true');
  }
+ expect(duplicateKeys).toEqual([]);
  expect(privateReads).toEqual([]);
 });

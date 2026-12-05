@@ -10,7 +10,7 @@ const expect=baseExpect.configure({timeout:20000});
 test.use({trace:'off',screenshot:'off',video:'off',actionTimeout:15000,navigationTimeout:30000});
 
 test('Featured staff save and publish an isolated manual day and manage its sponsor with current authority',async({page,baseURL},info)=>{
- test.setTimeout(180000);const db=localAuditService(),ids:string[]=[];
+ test.setTimeout(240000);const db=localAuditService(),ids:string[]=[];
  const date=new Date(Date.UTC(2085,0,1)+randomInt(0,3650)*86400000).toISOString().slice(0,10);
  const marker='Synthetic programme '+randomUUID().slice(0,8);let stage='SETUP',logout:(()=>Promise<unknown>)|undefined,placementId='',sponsorId='';
  const diagnosticFile=info.outputPath('featured-control-diagnostics.json');mkdirSync(path.dirname(diagnosticFile),{recursive:true});
@@ -52,8 +52,10 @@ test('Featured staff save and publish an isolated manual day and manage its spon
     await control.getByLabel('AM/PM').selectOption(time.period);
    }
   }
-  phase('PUBLISH');await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST'),page.getByRole('button',{name:'Publish this day',exact:true}).click()]);
-  await expect(page.getByText('Daily feature published.',{exact:true})).toBeVisible();
+  phase('PUBLISH_POST');
+  const [publication]=await Promise.all([page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST',{timeout:60_000}),page.getByRole('button',{name:'Publish this day',exact:true}).click({noWaitAfter:true})]);
+  expect(publication.status()).toBe(303);
+  phase('PUBLISH_SAVED');await expect(page.getByText('Daily feature published.',{exact:true})).toBeVisible({timeout:45_000});
   day=checked(await db.from('featured_provider_days').select('id,status,selection_source,target_count').eq('feature_date',date).single());expect(day.status).toBe('PUBLISHED');
   const feature=await getDailyFeaturedProviders(date);expect(feature.providers).toHaveLength(2);expect(feature.headline).toBe(marker);
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();await expect(editor.getByRole('button',{name:'Manual',exact:true})).toHaveClass('active');

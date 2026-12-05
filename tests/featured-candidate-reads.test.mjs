@@ -93,3 +93,11 @@ test('Featured route facts come from each exact assigned truck rather than provi
  assert.equal(JSON.stringify(rows[0].regular_signal).includes('private-route-id'),false);assert.equal(JSON.stringify(rows[0].regular_signal).includes('"lat"'),false);
  const failed=fixture(2,'regular_signals');await assert.rejects(loadFeaturedTruckCandidates(failed.client,'2026-10-11',failed.providers),/SUPABASE_FEATURED_REGULAR/);
 });
+
+test('the Featured editor loads eligible vehicles without running public map projections',async()=>{
+ const f=fixture(2,'regular_signals');
+ const rows=await loadFeaturedTruckCandidates(f.client,'2026-10-11',f.providers,{includePreviewSignals:false});
+ assert.deepEqual(rows.map(row=>row.vehicle_id),f.tables.vehicles.map(vehicle=>vehicle.id));
+ assert.ok(rows.every(row=>row.eligible&&row.regular_signal===null&&!row.public_capacity_available));
+ assert.ok(f.requests.every(request=>request.table!=='regular_signals'&&request.table!=='capacities'));
+});
