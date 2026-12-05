@@ -25,5 +25,5 @@ export default async function FeaturedTransportersPage(){
     console.error(category);
     return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><section className="container regional-expo-shell"><h1><Text message={FEATURED_PUBLIC_HEADING}/></h1><p role="alert"><Text message="Featured is unavailable right now. Please try again."/></p><div className="actions"><FeaturedRetry/><Link className="button secondary" href="/"><Text message="Find capacity"/></Link></div></section></main></>;
   }
-  return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><h1 className="sr-only"><Text message={FEATURED_PUBLIC_HEADING}/></h1><FeaturedProviderSection feature={featured} preservePublishedTimes={hideExamples}/></main></>;
+  return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><h1 className="sr-only"><Text message={FEATURED_PUBLIC_HEADING}/></h1><FeaturedProviderSection feature={featured} hideExamples={hideExamples}/></main></>;
 }
