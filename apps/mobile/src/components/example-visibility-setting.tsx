@@ -19,7 +19,7 @@ export function ExampleVisibilitySetting(){
  }
  return <View style={{gap:5}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-   <View style={{flex:1}}><Copy message="Hide example accounts"/><Copy message="Show real accounts in Discover, Dispatch and partner lists."/></View>
+   <View style={{flex:1}}><Copy message="Hide example accounts"/><Copy message="Show real accounts in Discover, Dispatch, Featured and partner lists."/></View>
    <Switch accessibilityLabel="Hide example accounts" value={account.session?.user.hideExamples===true} disabled={busy} onValueChange={value=>void save(value)}/>
   </View>
   {failed&&<ErrorText message="Could not save this preference. Try again."/>}

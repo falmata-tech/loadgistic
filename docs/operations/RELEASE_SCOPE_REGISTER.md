@@ -5,9 +5,10 @@ Keep this record current for the active release. Use the available conversation,
 ## Before the first release build
 
 1. Record new requests and material changes of direction as the owner makes them. Retain the earlier decision when it explains why an item was withdrawn or replaced. Link existing specs and PRs instead of copying a transcript.
-2. After a handoff or context compaction, reconcile the available trail against this record, remote branches, and unfinished receipts. Keep any uncertainty explicit. Resume incomplete work from its last verified state.
+2. At the start of release work and after a handoff or context compaction, reread the available owner prompts in order. Compare the latest decision for each affected workflow with this record, related branches, and unfinished receipts. Record any missing work, superseded instructions, or limits in the available history. Resume incomplete work from its last verified state.
 3. Before starting a web production build, an Android test or production release bundle, or the full release CI run, check current remote refs, local branches and active worktrees for related work. Compare the final decisions with the exact planned commit, migrations, fixture scope, and web and Android build inputs. Include confirmed missing work in the candidate. When intent or release scope is unclear, ask a focused question and finish the independent checks before building.
 4. Verify the affected role journeys and existing-record and permission-denied cases with focused checks. Exercise native-only behavior with a focused installed Android session during qualification.
+   Keep a source-bound review receipt with the prompt reconciliation, actual visual checks, and remaining gaps. Reopen the check if a later request changes the candidate before a build or full CI run.
 5. Before asking for approval, state what the release includes and what remains on a branch, partially delivered, deferred, withdrawn, or unverified. Bind approval to the exact candidate and scope. Distinguish local implementation, web publication, Android submission, and tester availability.
 6. After publication, verify the actual web deploy, hosted data and tester track against the same record. Keep an open row until its agreed completion condition is met. Play review, enrollment, and installation have separate evidence. See the [web release procedure](NETLIFY_RELEASE_VERIFICATION.md) and [Play release procedure](GOOGLE_PLAY_SETUP.md).
 
@@ -20,6 +21,10 @@ Keep this record current for the active release. Use the available conversation,
 ## Next combined batch
 
 The owner requested one batch and a hands-on visual review of the affected workflows. Reconcile the final decisions, fix issues found in web and Android, and verify the API and database outcomes before packaging. Bind hosted and Play approval to the exact candidate after these checks.
+
+The next local Android candidate is 1.3.2 (15). The earlier code 14 bundle is
+already in Closed Alpha review. Keep the existing Closed enrollment in place
+and confirm the bundle inventory again before upload.
 
 The December 4 production roster readback found 152 marked marketplace examples
 and three private Play-review identities. All 155 had unique owner-controlled
@@ -70,7 +75,7 @@ candidate verification before the Play release.
 | Decision | State and acceptance evidence to carry forward |
 | --- | --- |
 | Negotiated Tracking continuity | Integrated into the local combined batch from [the original feature branch](https://github.com/falmata-tech/loadgistic/tree/feat/tracking-continuity). Migrations 305–309 were skipped in the live release. The rebased change uses 318–322, passed rollback rehearsals against schema 312 and was then applied to the local development stack. Keep the scheduler/proposal flag off until reviewed. Active tracker assignment protections and scoped location behavior take effect with the schema. Qualify per-agreement consent, missed reporting, multiple shipments, staff review and recovery on the exact candidate. |
-| Specific response to suspected freight fraud | The authority referral and voluntary sightings idea is specified on the continuity branch only. Carry it as an open workflow, with case-based authorization, limited disclosure, and a private review trail. Lost connectivity alone does not establish fraud. |
+| Specific response to suspected freight fraud | [Tracking continuity's spec](../../specs/features/FEAT-TRK-001.md) records authority referral and voluntary sightings as an open workflow with case-based authorization, limited disclosure and a private review trail. Lost connectivity alone does not establish fraud. |
 | Web links into Android | Candidate source covers business and provider Tracking lists and details, business Account, support and fleet detail. Focused manifest, email-code return, workspace, role and Back tests passed. Verify cold and warm links in the installed signed candidate and preserve web-only operator destinations. |
 | Routine example refresh and preferred coverage | All 145 reviewed vehicles passed the release-time refresh readback. One inactive example and both private reviewers kept their intended status. Production received 74 fleet vehicle corridors. Four reviewed fleet vehicles were outside that packet. Reuse the authored corridors for `LG-VEH-F0102` and `LG-VEH-F0108`. Preserve and verify the existing Addis Ababa preferred area for `LG-VEH-6F3C48777D`. Review the existing Lekwuanda–Addis Ababa trip as the proposed preferred corridor for `LG-VEH-4841B152BB`. Local schema 323 shows the two authored corridors and existing area in Discover. Any hosted coverage follow-up requires its own exact before-images and review. See the [preferred coverage readback](EXAMPLE_NETWORK_REFRESH.md#four-vehicle-preferred-coverage-follow-up). |
 | Nested navigation and compact details | Contextual returns and several redesigned panels shipped. Review the remaining high-value nested workflows in the consolidated batch with populated records, an obvious return path, and state restoration. Track concrete missing screens and role variants in the release evidence. |

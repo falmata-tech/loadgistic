@@ -21,7 +21,7 @@ export function ExampleVisibilitySetting({initial}:{initial:boolean}){
  }
  return <div className={styles.preference}>
   <label className={styles.row}>
-   <span><strong><Text message="Hide example accounts"/></strong><small><Text message="Show real accounts in Discover, Dispatch and partner lists."/></small></span>
+   <span><strong><Text message="Hide example accounts"/></strong><small><Text message="Show real accounts in Discover, Dispatch, Featured and partner lists."/></small></span>
    <input type="checkbox" role="switch" checked={hidden} disabled={saving} onChange={event=>void change(event.currentTarget.checked)}/>
   </label>
   {failed&&<p role="alert"><Text message="Could not save this preference. Try again."/></p>}

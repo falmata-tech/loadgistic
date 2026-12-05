@@ -14,11 +14,13 @@ rollout: Replace local signed-cookie identity with Supabase Auth in local develo
 
 ## Example account visibility
 
-Given a signed-in person with access to Discover, Dispatch, or partner management\
+Given a signed-in person with access to Discover, Dispatch, Featured or partner management\
 When they enable **Hide example accounts** in Account\
 Then their saved preference follows the same identity across web, Android and business workspace switches\
 And example accounts are omitted from those browsing surfaces, including results with existing partner connections and shared vehicles\
-And result totals, provider choices and feed pages use the filtered dataset.
+And result totals, provider choices and feed pages use the filtered dataset\
+And Featured omits example provider cards and transporter sponsors, preserves
+the published times of the remaining slots and still shows active advertisers.
 
 Existing shipment access, role permissions, grants, connection requests and audit
 history retain their own authorization and lifecycle. Disabling the setting makes

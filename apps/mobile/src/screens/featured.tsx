@@ -5,6 +5,7 @@ import {Link,useFocusEffect} from 'expo-router';
 import {Image,Modal,Pressable,SafeAreaView,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useLanguage} from '../localization/provider';
 import {useBlockedProviders} from '../hooks/content-blocks';
+import {useAccount} from '../session/provider';
 import {usePublicQuery} from '../hooks/public-query';
 import {useForegroundRefresh} from '../hooks/foreground-refresh';
 import {type Featured,programmeState} from '../api/public-content';
@@ -27,8 +28,14 @@ function DetailLink({href,label,icon,onPress,primary=false}:{href:{pathname:'/tr
  return <Link href={href} asChild><Pressable accessibilityRole="link" onPress={onPress} style={StyleSheet.flatten([styles.detailAction,primary&&styles.primaryAction])}><AppIcon name={icon} size={18} color={primary?'#fff':palette.blue}/><Text style={[styles.detailActionText,primary&&styles.primaryActionText]}>{label}</Text></Pressable></Link>;
 }
 export default function FeaturedScreen(){
+ const account=useAccount();
+ if(account.busy)return <LoadingSpinner accessibilityLabel="Loading Featured"/>;
+ const hideExamples=account.session?.user.hideExamples===true;
+ return <FeaturedProgramme key={hideExamples?'hidden':'all'} hideExamples={hideExamples}/>;
+}
+function FeaturedProgramme({hideExamples}:{hideExamples:boolean}){
  const {t,locale}=useLanguage();
- const query=usePublicQuery<Featured>('/api/mobile/public/featured',parseFeatured),{blocked}=useBlockedProviders();
+ const query=usePublicQuery<Featured>(hideExamples?'/api/mobile/public/featured?hideExamples=1':'/api/mobile/public/featured',parseFeatured),{blocked}=useBlockedProviders();
  const feature=useMemo(()=>{if(!query.data)return null;const trucks=query.data.trucks.filter(truck=>!blocked.includes(truck.handle));const slots=new Set(trucks.map(truck=>truck.slot));return {...query.data,trucks,programme:query.data.programme.filter(entry=>entry.slot===null||slots.has(entry.slot)),sponsors:query.data.sponsors.filter(sponsor=>!blocked.includes(sponsor.handle))};},[query.data,blocked]);
  const [now,setNow]=useState(Date.now),[schedule,setSchedule]=useState(false),[selected,setSelected]=useState<Account|null>(null);
  const tiktok=feature?featuredTikTokPresentation(feature.tiktokStatus,feature.tiktokUrl,feature.start):null;

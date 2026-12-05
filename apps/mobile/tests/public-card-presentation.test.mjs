@@ -91,7 +91,7 @@ test('Featured keeps blocked accounts out of the compact board and opens only el
  assert.equal(all.filter(node=>node.type==='Link').length,1,'only Capacity is linked until a tile is selected');
  assert.ok(all.filter(node=>node.type==='Text'&&node.props.accessibilityRole==='header').every(node=>node.props.style.fontSize<=22),'card headings do not reuse the oversized global title');
  let stateIndex=0;const selected=screen('../src/screens/featured.tsx',feature,{useBlockedProviders:()=>({blocked:['blocked-company']}),useState:initial=>[++stateIndex===3?truck:typeof initial==='function'?initial():initial,()=>{}]}).default();const selectedNodes=nodes(selected);
- assert.ok(renderedText(selected).includes(truck.place));assert.ok(selectedNodes.some(node=>node.type==='Modal'&&node.props.onRequestClose));
+ assert.ok(selectedNodes.some(node=>node.text===truck.place));assert.ok(selectedNodes.some(node=>node.type==='Modal'&&node.props.onRequestClose));
  assert.deepEqual(selectedNodes.filter(node=>node.type==='Link').map(node=>node.props.href),['/',{pathname:'/transporter',params:{handle:'long-company'}},{pathname:'/',params:{view:'example',provider:'long-company'}}]);
  const scheduledFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'SCHEDULED'};const scheduledText=renderedText(screen('../src/screens/featured.tsx',scheduledFeature,{useBlockedProviders:()=>({blocked:[]})}).default());assert.ok(scheduledText.includes('TikTok LIVE broadcast planned · 10:30 PM EAT'));
  const liveFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'LIVE'};const liveTree=screen('../src/screens/featured.tsx',liveFeature,{useBlockedProviders:()=>({blocked:[]})}).default(),liveNodes=nodes(liveTree),liveText=renderedText(liveTree);assert.ok(liveText.includes('TikTok LIVE broadcast is on now'));assert.ok(liveNodes.some(node=>node.type==='ExternalButton'&&node.props.label==='Watch live on TikTok'));
@@ -104,6 +104,17 @@ test('Featured loading keeps board geometry and a failed read keeps retry reacha
  assert.equal(loading.filter(node=>node.props?.testID==='featured-account-tile').length,0);
  const failed=nodes(screen('../src/screens/featured.tsx',null,{usePublicQuery:()=>({data:null,error:'Featured is unavailable right now.',loading:false,refresh(){},reload(){}})}).default());
  assert.ok(failed.some(node=>node.type==='Button'&&node.props.message==='Try again'));
+});
+
+test('Featured waits for the saved visibility preference before choosing the feed',()=>{
+ const paths=[];
+ for(const account of [{busy:true,session:null},{busy:false,session:null},{busy:false,session:{user:{hideExamples:true}}}]){
+  const component=screen('../src/screens/featured.tsx',null,{
+   useAccount:()=>account,usePublicQuery:path=>{paths.push(path);return {data:null,error:'',loading:true,refresh(){},reload(){}};}
+  }).default;
+  nodes(component());
+ }
+ assert.deepEqual(paths,['/api/mobile/public/featured','/api/mobile/public/featured?hideExamples=1']);
 });
 
 const publicProvider={

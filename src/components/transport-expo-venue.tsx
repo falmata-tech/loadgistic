@@ -8,6 +8,7 @@ import React from 'react';
 import Link from 'next/link';
 import {Building2,CalendarDays,ChevronDown,Clock3,ExternalLink,MapPin,Play,Radio,Truck,X} from 'lucide-react';
 import {buildFeaturedDaySchedule} from '@/lib/expo-broadcast.js';
+import {visibleFeaturedProgramme} from '@/lib/featured-visible-programme.js';
 import {featuredTikTokPresentation} from '@/lib/featured-tiktok-presentation.js';
 import {featuredClock,featuredRangeLabel} from '@/lib/featured-time-presentation.js';
 import presentation from './public-truck-presentation.module.css';
@@ -37,11 +38,12 @@ function assignSponsorNames(schedule:any,providers:any[]){
 
 function scheduleTime(iso:string){return new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Addis_Ababa',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));}
 
-export function TransportExpoVenue({providers,sponsoredProviders=[],featureDate,initialSchedule,week=[],expoGroup,tiktokUrl,tiktokStatus='NOT_SCHEDULED',tiktokStart=''}:{providers:any[];sponsoredProviders?:any[];featureDate:string;initialSchedule:any;week?:any[];expoGroup:any;tiktokUrl?:string|null;tiktokStatus?:string;tiktokStart?:string}){
+export function TransportExpoVenue({providers,sponsoredProviders=[],featureDate,initialSchedule,preservePublishedTimes=false,week=[],expoGroup,tiktokUrl,tiktokStatus='NOT_SCHEDULED',tiktokStart=''}:{providers:any[];sponsoredProviders?:any[];featureDate:string;initialSchedule:any;preservePublishedTimes?:boolean;week?:any[];expoGroup:any;tiktokUrl?:string|null;tiktokStatus?:string;tiktokStart?:string}){
   const [selectedIndex,setSelectedIndex]=React.useState(null as number|null);const selectedTriggerRef=React.useRef(null as HTMLButtonElement|null);const [now,setNow]=React.useState(()=>Date.now());
   const accountKeys=React.useMemo(()=>providers.map(provider=>provider.provider_key),[providers]);
   const manualSchedule=React.useMemo(()=>initialSchedule?.mode==='MANUAL'?(initialSchedule.walkthroughs||[]).map((item:any)=>({providerKey:item.provider_key,startTime:scheduleTime(item.starts_at),endTime:scheduleTime(item.ends_at)})):[],[initialSchedule]);
-  const schedule=React.useMemo(()=>assignSponsorNames(buildFeaturedDaySchedule(featureDate,accountKeys,{mode:initialSchedule?.mode||'AUTO',config:initialSchedule?.config||{},manualSchedule,allowLegacyWindow:true},now),sponsoredProviders),[featureDate,accountKeys,initialSchedule?.mode,initialSchedule?.config,manualSchedule,now,sponsoredProviders]);
+  const schedule=React.useMemo(()=>preservePublishedTimes?visibleFeaturedProgramme(initialSchedule,accountKeys,sponsoredProviders,featureDate,now):
+    assignSponsorNames(buildFeaturedDaySchedule(featureDate,accountKeys,{mode:initialSchedule?.mode||'AUTO',config:initialSchedule?.config||{},manualSchedule,allowLegacyWindow:true},now),sponsoredProviders),[featureDate,accountKeys,initialSchedule,manualSchedule,now,preservePublishedTimes,sponsoredProviders]);
   const walkthroughs=schedule.walkthroughs as any[];const currentIndex=walkthroughs.findIndex((item:any)=>item.current);const active=schedule.active_entry;
   React.useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),15000);return()=>window.clearInterval(timer);},[]);
   function closePreview(){setSelectedIndex(null);window.requestAnimationFrame(()=>selectedTriggerRef.current?.focus());}

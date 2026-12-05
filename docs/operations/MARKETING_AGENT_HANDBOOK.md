@@ -41,7 +41,7 @@ Before editing records, confirm the actual web API target, schema and fixture in
 ### Local role roster and login
 
 In the next source batch, **Hide example accounts** in Account removes managed
-examples from Discover, Dispatch and partner lists for that person. Leave the
+examples from Discover, Dispatch, Featured and partner lists for that person. Leave the
 setting off when rehearsing a populated fixture. Active Tracking and existing
 connections keep their saved state. Confirm whether the capture target has this
 setting before recording it as a live feature.
