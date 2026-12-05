@@ -52,8 +52,8 @@ test('Trust staff can place and restore a vehicle hold or dismiss a separate int
     }
     await localSupportLogin(page,staff[1]);await page.goto(queuePath);
     const row=page.locator('article').filter({hasText:incident.id});
-    await expect(row.getByRole('heading')).toContainText(incident.reference,{timeout:30_000});
-    await expect(row).toContainText(incident.vehicleNumber);await expect(row).toContainText('Needs review');
+    await expect(row.getByRole('heading',{name:incident.reference,exact:true})).toBeVisible({timeout:30_000});
+    await expect(row.locator('dl')).toContainText(incident.vehicleNumber);await expect(row).toContainText('Needs review');
     await expect(row).toContainText('75 minutes without a GPS update');
     await expect(row).not.toContainText(/9\.03|38\.74|Test pickup area|latitude|longitude/i);
     const queue=checked(await service.rpc('tracking_continuity_review_queue',{actor_user_id:staff[1],requested_page:1}));
@@ -62,7 +62,16 @@ test('Trust staff can place and restore a vehicle hold or dismiss a separate int
     if(decision==='HOLD'){
      await review(page,incident.id,'HOLD','New work on hold');
      await row.screenshot({path:info.outputPath('trust-vehicle-hold.png')});
+     const viewport=page.viewportSize();
+     if(info.project.use.isMobile&&viewport){
+      await page.setViewportSize({width:320,height:640});
+      await row.screenshot({path:info.outputPath('trust-vehicle-hold-narrow.png')});
+      const geometry=await row.evaluate(card=>({scrollWidth:card.scrollWidth,clientWidth:card.clientWidth,height:card.getBoundingClientRect().height}));
+      expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
+      expect(geometry.height).toBeLessThan(380);
+     }
      await review(page,incident.id,'RESTORE','Access restored');
+     if(info.project.use.isMobile&&viewport)await page.setViewportSize(viewport);
     }else await review(page,incident.id,'DISMISS','Dismissed');
     await expect(row.getByRole('button',{name:'Review tracking interruption'})).toHaveCount(0);
    });

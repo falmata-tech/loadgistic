@@ -1533,6 +1533,26 @@ and trip-photo actions\
 And opening a trip photo preserves the selected route when the viewer returns\
 And route details do not repeat the vehicle header's call action.
 
+### Scenario: Providers edit the current route separately from planned routes
+
+Given a driver or fleet owner can publish capacity for the selected vehicle\
+When they open its capacity editor\
+Then the current estimate and its cities are labeled Current capacity and Current route\
+And on mobile, the current journey's optional date and time fields open on demand and summarize saved times in Ethiopia time when closed\
+And Manage planned routes opens the upcoming trips with their recorded dates\
+And returning from the web planning panel restores focus to the relevant current-route heading or opening action.
+
+### Scenario: Mobile checks the saved report after a connection interruption
+
+Given a transporter submits an update from a vehicle's Current capacity editor\
+When the app loses the save response or the server rejects its opened report revision\
+Then the app keeps the draft and checks the latest published report for the same authorized vehicle and driver\
+And the editor brings the result into view beside Save\
+And Save stays blocked until the transporter has reviewed the published report\
+And an unchanged revision permits continuing the draft using the same revision guard\
+And a changed revision requires reopening the current report, including when the published values match the draft\
+And an unavailable report offers Refresh while leaving the draft in place.
+
 ### Scenario: public vehicle details preserve contact and review tasks on native
 
 Given the same eligible vehicle is selected on web, Expo Web or Android\

@@ -41,22 +41,24 @@ export function returnedFromProfile(origin:Origin){
  return loadgisticProfileDeparture as {origin:Origin;recordId?:string;vehicleId?:string};
 }
 
+function profileReturnOrigin():Origin|null{
+ if(history.length<2)return null;
+ const saved=history.state?.loadgisticProfileOrigin;
+ if(validOrigin(saved))return saved;
+ try{
+  const pending=JSON.parse(sessionStorage.getItem(handoffKey)||'null');
+  sessionStorage.removeItem(handoffKey);
+  if(!pending||!validOrigin(pending.origin)||pending.target!==location.pathname+location.search||Date.now()-pending.at>120000)return null;
+  history.replaceState({...history.state,loadgisticProfileOrigin:pending.origin,loadgisticProfileVisit:pending.visit},'');
+  return pending.origin;
+ }catch{return null;}
+}
+
 export function ProfileReturnLink({fallback}:{fallback:string}){
- const [origin,setOrigin]:[Origin|null,(value:Origin)=>void]=React.useState(null);
- React.useEffect(()=>{
-  if(history.length<2)return;
-  const saved=history.state?.loadgisticProfileOrigin;
-  if(validOrigin(saved)){setOrigin(saved);return;}
-  try{
-   const pending=JSON.parse(sessionStorage.getItem(handoffKey)||'null');
-   sessionStorage.removeItem(handoffKey);
-   if(!pending||!validOrigin(pending.origin)||pending.target!==location.pathname+location.search||Date.now()-pending.at>120000)return;
-   history.replaceState({...history.state,loadgisticProfileOrigin:pending.origin,loadgisticProfileVisit:pending.visit},'');
-   setOrigin(pending.origin);
-  }catch{/* Direct profile entry uses the directory link. */}
- },[]);
+ const [origin,setOrigin]:[Origin|null,(value:Origin|null)=>void]=React.useState(null);
+ React.useLayoutEffect(()=>setOrigin(profileReturnOrigin()),[]);
  return <a href={fallback} onClick={event=>{
-  if(!origin||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!(origin||profileReturnOrigin()))return;
   event.preventDefault();
   // The profile's embedded fleet map may have pushed vehicle selections in
   // this document. Its own Back button handles those nested entries.

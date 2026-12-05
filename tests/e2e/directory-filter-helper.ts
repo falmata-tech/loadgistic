@@ -11,7 +11,7 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
  await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
  const panel=directory.getByTestId('directory-filters');
  await expect(panel).toBeVisible();
- await expect(panel.getByText('Either direction along the same preferred corridor.',{exact:true})).toBeVisible();
+ await expect(panel.getByText('Both places must share a preferred corridor or area.',{exact:true})).toBeVisible();
  await expect(panel.getByText(/^(Vehicle availability|Available space|Trip timing|Position source|Location source|Route photo|Vehicle documents|Verified ownership)$/i)).toHaveCount(0);
  if(native){
   for(const label of publicFacets)await expect(panel.getByRole('button',{name:label+' · Any',exact:true})).toBeVisible();

@@ -1,4 +1,5 @@
 import {canonicalVehicleNumber} from './vehicle-number.js';
+import {serviceAreaContainsPoint} from './route-matching.js';
 
 export type Point=[number,number];
 export type DirectoryStop={label:string;point:Point};
@@ -111,7 +112,7 @@ export function directoryGroups(markers:DirectoryMarker[]){
 
 export function directoryMatches(provider:DirectoryProvider,query:string){
  const value=canonicalVehicleNumber(query.trim().replace(/^@/,'')).toLowerCase();
- return !value||[provider.name,provider.handle,provider.city,...(provider.serviceRoutes||[]).flat().map(stop=>stop.label),...provider.trucks.flatMap(truck=>[truck.name,canonicalVehicleNumber(truck.number),truck.configuration,...truck.routes.flat().map(stop=>stop.label)])].some(field=>field?.toLowerCase().includes(value));
+ return !value||[provider.name,provider.handle,provider.city,...(provider.serviceRoutes||[]).flat().map(stop=>stop.label),...provider.trucks.flatMap(truck=>[truck.name,canonicalVehicleNumber(truck.number),truck.configuration,...[...truck.routes,...(truck.areas||[])].flat().map(stop=>stop.label)])].some(field=>field?.toLowerCase().includes(value));
 }
 export function directoryFacts(truck:DirectoryTruck){
  return [truck.ownership?'Verified ownership':'',truck.permission?'Verified permission to operate':'',truck.licence?'Verified operating licence':''].filter(Boolean);
@@ -140,26 +141,56 @@ export function directoryProviderDocuments(p:DirectoryProvider){return (p.provid
 function containsService(route:DirectoryStop[],from:string,to:string){
  return (!from||route.some(stop=>stop.label===from))&&(!to||route.some(stop=>stop.label===to));
 }
+function publishedPlaces(providers:DirectoryProvider[]){
+ const places=new Map<string,Point|null>();
+ function add({label,point}:DirectoryStop){
+  const saved=places.get(label);
+  if(saved===undefined)places.set(label,point);
+  else if(saved&&(saved[0]!==point[0]||saved[1]!==point[1]))places.set(label,null);
+ }
+ for(const provider of providers){
+  if(provider.city&&provider.base)add({label:provider.city,point:provider.base});
+  for(const route of provider.serviceRoutes||[])route.forEach(add);
+  for(const truck of provider.trucks){truck.routes.forEach(route=>route.forEach(add));truck.areas?.forEach(area=>area.forEach(add));}
+ }
+ return places;
+}
+const geographicPoint=([lng,lat]:Point)=>({lng,lat});
+function areaCovers(area:DirectoryStop[],places:Map<string,Point|null>,from:string,to=''){
+ const boundary=area.map(stop=>geographicPoint(stop.point));
+ return [from,to].every(label=>{
+  if(!label)return true;
+  const point=area.find(stop=>stop.label===label)?.point||places.get(label);
+  return Boolean(point&&serviceAreaContainsPoint(geographicPoint(point),boundary));
+ });
+}
 export function directoryOptions(rows:DirectoryProvider[],key:DirectoryFilterKey,filters:DirectoryFilters){
  if(key==='operator')return ['Fleet operator','Independent driver'];
  if(key==='accountProof')return Object.values(documentNames);
  if(key==='fleetSize')return Object.keys(fleetSizes);
  if(key==='brokers'||key==='deliveries')return Object.keys(minimums);
  const values=new Set<string>();
+ const coverage=key==='from'||key==='to',from=key==='to'?filters.from:'';
+ const places=coverage?publishedPlaces(rows):new Map<string,Point|null>();
  for(const p of rows){
   if(key==='base'&&p.city)values.add(p.city);
   if(key==='equipment')for(const v of p.trucks){if(v.configuration)values.add(v.configuration);}
-  if(key==='from'||key==='to'){
+  if(coverage){
    const routes=[...(p.serviceRoutes||[]),...p.trucks.flatMap(v=>v.routes)];
    for(const route of routes){
-    if(key==='to'&&filters.from&&!containsService(route,filters.from,''))continue;
-    for(const stop of route)if(stop.label&&(key!=='to'||stop.label!==filters.from))values.add(stop.label);
+    if(from&&!containsService(route,from,''))continue;
+    for(const stop of route)if(stop.label&&stop.label!==from)values.add(stop.label);
+   }
+   for(const area of p.trucks.flatMap(v=>v.areas||[]))if(areaCovers(area,places,from)){
+    for(const label of places.keys())if(label&&label!==from&&areaCovers(area,places,label))values.add(label);
    }
   }
  }
  return [...values].sort((a,b)=>a.localeCompare(b));
 }
 export function filterDirectory(rows:DirectoryProvider[],filters:DirectoryFilters,query:string){
+ const hasCoverage=Boolean(filters.from||filters.to);
+ const places=hasCoverage?publishedPlaces(rows):new Map<string,Point|null>();
  return rows.flatMap(p=>{
   if(!directoryMatches(p,query)||filters.base&&p.city!==filters.base)return [];
   if(filters.operator&&directoryProviderKind(p)!==filters.operator)return [];
@@ -170,11 +201,10 @@ export function filterDirectory(rows:DirectoryProvider[],filters:DirectoryFilter
   for(const key of ['brokers','deliveries'] as const){
    if(filters[key]&&(!minimums[filters[key]]||(p.history?.[key]??0)<minimums[filters[key]]))return [];
   }
-  const hasCoverage=Boolean(filters.from||filters.to);
   const accountServes=hasCoverage&&Boolean(p.serviceRoutes?.some(route=>containsService(route,filters.from,filters.to)));
   if(!filters.equipment&&(!hasCoverage||accountServes))return [p];
   const trucks=p.trucks.filter(v=>(!filters.equipment||v.configuration===filters.equipment)&&
-   (!hasCoverage||accountServes||v.routes.some(route=>containsService(route,filters.from,filters.to))));
+   (!hasCoverage||accountServes||v.routes.some(route=>containsService(route,filters.from,filters.to))||v.areas?.some(area=>areaCovers(area,places,filters.from,filters.to))));
   return trucks.length?[{...p,trucks,totalTrucks:total}]:[];
  });
 }

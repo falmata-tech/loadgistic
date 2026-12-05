@@ -180,7 +180,7 @@ export function TransporterDirectory({handle='',business=false,signedIn=false,in
    <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Directory filters')}</Text>{button(t('Close'),()=>setFilterOpen(false))}</View>
    <ScrollView style={s.paneBody} contentContainerStyle={s.paneContent} keyboardShouldPersistTaps="handled">
     {directoryFilterGroups.map(group=><View key={group.label} style={s.filterGroup}><Text accessibilityRole="header" style={s.title}>{t(group.label)}</Text>
-     {group.label==='Service coverage'&&<Text style={s.detail}>{t('Either direction along the same preferred corridor.')}</Text>}
+     {group.label==='Service coverage'&&<Text style={s.detail}>{t('Both places must share a preferred corridor or area.')}</Text>}
      {group.keys.map(filterControl)}</View>)}
     {filterControl('equipment')}
    </ScrollView>

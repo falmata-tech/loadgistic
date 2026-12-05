@@ -15,7 +15,7 @@
 .menu a[aria-current=page]{background:#eaf1ff;color:#155eef}
 .menu .legal{display:flex;gap:12px;margin-top:12px}.menu .legal a{padding:6px}
 @media(min-width:1181px){
- .rail.rail{position:fixed;left:var(--public-rail-left,max(14px,calc((100vw - 1540px)/2)));top:91px;bottom:auto;display:grid;width:var(--public-rail-width,188px);max-height:calc(100dvh - 110px);padding:12px;border:1px solid #d7dfeb;border-radius:15px;box-shadow:0 18px 44px rgba(11,29,58,.13);backdrop-filter:blur(16px);overflow-y:auto}
+ .rail.rail{position:fixed;left:var(--public-rail-left,max(14px,calc((100vw - 1540px)/2)));top:91px;bottom:auto;display:grid;width:var(--public-rail-width,188px);max-height:calc(100dvh - 91px - var(--site-footer-height,38px) - 12px);padding:12px;border:1px solid #d7dfeb;border-radius:15px;box-shadow:0 18px 44px rgba(11,29,58,.13);backdrop-filter:blur(16px);overflow-y:auto}
  .rail.rail>a{display:flex;align-items:center;gap:11px;min-height:49px;padding:10px;border-radius:9px;flex-shrink:0}
  .rail.rail .legal{margin-top:10px;padding-top:10px}
  .rail.rail .legal a{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 10px}

@@ -3284,6 +3284,12 @@ body:has(>.public-workspace-nav)>main.section{padding:34px 0}body:has(>.public-w
   .capacity-home-page .capacity-summary-toolrail strong,.capacity-home-page .capacity-summary-toolrail>a strong{display:none}
 }
 
+@media(min-width:761px){
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .capacity-summary-toolrail > :is(button,a){width:154px;min-height:50px;padding:7px 9px;gap:8px}
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .capacity-summary-toolrail small{font-size:.72rem;line-height:1.2;letter-spacing:0;text-transform:none}
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .capacity-summary-toolrail strong{font-size:.8rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+  .capacity-home-page .capacity-console:has(>.cargo-photo-panel) .capacity-location-map .capacity-map-key{bottom:68px}
+}
 /* FEAT-CAP-001: keep fleet identity and map actions in separate phone rows. */
 @media(max-width:760px){
   .capacity-home-page .driver-map-summary:not(.has-no-map):has(.capacity-summary-map-header) .capacity-summary-map-header{z-index:680}
@@ -3835,8 +3841,8 @@ dialog.capacity-info-card::backdrop{background:rgb(23 44 70 / 22%)}
 @media(max-width:760px){.unified-app-main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}.public-mobile-nav:has(>button){display:flex}.public-mobile-nav>a,.public-mobile-nav>button{flex:1 1 0}.public-mobile-nav button{display:grid;min-width:0;min-height:54px;place-items:center;align-content:center;gap:3px;padding:5px 2px;border:0;border-radius:11px;background:transparent;color:#5d6c77;font-size:.66rem;font-weight:760}.public-mobile-nav button svg{width:21px;height:21px}.public-mobile-nav button.active{background:#eaf1ff;color:#155eef}}
 
 /* FEAT-UIX-001: the company footer remains on desktop and About. */
-body:has(>.site-copyright){display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}
-.site-copyright{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:3px 18px;min-height:38px;margin-top:auto;padding:7px 20px;border-top:1px solid #d7dfeb;background:#fff;color:#526375;font-size:.73rem;line-height:1.35}
+body:has(>.site-copyright){--site-footer-height:38px;display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}
+.site-copyright{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:3px 18px;min-height:var(--site-footer-height,38px);margin-top:auto;padding:7px 20px;border-top:1px solid #d7dfeb;background:#fff;color:#526375;font-size:.73rem;line-height:1.35}
 .site-copyright a{color:#155eef;font-weight:750;text-underline-offset:2px}
 .site-copyright a:focus-visible{outline:2px solid #155eef;outline-offset:2px;border-radius:2px}
 body:has(>.site-copyright)>main.public-app-page:not(.public-market-workspace):not(.featured-workspace-page):not(.tracking-entry-workspace){flex:1;min-height:0}
@@ -4242,6 +4248,8 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .app-install-page{max-width:36rem}
 .app-install-page .button{width:fit-content;min-height:44px}
 .app-install-actions{display:flex;flex-wrap:wrap;gap:10px}
+.app-install-workspace{display:grid;align-content:start;gap:12px}
+.app-install-android h2{font-size:1.35rem;line-height:1.2;margin:0}
 [data-pwa-installed=true] [data-pwa-install-link]{display:none!important}
 @media(display-mode:standalone){[data-pwa-install-link]{display:none!important}}
 .google-play-link{display:inline-flex;align-items:center;justify-content:center;width:136px;min-height:52px;padding:0!important;border-radius:9px;justify-self:start}

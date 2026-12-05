@@ -6,6 +6,7 @@ import {isValidCoordinate} from '../location-privacy.js';
 import {regularService} from './regular-contract';
 import {phoneInstallationProof} from '../phone-location-contract.js';
 import {locationSourceKind} from '../location-source.js';
+import {profileVehicleNumber} from '../vehicle-number.js';
 
 const place = z.object({ placeRef: z.string().trim().min(1).max(150) }).strict();
 const location = {
@@ -78,7 +79,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
         publishedLocationSource:chosen===phone&&phone?'MOBILE':chosen===published&&published?locationSourceKind(current?.location_source):null,
         locationIsDemo:chosen===phone&&phone?location.location_is_demo===true:chosen===published&&published?current?.location_is_demo===true||current?.location_source==='EXAMPLE':false,
         configuration:text(row.cargo_configuration),
-        id: text(row.id), label: [row.make, row.model].filter(Boolean).join(' '), plate: text(row.plate),
+        id: text(row.id), label: [row.make, row.model].filter(Boolean).join(' '), platformNumber:profileVehicleNumber(row.platform_number), plate: text(row.plate),
         driver: text(driver.name), driverId:text(driver.id), canLocate: source==='MOBILE' && isCurrentDriver,
         canSetPhoneLocation:isCurrentDriver,
         regularServices:regularService({preferredCoverage:list(data.preferredCoverage).map(object).filter(signal=>signal.vehicle_id===row.id&&signal.driver_user_id===driver.id)}).slice(0,1),

@@ -6,6 +6,7 @@ import {createClient} from '@supabase/supabase-js';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {tripLegInput} from '../../src/lib/trip-plan';
+import {calendarDay} from '../../src/lib/date-calendar';
 
 async function login(page:any,email='driver@loadgistic.local'){await auditLogin(page,email);}
 
@@ -35,7 +36,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await expect(map).toBeVisible();
   await map.evaluate((element:HTMLElement)=>element.setAttribute('data-original-map','yes'));
   await expect(page.getByRole('button',{name:/Edit all/i})).toHaveCount(0);
-  const capacity=page.getByRole('button',{name:/^Edit planned capacity:/});
+  const capacity=page.getByRole('button',{name:/^Edit current capacity:/});
   const sharing=page.getByRole('button',{name:/^Edit capacity sharing:/});
   const rail=page.getByRole('navigation',{name:'Edit capacity signals',exact:true});
   await expect(rail.locator('button, a')).toHaveCount(4);
@@ -43,7 +44,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await expect(rail.getByRole('button',{name:/^Edit shipment preferences:/})).toHaveCount(0);
   const mapHeader=page.locator('.capacity-summary-map-header');
   await capacity.click();
-  const previewDialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+  const previewDialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(previewDialog).toBeVisible();
   const statusPrecedesLoad=await previewDialog.locator('.capacity-status-load-grid').evaluate((grid:HTMLElement)=>{
     const status=grid.querySelector('.capacity-status-choice-column'),load=grid.querySelector('.capacity-load-choice-column');
@@ -51,7 +52,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   });
   expect(statusPrecedesLoad).toBe(true);
   const coveragePrecedesStops=await previewDialog.evaluate((dialog:HTMLElement)=>{
-    const coverage=[...dialog.querySelectorAll('h3')].find(node=>node.textContent?.includes('Planned route'));
+    const coverage=[...dialog.querySelectorAll('h3')].find(node=>node.textContent?.includes('Current route'));
     const stops=[...dialog.querySelectorAll('h4')].find(node=>node.textContent?.trim()==='Stops');
     return Boolean(coverage&&stops&&(coverage.compareDocumentPosition(stops)&Node.DOCUMENT_POSITION_FOLLOWING));
   });
@@ -76,7 +77,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await page.screenshot({path:testInfo.outputPath('fleet-capacity-home-narrow.png')});
   await page.setViewportSize({width:390,height:844});
   await capacity.click();
-  let dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+  let dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Choose where this vehicle is available.',{exact:true})).toHaveCount(0);
   await page.screenshot({path:testInfo.outputPath('capacity-editor-phone.png')});
@@ -96,13 +97,13 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await expect(dialog.getByRole('radio',{name:'Partial or full vehicle shipments',exact:true})).toBeVisible();
   const invalidArea=await page.request.post('/api/capacity',{headers:{Accept:'application/json'},form:{vehicleId:await dialog.locator('input[name="vehicleId"]').inputValue(),status:'PARTIAL',availablePercent:'45',availabilityGeometry:'RADIUS'}});
   expect(invalidArea.status()).toBe(400);
-  expect(await invalidArea.json()).toEqual({error:'Choose the cities for a planned route.'});
+  expect(await invalidArea.json()).toEqual({error:'Choose the cities for the current route.'});
   const nextStatus=originalStatus==='PARTIAL'?'Empty':'Partial';
   await dialog.getByRole('button',{name:nextStatus,exact:true}).click();
   if(nextStatus==='Partial')await dialog.getByLabel('Available space',{exact:true}).fill('45');
   await save(page,dialog);
   await expect(capacity).toBeEnabled({timeout:15000});
-  await expect(capacity).toHaveAccessibleName(`Edit planned capacity: Available space: ${nextStatus==='Partial'?45:100}%`);
+  await expect(capacity).toHaveAccessibleName(`Edit current capacity: Available space: ${nextStatus==='Partial'?45:100}%`);
   await sharing.click();
   dialog=page.getByRole('dialog',{name:'Capacity sharing',exact:true});
   await expect(dialog.getByRole('button',{name:'Empty',exact:true})).toHaveCount(0);
@@ -120,7 +121,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
 
   await capacity.click();
-  dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+  dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(dialog.getByRole('combobox',{name:'City 1',exact:true})).toHaveValue(/Addis Ababa/);
   await expect(dialog.getByRole('combobox',{name:'City 2',exact:true})).toHaveValue(/Adama/);
   const pickups=dialog.getByLabel('Multiple pickups'),dropoffs=dialog.getByLabel('Multiple drop-offs');
@@ -137,20 +138,20 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   await expect(page).toHaveURL(/\/app\/home$/);
   await expect(map).toHaveAttribute('data-original-map','yes');
   await capacity.click();
-  dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+  dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(dialog.getByLabel('Multiple pickups')).toBeChecked();
   await expect(dialog.getByLabel('Multiple drop-offs')).toBeChecked();
   await dialog.getByLabel('Multiple pickups').setChecked(originalPick);
   await dialog.getByLabel('Multiple drop-offs').setChecked(originalDrop);
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   await capacity.click();
-  dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+  dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await dialog.getByRole('button',{name:originalStatus==='PARTIAL'?'Partial':'Empty',exact:true}).click();
   if(originalStatus==='PARTIAL')await dialog.getByLabel('Available space',{exact:true}).fill(originalSpace);
   if(originalStatus==='EMPTY')await dialog.getByRole('radio',{name:'Partial or full vehicle shipments',exact:true}).check();
   await save(page,dialog);
   await expect(capacity).toBeEnabled({timeout:15000});
-  await expect(capacity).toHaveAccessibleName(`Edit planned capacity: Available space: ${originalSpace}%`);
+  await expect(capacity).toHaveAccessibleName(`Edit current capacity: Available space: ${originalSpace}%`);
   }finally{
     const capacityIds=vehicleId?checked(await service.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];
     const ids=[vehicleId,...capacityIds.map((row:{id:string})=>row.id)].filter(Boolean);
@@ -254,7 +255,7 @@ test('fleet owners edit capacity but cannot substitute their device location',as
   await auditLogin(page,owner.email,`/app/fleet/${vehicleId}`);
   await expect(page.getByRole('button',{name:'Refresh vehicle location'})).toHaveCount(0);
   await page.getByRole('navigation',{name:'Edit capacity signals'}).getByRole('link',{name:'Manage location source'}).click();
-  await expect(page).toHaveURL(/\?view=location$/);
+  await expect(page).toHaveURL(/\?view=location$/,{timeout:15000});
   await expect(page.getByRole('heading',{name:'Location source'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Refresh vehicle location'})).toHaveCount(0);
   const editSource=page.getByRole('button',{name:'Edit location source'});
@@ -266,8 +267,8 @@ test('fleet owners edit capacity but cannot substitute their device location',as
     await source.getByRole('button',{name:'Cancel'}).click();
   }
   await page.getByRole('navigation',{name:'Vehicle'}).getByRole('link',{name:'Capacity signals'}).click();
-  await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
-  await expect(page.getByRole('dialog',{name:'Planned capacity',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:/^Edit current capacity:/}).click();
+  await expect(page.getByRole('dialog',{name:'Current capacity',exact:true})).toBeVisible();
   await expect(page.getByTestId('capacity-summary')).toBeVisible();
   }finally{
     if(vehicleId){checked(await service.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await service.from('telematics_location_sources').delete().eq('vehicle_id',vehicleId));checked(await service.from('driver_vehicle_assignments').delete().eq('vehicle_id',vehicleId));}
@@ -306,8 +307,8 @@ test('first capacity publishes from its modal and Partial keeps its planned rout
     // Assigning a driver creates an Off Duty snapshot; publishing begins by
     // explicitly choosing Empty, just as it does for a newly assigned truck.
     await page.screenshot({path:testInfo.outputPath('first-capacity-before-update.png')});
-    await page.getByRole('button',{name:'Edit planned capacity: Off Duty',exact:true}).click();
-    let dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+    await page.getByRole('button',{name:'Edit current capacity: Off Duty',exact:true}).click();
+    let dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
     await dialog.getByRole('button',{name:'Empty',exact:true}).click();
     await expect(dialog.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
     async function choose(label:string,query:string){
@@ -319,10 +320,10 @@ test('first capacity publishes from its modal and Partial keeps its planned rout
     await dialog.getByRole('button',{name:'Use my location'}).click();
     await expect(dialog.getByRole('status')).toContainText('Location ready');
     await save(page,dialog);
-    await expect(page.getByRole('button',{name:'Edit planned capacity: Available space: 100%',exact:true})).toBeEnabled({timeout:15000});
+    await expect(page.getByRole('button',{name:'Edit current capacity: Available space: 100%',exact:true})).toBeEnabled({timeout:15000});
     await expect(page.getByTestId('capacity-summary').locator('.leaflet-container')).toBeVisible();
-    await page.getByRole('button',{name:'Edit planned capacity: Available space: 100%',exact:true}).click();
-    dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+    await page.getByRole('button',{name:'Edit current capacity: Available space: 100%',exact:true}).click();
+    dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
     await dialog.getByRole('button',{name:'Partial',exact:true}).click();
     await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveCount(0);
     await expect(dialog.getByRole('combobox',{name:'City 1',exact:true})).toHaveValue(/Sebeta/);
@@ -337,11 +338,11 @@ test('first capacity publishes from its modal and Partial keeps its planned rout
     const partialRoute=checked(await service.from('capacities').select('market_status,available_percent,availability_geometry,current_route_points_json,visibility').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1).single());
     expect(partialRoute).toMatchObject({market_status:'PARTIAL',available_percent:65,availability_geometry:'ROUTE',visibility:'PRIVATE'});
     expect(partialRoute.current_route_points_json.map((point:{label:string})=>point.label)).toEqual([expect.stringMatching(/Sebeta/),expect.stringMatching(/Alem Gena/)]);
-    await page.getByRole('button',{name:'Edit planned capacity: Available space: 65%',exact:true}).click();
-    dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+    await page.getByRole('button',{name:'Edit current capacity: Available space: 65%',exact:true}).click();
+    dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
     await dialog.getByRole('button',{name:'Off Duty',exact:true}).click();
     await save(page,dialog);
-    await expect(page.getByRole('button',{name:'Edit planned capacity: Off Duty',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Edit current capacity: Off Duty',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:/^Edit current coverage:/})).toHaveCount(0);
     const {data:offDuty}=await service.from('capacities').select('market_status').eq('vehicle_id',vehicleId).order('updated_at',{ascending:false}).limit(1);
     expect(offDuty?.[0]?.market_status).toBe('OFF_DUTY');
@@ -367,9 +368,21 @@ test('transporter publishes distinct planned routes and vehicle-specific preferr
     await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
     await publishProviderCapacity(actor,{vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'PRIVATE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:20,currentRoutePlaces:[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}]});
     await login(page,actor.email);
-    await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
-    const dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});
-    await dialog.getByRole('button',{name:'Manage planned routes'}).click();
+    await page.getByRole('button',{name:/^Edit current capacity:/}).click();
+    const dialog=page.locator('dialog.capacity-signal-dialog');
+    await expect(dialog).toHaveAccessibleName('Current capacity');
+    const manage=dialog.getByRole('button',{name:'Manage planned routes'});
+    const plannedHeading=dialog.getByRole('heading',{name:'Planned routes',exact:true});
+    const currentHeading=dialog.getByRole('heading',{name:'Current route',exact:true});
+    await manage.click();
+    await expect(plannedHeading).toBeFocused();
+    await dialog.getByRole('button',{name:'Edit current route',exact:true}).click();
+    await expect(currentHeading).toBeFocused();
+    await manage.click();
+    await expect(plannedHeading).toBeFocused();
+    await dialog.locator('.trip-plan-panel').getByRole('button',{name:'Close',exact:true}).click();
+    await expect(manage).toBeFocused();
+    await manage.click();
     const cities=async(parent:typeof dialog,names:string[])=>{
       for(const [i,city] of names.entries()){
         await parent.getByRole('combobox').nth(i).fill(city);
@@ -381,17 +394,35 @@ test('transporter publishes distinct planned routes and vehicle-specific preferr
       await dialog.getByRole('button',{name:label,exact:true}).click();
       expect((await response).status()).toBe(200);
     };
+    const scheduledDay=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+    const chooseTime=async(label:string,hour:string,period:'AM'|'PM')=>{
+      const field=dialog.getByRole('group',{name:label,exact:true});
+      await field.locator('.date-picker-trigger').click();
+      const picker=page.getByRole('dialog',{name:'Choose date',exact:true});
+      const day=picker.getByRole('button',{name:new RegExp('^'+calendarDay(scheduledDay,'en').label)});
+      if(!await day.isVisible())await picker.getByRole('button',{name:'Next week',exact:true}).click();
+      await day.click();
+      await field.getByLabel('Hour',{exact:true}).selectOption(hour);
+      await field.getByLabel('AM/PM',{exact:true}).selectOption(period);
+    };
     for(const names of [['Adama','Addis Ababa'],['Hawassa','Adama']]){
       await dialog.getByRole('button',{name:'Add planned route'}).click();
       await cities(dialog,names);
       if(names[0]==='Adama')await dialog.getByLabel('Estimated space reserved (%)').fill('100');
+      else{
+        await chooseTime('Departure (EAT)','9','AM');
+        await chooseTime('Arrival (EAT)','1','PM');
+      }
       await dialog.getByRole('checkbox',{name:'Open to freight inquiries'}).check();
       await commitTrip('Save planned route');
       if(names[0]==='Adama')await expect(dialog.getByRole('button',{name:'Add planned route'})).toBeVisible();
     }
     await expect(dialog.getByRole('button',{name:'Add planned route'})).toHaveCount(0);
     await expect(dialog.getByText('You can plan two routes ahead. Start or remove saved routes to make room.')).toBeVisible();
-    await expect(dialog.getByText('Dates not provided',{exact:true})).toHaveCount(2);
+    await expect(dialog.getByText('Dates not provided',{exact:true})).toHaveCount(1);
+    const dated=dialog.locator('.trip-route-date').filter({hasText:'9:00 AM'});
+    await expect(dated).toContainText(calendarDay(scheduledDay,'en').weekday);
+    await expect(dated).toContainText('1:00 PM EAT');
     await page.screenshot({path:info.outputPath('multiple-planned-routes.png')});
     const schedule=await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId);
     expect(schedule.ok()).toBe(true);const saved=await schedule.json();expect(saved.legs.map((leg:{reserved:number|null})=>leg.reserved)).toEqual([100,null]);
@@ -404,7 +435,7 @@ test('transporter publishes distinct planned routes and vehicle-specific preferr
     await dialog.getByLabel('Space available now (%)').fill('35');
     await commitTrip('Confirm and start route');
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByRole('button',{name:'Edit planned capacity: Available space: 35%',exact:true})).toBeEnabled({timeout:15000});
+    await expect(page.getByRole('button',{name:'Edit current capacity: Available space: 35%',exact:true})).toBeEnabled({timeout:15000});
     const started=await (await page.request.get('/api/mobile/capacity/trip-plan?vehicle='+vehicleId)).json();
     expect(started.current_id).toEqual(saved.legs[0].route_id);expect(started.legs[0].route_id).toEqual(saved.legs[1].route_id);
     const remaining=tripLegInput(started.legs[0]);

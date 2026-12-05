@@ -19,7 +19,7 @@ Keep this record current for the active release. Use the available conversation,
 
 ## Next combined batch
 
-The owner requested one batch for the remaining decisions and will supply the consolidated instructions before the new build. Prepare source and local evidence under that scope. Start release builds only after the scope is complete and the owner directs work to resume.
+The owner requested one batch and a hands-on visual review of the affected workflows. Reconcile the final decisions, fix issues found in web and Android, and verify the API and database outcomes before packaging. Bind hosted and Play approval to the exact candidate after these checks.
 
 The December 4 production roster readback found 152 marked marketplace examples
 and three private Play-review identities. All 155 had unique owner-controlled
@@ -30,11 +30,42 @@ or platform staff login. The alias list and exact relationship snapshot are in
 the protected local production roster. The app work resumed after the roster
 handoff.
 
-Local schema 324 contains migrations 313–324. The December 4 refresh recorded
+Local schema 327 contains migrations 313–327. The December 4 refresh recorded
 143 managed vehicle reports and verified the populated brokerage and enterprise
 scenarios. Directory, example visibility, saved-lane and Tracking continuity
 SQL passed against that local schema in rollback-only tests. Hosted refresh
 and recovery packets must be rehearsed against the exact approved release data.
+
+The follow-up visual review covers the guest, broker, enterprise, independent
+driver, fleet and platform-operator flows. It fixed the current and planned
+route terminology, short-desktop navigation overlap, same-day sponsor dates,
+and Discover's preferred-area filters and profile return. Tracking Trust cards
+now fit on narrow phones and keep the shipment, vehicle and review state easy
+to scan. The Featured save now rechecks only the selected providers and vehicles.
+All 30 local provider projections matched and the rollback test passed for eight
+selections and revoked eligibility. The same directory query fell from 9.4 to
+2.2 seconds with identical ordered records. The phone browser saved and published
+an isolated Featured programme in roughly two seconds per request, then scheduled
+and disabled its sponsor. The full Admin and Staff permission scenario passed
+in the same browser. These are local timings.
+
+The Dispatch review reproduced a mobile capacity save whose response arrived
+after the client had stopped waiting. The editor now keeps the draft and reads
+the current authorized report before offering another save. If the revision
+changed, it shows the latest report for review and prevents a stale overwrite.
+The mobile capacity and fleet workspaces now display the same canonical vehicle
+number as web. Current-capacity journey times open on demand. Dated planned
+routes show their departure, arrival and estimated space. Undated plans remain
+available for corridor matching and are excluded when a date is required.
+
+The Android development client rendered the guest Discover and Dispatch maps.
+After an emulator System UI stall, the local driver signed in by email code,
+opened the current-capacity editor, checked two dated planned routes, and opened
+a completed shipment from Tracking. The route-only map keeps its itinerary
+caption and shows the location disclaimer only when a location is displayed.
+Expo web and desktop and phone Chromium checks provide separate evidence.
+Signed Android App Links, background location and push delivery still need
+candidate verification before the Play release.
 
 | Decision | State and acceptance evidence to carry forward |
 | --- | --- |

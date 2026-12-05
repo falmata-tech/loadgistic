@@ -38,7 +38,7 @@ function PlaceSequenceEditor({items,setItems,name,refName,min,label}:{items:Edit
   </div>;
 }
 
-export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,current,location,allowDeviceLocation,locationSetup,reviewEvent,onBusyChange,onSaved,onCancel}:{section:'CAPACITY'|'SHARING';vehicleId:string;hasAssignedDriver:boolean;current?:CapacitySnapshot|null;location:DriverLocation|null;allowDeviceLocation:boolean;locationSetup?:string;reviewEvent?:string;onBusyChange:(busy:boolean)=>void;onSaved:()=>void;onCancel:()=>void}){
+export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,current,location,allowDeviceLocation,locationSetup,reviewEvent,onPlanningChange,onBusyChange,onSaved,onCancel}:{section:'CAPACITY'|'SHARING';vehicleId:string;hasAssignedDriver:boolean;current?:CapacitySnapshot|null;location:DriverLocation|null;allowDeviceLocation:boolean;locationSetup?:string;reviewEvent?:string;onPlanningChange?:(open:boolean)=>void;onBusyChange:(busy:boolean)=>void;onSaved:()=>void;onCancel:()=>void}){
   const {t}=useTranslation();
   const [status,setStatus]=React.useState(current?.status||'EMPTY');
   const [openedReview]=React.useState(reviewEvent),[openedReport]=React.useState(current?.id??null);
@@ -111,7 +111,7 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
           <Link className="button secondary small" href="/app/network"><Text message="Manage vehicle sharing"/></Link>
         </section>:null}
         {showCoverage?<section className="capacity-signal-group">
-          <h3><Route aria-hidden="true"/><Text message="Planned route"/></h3>
+          <h3 tabIndex={-1} data-current-capacity-route-heading><Route aria-hidden="true"/><Text message="Current route"/></h3>
           {status==='PARTIAL'&&invalidCoverage?<p className="meta"><Text message={routePoints.every((point:EditablePlace)=>point.place_ref)?'Choose each city only once in this route or area.':'Partial capacity needs a route. Choose the cities below.'}/></p>:null}
           <PlaceSequenceEditor items={routePoints} setItems={setRoutePoints} name="currentRoutePlace" refName="currentRoutePlaceRef" min={2} label="City"/>
           <fieldset className="capacity-journey-fields">
@@ -132,5 +132,5 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
       {error?<p className="alert error" role="alert"><FeedbackText message={error} fallback="Changes could not be saved. Please try again."/></p>:null}
     </div>
     <footer className="capacity-signal-dialog-footer"><button type="button" className="button secondary" disabled={busy} onClick={onCancel}><Text message="Cancel"/></button><button className="button" disabled={busy||waitingForDriverLocation||(onDuty&&!hasAssignedDriver)||Boolean(invalidCoverage)||(needsLocation&&!draftLocation)}><Save aria-hidden="true"/>{busy?<Text message="Saving…"/>:<Text message="Save"/>}</button></footer>
-  </form>{section==='CAPACITY'&&hasAssignedDriver&&current&&current.status!=='OFF_DUTY'?<TripPlanEditor key={vehicleId} vehicle={vehicleId} onStart={onSaved}/>:null}</>;
+  </form>{section==='CAPACITY'&&hasAssignedDriver&&current&&current.status!=='OFF_DUTY'?<TripPlanEditor key={vehicleId} vehicle={vehicleId} onStart={onSaved} onOpenChange={onPlanningChange}/>:null}</>;
 }

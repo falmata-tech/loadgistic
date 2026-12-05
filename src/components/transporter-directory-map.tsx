@@ -164,7 +164,7 @@ export default function TransporterDirectoryMap({handle='',business=false,signed
    <div className={styles.head}><strong><Text message="Directory filters"/></strong><button className={styles.dismiss} aria-label={t('Close')} onClick={()=>setFilterOpen(false)}><X size={18}/></button></div>
    <div className={styles.scroll}>{directoryFilterGroups.map(group=><fieldset className={styles.filterGroup} key={group.label}>
     <legend>{t(group.label)}</legend>
-    {group.label==='Service coverage'&&<p className={styles.muted}>{t('Either direction along the same preferred corridor.')}</p>}
+    {group.label==='Service coverage'&&<p className={styles.muted}>{t('Both places must share a preferred corridor or area.')}</p>}
     {group.keys.map(filterControl)}
    </fieldset>)}
     <details className={styles.secondaryFilters} open={filters.equipment?true:undefined}><summary>{t('Vehicle types offered')}</summary>{filterControl('equipment')}</details>

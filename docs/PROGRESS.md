@@ -2,11 +2,14 @@
 
 ## Next combined web and Android batch
 
-Use the [release scope record](operations/RELEASE_SCOPE_REGISTER.md) to resume
-the owner's open decisions. The current web release is `82a4a03`. Await the
-owner's consolidated instructions before building, signing or publishing the
-next batch. The example-only marketing staff role and retirement of non-location
-simulation are outside this batch.
+Use the [release scope record](operations/RELEASE_SCOPE_REGISTER.md) for the
+combined candidate and its remaining release checks. The current web release is
+`82a4a03`. The combined candidate is in local review against schema 327. The
+December 4 pass checked actual web and Android workflows and corrected issues
+in Discover, Dispatch, Tracking Trust, Featured and installation. Exact signed
+Android verification, hosted changes and publication remain open. The example-only
+marketing staff role and retirement of non-location simulation are outside this
+batch.
 
 ## December 4 — Transport Network and Android release candidate
 

@@ -1174,7 +1174,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   expect(zones.legendOverlapsDock).toBe(false);
   expect(zones.legendOverlapsAttribution).toBe(false);
   expect(zones.dockOverlapsAttribution).toBe(false);
-  const availabilityControl=page.getByRole('button',{name:/^Edit planned capacity:/});
+  const availabilityControl=page.getByRole('button',{name:/^Edit current capacity:/});
   const availabilityText=await availabilityControl.getAttribute('aria-label');
   const emptyAvailability=Boolean(availabilityText?.includes('Available space: 100%'));
   const expectedCapacityColor=capacityStatusPresentation[emptyAvailability?'EMPTY':'PARTIAL'].color;
@@ -1214,7 +1214,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(planningEditor.getByRole('button',{name:/^Preferred route Both directions$/})).toHaveAttribute('aria-pressed','true');
   await expect(planningEditor.getByText('Route cities',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Close editor'}).click();
-  await page.getByRole('button',{name:/^Edit planned capacity:/}).click();
+  await page.getByRole('button',{name:/^Edit current capacity:/}).click();
   await expect(page.getByRole('heading',{name:'Availability'})).toBeVisible();
   await expect(page.getByRole('group',{name:'Shipments accepted'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Planned route'})).toBeVisible();

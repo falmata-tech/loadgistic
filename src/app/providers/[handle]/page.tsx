@@ -88,6 +88,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
   const exampleProfile=provider.account_is_demo===true;
   const previewNotice=exampleProfile?<p className="profile-example-disclosure"><Text message="Explore this sample transporter’s vehicles and shipment history to see how a partner profile works."/></p>:null;
   const isCompany=provider.provider_kind==='FLEET_TRANSPORTER';
+  const hasPublicContact=!exampleProfile&&Boolean(provider.contact_phone||isCompany&&(provider.contact_whatsapp||provider.contact_email||provider.contact_website));
   const videoId=provider.cover_video_id===undefined&&isCompany?provider.youtube_video_id:provider.cover_video_id;
   // The provider policy belongs to this document. Leaving the profile loads the destination's policy.
   return <><PublicHeader user={viewer} documentNavigation/><ContentSafety handle={provider.handle}><main className="provider-microsite provider-microsite-v2 provider-map-profile">
@@ -111,12 +112,12 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
             {provider.directory_history?<><span><Text message="Connected brokers"/> · {provider.directory_history.brokers}</span><span><Text message="Deliveries completed on Loadgistic"/> · {provider.directory_history.deliveries}</span></>:null}
             {provider.manager_name?<span><Text message="Account manager"/> · {provider.manager_name}</span>:null}
           </div>
-          <Localized as="div" copy={["aria-label"]} id="provider-contacts" className="provider-public-contacts" aria-label="Public transporter contacts">
-            {exampleProfile?<a href="/signup?audience=BUSINESS"><Phone aria-hidden="true"/><strong><Text message="Contact transporter"/></strong></a>:provider.contact_phone?<a href={`tel:${provider.contact_phone}`}><Phone aria-hidden="true"/><span><small><Text message="Call"/></small><strong>{provider.contact_phone}</strong></span></a>:null}
-            {isCompany&&!exampleProfile&&provider.contact_whatsapp?<a href={`https://wa.me/${String(provider.contact_whatsapp).replace(/\D/g,'')}`}><MessageCircle aria-hidden="true"/><span><small><Text message="Message"/></small><strong><Text message="WhatsApp"/></strong></span></a>:null}
-            {isCompany&&!exampleProfile&&provider.contact_email?<a href={`mailto:${provider.contact_email}`}><Mail aria-hidden="true"/><span><small><Text message="Write"/></small><strong><Text message="Email"/></strong></span></a>:null}
-            {isCompany&&!exampleProfile&&provider.contact_website?<a href={provider.contact_website} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true"/><span><small><Text message="Visit"/></small><strong><Text message="Website"/></strong></span></a>:null}
-          </Localized>
+          {hasPublicContact&&<Localized as="div" copy={["aria-label"]} id="provider-contacts" className="provider-public-contacts" aria-label="Public transporter contacts">
+            {provider.contact_phone?<a href={`tel:${provider.contact_phone}`}><Phone aria-hidden="true"/><span><small><Text message="Call"/></small><strong>{provider.contact_phone}</strong></span></a>:null}
+            {isCompany&&provider.contact_whatsapp?<a href={`https://wa.me/${String(provider.contact_whatsapp).replace(/\D/g,'')}`}><MessageCircle aria-hidden="true"/><span><small><Text message="Message"/></small><strong><Text message="WhatsApp"/></strong></span></a>:null}
+            {isCompany&&provider.contact_email?<a href={`mailto:${provider.contact_email}`}><Mail aria-hidden="true"/><span><small><Text message="Write"/></small><strong><Text message="Email"/></strong></span></a>:null}
+            {isCompany&&provider.contact_website?<a href={provider.contact_website} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true"/><span><small><Text message="Visit"/></small><strong><Text message="Website"/></strong></span></a>:null}
+          </Localized>}
         </div>
         {videoId?<ProviderIntroVideo key={videoId} videoId={videoId}/>:null}
         <section className="provider-profile-documents">

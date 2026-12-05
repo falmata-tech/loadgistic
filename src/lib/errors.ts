@@ -150,7 +150,7 @@ const messages: Record<string,string> = {
   INVALID_CAPACITY_STATUS: 'Choose Empty, Partial, or Off Duty.',
   INVALID_AVAILABLE_PERCENT: 'Enter 1% to 99% of space still free.',
   INVALID_CAPACITY_INPUT: 'Some capacity details are invalid. Check the selected route or area and try again.',
-  PLANNED_ROUTE_REQUIRED: 'Choose the cities for a planned route.',
+  PLANNED_ROUTE_REQUIRED: 'Choose the cities for the current route.',
   INVALID_CAPACITY_JOURNEY_TIME: 'Enter a valid journey date and time.',
   INVALID_TRIP_ORDER: 'Choose distinct cities. If adding times, enter a complete window that fits the vehicle’s schedule.',
   INVALID_CAPACITY_JOURNEY_RANGE: 'Journey arrival must be at or after departure.',

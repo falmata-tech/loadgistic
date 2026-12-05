@@ -107,7 +107,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   await page.bringToFront();
   await page.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
   const ownerAgreement=page.locator('section').filter({has:page.getByRole('heading',{name:'Tracking agreement',exact:true})}).last();
-  await expect(ownerAgreement).toContainText('45 minutes without a GPS update');
+  await expect(ownerAgreement).toContainText('45 minutes without a GPS update',{timeout:30_000});
   await expect(ownerAgreement).toContainText('Call at the delivery gate');
   const countersigning=requestReply(page,'ACCEPT_TERMS');
   await ownerAgreement.getByRole('button',{name:'Agree to these terms',exact:true}).click();
@@ -122,7 +122,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   beginFixtureTransit(sessionId,ownerId,provider.id,vehicleId,proofPath);
   await page.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
   const gps=page.locator('aside').filter({has:page.getByText('GPS reporting',{exact:true})});
-  await expect(gps).toContainText('No GPS report is available yet.');
+  await expect(gps).toContainText('No GPS report is available yet.',{timeout:30_000});
   await expect(gps.getByRole('link',{name:'Contact Support',exact:true})).toHaveAttribute('href','/app/support?new=1&category=LOAD_TRACKING');
   await expect(gps).not.toContainText('Support case reference');
   const caseId=elapseFixtureWindow(sessionId,ownerId,provider.id,vehicleId,proofPath);
@@ -130,7 +130,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
    await participant.bringToFront();
    await participant.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
    const casePanel=participant.locator('aside').filter({has:participant.getByText('Tracking interruption under review',{exact:true})});
-   await expect(casePanel).toContainText(caseId);
+   await expect(casePanel).toContainText(caseId,{timeout:30_000});
    await expect(casePanel).toContainText('Reporting deadline');
    const support=casePanel.getByRole('link',{name:'Contact Support',exact:true});
    const supportPath='/app/support?'+new URLSearchParams({new:'1',category:'LOAD_TRACKING',trackingSession:sessionId,trackingCase:caseId});

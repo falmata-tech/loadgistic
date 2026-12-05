@@ -10,14 +10,33 @@ import {DateTimePicker} from './date-picker';
 import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripLegInput,tripPlanPath,startTripCommand,validSpaceEstimate,type TripPlan,type TripPlace,type TripLeg} from '@/lib/trip-plan';
 import {capacityJourneyInput} from '@/lib/capacity-journey.js';
 
-export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>void}){
+export function TripPlanEditor({vehicle,onStart,onOpenChange}:{vehicle:string;onStart:()=>void;onOpenChange?:(open:boolean)=>void}){
  const router=useRouter();
  const {t,locale}=useTranslation(),[open,setOpen]=React.useState(false),[data,setData]=React.useState(null as TripPlan|null);
  const [index,setIndex]=React.useState(null as number|null),[points,setPoints]=React.useState([] as Partial<TripPlace>[]),[starts,setStarts]=React.useState(''),[ends,setEnds]=React.useState(''),[inquiries,setInquiries]=React.useState(false);
  const [reserved,setReserved]=React.useState('');
  const [remove,setRemove]=React.useState(-1),[busy,setBusy]=React.useState(false),[error,setError]=React.useState(''),lock=React.useRef(false);
  const [starting,setStarting]=React.useState(''),[free,setFree]=React.useState(''),[loadType,setLoadType]=React.useState('');
+ const trigger=React.useRef(null as HTMLButtonElement|null);
+ const panel=React.useRef(null as HTMLElement|null);
+ const returnFocus=React.useRef(null as 'trigger'|'current'|null);
  const url=tripPlanPath(vehicle);
+ React.useLayoutEffect(()=>{
+  if(open){
+   const content:HTMLElement|null=panel.current;
+   content?.closest('dialog')?.querySelector('h2')?.focus();
+   return;
+  }
+  if(!returnFocus.current)return;
+  const opener:HTMLButtonElement|null=trigger.current;
+  const current=returnFocus.current==='current'?opener?.closest('dialog')?.querySelector<HTMLElement>('[data-current-capacity-route-heading]'):null;
+  (current||opener)?.focus();
+  returnFocus.current=null;
+ },[open]);
+ function close(target:'trigger'|'current'){
+  returnFocus.current=target;
+  setIndex(null);setOpen(false);onOpenChange?.(false);
+ }
  async function start(){
   if(!data||lock.current||!validSpaceEstimate(free)||(free==='100'&&!loadType))return;
   lock.current=true;setBusy(true);setError('');
@@ -43,15 +62,15 @@ export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>voi
  }
  const startingIndex=data?.legs.findIndex((leg:TripLeg)=>leg.route_id===starting)??-1;
  const startingLeg=data?.legs[startingIndex];
- if(!open)return <button type="button" className="button secondary" onClick={()=>{setOpen(true);void load();}}><Text message="Manage planned routes"/></button>;
- return <section className="trip-plan-panel capacity-signal-dialog-body"><h3><Text message="Planned routes"/></h3>
+ if(!open)return <button ref={trigger} type="button" className="button secondary" onClick={()=>{setOpen(true);onOpenChange?.(true);void load();}}><Text message="Manage planned routes"/></button>;
+ return <section ref={panel} className="trip-plan-panel capacity-signal-dialog-body">
  {error&&<p role="alert">{t(error)} <button type="button" onClick={()=>void load()}><Text message="Refresh"/></button></p>}
  {busy&&!data&&<p className="trip-route-loading" role="status"><Text message="Loading…"/></p>}
  {data&&index===null&&!starting&&<>
   {data.primary.length>1&&<article className="trip-route-row trip-route-current">
    <small className="trip-route-kind"><MapPin aria-hidden="true"/><Text message="Current route"/></small>
    <RouteStops kind="current" labels={data.primary.map((p:TripPlace)=>p.label)}/>
-   <button type="button" className="button secondary small" onClick={()=>setOpen(false)}><Text message="Edit current route"/></button>
+   <button type="button" className="button secondary small" onClick={()=>close('current')}><Text message="Edit current route"/></button>
   </article>}
   {data.legs.map((leg:TripLeg,i:number)=><article key={leg.route_id||i} className="trip-route-row">
    <small className="trip-route-kind"><Route aria-hidden="true"/><Text message="Planned route"/></small>
@@ -79,5 +98,5 @@ export function TripPlanEditor({vehicle,onStart}:{vehicle:string;onStart:()=>voi
  <label><Text message="Estimated space reserved (%)"/><input type="number" min="0" max="100" step="1" inputMode="numeric" placeholder="0–100" value={reserved} onChange={e=>setReserved(e.target.value)}/><small><Text message="Leave blank if unknown. Update your estimate whenever plans change."/></small></label>
  <label><input type="checkbox" checked={inquiries} onChange={e=>setInquiries(e.target.checked)}/> <Text message="Open to freight inquiries"/></label><div><button type="button" className="button small" disabled={(reserved!==''&&!/^(100|[1-9]?[0-9])$/.test(reserved))||Boolean(starts)!==Boolean(ends)||capacityJourneyInput(starts)!==starts||capacityJourneyInput(ends)!==ends||points.some((p:Partial<TripPlace>)=>!p.place_ref)} onClick={()=>void save()}><Text message="Save planned route"/></button> <button type="button" className="button secondary small" onClick={()=>setIndex(null)}><Text message="Cancel"/></button></div>
  {index<data.legs.length&&<button type="button" className="button secondary small trip-remove" onClick={()=>remove===index?void save(index):setRemove(index)}><Text message={remove===index?'Confirm removal':'Remove'}/></button>}</fieldset>}
- <button type="button" disabled={busy} className="button secondary small" onClick={()=>{setIndex(null);setOpen(false);}}><Text message="Close"/></button></section>;
+ <button type="button" disabled={busy} className="button secondary small" onClick={()=>close('trigger')}><Text message="Close"/></button></section>;
 }

@@ -78,11 +78,16 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  }
  expect(capacityReads).toEqual([]);await page.screenshot({path:info.outputPath('directory-corridor.png')});
  await view.getByRole('link',{name:'View transporter profile'}).click();await expect(page.getByRole('heading',{name:provider!.name,exact:true})).toBeVisible({timeout:30000});
+ if(provider!.example)await expect(page.locator('.provider-site-hero').getByRole('link',{name:'Contact transporter',exact:true})).toHaveCount(0);
  const profileCard=page.getByTestId('transporter-directory').getByTestId('directory-provider-card');
+ await expect(profileCard.getByTestId('directory-fleet-list')).toBeVisible({timeout:30000});
  await expect(profileCard.getByRole('link',{name:'Connect with this transporter',exact:true})).toHaveCount(1);
  await profileCard.getByTestId('directory-fleet-list').getByRole('button',{name:new RegExp(vehicle.number)}).click();
  await expect(profileCard.getByRole('link',{name:'Connect with this transporter',exact:true})).toHaveAttribute('href','/signup?audience=BUSINESS');
  await expect(profileCard.getByRole('link',{name:'Vehicle capacity profile',exact:true})).toHaveCount(0);
+ await page.locator('.provider-site-back').getByRole('link',{name:'Discover Transporters',exact:true}).click();
+ await expect(view.getByTestId('directory-provider-card').getByText(vehicle.number,{exact:true})).toBeVisible({timeout:30000});
+ await page.screenshot({path:info.outputPath('directory-profile-return.png'),scale:'css'});
  const entry=page.getByTestId('private-capacity-entry');
  const response=await page.request.get('/api/public/capacity');const sample=(await response.json()).items.find((v:{account_is_demo:boolean})=>v.account_is_demo);expect(sample).toBeTruthy();
  for(const leg of sample.planned_legs??[]){
@@ -133,7 +138,9 @@ test('a signed-out visitor can reach a listed fleet’s published contact and lo
   const direct='/api/public/transporter-directory/contact?handle='+handle;
   expect(await (await page.request.get(direct)).json()).toEqual({phone,whatsapp});
   checked(await db.from('company_pages').update({show_contact_phone:false,show_contact_whatsapp:false}).eq('organization_id',owner.organization_id));
+  const revalidated=page.waitForResponse(response=>new URL(response.url()).pathname+new URL(response.url()).search===direct);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  expect(await (await revalidated).json()).toEqual({phone:null,whatsapp:null});
   await expect(dial).toHaveCount(0);
   expect(await (await page.request.get(direct)).json()).toEqual({phone:null,whatsapp:null});
   checked(await db.from('company_pages').update({show_contact_phone:true}).eq('organization_id',owner.organization_id));
@@ -480,6 +487,7 @@ test('an explicit directory link shows public service filters and the private ta
 });
 
 test('provider facts and service coverage narrow the public map to matching accounts',async({page},info)=>{
+ test.setTimeout(120000);
  const rows=await readDirectory('',async path=>{
   const response=await page.request.get(path);expect(response.ok()).toBe(true);return response.json();
  });
@@ -491,7 +499,7 @@ test('provider facts and service coverage narrow the public map to matching acco
  const inCoverage=rows.filter(p=>p.company&&p.providerDocuments?.includes('BUSINESS_LICENSE')&&[...(p.serviceRoutes||[]),...p.trucks.flatMap(v=>v.routes)].some(r=>r.some(s=>s.label===from)&&r.some(s=>s.label===to)));
  await page.goto('/?view=directory');
  const directory=page.getByTestId('transporter-directory');
- await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible();
+ await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible({timeout:30000});
  await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
  const panel=directory.getByTestId('directory-filters');
  const listed=provider!.trucks.length;
@@ -518,4 +526,32 @@ test('provider facts and service coverage narrow the public map to matching acco
  const card=directory.getByTestId('directory-provider-card');
  await expect(card.getByText('Business license',{exact:true})).toBeVisible();
  await expect(card.getByText('Connected brokers',{exact:true})).toBeVisible();
+});
+
+test('Discover filters a real published preferred area using two of its places',async({page},info)=>{
+ test.setTimeout(90000);
+ const handle='abebe-owner-operator';
+ const response=await page.request.get('/api/public/transporter-directory?handle='+handle);
+ expect(response.ok()).toBe(true);
+ const {items:[provider]}=await response.json() as {items:DirectoryProvider[]};
+ const area=provider?.trucks.find(vehicle=>vehicle.areas?.length)?.areas?.[0];
+ expect(area?.length).toBeGreaterThanOrEqual(3);
+ const [from,to]=area!.map(stop=>stop.label);
+ await page.goto('/?view=directory');
+ const directory=page.getByTestId('transporter-directory');
+ await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible({timeout:30000});
+ await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
+ const panel=directory.getByTestId('directory-filters');
+ const origin=panel.getByRole('combobox',{name:'From',exact:true}),destination=panel.getByRole('combobox',{name:'To',exact:true});
+ await expect(origin.locator('option').filter({hasText:'Dire Dawa'}).first()).toBeAttached();
+ await origin.selectOption(from);
+ await expect(destination.locator('option').filter({hasText:'Dire Dawa'})).toHaveCount(0);
+ await destination.selectOption(to);
+ await panel.getByRole('button',{name:/^Show results \([1-9]/}).click();
+ await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+ await directory.getByRole('textbox',{name:'Search transporters'}).fill(handle);
+ await directory.getByRole('button',{name:provider.name,exact:true}).click();
+ const card=directory.getByTestId('directory-provider-card');
+ await expect(card.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('directory-preferred-area-filter.png'),scale:'css'});
 });

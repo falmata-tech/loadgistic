@@ -12,7 +12,7 @@ const id=key=>pilotUuid('corridors-test/'+key);
 const preferences=exampleFleetPreferences();
 function receipt(){
  return {rows:hostedExampleInventory.filter(v=>preferences.has(v.key)).map(v=>({
-  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:324,
+  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:327,
   facts:{owner:id(v.owner),handle:'hosted-example-'+v.owner,page:id(v.organization),excluded:null,
    stops:preferences.get(v.key)[0].stops.map((place_ref,index)=>({place_ref,label:place_ref,lng:index,lat:index})),routes:[]}
  }))};
@@ -55,17 +55,17 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>hostedCorridorSql(plan),/PLAN_CHANGED/);
 });
 
-test('the owner can review prior inspection receipts while the corridor packet requires schema 324',()=>{
- for(const observed of [310,311,312,324]){
+test('the owner can review prior inspection receipts while the corridor packet requires schema 327',()=>{
+ for(const observed of [310,311,312,327]){
   const data=receipt();
   for(const row of data.rows)row.schema=observed;
   const plan=planHostedCorridors(data,...meta);
   assert.equal(plan.observedSchema,observed);
-  assert.equal(plan.schema,324);
-  assert.match(hostedCorridorSql(plan),/is distinct from 324/);
-  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 324/);
-  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=324/);
-  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=324/);
+  assert.equal(plan.schema,327);
+  assert.match(hostedCorridorSql(plan),/is distinct from 327/);
+  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 327/);
+  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=327/);
+  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=327/);
   assert.match(hostedCorridorSql(plan),/\|\|'-hosted-'\|\|'corridor-test'/);
  }
 });

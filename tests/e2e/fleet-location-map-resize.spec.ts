@@ -11,8 +11,8 @@ test('truck location remains in view after owner map container resizes',async({p
  await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicleId);
  checked(await service.rpc('refresh_provider_capacity_location',{actor_user_id:actor.id,command:{vehicle_id:vehicleId,approximate_lat:9.03,approximate_lng:38.76,location_precision_km:20}}));
  await auditLogin(page,actor.email);await page.goto(`/app/fleet/${vehicleId}`);
- await page.getByRole('button',{name:'Edit planned capacity: Off Duty',exact:true}).click();
- const firstCapacity=page.getByRole('dialog',{name:'Planned capacity',exact:true});
+ await page.getByRole('button',{name:'Edit current capacity: Off Duty',exact:true}).click();
+ const firstCapacity=page.getByRole('dialog',{name:'Current capacity',exact:true});
  await firstCapacity.getByRole('button',{name:'Empty',exact:true}).click();
  await expect(firstCapacity.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
  for(const [label,name] of [['City 1','Addis Ababa'],['City 2','Sebeta']]){
@@ -21,7 +21,7 @@ test('truck location remains in view after owner map container resizes',async({p
  }
  const saved=page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity')&&response.request().method()==='POST');
  await firstCapacity.getByRole('button',{name:'Save',exact:true}).click();expect(await (await saved).json()).toMatchObject({ok:true});
- await expect(firstCapacity).toHaveCount(0);await expect(page.getByRole('button',{name:'Edit planned capacity: Available space: 100%',exact:true})).toBeEnabled({timeout:15000});
+ await expect(firstCapacity).toHaveCount(0);await expect(page.getByRole('button',{name:'Edit current capacity: Available space: 100%',exact:true})).toBeEnabled({timeout:15000});
  const map=page.getByTestId('capacity-summary').locator('.leaflet-container');await expect(map).toBeVisible();
  const marker=map.locator('.capacity-setting-truck-marker');await expect(marker).toBeVisible();
  async function inView(){
@@ -54,11 +54,11 @@ test('truck location remains in view after owner map container resizes',async({p
  await expect.poll(async()=>(await frame()).zoom).toBe(fit.zoom/2);
  await expect(map).not.toHaveClass(/leaflet-zoom-anim/);
  await inView();
- const editCapacity=page.getByRole('button',{name:/^Edit planned capacity:/});
+ const editCapacity=page.getByRole('button',{name:/^Edit current capacity:/});
  await expect(editCapacity).toBeEnabled();
  const before=await frame();
  await editCapacity.click();
- const dialog=page.getByRole('dialog',{name:'Planned capacity',exact:true});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toHaveCount(0);
+ const dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toHaveCount(0);
  await inView();const after=await frame();
  const delta=(key:'centerX'|'centerY'|'anchorX'|'anchorY')=>Math.abs(after[key]-before[key]);
  await info.attach('Fleet map camera before and after editor',{body:JSON.stringify({before,after}),contentType:'application/json'});

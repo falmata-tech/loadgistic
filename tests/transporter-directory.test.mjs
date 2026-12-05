@@ -21,6 +21,25 @@ test('combined directory filters match one vehicle and one preferred corridor, i
  assert.deepEqual(match[0].trucks,[box]);assert.equal(directoryMarkers(match)[0].company,true);
  for(const filters of [{equipment:'Flat',from:'A'},{from:'A',to:'E'},{base:'Other'}])assert.equal(filterDirectory([fleet],{...emptyDirectoryFilters,...filters},'').length,0);
 });
+test('preferred areas match published catalog points on the same vehicle and in the same area',()=>{
+ const boundary=(prefix,x)=>[
+  {label:prefix+' NW',point:[x,2]},{label:prefix+' SW',point:[x,0]},
+  {label:prefix+' SE',point:[x+2,0]},{label:prefix+' NE',point:[x+2,2]}
+ ];
+ const west={...box,routes:[],areas:[boundary('West',0)]},east={...flat,routes:[],areas:[boundary('East',4)]};
+ const coveredFleet={...fleet,trucks:[west,east]};
+ const places=[{...fleet,handle:'inside',city:'Market',base:[1,1],trucks:[]},{...fleet,handle:'outside',city:'Airport',base:[3,1],trucks:[]}];
+ const rows=[coveredFleet,...places];
+ const matching=(from,to,equipment='')=>filterDirectory(rows,{...emptyDirectoryFilters,from,to,equipment},'');
+ assert.deepEqual(matching('Market','West NE')[0].trucks,[west]);
+ assert.deepEqual(matching('West NE','Market')[0].trucks,[west]);
+ assert.deepEqual(matching('West NE','East NE'),[]);
+ assert.deepEqual(matching('Market','Airport'),[]);
+ assert.deepEqual(matching('Market','West NE','Flat'),[]);
+ assert.ok(directoryOptions(rows,'from',emptyDirectoryFilters).includes('Market'));
+ assert.deepEqual(directoryOptions(rows,'to',{...emptyDirectoryFilters,from:'Market'}),['West NE','West NW','West SE','West SW']);
+ assert.deepEqual(filterDirectory([{...coveredFleet,trucks:[{...west,areas:[...west.areas,...east.areas]}]}],{...emptyDirectoryFilters,from:'West NE',to:'East NE'},''),[]);
+});
 test('independent providers and fleets each reveal vehicle pins without moving their base anchor',()=>{
  const company={...fleet,trucks:[box]},independent={...company,name:'Owner',handle:'owner',company:false,trucks:[{...box,id:'owner-truck',number:'2'}]};
  const [companyPin,ownerPin]=directoryMarkers([company,independent]);

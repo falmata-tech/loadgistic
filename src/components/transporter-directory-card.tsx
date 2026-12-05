@@ -23,6 +23,7 @@ function DirectoryContactActions({handle}:{handle:string}){
   const refresh=async()=>{
    if(document.hidden)return;
    request?.abort();const current=new AbortController();request=current;
+   setContact(null);
    try{
     const response=await fetch('/api/public/transporter-directory/contact?'+new URLSearchParams({handle}),{cache:'no-store',signal:current.signal});
     const next=response.ok?await response.json():null;
