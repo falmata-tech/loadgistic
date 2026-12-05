@@ -12,7 +12,7 @@ import {privateFilePayload} from '../mobile/file-contract.js';
 
 import {requestCommand} from './requests';
 
-type Operation='REQUEST'|'ACCESS'|'LOGOUT'|'LIST'|'REFERENCE_SEARCH'|'CREATE'|'DETAIL'|'ATTACH_PARTNER'|'FROM_SHIPMENT'|'ISSUE'|'REVOKE'|'CONNECT'|'APPROVE'|'REVIEW'|'PROOF';
+type Operation='TERMS_AVAILABILITY'|'REQUEST'|'ACCESS'|'LOGOUT'|'LIST'|'REFERENCE_SEARCH'|'CREATE'|'DETAIL'|'ATTACH_PARTNER'|'FROM_SHIPMENT'|'ISSUE'|'REVOKE'|'CONNECT'|'APPROVE'|'REVIEW'|'PROOF';
 type Params={sessionId?:string;eventId?:string};
 export function trackingSessionJson(data:unknown,status=200):Response{
  return Response.json({ok:true,data},{status,headers:{'Cache-Control':'private, no-store','CDN-Cache-Control':'no-store','Netlify-CDN-Cache-Control':'no-store',Vary:'Cookie, Authorization, x-loadgistic-tracking-grant','X-Robots-Tag':'noindex, nofollow, nosnippet, noimageindex','Referrer-Policy':'no-referrer'}});
@@ -77,13 +77,19 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
    if(!/^[1-9]\d{0,3}$/.test(page))throw new TrackingSessionError('INVALID_TRACKING_SESSION');
    return trackingSessionJson(await service.list(actor.id,workspace===null?null:input(trackingSessionId,workspace),Number(page)));
   }
-  if(operation==='DETAIL')return trackingSessionJson(await service.detail(actor.id,sessionId!));
+  if(operation==='TERMS_AVAILABILITY'){
+   if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED','Use GET for this request.');
+   if(url.search||request.headers.has('x-loadgistic-tracking-grant'))return failure(400,'INVALID_TRACKING_INPUT','Sign in and open Tracking to check availability.');
+   return trackingSessionJson({available:service.termsAvailable});
+  }
+  const includeTerms=url.searchParams.get('terms')==='1';
+  if(operation==='DETAIL')return trackingSessionJson(await service.detail(actor.id,sessionId!,includeTerms));
   await businessLimit(actor.id,'tracking-session:'+operation,operation==='CONNECT'?5:20);
   if(operation==='REFERENCE_SEARCH'){
    const inputValue=input(trackingSessionReferenceSearch,await businessBody(request));
    return trackingSessionJson(await service.list(actor.id,inputValue.workspaceId,inputValue.page,inputValue.reference));
   }
-  if(operation==='REQUEST')return trackingSessionJson(await service.request(actor.id,input(requestCommand,await businessBody(request))));
+  if(operation==='REQUEST')return trackingSessionJson(await service.request(actor.id,input(requestCommand,await businessBody(request)),includeTerms));
   if(operation==='CREATE')return trackingSessionJson(await service.create(actor.id,await businessBody(request)),201);
   if(operation==='ATTACH_PARTNER'){
    const body=input(z.object({shipmentId:trackingSessionId,email:z.string().trim().email().max(254)}).strict(),await businessBody(request));
@@ -106,6 +112,10 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
  }catch(error){
   if(error instanceof BusinessHttpError)return failure(error.status,error.code,error.status===401?'Sign in to continue.':error.status===429?'Please wait before trying again.':'This action is not available for this account.');
   if(error instanceof TrackingSessionError){
+   if(error.code==='TRACKING_TERMS_ACCEPTANCE_REQUIRED')return failure(409,error.code,'Review the current GPS reporting terms and accept that version to continue.');
+   if(error.code==='TRACKING_TERMS_UNAVAILABLE')return failure(409,error.code,'New GPS reporting agreements are paused. You can continue existing shipments or decline a pending proposal.');
+   if(error.code==='VEHICLE_TRACKING_REVIEW_HOLD')return failure(409,error.code,'This vehicle is under review. You can continue active shipments. Contact Loadgistic Support before starting new work.');
+   if(error.code==='TRACKING_GPS_REQUIRED')return failure(409,error.code,'Use location tracking with an active physical GPS tracker assigned to this vehicle to accept these terms.');
    if(error.code==='TRACKING_ACCESS_DENIED')return failure(401,error.code,'That tracking link and code are unavailable or expired.');
    if(['FORBIDDEN','BUSINESS_FORBIDDEN','TRACKING_SESSION_FORBIDDEN','TRACKING_APPROVAL_FORBIDDEN','INVALID_VEHICLE','REVIEW_WORKSPACE_ONLY','REVIEW_NOT_ALLOWED','SUBSCRIPTION_ACCESS_REQUIRED','POLICY_REQUIRED'].includes(error.code))return failure(403,'TRACKING_SESSION_FORBIDDEN','This action is not available for this account and shipment.');
    if(error.code==='TRACKING_REGISTERED_OWNER_REQUIRED')return failure(400,error.code,'Choose an existing shipper or broker account as the shipment owner.');

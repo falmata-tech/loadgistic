@@ -31,7 +31,7 @@ export function WorkspaceTaskDialog({title,triggerLabel,description,children,tri
   },[open]);
   return <>
     <button ref={trigger} type="button" className={triggerClassName} disabled={disabled||!ready} aria-haspopup="dialog" onClick={()=>setOpen(true)}>{icon||<Pencil aria-hidden="true"/>}<Text message={triggerLabel}/></button>
-    {open?<dialog ref={dialog} className={`${styles.dialog} ${variant==='danger'?styles.danger:''}`} aria-labelledby={titleId} aria-describedby={description?descriptionId:undefined} onCancel={event=>{event.preventDefault();close();}} onSubmit={event=>{
+    {open?<dialog ref={dialog} className={`${styles.dialog} ${variant==='danger'?styles.danger:''}`} aria-labelledby={titleId} aria-label={t(title)} aria-describedby={description?descriptionId:undefined} onCancel={event=>{event.preventDefault();close();}} onSubmit={event=>{
       // Only native navigation becomes pending here. Enhanced forms own their busy state.
       if(!event.defaultPrevented)submitting.current=true;
     }}>

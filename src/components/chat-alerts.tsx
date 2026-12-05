@@ -1,11 +1,12 @@
 'use client';
 import React from 'react';
 import Link from 'next/link';
+import {DisplayDate} from './display-date';
 import {Bell,Volume2,VolumeX,X} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {chatAlertSnapshot,chatAlertHref} from '@/lib/chat-read-policy.js';
 import {chatAlertCopy,createChatAlertTracker} from '@/lib/chat-alert-delivery.js';
-import type {ChatAlertSnapshot,ChatAlertEvent,ChatAlertItem} from '@/lib/chat-alert-contract';
+import type {ChatAlertSnapshot,ChatAlertEvent,ChatAlertItem,ContinuityUpdates} from '@/lib/chat-alert-contract';
 import {createBrowserAlertDelivery,type BrowserAlertDelivery,type BrowserAlertStatus} from '@/lib/browser-alert-delivery.js';
 import {handoverAlertSnapshot,handoverAlertCopy,handoverAlertHref,isTrackingApproval,providerUpdateAction,visibilityReminder,createHandoverAlertTracker,type HandoverAlertSnapshot,type HandoverAlert} from '@/lib/handover-alerts.js';
 export function useChatAlerts(endpoint:string,identity:string,allowHandoverAlerts=false){
@@ -71,15 +72,31 @@ function useHandoverAlerts(identity:string,enabled:boolean,delivery:React.RefObj
 }
 export function ChatAlerts({identity,allowHandoverAlerts=false,documentNavigation=false}:{identity:string;allowHandoverAlerts?:boolean;documentNavigation?:boolean}){
  const NavigationLink=documentNavigation?'a':Link;
- const alerts=useChatAlerts('/api/chat/alerts',identity,allowHandoverAlerts),[open,setOpen]=React.useState(false),dialog=React.useRef(null as HTMLDialogElement|null),{t}=useTranslation();
+ const alerts=useChatAlerts('/api/chat/alerts?continuity=1',identity,allowHandoverAlerts),[open,setOpen]=React.useState(false),dialog=React.useRef(null as HTMLDialogElement|null),{t}=useTranslation();
  React.useEffect(()=>{if(open&&!dialog.current?.open)dialog.current?.showModal();if(!open&&dialog.current?.open)dialog.current.close();},[open]);
- const count=(alerts.snapshot?.unreadCount||0)+(alerts.snapshot?.waitingCount||0)+(alerts.handover.snapshot?.unreadCount||0);
+ const continuity=alerts.snapshot?.continuity;
+ const count=(continuity?.unreadCount||0)+(alerts.snapshot?.unreadCount||0)+(alerts.snapshot?.waitingCount||0)+(alerts.handover.snapshot?.unreadCount||0);
  return <><button className="button secondary small chat-alert-button" type="button" aria-label={count?t('Updates · {count} new or waiting',{count}):t('Updates')} aria-haspopup="dialog" onClick={()=>setOpen(true)}><Bell size={20} aria-hidden="true"/>{count>0&&<span className="chat-alert-badge">{count>99?'99+':count}</span>}</button>
   <dialog ref={dialog} className="chat-alert-dialog" aria-labelledby="chat-alert-title" onClose={()=>setOpen(false)} onCancel={()=>setOpen(false)}><header><h2 id="chat-alert-title"><Text message="Updates"/></h2><button className="button secondary icon-button" type="button" aria-label={t('Close')} onClick={()=>setOpen(false)}><X aria-hidden="true"/></button></header>
    <ChatSoundToggle alerts={alerts}/>{typeof alerts.handover.snapshot?.reminderEmail==='boolean'&&<label className="check-row"><input type="checkbox" checked={alerts.handover.snapshot.reminderEmail} disabled={alerts.handover.savingEmail} onChange={()=>void alerts.handover.toggleEmail()}/><span><Text message="Email me when shared capacity needs attention while I’m away"/></span></label>}{(alerts.offline||alerts.handover.offline)&&<p role="status"><Text message="Updates paused. Reconnecting…"/></p>}
+   {continuity&&<ContinuityUpdateLinks feed={continuity} onOpen={()=>setOpen(false)} documentNavigation={documentNavigation}/>}
    {!!alerts.handover.snapshot?.items.length&&<div className="chat-alert-list">{alerts.handover.snapshot.items.map((item:HandoverAlert)=><NavigationLink key={item.approvalKind+item.id} href={handoverAlertHref(item)} onClick={()=>{setOpen(false);void alerts.handover.acknowledge(item);}}><span><strong><Text message={handoverAlertCopy(item)}/></strong>{item.truck?<small>{item.truck}</small>:isTrackingApproval(item)?<small>#{item.id.slice(0,8).toUpperCase()}</small>:null}<small><Text message={providerUpdateAction(item)}/></small></span>{item.unread&&<span className="chat-alert-count"><Text message={visibilityReminder(item)?'Needs attention':'New'}/></span>}</NavigationLink>)}</div>}
-   <div className="chat-alert-list">{alerts.snapshot?.items.length?alerts.snapshot.items.map((item:ChatAlertItem)=><NavigationLink key={item.kind+item.id} href={chatAlertHref(item)} onClick={()=>setOpen(false)}><span><strong><Text message={item.kind==='SUPPORT'?'Support':'Arrange transport'}/></strong><small className="chat-alert-reference">#{item.id.slice(0,8).toUpperCase()}</small><small><Text message={item.queued?'Waiting for assignment':item.status==='CLOSED'?'Resolved':item.endedAt?'Chat ended':item.assigned?'Assigned':'Waiting for an agent'}/></small></span>{item.unreadCount>0&&<span className="chat-alert-count"><Text message="{count} unread" values={{count:item.unreadCount}}/></span>}</NavigationLink>):!alerts.handover.snapshot?.items.length&&<p className="meta"><Text message="No updates yet."/></p>}</div>
+   <div className="chat-alert-list">{alerts.snapshot?.items.length?alerts.snapshot.items.map((item:ChatAlertItem)=><NavigationLink key={item.kind+item.id} href={chatAlertHref(item)} onClick={()=>setOpen(false)}><span><strong><Text message={item.kind==='SUPPORT'?'Support':'Arrange transport'}/></strong><small className="chat-alert-reference">#{item.id.slice(0,8).toUpperCase()}</small><small><Text message={item.queued?'Waiting for assignment':item.status==='CLOSED'?'Resolved':item.endedAt?'Chat ended':item.assigned?'Assigned':'Waiting for an agent'}/></small></span>{item.unreadCount>0&&<span className="chat-alert-count"><Text message="{count} unread" values={{count:item.unreadCount}}/></span>}</NavigationLink>):!alerts.handover.snapshot?.items.length&&!continuity?.items.length&&<p className="meta"><Text message="No updates yet."/></p>}</div>
   </dialog>{alerts.handover.toast?<div className="chat-alert-toast" role="status" data-handover-alert><Bell size={18} aria-hidden="true"/><div><strong><Text message={handoverAlertCopy(alerts.handover.toast)}/></strong><NavigationLink href={handoverAlertHref(alerts.handover.toast)} onClick={()=>void alerts.handover.acknowledge(alerts.handover.toast!)}><Text message={providerUpdateAction(alerts.handover.toast)}/></NavigationLink></div><button type="button" onClick={alerts.handover.dismiss} aria-label={t('Dismiss notification')}><X size={18} aria-hidden="true"/></button></div>:<ChatAlertToast alerts={alerts} documentNavigation={documentNavigation}/>}</>;
+}
+export function ContinuityUpdateLinks({feed,onOpen,documentNavigation=false}:{feed:ContinuityUpdates;onOpen:()=>void;documentNavigation?:boolean}) {
+ const NavigationLink=documentNavigation?'a':Link;
+ if(!feed.items.length)return null;
+ return <div className="chat-alert-list">{feed.items.map(item=>
+  <NavigationLink key={item.caseId} href={`/app/tracking/${item.sessionId}`} onClick={()=>{
+   onOpen();
+   void fetch('/api/notifications/tracking-continuity',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({caseId:item.caseId,sessionId:item.sessionId})})
+    .then(()=>window.dispatchEvent(new Event('loadgistic-chat-refresh'))).catch(()=>{});
+  }}><span><strong><Text message="Tracking interruption under review"/></strong>
+   <small className="chat-alert-reference">{item.reference&&`${item.reference} · `}<DisplayDate value={item.openedAt} time/></small>
+   <small><Text message="Open Tracking"/></small></span><span className="chat-alert-count"><Text message="New"/></span></NavigationLink>
+ )}</div>;
 }
 export function ChatSoundToggle({alerts}:{alerts:ReturnType<typeof useChatAlerts>}){return <><div className="chat-delivery-controls"><button className="button secondary small" type="button" aria-pressed={alerts.sound} onClick={()=>{void alerts.toggleSound();}}>{alerts.sound?<Volume2 size={16} aria-hidden="true"/>:<VolumeX size={16} aria-hidden="true"/>}<Text message={alerts.sound?'Sound on':'Turn on chat sound'}/></button>{alerts.browserStatus!=='UNSUPPORTED'&&<button className="button secondary small" type="button" disabled={alerts.browserStatus==='DENIED'} aria-pressed={alerts.browserStatus==='ON'} onClick={()=>void alerts.toggleBrowser()}><Bell size={16} aria-hidden="true"/><Text message={alerts.browserStatus==='ON'?'Browser alerts on':alerts.browserStatus==='DENIED'?'Browser alerts blocked':'Enable browser alerts'}/></button>}</div>{alerts.browserStatus==='UNAVAILABLE'&&<p className="meta" role="status"><Text message="Browser alerts unavailable. In-app updates still work."/></p>}<p className="meta"><Text message={alerts.browserStatus==='DENIED'?'Allow notifications in your browser’s site settings.':'Keep Loadgistic open to receive browser alerts.'}/></p></>;}
 export function ChatAlertToast({alerts,onOpen,documentNavigation=false}:{alerts:ReturnType<typeof useChatAlerts>;onOpen?:()=>void;documentNavigation?:boolean}){

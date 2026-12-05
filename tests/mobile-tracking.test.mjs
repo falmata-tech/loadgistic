@@ -52,3 +52,12 @@ test('recovery exposes a bounded editor projection without credentials or owners
  assert.deepEqual(data.actions, ['CORRECT', 'REASSIGN', 'CANCEL']); assert.equal(data.vehicles[0].label, 'Isuzu · GIGA · LG-1');
  assert.equal(JSON.stringify(data).includes('secret'), false); assert.equal(JSON.stringify(data).includes('provider_organization_id'), false);
 });
+
+test('provider source comes from the agreement even before the first location fix',()=>{
+ for(const source of ['GPS','MOBILE']){
+  const detail=trackingDetail({id,tracking_mode:'LOCATION_AND_STATUS',tracking_location_source:source,latest_location:null,
+   assigned_driver_user_id:'driver'}, {id:'driver',role:'DRIVER'}, ['TO_PICKUP']);
+  assert.equal(detail.locationSource,source);assert.equal(detail.location,null);assert.equal(detail.canLocate,true);
+ }
+ assert.equal(trackingDetail({id,tracking_mode:'STATUS_ONLY',tracking_location_source:'GPS'},{id:'driver',role:'DRIVER'},[]).locationSource,null);
+});

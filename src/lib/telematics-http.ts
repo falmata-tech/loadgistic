@@ -8,6 +8,7 @@ const messages:Record<string,[number,string]>={
  FORBIDDEN:[403,'You do not have permission for this fleet change.'],
  NOT_FOUND:[404,'This device or vehicle is not available.'],
  TELEMATICS_CHANGED:[409,'This vehicle or device changed. Refresh before saving again.'],
+ GPS_DEVICE_HAS_ACTIVE_TRACKING:[409,'An unfinished shipment uses this GPS device. Complete the handover or contact Support.'],
  DEVICE_BINDING_CONFLICT:[409,'This GPS device is already registered.'],
  INVALID_DEVICE_PROVISION:[400,'Check the GPS device and gateway details.'],
  DEMO_GATEWAY_UNAVAILABLE:[503,'Demo GPS setup is unavailable.'],

@@ -13,6 +13,18 @@ export function chatReadState(value){
   value.joinedAt!==null&&typeof value.joinedAt!=='string')throw Error('CHAT_READ_UNAVAILABLE');
  return {customerSeen:value.customerSeen,teamSeen:value.teamSeen,ownSeen:value.ownSeen,latestSequence:value.latestSequence,ownSide:value.ownSide,unreadCount:value.unreadCount,teamJoined:value.teamJoined,joinedAt:value.joinedAt,assignmentVersion:value.assignmentVersion};
 }
+export function continuityUpdateSnapshot(value) {
+ if (!value || !Array.isArray(value.items) || value.items.length > 25 ||
+     !Number.isSafeInteger(value.unreadCount) || value.unreadCount < value.items.length) throw Error('INVALID_CONTINUITY_UPDATES');
+ const items = value.items.map(item => {
+  if (!item || typeof item.caseId !== 'string' || !uuid.test(item.caseId) ||
+      typeof item.sessionId !== 'string' || !uuid.test(item.sessionId) || typeof item.openedAt !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T/.test(item.openedAt) || !Number.isFinite(Date.parse(item.openedAt))) throw Error('INVALID_CONTINUITY_UPDATES');
+  const reference=typeof item.reference==='string' && /^LG[TX]-[A-Z0-9-]{1,60}$/.test(item.reference) ? item.reference : null;
+  return {caseId:item.caseId, sessionId:item.sessionId, reference, openedAt:item.openedAt};
+ });
+ return {unreadCount:value.unreadCount, items};
+}
 export function chatAlertSnapshot(value){
  if(!value||!Number.isSafeInteger(value.unreadCount)||value.unreadCount<0||!Number.isSafeInteger(value.waitingCount)||value.waitingCount<0||!Array.isArray(value.items)||value.items.length>40)throw Error('CHAT_ALERTS_UNAVAILABLE');
  for(const item of value.items){
@@ -23,7 +35,7 @@ export function chatAlertSnapshot(value){
    item.endedAt!==null&&typeof item.endedAt!=='string')throw Error('CHAT_ALERTS_UNAVAILABLE');
  }
  const active=value.items.filter(item=>item.kind==='SUPPORT'),retired=active.length!==value.items.length;
- return {unreadCount:retired?active.filter(item=>item.status!=='CLOSED').reduce((sum,item)=>sum+item.unreadCount,0):value.unreadCount,waitingCount:retired?active.filter(item=>item.queued&&item.status!=='CLOSED').length:value.waitingCount,items:active.map(item=>({kind:item.kind,id:item.id,status:item.status,side:item.side,queued:item.queued,assigned:item.assigned,assignedName:item.assignedName,assignmentVersion:item.assignmentVersion,teamJoined:item.teamJoined,unreadCount:item.unreadCount,incomingSequence:item.incomingSequence,endedAt:item.endedAt,chatEnabled:item.chatEnabled,updatedAt:item.updatedAt}))};
+ return {...(value.continuity===undefined?{}:{continuity:continuityUpdateSnapshot(value.continuity)}),unreadCount:retired?active.filter(item=>item.status!=='CLOSED').reduce((sum,item)=>sum+item.unreadCount,0):value.unreadCount,waitingCount:retired?active.filter(item=>item.queued&&item.status!=='CLOSED').length:value.waitingCount,items:active.map(item=>({kind:item.kind,id:item.id,status:item.status,side:item.side,queued:item.queued,assigned:item.assigned,assignedName:item.assignedName,assignmentVersion:item.assignmentVersion,teamJoined:item.teamJoined,unreadCount:item.unreadCount,incomingSequence:item.incomingSequence,endedAt:item.endedAt,chatEnabled:item.chatEnabled,updatedAt:item.updatedAt}))};
 }
 // Notification presentation is separate from the saved unread/read authority.
 export function chatAlertChanges(previous,next){

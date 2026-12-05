@@ -26,9 +26,6 @@ export function BackgroundTracking({children}:PropsWithChildren){
   if(!prompt&&Date.now()-last.current<60000)return;
   busy.current=true;last.current=Date.now();const version=generation.current;
   try{
-   // Native enrollment pauses an exact demo target before any OS capture. It
-   // does not switch a selected GPS/manual source or require push permission.
-   let phone=currentVehicleId?await preparePhoneLocation():null;
    const result=await request('/api/mobile/shipments/location-leases') as {shipments:{shipmentId:string;radius:number}[]};
    if(version!==generation.current)return;
    if(!result.shipments.length){await stopBackgroundTracking();setNeeded(false);setError('');return;}
@@ -42,7 +39,8 @@ export function BackgroundTracking({children}:PropsWithChildren){
    },prompt);
    if(version!==generation.current||AppState.currentState!=='active')return;
    if(!allowed){await stopBackgroundTracking();setNoticeActor(actorId);setNeeded(true);setError('');return;}
-   phone=phone||await preparePhoneLocation();if(!phone)throw Error('Phone location requires the installed app.');
+   // Enroll only for a shipment that uses phone location, before any OS capture.
+   const phone=await preparePhoneLocation();if(!phone)throw Error('Phone location requires the installed app.');
    const identity=await locationInstallationIdentity(),stored=await readTrackingLeases(),next:TrackingLease[]=[],deviceId=identity.installationId;
    for(const target of result.shipments){if(version!==generation.current)return;
     const previous=stored.find(item=>item.actorId===actorId&&item.shipmentId===target.shipmentId&&item.radius===target.radius&&item.bindingId===phone!.binding.bindingId&&item.bindingRevision===phone!.binding.revision);
@@ -57,13 +55,13 @@ export function BackgroundTracking({children}:PropsWithChildren){
    await startBackgroundTracking({title:t('Loadgistic shipment tracking'),body:t('Sharing approximate location until unloading is approved')});setNeeded(false);setError('');
   }catch{if(version===generation.current){setNoticeActor(actorId);setError('Location reporting needs attention. Open Tracking to check your last update.');}}
   finally{busy.current=false;}
- },[actorId,currentVehicleId,request,t]);
+ },[actorId,request,t]);
  useEffect(()=>{generation.current++;last.current=0;if(Platform.OS==='web')return;
   if(!actorId)return;
   const initial=setTimeout(()=>{setDisclosure(false);void synchronize();},0);const listener=AppState.addEventListener('change',state=>{if(state==='active')void synchronize();});const interval=setInterval(()=>void synchronize(),60000);
   const operationEpoch=generation;
   return()=>{operationEpoch.current++;decision.current?.(false);decision.current=null;clearTimeout(initial);listener.remove();clearInterval(interval);};
- },[actorId,synchronize]);
+ },[actorId,currentVehicleId,synchronize]);
  const visible=backgroundNoticeVisible(Platform.OS,actorId,noticeActor,needed,error);
  // This notice is above the route navigator, so page-header insets do not protect it.
  return <BackgroundNoticeLayout.Provider value={visible}>{visible&&<><SafeAreaView edges={['top','left','right']} style={{backgroundColor:'#fff7df',paddingHorizontal:12,paddingVertical:8}}><Pressable accessibilityRole="button" onPress={()=>void synchronize(true)} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:36}}><AppIcon name="location" color="#805c00" size={20}/><Text style={{color:'#493600',flex:1,fontSize:13}}>{t(error||'Allow location updates for your active shipment')}</Text></Pressable></SafeAreaView><LocationDisclosure visible={disclosure} decide={decide}/></>}{children}</BackgroundNoticeLayout.Provider>;

@@ -26,6 +26,44 @@ original source-bound results, failures, artifact hashes and private receipt
 references byte for byte. Its local-only and pending statements are historical;
 the source, hosted schema, web publication and installed Android are separate.
 
+## December 3 negotiated GPS reporting
+
+The original `feat/tracking-continuity` qualification ran separately from the
+Transport Network release. Historical migrations 305–309 and their role tests
+passed on disposable local databases. The integration based on `9a3a47d` keeps
+these unpublished migrations after the hosted ledger as 318–322. Two
+unfinished shipments pinned one GPS
+assignment until both resolved. The independent agreements used different
+reporting windows. Tests covered private case access, false or simulated
+updates, the human review hold and restoration, and database security.
+
+The 318–322 integration applied successfully in a rollback transaction on
+the isolated local database at ledger 312. Five continuity SQL suites and
+the existing source-selection and location-radius suites passed. The feature
+flag remains off by default. This rehearsal did not change the existing ledger
+or qualify a new installed Android build.
+
+Web and Android allow the shipment owner to propose a reporting window of at
+least 30 minutes. The transporter accepts the exact version, with the route,
+cargo, dates, location sharing, photo requirements and any handling instructions
+in view. Either side can propose an amendment after connection. Private outage
+updates and the Support link work from Tracking. Trust staff have a dedicated
+review queue. The scheduler is opt-in with
+`LOADGISTIC_TRACKING_CONTINUITY_ENABLED`. It uses the existing minute function.
+On desktop and mobile browsers, the transporter and shipment owner accepted a
+revision from 45 to 75 minutes. The signed-in participants could open Updates
+and the private Support case. Guest access was denied. The Trust team exercised
+hold, dismissal and restoration from its review queue.
+
+The Android emulator signed in as a self-managed driver, opened the assigned
+shipment and saved Going to pickup with phone location permission denied.
+The agreement showed 75 minutes. The background service now checks for
+phone-tracked shipments before enrolling the driver’s phone. The GPS-only
+workspace opened without the phone-location warning. This test used simulated
+hardware data. The disposable records were removed and the emulator was shut
+down. Location disclosure to law enforcement and volunteer outreach require
+a separately authorized process.
+
 ## December 3 transport network navigation
 
 The follow-up is in local release validation. Directory filters, private vehicle
