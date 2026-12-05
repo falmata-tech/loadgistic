@@ -4130,6 +4130,13 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .capacity-home-page .capacity-console>.cargo-photo-panel:not([open])>summary{min-height:44px}
 @media(max-width:760px){.capacity-home-page .capacity-console>.cargo-photo-panel{bottom:10px;left:10px;width:min(320px,calc(100% - 20px));max-height:calc(100% - 110px)}.capacity-home-page .capacity-console>.cargo-photo-panel[open]{top:72px;bottom:auto;width:calc(100% - 110px);max-height:min(380px,calc(100% - 240px))}.capacity-home-page .capacity-console>.cargo-photo-panel:not([open]){top:auto;bottom:10px;max-width:calc(100% - 20px)}.capacity-home-page .capacity-console:has(>.cargo-photo-panel[open]) .capacity-location-map .leaflet-top.leaflet-left{top:auto;bottom:100px}.capacity-home-page .capacity-console:has(>.cargo-photo-panel[open]) .driver-map-summary .capacity-summary-toolrail{top:78px;right:8px;left:auto;grid-template-columns:minmax(0,1fr);width:82px}}
 @media(max-width:760px){.capacity-home-page .capacity-console:has(>.driver-map-summary.has-no-map)>.cargo-photo-panel,.capacity-home-page .capacity-console:has(>.driver-map-summary.has-no-map)>.cargo-photo-panel[open],.capacity-home-page .capacity-console:has(>.driver-map-summary.has-no-map)>.cargo-photo-panel:not([open]){top:auto;bottom:10px;max-height:min(380px,calc(100% - 190px))}}
+@media(max-width:760px){
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .capacity-console:has(>.driver-map-summary.has-no-map){display:flex;flex-direction:column;gap:0}
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .driver-map-summary.has-no-map{flex:1 1 0}
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .driver-map-summary.has-no-map .capacity-summary-toolrail{flex:none;max-height:none;overflow:visible}
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .driver-map-summary.has-no-map .capacity-summary-layout{min-height:220px}
+  .capacity-home-page:not(.fleet-truck-capacity-workspace) .capacity-console:has(>.driver-map-summary.has-no-map)>.cargo-photo-panel{position:static;flex:none;align-self:flex-start;margin:0 10px 10px;max-width:calc(100% - 20px)}
+}
 
 .featured-workspace-page .featured-empty-day {
   display: flex;

@@ -122,7 +122,7 @@ test('provider Fleet separates saved trucks, drivers and devices and opens only 
   await rail.getByRole('button',{name:/^Edit current capacity:/}).click();
   const capacityDialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
   await expect(capacityDialog.getByRole('button',{name:'Empty',exact:true})).toBeVisible();
-  await expect(capacityDialog.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
+  await expect(capacityDialog.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
   await expect(capacityDialog.getByLabel('City 1',{exact:true})).toBeVisible();
   await expect(capacityDialog.getByLabel('City 2',{exact:true})).toBeVisible();
   await expect(capacityDialog.getByRole('button',{name:'Service area',exact:true})).toHaveCount(0);

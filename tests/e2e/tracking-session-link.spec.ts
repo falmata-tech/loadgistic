@@ -107,10 +107,17 @@ test('broker creates a pending load and shares link/code before a provider conne
    return new URL(response.url()).pathname==='/api/tracking/requests'&&request.method()==='POST'
     &&request.postDataJSON()?.action==='SEARCH'&&request.postDataJSON()?.query===truckNumber;
   });
+  const requestVehicle=async()=>{
+   const submitted=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname==='/api/tracking/requests'
+    &&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='SELECT');
+   await picker.getByRole('button',{name:/^Request tracking/}).click();
+   const response=await submitted;expect(response.status()).toBe(200);
+   expect((await response.json()).data).toMatchObject({status:'REQUESTED'});
+   await expect(picker.getByText(/Requested vehicle/)).toContainText(truckNumber,{timeout:15000});
+  };
   await picker.getByRole('button',{name:'Search',exact:true}).click();
   expect((await lookup).status()).toBe(200);
-  await picker.getByRole('button',{name:/^Request tracking/}).click();
-  await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
+  await requestVehicle();
   const options={baseURL:info.project.use.baseURL,viewport:page.viewportSize()!,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch)};
   mark('GUEST_PENDING_OPEN');guestContext=await browser.newContext(options);const guest=await guestContext.newPage(),shared=await openTrackingFixtureLink(guest,link,info.project.use.isMobile?'id':'link');
   expect(shared.id).toBe(sessionId);expect(shared.state).toBe('PENDING_PROVIDER');expect(shared.brokerReference).toBeUndefined();expect(shared.tracking).toBeNull();await expect(guest.locator('.tracking-truck-marker')).toHaveCount(0);
@@ -131,16 +138,18 @@ test('broker creates a pending load and shares link/code before a provider conne
   await picker.getByRole('button',{name:'Refresh requests',exact:true}).click();
   await expect(picker.getByText('The provider declined the request.',{exact:true})).toBeVisible({timeout:15000});
   await picker.getByRole('button',{name:'Search',exact:true}).click();
-  await picker.getByRole('button',{name:/^Request tracking/}).click();
-  await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
+  await requestVehicle();
   await picker.getByRole('button',{name:'Withdraw tracking request',exact:true}).click();
   await expect(picker.getByText('You withdrew the request.',{exact:true})).toBeVisible({timeout:15000});
   await picker.getByRole('button',{name:'Search',exact:true}).click();
-  await picker.getByRole('button',{name:/^Request tracking/}).click();
-  await expect(picker.getByText(/Requested vehicle/)).toBeVisible({timeout:15000});
+  await requestVehicle();
   await driver.bringToFront();
+  const requestRefresh=driver.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname==='/api/tracking/requests'
+   &&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='INBOX');
   await driver.getByRole('button',{name:'Refresh requests',exact:true}).click();
-  await expect(requestRow).toContainText(truckNumber);
+  const refreshedRequests=await requestRefresh;expect(refreshedRequests.status()).toBe(200);
+  expect((await refreshedRequests.json()).data).toEqual(expect.arrayContaining([expect.objectContaining({id:sessionId})]));
+  await expect(requestRow).toContainText(truckNumber,{timeout:15000});
   await expect(driver.getByLabel('Tracking code',{exact:true})).toHaveCount(0);
   await requestRow.getByRole('checkbox',{name:'Status and approximate location'}).check();
   mark('PROVIDER_CONNECT');
@@ -176,16 +185,23 @@ test('broker creates a pending load and shares link/code before a provider conne
   expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipmentId).single()).operational_status).toBe('TO_PICKUP');
   mark('VIEWER_STATUS');
   await guest.bringToFront();
+  const isSessionRefresh=(response:PlaywrightResponse)=>response.request().method()==='GET'&&new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}`;
+  const guestStatus=guest.waitForResponse(isSessionRefresh);
   await guest.getByRole('button',{name:'Refresh updates',exact:true}).click();
+  const viewerUpdate=await guestStatus;expect(viewerUpdate.status()).toBe(200);
+  expect((await viewerUpdate.json()).data.tracking).toMatchObject({status:'TO_PICKUP',events:expect.arrayContaining([expect.objectContaining({status:'TO_PICKUP'})])});
   const guestTimeline=guest.locator('section').filter({has:guest.getByRole('heading',{name:'Shipment progress',exact:true})}).last();
-  await expect(guestTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible();
+  await expect(guestTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible({timeout:15000});
   await page.bringToFront();
   const details=page.locator('section[aria-busy]').filter({has:page.getByRole('heading',{name:pending.reference,exact:true})});
   const map=details.getByTestId('tracking-map-workspace');
   await expect(map.locator('.tracking-map-stage')).toHaveCSS('position','relative');
+  const brokerStatus=page.waitForResponse(isSessionRefresh);
   await details.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
+  const brokerUpdate=await brokerStatus;expect(brokerUpdate.status()).toBe(200);
+  expect((await brokerUpdate.json()).data.tracking).toMatchObject({status:'TO_PICKUP',events:expect.arrayContaining([expect.objectContaining({status:'TO_PICKUP'})])});
   const brokerTimeline=details.locator('section').filter({has:page.getByRole('heading',{name:'Shipment progress',exact:true})});
-  await expect(brokerTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible();
+  await expect(brokerTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible({timeout:15000});
   await map.screenshot({path:info.outputPath('broker-connected-map.png')});
   mark('WORKFLOW_COMPLETE');
  }catch(error){console.log('CI_TRACKING_LINK_FAILURE '+JSON.stringify({stage:lastStage,elapsedMs:Date.now()-began}));throw error;}

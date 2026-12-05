@@ -21,6 +21,7 @@ test('public entry stays clear of retired transport chat and GPS needs an explic
 
 test('priority language explains public capacity and Tracking without retired transport intake',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(120000);
+ const driverSignInHint='Added as a driver by a transporter on Loadgistic? Use the email they registered for you.';
  for(const locale of ['am','om']){
   const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
   await page.goto('/',{waitUntil:'domcontentloaded'});const picker=page.locator('.public-header-language select');await expect(picker).toHaveCount(1);await expect(picker).toBeEnabled({timeout:15000});await picker.selectOption(locale);
@@ -28,7 +29,9 @@ test('priority language explains public capacity and Tracking without retired tr
   await expect(page.locator('.public-assistance-dock,.transport-request-form')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath(`${locale}-public-capacity.png`)});
   await page.goto('/track',{waitUntil:'domcontentloaded'});await expect(page.getByRole('link',{name:messages['Sign in to view your shipments'],exact:true})).toBeVisible();await page.goto('/track/'+'b'.repeat(43));await expect(page.getByLabel(messages['Tracking link'],{exact:true})).toHaveCount(0);await expect(page.getByLabel(messages['Tracking code'],{exact:true})).toBeVisible();await expect(page.getByText(messages['The link and code open this shipment only.'],{exact:true})).toBeVisible();await expect(page.getByLabel(messages['Email'],{exact:true})).toHaveCount(0);
-  await page.goto('/login',{waitUntil:'domcontentloaded'});await expect(page.locator('.auth-driver-hint')).toHaveText(messages['Added by your company? Use the email your fleet owner registered for you.']);
+  await page.goto('/login',{waitUntil:'domcontentloaded'});
+  expect(messages[driverSignInHint]).toBeTruthy();
+  await expect(page.locator('.auth-driver-hint')).toHaveText(messages[driverSignInHint]);
  }
 });
 

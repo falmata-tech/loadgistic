@@ -14,7 +14,7 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
  const vehicles:string[]=[];
  let driver:Awaited<ReturnType<typeof auditFleetDriver>>|null=null;
  let ownerContext:Awaited<ReturnType<typeof browser.newContext>>|null=null;
- const evidence='.local/driver-manual-capacity-20261018';mkdirSync(evidence,{recursive:true});
+ const evidence=info.outputPath('driver-location-evidence');mkdirSync(evidence,{recursive:true});
  const context=await browser.newContext({baseURL:'http://localhost:8084',viewport:{width:390,height:844},isMobile:true,hasTouch:true,permissions:['geolocation'],geolocation:{latitude:9.03,longitude:38.76},extraHTTPHeaders:{'x-forwarded-for':'127.0.0.246'}});
  const page=await context.newPage(),errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  const traffic:{method:string;path:string;status?:number;elapsedMs?:number}[]=[],started=new WeakMap<object,number>();
@@ -36,7 +36,9 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   await expect(page.getByRole('tab',{name:'Home',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.getByRole('tab',{name:'My capacity',exact:true})).toHaveAttribute('aria-selected','true');
   await expect(page.getByTestId('driver-home-map')).toBeVisible({timeout:30_000});
-  await expect(page.getByText(new RegExp(`EXP-${owner.suffix}`))).toBeVisible({timeout:45_000});
+  const vehicleNumber=checked(await db.from('vehicles').select('platform_number').eq('id',vehicle.id).single()).platform_number;
+  expect(vehicleNumber).toMatch(/^LG-VEH-[A-Z0-9]+(?:-[A-Z0-9]+)*$/);
+  await expect(page.getByText(vehicleNumber,{exact:true}).filter({visible:true})).toHaveCount(1,{timeout:45_000});
   await expect(page.getByText('Choose GPS or Phone',{exact:true})).toBeVisible();
 
   const selectionRead=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/mobile/capacity/manual-location'&&url.searchParams.get('vehicleId')===vehicle.id&&response.request().method()==='GET';});
@@ -66,7 +68,7 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   const places=await Promise.all(['addis ababa','adama'].map(async name=>checked(await db.from('place_catalog').select('id,name').eq('normalized_name',name).order('population',{ascending:false}).limit(1).single())));
   ownerContext=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:{width:1280,height:900},extraHTTPHeaders:{'x-forwarded-for':'127.0.0.247'}});
   const ownerPage=await ownerContext.newPage();await localSupportLogin(ownerPage,owner.id);
-  await ownerPage.goto(`/app/fleet/${vehicle.id}?view=details`,{waitUntil:'domcontentloaded'});
+  await ownerPage.goto(`/app/fleet/${vehicle.id}?view=details`,{waitUntil:'commit'});
   await ownerPage.setViewportSize({width:390,height:844});
   const publishButton=ownerPage.getByRole('button',{name:'Go live',exact:true});
   // Check the reachable end of the page, below the fixed phone navigation.

@@ -112,7 +112,7 @@ test('profile headings and filter distances translate without rewriting transpor
   const dialog=page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.locator('[data-filter-section="availability"] summary').click();
-  await dialog.getByRole('button',{name:t('Route'),exact:true}).click();
+  await expect(dialog.getByRole('group',{name:t('Shipment route'),exact:true})).toBeVisible();
   const departure=dialog.getByRole('group',{name:t('Depart after'),exact:true});
   await expect(departure.getByRole('button',{name:t('Choose date'),exact:true})).toBeVisible();
   await expect(departure.getByRole('group',{name:t('Time'),exact:true}).getByLabel('AM/PM')).toBeVisible();

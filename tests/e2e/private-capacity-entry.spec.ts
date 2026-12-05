@@ -226,14 +226,10 @@ test('a shared city identifies fleet operators and independent drivers on separa
    if(member.truck)await expect(row).toContainText(member.truck.number);
    await expect(row).toContainText(member.provider.name);
    await expect(row).toContainText(member.company?'Fleet operator':'Independent driver');
-   const artwork=row.locator('[aria-hidden="true"]').first();
+   const artwork=row.locator(':scope > span[aria-hidden="true"]');
    await expect(artwork).toBeVisible();
-   if(member.company){
-    await expect(artwork.locator('svg[viewBox="0 0 48 40"]')).toHaveCount(1);
-   }else{
-    await expect.poll(()=>artwork.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0&&img.clientWidth>0)).toBe(true);
-    await expect(artwork.locator('svg[viewBox="0 0 28 28"]')).toHaveCount(1);
-   }
+   await expect(artwork.locator('img')).toHaveCount(0);
+   await expect(artwork.locator(`svg[viewBox="${member.company?'0 0 48 40':'0 0 28 28'}"]`)).toHaveCount(1);
    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   await page.screenshot({path:info.outputPath(operator==='Fleet operator'?'shared-city-fleets.png':operator?'shared-city-drivers.png':'shared-city-transporters.png'),scale:'css'});
@@ -287,7 +283,8 @@ test('one or several transporters of each type keep their own selectable city pi
     await expect(count).toHaveText(String(group.length));
     await expect(pin.locator('small')).toHaveText(group[0].company?'Fleets':'Drivers');
    }else await expect(count).toHaveCount(0);
-   if(!group[0].company)await expect(pin.locator('img')).toHaveCount(group.length===1?1:0);
+   await expect(pin.locator('img')).toHaveCount(0);
+   if(group.length===1)await expect(face.locator(`svg[viewBox="${group[0].company?'0 0 48 40':'0 0 28 28'}"]`)).toHaveCount(1);
    if(group.length>1)await focusCity(directory,pin);
    await pin.click();
    const card=directory.getByTestId('directory-provider-card');
@@ -392,6 +389,8 @@ test('a guest opens business signup from an independent vehicle',async({page},in
  await expect(directory.getByTitle('Close · Abel Freight · @abel-freight',{exact:true})).toBeVisible();
  const vehicle=directory.getByTitle('Abel Freight · @abel-freight · Isuzu NQR · LG-VEH-A101',{exact:true});
  await expect(vehicle).toBeVisible();
+ await expect.poll(()=>vehicle.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0&&img.clientWidth>0)).toBe(true);
+ await expect(vehicle.locator('svg[viewBox="0 0 24 24"]')).toHaveCount(1);
  await vehicle.click();
  await expect(card.getByRole('heading',{name:'Isuzu NQR',exact:true})).toBeVisible();
  await expect(card.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();

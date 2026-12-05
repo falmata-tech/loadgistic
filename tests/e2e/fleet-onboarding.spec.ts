@@ -237,7 +237,17 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     checkpoint('FIRST_CAPACITY');const firstAction=driverPage.getByRole('button',{name:'Edit current capacity: Off Duty',exact:true});
     await expect(firstAction).toBeEnabled();
     await driverPage.unroute(scriptPattern);
-    if(info.project.name.includes('mobile'))await driverPage.setViewportSize({width:320,height:640});
+    if(info.project.name.includes('mobile')){
+      await driverPage.setViewportSize({width:320,height:640});
+      for(const control of [firstAction,driverPage.getByRole('button',{name:'Edit approximate location',exact:true}),driverPage.getByRole('button',{name:'Set capacity',exact:true})]){
+        await control.scrollIntoViewIfNeeded();
+        await expect.poll(()=>control.evaluate(element=>{
+          const box=element.getBoundingClientRect(),inset=5;
+          return box.width>=44&&box.height>=44&&[box.left+inset,box.right-inset].every(x=>
+            [box.top+inset,box.bottom-inset].every(y=>element.contains(document.elementFromPoint(x,y))));
+        }),{message:'Empty Driver Home provides a full touch target for each capacity action'}).toBe(true);
+      }
+    }
     await firstAction.scrollIntoViewIfNeeded();
     expect(await driverPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(info.project.name.includes('mobile'))await firstAction.tap({trial:true});else await firstAction.click({trial:true});
@@ -257,7 +267,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(capacity).toBeVisible();
     await expect(capacity.getByRole('button',{name:'Off Duty',exact:true})).toHaveAttribute('aria-pressed','true');
     await capacity.getByRole('button',{name:'Empty',exact:true}).click();
-    await expect(capacity.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
+    await expect(capacity.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
     await selectPlace(driverPage,'City 1','Addis Ababa');
     await selectPlace(driverPage,'City 2','Sebeta');
     await capacity.getByRole('button',{name:'Use my location',exact:true}).click();
@@ -342,7 +352,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await page.getByRole('button',{name:/^Edit current capacity:/}).click();
     await expect(ownerCapacity.getByRole('button',{name:'Off Duty',exact:true})).toHaveAttribute('aria-pressed','true');
     await ownerCapacity.getByRole('button',{name:'Empty',exact:true}).click();
-    await expect(ownerCapacity.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
+    await expect(ownerCapacity.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
     await selectPlace(page,'City 1','Addis Ababa');await selectPlace(page,'City 2','Sebeta');
     await ownerCapacity.getByRole('button',{name:'Save',exact:true}).click();
     await expect(ownerCapacity).toHaveCount(0);
@@ -511,7 +521,7 @@ for(const useBasis of ['OWNED','PERMISSION']){
    const dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});
    await expect(dialog.getByRole('button',{name:'Off Duty',exact:true})).toHaveAttribute('aria-pressed','true');
    await dialog.getByRole('button',{name:'Empty',exact:true}).click();
-   await expect(dialog.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
+   await expect(dialog.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
    await selectPlace(page,'City 1','Addis Ababa');await selectPlace(page,'City 2','Sebeta');
    // A denied sensor is a recoverable draft error; it must never publish.
    await context.clearPermissions();

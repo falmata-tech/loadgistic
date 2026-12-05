@@ -37,8 +37,11 @@ test('Featured without sponsors keeps the provider board usable',async({page}:{p
     await page.goto('/featured');
     await expect(page.locator('.featured-truck-tile').first()).toBeVisible();
     await expect(page.locator('.transport-expo-experience')).toHaveClass(/without-sponsors/);
-    await expect(page.locator('.expo-sponsored-rail')).toHaveCount(0);
     const mobile=(page.viewportSize()?.width||0)<=760;
+    const sponsors=page.locator('.expo-sponsored-rail');
+    await expect(sponsors.locator('.expo-sponsored-card')).toHaveCount(0);
+    if(mobile)await expect(sponsors).toBeHidden();
+    else await expect(sponsors.getByText('No sponsors are scheduled for this programme.',{exact:true})).toBeVisible();
     const navigation=page.getByRole('navigation',{name:mobile?'Mobile navigation':'Site navigation'});
     await expect(navigation.getByRole('link',{name:'Transport Network',exact:true})).toBeVisible();
   }finally{await restore();}
@@ -1217,7 +1220,7 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await page.getByRole('button',{name:/^Edit current capacity:/}).click();
   await expect(page.getByRole('heading',{name:'Availability'})).toBeVisible();
   await expect(page.getByRole('group',{name:'Shipments accepted'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Planned route'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Current route',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Partial',exact:true}).click();
   const availableSpace=page.getByLabel('Available space',{exact:true});
   await expect(availableSpace).toBeVisible();

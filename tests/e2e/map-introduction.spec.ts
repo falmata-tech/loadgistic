@@ -34,7 +34,7 @@ test('introduction stays above a usable map across screen sizes and languages',a
   await expect(dialog).toHaveAccessibleName('Vehicle filters');
   if(width===390||width===1280){
    await openCapacityFilterDialog(page,'availability');
-   await dialog.getByRole('button',{name:'Route',exact:true}).click();
+   await expect(dialog.getByRole('group',{name:'Shipment route',exact:true})).toBeVisible();
    await expect(dialog.getByText('Times use UTC+3.',{exact:true})).toBeVisible();
   }
   await dialog.getByRole('button',{name:'Close filters'}).click();await expect(dialog).toBeHidden();

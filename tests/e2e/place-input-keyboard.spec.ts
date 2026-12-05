@@ -5,7 +5,6 @@ test('place keyboard selection preserves the filter form and submits canonical r
  test.setTimeout(90000);
  await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
  const dialog=await openCapacityFilterDialog(page,'availability');
- await dialog.getByRole('button',{name:'Route',exact:true}).click();
  const origin=dialog.getByRole('combobox',{name:'Origin (optional)',exact:true});
  const initialUrl=page.url();
  const originResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/places'&&new URL(response.url()).searchParams.get('q')==='Addis Ababa');
