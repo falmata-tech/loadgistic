@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type {Route} from 'playwright-core';
 import { expect, test } from './browser-test';
 import {auditLogin} from './audit-helpers';
 
@@ -149,6 +150,34 @@ for (const [role, email, routes] of [
     test(`${role} ${route} has no serious accessibility violations`, async ({ page }: { page: Page }) => {
       await login(page, email, route);
       if(route==='/app/menu')await expect(page).toHaveURL(/\/app\/more$/,{timeout:20_000});
+      if(role==='self-managed Driver'&&route==='/app/provider-shipments'){
+        await test.step('accessibility: Tracking refresh text is fully visible when the action returns',async()=>{
+          const refresh=page.getByRole('button',{name:'Refresh requests',exact:true});
+          await expect(refresh).toBeEnabled({timeout:20_000});
+          await page.route(/\/api\/tracking\/requests\?terms=1$/,async (request:Route)=>{
+            // Keep the real request pending until its disabled presentation settles.
+            await refresh.evaluate(async (button:HTMLButtonElement)=>{
+              await Promise.all(button.getAnimations().map(animation=>animation.finished));
+            });
+            await request.continue();
+          },{times:1});
+          const opacity=await refresh.evaluate((button:HTMLButtonElement)=>new Promise<number>((resolve,reject)=>{
+            const observer=new MutationObserver(()=>{
+              if(button.disabled)return;
+              observer.disconnect();
+              clearTimeout(timeout);
+              resolve(Number(getComputedStyle(button).opacity));
+            });
+            const timeout=setTimeout(()=>{
+              observer.disconnect();
+              reject(new Error('Tracking refresh did not re-enable the action within 20 seconds.'));
+            },20_000);
+            observer.observe(button,{attributeFilter:['disabled']});
+            button.click();
+          }));
+          expect(opacity).toBe(1);
+        });
+      }
       await expectAccessible(page,`${role} ${route}`);
     });
   }

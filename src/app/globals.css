@@ -107,7 +107,8 @@ img { max-width: 100%; }
 .public-mobile-nav { display:none; }
 .public-session-compact { align-items:center; gap:7px; }
 .public-session-compact .button { min-height:44px; padding:9px 11px; font-size:.82rem; }
-.button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; padding: 11px 17px; cursor: pointer; font-weight: 750; background: var(--blue); color: white; transition: .18s ease; }
+/* Match button opacity to its enabled state immediately. */
+.button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; padding: 11px 17px; cursor: pointer; font-weight: 750; background: var(--blue); color: white; transition: all .18s ease, opacity 0s; }
 .button:hover { transform: translateY(-1px); filter: brightness(.98); }
 .button.secondary { background: white; border-color: #bfd1ed; color: var(--blue-dark); }
 .button.ghost { background: transparent; color: var(--blue-dark); }

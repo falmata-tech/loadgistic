@@ -10,10 +10,11 @@ export const scanExceptionPolicy=Object.freeze({
  firebasePath:'apps/mobile/google-services.json',
  firebaseSha256:'6903e064ef59a96775faf396eb13bef50ab344d41ab58607caa6951ffd210d53',
  omitKeys:'LOADGISTIC_SMTP_USER,LOADGISTIC_EMAIL_REPLY_TO',
- mailboxSha256:Object.freeze({
-  LOADGISTIC_SMTP_USER:'a4efb892a5af4003986edc189640789559d060b29a2adec9255855441d2faf3a',
-  LOADGISTIC_EMAIL_REPLY_TO:'a4efb892a5af4003986edc189640789559d060b29a2adec9255855441d2faf3a'
- })
+ mailboxKeys:Object.freeze(['LOADGISTIC_SMTP_USER','LOADGISTIC_EMAIL_REPLY_TO']),
+ mailboxSha256:Object.freeze([
+  'a4efb892a5af4003986edc189640789559d060b29a2adec9255855441d2faf3a', // Previous sender for rollback.
+  'cbcb4c651a995ef9fe822f69bf33bc5369c66a9525ce261e0a4721239d5a80f0'
+ ])
 });
 const digest=value=>createHash('sha256').update(value).digest('hex');
 export function inspectNetlifyScanExceptions({firebaseBytes,environment={}}){
@@ -27,10 +28,14 @@ export function inspectNetlifyScanExceptions({firebaseBytes,environment={}}){
   if((environment.NETLIFY==='true'||environment[key]!==undefined)&&environment[key]!==expected)throw Error('NETLIFY_SCAN_POLICY_REJECTED');
  }
  if(!Buffer.isBuffer(firebaseBytes)||firebaseBytes.length>16384||digest(firebaseBytes)!==scanExceptionPolicy.firebaseSha256)throw Error('NETLIFY_CLIENT_CONFIG_REVIEW_REQUIRED');
- let reviewedMailboxFields=0;
- for(const [key,expected] of Object.entries(scanExceptionPolicy.mailboxSha256)){
-  if(environment[key]===undefined)continue; // Production-only values stay absent from previews.
-  if(typeof environment[key]!=='string'||environment[key].length>320||digest(environment[key])!==expected)throw Error('NETLIFY_MAILBOX_REVIEW_REQUIRED');
+ let reviewedMailboxFields=0,reviewedMailbox;
+ for(const key of scanExceptionPolicy.mailboxKeys){
+  const value=environment[key];
+  if(value===undefined)continue; // Production-only values stay absent from previews.
+  if(typeof value!=='string'||value.length>320)throw Error('NETLIFY_MAILBOX_REVIEW_REQUIRED');
+  const actual=digest(value);
+  if(!scanExceptionPolicy.mailboxSha256.includes(actual)||reviewedMailbox&&reviewedMailbox!==actual)throw Error('NETLIFY_MAILBOX_REVIEW_REQUIRED');
+  reviewedMailbox=actual;
   reviewedMailboxFields++;
  }
  if(environment.NETLIFY==='true'&&environment.CONTEXT==='production'&&reviewedMailboxFields!==2)throw Error('NETLIFY_MAILBOX_REVIEW_REQUIRED');
