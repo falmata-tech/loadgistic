@@ -263,8 +263,10 @@ publication; it does not promise browser background location collection.
 A fleet-managed driver who cannot edit planned work can still inspect the saved
 planned route from the map. The focused review shows estimated reserved space,
 provided journey dates and ordered stops, with Close as the only action. This
-web repair is locally qualified; its matching native R7 review is awaiting full
-installed qualification. A reserved percentage is an estimate, not loaded cargo.
+web repair and matching native R7 review are locally qualified, including actual
+installed 320dp Android review and return to the same custom map position. Final
+signed/Play-installed acceptance and publication are separate. A reserved
+percentage is an estimate, not loaded cargo.
 
 For the local candidate's browser phone-location task, permission or reporting
 failures show their recovery instruction beside **Retry location** inside

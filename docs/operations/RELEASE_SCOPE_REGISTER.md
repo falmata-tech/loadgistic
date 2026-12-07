@@ -47,13 +47,27 @@ and phone review, including reserved-space estimates, read-only authority and
 return to the deliberately zoomed map without refitting it. The combined focused
 web checks pass 88 cases. These local results do not replace final exact-head CI.
 
-The matching native R7 repair is source-frozen after 69 focused checks, TypeScript,
-lint and independent review. Restricted drivers can inspect an authorized saved
-planned route without gaining edit/start/delete controls. Its optional metadata
-comes from the existing authorized private Capacity GET; public responses and
-mutation authority remain unchanged. The 29 focused API tests pass. Full R7 native
-gates, canonical export and installed 320dp review remain required before packaging.
-R6 below is historical qualification, not the final Android artifact.
+The matching native R7 repair is qualified on `a6f69996`: all 748 native tests,
+TypeScript, lint and 1,080 strict translation checks pass. Its canonical Android
+export binds 291 authored inputs and 341 matched runtime sources. Restricted
+drivers can inspect an authorized saved planned route without edit/start/delete
+controls; 29 focused API tests pass for its allowlisted private read metadata.
+Actual Expo and installed 320dp Android checks confirm the saved estimate/dates,
+read-only access, unchanged custom map position on return, and the permitted
+planner's existing Add planned route workflow. Both original phone signatures
+remain exact, all ten temporary entity groups read back zero, and the owned
+emulator/Metro are closed with display settings restored. These are debug-runtime
+checks; unsigned packaging, exact-head CI and Play-installed acceptance remain
+separate. R6 below is historical qualification, not the final Android artifact.
+
+The fresh local example generation at December 7, 5:04 PM UTC covers all 143
+managed vehicles with one future route each. Applying the same generation twice
+preserves report IDs, plans, history, photos and both genuine phone observations.
+Read-only Play inspection confirms code 16 is unused, the existing twelve-person
+list is selected on both tracks, and Closed still targets Ethiopia and the United
+States. Play reports four people actually opted into Closed; twelve allowlisted
+addresses do not establish twelve enrolled testers. Production native push is
+already configured true; actual deployed-worker delivery still needs verification.
 
 The narrow native guest Dispatch filter now temporarily hides only its marketing
 introduction while filters are open. Actual 320px Chrome replays preserve more
