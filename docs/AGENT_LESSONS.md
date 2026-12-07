@@ -8,6 +8,18 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 installed background review: sampling more frequently did not recover
+an early fix because every HTTP200, including `recorded:false/THROTTLED`, consumed
+another full cooldown. Network/server latency also made request-start time an
+unsafe anchor for the next accepted upload. Anchor successful cooldowns after
+the acknowledgement and leave only an authoritative throttle eligible for the
+next normal OS sample; unknown failures retain bounded backoff. Read the installed
+SQL definitions before assuming an old global or stationary-fix rule still exists.
+Test the actual task callback with nonzero latency, not only its pure due helper.
+Never change sensor timestamps, shorten the server interval or count a 200 as a
+stored location to qualify a run. Installed acceptance still needs two genuine
+post-Home events and normal revocation/stop on the repaired source.
+
 December 7 installed push review found a self-triggering registration loop.
 The pinned Android SDK emits onNewToken even when fetching its existing token;
 calling getExpoPushTokenAsync without the supplied native token from that

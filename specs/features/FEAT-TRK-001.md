@@ -659,7 +659,23 @@ And a fleet owner, unrelated Driver, status-only Tracking session, or invalid wo
 Given the assigned Driver has an active Phone location lease and grants background location on Android\
 When the Driver leaves the app after a location report\
 Then the location service samples frequently enough to collect another eligible fix after the cooldown\
-And only a fresh obscured fix can be sent, at most once per ten minutes for the shipment.
+And only a fresh obscured fix can be accepted, at most once per ten minutes for the shipment\
+And a successful accepted upload starts the local cooldown at response completion, after the server has recorded it\
+And an authoritative HTTP200 `recorded:false` with reason `THROTTLED` leaves the next normal OS sample eligible instead of consuming another full cooldown\
+And malformed responses and network failures retain bounded retry backoff rather than being treated as stored locations\
+And an unrecognized false response does not renew the local lease expiry; accepted and authoritative throttled responses retain the existing bounded expiry rule\
+And consent, actor/lease replacement, expiry and revoked-authority checks still prevent a stale task from publishing or restoring an obsolete lease.
+
+Regression: `apps/mobile/tests/background-task-reporting.test.mjs` exercises the
+actual registered task callback with nonzero request/server latency crossing the
+ten-minute boundary, same-position fresh samples, authoritative throttles,
+malformed/network failure backoff and stop/actor replacement during a pending
+request. One callback also covers two shipment leases on the same Phone: one
+accepted while the other is throttled, retaining separate cooldowns/scopes and
+retrying only the eligible shipment on the next normal sample. Android sampling
+and the server ten-minute acceptance rule are unchanged.
+Two genuinely accepted post-Home updates and native stop behavior still require
+installed-source acceptance; task mocks do not establish OS delivery.
 
 ### Scenario: Capacity and shipment audiences have different Phone radii
 

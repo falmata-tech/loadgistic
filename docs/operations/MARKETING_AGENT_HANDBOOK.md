@@ -172,8 +172,17 @@ driver and fleet editing, including longer Oromo labels. Invalid zero-percent
 Partial estimates are rejected; valid edits reach the provider and broker with
 future reservation estimates unchanged. The driver also recovered a draft after
 a real local service outage without refilling it or automatically resending.
-This is local qualification, not a published mobile change. Background tracking,
-push, the updated export and full release CI remain separate pending checks.
+This is local qualification, not a published mobile change. The
+`3344680d` checkpoint also repairs repeated native push registration. Its automated
+checks and canonical Android JavaScript export pass. Installed registration ON,
+90 seconds of quiet idle traffic and a controlled one-token push are confirmed:
+Expo accepted and delivered it, and the actual OS tray tap opened the correct
+Completed shipment. This is separate from default outbox-worker delivery, which
+was not exercised. Repeated background GPS reporting failed its cadence check;
+the narrow repair is source-tested but still needs fresh full gates/export and
+installed R3 acceptance. Do not present this partial check as completed
+background reporting or general notification delivery. Signed
+release packaging, full release CI and Play availability remain separate gates.
 
 The current local Android review also found that an open provider shipment
 could keep its waiting state after the owner approved unloading, and that a
@@ -183,8 +192,11 @@ and uses bounded map padding after layout. Keep drafts and in-progress actions
 intact during this handoff. These two fixes are pinned locally in `433f0aba`:
 six refresh and twenty camera checks pass, including idle completion, appeal-draft
 retention and three viewport cases. Installed compact-map fitting and manual-pan
-persistence pass; automatic owner-approval refresh still needs the final runtime
-check. Do not use an old waiting screen to illustrate a completed shipment.
+persistence pass. Installed `3344680d` also shows the owner's approval changing
+the provider record to Completed automatically, with location duty and the native
+tracking service stopped. The primary agent reviewed the photos, Completed map
+and tray. Recheck the final repaired runtime before a release claim; do not use
+an old waiting screen to illustrate a completed shipment.
 
 ### 6. Tracking from agreement to handover
 

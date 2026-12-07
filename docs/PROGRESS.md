@@ -14,13 +14,34 @@ See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) and protected
 
 December7 final preparation has current passing desktop/320px invitation,
 Tracking, map, About/beta and privacy replays, plus paired web/Expo cargo proof
-and private reviewer tasks with exact temporary-fixture cleanup. Native gates
-passed696 tests, types, lint and1,079 translation keys; the canonical Android
-export binds291 authored inputs and the actual shared runtime map. All143 local
+and private reviewer tasks with exact temporary-fixture cleanup. The current
+`3344680d` native checkpoint passes727 tests with zero skips, types, lint and
+1,079 translation keys. Its canonical Android JavaScript export binds291
+authored inputs and the actual shared runtime map. This automated/export result
+does not complete installed-device or Play acceptance. Installed `3344680d`
+registration reaches ON and stays quiet for90 seconds without the old loop; the
+owner's unloading approval automatically changes the provider page to Completed
+without Refresh, with zero active Tracking leases and the native tracking
+service stopped. A controlled one-token push is accepted and delivered by Expo;
+its actual OS tray tap opens the correct Completed shipment. This is not proof
+of the default outbox worker, whose PENDING row remains untouched. Two genuine
+background GPS points are recorded, but their1,319.962622-second gap is about22
+minutes, not a passing10-minute cadence. The intervening update exposed a
+client cadence defect: a successful HTTP response marked THROTTLED was treated
+as a recorded update, postponing another attempt for600 seconds. Its narrow
+client repair is frozen and uncommitted: ten actual-task regressions and25
+siblings pass, plus types, lint and specs. Fresh full native gates/export and
+repaired-runtime R3 installed qualification remain pending;
+the complete background workflow has not passed. All143 local
 examples have fresh reports and one future plan; both original phone observation
 records are unchanged. Root's final quality gate passed2,131 tests without skips, source/spec/workflow
-checks and TypeScript. Fresh isolated fixture/profile-cost CI, installed Android
-and exact publication gates still need their terminal results. About installation actions
+checks and TypeScript at the earlier web checkpoint. Fresh isolated preflight
+[47775276558](https://github.com/falmata-tech/loadgistic/actions/runs/47775276558)
+passed the complete setup-verifier chain, unchanged profile-cost test and
+remaining diagnostics. Operational proof on `0a649d3a` also completed in
+[47780396470](https://github.com/falmata-tech/loadgistic/actions/runs/47780396470).
+Full CI for the final exact head, final installed Android acceptance and
+publication gates remain pending. About installation actions
 are removed in favor of the existing navigation. No hosted release has occurred.
 
 ## December 6 — task layout review across the platform

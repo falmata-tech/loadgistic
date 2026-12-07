@@ -48,7 +48,7 @@ The earlier constrained browser viewport was not used as native keyboard proof.
   Provider and broker both read 63%, with the future reservation still 25%.
   Fleet Map → Manage → Android Back preserves the selected vehicle.
 - The primary agent visually inspected both keyboard screenshots. Background
-  tracking, push, a new export and full release CI remain pending. This is local
+  tracking, push, signed release packaging and full release CI remain pending. This is local
   installed-runtime evidence, not web publication or Play availability evidence.
 
 Receipts: `.local/release-20261206/native-capacity-footer.json` and
@@ -66,8 +66,10 @@ approval, guarded around editing, pending actions and terminal lifecycle state;
 and compact map fit padding bounded by the measured viewport, with an initial
 layout-ready fit. Six refresh and twenty camera checks pass, including idle
 completion, appeal-draft retention and three new viewport cases. Installed Android
-compact-map fitting and actual pan → Refresh preservation pass. Automatic owner-
-approval refresh remains pending on the final repaired runtime. The commit includes the earlier
+compact-map fitting and actual pan → Refresh preservation pass. The subsequent
+`3344680d` installed check also passes automatic owner-approval refresh, as
+recorded below; it remains part of the repaired-runtime R3 qualification scope.
+The commit includes the earlier
 `6c7187a3` footer as an ancestor; its additional fixes were not part of that
 earlier footer-only source identity. None of these changes has been published.
 
@@ -82,6 +84,47 @@ background watch was aborted before any post-Home samples qualified; normal
 sign-out left zero active phone/push bindings and Tracking leases. Final installed
 registration/idle traffic, background intervals and tray/tap checks must use the
 repaired source. No server, SQL, limit or provider configuration was changed.
+
+The registration repair is committed locally as `168cfb48`; the subsequent stable
+shipment-focus dependency correction is `3344680d`. On that source checkpoint,
+727/727 native tests pass with zero skips, along with TypeScript, lint and
+1,079/1,079 explicit translation keys. The canonical Android JavaScript export
+and its source binding also pass. This is a new automated/export checkpoint,
+separate from the earlier 696-test About checkpoint and the scenario-specific
+installed-runtime receipts above. It does not qualify installed registration,
+idle traffic, background location intervals, tray delivery or notification taps,
+nor a signed store bundle or Play availability. Those gates remained open at
+this automated checkpoint; subsequent scoped installed results follow below.
+Current automated evidence is
+`.local/release-prep-20261206/mobile/fixed-native-final-r2/qualification.json`,
+whose state is `GATES_AND_CANONICAL_JS_EXPORT_PASS_NOT_DEVICE_OR_PLAY_QUALIFIED`.
+
+The actual `3344680d` R2 check subsequently confirms registration ON and a
+90-second quiet-idle interval without the old registration loop. With Android
+Home entered at10:50, the first background LOCATION is recorded at10:58:52.823900.
+At11:08:51 the next authorization receipt arrives about1.46 seconds before the
+event cooldown, and the unchanged server correctly returns HTTP200 with
+`{recorded:false,reason:THROTTLED}`. The client incorrectly consumes another
+600-second interval despite no recorded location. Therefore the first location
+and registration results pass, but repeated background cadence does not.
+The second genuine post-Home LOCATION is recorded at11:20:52. The measured gap
+is1,319.962622 seconds (about22 minutes), confirming the known cadence defect
+rather than a passing10-minute interval. The narrow client task repair is now
+frozen and uncommitted: ten actual-task tests plus25 siblings pass (35 total),
+with types, lint and spec checks. No SQL, API or configured timer is changed.
+Fresh full native gates/export and new installed R3 qualification remain pending.
+
+Other actual `3344680d` results pass independently: the owner's unloading
+approval automatically changes the open provider record to Completed without
+manual Refresh; scoped readback shows zero active Tracking leases and the native
+tracking service stops. One controlled exact-token push is accepted and delivered
+by Expo, appears in the actual OS tray, and opens the correct Completed shipment
+when tapped. This does not prove default outbox-worker delivery: its PENDING row
+was left untouched. The primary agent visually reviewed the photos, Completed
+map and tray. Keep these positive results separate from the failed cadence
+interval, and retain earlier aborted-watch and keyboard/map receipts with their
+own runtime IDs. Complete repaired-runtime acceptance, final exact-head CI,
+signed packaging and Play publication remain open.
 
 The managed local generation `local-20261207T102033589Z` refreshes all 143 existing
 example vehicles: 143 current fresh reports, one future route each, 141 synthetic
@@ -136,7 +179,7 @@ at desktop and320px; Expo reviewed all four languages and three audiences,
 including the final fact and signup action. That review repaired a native-only
 About action whose Link wrapper dropped its pressed-style callback; the actual
 action now retains its blue background, white text,48px minimum and correct
-signup destination. Final native gates passed696/696 tests, types, lint and
+signup destination. At that About-copy checkpoint, native gates passed696/696 tests, types, lint and
 1,079/1,079 translation keys. The canonical Android export and source-map audit
 are recorded; installed-build acceptance and complete release gates remain
 required. This copy refinement does not change the deferred scope above.

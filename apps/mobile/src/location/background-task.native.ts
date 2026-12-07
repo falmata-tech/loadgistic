@@ -13,6 +13,8 @@ import {phoneObservation} from './phone-observation';
 export const taskName='loadgistic.shipment-location.v1';
 // Android can deliver a fix just before the upload cooldown ends. Sample more
 // often than the cooldown, without also buffering fixes in the native task.
+// A server-throttled fix must remain due for that next normal sample; treating
+// its HTTP200 as a saved attempt would consume another full ten minutes.
 const androidSampling={timeInterval:120000,deferredUpdatesInterval:0};
 const defaultSampling={timeInterval:600000,deferredUpdatesInterval:600000};
 const serviceLifecycle=createLocationServiceLifecycle({
@@ -63,8 +65,14 @@ TaskManager.defineTask<{locations:Location.LocationObject[]}>(taskName,async({da
   const now=Date.now(),point=obscureCoordinate(fix.coords.latitude,fix.coords.longitude,lease.radius);
   try{const response=await send(lease.token,{latitude:point.lat,longitude:point.lng,radius:lease.radius,observedAt:fix.timestamp,reportId:randomUUID(),...phoneObservation(fix.coords)});
    if([401,403,404].includes(response.status))continue;
-   const result=response.ok&&response.data&&typeof response.data==='object'&&'recorded' in response.data&&typeof response.data.recorded==='boolean'?response.data:null;
-   next.push({...lease,lastAttempt:now,expiresAt:result?new Date(Math.min(now+86400000,Date.parse(lease.absoluteExpiresAt))).toISOString():lease.expiresAt});
+   const result=response.data&&typeof response.data==='object'&&!Array.isArray(response.data)?response.data as Record<string,unknown>:null;
+   const accepted=response.ok&&result?.recorded===true;
+   const throttled=response.ok&&result?.recorded===false&&result.reason==='THROTTLED';
+   // The server records after the request starts. Start a successful cooldown
+   // only after its acknowledgement; an early authoritative throttle can retry
+   // on the next existing OS sample. Unknown failures keep the bounded backoff.
+   next.push({...lease,lastAttempt:throttled?lease.lastAttempt:accepted?Date.now():now,
+    expiresAt:accepted||throttled?new Date(Math.min(now+86400000,Date.parse(lease.absoluteExpiresAt))).toISOString():lease.expiresAt});
   }catch{next.push({...lease,lastAttempt:now});}
  }
  if(version===epoch)await serial(async()=>{if(version===epoch)await write(next);});
