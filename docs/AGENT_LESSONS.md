@@ -8,6 +8,18 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 installed push review found a self-triggering registration loop.
+The pinned Android SDK emits onNewToken even when fetching its existing token;
+calling getExpoPushTokenAsync without the supplied native token from that
+listener fetched again. REGISTER and unnecessary GUEST removal repeated until
+the existing limits rejected requests. Consume and deduplicate the provided
+token, serialize real rotations, and fence late actor/timeout results. Retain
+pending revocation and one-time legacy cleanup. Model the installed SDK event
+behavior in actual-hook tests; a no-op token-listener mock misses the failure.
+Verify normal opt-in and quiet idle traffic on Android before claiming delivery.
+Do not raise limits, attribute a generic catch to Google services without
+evidence, or keep a background acceptance run on known-broken source.
+
 December 7 native footer review: a visible fixed Save and a smaller browser
 viewport did not prove keyboard clearance. Android's Modal kept its full height
 despite the existing adjustResize configuration, covering Save with the IME.

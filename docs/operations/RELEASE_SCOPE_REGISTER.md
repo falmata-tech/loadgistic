@@ -25,26 +25,72 @@ Keep this record current for the active release. Use the available conversation,
 The mobile current-capacity editor now keeps its single Save action outside the
 scrolling fields for Driver Home and fleet vehicle editing. Existing route,
 space-confirmation, permission, busy and uncertain-save checks remain in place;
-the planned-route subtask hides this action. The local candidate is `6c7187a3`.
-The 64 focused mobile editor checks pass. Actual Expo driver and fleet checks
-pass at 320×720 and 320×450: one 50px Save stays outside the form scroller,
+the planned-route subtask hides this action. Actual Expo driver and fleet checks
+on `6c7187a3` pass at 320×720 and 320×450: one 50px Save stays outside the form scroller,
 planned-task return preserves the draft, cancel returns to the published value,
 and an uncertain save requires saved-state review without resending. Each
-disposable fixture was removed with exact-scope readback. Installed Android
-keyboard/driver/fleet qualification remains pending; a constrained browser
-viewport does not prove native keyboard behavior. This entry is not publication
-evidence. Receipts: `.local/release-20261206/native-capacity-footer.json` and
-`.local/release-20261206/footer/QUALIFICATION.json`.
+disposable fixture was removed with exact-scope readback. The installed Android
+check on `433f0aba` found Save covered by the keyboard despite adjustResize.
+The corrected local candidate, `051ce659`, places one keyboard-avoidance container
+at the full-modal root around the safe area, header, form and footer in each
+caller; the inner editor uses a plain View. The 64 focused editor checks pass.
+Installed Android checks on `051ce659` now pass for both callers. Save ends at
+screen y=1593 for the driver and y=1592 for the fleet editor, above the keyboard's
+y=1634 top edge. Headers and inputs remain visible, and longer Oromo labels fit.
+The earlier constrained browser viewport was not used as native keyboard proof.
+
+- Driver: invalid zero-percent Partial input is rejected. A valid 66% draft
+  survives a real local Next service outage; explicit saved-state readback and
+  **Continue editing** retain 66% without refilling or automatic resubmission.
+  The final explicit Save creates one report: scoped report counts are
+  5 → 5 → 6. Provider and broker both read 66%; the future reservation stays 55%.
+- Fleet: invalid zero-percent Partial input is rejected; valid 63% saves once.
+  Provider and broker both read 63%, with the future reservation still 25%.
+  Fleet Map → Manage → Android Back preserves the selected vehicle.
+- The primary agent visually inspected both keyboard screenshots. Background
+  tracking, push, a new export and full release CI remain pending. This is local
+  installed-runtime evidence, not web publication or Play availability evidence.
+
+Receipts: `.local/release-20261206/native-capacity-footer.json` and
+`.local/release-20261206/footer/QUALIFICATION.json` retain the earlier source and
+Expo checks. Final installed Android evidence is in
+`.local/release-prep-20261206/mobile/dev16-051ce-keyboard-evidence.json` and
+`.local/release-prep-20261206/mobile/dev16-installed-acceptance.json`, with each
+scenario's runtime identity. The corresponding
+`dev16-051ce-current-readback.log` and `dev16-051ce-fleet-readback.log` record the
+provider/broker and report-count readbacks.
 
 Two additional findings from the installed Android review are in the local
 candidate, pinned locally in `433f0aba`: provider shipment foreground revalidation after owner
 approval, guarded around editing, pending actions and terminal lifecycle state;
 and compact map fit padding bounded by the measured viewport, with an initial
 layout-ready fit. Six refresh and twenty camera checks pass, including idle
-completion, appeal-draft retention and three new viewport cases. Actual installed
-Android qualification is still pending. The commit includes the earlier
+completion, appeal-draft retention and three new viewport cases. Installed Android
+compact-map fitting and actual pan → Refresh preservation pass. Automatic owner-
+approval refresh remains pending on the final repaired runtime. The commit includes the earlier
 `6c7187a3` footer as an ancestor; its additional fixes were not part of that
 earlier footer-only source identity. None of these changes has been published.
+
+The subsequent push check found a real registration loop: the installed Android
+SDK emits a token event when fetching its existing token, and our listener
+reacquired that token. Alternating REGISTER and unnecessary GUEST removals hit
+the unchanged rate limits. The source repair consumes the supplied native token,
+deduplicates events and coalesces real rotations while preserving actor/session,
+opt-in and durable cleanup checks. Nineteen focused native checks (15 new) and ten
+server siblings pass, along with native types and focused lint. The old-runtime
+background watch was aborted before any post-Home samples qualified; normal
+sign-out left zero active phone/push bindings and Tracking leases. Final installed
+registration/idle traffic, background intervals and tray/tap checks must use the
+repaired source. No server, SQL, limit or provider configuration was changed.
+
+The managed local generation `local-20261207T102033589Z` refreshes all 143 existing
+example vehicles: 143 current fresh reports, one future route each, 141 synthetic
+locations and two preserved genuine phone locations. Independent repeated-run
+readback keeps report history/plan identities unchanged, preserves both genuine
+phone states and all three disposable native-test vehicle states, and finds no
+missing location provenance. Hosted examples remain a separate approved cutover.
+Receipts: `.local/release-20261206/examples-final/RESULT.json` and
+`.local/release-20261206/api/PUSH_REGISTRATION_RESULT.json`.
 
 The owner explicitly resumed emulator qualification, local Android packaging,
 Internal and Closed Alpha publication and web deployment after About and Android
