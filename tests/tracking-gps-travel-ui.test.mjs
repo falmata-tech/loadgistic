@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as progress from '../src/lib/tracking-progress.js';
 import * as location from '../src/lib/tracking-location-controls.js';
+import * as refreshPolicy from '../src/lib/tracking-refresh-policy.js';
 import {foregroundTrackingDue} from '../apps/mobile/src/location/tracking-area.ts';
 
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...(['WorkspaceTaskPane','TrackingDetailTask'].includes(value.type)&&!value.props.active?[]:nodes(value.props?.children))];
@@ -83,20 +84,23 @@ test('web loading and unloading stage a camera photo before Save while problem r
 });
 test('the Expo screen saves GPS travel with no foreground phone capture or manual location controls',async()=>{
  for(const nextStatus of ['TO_PICKUP','IN_TRANSIT']) {
-  const {hooks,render}=rendering(),requests=[],observations=[],dueChecks=[];
+  const {hooks,render}=rendering(),requests=[],observations=[],dueChecks=[],foregroundReads=[];
+  const refresh=async()=>{assert.fail('This status-submit harness must not start the independent foreground-read timer');};
   const source=component('apps/mobile/src/screens/shipment-detail.tsx',{
    '../hooks/tracking-activity-open':{useTrackingActivityOpen:()=>{}},
+   '../hooks/foreground-refresh':{useForegroundRefresh:(callback,enabled,interval)=>{foregroundReads.push({callback,enabled,interval});}},
    react:{...hooks,useEffect:f=>f()},'expo-router':{useFocusEffect:f=>f()},'react-native':{View:'View',Modal:'Modal',AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Pressable:'Pressable',Text:'Text'},
    '../localization/provider':{useLanguage:()=>({t:text,locale:'en'})},'../api/tracking':{statusLabel:x=>x,currentTrackingLocation:x=>x},
    '../components/private-file':{useFileSelection:()=>({file:null,setFile(){}})},'../session/provider':{useAccount:()=>({request:async(path,body)=>{requests.push({path,body});return{ok:true};}})},
    '../location/capture':{captureCapacityLocation:async()=>{observations.push('phone');return{};}},
    '../location/tracking-area':{foregroundTrackingDue:input=>{dueChecks.push(input);return foregroundTrackingDue(input);}},
    '../../../../src/lib/tracking-progress.js':progress,'../../../../src/lib/tracking-location-controls.js':location,
+   '../../../../src/lib/tracking-refresh-policy.js':refreshPolicy,
    '../../../../src/lib/demo-tracking-identity.js':{isDemoTrackingShipment:()=>false},
   },'\nexport {Shipment as TravelTestView};');
   const data={id:'fixture',code:'LGX-ABCDEF12',status:nextStatus==='TO_PICKUP'?'CREATED':'LOADING',mode:'LOCATION_AND_STATUS',locationSource:'GPS',canLocate:true,
    location:null,nextStatuses:[nextStatus],cargo:'Test',route:[],events:[],recipients:[],deliveries:[],appeals:[]};
-  const draw=()=>render(source.TravelTestView,{data,reload:async()=>{}});
+  const draw=()=>render(source.TravelTestView,{data,reload:async()=>{},refresh});
   let workspace=nodes(draw()).find(n=>n.type==='TrackingWorkspace');
   assert.ok(!labels(workspace).includes('Share current location'));
   nodes(workspace.props.overviewActions).find(n=>n.props.message==='Shipment details').props.onPress();
@@ -114,6 +118,9 @@ test('the Expo screen saves GPS travel with no foreground phone capture or manua
   const save=nodes(editor).find(n=>n.props.label==='Save: '+nextStatus);assert.ok(save&&!save.props.disabled);
   save.props.onPress();await new Promise(resolve=>setImmediate(resolve));
   assert.deepEqual(observations,[]);assert.ok(dueChecks.length>0&&dueChecks.every(input=>input.canLocate===false));
+  assert.ok(foregroundReads.some(input=>input.enabled===true));
+  assert.ok(foregroundReads.some(input=>input.enabled===false),'opening the status editor pauses the separate foreground read');
+  assert.ok(foregroundReads.every(input=>input.callback===refresh&&input.interval===refreshPolicy.TRACKING_SESSION_REFRESH_INTERVAL_MS));
   assert.deepEqual(requests,[{path:'/api/mobile/shipments/fixture',body:{action:'STATUS',nextStatus,note:''}}]);
  }
 });
