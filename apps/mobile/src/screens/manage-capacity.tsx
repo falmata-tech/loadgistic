@@ -114,6 +114,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
     </Card>
     {coverage&&coverage.places.length>=2&&<CargoSpacePhoto vehicleId={truck.id} assignedDriverId={truck.driverId} canRemove={canRegular}/>}
     <Modal visible={Boolean(editingSection)} transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView behavior="padding" enabled={editingSection==='CAPACITY'} style={{flex:1}}>
       <SafeAreaView style={{flex:1,backgroundColor:'rgba(11,29,58,.2)',justifyContent:'flex-end',paddingHorizontal:8,paddingTop:18}}>
         <View style={{width:'100%',maxWidth:640,maxHeight:'94%',alignSelf:'center',backgroundColor:'#fff',borderRadius:20,overflow:'hidden',flexShrink:1}} accessibilityViewIsModal>
           <View style={{flexDirection:'row',alignItems:'center',gap:10,padding:14,borderBottomWidth:1,borderColor:palette.border}}>
@@ -128,6 +129,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
           </ScrollView>}
         </View>
       </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   </>;
 }
@@ -318,8 +320,8 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
     </>}
   </View>;
   if(!persistentActions)return content;
-  return <KeyboardAvoidingView behavior="padding" style={{flexShrink:1,minHeight:0}}>
+  return <View style={{flexShrink:1,minHeight:0}}>
     <ScrollView ref={contentScroll} keyboardShouldPersistTaps="handled" style={{flexShrink:1}} contentContainerStyle={{padding:16,paddingBottom:24}}>{content}</ScrollView>
     {fixedActions&&!showTrips?<View testID="current-capacity-actions" style={{flexShrink:0,gap:8,padding:16,borderTopWidth:1,borderColor:palette.border,backgroundColor:palette.surface}}><ErrorText message={error?t(error):''}/>{saveAction}</View>:null}
-  </KeyboardAvoidingView>;
+  </View>;
 }

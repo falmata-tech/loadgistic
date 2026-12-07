@@ -5,7 +5,7 @@ import {availableSpacePercent} from '../../../../src/lib/capacity-space-estimate
 import {locationSourceKind,locationSourceLabel} from '../../../../src/lib/location-source.js';
 import {useTripTimeReached} from '../../../../src/lib/use-trip-time-reached';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {currentCapacityLocation,type CapacityTruck,type CapacityWorkspace} from '../api/capacity';
 import {useAccountQuery} from '../hooks/account-query';
@@ -156,6 +156,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
    </View>
   </View>
   <Modal visible={hidden} transparent animationType="slide" onRequestClose={close}>
+   <KeyboardAvoidingView behavior="padding" enabled={isEditor&&section==='CAPACITY'} style={{flex:1}}>
    <SafeAreaView style={styles.backdrop}>
     <View style={styles.sheet} accessibilityViewIsModal>
      <View style={styles.sheetHeader}>
@@ -204,6 +205,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
      </ScrollView>}
     </View>
    </SafeAreaView>
+   </KeyboardAvoidingView>
   </Modal>
  </>;
 }
