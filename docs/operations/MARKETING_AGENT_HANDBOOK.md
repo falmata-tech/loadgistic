@@ -161,6 +161,30 @@ For a brokerage repeating a search, apply the route, provider, capacity or proof
 
 After a Loading or similar relevant event, follow the **Review available space** task if present. Capture the task reaching the fleet manager when the driver cannot edit Capacity, or reaching the independent driver directly. The transporter confirms the new estimate. The app does not calculate remaining space from the shipment status alone.
 
+Current-capacity editing on mobile keeps one **Save current capacity** action below
+the scrolling form in both Driver Home and the fleet vehicle workspace. Changing
+only the percentage should not require scrolling through an unchanged route to
+find Save. Opening the planned-route task hides that current-capacity action;
+returning preserves the current draft. An uncertain save still requires checking
+the saved report before another submission. This is local candidate behavior:
+focused renderer checks and actual Expo driver/fleet checks at 320×720 and
+320×450 pass, including scrolled fields, planned-task return, cancellation and
+uncertain-save recovery. Installed Android keyboard qualification remains
+pending in the release receipts. The shorter browser viewport is geometry
+evidence, not an Android keyboard test. Do not describe this as a published
+mobile change until the matching candidate is released.
+
+The current local Android review also found that an open provider shipment
+could keep its waiting state after the owner approved unloading, and that a
+compact map could use more space than its measured viewport allowed. The
+candidate now rechecks the authorized shipment when it returns to the foreground
+and uses bounded map padding after layout. Keep drafts and in-progress actions
+intact during this handoff. These two fixes are pinned locally in `433f0aba`:
+six refresh and twenty camera checks pass, including idle completion, appeal-draft
+retention and three viewport cases. Installed Android readback and map
+qualification are pending. Do not use an old waiting screen to
+illustrate a completed shipment.
+
 ### 6. Tracking from agreement to handover
 
 Local candidate update (not live evidence): the shipment owner creates customer
