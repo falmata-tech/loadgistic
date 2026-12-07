@@ -63,8 +63,8 @@ export async function openTrackingFixtureLink(page:any,link:{url:string;code:str
  expect(preflight.status()).toBe(405);
  await page.goto(entry==='id'?'/track':url.pathname,{waitUntil:'domcontentloaded'});
  await expect(page.getByLabel('Email',{exact:true})).toHaveCount(0);
- await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
- const id=page.getByLabel('Tracking ID',{exact:true});
+ await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
+ const id=page.getByLabel('Tracking link',{exact:true});
  if(entry==='id')await id.fill(url.pathname.split('/').at(-1)!);
  else await expect(id).toHaveCount(0);
  await page.getByLabel('Tracking code',{exact:true}).fill(link.code);

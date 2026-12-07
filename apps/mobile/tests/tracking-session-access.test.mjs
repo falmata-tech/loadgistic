@@ -20,7 +20,7 @@ test('guest uses one memory-only load with a dedicated header and no email list 
  assert.equal(Object.hasOwn(x.controller,'verify'),false);assert.equal(Object.hasOwn(x.controller,'review'),false);
 });
 test('absolute five-minute access expires without refresh or user activity extending it',async()=>{
- const x=setup();await x.controller.open(token,code);x.advance(299999);await x.controller.read(id);assert.equal(x.controller.snapshot().sessionId,id);x.advance(1);x.controller.expire();assert.equal(x.controller.snapshot().session,null);assert.equal(x.controller.snapshot().sessionId,null);await assert.rejects(x.controller.read(id));assert.equal(x.calls.filter(call=>call.path==='/api/tracking/access'&&call.options?.body).length,1);
+ const x=setup();await x.controller.open(token,code);x.advance(299999);await x.controller.read(id);assert.equal(x.controller.snapshot().sessionId,id);x.advance(1);x.controller.expire();assert.equal(x.controller.snapshot().session,null);assert.equal(x.controller.snapshot().sessionId,null);assert.equal(x.controller.snapshot().notice,'Tracking access ended. Open the link and enter its code again.');await assert.rejects(x.controller.read(id));assert.equal(x.calls.filter(call=>call.path==='/api/tracking/access'&&call.options?.body).length,1);
 });
 test('guest unlock passes the visit ID and only an explicit authorized reopen posts activity',async()=>{
  const x=setup();
@@ -49,7 +49,7 @@ test('current in-memory access binds the exact link and clears that binding on l
  await x.controller.clear();assert.equal(x.controller.matchesLink(token),false);await x.controller.open(token,code);x.advance(300000);assert.equal(x.controller.matchesLink(token),false);
 });
 test('revocation clears private data; pending or guest manager fields are refused before rendering',async()=>{
- for(const status of[401,403,404,410]){const x=setup();await x.controller.open(token,code);x.port.request=async(path,options)=>{if(options?.method==='DELETE')return {ok:true};throw Object.assign(Error('Denied'),{status});};await assert.rejects(x.controller.read(id));assert.equal(x.controller.snapshot().session,null);assert.equal(x.controller.snapshot().sessionId,null);assert.equal(x.controller.matchesLink(token),false);}
+ for(const status of[401,403,404,410]){const x=setup();await x.controller.open(token,code);x.port.request=async(path,options)=>{if(options?.method==='DELETE')return {ok:true};throw Object.assign(Error('Denied'),{status});};await assert.rejects(x.controller.read(id));assert.equal(x.controller.snapshot().session,null);assert.equal(x.controller.snapshot().sessionId,null);assert.equal(x.controller.matchesLink(token),false);assert.equal(x.controller.snapshot().notice,'Tracking access ended. Open the link and enter its code again.');}
  for(const change of [{workspaceId:other},{capabilities:{canIssueLink:true,canRevokeLink:false,canAcceptProvider:false}},{links:[{id:other,createdAt:'',expiresAt:'',revokedAt:null,allowLocation:true}]},{id:other}])assert.throws(()=>guestTrackingSession({...view(),...change},id));
 });
 test('shared native/preview transport admits only exact methods, IDs and bounded manager/proof parameters',()=>{

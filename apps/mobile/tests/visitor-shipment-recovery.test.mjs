@@ -13,21 +13,113 @@ function screen(){
  const controller=createTrackingSessionController(port),React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})};
  const hooks={useCallback:callback=>callback,useState:initial=>{const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;const saved=slots;return[saved[index],value=>saved[index]=typeof value==='function'?value(saved[index]):value];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useEffect:(fn,deps)=>{const index=cursor++,old=slots[index];if(!old||deps.some((v,i)=>!Object.is(v,old.deps[i]))){slots[index]={deps};queued.push(()=>{old?.cleanup?.();slots[index].cleanup=fn();});}}};
  const file=readFileSync(new URL('../src/screens/visitor-tracking.tsx',import.meta.url),'utf8'),parsed=ts.createSourceFile('visitor-tracking.tsx',file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))))+'\nexport {TrackingGuestView};',code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
- const hosts=Object.fromEntries(['Modal','SafeAreaView','Page','WorkspaceTaskHeader','ScrollView','Text','View','Button','Copy','ErrorText','Field','LoadingSpinner','Title','TrackingWorkspace','TrackingMap','Map','Camera'].map(name=>[name,name]));
+ const hosts=Object.fromEntries(['KeyboardAvoidingView','Modal','SafeAreaView','Page','WorkspaceTaskHeader','ScrollView','Text','View','Button','Copy','ErrorText','Field','LoadingSpinner','Title','TrackingWorkspace','TrackingMap','Map','Camera'].map(name=>[name,name]));
  const StyleSheet={create:styles=>styles,absoluteFill:{position:'absolute',top:0,right:0,bottom:0,left:0}};
  const ports={React,formatDeviceDate,...hooks,...hosts,...refreshPolicy,StyleSheet,randomUUID:()=>`16000000-0000-4000-8000-${String(++openSequence).padStart(12,'0')}`,useTrackingSession:()=>({controller,snapshot:controller.snapshot()}),useLanguage:()=>({t:value=>value}),useLocalSearchParams:()=>({}),useIsFocused:()=>focused,palette:{ink:'#0b1d3a'},mapStyle:{},statusLabel:value=>value,Date:class extends Date{static now(){return now;}},setTimeout:(fn,delay)=>{const timer={fn,delay,cleared:false};timers.push(timer);return timer;},clearTimeout:timer=>{if(timer)timer.cleared=true;}},exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
- return{calls,port,controller,timers,render(name='TrackingLinkAccess',props={}){slots=stores.get(name)||[];stores.set(name,slots);cursor=0;let tree=exports[name](props);if(tree?.type?.name==='TrackingLinkAccessView')tree=tree.type(tree.props);queued.splice(0).forEach(fn=>fn());return tree;},state:value=>state=value,focus:value=>focused=value};
+ return{calls,port,controller,timers,render(name='TrackingLinkAccess',props={}){slots=stores.get(name)||[];stores.set(name,slots);cursor=0;let tree=exports[name](props);if(tree?.type?.name==='TrackingLinkAccessView')tree=tree.type(tree.props);if(tree?.type?.name==='TrackingEntrySurface')tree=tree.type(tree.props);queued.splice(0).forEach(fn=>fn());return tree;},state:value=>state=value,focus:value=>focused=value};
 }
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const find=(tree,type,message)=>nodes(tree).find(node=>node.type===type&&(!message||node.props.message===message));
 const settle=async()=>{for(let i=0;i<16;i++)await Promise.resolve();};
+test('a fresh link starts quietly while replacing another link still revokes its exact old grant',async()=>{
+ const h=screen();
+ let tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(h.controller.snapshot().notice,'');
+ assert.equal(h.calls.length,0);
+ tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(nodes(tree).some(node=>node.type==='Copy'&&node.props.children?.includes?.('Tracking access ended. Open the link and enter its code again.')),false);
+ await h.controller.open(linkToken,'ABCD-EF23');
+ tree=h.render('TrackingLinkAccess',{linkToken:'b'.repeat(43)});await settle();
+ assert.equal(h.controller.snapshot().notice,'');
+ assert.equal(h.controller.snapshot().session,null);
+ assert.equal(find(tree,'TrackingWorkspace'),undefined);
+ assert.deepEqual(h.calls.at(-1),{path:'/api/tracking/access',options:{method:'DELETE',trackingGrant:'private.grant'}});
+});
+
+test('a public shipment reference cannot replace the private link or bypass its separate code',async()=>{
+ const h=screen();let tree=h.render();
+ const field=find(tree,'Field','Tracking link');
+ field.props.onChangeText('LGT-CA66A99D');
+ find(tree,'Field','Tracking code').props.onChangeText('ABCD-EF23');
+ tree=h.render();find(tree,'Button','Open tracking').props.onPress();await settle();
+ tree=h.render();assert.equal(h.calls.length,0);
+ assert.equal(h.controller.snapshot().session,null);
+ assert.ok(find(tree,'ErrorText').props.message);
+ assert.equal((find(tree,'Field','Tracking link')).props.value,'LGT-CA66A99D');
+ assert.equal(find(tree,'Field','Tracking code').props.value,'ABCD-EF23');
+});
+
 test('link entry exposes failure/retry and never an email form or private map before both credentials succeed',async()=>{
- const h=screen();let tree=h.render();assert.equal(find(tree,'Field','Tracking link'),undefined);assert.ok(find(tree,'Field','Tracking ID'));assert.ok(find(tree,'Field','Tracking code'));
- tree=h.render('TrackingLinkAccess',{linkToken});assert.equal(find(tree,'Field','Tracking ID'),undefined);assert.equal(find(tree,'TrackingWorkspace'),undefined);assert.equal(find(tree,'Field','Your email'),undefined);
+ const h=screen();let tree=h.render();assert.ok(find(tree,'Field','Tracking link'));assert.equal(find(tree,'Field','Tracking ID'),undefined);assert.ok(find(tree,'Field','Tracking code'));
+ tree=h.render('TrackingLinkAccess',{linkToken});assert.equal(find(tree,'Field','Tracking link'),undefined);assert.equal(find(tree,'TrackingWorkspace'),undefined);assert.equal(find(tree,'Field','Your email'),undefined);
  find(tree,'Field','Tracking code').props.onChangeText('ABCD-EF23');tree=h.render('TrackingLinkAccess',{linkToken});
  const original=h.port.request;h.port.request=async()=>{throw Error('Unavailable');};find(tree,'Button','Open tracking').props.onPress();await settle();tree=h.render('TrackingLinkAccess',{linkToken});assert.ok(find(tree,'ErrorText').props.message);assert.equal(h.controller.snapshot().session,null);assert.equal(find(tree,'Button','Open tracking').props.busy,false);
  h.port.request=original;find(tree,'Button','Open tracking').props.onPress();await settle();assert.equal(h.controller.snapshot().session.id,id);
 });
+test('entry keeps verification actions outside its bounded scrolling form body',()=>{
+ const h=screen(),tree=h.render();
+ assert.ok(find(tree,'Copy','Paste the tracking link and enter its code.'));
+ const body=find(tree,'ScrollView');assert.ok(body);
+ assert.ok(find(body,'Field','Tracking link'));assert.ok(find(body,'Field','Tracking code'));
+ assert.equal(find(body,'Button','Open tracking'),undefined);
+ assert.equal(find(body,'Button','Sign in to view your shipments'),undefined);
+ assert.equal(nodes(tree).filter(node=>node.type==='Button'&&node.props.message==='Open tracking').length,1);
+ assert.ok(find(tree,'Button','Sign in to view your shipments'));
+ assert.equal(tree.props.style.minHeight,0);
+ assert.equal(body.props.style.minHeight,0);
+ assert.equal(body.props.style.flexShrink,1);
+ assert.equal(body.props.keyboardShouldPersistTaps,'handled');
+});
+
+test('entry measures its actual window offset for local keyboard avoidance and ignores invalid measurements',()=>{
+ const h=screen();let tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(tree.props.testID,'tracking-entry-viewport');assert.equal(tree.props.collapsable,false);
+ let avoid=find(tree,'KeyboardAvoidingView');assert.ok(avoid);
+ assert.equal(avoid.props.behavior,'padding');assert.equal(avoid.props.pointerEvents,'box-none');
+ let windowY=96,measurements=0;
+ tree.props.ref.current={measureInWindow:callback=>{measurements++;callback(0,windowY,320,600);}};
+ tree.props.onLayout();tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(find(tree,'KeyboardAvoidingView').props.keyboardVerticalOffset,96);
+ windowY=NaN;tree.props.onLayout();tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(find(tree,'KeyboardAvoidingView').props.keyboardVerticalOffset,96);
+ windowY=140;tree.props.onLayout();tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(find(tree,'KeyboardAvoidingView').props.keyboardVerticalOffset,140);
+ assert.equal(measurements,3);assert.equal(h.calls.length,0);
+ assert.equal(nodes(tree).filter(node=>node.type==='Button'&&node.props.message==='Open tracking').length,1);
+});
+
+test('keyboard Go and the footer share one in-flight access attempt and preserve correction drafts',async()=>{
+ const h=screen();let tree=h.render('TrackingLinkAccess',{linkToken});
+ find(tree,'Field','Tracking code').props.onChangeText('abcd-ef23');
+ tree=h.render('TrackingLinkAccess',{linkToken});
+ const codeField=find(tree,'Field','Tracking code');
+ assert.equal(codeField.props.returnKeyType,'go');
+ assert.equal(codeField.props.submitBehavior,'blurAndSubmit');
+ let fail;
+ h.port.request=async(path,options)=>{h.calls.push({path,options});return await new Promise((_,reject)=>{fail=reject;});};
+ codeField.props.onSubmitEditing();
+ find(tree,'Button','Open tracking').props.onPress();
+ await settle();
+ assert.equal(h.calls.length,1);assert.equal(h.calls[0].path,'/api/tracking/access');
+ assert.equal(h.calls[0].options.body.linkToken,linkToken);
+ assert.equal(h.calls[0].options.body.code,'ABCDEF23');
+ tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(find(tree,'Button','Open tracking').props.busy,true);
+ assert.equal(find(tree,'Field','Tracking code').props.editable,false);
+ fail(Object.assign(Error('Temporarily unavailable'),{status:503}));await settle();
+ tree=h.render('TrackingLinkAccess',{linkToken});
+ assert.equal(find(tree,'Button','Open tracking').props.busy,false);
+ assert.equal(find(tree,'Field','Tracking code').props.value,'ABCD-EF23');
+ assert.equal(find(tree,'Field','Tracking code').props.editable,true);
+ assert.ok(find(tree,'ErrorText').props.message);
+ assert.equal(h.controller.snapshot().session,null);
+ h.port.request=async(path,options)=>{h.calls.push({path,options});return{ok:true,data:{session:view(),grant:'private.grant',expiresAt:new Date(now+300000).toISOString()}};};
+ find(tree,'Button','Open tracking').props.onPress();await settle();
+ assert.equal(h.calls.length,2);
+ assert.equal(h.calls[1].options.body.openId,h.calls[0].options.body.openId);
+ assert.equal(h.controller.snapshot().session.id,id);
+});
+
 test('malformed refresh hides private content and a valid retry restores the exact session',async()=>{
  const h=screen();await h.controller.open(linkToken,'ABCD-EF23');let tree=h.render('TrackingGuestView');assert.ok(find(tree,'TrackingWorkspace'));assert.equal(find(tree,'PrivateFile'),undefined);assert.equal(find(tree,'TrackingSharing'),undefined);
  const original=h.port.request;h.port.request=async()=>({ok:true,data:{bad:'response'}});find(tree,'Button','Refresh updates').props.onPress();await settle();assert.equal(h.controller.snapshot().session,null);tree=h.render();assert.ok(find(tree,'Button','Refresh updates'));assert.ok(find(tree,'ErrorText').props.message);
@@ -67,9 +159,9 @@ test('a different link entry never renders the previous load while its access is
  assert.equal(find(tree,'TrackingWorkspace'),undefined);assert.equal(find(tree,'TrackingMap'),undefined);assert.ok(find(tree,'Field','Tracking code'));assert.equal(h.controller.snapshot().session,null);assert.equal(h.controller.matchesLink(linkToken),false);
 });
 
-test('the public Track tab sends the copied ID and code through the same access endpoint',async()=>{
+test('the public Track tab sends the copied private link ID and code through the same access endpoint',async()=>{
  const h=screen();let tree=h.render();
- find(tree,'Field','Tracking ID').props.onChangeText(linkToken);
+ find(tree,'Field','Tracking link').props.onChangeText(linkToken);
  find(tree,'Field','Tracking code').props.onChangeText('ABCD-EF23');
  tree=h.render();find(tree,'Button','Open tracking').props.onPress();await settle();
  assert.deepEqual(h.calls[0],{path:'/api/tracking/access',options:{body:{linkToken,code:'ABCDEF23',openId:id}}});

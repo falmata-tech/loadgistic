@@ -22,7 +22,7 @@ export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt,re
  async function open(event:React.FormEvent){
   event.preventDefault();if(!ready||lock.current)return;
   const token=trackingLinkToken(linkToken||id,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test'),secret=trackingAccessCode(code);
-  if(!token){setError('Enter the tracking ID you received.');return;}
+  if(!token){setError('This Tracking link or code is unavailable. Check both and try again.');return;}
   if(!secret){setError('Enter the 8-character tracking code.');return;}
   lock.current=true;setBusy(true);setError('');
   const credentialKey=token+':'+secret;
@@ -35,16 +35,16 @@ export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt,re
    guestTrackingSession(session);
    if(!linkToken)window.history.replaceState(null,'',`/track/${token}`);
    opening.current=null;setId('');setCode('');setAccess({session,expiresAt,browserGrant});setBusy(false);
-  }catch{setError(linkToken?'This Tracking link or code is unavailable. Check both and try again.':'This tracking ID or code is unavailable. Check both and try again.');setBusy(false);}
+  }catch{setError('This Tracking link or code is unavailable. Check both and try again.');setBusy(false);}
   finally{lock.current=false;}
  }
  const browserGrant=access?.browserGrant||resumeBrowserGrant;
  if((access||resume)&&browserGrant)return <main className="public-app-page tracking-public-workspace"><div className="container tracking-public-container"><TrackingSessionGuest key={browserGrant} initial={access||undefined} sessionId={resumeSessionId} expiresAt={resumeExpiresAt} browserGrant={browserGrant} onClosed={()=>{setAccess(null);setResume(false);}}/></div></main>;
  return <main className="public-app-page tracking-entry-workspace"><div className={`tracking-entry-stage ${styles.stage}`}><TrackingEntryMap/><div className={`container tracking-unlock-shell public-form-container ${styles.shell}`}><section className={`tracking-unlock-panel ${styles.panel}`}>
   <div className="tracking-unlock-icon"><KeyRound aria-hidden="true"/></div>
-  <div><h1 className="page-title"><Text message="Follow your shipment"/></h1><p className="page-subtitle"><Text message={linkToken?'Enter the code you received with this link.':'Enter the tracking ID and code you received.'}/></p></div>
+  <div><h1 className="page-title"><Text message="Follow your shipment"/></h1><p className="page-subtitle"><Text message={linkToken?'Enter the code you received with this link.':'Paste the tracking link and enter its code.'}/></p></div>
   <form method="post" action="/api/tracking/access" className="stack auth-primary-form" onSubmit={open} aria-busy={busy}>
-  {!linkToken?<label className="form-group"><Text message="Tracking ID"/><input name="trackingId" autoComplete="off" autoCapitalize="none" spellCheck={false} value={id} onChange={event=>setId(event.target.value)} maxLength={2048} required disabled={!ready} readOnly={busy}/></label>:null}
+  {!linkToken?<label className="form-group"><Text message="Tracking link"/><input name="trackingId" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} value={id} onChange={event=>setId(event.target.value)} maxLength={2048} required disabled={!ready} readOnly={busy}/></label>:null}
   <label className="form-group"><Text message="Tracking code"/><input name="trackingCode" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={event=>setCode(event.target.value.toUpperCase())} maxLength={9} placeholder="XXXX-XXXX" required disabled={!ready} readOnly={busy} aria-describedby="tracking-code-help"/></label>
   <p id="tracking-code-help" className="meta"><Text message={linkToken?'The link and code open this shipment only.':'Tracking access is for one shipment.'}/></p>
   <button className="button auth-primary-action icon-button-label" disabled={!ready||busy}>{busy?<LoaderCircle className="tracking-submit-spinner" aria-hidden="true"/>:<KeyRound aria-hidden="true"/>}<Text message={busy?'Opening tracking…':'Open tracking'}/></button>

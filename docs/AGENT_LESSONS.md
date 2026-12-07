@@ -8,6 +8,15 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 fixture cleanup: a retryable Auth SDK error concealed PostgreSQL
+`23503` on `driver_permissions.updated_by`. Read the actual remaining identities,
+foreign keys and provider error before retrying. Delete an exactly owned
+dependent driver before its fleet owner through normal Auth cleanup; preserve
+the committed file/database phase. Journal an Auth-only resume and verify each
+absence, the complete owned scope and protected records afterward. Compile
+recovery preflight reads against the installed normalized membership schema;
+the removed `profiles.organization_id` field is not a valid ownership check.
+
 December 7 installed background review: sampling more frequently did not recover
 an early fix because every HTTP200, including `recorded:false/THROTTLED`, consumed
 another full cooldown. Network/server latency also made request-start time an

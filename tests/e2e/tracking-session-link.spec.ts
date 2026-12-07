@@ -124,7 +124,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await links.getByRole('checkbox',{name:'Include approximate location when the provider has enabled it.',exact:true}).check();
   await links.getByRole('button',{name:'Create customer link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;
   await expect(links.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);await expect(links.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
-  await expect(links.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
+  await expect(links.getByRole('button',{name:'Copy link ID',exact:true})).toBeVisible();
   // Issuing the link is followed by its authoritative saved-state read.
   // Escape is intentionally guarded until that read has settled.
   await expect(links.getByRole('button',{name:'Close',exact:true})).toBeEnabled();

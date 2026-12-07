@@ -16,11 +16,32 @@ Keep this record current for the active release. Use the available conversation,
 
 ## Current release baseline
 
+- Web and main are `4d68dcdee5e677220c9eda1f996b682af8d0595c`. The published Netlify deploy is `6b142bb6c0cf9b59044efc67`, and the hosted schema ledger is at 327. Keep this published deploy locked until the reviewed production release is explicitly approved and published.
+- Android 1.3.2 (version code 15) is the current Internal and Closed testing baseline. The prepared 1.4.0/code 16 cohort is not yet published; its source, artifact, installed and Play gates are tracked below.
+- About's duplicate install buttons were removed in the local `f4e9b63` cohort. Existing desktop navigation and phone More installation actions remain; this is not a newly required About redesign or proof of production publication.
+
+### Historical baseline before the current publication
+
+These earlier source, artifact and availability observations are retained for
+traceability and do not describe the current baseline above.
+
 - Web and main are `82a4a03`. The [main CI](https://github.com/falmata-tech/loadgistic/actions/runs/47399942801) passed all 16 jobs. The published web ID is `6b1310b21d3c3f42996a7fcd`. The hosted ledger is at 312. This release applied migrations 311 and 312 and refreshed the reviewed example scope.
 - Android 1.3.1 (14) was produced locally from `741d02a`. Three web-only test files differ from `82a4a03`. The submitted signed bundle hash is `a42ddbf373652abddb45d997e375a87c74a1ebb5fa9c52c04fb8c0e745ba0f7d`. The December 4 Play Console check showed build 14 in review and build 12 active in Closed Alpha for Ethiopia and the United States. Confirm current availability before directing testers to install it.
 - The marketing handoff and old script removal are separate from the released runtime. [PR #52](https://github.com/falmata-tech/loadgistic/pull/52)
 
 ## December 6 — combined pilot release resumed
+
+Latest guest-entry follow-up is a local, unpinned repair, with affected tests
+still being reconciled. A fresh valid Tracking link falsely reached an ended/
+unavailable-access notice; the keyboard also covered **Open tracking**. The
+visitor entry now measures keyboard avoidance locally and keeps one action
+footer outside the scroller, with Go submitting the code. The input is labeled
+**Tracking link**: paste the copied link and enter its Tracking code. Existing
+raw 43-character access tokens remain supported; the public `LGT-…` reference
+is an identifier, not an access grant. Final tests, installed visual/recovery
+qualification and a new source pin are pending. Earlier `9bf66456` evidence does
+not certify these later working-tree edits, and nothing is published by this
+checkpoint.
 
 The mobile current-capacity editor now keeps its single Save action outside the
 scrolling fields for Driver Home and fleet vehicle editing. Existing route,
@@ -125,6 +146,43 @@ map and tray. Keep these positive results separate from the failed cadence
 interval, and retain earlier aborted-watch and keyboard/map receipts with their
 own runtime IDs. Complete repaired-runtime acceptance, final exact-head CI,
 signed packaging and Play publication remain open.
+
+The repaired `9bf66456a01cb5adb3735cdb851604c34ea51b97` checkpoint now passes737
+native tests, types, lint,1,079 translation keys and the canonical Android
+JavaScript export. Its genuine Android Home transition is
+`2026-12-07T11:38:31.990715+00:00`; accepted events follow at
+`11:49:58.764576+00:00` and `12:01:58.716194+00:00`, a measured719.951618-second
+interval (about12 minutes). The early11:47 throttle is successfully retried on
+the next normal11:49 sample. This qualifies the repaired background task for
+the observed emulator run; it is not an exact10-minute scheduling guarantee.
+The unchanged `3344680d` camera, automatic Completed and OS tray/tap evidence is
+reused through exact input comparison. See
+`.local/release-prep-20261206/mobile/cadence-final-r3/qualification.json`,
+`.local/release-prep-20261206/mobile/dev16-background-r3-progress.json` and
+`.local/release-prep-20261206/mobile/dev16-9bf-device-qualification.json`.
+
+Temporary SQL/file cleanup completed. Auth cleanup then required a child-first,
+Auth-only recovery after the existing `driver_permissions.updated_by` foreign
+key returned23503; this was fixture cleanup, not a product or schema repair.
+Final readback confirms all11 exact entity counts zero, both protected phone
+signatures unchanged, and30 curated public providers with zero owned technical
+handles. Evidence is `dev16-r3-auth-only-recovery.private.json` and
+`dev16-r3-public-cleanup-readback.json` in that receipt directory.
+
+Four actual Android9:16 screenshots are currently being captured. The temporary
+guest Tracking link for existing example shipment `LGT-CA66A99D` is issued through
+the normal owner action with no location and a one-day expiry; history and prior
+links remain intact. Normal revocation after capture is pending. Final exact-head
+CI, unsigned package, signing, Internal/Closed Play and live publication remain
+open. The currently published Netlify deploy `6b142bb6c0cf9b59044efc67` at
+`4d68dcd` stays locked: publish only the reviewed production deploy after approval,
+without silently unlocking automatic publication. Follow the
+[Netlify release procedure](NETLIFY_RELEASE_VERIFICATION.md).
+
+The provider lists a December7,1:57:34 AM UTC PHYSICAL backup; this is a listed
+backup, not a performed restore or logical export. Three SMTP Keychain item
+names await owner text following macOS Accessibility denial. This does not prove
+that the credentials are missing; no credential replacement is implied.
 
 The managed local generation `local-20261207T102033589Z` refreshes all 143 existing
 example vehicles: 143 current fresh reports, one future route each, 141 synthetic

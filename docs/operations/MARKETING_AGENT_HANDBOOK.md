@@ -178,10 +178,14 @@ checks and canonical Android JavaScript export pass. Installed registration ON,
 90 seconds of quiet idle traffic and a controlled one-token push are confirmed:
 Expo accepted and delivered it, and the actual OS tray tap opened the correct
 Completed shipment. This is separate from default outbox-worker delivery, which
-was not exercised. Repeated background GPS reporting failed its cadence check;
-the narrow repair is source-tested but still needs fresh full gates/export and
-installed R3 acceptance. Do not present this partial check as completed
-background reporting or general notification delivery. Signed
+was not exercised. An earlier background cadence check failed; repaired source
+`9bf66456` now passes737 native tests, types, lint, translations and canonical
+export. Its installed Android emulator R3 run records two genuine post-Home location events about
+12 minutes apart, successfully retrying an early throttle at the next normal
+sample. Present location updates as periodic, not an exact10-minute guarantee.
+Unchanged camera, automatic Completed and tray/tap evidence is reused by exact
+input comparison; this does not prove general outbox delivery or Play-installed
+bytes. Four actual Android9:16 screenshots are still being captured. Signed
 release packaging, full release CI and Play availability remain separate gates.
 
 The current local Android review also found that an open provider shipment
@@ -195,7 +199,7 @@ retention and three viewport cases. Installed compact-map fitting and manual-pan
 persistence pass. Installed `3344680d` also shows the owner's approval changing
 the provider record to Completed automatically, with location duty and the native
 tracking service stopped. The primary agent reviewed the photos, Completed map
-and tray. Recheck the final repaired runtime before a release claim; do not use
+and tray. Confirm the packaged release before a public release claim; do not use
 an old waiting screen to illustrate a completed shipment.
 
 ### 6. Tracking from agreement to handover
@@ -251,6 +255,14 @@ actual installed version before recording a native release claim.
 In the provider's Tracking workspace, open an older shipment by paging through history or searching its exact Tracking reference. If testing a negotiated GPS interruption scenario, open Support from the exact case. Keep the case reference attached to the conversation when the user writes their own message.
 
 Also rehearse Tracking with a passed-through stop, two agreements on one vehicle if the fixtures permit, a declined/revoked case, and no-location mode. Capacity can contain multiple route stops and pickup/drop preferences. A standard tracking record has its own smaller stop/proof model. Avoid inventing a per-stop proof capability from capacity’s longer list. Do not use a deep link from a real customer’s inbox.
+
+Guest entry uses **Tracking link** plus **Tracking code**. Paste the owner's
+copied link and enter its code; a public `LGT-…` shipment reference grants no
+access. Existing raw 43-character tokens remain compatible. A local, unpinned
+repair addresses a fresh link falsely ending at an unavailable/ended notice and
+keeps **Open tracking** above the keyboard with one action footer and keyboard
+Go submission. Tests are still being reconciled: verify the final installed
+entry before recording it, and do not describe this repair as published.
 
 ### 7. Trust, Support and internal operations
 

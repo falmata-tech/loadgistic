@@ -225,7 +225,7 @@ Implementation and release qualification are in progress. Linked base IDs remain
 BASE-FE-001, BASE-BE-001 and BASE-DEP-001, with FEAT-IAM/SHP/ENT/GPS/MOB-001.
 
 Given a visitor opens `/track` on a 320×740 phone viewport\
-When the tracking ID and code form is ready in any supported language\
+When the Tracking link and code form is ready in any supported language\
 Then the **Open tracking** action and account sign-in link are reachable without scrolling the form or overlapping the mobile navigation.
 
 Given a current shipper/broker member with Tracking permission\
@@ -242,14 +242,27 @@ And expiry defaults to seven days, is bounded to thirty days, and is revocable\
 And a view-only actor cannot issue a more powerful link.
 
 Given a visitor opens Track without a shipment link\
-When they enter the opaque Tracking ID copied from the shared link and its separate code\
+When they paste the shared Tracking link or its opaque link ID and enter its separate code\
 Then the same per-link checks authorize their guest view without exposing an internal shipment ID\
 And successful manual entry adopts the shared link URL so the same short-lived browser grant can be resumed on reload\
 And signed-in account holders can open their authorized shipment list.
 
 Given a guest opens a shared Tracking link\
 When the code entry opens\
-Then the URL carries the Tracking ID and the only visible input is the code.
+Then the URL carries the opaque link ID and the only visible input is the code.
+
+Given a visitor opens a new Tracking link with no existing guest grant\
+When the entry form initializes\
+Then it does not claim that access has already ended\
+And replacing a different link still clears and revokes only the previous guest grant\
+And actual expiry or authorization denial still clears private data and explains that access ended.
+
+Given an Android visitor enters the separate Tracking code with the keyboard open\
+When they choose **Go** or **Open tracking**\
+Then the reachable action uses the same single-flight verification handler\
+And local keyboard avoidance uses the entry viewport's measured window offset\
+And an unsuccessful attempt preserves the entered link and code for correction\
+And the public shipment reference is never accepted instead of the private link or opaque link ID.
 
 Given the Tracking manager issues a link on a maintained local web preview\
 When the manager validates the response in development\

@@ -153,22 +153,22 @@ test('profile headings and filter distances translate without rewriting transpor
  }
 });
 
-test('Somali guidance explains the two tracking fields and an invalid ID',async({page},info)=>{
+test('Somali guidance explains the tracking link, code and invalid input',async({page},info)=>{
  test.setTimeout(60_000);
  const messages=JSON.parse(readFileSync('src/lib/i18n/messages/so.json','utf8'));
  await page.goto('/track',{waitUntil:'domcontentloaded'});
- await expect(page.getByLabel('Tracking ID',{exact:true})).toBeEnabled({timeout:20_000});
+ await expect(page.getByLabel('Tracking link',{exact:true})).toBeEnabled({timeout:20_000});
  const picker=page.getByRole('banner').getByRole('combobox',{name:'Language',exact:true});
  await expect(picker).toBeEnabled({timeout:20_000});
  await picker.selectOption('so');
  await expect(page.locator('html')).toHaveAttribute('lang','so');
  await expect(page.getByRole('heading',{name:messages['Follow your shipment'],exact:true})).toBeVisible();
- const id=page.getByLabel(messages['Tracking ID'],{exact:true});
+ const id=page.getByLabel(messages['Tracking link'],{exact:true});
  const code=page.getByLabel(messages['Tracking code'],{exact:true});
  await id.fill('invalid');
  await code.fill('ABCD-EFGH');
  await page.getByRole('button',{name:messages['Open tracking'],exact:true}).click();
- await expect(page.locator('.tracking-unlock-panel').getByRole('alert')).toHaveText(messages['Enter the tracking ID you received.']);
+ await expect(page.locator('.tracking-unlock-panel').getByRole('alert')).toHaveText(messages['This Tracking link or code is unavailable. Check both and try again.']);
  await expect(id).toHaveValue('invalid');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('tracking-so-invalid-id.png')});

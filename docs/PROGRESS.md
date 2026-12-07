@@ -14,8 +14,8 @@ See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) and protected
 
 December7 final preparation has current passing desktop/320px invitation,
 Tracking, map, About/beta and privacy replays, plus paired web/Expo cargo proof
-and private reviewer tasks with exact temporary-fixture cleanup. The current
-`3344680d` native checkpoint passes727 tests with zero skips, types, lint and
+and private reviewer tasks with exact temporary-fixture cleanup. The last pinned
+`9bf66456` native checkpoint passes737 tests with zero skips, types, lint and
 1,079 translation keys. Its canonical Android JavaScript export binds291
 authored inputs and the actual shared runtime map. This automated/export result
 does not complete installed-device or Play acceptance. Installed `3344680d`
@@ -24,15 +24,18 @@ owner's unloading approval automatically changes the provider page to Completed
 without Refresh, with zero active Tracking leases and the native tracking
 service stopped. A controlled one-token push is accepted and delivered by Expo;
 its actual OS tray tap opens the correct Completed shipment. This is not proof
-of the default outbox worker, whose PENDING row remains untouched. Two genuine
-background GPS points are recorded, but their1,319.962622-second gap is about22
-minutes, not a passing10-minute cadence. The intervening update exposed a
-client cadence defect: a successful HTTP response marked THROTTLED was treated
-as a recorded update, postponing another attempt for600 seconds. Its narrow
-client repair is frozen and uncommitted: ten actual-task regressions and25
-siblings pass, plus types, lint and specs. Fresh full native gates/export and
-repaired-runtime R3 installed qualification remain pending;
-the complete background workflow has not passed. All143 local
+of the default outbox worker, whose PENDING row remains untouched. The earlier
+`3344680d` background interval exposed a client cooldown defect and took about22
+minutes; it is retained as a failed checkpoint. The repaired `9bf66456` R3 run
+records two genuine post-Home events719.951618 seconds apart (about12 minutes),
+including a successful next-normal-sample retry after an early throttle. Full
+native gates/export pass on that source; unchanged camera, automatic Completed
+and tray/tap evidence is reused by exact input comparison. All11 temporary
+entity counts read back zero after child-first Auth cleanup; both protected
+phone records are unchanged, and the public directory contains30 curated
+providers with no audit handles. Four actual Android9:16 screenshots are being
+captured. Exact final-source CI, unsigned packaging, signing, Play and live
+publication remain pending. All143 local
 examples have fresh reports and one future plan; both original phone observation
 records are unchanged. Root's final quality gate passed2,131 tests without skips, source/spec/workflow
 checks and TypeScript at the earlier web checkpoint. Fresh isolated preflight
@@ -40,9 +43,20 @@ checks and TypeScript at the earlier web checkpoint. Fresh isolated preflight
 passed the complete setup-verifier chain, unchanged profile-cost test and
 remaining diagnostics. Operational proof on `0a649d3a` also completed in
 [47780396470](https://github.com/falmata-tech/loadgistic/actions/runs/47780396470).
-Full CI for the final exact head, final installed Android acceptance and
+Full CI for the final exact head, release-artifact verification and
 publication gates remain pending. About installation actions
-are removed in favor of the existing navigation. No hosted release has occurred.
+were removed in `f4e9b63` in favor of the existing navigation. No hosted release
+has occurred.
+
+A subsequent guest Tracking-entry repair is implemented locally but not pinned
+or finally qualified. A fresh valid link incorrectly ended at an unavailable/
+ended-access notice, and the keyboard covered **Open tracking**. The visitor
+entry now has a measured local keyboard-avoidance container, one action footer
+and the keyboard's Go submission action. **Tracking link** accepts a copied
+link, with its separate Tracking code; legacy raw 43-character tokens remain
+supported. A public `LGT-…` shipment reference does not grant private access.
+Affected tests are being reconciled. Do not reuse the earlier pinned gates as
+proof of this newer working-tree repair or claim publication.
 
 ## December 6 — task layout review across the platform
 
