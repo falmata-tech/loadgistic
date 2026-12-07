@@ -20,7 +20,7 @@ import { AppLink } from '../components/app-link';
 import { Cities } from '../components/cities';
 import { ProfileSetup } from '../components/profile-setup';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import {Switch} from '../components/branded-switch';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -318,7 +318,7 @@ export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,c
     </>}
   </View>;
   if(!persistentActions)return content;
-  return <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flexShrink:1,minHeight:0}}>
+  return <KeyboardAvoidingView behavior="padding" style={{flexShrink:1,minHeight:0}}>
     <ScrollView ref={contentScroll} keyboardShouldPersistTaps="handled" style={{flexShrink:1}} contentContainerStyle={{padding:16,paddingBottom:24}}>{content}</ScrollView>
     {fixedActions&&!showTrips?<View testID="current-capacity-actions" style={{flexShrink:0,gap:8,padding:16,borderTopWidth:1,borderColor:palette.border,backgroundColor:palette.surface}}><ErrorText message={error?t(error):''}/>{saveAction}</View>:null}
   </KeyboardAvoidingView>;

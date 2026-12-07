@@ -8,6 +8,16 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 native footer review: a visible fixed Save and a smaller browser
+viewport did not prove keyboard clearance. Android's Modal kept its full height
+despite the existing adjustResize configuration, covering Save with the IME.
+Enable the focused editor's existing keyboard avoidance on Android as well as
+iOS, then check settled input, footer and keyboard bounds on the installed app.
+An attempted tap at the old Save position can enter a keyboard character; verify
+which control received it and the saved report before calling it a validation
+failure. Keep the same draft, handler and single action; do not add another Save
+or infer native behavior from the web adapter, which ignores this property.
+
 December 7 installed shipment review found two gaps that source-only route and
 status checks missed. The provider's open record did not read the owner's later
 approval, and compact map padding exceeded the map's height. Exercise both sides
