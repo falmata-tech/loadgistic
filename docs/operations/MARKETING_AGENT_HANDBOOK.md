@@ -185,7 +185,8 @@ export. Its installed Android emulator R3 run records two genuine post-Home loca
 sample. Present location updates as periodic, not an exact10-minute guarantee.
 Unchanged camera, automatic Completed and tray/tap evidence is reused by exact
 input comparison; this does not prove general outbox delivery or Play-installed
-bytes. Four actual Android9:16 screenshots are still being captured. Signed
+bytes. Four actual Android9:16 screenshots are captured as proposed store
+replacements; listing publication remains separate. Signed
 release packaging, full release CI and Play availability remain separate gates.
 
 The current local Android review also found that an open provider shipment
@@ -258,11 +259,18 @@ Also rehearse Tracking with a passed-through stop, two agreements on one vehicle
 
 Guest entry uses **Tracking link** plus **Tracking code**. Paste the owner's
 copied link and enter its code; a public `LGT-…` shipment reference grants no
-access. Existing raw 43-character tokens remain compatible. A local, unpinned
-repair addresses a fresh link falsely ending at an unavailable/ended notice and
+access. Existing raw 43-character tokens remain compatible. The local `40979fce`
+repair addresses an incorrect access-ended notice on a fresh link and
 keeps **Open tracking** above the keyboard with one action footer and keyboard
-Go submission. Tests are still being reconciled: verify the final installed
-entry before recording it, and do not describe this repair as published.
+Go submission. Focused web and short-phone Expo checks, 742 native tests, types,
+lint, translations and canonical export pass. Installed Android on `40979fce`
+also passes fresh-link entry, English/Oromo keyboard clearance, invalid-code
+draft retention and corrected Go access to the exact shipment. Evidence is
+sealed, normal guest/device cleanup is complete, and the temporary capture link
+is revoked without changing earlier links or shipment history. This is local
+installed-emulator qualification, not a published or Play-installed release
+claim. Use the proposed screenshot manifest for the captured store replacements
+and verify the exact signed release before claiming tester availability.
 
 ### 7. Trust, Support and internal operations
 

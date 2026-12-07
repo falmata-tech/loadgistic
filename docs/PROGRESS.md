@@ -15,7 +15,7 @@ See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) and protected
 December7 final preparation has current passing desktop/320px invitation,
 Tracking, map, About/beta and privacy replays, plus paired web/Expo cargo proof
 and private reviewer tasks with exact temporary-fixture cleanup. The last pinned
-`9bf66456` native checkpoint passes737 tests with zero skips, types, lint and
+`40979fce` native checkpoint passes742 tests with zero skips, types, lint and
 1,079 translation keys. Its canonical Android JavaScript export binds291
 authored inputs and the actual shared runtime map. This automated/export result
 does not complete installed-device or Play acceptance. Installed `3344680d`
@@ -33,12 +33,15 @@ native gates/export pass on that source; unchanged camera, automatic Completed
 and tray/tap evidence is reused by exact input comparison. All11 temporary
 entity counts read back zero after child-first Auth cleanup; both protected
 phone records are unchanged, and the public directory contains30 curated
-providers with no audit handles. Four actual Android9:16 screenshots are being
-captured. Exact final-source CI, unsigned packaging, signing, Play and live
+providers with no audit handles. Four actual Android9:16 screenshots are captured
+as proposed store replacements. Exact final-source CI, unsigned packaging, signing, Play and live
 publication remain pending. All143 local
 examples have fresh reports and one future plan; both original phone observation
-records are unchanged. Root's final quality gate passed2,131 tests without skips, source/spec/workflow
-checks and TypeScript at the earlier web checkpoint. Fresh isolated preflight
+records are unchanged. The final local web/shared gate on `c5d55205` passes2,145
+tests with zero failures or skips, TypeScript and source/CSS/spec/workflow checks;
+four explicit local Mailpit cases pass. A fresh Next production build compiles
+in36.1 seconds and completes189 static pages and build traces. That output uses
+local configuration and is not a deployable production artifact. Fresh isolated preflight
 [47775276558](https://github.com/falmata-tech/loadgistic/actions/runs/47775276558)
 passed the complete setup-verifier chain, unchanged profile-cost test and
 remaining diagnostics. Operational proof on `0a649d3a` also completed in
@@ -48,15 +51,23 @@ publication gates remain pending. About installation actions
 were removed in `f4e9b63` in favor of the existing navigation. No hosted release
 has occurred.
 
-A subsequent guest Tracking-entry repair is implemented locally but not pinned
-or finally qualified. A fresh valid link incorrectly ended at an unavailable/
-ended-access notice, and the keyboard covered **Open tracking**. The visitor
+A subsequent guest Tracking-entry repair is pinned in `40979fce`. Opening a fresh valid
+link displayed an incorrect access-ended notice, and the keyboard covered
+**Open tracking**. The visitor
 entry now has a measured local keyboard-avoidance container, one action footer
 and the keyboard's Go submission action. **Tracking link** accepts a copied
 link, with its separate Tracking code; legacy raw 43-character tokens remain
 supported. A public `LGT-…` shipment reference does not grant private access.
-Affected tests are being reconciled. Do not reuse the earlier pinned gates as
-proof of this newer working-tree repair or claim publication.
+Focused web Chrome, short-phone Expo and installed Android guest checks pass on
+`40979fce`, including fresh-link notice, IME clearance, invalid-code draft
+retention and corrected keyboard Go access to the exact shipment. Evidence is
+sealed; normal guest Close, display restoration and owned AVD/Metro/Expo
+shutdown complete. The temporary owner link is revoked, with earlier links and
+shipment history preserved and subsequent guest access denied. Native gates/export pass with 291 authored inputs and
+digest `ea73a3f7…`. The test-only descendant `c5d55205564b6f0ae68ac07f1d37393cae15fa99`
+reconciles a stale GPS harness expectation without changing product or native
+inputs, then passes the complete local root gate. Exact-head remote CI,
+unsigned packaging, signing, store and live publication remain pending.
 
 ## December 6 — task layout review across the platform
 

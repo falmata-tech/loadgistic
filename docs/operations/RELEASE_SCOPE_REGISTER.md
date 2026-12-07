@@ -31,17 +31,56 @@ traceability and do not describe the current baseline above.
 
 ## December 6 — combined pilot release resumed
 
-Latest guest-entry follow-up is a local, unpinned repair, with affected tests
-still being reconciled. A fresh valid Tracking link falsely reached an ended/
-unavailable-access notice; the keyboard also covered **Open tracking**. The
+Latest guest-entry follow-up is pinned locally in
+`40979fce4dbb5d91f95f29adf1de9e5f9d956d97`. Opening a fresh valid Tracking link displayed an incorrect access-ended
+notice; the keyboard also covered **Open tracking**. The
 visitor entry now measures keyboard avoidance locally and keeps one action
 footer outside the scroller, with Go submitting the code. The input is labeled
 **Tracking link**: paste the copied link and enter its Tracking code. Existing
 raw 43-character access tokens remain supported; the public `LGT-…` reference
-is an identifier, not an access grant. Final tests, installed visual/recovery
-qualification and a new source pin are pending. Earlier `9bf66456` evidence does
-not certify these later working-tree edits, and nothing is published by this
-checkpoint.
+is an identifier, not an access grant. Six focused web Chrome cases pass across
+desktop and narrow/short phone sizes, including invalid access, retained drafts,
+Somali text and the owner/provider/guest handoff. Native gates on that source pass
+742 tests, types, lint and 1,079 translation keys; the canonical Android export
+binds 291 authored inputs and digest
+`ea73a3f7d3ce21904d40911882caf5ec1d18a11365204ed4bbb945ccaa8516d4`.
+Actual Expo guest qualification passes at 320×450: one 50px Open action remains
+above navigation, only the body scrolls, and the map accepts a real pointer
+gesture without overflow. An invalid code returns401 and retains the draft;
+correcting it and pressing Enter returns200 for the exact shipment, with exactly
+two POSTs and normal Close behavior. The initial incorrect canvas-locator
+diagnostic is retained. Installed Android on `40979fce` now separately passes:
+the fresh link has no false ended-access notice; Open and the code remain clear
+above the settled keyboard; invalid tap returns401 and preserves the draft;
+corrected standard keyboard Go gives one200 for exact three-city completed shipment
+`LGT-CA66A99D`. Oromo no-link fields and both footer actions fit above the IME:
+Open occupies y=710–841 and Sign in y=873–1005, above the keyboard at y=1048.
+The provided-link Open action also ends at y=966, above that IME. The primary
+agent inspected English and Oromo empty-field images and the unfocused final
+listing capture. Normal guest Close returns200; the original1080×2400/420 display
+is restored, owned AVD/Metro/Expo processes exit0, and ADB has no remaining
+device. The sealed receipt is
+`.local/release-prep-20261206/mobile/dev16-r4-guest-device-qualification.json`
+(SHA256 `c50962062e11f0e9c25d774b6180ee03477512087d0a7aa35182bac5ff705e16`),
+with `dev16-r4-guest-closeout.json` binding the cleanup and screenshot manifest.
+Installed runtime is `40979fce` on the unchanged `f4e9b63` debug carrier; actual
+signed/Play-byte qualification remains separate.
+
+The test-only descendant `c5d55205564b6f0ae68ac07f1d37393cae15fa99` reconciles one
+stale GPS harness expectation without changing application or native inputs.
+The final full local root recheck passes 2,145 tests with zero failures or skips,
+TypeScript, 971 source files/41 production CSS modules, 45 feature specs/42
+bases-links and 142 workflow scripts/actionlint. Four explicit local Mailpit
+integration cases pass. The fresh Next production build exits 0, compiling
+in 36.1 seconds, completing 189/189 static pages and build traces, and restoring
+generated TypeScript metadata. Its ignored output uses local configuration and
+is explicitly not deployable. Final exact-head remote CI, unsigned packaging,
+signing, store and live publication remain pending. Evidence is
+`.local/release-20261206/guest-entry/root-quality-qualification.json`,
+`production-build-qualification.json` in the same guest-entry directory, and
+`.local/release-prep-20261206/mobile/guest-entry-final-r4/qualification.json`.
+Older checkpoints below retain their scoped history; nothing is published by
+this local qualification.
 
 The mobile current-capacity editor now keeps its single Save action outside the
 scrolling fields for Driver Home and fleet vehicle editing. Existing route,
@@ -169,10 +208,19 @@ signatures unchanged, and30 curated public providers with zero owned technical
 handles. Evidence is `dev16-r3-auth-only-recovery.private.json` and
 `dev16-r3-public-cleanup-readback.json` in that receipt directory.
 
-Four actual Android9:16 screenshots are currently being captured. The temporary
+Four actual Android9:16 screenshots are captured as proposed store replacements,
+with raw1080×1920 images recorded in
+`.local/release-prep-20261206/mobile/play16-proposed-screenshot-manifest.json`.
+The final unfocused04 image has SHA256
+`3e69d6a171d7c6f466200e7a92ab221c6ca49d84c2afb6010966263fa71d9d7c`.
+These are captured proposals, not uploaded/approved Play listing changes.
+The temporary
 guest Tracking link for existing example shipment `LGT-CA66A99D` is issued through
 the normal owner action with no location and a one-day expiry; history and prior
-links remain intact. Normal revocation after capture is pending. Final exact-head
+links remain intact. After capture, the normal owner action revokes the exact
+temporary link with200, logout returns200, and subsequent guest access returns401.
+The cleanup journal is `REVOKED_VERIFIED`; earlier links and shipment history are
+preserved. Final exact-head
 CI, unsigned package, signing, Internal/Closed Play and live publication remain
 open. The currently published Netlify deploy `6b142bb6c0cf9b59044efc67` at
 `4d68dcd` stays locked: publish only the reviewed production deploy after approval,
