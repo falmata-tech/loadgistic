@@ -43,7 +43,7 @@ function trackingMap(initial){
   '../../../../src/lib/capacity-route-style.js':routeStyle,'../../../../src/lib/location-source.js':locationSource,'./app-icon':{AppIcon:'AppIcon'},
   '../theme/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors,capacityLocationAreaPaint}
  };
- const exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports);
+ const exports={};new Function('require','exports','requestAnimationFrame',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports,callback=>{callback();return 1;});
  const camera={fitBounds:(bounds,options)=>{
   fits.push({bounds:[...bounds],options});
   const fail=failures.shift();
@@ -293,4 +293,30 @@ test('guest map shows the saved area center and source without vehicle identity'
  assert.equal(find(center,node=>node.type==='Image'),null);
  const missing=slot.render({route,truck:null,location:null,fill:true});
  assert.equal(find(missing,node=>node.props.id==='tracking-reported-area'),null);
+});
+
+
+test('compact shipment maps reserve positive camera space and fit their first measured viewport',()=>{
+ const view=trackingMap({route,location:null,compact:true}),tree=view.render();
+ const initial=find(tree,node=>node.type==='Camera').props.initialViewState.padding;
+ assert.ok(initial.top+initial.bottom<220,'padding must leave room for a visible route');
+ find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:376,height:220}}});
+ view.load();view.mountCamera();assert.equal(view.fits.length,0);view.frame();assert.equal(view.fits.length,1);
+ const fit=view.fits[0];assert.ok(fit.options.padding.top+fit.options.padding.bottom<=88);assert.ok(fit.options.padding.left+fit.options.padding.right<=150.4);
+ for(const point of route)contains(fit.bounds,point.coordinate);
+ view.frame();view.render({route:route.map(point=>({...point,coordinate:[...point.coordinate]})),location:null,compact:true});assert.equal(view.fits.length,1,'equivalent refresh must not snap a panned map');
+});
+
+test('a resized non-driver map refits once with padding bounded to its actual size',()=>{
+ const view=trackingMap({route,compact:true}),tree=view.render(),layout=find(tree,node=>typeof node.props.onLayout==='function').props.onLayout;
+ layout({nativeEvent:{layout:{width:376,height:220}}});view.ready();assert.equal(view.fits.length,1);
+ layout({nativeEvent:{layout:{width:200,height:160}}});assert.equal(view.fits.length,2);const fit=view.fits.at(-1);
+ assert.ok(fit.options.padding.top+fit.options.padding.bottom<=64);assert.ok(fit.options.padding.left+fit.options.padding.right<=80);for(const point of route)contains(fit.bounds,point.coordinate);
+ layout({nativeEvent:{layout:{width:200,height:160}}});view.frame();assert.equal(view.fits.length,2);
+});
+
+test('a short driver map keeps its signal-side padding within the measured viewport',()=>{
+ const view=trackingMap({location:area(39),driverHome:true,fill:true}),tree=view.render();
+ find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:240,height:120}}});view.ready();assert.equal(view.fits.length,1);
+ const padding=view.fits[0].options.padding;assert.ok(padding.right>padding.left,'retain room beside the signal rail');assert.ok(padding.left+padding.right<=96);assert.ok(padding.top+padding.bottom<=48);
 });

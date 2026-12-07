@@ -13,6 +13,8 @@ import { trackingLocationResult } from '../../../../src/lib/tracking-location-co
 import { TRACKING_JOURNEY, trackingIssueRecovery } from '../../../../src/lib/tracking-progress.js';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
+import {useForegroundRefresh} from '../hooks/foreground-refresh';
+import {TRACKING_SESSION_REFRESH_INTERVAL_MS,trackingShipmentActiveStatus} from '../../../../src/lib/tracking-refresh-policy.js';
 import { currentTrackingLocation, statusLabel, type TrackingDetail } from '../api/tracking';
 import { ApiError } from '../api/response';
 import { captureCapacityLocation } from '../location/capture';
@@ -35,9 +37,9 @@ export default function ShipmentDetail() {
  const account = useAccount(), query = useAccountQuery<TrackingDetail>(`/api/mobile/shipments/${encodeURIComponent(id)}`);
  if (account.busy) return <Page><LoadingSpinner /></Page>;
  if (!account.session) return <Redirect href="/account" />;
- return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} data={query.data} reload={query.reload}/><ErrorText message={query.error}/></View>:<Page><ErrorText message={query.error}/>{!query.error&&<LoadingSpinner accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
+ return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} data={query.data} reload={query.reload} refresh={query.refresh}/><ErrorText message={query.error}/></View>:<Page><ErrorText message={query.error}/>{!query.error&&<LoadingSpinner accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
 }
-function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload: () => Promise<void> }) {
+function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail; reload: () => Promise<void>;refresh:()=>Promise<void> }) {
  const data={...receivedData,location:currentTrackingLocation(receivedData.location)};
  const {t,locale}=useLanguage();
  const issueProof = useFileSelection(),[cameraProof,setCameraProof]=useState<ShipmentPhotoProof|null>(null);
@@ -54,6 +56,9 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
  const openTask=(value:ShipmentPanel)=>{if(!lock.current&&!relatedLock.current)setPanel(value);};
  const editingUpdate=showUpdate&&data.nextStatuses.length>0;
  const [radius, setRadius] = useState(String(Math.min(10,data.location?.radius || 10))), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [feedbackAt, setFeedbackAt] = useState('STATUS');
+ // Read owner decisions while this record is visible; never interrupt a draft,
+ // camera task or related write. This does not send a status/location update.
+ useForegroundRefresh(refresh,trackingShipmentActiveStatus(data.status)&&!showUpdate&&!busy&&!relatedBusy,TRACKING_SESSION_REFRESH_INTERVAL_MS);
  const active = useRef(false), generation = useRef(0), lastAttempt = useRef(0), autoUpdate = useRef<() => void>(() => undefined);
  const clearIssueProof=issueProof.setFile;
  const closeUpdate=useCallback(()=>{

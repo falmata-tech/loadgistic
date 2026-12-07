@@ -8,6 +8,18 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 installed shipment review found two gaps that source-only route and
+status checks missed. The provider's open record did not read the owner's later
+approval, and compact map padding exceeded the map's height. Exercise both sides
+of a saved interaction without manually refreshing the receiving screen. Reuse
+the existing bounded foreground read lifecycle, pause it during edits/camera or
+related writes, and stop on completion, blur or background. Read refreshes must
+not submit Tracking or location updates. Fit map bounds after the first measured
+layout and keep padding inside that viewport, including a short phone map;
+routine unchanged data must preserve the user's camera. The provider refresh
+and Tracking camera tests retain these failures separately from actual Android
+confirmation, which remains required for native geometry and lifecycle changes.
+
 December 7 production compiler gap: Turbopack rendered a global-only selector
 inside a CSS Module that Webpack's pure mode correctly rejected. Keep relational
 global rules in the global stylesheet, preserving their selector and behavior.

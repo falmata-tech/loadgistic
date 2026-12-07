@@ -23,6 +23,11 @@ export type MapCoverage={id?:string;kind:string;places:Place[];partial:boolean};
 const cameraFailureMessage='The map view could not update. Shipment progress remains available.';
 // Leave room for both the driver's signal rail and the vehicle callout's face.
 const driverMapPadding={top:28,right:128,bottom:28,left:20};
+function viewportPadding(base:{top:number;right:number;bottom:number;left:number},width:number,height:number){
+ const horizontal=Math.min(1,width*.4/(base.left+base.right));
+ const vertical=Math.min(1,height*.4/(base.top+base.bottom));
+ return {top:base.top*vertical,right:base.right*horizontal,bottom:base.bottom*vertical,left:base.left*horizontal};
+}
 type DriverPathKind='current'|'leg'|'regular';
 type DriverPath={key:string;kind:DriverPathKind;routeIndex?:number;preferredIndex?:number;closed?:boolean;points:LngLat[]};
 type VisibleDriverPath=Omit<DriverPath,'kind'>&{kind:DriverPathKind|'location'};
@@ -111,11 +116,13 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
   };
   try{
    // Native dispatch returns a Promise at runtime despite the shared void signature.
-   void Promise.resolve(camera.current.fitBounds(target.frame,{padding:driverHome?driverMapPadding:{top:130,right:76,bottom:100,left:76},duration:0})).then(()=>{
+   const {width,height}=layoutSize.current;
+   const padding=viewportPadding(driverHome?driverMapPadding:route.length?{top:130,right:76,bottom:100,left:76}:{top:28,right:28,bottom:28,left:28},width||400,height||(compact?220:fill?600:280));
+   void Promise.resolve(camera.current.fitBounds(target.frame,{padding,duration:0})).then(()=>{
     if(fitRequest.current===target.request)setError(previous=>previous===cameraFailureMessage?'':previous);
    },failed);
   }catch{failed();}
- },[driverHome]);
+ },[driverHome,route.length,compact,fill]);
  const attachCamera=useCallback((instance:CameraRef|null)=>{
   camera.current=instance;
   // Native Camera can replace its imperative handle while the same map stays loaded.
@@ -125,7 +132,7 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
   callouts.onLayout(event);
   const {width,height}=event.nativeEvent.layout,previous=layoutSize.current;
   layoutSize.current={width,height};
-  if(!driverHome||!previous.width||!width||!height||previous.width===width&&previous.height===height)return;
+  if(!width||!height||previous.width===width&&previous.height===height)return;
   pendingFit.current={frame,request:++fitRequest.current,attempt:0};
   requestAnimationFrame(()=>fitPendingFrame());
  }
@@ -144,7 +151,7 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truc
  // Only the saved obscured center positions this marker; city stops are not GPS fixes.
  return <MapCalloutViewport value={callouts.value}><View style={fill?{flex:1}:{gap:8}}><View onLayout={onMapLayout} style={fill?{flex:1,overflow:'hidden'}:{height:compact?220:280,borderRadius:14,overflow:'hidden'}}>
   <Map ref={map} onRegionDidChange={event=>{callouts.onRegionDidChange(event);if(driverSignals)setZoom(event.nativeEvent.zoom);}} style={{flex:1}} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>{mapLoaded.current=true;}} onDidFinishRenderingFrame={()=>{if(mapLoaded.current&&camera.current){mapReady.current=true;fitPendingFrame(true);}}} onDidFailLoadingMap={()=>setError(route.length?'Map tiles could not load. The reported route and update time remain available.':geometry?'Map tiles could not load. The reported area and update time are shown above.':'Map tiles unavailable.')}>
-   <Camera ref={attachCamera} initialViewState={{bounds:frame,padding:driverHome?driverMapPadding:route.length?{top:130,right:76,bottom:100,left:76}:{top:28,right:28,bottom:28,left:28}}}/>
+   <Camera ref={attachCamera} initialViewState={{bounds:frame,padding:viewportPadding(driverHome?driverMapPadding:route.length?{top:130,right:76,bottom:100,left:76}:{top:28,right:28,bottom:28,left:28},400,compact?220:fill?600:280)}}/>
    {planned&&<GeoJSONSource id="tracking-planned-route" data={planned}><Layer id="tracking-planned-route-line" type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityMapColors.planned,'line-width':4,'line-dasharray':[2,1]}}/></GeoJSONSource>}
    {geometry&&<GeoJSONSource id="tracking-area" data={geometry}>
     <Layer id="tracking-area-fill" type="fill" paint={driverHome?capacityLocationAreaPaint.fill:{'fill-color':capacityMapColors.location,'fill-opacity':.1}}/>
