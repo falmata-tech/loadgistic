@@ -253,6 +253,12 @@ collection, staff see their authorized projection rather than owner controls.
 Native follows these same task groups with a fixed return header; inspect the
 actual installed version before recording a native release claim.
 
+For the local candidate's browser phone-location task, permission or reporting
+failures show their recovery instruction beside **Retry location** inside
+**Current location**. Show the saved approximate radius and actual reporting
+state; an unsuccessful or throttled retry is not a newly saved location. This
+repair is locally qualified and awaits the coordinated release.
+
 In the provider's Tracking workspace, open an older shipment by paging through history or searching its exact Tracking reference. If testing a negotiated GPS interruption scenario, open Support from the exact case. Keep the case reference attached to the conversation when the user writes their own message.
 
 Also rehearse Tracking with a passed-through stop, two agreements on one vehicle if the fixtures permit, a declined/revoked case, and no-location mode. Capacity can contain multiple route stops and pickup/drop preferences. A standard tracking record has its own smaller stop/proof model. Avoid inventing a per-stop proof capability from capacity’s longer list. Do not use a deep link from a real customer’s inbox.

@@ -2,6 +2,17 @@
 
 ## December 6 — combined pilot release resumed
 
+A subsequent actual desktop/phone replay found location-permission instructions
+behind the active **Current location** dialog. The local repair keeps translated
+recovery guidance beside **Retry location** and separates location failures from
+status/proof validation. The complete two browser journeys now pass, including
+permission retry, obscured saved coordinates, server cooldown, foreground-only
+updates and guest privacy; 320px Oromo and desktop captures were reviewed.
+Fourteen focused unit checks and TypeScript pass. This web-only repair requires
+a fresh local production web build; it does not change native authored inputs,
+API permissions or SQL. The other baseline CI findings remain in reconciliation.
+No publication or final release qualification follows from these focused results.
+
 The owner authorized About/beta copy polish, final workflow/test reconciliation,
 emulator qualification and coordinated web plus Internal/Closed Android release.
 Preparation is on `feat/pilot-launch-20261206`. Remote main/production are4d68dcd;

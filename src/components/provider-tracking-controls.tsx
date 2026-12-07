@@ -63,6 +63,7 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
   function openCamera(){setStagedPhoto(null);setCameraOpen(true);setError('');}
   const [locationState,setLocationState]=React.useState('idle' as LocationState);
   const [error,setError]=React.useState('');
+  const [locationProblem,setLocationProblem]=React.useState('');
   const [submitting,setSubmitting]=React.useState(false);
   const [ready,setReady]=React.useState(false);
   const [editing,setEditing]=React.useState(false);
@@ -89,11 +90,11 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
     },problem=>{signal.removeEventListener('abort',abort);if(signal.aborted)return;reject(new Error(problem.code===problem.PERMISSION_DENIED?'Allow location for this site, then try again.':'The device could not provide a location. Try again.'));},{enableHighAccuracy:false,timeout:15000,maximumAge:120000});
   }),[precisionKm]);
 
-  function locationError(problem:unknown){setSubmitting(false);setLocationState('error');setError(problem instanceof Error?problem.message:'Approximate location could not be saved.');}
+  function locationError(problem:unknown){setSubmitting(false);setLocationState('error');setLocationProblem(problem instanceof Error?problem.message:'Approximate location could not be saved.');}
   const sendLocation=React.useCallback(async()=>{
     if(!autoLocationActive||runner.current.busy||document.visibilityState!=='visible')return;
     if(lastSaved.current&&Date.now()-lastSaved.current<TRACKING_LOCATION_INTERVAL_MS){setLocationState('waiting');return;}
-    setError('');
+    setLocationProblem('');
     await runner.current.run({read:readSafeLocation,onState:setLocationState,
       save:async(location:SafeLocation,signal:AbortSignal)=>{
         const body={locationArea:location.area,approximateLat:location.lat,approximateLng:location.lng,locationPrecisionKm:location.precisionKm,locationSource:'DEVICE_OBSCURED'};
@@ -182,7 +183,7 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
     if(!usesPhone||!travelStatuses.has(selected))return;
     event.preventDefault();if(!ready||runner.current.busy||document.visibilityState!=='visible')return;
     if(!allowDeviceLocation){locationError(new Error('The assigned Driver must make this travel update from their workspace.'));return;}
-    const form=event.currentTarget;const fields=new FormData(form);setError('');setSubmitting(true);
+    const form=event.currentTarget;const fields=new FormData(form);setError('');setLocationProblem('');setSubmitting(true);
     await runner.current.run({read:readSafeLocation,onState:setLocationState,
       save:async(location:SafeLocation,signal:AbortSignal)=>{
         if(!allowDeviceLocation)throw new Error('The assigned Driver must make this travel update from their workspace.');
@@ -210,7 +211,7 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
     </li>;
   }
   const journey=<Localized as="ol" copy={["aria-label"]} className="tracking-journey" aria-label="Shipment progress">{trackingActions.filter(item=>item.status!=='ISSUE'&&(!focused||available.has(item.status))).map(journeyStep)}</Localized>;
-  const locationStatus=usesGps?<div className="automatic-location" role="status"><LocateFixed aria-hidden="true"/><span><strong><Text message="This shipment uses the vehicle’s GPS device for location."/></strong></span></div>:usesPhone?<div className={`automatic-location ${locationState}`} role="status"><LocateFixed aria-hidden="true"/><span><strong>{!allowDeviceLocation?<Text message="Assigned Driver location"/>:locationState==='paused'?<Text message="Location updates paused"/>:locationState==='error'?<Text message="Location update failed"/>:locationState==='requesting'?<Text message="Finding Driver location…"/>:locationState==='saving'?<Text message="Saving approximate location…"/>:locationState==='saved'?<Text message="Approximate location shared · {radius} km" values={{radius:savedPrecision??precisionKm}}/>:locationState==='waiting'?<Text message="Waiting for the next location update"/>:autoLocationActive?<Text message="Location update ready"/>:<Text message="Location starts during travel"/>}</strong>{!focused?<small>{allowDeviceLocation?<Text message="Updates about every 10 minutes during travel. Keep this screen open and visible; updates pause when the phone locks or you leave this screen."/>:<Text message="Updates require the assigned Driver’s open, visible Tracking screen. They pause when the phone locks or that screen closes."/>}</small>:null}</span></div>:null;
+  const locationStatus=usesGps?<div className="automatic-location" role="status"><LocateFixed aria-hidden="true"/><span><strong><Text message="This shipment uses the vehicle’s GPS device for location."/></strong></span></div>:usesPhone?<div className={`automatic-location ${locationState}`} role="status"><LocateFixed aria-hidden="true"/><span><strong>{!allowDeviceLocation?<Text message="Assigned Driver location"/>:locationState==='paused'?<Text message="Location updates paused"/>:locationState==='error'?<Text message="Location update failed"/>:locationState==='requesting'?<Text message="Finding Driver location…"/>:locationState==='saving'?<Text message="Saving approximate location…"/>:locationState==='saved'?<Text message="Approximate location shared · {radius} km" values={{radius:savedPrecision??precisionKm}}/>:locationState==='waiting'?<Text message="Waiting for the next location update"/>:autoLocationActive?<Text message="Location update ready"/>:<Text message="Location starts during travel"/>}</strong>{locationState==='error'&&locationProblem?<small role="alert"><FeedbackText message={locationProblem} fallback="Approximate location could not be saved."/></small>:null}{!focused?<small>{allowDeviceLocation?<Text message="Updates about every 10 minutes during travel. Keep this screen open and visible; updates pause when the phone locks or you leave this screen."/>:<Text message="Updates require the assigned Driver’s open, visible Tracking screen. They pause when the phone locks or that screen closes."/>}</small>:null}</span></div>:null;
   const locationControls=usesPhone&&allowDeviceLocation?<div className="form-group tracking-location-controls"><label htmlFor={`tracking-radius-${trackingId}`}><Text message="Location privacy radius"/></label><select id={`tracking-radius-${trackingId}`} value={precisionKm} disabled={!ready||busy||submitting} onChange={event=>setPrecisionKm(Number(event.target.value))}>{TRACKING_PRIVACY_RADII_KM.map(radius=><option key={radius} value={radius}>{radius}<Text message=" km"/></option>)}</select>{savedPrecision!==null?<small><Text message="Last saved radius: {radius} km." values={{radius:savedPrecision}}/></small>:<small><Text message="No location has been saved yet."/></small>}<small><Text message="The selected radius applies to the next saved location. A larger radius shares a broader area. Changing it does not alter earlier updates."/></small>{autoLocationActive?<button type="button" className="button secondary small" disabled={busy||submitting} onClick={()=>void sendLocation()}><RefreshCw aria-hidden="true"/>{locationState==='error'?<Text message="Retry location"/>:<Text message="Update location"/>}</button>:null}{locationState==='waiting'?<small><Text message="No new location was saved. Updates are limited to once every 10 minutes."/></small>:null}</div>:null;
   if(terminal&&focused)return null;
   if(terminal)return <section className="card tracking-control-panel"><h2>{operationalStatus==='CANCELLED'?<Text message="Tracking cancelled"/>:<Text message="Tracking complete"/>}</h2>{journey}<p>{operationalStatus==='CANCELLED'?<Text message="Guest access has ended. Earlier Tracking events are retained."/>:<Text message="No further status update is needed."/>}</p></section>;

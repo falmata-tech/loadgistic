@@ -100,6 +100,13 @@ document negatives stay unverified. Remove only owned evidence during cleanup.
 Wait for streamed task triggers before clicking; a one-shot visibility check
 must not silently skip opening a still-closed form. Keep these harness failures
 separate from product failures and preserve the original permission assertions.
+Trace guest, shipment-owner and provider renderers independently before moving
+selectors: a provider's focused Details task does not imply the guest has that
+task. Closed retained dialogs still exist in the DOM; scope the active task and
+assert visibility/focus rather than deleting checks or counting hidden copies.
+The December7 Current location replay found a real error behind the active
+dialog. Keep recovery guidance with its Retry action; finding the same text in
+a dimmed parent does not make that guidance usable.
 
 December 6 repeated-review lesson: fixes to a generic workflow did not always
 reach its separate business-account renderer or Auth/private-file adapter.

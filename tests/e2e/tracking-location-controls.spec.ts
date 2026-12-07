@@ -5,6 +5,7 @@ import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditLogin,au
 import type {Browser,BrowserContext} from 'playwright-core';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 
@@ -40,7 +41,7 @@ test('Driver selects Tracking privacy radius with truthful cooldown and foregrou
     await auditLogin(page,actor.email);
     const firstLocation=page.waitForResponse((response:any)=>response.url().endsWith(locationPath)&&response.request().method()==='POST');
     await page.goto(`/app/provider-shipments/${shipment.id}`);
-    await auditOpenTrackingProgress(page);await auditOpenShipmentTask(page,'Current location');const controls=page.locator('.tracking-control-panel'),radius=controls.getByLabel('Location privacy radius');
+    await auditOpenTrackingProgress(page);await auditOpenShipmentTask(page,'Current location');const controls=page.getByRole('dialog',{name:'Current location',exact:true}),radius=controls.getByLabel('Location privacy radius');
     await expect(radius.locator('option')).toHaveText(['1 km','3 km','5 km','10 km']);
     await expect(controls.getByRole('status')).toBeVisible();
     expect(await (await firstLocation).json()).toMatchObject({recorded:true});
@@ -71,6 +72,25 @@ test('Driver selects Tracking privacy radius with truthful cooldown and foregrou
     await expect.poll(()=>page.evaluate(()=>(window as any).testGps.length)).toBe(1);
     await page.evaluate(()=>(window as any).testGps.shift().failure({code:1,PERMISSION_DENIED:1}));
     await expect(controls.getByRole('alert')).toContainText('Allow location for this site');await expect(controls.getByRole('status')).toContainText('Location update failed');
+    await page.screenshot({path:info.outputPath('tracking-permission-guidance.png'),scale:'css'});
+    if(info.project.name==='mobile-chromium'){
+      const originalViewport=page.viewportSize()!;
+      await controls.getByRole('button',{name:'Close',exact:true}).click();
+      await page.getByRole('dialog',{name:'Tracking update',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+      await page.setViewportSize({width:320,height:844});
+      const om:Record<string,string>=JSON.parse(readFileSync('src/lib/i18n/messages/om.json','utf8'));
+      await page.locator('.language-picker select').selectOption('om');
+      await auditOpenTrackingProgress(page);await auditOpenShipmentTask(page,'Current location');
+      const translated=page.getByRole('dialog',{name:om['Current location'],exact:true});
+      await expect(translated.getByRole('alert')).toHaveText(om['Allow location for this site, then try again.']);
+      await expect(translated.getByRole('button',{name:om['Retry location'],exact:true})).toBeInViewport();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await page.screenshot({path:info.outputPath('tracking-permission-guidance-om-320.png'),scale:'css'});
+      await translated.getByRole('button',{name:om['Close'],exact:true}).click();
+      await page.getByRole('dialog',{name:om['Tracking update'],exact:true}).getByRole('button',{name:om['Close'],exact:true}).click();
+      await page.locator('.language-picker select').selectOption('en');await page.setViewportSize(originalViewport);
+      await auditOpenTrackingProgress(page);await auditOpenShipmentTask(page,'Current location');
+    }
     const retryReply=page.waitForResponse((response:any)=>response.url().endsWith(`/api/provider-shipments/${shipment.id}/location`));
     await page.evaluate(()=>localStorage.removeItem('test-tracking-gps'));await controls.getByRole('button',{name:'Retry location',exact:true}).click();
     expect(await (await retryReply).json()).toMatchObject({recorded:false,reason:'THROTTLED'});await expect(controls.getByRole('status')).toContainText('Waiting');
@@ -78,7 +98,7 @@ test('Driver selects Tracking privacy radius with truthful cooldown and foregrou
     const guestPage=await guest.newPage(),ownerSession=await auditTrackingOwnerLogin(guestPage,email,shipment.id);
     const link=await issueTrackingFixtureLink(guestPage,ownerSession.id,true);await guest.clearCookies();
     const shared=await openTrackingFixtureLink(guestPage,link);expect(shared.tracking.location.source).toBe('MOBILE');
-    await expect(guestPage.getByRole('button',{name:'Shipment progress',exact:true})).toBeVisible({timeout:20000});
+    await expect(guestPage.getByRole('button',{name:'Status timeline',exact:true})).toBeVisible({timeout:20000});
     await expect(guestPage.locator('.tracking-mode-banner')).toContainText('Location and status updates');await expect(guestPage.locator('.tracking-mode-banner')).not.toContainText('pause when it closes or the phone locks');await expect(guestPage.getByLabel('Location privacy radius')).toHaveCount(0);
     await guestPage.locator('.tracking-mode-banner').scrollIntoViewIfNeeded();await guestPage.screenshot({path:path.join(captures,`${info.project.name}-recipient-guidance.png`),scale:'css'});
     await expect(page.getByLabel('Status only',{exact:true})).toHaveCount(0);

@@ -800,12 +800,21 @@ or objects. Local proof access is verified; hosted rollout remains unverified.
 
 Given an assigned Driver uses Status and approximate location Tracking\
 When they prepare a travel update or keep a travel screen open\
-Then they can choose 1, 3, 5, 10, 20 or 40 km for the next obscured location\
+Then the foreground location controls offer 1, 3, 5 or 10 km for the next obscured location\
 And the selected radius is applied in the browser before coordinates leave it\
 And the last saved radius and the pending selection are distinguished\
 And a server-throttled or locally skipped refresh is described as waiting, never
 as a newly saved coordinate\
 And location denial, unavailable device and failed save show actionable errors.
+
+Given the Driver opens Current location from Tracking update\
+When permission is denied or a location save fails\
+Then the recovery instruction is visible inside the active Current location task,
+beside its Retry action, without closing that task\
+And retry clears only the location problem; automatic location reporting cannot
+clear a separate status or proof validation error\
+And a successful or throttled retry clears the old failure without claiming a
+new location was saved when the server did not record one.
 
 Given a location acquisition or request is in progress\
 When the screen becomes hidden, unmounts, changes Tracking session or leaves a
