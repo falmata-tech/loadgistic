@@ -30,8 +30,12 @@ import {createSmokeDrivingFixture} from './smoke-driving-fixture';
 test.use({launchOptions:trackingCameraLaunchOptions});
 
 let cleanupSmokeSponsor:(()=>Promise<void>)|undefined;
+let smokeSponsorName='';
 test.beforeEach(async({},info:{title:string})=>{
-  if(info.title==='public entry makes capacity immediately usable without an account')cleanupSmokeSponsor=await addLocalSmokeSponsor();
+  if(info.title==='public entry makes capacity immediately usable without an account'){
+    smokeSponsorName='Local smoke sponsor '+randomUUID().slice(0,8);
+    cleanupSmokeSponsor=await addLocalSmokeSponsor({name:smokeSponsorName,phone:'+12025550123'});
+  }
 });
 test.afterEach(async()=>{
   try{await cleanupSmokeSponsor?.();}finally{cleanupSmokeSponsor=undefined;}
@@ -158,6 +162,18 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(sponsorPanel).toBeVisible();
   await expect(featured.locator('.expo-sponsored-card').first()).toBeVisible();
   await expect(featured.getByRole('heading',{name:'Sponsors'})).toBeVisible();
+  // This test owns a contact-ready advertiser. Freeze rotation and choose that
+  // card rather than depending on which unrelated scheduled sponsor is current.
+  const pauseSponsors=sponsorPanel.getByRole('button',{name:'Pause rotation',exact:true});
+  if(await pauseSponsors.count())await pauseSponsors.click();
+  const ownedSponsor=sponsorPanel.locator('.expo-sponsored-card strong').filter({hasText:smokeSponsorName});
+  for(let index=0;index<20&&!(await ownedSponsor.count());index++){
+    const next=sponsorPanel.getByRole('button',{name:'Next sponsor',exact:true});
+    await expect(next).toBeEnabled();await next.click();
+  }
+  await expect(ownedSponsor).toBeVisible();
+  await expect(sponsorPanel.getByRole('link',{name:'Call',exact:true})).toHaveAttribute('href','tel:+12025550123');
+
   const schedulePanel=featured.locator('.expo-schedule-panel');
   await expect(schedulePanel).not.toHaveAttribute('open','');
   await expect(schedulePanel.locator('.expo-programme-strip')).toBeHidden();

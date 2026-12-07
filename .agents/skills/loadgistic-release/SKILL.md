@@ -34,6 +34,18 @@ Do not restart completed preparation or infer green status from partial jobs.
 Use BASE-DEP-001 for required gates. Use the test-repair procedure only when an
 actual failing/stale test requires it, not as a fresh whole-repository audit.
 
+For offline Android packaging, materialize the actual external artifacts for
+production/shared compile and runtime configurations, including dependencies
+created lazily by release tasks. Qualify the actual bundle task graph with a dry
+run. A successful dependency-name report alone does not prove that release AARs,
+JARs or build-tool artifacts are available. Preserve failed attempts and use an
+explicit bounded recovery after the missing dependency closure is qualified.
+
+Before asking the owner to copy public signing metadata, inspect the existing
+read-only signing setup and prior owned signed artifacts. Distinguish the current
+held upload certificate from direct Play Console observation; do not retrieve
+private key material when the public certificate suffices.
+
 Keep artifact creation source and current tested source separate. Reuse exact
 approved Android bytes and frozen web packages only after reviewed executable-
 input equivalence and current required gates. Do not relabel receipts, rebuild

@@ -4,6 +4,33 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 7 — bounded failure diagnosis
+
+The pilot candidate `4e5801b4` completed CI with 712 browser passes, 98 reviewed
+skips and eight failures. The run took 47.10 wall minutes and 229.05 runner
+minutes; these are execution totals, not a billing statement. Operations proof
+passed separately. Passing source checks do not establish release readiness.
+
+Use the finite failure list before another full run. Reproduce one exact case,
+correct its fixture or implementation, exercise affected sibling cases, then run
+one frozen release candidate through all required gates. Preserve an unresolved
+CI cause when a local replay passes. Do not infer a server memory fault from a
+timeout alone, raise every timeout, or use whole-workflow reruns for diagnosis.
+GitHub reruns retain the original commit, so source corrections need a new commit.
+
+The `diagnose/browser-cases/**` lane runs a strict selection of the ten candidate
+cases represented by those eight failures, using one isolated database, one warm
+server, one browser worker and no retries. It has no production credentials and
+cannot satisfy `release-ready` or promote production. Parameter identities,
+allowlisted scalar assertion details and observed server lifecycle counters are
+retained without raw request logs, tokens or private fixture data. Existing full
+PR/main CI remains mandatory. Monitor jobs through a CLI watcher and inspect
+terminal results; repeated model status polling adds no test evidence.
+
+The measured startup and serial validation costs should inform later pipeline
+optimization. Do not replace security/fixture isolation or production behavior
+with a development shortcut merely to shorten a release run.
+
 ## Current delivery checkpoint, November 13 UTC
 
 [PR37's final receipts](https://github.com/falmata-tech/loadgistic/pull/37) establish

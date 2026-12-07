@@ -73,9 +73,19 @@ test('two colocated vehicles immediately offer a picker with ordinary vehicle de
   // the other side of the map would change the selected vehicle's camera.
   const {lat,lng}=anchor;
   const routePoints=[{label:'Test route origin',lat,lng},{label:'Test route destination',lat:lat+.005,lng:lng+.005}];
-  const vehicles=names.map((provider_name,index)=>({...original,id:ids[index],provider_name,
-   location_lat:lat,location_lng:lng,location_precision_km:5,current_signal_geometry_visible:true,
-   availability_geometry:'ROUTE',current_route_points:routePoints,recurring_corridors:[],
+  const vehicles=names.map((provider_name,index)=>({
+   id:ids[index],vehicle_id:ids[index],provider_name,provider_handle:`synthetic-overlap-${index+1}`,
+   platform_number:`LG-VEH-OVERLAP-${index+1}`,vehicle_make:original.vehicle_make,vehicle_model:original.vehicle_model,
+   cargo_configuration:original.cargo_configuration,status:original.status,available_percent:original.available_percent,
+   available_percent_reported_at:original.available_percent_reported_at,capacity_updated_label:original.capacity_updated_label,
+   accepts_full_load:original.accepts_full_load,accepts_partial_load:original.accepts_partial_load,
+   assigned_driver_first_name:'Example driver',account_is_demo:true,location_is_demo:true,
+   location_source:'EXAMPLE',example_location_source:original.example_location_source,
+   location_lat:lat,location_lng:lng,location_precision_km:5,location_area:'Example pickup area',
+   location_updated_at:original.location_updated_at,location_updated_label:original.location_updated_label,
+   current_signal_geometry_visible:true,availability_geometry:'ROUTE',current_route_id:ids[index],
+   current_route_points:routePoints,recurring_corridors:[],planned_legs:[],matched_routes:[],
+   capacity_area_boundary:[],journey_start_at:null,journey_end_at:null,
   }));
   return syntheticGate.then(()=>route.fulfill({json:{items:vehicles,hasMore:false,nextCursor:null}}));
  });

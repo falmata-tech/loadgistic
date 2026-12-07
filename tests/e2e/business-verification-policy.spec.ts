@@ -47,7 +47,18 @@ for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three docu
    await expect(dialog.getByLabel('Document name',{exact:true})).toHaveValue(labels[index]);await expect(dialog.getByLabel('Choose file',{exact:true})).toBeEnabled();await dialog.getByLabel('Choose file',{exact:true}).setInputFiles({name:'fictional-'+types[index]+'.png',mimeType:'image/png',buffer:png});
    const close=dialog.getByRole('button',{name:'Close',exact:true});await expect(close).toBeInViewport();const box=await close.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await capture('upload-'+types[index]+'-'+width);
    const upload=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');await dialog.getByRole('button',{name:'Send for review',exact:true}).click();const response=await upload;expect(response.status()).toBe(200);const value=await response.json();expect(value.ok).toBe(true);expect(value.id).toMatch(/^[a-f0-9-]{36}$/i);receipt.requests.push({id:value.id,type:types[index],bytes:png.length});await expect(dialog).toHaveCount(0);await expect(checklist.getByText('Awaiting review',{exact:true})).toHaveCount(1);await closedCapacity();await capture('awaiting-'+types[index]+'-'+width);record('pending-'+types[index]+'-denies-network');
-   await reviewLocalBusinessDocument(db,actor.id,workspace.id,value.id);await page.getByRole('button',{name:'Check review status',exact:true}).click();await expect(checklist.getByText('Approved',{exact:true})).toHaveCount(index+1);
+   await reviewLocalBusinessDocument(db,actor.id,workspace.id,value.id);await page.getByRole('button',{name:'Check review status',exact:true}).click();
+   // The third approval intentionally replaces the activation checklist with
+   // Dispatch. Read the current owner-bound evidence instead of racing an
+   // intermediate three-Approved frame that no longer belongs to the task.
+   if(index<2)await expect(checklist.getByText('Approved',{exact:true})).toHaveCount(index+1);
+   else{
+    const saved=await page.request.get(endpoint);expect(saved.status()).toBe(200);const current=await saved.json();
+    expect(current).toMatchObject({workspaceId:workspace.id,canManage:true,managerName:'Pilot owner'});
+    for(const type of types)expect(current.documents.find((doc:any)=>doc.type===type)).toMatchObject({type,verified:true,expired:false});
+    for(const request of receipt.requests)expect(current.requests.find((doc:any)=>doc.id===request.id)).toMatchObject({id:request.id,type:request.type,subjectId:workspace.id,subjectKind:'BUSINESS_WORKSPACE',status:'APPROVED',stale:false});
+    receipt.currentOwnerDocuments=types.map(type=>({type,verified:true}));record('all-three-current-owner-documents-persist');
+   }
    if(index<2){await closedCapacity();await capture('approved-'+types[index]+'-still-blocked-'+width);record('approved-'+types[index]+'-insufficient-alone');}
   }
   await expect(page.getByRole('heading',{name:'Activate your dispatch network',exact:true})).toHaveCount(0);await expect(page.locator('.leaflet-container')).toBeVisible();const capacity=await page.request.get('/api/business-workspaces/'+workspace.id+'/capacity');expect(capacity.status()).toBe(200);receipt.capacity=await capacity.json();await capture('all-three-activated-'+width);record('only-third-current-approved-document-activates-network');

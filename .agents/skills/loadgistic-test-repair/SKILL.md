@@ -30,6 +30,22 @@ each with the reviewed live screen. Launch one browser test first; if Chromium
 fails before page load, classify the runtime restriction rather than treating
 every resulting test as a product failure.
 
+For a failed release run, collect one bounded batch of unique failing case IDs,
+source titles, projects and assertions. Diagnose one representative case per
+shared failure family on the verified warm local stack, with one browser worker
+and zero retries, before expanding to affected siblings. Verify synthetic
+identities and route geometry; assert persisted terminal outcomes rather than
+transient UI that intentionally disappears. Preserve an unreproduced failure as
+unresolved instead of calling a local pass a repair.
+
+Measure queue, setup, compilation and test time before changing concurrency or
+caches. Use an existing CLI watcher with a bounded interval for running CI;
+report changed failures, completed phases and terminal outcomes rather than
+repeated model-driven heartbeat queries. Keep larger pipeline restructuring out
+of a narrow repair unless its measured benefit and guard parity are proved.
+GitHub job retries use the original commit; a source fix requires its own final
+source qualification, not a claim that retrying the old run tests the fix.
+
 Run focused cases with their actual preconditions and bounded reports. Use
 `npm run check:workflow` for delivery scripts/CI and existing `npm run quality`
 for the complete local gate when due. Read `docs/AGENT_LESSONS.md` only for the

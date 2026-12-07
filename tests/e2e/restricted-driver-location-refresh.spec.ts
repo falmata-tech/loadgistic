@@ -1,3 +1,4 @@
+import {focusedBrowserEvidence} from '../../scripts/lib/focused-browser-evidence.mjs';
 import {test,expect} from './browser-test';
 import type {Response} from 'playwright-core';
 import {writeFileSync} from 'node:fs';
@@ -12,9 +13,15 @@ import {routeReportTime} from '../../src/lib/capacity-space-estimate.js';
 // installed-device fixtures are never used for this foreground browser job.
 test('a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',async({page,context},info)=>{
  test.setTimeout(150000);
- const pair=await createSmokeDrivingFixture(info,'Foreground Phone observer fixture');
+ let lastStage='FIXTURE_SETUP';const startedAt=Date.now();const observed:any={choiceReads:0,locationWrites:0,capacityWrites:0,dutyWrites:0,homeReads:0};const since=new WeakMap<any,number>();
+ const identify=(url:string,method:string)=>{const path=new URL(url).pathname;return path==='/api/capacity/manual-location'&&method==='GET'?'choice':path==='/api/capacity/location'&&method==='POST'?'location':path==='/api/capacity'&&method==='POST'?'capacity':path==='/api/capacity/duty'&&method==='POST'?'duty':path==='/app/home'&&method==='GET'?'home':null;};
+ page.on('request',request=>{const kind=identify(request.url(),request.method());if(!kind)return;since.set(request,Date.now());const key=kind==='choice'?'choiceReads':kind==='home'?'homeReads':kind+'Writes';observed[key]++;});
+ page.on('response',response=>{const kind=identify(response.url(),response.request().method());if(!kind)return;observed[kind+'Status']=response.status();observed.lastEndpoint=kind.toUpperCase();observed.lastResponseMs=Date.now()-(since.get(response.request())??Date.now());});
+ const emit=(stage:string,error?:unknown)=>{const value=focusedBrowserEvidence({title:info.title,project:info.project.name,stage,error,elapsedMs:Date.now()-startedAt,observations:observed});if(value)console.log((error?'CI_BROWSER_FOCUSED_EVIDENCE ':'LOCAL_OBSERVER_CHECKPOINT ')+JSON.stringify(value));};
+ emit('FIXTURE_SETUP');
+ const pair=await createSmokeDrivingFixture(info,'Foreground Phone observer fixture').catch(error=>{emit('FIXTURE_SETUP',error);throw error;});
  let primary:unknown,planSaved=false,planAttempted=false,reportId='',planId='';
- const journal=(stage:string)=>writeFileSync(info.outputPath('restricted-observer-owned.json'),JSON.stringify({stage,ownerId:pair.owner.id,actorId:pair.actorId,vehicleId:pair.vehicleId,reportId,planId,planSaved,regularDatabaseReset:false},null,2)+'\n',{mode:0o600});
+ const journal=(stage:string)=>{lastStage=stage;emit(stage);return writeFileSync(info.outputPath('restricted-observer-owned.json'),JSON.stringify({stage,ownerId:pair.owner.id,actorId:pair.actorId,vehicleId:pair.vehicleId,reportId,planId,planSaved,regularDatabaseReset:false,elapsedMs:Date.now()-startedAt,observed},null,2)+'\n',{mode:0o600});};
  journal('CONFIGURING_RESTRICTED_DRIVER');
  try{
   await updateFleetDriverAccess(pair.owner,pair.actorId,{vehicleId:pair.vehicleId,canManageCapacity:false,canManageTracking:true});
@@ -31,12 +38,17 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await location.getByRole('button',{name:'Use my phone',exact:true}).click();
   const radius=location.locator('#driver-capacity-location-radius');await expect(radius).toHaveAccessibleName(/^Shared location accuracy/);await radius.selectOption('10');
   expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(0);
+  journal('BEFORE_FIRST_FIX');
   const firstSave=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST');
   await location.getByRole('button',{name:'Save location',exact:true}).click();expect((await firstSave).status()).toBe(200);await expect(location).toHaveCount(0);
+  journal('FIRST_FIX_SAVED');
   expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(1);
   const firstFix=checked(await pair.service.from('vehicle_driver_locations').select('*').eq('vehicle_id',pair.vehicleId).single());
   expect(firstFix.driver_user_id).toBe(pair.actorId);expect(firstFix.precision_km).toBe(10);
   expect(firstFix.latitude).not.toBe(9.03);expect(firstFix.longitude).not.toBe(38.76);
+  // Unmount the manual first-fix document before owner fixture publication.
+  // Its pending router refresh must not start a second observer during setup.
+  await page.goto('about:blank',{waitUntil:'commit'});
   const points=[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}];
   reportId=await publishProviderCapacity(pair.owner,{vehicleId:pair.vehicleId,status:'PARTIAL',availablePercent:35,acceptedLoads:'PTL',visibility:'PRIVATE',availabilityGeometry:'ROUTE',locationSource:'DEVICE_OBSCURED',approximateLat:firstFix.latitude,approximateLng:firstFix.longitude,locationPrecisionKm:10,currentRoutePlaces:points});
   const tripArgs={actor_user_id:pair.owner.id,vehicle:pair.vehicleId};
@@ -77,6 +89,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   const nextAutomatic=()=>page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST',{timeout:10000});
   const refreshedProjection=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/app/home'&&response.request().headers()['rsc']==='1');
   await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(home).toBeVisible();await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');
+  journal('HOME_LOADED');
   journal('AWAITING_FIRST_AUTOMATIC_LOCATION');
   // RED on the missing restricted-driver observer; GREEN must prove a real
   // accepted request and current-pair stored fix, never just a timer callback.
@@ -85,6 +98,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   const refreshed=checked(await pair.service.from('vehicle_driver_locations').select('*').eq('vehicle_id',pair.vehicleId).single());
   expect(refreshed.driver_user_id).toBe(pair.actorId);expect(refreshed.precision_km).toBe(10);expect(refreshed.updated_at).not.toBe(firstFix.updated_at);
   expect(refreshed.latitude).not.toBe(9.07);expect(refreshed.longitude).not.toBe(38.83);await assertStable();
+  journal('AUTO_FIX_CONFIRMED');
   const current=checked(await pair.service.from('capacities').select('location_lat,location_lng,location_precision_km,location_source').eq('id',reportId).single());
   expect(current).toEqual({location_lat:refreshed.latitude,location_lng:refreshed.longitude,location_precision_km:10,location_source:'DEVICE_OBSCURED'});
   const refreshedPage=await refreshedProjection;expect(refreshedPage.status()).toBe(200);expect(await refreshedPage.finished()).toBeNull();
@@ -123,8 +137,10 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await expect(plannedReview.locator('form,input,select,textarea')).toHaveCount(0);
   await expect(plannedReview.getByRole('button',{name:/^(Edit|Save|Start|Remove|Add|Request|Take|Capture)/})).toHaveCount(0);
   await expect(plannedReview.locator('.cargo-space-photo-panel')).toHaveCount(0);
+  journal('PLANNED_DIALOG_OPEN');
   const mapDuring=await mapSnapshot();await page.screenshot({path:info.outputPath('restricted-driver-planned-review.png')});
   await plannedReview.getByRole('button',{name:'Close',exact:true}).click();await expect(plannedReview).toHaveCount(0);
+  journal('PLANNED_DIALOG_CLOSED');
   const mapAfter=await mapSnapshot();writeFileSync(info.outputPath('planned-review-map-state.json'),JSON.stringify({before:mapBefore,during:mapDuring,after:mapAfter},null,2)+'\n');
   expect(await map.evaluate((node,original)=>node===original,mapNode)).toBe(true);expect(await map.locator('.leaflet-map-pane').getAttribute('style')).toBe(camera);expect(await plannedPath.getAttribute('d')).toBe(pathBefore);
   await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');expect(routeCommands).toEqual([]);page.off('request',countRouteCommand);await assertStable();
@@ -132,22 +148,27 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await home.getByRole('button',{name:'Location',exact:true}).click();await location.getByRole('button',{name:'Edit',exact:true}).click();
   await expect(location.getByRole('button',{name:'Save location',exact:true})).toBeEnabled();
   await page.clock.fastForward(660000);expect(automatic).toHaveLength(1);expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(1);
+  journal('EDITOR_PAUSED');
   await location.getByRole('button',{name:'Cancel',exact:true}).click();
   const resumed=nextAutomatic();await location.getByRole('button',{name:'Close',exact:true}).click();expect((await resumed).status()).toBe(200);await expect.poll(()=>automatic.length).toBe(2);await assertStable();
+  journal('EDITOR_RESUMED');
   await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});document.dispatchEvent(new Event('visibilitychange'));});
   await page.clock.fastForward(660000);expect(automatic).toHaveLength(2);expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(2);
+  journal('HIDDEN_PAUSED');
   const visibleAgain=nextAutomatic();await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));});
   expect((await visibleAgain).status()).toBe(200);await expect.poll(()=>automatic.length).toBe(3);await assertStable();
+  journal('VISIBLE_RESUMED');
   await page.screenshot({path:info.outputPath('restricted-driver-automatic-phone.png')});
   journal('VERIFYING_OFF_DUTY');
   await home.getByRole('button',{name:'Duty status',exact:true}).click();const duty=page.getByRole('dialog',{name:'Duty status',exact:true});
   const off=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/duty'&&response.request().method()==='POST');await duty.getByRole('button',{name:'Off Duty',exact:true}).click();expect((await off).status()).toBe(303);
+  journal('OFF_DUTY_SAVED');
   await expect(home.locator('.capacity-summary-map-header')).toContainText('Off Duty');
   const offRows=nonLocation(await rows());await page.clock.fastForward(660000);expect(automatic).toHaveLength(3);expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(0);expect(nonLocation(await rows())).toEqual(offRows);
   await home.getByRole('button',{name:'Duty status',exact:true}).click();await expect(duty.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
   await expect(duty).toContainText('Refresh your vehicle location before marking it Available.');await duty.getByRole('button',{name:'Close',exact:true}).click();
   page.off('response',record);journal('COMPLETE');
- }catch(error){primary=error;await page.screenshot({path:info.outputPath('restricted-observer-failed-before-cleanup.png')}).catch(()=>{});throw error;}
+ }catch(error){emit(lastStage,error);primary=error;await page.screenshot({path:info.outputPath('restricted-observer-failed-before-cleanup.png')}).catch(()=>{});throw error;}
  finally{
   try{
    if(!page.isClosed())await page.goto('about:blank',{waitUntil:'commit',timeout:10000});
