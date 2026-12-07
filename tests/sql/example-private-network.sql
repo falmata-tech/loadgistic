@@ -61,7 +61,7 @@ begin
  enterprise_workspace:=(public.business_workspace_create(enterprise,jsonb_build_object('name','Test enterprise','kind','SHIPPER','handle','net-enterprise-'||substr(enterprise::text,1,8)))->>'id')::uuid;
  perform pg_temp.require(not public.business_workspace_permission(broker,broker_workspace,'CAPACITY'),'unreviewed broker has no capacity');
  perform pg_temp.require(public.business_workspace_permission(broker,broker_workspace,'TRACKING'),'unreviewed broker keeps existing Tracking');
- perform pg_temp.require(public.business_workspace_permission(enterprise,enterprise_workspace,'CAPACITY'),'enterprise can build its network');
+ perform pg_temp.require(not public.business_workspace_permission(enterprise,enterprise_workspace,'CAPACITY'),'unreviewed enterprise has no capacity');
  begin
   perform public.account_directory_page(real_actor,'',0,12);
   raise exception 'DIRECTORY_EXPOSED_TO_PROVIDER';
@@ -78,6 +78,26 @@ begin
   'storage_path','supabase://verification/verification/licence-'||broker||'.pdf',
   'original_name','synthetic-licence.pdf','mime_type','application/pdf','expires_on',current_date+5));
  perform public.review_managed_verification(admin,request_id,'APPROVED','Synthetic test verified freight brokerage authority.');
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(broker,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',broker_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||broker_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=enterprise;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(enterprise,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',enterprise_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||enterprise_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(enterprise_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  perform pg_temp.require(public.business_workspace_permission(broker,broker_workspace,'CAPACITY'),'reviewed broker can use private capacity');
  perform pg_temp.require(not public.business_workspace_permission(broker,other_broker,'CAPACITY'),'licence cannot cross workspaces');
 
@@ -163,10 +183,11 @@ begin
  plan:=public.vehicle_trip_workspace(real_actor,real_truck);
  reverse_leg:=jsonb_build_object('points','[{"placeRef":"builtin:adama"},{"placeRef":"builtin:addis ababa"}]'::jsonb,
    'starts',date_trunc('minute',now())+interval '33 days','ends',date_trunc('minute',now())+interval '34 days','inquiries',true);
- legs:=jsonb_build_array(jsonb_build_object('points','[{"placeRef":"builtin:addis ababa"},{"placeRef":"builtin:adama"}]'::jsonb,
-   'starts',date_trunc('minute',now())+interval '30 days','ends',date_trunc('minute',now())+interval '31 days','inquiries',false),reverse_leg);
+ begin perform public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object('legs',jsonb_build_array(reverse_leg,reverse_leg)));raise exception 'SECOND_FUTURE_ROUTE_ALLOWED';
+ exception when raise_exception then if sqlerrm<>'PLANNED_ROUTE_LIMIT' then raise;end if;end;
+ legs:=jsonb_build_array(reverse_leg);
  result:=public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object('legs',legs));
- perform pg_temp.require(result->>'revision'='1' and jsonb_array_length(result->'legs')=2,'driver saves two independent planned routes');
+ perform pg_temp.require(result->>'revision'='1' and jsonb_array_length(result->'legs')=1,'driver saves one independent planned route');
  begin perform public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object('legs',legs));raise exception 'STALE_WRITE';
  exception when raise_exception then if sqlerrm<>'TRIP_PLAN_CHANGED' then raise;end if;end;
  begin perform public.vehicle_trip_workspace(example_actor,real_truck);raise exception 'TRIP_DISCLOSED';
@@ -178,40 +199,43 @@ begin
   'origin_lat',8.54,'origin_lng',39.27,'destination_lat',9.03,'destination_lng',38.74,'origin_radius_km',15,'destination_radius_km',15);
  select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query)
  where payload->>'vehicle_id'=real_truck::text;
- perform pg_temp.require(shared_payload->'planned_legs'->1->>'inquiries'='true' and shared_payload->>'available_percent'='40','matching return retains separate current space and future inquiry intent');
+ perform pg_temp.require(shared_payload->'planned_legs'->0->>'inquiries'='true' and shared_payload->>'available_percent'='40','matching return retains separate current space and future inquiry intent');
  perform pg_temp.require(not public.capacity_payload_matches(shared_payload,route_query||'{"origin_lat":9.03,"origin_lng":38.74,"destination_lat":8.54,"destination_lng":39.27}'),'outbound route cannot borrow the return date');
  perform pg_temp.require(not exists(select 1 from public.public_capacity_page('{}') where payload?'planned_legs'),'public preview does not disclose private itineraries');
- legs:=jsonb_build_array(legs->1,(legs->0)||'{"starts":"","ends":""}'::jsonb);
+ legs:=jsonb_build_array(reverse_leg||'{"starts":"","ends":""}'::jsonb);
  result:=public.vehicle_trip_workspace(real_actor,real_truck,result||jsonb_build_object('legs',legs));
- perform pg_temp.require(jsonb_array_length(public.vehicle_visible_trip_legs(real_truck))=2,'out-of-order and undated independent plans are allowed');
- perform pg_temp.require(jsonb_array_length(public.provider_capacity_workspace(real_actor)->'capacities'->0->'planned_legs')=2,'driver Home receives the same plans');
+ perform pg_temp.require(jsonb_array_length(public.vehicle_visible_trip_legs(real_truck))=1,'an undated single plan remains supported');
+ perform pg_temp.require(jsonb_array_length(public.provider_capacity_workspace(real_actor)->'capacities'->0->'planned_legs')=1,'driver Home receives the same single plan');
  begin
   perform public.set_provider_assigned_vehicle_duty(real_actor,jsonb_build_object('vehicle_id',real_truck,'on_duty',false));
   perform pg_temp.require(public.vehicle_visible_trip_legs(real_truck)='[]','Off Duty retires all routes');
   raise exception 'ROLLBACK_TEST_DUTY';
  exception when raise_exception then if sqlerrm<>'ROLLBACK_TEST_DUTY' then raise;end if;end;
- -- Two commitments can overlap. The transporter estimates each, and explicitly starts one.
+ -- A single future estimate can change; it never changes current loaded space.
  begin
-  legs:=jsonb_build_array(reverse_leg||'{"reserved":100}'::jsonb,reverse_leg||'{"reserved":20}'::jsonb);
+  legs:=jsonb_build_array(reverse_leg||'{"reserved":100}'::jsonb);
   plan:=public.vehicle_trip_workspace(real_actor,real_truck,result||jsonb_build_object('legs',legs));
   select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED","status":"FULL"}')
    where payload->>'vehicle_id'=real_truck::text;
   perform pg_temp.require(shared_payload->'matched_routes'=jsonb_build_array(plan->'legs'->0->>'route_id') and shared_payload->>'available_percent'='40','fully reserved future route leaves current space unchanged');
-  perform pg_temp.require(public.private_route_space_matches(shared_payload,route_query||'{"route_scope":"PLANNED","min_available_percent":75}')=jsonb_build_array(plan->'legs'->1->>'route_id'),'only route with an explicit sufficient estimate matches');
+  perform pg_temp.require(public.private_route_space_matches(shared_payload,route_query||'{"route_scope":"PLANNED","min_available_percent":75}')='[]','fully reserved future space cannot satisfy an available-space filter');
   plan:=public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object(
-   'legs',jsonb_build_array(
-    (legs->0)||jsonb_build_object('route_id',plan->'legs'->0->'route_id'),
-    (legs->1)||jsonb_build_object('route_id',plan->'legs'->1->'route_id','reserved',null))));
-  select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED","status":"FULL"}')
+   'legs',jsonb_build_array(reverse_leg||jsonb_build_object('route_id',plan->'legs'->0->'route_id','reserved',20))));
+  select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED","min_available_percent":75}')
    where payload->>'vehicle_id'=real_truck::text;
-  perform pg_temp.require(public.private_route_space_matches(shared_payload,'{"route_scope":"PLANNED","freshness":"UPDATE_NEEDED"}')=jsonb_build_array(plan->'legs'->1->>'route_id'),'unreported planned space is never fresh because a different route was updated');
+  perform pg_temp.require(shared_payload->'matched_routes'=jsonb_build_array(plan->'legs'->0->>'route_id'),'an explicit sufficient future estimate matches');
+  plan:=public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object('legs',jsonb_build_array(reverse_leg||jsonb_build_object('route_id',plan->'legs'->0->'route_id','reserved',null))));
+  select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED"}') where payload->>'vehicle_id'=real_truck::text;
+  perform pg_temp.require(public.private_route_space_matches(shared_payload,'{"route_scope":"PLANNED","freshness":"UPDATE_NEEDED"}')=jsonb_build_array(plan->'legs'->0->>'route_id'),'unreported planned space requires an update');
+  plan:=public.vehicle_trip_workspace(real_actor,real_truck,plan||jsonb_build_object('legs',jsonb_build_array(reverse_leg||jsonb_build_object('route_id',plan->'legs'->0->'route_id','reserved',100))));
+  select payload into strict shared_payload from public.business_capacity_filtered_page(broker,broker_workspace,null,null,100,route_query||'{"route_scope":"PLANNED","status":"FULL"}') where payload->>'vehicle_id'=real_truck::text;
   perform pg_temp.require(public.private_route_space_matches(shared_payload||jsonb_build_object('available_percent_reported_at',now()-interval '2 days'),'{"route_scope":"CURRENT","freshness":"FRESH"}')='[]','current partial freshness follows the estimate');
   perform pg_temp.require(public.private_route_space_matches(shared_payload,'{"route_scope":"CURRENT","status":"FULL"}')='[]','future full never implies current full');
   select id into original_offer from public.capacities where vehicle_id=real_truck order by updated_at desc,id desc limit 1;
   result:=public.start_vehicle_planned_route(real_actor,real_truck,plan||jsonb_build_object('route_id',plan->'legs'->0->>'route_id','available_percent',0));
-  perform pg_temp.require(result->>'current_id'=plan->'legs'->0->>'route_id' and jsonb_array_length(result->'legs')=1,'starting preserves trip identity and only consumes one planned route');
+  perform pg_temp.require(result->>'current_id'=plan->'legs'->0->>'route_id' and jsonb_array_length(result->'legs')=0,'starting preserves trip identity and consumes the single future route');
   perform pg_temp.require((select market_status='FULL' and available_percent=0 from public.capacities where vehicle_id=real_truck order by updated_at desc,id desc limit 1),'explicitly confirmed full on started route');
-  begin perform public.start_vehicle_planned_route(real_actor,real_truck,plan||jsonb_build_object('route_id',plan->'legs'->1->>'route_id','available_percent',50));
+  begin perform public.start_vehicle_planned_route(real_actor,real_truck,plan||jsonb_build_object('route_id',plan->'legs'->0->>'route_id','available_percent',50));
    raise exception 'STALE_START';exception when raise_exception then if sqlerrm<>'TRIP_PLAN_CHANGED' then raise;end if;end;
   begin perform public.publish_provider_capacity(real_actor,jsonb_build_object('vehicle_id',real_truck,'expected_report_id',original_offer,'status','OFF_DUTY'));
    raise exception 'STALE_EDITOR_REPLACED_STARTED_ROUTE';exception when raise_exception then if sqlerrm<>'CAPACITY_REPORT_CHANGED' then raise;end if;end;
@@ -242,6 +266,8 @@ begin
   and public.incoming_tracking_requests(real_actor)->0->>'partialLoadOwners'='VERIFIED','both sides see the same selected truck');
  result:=public.accept_tracking_request(real_actor,second_session,(result->>'revision')::bigint,'{"trackingMode":"STATUS_ONLY"}');
  second_load:=(result->>'shipmentId')::uuid;
+ -- Evidence can lapse after acceptance; existing Tracking must continue while shared-load trust warns.
+ update public.verification_requests set expires_on=current_date-1 where subject_type='BUSINESS_WORKSPACE' and subject_id=enterprise_workspace and verification_type='BUSINESS_LICENSE';
  perform pg_temp.require(result->>'partialLoadOwners'='VERIFIED' and
   public.partial_load_owner_context(real_truck,shipment)='UNCONFIRMED','accepting tracking does not put cargo aboard');
  perform pg_temp.require((select event_id=original_event from public.capacity_review_tasks where vehicle_id=real_truck),'acceptance preserves existing review');

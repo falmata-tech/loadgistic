@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { capacityUrl } from './public-capacity';
 import {businessApiPathAllowed,businessApiArrayResponse} from '../../../../src/lib/mobile/business-api-path.js';
 import {cargoPhotoApiPathAllowed} from './cargo-space-photo-path';
+import {trackingActivityCommandSchema} from '../../../../src/lib/tracking-sessions/contracts';
 export { ApiError } from './response';
 const configured = Platform.OS === 'web' && __DEV__ && typeof window !== 'undefined'
  ? window.location.origin
@@ -12,7 +13,11 @@ export const apiOrigin = new URL(capacityUrl(configured, '')).origin;
 if (!__DEV__ && !apiOrigin.startsWith('https://')) throw new Error('HTTPS is required for installed releases');
 export async function apiRequest(path: string, options: { token?: string; trackingGrant?:string;method?:'GET'|'POST'|'DELETE'; body?: unknown; signal?: AbortSignal } = {}): Promise<unknown> {
   const method=options.method||(options.body===undefined?'GET':'POST');
-  if(options.trackingGrant&&(!/^[A-Za-z0-9._-]{1,4096}$/.test(options.trackingGrant)||options.token||!(method==='DELETE'&&path==='/api/tracking/access'||method==='GET'&&/^\/api\/tracking\/sessions\/[0-9a-f-]{36}$/i.test(path))))throw new Error('Invalid API path');
+  if(options.trackingGrant){
+   const activity=method==='POST'&&path==='/api/tracking/activity'?trackingActivityCommandSchema.safeParse(options.body):null;
+   const guestActivity=activity?.success&&activity.data.action==='GUEST_OPEN';
+   if(!/^[A-Za-z0-9._-]{1,4096}$/.test(options.trackingGrant)||options.token||!(guestActivity||method==='DELETE'&&path==='/api/tracking/access'||method==='GET'&&/^\/api\/tracking\/sessions\/[0-9a-f-]{36}$/i.test(path)))throw new Error('Invalid API path');
+  }
   const trackingPath=trackingSessionApiPathAllowed(path,method),cargoPhotoPath=cargoPhotoApiPathAllowed(path,method);
   if(options.method&&!trackingPath&&!cargoPhotoPath)throw new Error('Invalid API path');
   if ((!trackingPath&&!path.startsWith('/api/mobile/')&&!businessApiPathAllowed(path)&&!cargoPhotoPath) || path.includes('..')||/[\u0000-\u001f\u007f\\#]/.test(path)) throw new Error('Invalid API path');

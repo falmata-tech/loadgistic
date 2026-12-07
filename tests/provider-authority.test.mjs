@@ -21,6 +21,8 @@ test('a reviewed licence requires a deliberate holder basis and expiry; declarat
  assert.equal(authorityConfirmationSchema.parse({factKind:'OPERATING_LICENCE',contextRevision,holderBasis:'FINANCED',expiresOn:'2027-01-01',reviewNote:'Matched holder.'}).holderBasis,'FINANCED');
  assert.throws(()=>authorityConfirmationSchema.parse({factKind:'OWNERSHIP',reviewNote:'Matched holder.'}));
  assert.throws(()=>authorityConfirmationSchema.parse({factKind:'OWNERSHIP',contextRevision:'old',reviewNote:'Matched holder.'}));
+ for(const expiresOn of ['2027-02-29','2027-02-30','2027-13-01','2027-00-02'])assert.equal(authorityConfirmationSchema.safeParse({factKind:'PERMISSION',contextRevision,expiresOn,reviewNote:'Matched holder.'}).success,false);
+ assert.equal(authorityConfirmationSchema.safeParse({factKind:'PERMISSION',contextRevision,expiresOn:'2028-02-29',reviewNote:'Matched holder.'}).success,true);
 });
 test('full-fleet summary categories add up and financed is a licence subset',()=>{
  const valid={total:25,ownershipVerified:4,operatingLicenceVerified:5,financedVerified:3,permissionVerified:7,notYetVerified:9};

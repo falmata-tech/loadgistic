@@ -28,6 +28,18 @@ providers and organizations. Migration180 repairs the older sharing predicate;
 cover explicit sharing-mode saves rather than only legacy capacity payloads.
 No employee fleet-management or document-review permission is added.
 
+Web driver and vehicle registration retain the entered fields after a confirmed
+validation or permission error. A pending submission prevents a repeat click.
+When the request outcome cannot be confirmed, the form directs the fleet owner
+to the roster before another attempt. A successful driver registration returns
+to the original fleet roster or assignment context. A saved vehicle opens its
+exact detail and starts as Draft.
+
+Retirement returns to the originating fleet search and preserves the exact
+vehicle details when the command is denied. Restoration returns to the current
+archive page after a denial and opens the restored Draft vehicle on success.
+Both commands still require confirmation and provider authorization.
+
 ## November20 courier catalogue correction
 
 Given an authorized provider opens Add vehicle or Edit vehicle on web or Expo
@@ -735,3 +747,42 @@ context without adding duplicate actions.
 Verification: the focused fleet/capacity browser workflows exercise the selected
 vehicle on phone and desktop, verify each action and editor, preserve unrelated
 capacity values, and confirm the map remains visible without horizontal overflow.
+
+### Scenario: public signup keeps fleet organization setup subject to review
+
+Given a visitor completes the normal transporter signup on web or mobile,
+they can open a provider workspace, choose whether they drive, and register
+their first vehicle. Independent and owner-operator signup stays available.
+If an older client requests direct creation of a fleet organization, the
+server rejects the request before provisioning and directs the applicant to
+Loadgistic Support for fleet setup. The existing reviewed vehicle authority
+continues to govern publication. The signup rule does not change established
+organizations or grant new fleet approval powers to staff.
+
+### Scenario: an owner finds a vehicle in a larger fleet
+
+Web and mobile vehicle lists use the owner's existing authorized roster. Search
+supports vehicle number, make and model, plate, and assigned driver. The list
+can narrow to Live or Draft vehicles and to vehicles with a saved Empty or
+Partial capacity report. This filter describes the saved report. Tracking
+eligibility and shipment agreement checks remain part of Tracking.
+
+Web searches the roster before pagination. The vehicle page and its detail
+tabs retain the filters and page for the return to Manage vehicles. Mobile
+keeps the current filters when the owner opens a vehicle and returns to the list.
+
+### Scenario: inspect a fleet on one map
+
+An authorized provider owner can switch Vehicles between List (the default) and
+Map while keeping the same roster search, publication and reported-space filters.
+The map uses the selected, dated phone or GPS report; preferred coverage never
+fabricates a vehicle location. Unlocated vehicles remain selectable in the roster.
+Draft, Off Duty and unreported vehicles are distinguishable from available space.
+
+Selecting a vehicle focuses that same map and its shared signal inspector. An
+explicit Manage vehicle action opens management and preserves the map selection
+on return. Start Tracking revalidates and preselects that exact eligible vehicle,
+leaves the agreed shipment cities blank, and retains a safe return to the fleet.
+A stale or foreign vehicle identifier cannot silently substitute another vehicle.
+The fleet-map API binds the caller and rejects visitors and shipment owners; its
+private contact enrichment is bounded to the caller-authorized assigned drivers.

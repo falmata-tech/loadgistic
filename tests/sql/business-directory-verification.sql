@@ -69,7 +69,7 @@ begin
  item:=pg_temp.business_directory_item(provider_id,workspace);
  perform pg_temp.assert_business_verification(item->>'name'=business_name and item->>'managerName'=manager_first,'DIRECTORY_NAME_OR_FIRST_NAME_WRONG');
  perform pg_temp.assert_business_verification(jsonb_array_length(item->'documents')=3
-  and not exists(select 1 from jsonb_array_elements(item->'documents')d where (d->>'verified')::boolean),'OPTIONAL_DOCUMENTS_REQUIRED_OR_DEFAULT_VERIFIED');
+  and not exists(select 1 from jsonb_array_elements(item->'documents')d where (d->>'verified')::boolean),'UNREVIEWED_DIRECTORY_BADGES_DEFAULT_VERIFIED');
  perform pg_temp.assert_business_verification(item::text not like '%'||private_last||'%'
   and item::text not like '%'||owner_id::text||'%' and item::text !~ 'email|storage_path|identity_digest|submitted_by|review_note|last_name|full_name','DIRECTORY_PRIVATE_DATA_LEAK');
  perform pg_temp.assert_business_verification(exists(select 1 from public.provider_business_directory(provider_id,manager_first,0,30)d where d.payload->>'id'=workspace::text),'MANAGER_FIRST_NAME_NOT_SEARCHABLE');
@@ -155,8 +155,12 @@ begin
  perform pg_temp.assert_business_verification(pg_temp.business_directory_item(provider_id,workspace) is not null
   and not pg_temp.business_badge(workspace,'BUSINESS_LICENSE'),'EXPIRED_PROOF_REMOVED_BUSINESS_OR_BADGE_RETAINED');
  expired_id:=public.submit_managed_verification(owner_id,pg_temp.business_document_command(workspace,'BUSINESS_LICENSE',token||'-expiry-stale'));
+ update public.verification_requests set expires_on=current_date where id=expired_id;
+ command:=pg_temp.business_document_command(workspace,'BUSINESS_LICENSE',token||'-expiry-replacement');
+ perform pg_temp.business_verification_denied(format('select public.submit_managed_verification(%L,%L::jsonb)',owner_id,command::text),'VERIFICATION_ALREADY_SUBMITTED');
  update public.verification_requests set expires_on=current_date-1 where id=expired_id;
  perform pg_temp.business_verification_denied(format('select public.review_managed_verification(%L,%L,''APPROVED'',''Expired pending document.'')',reviewer_id,expired_id),'VERIFICATION_SUBJECT_CHANGED');
+ perform pg_temp.assert_business_verification(public.submit_managed_verification(owner_id,command) is not null,'EXPIRED_PENDING_LICENCE_STILL_BLOCKED_REPLACEMENT');
 
  -- Transfer changes the identity beneficiary. The next owner never receives the
  -- former manager's ID file, even while managing ordinary company documents.

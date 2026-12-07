@@ -37,12 +37,19 @@ customers informed. Label example inventory where people actually browse it.
   provider/vehicle links retain browsing intent. Pressing Home within any current
   Home tab preserves it. Phone controls evenly fill their row and wrap labels;
   desktop tabs align with the page content.
-- Enterprises and licensed freight brokers open Manage partners on Private Capacity
-  Network to find accounts and review incoming, outgoing and accepted connections.
+- Brokerage and enterprise shipper network activation requires current approved
+  business-owner National ID, business licence and business location proof.
+  The ID belongs to the active workspace OWNER. Signup, public browsing and
+  existing agreed Tracking/Support retain their own permissions. Transporter
+  identity/business/location reviews are encouraged and optional; the separate
+  additional-Live-vehicle authority safeguard remains.
+- Enterprises and licensed freight brokers find providers in Discover Transporters
+  and open Manage partners to review incoming, outgoing and accepted connections.
   Owners and workspace admins can send and decide requests. A signup link helps a
   new transporter register, then the business can find the account and connect.
   A transporter chooses each vehicle to share after accepting the relationship.
-  Transport providers manage those shares in their own Network screen.
+  Transport providers manage those shares in their own Manage partners workspace.
+  Dispatch Vehicles handles vehicle-level capacity, route and tracking actions.
 - Open Tracking on a shared route carries its vehicle and route into the
   authorized workspace. Open Tracking from an accepted transporter starts with
   that partner. The shipment owner chooses a shipment and confirms a tracking
@@ -168,10 +175,13 @@ Public and private projections disclose only authorized information. Individual
 manager/driver identity uses first name only; private last/father name, login
 email, device identifiers, raw location and private proof files remain private.
 Shippers and brokers retain their chosen account identity and safe reviewed-document
-facts. They use the shared “Shippers & brokers” workspace label. Their document
-review is optional: active accounts remain searchable and shareable without it;
-current approvals add only the matching trust badges through the existing private
-Trust review process. Any review fee is handled offline.
+facts. They use the shared “Shippers & brokers” workspace label. Their owner
+National ID, business licence and business location proof need current approval
+before network/Dispatch activation. Public browsing and business-directory
+identity remain separate; missing reviews do not reveal private evidence or
+suspend existing agreed Tracking/Support. Current approvals add only their
+matching safe trust badges through the private Trust review process. Transporter
+profile reviews remain optional. Any review fee is handled offline.
 
 ## Fleet, documents and location
 
@@ -211,10 +221,12 @@ radius and age. Invited route/status viewers cannot receive the moving vehicle's
 location. Membership alone does not authorize it. Loading/unloading proof,
 ordered events, owner unloading approval, short verified-email sessions and
 appeal/retention rules remain controlled by FEAT-TRK/SHP/ENT-001.
-On an open active Tracking view, web and mobile check for saved updates every
-60 seconds while foregrounded. A manual refresh remains available. These
-checks use the viewer's existing private projection and never extend the
-five-minute verified-email deadline; hidden, completed and denied views stop.
+An open active per-load Tracking view checks for saved updates about every 20
+seconds while foregrounded. The Tracking list checks active rows once a minute
+and reflects confirmed changes from the selected detail immediately. Older
+verified-email views retain their 60-second cadence. Manual refresh remains
+available. Checks use the existing private projection and never extend access.
+Hidden, completed and denied views stop automatic reads.
 
 Pending October26 provider-detail presentation keeps a single current-status
 summary, the route map, focused update controls, shipment facts and dated history

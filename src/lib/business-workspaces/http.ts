@@ -17,7 +17,7 @@ export function businessJson(value:unknown,status=200):Response {
 export function businessFailure(error:unknown):Response {
  if(error instanceof BusinessHttpError)return businessJson({error:{code:error.code,message:messages[error.code]||'Please try again.'}},error.status);
  if(error instanceof BusinessWorkspaceError){
-  const status=error.code==='INVALID_BUSINESS_INPUT'||error.code==='INVALID_ACCOUNT_HANDLE'?400:error.code==='BUSINESS_FORBIDDEN'||error.code==='BUSINESS_IDENTITY_REQUIRED'?403:
+  const status=['INVALID_BUSINESS_INPUT','INVALID_ACCOUNT_HANDLE','BUSINESS_CITY_REQUIRED'].includes(error.code)?400:error.code==='BUSINESS_FORBIDDEN'||error.code==='BUSINESS_IDENTITY_REQUIRED'?403:
    error.code==='BUSINESS_UNAVAILABLE'?503:409;
   return businessJson({error:{code:error.code,message:messages[error.code]||'The request could not be completed. Refresh and try again.'}},status);
  }
@@ -25,8 +25,11 @@ export function businessFailure(error:unknown):Response {
 }
 const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
  INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That handle is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a shipper or broker workspace.',
+ BUSINESS_CITY_REQUIRED:'Choose a city or town',
  BUSINESS_REVISION_CONFLICT:'This workspace changed. Refresh before saving.',BUSINESS_HANDLE_UNAVAILABLE:'That workspace handle is already in use.',
  BUSINESS_OWNER_HANDOVER_REQUIRED:'Transfer ownership or archive the workspace before leaving.',BUSINESS_INVITATION_UNAVAILABLE:'This invitation is no longer available.',
+ CAPACITY_EXCLUSIVE_CONFLICT:'Review this vehicle’s sharing settings. Exclusive access allows one workspace.',
+ CAPACITY_CONNECTION_REQUIRED:'Connect with this workspace before sharing a vehicle.',
  RATE_LIMITED:'Please wait before trying again.',POLICY_REQUIRED:'Read and accept the current terms before continuing.'};
 
 export async function businessActorIdentity(request:Request):Promise<{id:string;email:string}>{
@@ -37,8 +40,8 @@ export async function businessActorIdentity(request:Request):Promise<{id:string;
   client=createClient(url,publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{headers:{Authorization:`Bearer ${match[1]}`}}});
  }else client=await createSupabaseServerClient();
  const {data,error}=await client.auth.getUser();
- if(error?.status===429)throw new BusinessHttpError(429,'RATE_LIMITED');
- if(error&&((error.status??0)>=500||error.name==='AuthRetryableFetchError'))throw new BusinessHttpError(503,'BUSINESS_UNAVAILABLE');
+ if(error&&(error.status===429||error.code==='over_request_rate_limit'))throw new BusinessHttpError(429,'RATE_LIMITED');
+ if(error&&(error.status===0||error.status===408||(error.status??0)>=500||error.code==='request_timeout'||error.name==='AuthRetryableFetchError'||error.name==='AuthUnknownError'))throw new BusinessHttpError(503,'BUSINESS_UNAVAILABLE');
  if(error||!data.user)throw new BusinessHttpError(401,'SIGN_IN_REQUIRED');
  if(!data.user.email||!data.user.email_confirmed_at)throw new BusinessHttpError(403,'VERIFIED_EMAIL_REQUIRED');
  if(data.user.app_metadata?.loadgistic_review===true&&!await reviewAccountAllowed(data.user.id))throw new BusinessHttpError(403,'BUSINESS_IDENTITY_REQUIRED');

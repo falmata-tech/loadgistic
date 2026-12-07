@@ -38,6 +38,17 @@ in the protected release folder. Use the reviewed UTC timestamp and generation
 ID for every command in the same release. Refresh the evidence and review if
 the planned departures would already have passed at publication.
 
+The current release compilers require hosted ledger **344** for both apply and
+scoped recovery. The corridor inspection can begin at the exact deployed
+baseline **327**; an intermediate ledger cannot authorize either operation.
+Historical packets remain bound to their original source and ledger. Prepare
+the current hosted scope independently: 143 standard examples plus two private
+Play review vehicles is not the same inventory as the 143 local examples.
+Capture current phone/GPS custody, retain every actual observation, and verify
+that the packet itself writes none of the observation, binding, assignment or
+selected-source tables. New real device observations may legitimately arrive
+during a release; they must never be replaced with synthetic locations.
+
 Use `node scripts/prepare-hosted-example-generation.mjs` with the arguments
 below. For commands that take `BEFORE`, use the capture from the target schema
 after migrations and any approved private reviewer setup. Keep the pre-migration

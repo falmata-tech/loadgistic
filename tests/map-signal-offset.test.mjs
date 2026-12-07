@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {locationRadiusMinimumZoom,offsetSignalPath,signalLaneZoom,signalLaneLimit,signalLaneDisplay} from '../src/lib/map-signal-offset.js';
+import {locationRadiusMinimumZoom,nearestSignalPathIndex,offsetSignalPath,signalLaneZoom,signalLaneLimit,signalLaneDisplay} from '../src/lib/map-signal-offset.js';
 
 test('a public location radius appears at the same screen size on Leaflet and MapLibre',()=>{
  const leaf=locationRadiusMinimumZoom(9,20,256),native=locationRadiusMinimumZoom(9,20,512);
@@ -72,6 +72,58 @@ test('the inward lane shrinks for a tiny area instead of inverting its boundary'
   const inset=offsetSignalPath(tiny,-12,true);
   assert.ok(inset.every(p=>p.x>0&&p.x<4&&p.y>0&&p.y<4));
   assert.ok(inset[0].x<inset[1].x&&inset[1].y<inset[2].y);
+});
+
+test('a broad touch selects the closest visible lane in either direction instead of the last painted line',()=>{
+  const corridor=[{x:0,y:0},{x:200,y:0}];
+  const current={points:offsetSignalPath(corridor,-6)};
+  const planned={points:offsetSignalPath([...corridor].reverse(),6,false,[current.points])};
+  const preferred={points:offsetSignalPath(corridor,6,false,[current.points,planned.points])};
+  const paths=[current,planned,preferred];
+  assert.equal(nearestSignalPathIndex({x:100,y:-12},paths),0);
+  assert.equal(nearestSignalPathIndex({x:100,y:5},paths),1);
+  assert.equal(nearestSignalPathIndex({x:100,y:19},paths),2);
+  assert.equal(nearestSignalPathIndex({x:100,y:5},[preferred,planned,current]),1);
+  assert.equal(nearestSignalPathIndex({x:100,y:0},paths),-1,'near-equal lanes leave a tap undecided');
+  assert.equal(nearestSignalPathIndex({x:100,y:-30},paths),-1,'the ordinary map remains interactive beyond 22 pixels');
+  assert.deepEqual(corridor,[{x:0,y:0},{x:200,y:0}]);
+});
+
+test('area targeting uses the closing edge and leaves exact ties to the labeled controls',()=>{
+  const area={closed:true,points:[{x:0,y:0},{x:5,y:0},{x:0,y:5}]};
+  const crossing={points:[{x:1,y:3},{x:7,y:3}]};
+  const paths=[area,crossing];
+  assert.equal(nearestSignalPathIndex({x:-1,y:2},paths),0);
+  assert.equal(nearestSignalPathIndex({x:6,y:3},paths),1);
+  assert.equal(nearestSignalPathIndex({x:2,y:3},paths),-1);
+  assert.equal(nearestSignalPathIndex({x:0,y:0},[]),-1);
+});
+
+test('bounded low-zoom rendering uses the open middle lane for three coincident trips',()=>{
+  const source=[{x:0,y:0},{x:9,y:0}];
+  const original=structuredClone(source);
+  for(const zoom of [6,8,9]){
+    const currentDisplay=signalLaneDisplay(zoom,-6),nextDisplay=signalLaneDisplay(zoom,6);
+    const current=offsetSignalPath(source,currentDisplay.offset,false,[],currentDisplay.limit);
+    const next=offsetSignalPath([...source].reverse(),nextDisplay.offset,false,[current],nextDisplay.limit);
+    const preferred=offsetSignalPath(source,nextDisplay.offset,false,[current,next],nextDisplay.limit);
+    for(const line of [current,next,preferred])for(const point of line)assert.ok(Math.abs(point.y)<=nextDisplay.limit+1e-8);
+    assert.ok(preferred[0].y>current[0].y&&preferred[0].y<next[0].y,`zoom ${zoom} must preserve the bounded middle lane`);
+    const scale=2**(zoom-nextDisplay.zoom);
+    const paths=[current,next,preferred].map(points=>({points:points.map(p=>({x:p.x*scale,y:p.y*scale}))}));
+    assert.equal(nearestSignalPathIndex({x:4*scale,y:paths[2].points[0].y},paths),2);
+  }
+  assert.deepEqual(source,original);
+});
+
+test('bounded alternatives leave a short preferred area finite and uninverted beside an overlapping route',()=>{
+  const area=[{x:0,y:0},{x:4,y:0},{x:4,y:2},{x:0,y:2}];
+  const limit=3;
+  const line=offsetSignalPath(area.slice(0,2),6,false,[],limit);
+  const outline=offsetSignalPath(area,12,true,[line],limit);
+  assert.ok(outline.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&area.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<=limit+1e-8)));
+  const signed=outline.reduce((sum,p,i)=>sum+p.x*outline[(i+1)%outline.length].y-p.y*outline[(i+1)%outline.length].x,0);
+  assert.ok(signed>0);
 });
 
 function segmentDistance(point,a,b){

@@ -1,3 +1,4 @@
+import {auditOpenShipmentTask} from './audit-helpers';
 import {writeFileSync} from 'node:fs';
 import {expectGeographicCallout} from './map-marker-placement-helper';
 import {capacityMapColors} from '../../src/lib/capacity-status-presentation.js';
@@ -40,7 +41,7 @@ test('Tracking keeps the saved route on its map without a location and hides ter
     await expect(page.getByRole('region',{name:'Shipment progress'})).toContainText('Going to pickup');
     await expect(page.locator('.tracking-control-panel')).toBeVisible();
     await expect(page.locator('.tracking-action-form')).toBeHidden();
-    await page.locator('.tracking-control-panel').getByRole('button',{name:'Tracking update',exact:true}).click();
+    await auditOpenShipmentTask(page,'Tracking update');
     await expect(page.locator('.tracking-journey li')).toHaveCount(2);
     await expect(map.locator('.tracking-control-panel')).toHaveCount(0);
     await paintedBasemap(map);await page.screenshot({path:info.outputPath('tracking-route-only.png')});
@@ -122,8 +123,9 @@ test('Tracking proof modal fetches authorized images and rechecks revoked access
     const event=checked(await service.from('provider_shipment_events').insert({shipment_id:shipmentId,status:'LOADING',event_type:'STATUS',note:'Synthetic loading photo',proof_storage_path:proof.path,proof_original_name:proof.originalName,proof_mime_type:proof.mimeType,created_by:actor.id}).select('id').single());
     workflowStage='PROVIDER_SIGN_IN';
     await auditLogin(page,actor.email);await page.goto(`/app/provider-shipments/${shipmentId}`,{waitUntil:'domcontentloaded'});
-    const open=page.getByRole('button',{name:'Open proof',exact:true});await expect(open).toBeEnabled();
+    await auditOpenShipmentTask(page,'Shipment progress');const open=page.getByRole('button',{name:'Open proof',exact:true});await expect(open).toBeEnabled();
     workflowStage='PROVIDER_PROOF_OPEN';
+    await auditOpenShipmentTask(page,'Shipment progress');
     const providerProof=page.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/provider-shipments/${shipmentId}/proofs/${event.id}`);
     await open.click();const modal=page.getByRole('dialog',{name:'Shipment proof'});
     const providerProofResponse=await providerProof;expect(providerProofResponse.status()).toBe(200);await providerProofResponse.finished();
@@ -135,10 +137,13 @@ test('Tracking proof modal fetches authorized images and rechecks revoked access
     workflowStage='OWNER_SIGN_IN';
     const owner=await guest.newPage();const ownerSession=await auditTrackingOwnerLogin(owner,email,shipmentId);
     workflowStage='OWNER_PROOF_OPEN';
+    await owner.getByRole('button',{name:'Shipment progress',exact:true}).click();
+    const ownerTimeline=owner.getByRole('dialog',{name:'Shipment progress',exact:true});
     const ownerProof=owner.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/tracking/sessions/${ownerSession.id}/proof/${event.id}`);
-    await owner.getByRole('button',{name:'Open proof',exact:true}).click();
+    await ownerTimeline.getByRole('button',{name:'Open proof',exact:true}).click();
     const ownerProofResponse=await ownerProof;expect(ownerProofResponse.status()).toBe(200);await ownerProofResponse.finished();
-    await expect(owner.getByRole('dialog').getByRole('img',{name:'Shipment proof photo'})).toBeVisible();
+    const proofDialog=owner.getByRole('dialog',{name:'Shipment proof',exact:true});
+    await expect(proofDialog.getByRole('img',{name:'Shipment proof photo'})).toBeVisible();
     workflowStage='OWNER_PROOF_CLOSE';
     await owner.getByRole('button',{name:'Close proof'}).click();
     workflowStage='REVOKE';
@@ -146,10 +151,10 @@ test('Tracking proof modal fetches authorized images and rechecks revoked access
     expect((await guest.request.get(`/api/tracking/sessions/${ownerSession.id}/proof/${event.id}`)).status()).toBe(404);
     workflowStage='REOPEN_DENIED';
     const deniedProof=owner.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/tracking/sessions/${ownerSession.id}/proof/${event.id}`);
-    await owner.getByRole('button',{name:'Open proof',exact:true}).click();
+    await ownerTimeline.getByRole('button',{name:'Open proof',exact:true}).click();
     expect((await deniedProof).status()).toBe(404);
-    await expect(owner.getByRole('dialog').getByRole('alert')).toContainText('Proof is unavailable or access has expired.');
-    await expect(owner.getByRole('dialog').getByRole('img')).toHaveCount(0);
+    await expect(proofDialog.getByRole('alert')).toContainText('Proof is unavailable or access has expired.');
+    await expect(proofDialog.getByRole('img')).toHaveCount(0);
     await owner.screenshot({path:info.outputPath('tracking-proof-denied.png')});
     workflowStage='CLOSE_DENIED';
     await owner.getByRole('button',{name:'Close proof'}).click();

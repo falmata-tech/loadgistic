@@ -9,7 +9,7 @@ export const nativePushCommand=z.discriminatedUnion('action',[
 export function nativePushMessage(row,translate=message=>message){
  const data={app:'loadgistic',eventId:row.id,kind:row.kind,sourceId:row.sourceId,event:row.event};
  if(!nativePushDestination(data)||!nativePushCommand.options[0].shape.token.safeParse(row.token).success)throw Error('INVALID_PUSH_CONTEXT');
- const key={MESSAGE:'New unread message',ASSIGNED:'A team member is assigned',JOINED:'A team member joined your chat',ENDED:'Chat ended · follow-up is still available',RESOLVED:'Your request was resolved',APPROVED:'Unloading approved · Tracking completed',REVIEW:'Review available space after loading'}[row.event];
+ const key={MESSAGE:'New unread message',ASSIGNED:'A team member is assigned',JOINED:'A team member joined your chat',ENDED:'Chat ended · follow-up is still available',RESOLVED:row.kind==='SUPPORT'?'Conversation closed':'Your request was resolved',APPROVED:'Unloading approved · Tracking completed',REVIEW:'Review available space after loading'}[row.event];
  return {to:row.token,title:'Loadgistic',body:translate(key),data,channelId:'loadgistic-updates',sound:'default',priority:'high',ttl:3600,tag:row.id,collapseId:row.id};
 }
 const failures=new Set(['DeviceNotRegistered','InvalidCredentials','MessageTooBig','MessageRateExceeded']);

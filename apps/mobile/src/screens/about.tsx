@@ -8,7 +8,7 @@ import {useLanguage} from '../localization/provider';
 import {platformAbout} from '../../../../src/lib/platform-copy.js';
 
 export default function About(){
-  const {t}=useLanguage(),[selected,setSelected]=useState(0),[error,setError]=useState(''),audience=platformAbout.audiences[selected];
+  const {t}=useLanguage(),[selected,setSelected]=useState(0),[error,setError]=useState(''),[actionPressed,setActionPressed]=useState(false),audience=platformAbout.audiences[selected];
   return <Page><View style={styles.workspace}><View style={styles.introduction}><Title>{t(platformAbout.title)}</Title><Copy>{t(platformAbout.body)}</Copy></View>
     <View style={styles.choices}>{platformAbout.audiences.map((item,index)=>{
       const isSelected=selected===index;
@@ -21,7 +21,7 @@ export default function About(){
     })}</View>
     <View style={styles.panel}><Text accessibilityRole="header" style={styles.heading}>{t(audience.heading)}</Text>
       {audience.facts.map(([title,body])=><View key={title} style={styles.fact}><AppIcon name="check" size={18} color={palette.blue}/><View style={styles.factText}><Text style={styles.factTitle}>{t(title)}</Text><Text style={styles.body}>{t(body)}</Text></View></View>)}
-      <Link href={selected===0?'/signup?setup=business':'/signup'} asChild><Pressable accessibilityRole="link" style={({pressed})=>[styles.action,pressed&&styles.actionPressed]}><Text style={styles.actionLabel}>{t(audience.action)}</Text><AppIcon name="next" color={palette.surface} size={20}/></Pressable></Link>
+      <Link href={selected===0?'/signup?setup=business':'/signup'} asChild><Pressable accessibilityRole="link" onPressIn={()=>setActionPressed(true)} onPressOut={()=>setActionPressed(false)} style={StyleSheet.flatten([styles.action,actionPressed&&styles.actionPressed])}><Text style={styles.actionLabel}>{t(audience.action)}</Text><AppIcon name="next" color={palette.surface} size={20}/></Pressable></Link>
     </View>
     <View style={styles.legal}><Link href="/privacy" style={styles.legalLink}>{t('Privacy')}</Link><Pressable accessibilityRole="link" onPress={()=>{setError('');void Linking.openURL('https://loadgistic.com/terms').catch(()=>setError('Could not open Terms. Please try again.'));}}><Text style={styles.legalLink}>{t('Terms')}</Text></Pressable><Link href="/delete-account" style={styles.legalLink}>{t('Account and data deletion')}</Link></View>
     <View style={styles.office}><Text style={styles.officeText}>{t('Jigjiga, Somali Region, Ethiopia')}</Text><View style={styles.copyright}><Text style={styles.officeText}>© {new Date().getFullYear()} </Text><Pressable accessibilityRole="link" accessibilityLabel="MarketVision Technology" style={styles.companyTouch} onPress={()=>{setError('');void Linking.openURL('https://marketvisiontech.com/').catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}}><Text style={styles.companyLink}>{t('MarketVision Technology')}</Text></Pressable></View></View><ErrorText message={error}/>

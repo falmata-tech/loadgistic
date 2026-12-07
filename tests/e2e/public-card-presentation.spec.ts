@@ -1,4 +1,3 @@
-import {vehicleConfigurationLabels} from '../../src/lib/i18n/vehicle-labels.js';
 import {test,expect} from './browser-test';
 import type {Page,Locator} from 'playwright-core';
 import {readFileSync} from 'node:fs';
@@ -58,10 +57,22 @@ test('native Featured account and transporter cards retain real facts and destin
   await close.click();await expect(vehicles).toHaveCount(0);await tile.click();
   await page.getByRole('link',{name:'Transporter profile',exact:true}).last().click();
   const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}?view=map`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();expect(provider.trucks).toEqual([]);await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
-  for(const [field,label] of [['phone','Call transporter'],['whatsapp','WhatsApp'],['email','Email transporter'],['website','Website']] as const)expect(await page.getByRole('button',{name:label,exact:true}).count()).toBe(provider.contacts[field]?1:0);
+  await expect(page.getByText('Example profile',{exact:true})).toHaveCount(provider.exampleAccount?1:0);
+  if(provider.exampleAccount&&provider.youtubeId){
+   await page.getByRole('button',{name:'Cover video',exact:true}).click();
+   await expect(page.getByRole('button',{name:'Play cover video',exact:true})).toBeVisible();
+   await page.getByRole('button',{name:'Transporter profile',exact:true}).click();
+   await page.getByRole('link',{name:'Add to Network',exact:true}).click({trial:true});
+  }
+  if(!provider.exampleAccount&&Object.values(provider.contacts).some(Boolean)){
+   await page.getByRole('button',{name:'Public contact details',exact:true}).click();const contacts=page.getByRole('dialog');
+   for(const [field,label] of [['phone','Call transporter'],['whatsapp','WhatsApp'],['email','Email transporter'],['website','Website']] as const)expect(await contacts.getByRole('button',{name:label,exact:true}).count()).toBe(provider.contacts[field]?1:0);
+   await contacts.getByRole('button',{name:'Transporter profile',exact:true}).click();
+  }
   await actualPortrait(page.locator('body'),provider.name,provider.image);
+  await page.getByRole('button',{name:'Account documents',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Account documents',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Transporter profile',exact:true}).click();
   const map=page.getByTestId('profile-fleet-map');await expect(map.locator('.maplibregl-canvas')).toBeVisible();await bounded(page,map);
   await expect(page.getByTestId('provider-fleet-disclosure')).toHaveCount(0);
   await page.screenshot({path:info.outputPath(`native-transporter-${width}.png`),scale:'css'});
@@ -87,7 +98,7 @@ test('native Featured board and detail fit an English 320px phone',async({page},
 test('native Capacity facts remain readable while details close and selected exit preserves applied filters',async({page},info)=>{
  test.setTimeout(150_000);const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');expect(response.ok()).toBe(true);const payload=await response.json(),signal=payload.items.find((item:{current_signal_geometry_visible?:boolean;assigned_driver_portrait_url?:string})=>item.current_signal_geometry_visible!==false&&item.assigned_driver_portrait_url)||payload.items.find((item:{current_signal_geometry_visible?:boolean})=>item.current_signal_geometry_visible!==false);expect(signal).toBeTruthy();const errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
  const percent=availableSpacePercent(signal.status,signal.available_percent,signal.available_percent_reported_at);
- const configurationLabel=vehicleConfigurationLabels[signal.cargo_configuration]||signal.cargo_configuration;
+ const configurationLabel=signal.cargo_configuration;
  const hasLocation=signal.location_lat!=null&&signal.location_lng!=null&&['GPS','TELEMATICS','MOBILE','DEVICE_OBSCURED','EXAMPLE'].includes(signal.location_source);
  const header=page.getByTestId('capacity-vehicle-header');
  const closeDetail=page.getByRole('button',{name:'Close map signal details',exact:true}).or(page.getByTestId('capacity-side-inspector').getByRole('button',{name:'Back',exact:true}));
@@ -151,7 +162,7 @@ test('native Capacity facts remain readable while details close and selected exi
   const selectedSignal=(await market.json()).items.find((item:{id:string})=>item.id===selectedTruck);expect(selectedSignal).toBeTruthy();
   await expect(header).toBeVisible();
   const incompatible=selectedSignal.cargo_configuration==='Pickup truck'?'Cargo van':'Pickup truck';
-  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:vehicleConfigurationLabels[incompatible]||incompatible,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:/^Vehicle filters/}).click();await page.getByRole('button',{name:'All vehicle types',exact:true}).click();await page.getByRole('checkbox',{name:incompatible,exact:true}).check();await page.getByRole('button',{name:'Close',exact:true}).click();
   const excluded=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&url.searchParams.get('vehicleCategory')===incompatible;});await page.getByRole('button',{name:'Show vehicles',exact:true}).click();const excludedResult=await excluded;expect(excludedResult.ok()).toBe(true);expect((await excludedResult.json()).items.some((item:{id:string})=>item.id===selectedTruck)).toBe(false);
   await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});await expect(header).toHaveCount(0);
  }
@@ -164,9 +175,22 @@ test('web Featured account facts keep existing actions with readable phone typog
  const showsBroadcast=['LIVE','SCHEDULED'].includes(feature.tiktokStatus)&&Boolean(feature.tiktokUrl)&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(feature.start);
  for(const width of info.project.name==='mobile-chromium'?[390,320]:[1280]){
   await page.setViewportSize({width,height:width===320?640:width===1280?900:844});await page.goto('/featured');
+  await expect(page.getByRole('heading',{name:FEATURED_PUBLIC_HEADING,exact:true})).toHaveCount(1);
+  await expect(page.getByRole('heading',{name:FEATURED_PUBLIC_HEADING,level:1,exact:true})).toBeVisible();
   const card=page.locator('.featured-provider-tile').first();
   if(feature.trucks.length){
    await expect(card).toBeVisible();
+   const sponsor=page.locator('.expo-sponsored-rail:visible');
+   if(width<=760&&await sponsor.count()){
+    const [firstProvider,sponsorPanel,programme]=await Promise.all([card.boundingBox(),sponsor.boundingBox(),page.locator('.regional-expo-shell').boundingBox()]);
+    expect(firstProvider).toBeTruthy();expect(sponsorPanel).toBeTruthy();expect(programme).toBeTruthy();
+    expect(firstProvider!.y-programme!.y).toBeLessThanOrEqual(281);
+    expect(sponsorPanel!.y).toBeGreaterThanOrEqual(firstProvider!.y+firstProvider!.height);
+    expect(await page.locator('.featured-board-stage').evaluate(board=>board.scrollHeight<=board.clientHeight+1)).toBe(true);
+    await sponsor.scrollIntoViewIfNeeded();
+    await expect(sponsor).toBeInViewport();
+    await card.scrollIntoViewIfNeeded();
+   }
    if(feature.trucks[0].portrait)await paintedImages(card);else await expect(card.locator('img')).toHaveCount(0);
    await bounded(page,page.locator('.featured-board-stage'));await expect(page.locator('#featured-provider-title')).toHaveText(FEATURED_PUBLIC_HEADING);await expect(page.getByText('How Featured works',{exact:true})).toHaveCount(0);await expect(page.getByText('Meet the transport accounts in today’s showcase and explore the vehicles they publish.',{exact:true})).toHaveCount(0);await expect(card.locator('em')).toHaveText(/\d{1,2}:\d{2} (?:AM|PM)–\d{1,2}:\d{2} (?:AM|PM) EAT/);
   expect(await featuredTimesStayOnOneLine(page.locator('.featured-provider-tile em'))).toBe(true);

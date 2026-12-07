@@ -8,6 +8,7 @@ export function cargoPhotoApiPathAllowed(value,method){
  if(typeof value!=='string'||/[\u0000-\u001f\u007f\\#]/.test(value))return false;
  if(method==='DELETE')return photoPath.test(value);
  if(value===collection)return method===undefined||method==='POST';
+ if(value===collection+'/capture')return method==='POST';
  if(method!==undefined&&method!=='GET')return false;
  const [path,query,extra]=value.split('?');
  if(extra!==undefined||!query)return false;

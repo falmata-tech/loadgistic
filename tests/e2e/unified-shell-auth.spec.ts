@@ -1,7 +1,6 @@
 import {test,expect} from './browser-test';
 import {auditProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
-import {expectBalancedProviderHomeTabs} from './provider-home-tabs-helper';
 
 test('one shell gains account navigation after sign-in and returns to Capacity after sign-out',async({page},info)=>{
  test.setTimeout(120_000);
@@ -29,9 +28,8 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await localSupportLogin(page,actor.id);
  await page.goto('/');
  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
- const homeTabs=page.getByRole('navigation',{name:'Home views'});
- await expect(homeTabs.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
- await expectBalancedProviderHomeTabs(page,homeTabs,'link',['Manage vehicles','Discover Transporters']);
+ await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','vehicles');
+ await expect(page.getByRole('navigation',{name:'Home views'})).toHaveCount(0);
  await expect(header.locator('summary[aria-label="Account"]')).toBeVisible();
  const accountNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(accountNavigation.getByRole('link',{name:'Home'})).toHaveCount(1);

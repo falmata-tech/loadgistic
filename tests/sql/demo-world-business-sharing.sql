@@ -64,6 +64,26 @@ begin
   from unnest(array[workspace_id,other_workspace_id]) as workspace loop
   perform public.review_managed_verification(reviewer,licence,'APPROVED','Synthetic scenario licence verified.');
  end loop;
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(broker_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace_id,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace_id||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace_id)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(broker_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',other_workspace_id,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||other_workspace_id||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(other_workspace_id)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  perform pg_temp.assert_demo_share(public.business_workspace_permission(broker_id,workspace_id,'CAPACITY'),
   'BROKER_PERMISSION_MISSING');
 

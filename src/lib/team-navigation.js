@@ -2,6 +2,11 @@ import {adminAccountReturnPath} from './admin-account-navigation.js';
 const supportViews=['ASSIGNED','WAITING','CLOSED','ALL'];
 const page=value=>Number.isSafeInteger(Number(value))&&Number(value)>0&&Number(value)<=1_000_000?String(Number(value)):'1';
 
+export function teamMembersPath(requestedPage){
+  const selectedPage=page(requestedPage);
+  return '/admin/support?tab=team'+(selectedPage==='1'?'':`&agentPage=${selectedPage}`);
+}
+
 // Return context is presentation only. It never grants access to a queue.
 export function teamQueuePath(service,role,options={}){
   const admin=role==='ADMIN';

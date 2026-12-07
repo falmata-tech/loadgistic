@@ -38,16 +38,16 @@ test('recurring plan binds all 143 standard and two different privately isolated
  Object.assign(parked,{active:false,status:'OFF_DUTY',assignment_id:null,driver_id:null,driver_key:null,reporter_id:parked.owner_id,reporter_key:parked.owner_key});
  draft.publication_status='DRAFT';
  const {entries}=planOf(rows);assert.equal(entries.length,145);
- assert.equal(entries.find(e=>e.vehicle===sample.key).plans.length,2);
+ assert.equal(entries.find(e=>e.vehicle===sample.key).plans.length,1);
  assert.equal(entries.find(e=>e.vehicle===hidden.key).preview,false);
  assert.equal(entries.find(e=>e.vehicle===parked.key).skip,true);
  assert.equal(entries.find(e=>e.vehicle===draft.key).skip,true);
- assert.deepEqual(entries.filter(e=>e.audience==='PRIVATE_REVIEW').map(e=>[e.preview,e.plans.length,e.catalogChange]),[[false,2,null],[false,2,null]]);
+ assert.deepEqual(entries.filter(e=>e.audience==='PRIVATE_REVIEW').map(e=>[e.preview,e.plans.length,e.catalogChange]),[[false,1,null],[false,1,null]]);
  assert.ok(entries.filter(e=>e.audience==='PRIVATE_REVIEW').every(e=>e.catalog.platform_number==='LG-VEH-'+e.ids.vehicle.replaceAll('-','').toUpperCase()));
  assert.ok(entries.filter(e=>e.catalogChange).every(e=>e.catalogChange.controller_id===e.ids.owner&&e.catalogChange.vehicle_id===e.ids.vehicle));
  assert.ok(captureHostedGeneration(planOf(rows)).startsWith('begin read only;'));
  for(const options of [{},{commit:true},{restore:true},{commit:true,restore:true}])
-  assert.match(hostedGenerationSql(planOf(rows),beforeOf(rows),options),/is distinct from 327 then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
+  assert.match(hostedGenerationSql(planOf(rows),beforeOf(rows),options),/is distinct from 344 then raise exception 'EXAMPLE_GENERATION_SCHEMA_CHANGED'/);
 });
 test('role, reporter, provenance, audience and complete inventory are required to propose any writes',()=>{
  const rows=inventory(),single=(patch,key=rows[0].key)=>rows.map(r=>r.key===key?{...r,...patch}:r);
@@ -70,7 +70,8 @@ test('baseline receipts cannot authorize writes and recovery requires exact orig
  const dry=hostedGenerationSql(plan,receipt),apply=hostedGenerationSql(plan,receipt,{commit:true}),restore=hostedGenerationSql(plan,receipt,{restore:true});
  assert.equal(apply,dry.replace(/rollback;\s*$/,'commit;\n'));assert.match(restore,/rollback;\s*$/);
  for(const check of ['EXAMPLE_GENERATION_CAS_FAILED','PRIVATE_REVIEW_BOUNDARY_CHANGED','EXAMPLE_GENERATION_EXTERNAL_SIDE_EFFECT','EXAMPLE_GENERATION_POSTCONDITION',
- 'EXAMPLE_FREIGHT_OWNER_CHANGED','public.capacity_sharing_mode','set constraints all immediate','original','HOSTED_EXAMPLE_GENERATION_VERIFIED'])assert.ok(dry.includes(check),check);
+ 'EXAMPLE_FREIGHT_OWNER_CHANGED','public.capacity_sharing_mode','set constraints all immediate','original','HOSTED_EXAMPLE_GENERATION_VERIFIED',
+ 'location_custody','location_observations','vehicle_driver_locations','telematics_positions','phone_location_bindings','telematics_device_assignments','telematics_location_sources'])assert.ok(dry.includes(check),check);
  assert.ok(restore.includes("delete from public.capacities c where c.id=w.generated and c.vehicle_id=w.vehicle_id"));
  assert.ok(restore.includes('HOSTED_EXAMPLE_GENERATION_REVERTED'));
  assert.doesNotMatch(dry,/insert into (?:auth\.users|public\.(?:cargo_space_photos|provider_shipments|user_policy_acceptances|business_capacity_grants))/i);
@@ -86,4 +87,17 @@ test('old audited vehicle numbers match the same bound vehicle after the prefix 
  const changed=before.rows.find(r=>r.key===row.key);
  changed.catalog.platform_number+='X';
  assert.throws(()=>hostedGenerationSql(plan,before),/BEFORE_RECEIPT_SCOPE_CHANGED/);
+});
+
+test('new device observations invalidate the protected before-image instead of receiving a fresh synthetic timestamp',()=>{
+ const rows=inventory(),plan=planOf(rows),capture=captureHostedGeneration(plan),apply=hostedGenerationSql(plan,beforeOf(rows));
+ for(const sql of [capture,apply]){
+  assert.match(sql,/'location_observations',jsonb_build_object\(/);
+  assert.match(sql,/'phone',\(select encode\(extensions\.digest\(\(to_jsonb\(dl\)\)/);
+  assert.match(sql,/from public\.vehicle_driver_locations dl where dl\.vehicle_id=b\.vehicle_id/);
+  assert.match(sql,/from public\.telematics_positions gp where gp\.vehicle_id=b\.vehicle_id\s+order by gp\.observed_at desc,gp\.received_at desc,gp\.id desc limit 1/);
+ }
+ assert.match(apply,/w\.protected_digest is distinct from w\.entry#>>'\{before,protected_digest\}'/);
+ assert.match(apply,/then raise exception 'EXAMPLE_GENERATION_CAS_FAILED'/);
+ assert.doesNotMatch(apply,/\b(?:update|insert into|delete from) public\.(?:vehicle_driver_locations|telematics_positions|phone_location_bindings|telematics_device_assignments|telematics_location_sources)\b/i);
 });

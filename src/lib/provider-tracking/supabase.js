@@ -1,5 +1,6 @@
 import {readWindowedPage} from '../pagination.js';
 import {phoneLocationCommand} from '../phone-location-command.js';
+import {providerShipmentHistoryQuery} from '../provider-shipment-history.js';
 import {randomUUID} from 'node:crypto';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {normalizePrivateContactEmail} from '../domain.js';
@@ -15,6 +16,7 @@ import {
 } from '../security.js';
 
 const TRACKING_ERRORS=[
+  'TRACKING_PROOF_CAPTURE_REQUIRED','TRACKING_PROOF_CAPTURE_EXPIRED','TRACKING_PROOF_CAPTURE_CHANGED','TRACKING_PROOF_CAPTURE_FORBIDDEN',
   'VEHICLE_TRACKING_REVIEW_HOLD',
   'TRACKING_REGISTERED_OWNER_REQUIRED','TRACKING_EMAIL_SHARING_RETIRED','TRACKING_LINK_REQUIRED',
   'TRACKING_GPS_LOCATION_AUTOMATIC','TRACKING_CHANGED','PHONE_LOCATION_UNAVAILABLE','INVALID_PHONE_LOCATION','TRACKING_OWNER_SHARES_ACCESS',
@@ -51,6 +53,16 @@ export async function getSupabaseProviderTrackingWorkspace(user,options={}){
   });
   if(error)throw trackingError('SUPABASE_PROVIDER_TRACKING_WORKSPACE_FAILED',error);
   return data||{vehicles:[],shipments:[],access:{can_manage_tracking:false}};
+}
+
+export async function getSupabaseProviderTrackingHistory(user,options={}){
+  const {page,reference}=providerShipmentHistoryQuery(options);
+  const client=createSupabaseAdminClient();
+  const {data,error}=await client.rpc('provider_tracking_history',{
+    actor_user_id:user.id,requested_page:page,requested_reference:reference
+  });
+  if(error)throw trackingError('SUPABASE_PROVIDER_TRACKING_WORKSPACE_FAILED',error);
+  return data||{vehicles:[],shipments:[],access:{can_manage_tracking:false},page:1,pageCount:1};
 }
 
 export async function createSupabaseProviderShipment(user,input){
@@ -107,12 +119,22 @@ export async function getSupabaseProviderShipment(user,id){
   };
 }
 
-export async function updateSupabaseProviderShipmentStatus(user,id,nextStatus,note='',proof=null,locationInput=null){
+export async function beginSupabaseTrackingProofCapture(userId,id,status){
   const client=createSupabaseAdminClient();
-  const {data,error}=await client.rpc('update_provider_tracking_status',{
+  const {data,error}=await client.rpc('tracking_proof_begin_capture',{
+    actor_user_id:userId,target_shipment_id:id,target_status:status
+  });
+  if(error)throw trackingError('SUPABASE_PROVIDER_TRACKING_STATUS_FAILED',error);
+  return {captureId:data};
+}
+
+export async function updateSupabaseProviderShipmentStatus(user,id,nextStatus,note='',proof=null,locationInput=null,captureId=null){
+  const client=createSupabaseAdminClient();
+  const {data,error}=await client.rpc('update_provider_tracking_status_with_capture',{
     actor_user_id:user.id,target_shipment_id:String(id||''),
     command:{
       next_status:String(nextStatus||''),note:String(note||''),
+      capture_id:captureId,
       proof:proof?{path:proof.path,original_name:proof.originalName,mime_type:proof.mimeType}:null,
       location:locationInput?{
         area:String(locationInput.locationArea||''),lat:String(locationInput.approximateLat??''),
@@ -191,14 +213,22 @@ export async function getSupabaseProviderGuestTracking(id,recipientDigest){
 
 export async function readSupabaseProviderTrackingProof(user,shipmentId,eventId,recipientDigest=/** @type {string|null} */(null)){
   const client=createSupabaseAdminClient();
-  const {data,error}=await client.rpc('provider_tracking_proof_file',{
+  const input={
     actor_user_id:user?.id||null,target_shipment_id:shipmentId,target_event_id:eventId,
     requested_recipient_digest:recipientDigest
-  });
-  if(error)throw trackingError('SUPABASE_TRACKING_PROOF_READ_FAILED',error);
-  if(!data)return null;
-  const bytes=await readPrivateUpload(data.storage_path);
-  return bytes?{bytes,mimeType:data.mime_type,originalName:data.original_name}:null;
+  };
+  const load=async()=>{
+    const {data,error}=await client.rpc('provider_tracking_proof_file',input);
+    if(error)throw trackingError('SUPABASE_TRACKING_PROOF_READ_FAILED',error);
+    return data;
+  };
+  const file=await load();
+  if(!file)return null;
+  const bytes=await readPrivateUpload(file.storage_path);
+  if(!bytes)return null;
+  const current=await load();
+  if(!current||current.storage_path!==file.storage_path||current.mime_type!==file.mime_type||current.original_name!==file.original_name)return null;
+  return {bytes,mimeType:file.mime_type,originalName:file.original_name};
 }
 
 export async function addSupabaseProviderTrackingRecipient(user,shipmentId,emailValue){

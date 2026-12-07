@@ -10,12 +10,12 @@ function momentFixture(){
  const source=readFileSync(new URL('../src/components/journey-time-fields.tsx',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;
  const element=(type,props)=>({type,props});
- const dependencies={'react/jsx-runtime':{jsx:element,jsxs:element},'react-native':{View:'View'},'./date-picker':{DatePicker:'DatePicker'},'./ui':{Copy:'Copy'},'./journey-clock':{JourneyClock:'JourneyClock'}};
+ const dependencies={'react/jsx-runtime':{jsx:element,jsxs:element},'react-native':{View:'View',Text:'Text',StyleSheet:{create:values=>values}},'../localization/provider':{useLanguage:()=>({t:value=>value})},'./date-picker':{DatePicker:'DatePicker'},'./ui':{Copy:'Copy',palette:{}},'./journey-clock':{JourneyClock:'JourneyClock'}};
  const exports={};new Function('require','exports',compiled)(name=>dependencies[name],exports);
  let departure='';const onDeparture=value=>{departure=value;};
  return {render(){
    const fields=exports.JourneyTimeFields({departure,onDeparture,arrival:'',onArrival:()=>{},filtering:true});
-   const part=fields.props.children[1];const [day,clock]=part.type(part.props).props.children;
+   const part=fields.props.children[1];const [,day,clock]=part.type(part.props).props.children;
    return {day:day.props,clock:clock.props};
  },value:()=>departure};
 }
@@ -58,7 +58,7 @@ test('explicit AM/PM applies atomically and cancellation retains the original EA
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS}}).outputText;
  const element=(type,props)=>({type,props});const state=[];let index=0;
  function useState(initial){const n=index++;if(!(n in state))state[n]=initial;return [state[n],v=>{state[n]=v;}];}
- const deps={'react/jsx-runtime':{jsx:element,jsxs:element},react:{useState},'react-native':{Modal:'Modal',Pressable:'Pressable',Text:'Text',View:'View',StyleSheet:{create:v=>v}},'./ui':{Field:'Field',palette:{}},'./app-icon':{AppIcon:'AppIcon'},'../localization/provider':{useLanguage:()=>({t:v=>v})},'../../../../src/lib/date-calendar.js':shared};
+ const deps={'react/jsx-runtime':{jsx:element,jsxs:element},react:{useState},'react-native':{Modal:'Modal',Pressable:'Pressable',Text:'Text',View:'View',ScrollView:'ScrollView',KeyboardAvoidingView:'KeyboardAvoidingView',Platform:{OS:'web'},StyleSheet:{create:v=>v}},'./ui':{Field:'Field',palette:{}},'./app-icon':{AppIcon:'AppIcon'},'../localization/provider':{useLanguage:()=>({t:v=>v})},'../../../../src/lib/date-calendar.js':shared};
  const out={};new Function('require','exports',compiled)(key=>deps[key],out);let value='12:05',writes=0;
  const walk=n=>Array.isArray(n)?n.flatMap(walk):n&&typeof n==='object'?[n,...walk(n.props.children)]:[];
  const draw=()=>{index=0;return walk(out.JourneyClock({message:'Departure (EAT)',value,onChange:v=>{value=v;writes++;}}));};

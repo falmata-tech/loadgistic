@@ -1,10 +1,12 @@
-import {randomUUID} from 'node:crypto';
+import {randomInt,randomUUID} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {test,expect as baseExpect} from './browser-test';
 import {auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {loadFeaturedTruckCandidates} from '../../src/lib/featured-truck-candidates.js';
 import {FEATURED_PROVIDER_DAY} from '../../src/lib/featured-trucks.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
+import {getDailyFeaturedProviders} from '../../src/lib/public-featured.js';
+import {listSupabasePublicCapacityCursor} from '../../src/lib/repository/supabase.js';
 
 test.use({trace:'off',screenshot:'off',video:'off',actionTimeout:20_000,navigationTimeout:30_000});
 const expect=baseExpect.configure({timeout:30_000}),preview='http://localhost:8084';
@@ -13,7 +15,7 @@ test('a driving owner qualifies for Featured and the native public profile keeps
  test.setTimeout(120_000);
  const service=localAuditService(),nonce=randomUUID().slice(0,8),date='2026-10-12',name=`Synthetic featured fleet ${nonce}`,plate=`FEATURED-${nonce}`;
  let apiStatus:number|null=null,apiCode='',publicChecks:Record<string,boolean|number|null>={};
- let owner:Awaited<ReturnType<typeof auditFleetProvider>>|null=null,truckId='',stage='SETUP',cleanupStage='NOT_STARTED',completed=false,cleaned=false,workflowFailed=false,cleanupFailed=false;
+ let owner:Awaited<ReturnType<typeof auditFleetProvider>>|null=null,truckId='',featuredDayId='',stage='SETUP',cleanupStage='NOT_STARTED',completed=false,cleaned=false,workflowFailed=false,cleanupFailed=false;
  const evidence=()=>{writeFileSync(info.outputPath('provider-featured-driving-owner-checks.json'),JSON.stringify({stage,completed,cleaned,workflowFailed,cleanupFailed,cleanupStage,baselineDemoModified:false,savedRosterModified:false,apiStatus,apiCode,publicChecks},null,2),{mode:0o600});writeFileSync(info.outputPath('provider-featured-driving-owner-owned.json'),JSON.stringify({ownerId:owner?.id||'',organizationId:owner?.organization_id||'',truckId},null,2),{mode:0o600});};
  const checkpoint=(value:string)=>{stage=value;evidence();};
  const context=await browser.newContext({baseURL:preview,viewport:{width:390,height:844},isMobile:true,hasTouch:true,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.251'}});context.setDefaultTimeout(20_000);context.setDefaultNavigationTimeout(30_000);const page=await context.newPage();
@@ -49,6 +51,28 @@ test('a driving owner qualifies for Featured and the native public profile keeps
   await publishProviderCapacity(owner,{vehicleId:truckId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'OPEN',
     locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,
     currentRoutePlaces:[{placeRef:city.id},{placeRef:destination.id}]});
+  checkpoint('FEATURED_LINK_SCOPE');
+  const featureDate=new Date(Date.UTC(2095,0,1)+randomInt(0,3650)*86400000).toISOString().slice(0,10);
+  const examples=(await listSupabasePublicCapacityCursor()).items;
+  const example=examples.find(row=>projected.some(candidate=>candidate.handle===row.provider_handle&&candidate.eligible));
+  expect(example,'one managed, Featured-eligible example has a published vehicle').toBeTruthy();
+  const exampleDriver=checked(await service.from('driver_vehicle_assignments').select('driver_user_id')
+    .eq('vehicle_id',example!.vehicle_id).eq('active',true).limit(1).single()).driver_user_id;
+  featuredDayId=checked(await service.from('featured_provider_days').insert({feature_date:featureDate,status:'PUBLISHED',
+    base_place_ref:city.id,base_place_label:city.name,expo_group_key:FEATURED_PROVIDER_DAY.key,expo_group_label:FEATURED_PROVIDER_DAY.label,
+    target_count:2,created_by:owner.id}).select('id').single()).id;
+  checked(await service.from('featured_provider_slots').insert([{
+    day_id:featuredDayId,slot_position:1,provider_organization_id:owner.organization_id,vehicle_id:truckId,driver_user_id:owner.id,created_by:owner.id
+  },{
+    day_id:featuredDayId,slot_position:2,provider_organization_id:example!.provider_organization_id??null,
+    provider_profile_id:example!.provider_profile_id??null,vehicle_id:example!.vehicle_id,driver_user_id:exampleDriver,created_by:owner.id
+  }]));
+  const feature=await getDailyFeaturedProviders(featureDate);
+  expect(feature.providers.find(provider=>provider.handle===candidate.handle)).toMatchObject({public_capacity_available:false,map_href:null});
+  expect(feature.providers.find(provider=>provider.handle===example!.provider_handle)).toMatchObject({public_capacity_available:true,
+    map_href:`/?view=example&provider=${encodeURIComponent(example!.provider_handle)}`});
+  const hidden=await getDailyFeaturedProviders(featureDate,{hideExamples:true});
+  expect(hidden.providers.map(provider=>provider.handle)).toEqual([candidate.handle]);
   await page.goto(`/transporter?handle=${encodeURIComponent(candidate.handle)}`,{waitUntil:'domcontentloaded'});
   await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
   const fleetMap=page.getByTestId('profile-fleet-map');
@@ -60,6 +84,7 @@ test('a driving owner qualifies for Featured and the native public profile keeps
  }catch(error){workflowFailed=true;evidence();throw error;
  }finally{
   try{
+   if(featuredDayId)checked(await service.from('featured_provider_days').delete().eq('id',featuredDayId).eq('created_by',owner!.id));
    cleanupStage='VERIFY_SYNTHETIC_SCOPE';
    if(owner){expect(checked(await service.auth.admin.getUserById(owner.id)).user.email).toBe(owner.email);expect(owner.email).toMatch(/^featured-driving-owner-[a-f0-9]{8}@loadgistic\.local$/);expect(checked(await service.from('organization_members').select('user_id').eq('organization_id',owner.organization_id))).toEqual([{user_id:owner.id}]);
     expect(checked(await service.from('verification_requests').select('id').eq('submitted_by',owner.id))).toHaveLength(0);expect(checked(await service.from('drivers').select('id').eq('organization_id',owner.organization_id))).toHaveLength(0);expect(checked(await service.from('provider_shipments').select('id').eq('provider_organization_id',owner.organization_id).limit(1))).toHaveLength(0);expect(checked(await service.from('shipments').select('id').eq('provider_organization_id',owner.organization_id).limit(1))).toHaveLength(0);expect(checked(await service.from('support_conversations').select('id').eq('customer_user_id',owner.id).limit(1))).toHaveLength(0);

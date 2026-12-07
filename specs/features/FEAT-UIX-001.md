@@ -58,6 +58,37 @@ owner visual approval. No release readiness is inferred from this plan.
 
 # Low-friction interface
 
+## December 6 page and navigation recovery
+
+Given an unknown or unavailable web link\
+When the page cannot be found\
+Then the recovery view gives the ordinary sign-in/workspace entry and Support\
+And it does not identify a private record or assume the viewer's account role.
+
+Given a page-render failure\
+When the visitor requests another attempt\
+Then the existing route is refreshed and its error boundary is reset\
+And the view does not expose exception messages or repeat a mutation.
+
+Given a signed-in person opens More on phone web\
+Then keyboard focus enters and remains in the modal navigation\
+And Escape closes only that menu and returns to its trigger\
+And selecting a destination closes the menu without stealing the new page's focus.
+
+Given browser storage is restricted\
+When a vehicle task opens\
+Then workspace Back remains available through its existing canonical return\
+And storing navigation context cannot crash the page.
+
+Recovery copy, navigation labels and accessible menu names follow the selected
+English, Amharic, Afaan Oromo or Somali language. Long translated labels fit a
+320px viewport. Locale changes retain form values and record identities.
+
+Verification uses the focused recovery/navigation tests and local Chrome
+desktop/320px replay. The controlled page-error probe is temporary development
+code and is removed after the test. See `.local/screen-recheck-3` for the actual
+route, language and role coverage. Native OS behavior has separate evidence.
+
 ## October26 provider Home work-first correction — locally qualified
 
 The implemented work-first entry/order supersedes the earlier Market-first
@@ -380,6 +411,7 @@ FEAT-MKT-001, FEAT-FTR-001, FEAT-PRV-001, FEAT-ADM-001, FEAT-SUP-001 and FEAT-PL
 Given a visitor opens About on web or mobile\
 When they choose brokers/shipping teams, individual transporters or transport companies\
 Then concise audience-specific information explains the practical benefit\
+And independent drivers’ preferred routes explain where they work, while their planned-trip space is visible to the businesses they choose\
 And a clear action leads to an existing capacity or transporter entry point\
 And the global language control remains available without another language selector on About\
 And privacy, terms and deletion remain reachable without developer or reviewer setup links dominating the page\
@@ -836,6 +868,51 @@ And every confirmed defect is recorded with its affected actor, viewport, route,
 - Public pages: homepage, Capacity, Providers, Track, About, account access, and provider setup
 - Provider pages: `/app/**` excluding `/admin/**`
 - Tests: E2E and visual audit
+
+### Scenario: a record overview does not stack unrelated jobs
+
+Given a person opens a shipment, provider profile, business Account, document
+workspace or an administrator's account record on desktop or phone\
+When the record finishes loading\
+Then its identity, current state and next required action are visible before
+secondary history, settings and management tasks\
+And related work opens in a focused task with a visible return path\
+And pagination and child-record Back preserve the selected collection and filters\
+And urgent shipment approval, verification requirements and incident decisions
+remain beside their required actions\
+And purposeful reading, one creation form and the current collection may still
+scroll without appending unrelated jobs below them.
+
+### Scenario: focused tasks preserve drafts and uncertain writes
+
+Given a related edit or document upload has staged inputs or a saved-write
+checkpoint\
+When the person closes and reopens its task after a recoverable failure\
+Then the same authorized draft and selected file remain available\
+And an active write prevents accidental exit\
+And timeout, HTTP408, malformed success and lost acknowledgement require
+authorized saved-state readback before another write is allowed\
+And known validation failures remain correctable without automatic resubmission\
+And an exact successful document acknowledgement is not called submitted until
+that record and document type appear in the authorized history\
+And permission loss removes private content and actions.
+
+Given a public provider's cover video is playing in a focused preview\
+When the preview closes\
+Then its player unmounts, the initiating action regains focus, and the map and
+selected provider remain in place\
+And task launchers stay disabled until the client can handle their activation.
+
+Scope: shared web RecordTaskDialog, web/Expo Tracking and public profiles,
+business Account and documents, subject document history, administrator account
+and Tracking records, native fleet editor and privacy tasks. Existing API, SQL,
+permission, visibility and one-write contracts remain unchanged. Regressions
+include `record-task-dialog.test.mjs`, `directory-profile-task-order.test.mjs`,
+business document/workspace runtime tests, and actual public-profile-cleanup,
+business-recovery, admin-account-overview, admin-tracking-layout and
+mobile-compact-tasks browser journeys. Rollback restores presentation only;
+preserve saved records and recovery checkpoints. Distinguish source inventory,
+actual Chrome/Expo tasks and installed Android acceptance in the review receipt.
 
 
 ### Scenario: loading feedback matches the surface being loaded

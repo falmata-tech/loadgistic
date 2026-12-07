@@ -39,7 +39,7 @@ test('retired transport intake and brokerage routes deny old clients without wri
  for(const path of ['/brokerage','/arrange-transport']){
   await page.goto(path,{waitUntil:'domcontentloaded'});
   // Next streams the not-found page with a 200 transport status in dev mode.
-  await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Transport requests'})).toHaveCount(0);
  }
  expect(await rowCount('transport_service_requests')).toBe(beforeRequests);

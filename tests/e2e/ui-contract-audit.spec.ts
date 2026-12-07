@@ -93,7 +93,7 @@ test('provider home displays authoritative counts and latest activity',async({pa
    const driverTotal=Number(driverPage[0]?.total_count||0);
    expect(capacity.vehicles.length).toBe(1);expect(driverTotal).toBe(1);
    await localSupportLogin(page,owner.id);await page.goto('/app/home/vehicles',{waitUntil:'domcontentloaded'});
-   await expect(page.getByRole('navigation',{name:'Home views',exact:true})).toBeVisible();
+   await expect(page.getByTestId('provider-home')).toBeVisible();
    const fleet=page.getByRole('navigation',{name:'Manage vehicles',exact:true});
    await expect(fleet.getByRole('link',{name:/^Vehicles/}).locator('span')).toHaveText(String(capacity.vehicles.length));
    await expect(fleet.getByRole('link',{name:/^Drivers/}).locator('span')).toHaveText(String(driverTotal));

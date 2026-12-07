@@ -11,6 +11,11 @@ rollout: Account rotation 208 and evening-window 210 are installed on the hosted
 
 # Daily Featured Transport Provider programme
 
+An eligible public provider can be featured through its profile. The
+**Explore example vehicles** action is available only when that provider has
+a vehicle in the public example Dispatch projection. The daytime programme
+and profile action remain available when the example lookup is unavailable.
+
 Hosted migrations 208/210 implement [FEAT-CON-001](FEAT-CON-001.md)'s distinct
 Transport Provider account rounds and the evening window. On November 12 the
 actual public web page displays eight accounts, Daily Featured on TikTok LIVE,
@@ -488,7 +493,8 @@ Given active sponsors exist for the featured date\
 When the Featured workspace renders\
 Then Sponsors occupy their own clearly labelled panel rather than becoming featured truck cards\
 And transporter sponsors link to their profile or trucks while outside advertisers expose only their saved website or phone action\
-And phone layouts show two sponsor cards at a time and rotate deterministic pairs automatically\
+And phone layouts show the transporter roster first and keep the sponsor panel reachable below it\
+And the sponsor panel shows one placement with controls for other sponsors when present\
 And sponsor names may appear in programme interludes without changing truck order or presentation duration\
 And sponsored placement is not described as reviewed, ranked, or guaranteed service.
 

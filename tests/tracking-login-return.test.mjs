@@ -18,7 +18,7 @@ const jsx=(type,props)=>({type,props:props||{}}),redirect=path=>{throw Error('RE
 function login(user=null,{fixturePassword=false}={}){
  const page=compile('src/app/login/page.tsx',{
   'react/jsx-runtime':{jsx,jsxs:jsx},'next/link':{default:'Link'},'next/headers':{cookies:async()=>({get:()=>({value:'synthetic-handoff'})})},'next/navigation':{redirect},
-  '@/components/localization':{Text:'Text',Localized:'Localized'},'lucide-react':Object.fromEntries(['KeyRound','LockKeyhole','LogIn','Mail','RotateCcw','Send'].map(name=>[name,name])),
+  '@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/disclosure-summary':{DisclosureSummary:'DisclosureSummary'},'lucide-react':Object.fromEntries(['KeyRound','LockKeyhole','LogIn','Mail','RotateCcw','Send'].map(name=>[name,name])),
   '@/components/public-auth-shell':{PublicAuthShell:'AuthShell'},'@/components/public-header':{PublicHeader:'Header'},'@/components/flash':{Flash:'Flash'},
   '@/lib/auth':{getCurrentUser:async()=>user},'@/lib/signup-audience.js':{signupEntry},'@/lib/auth-flow.js':{...authFlow,localAuthInboxUrl:()=>null,localFixturePasswordLoginEnabled:()=>fixturePassword},
   '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'fixture-handoff',readProviderSignupHandoff:()=>({email:'synthetic@example.test'}),maskedProviderSignupEmail:()=> 'synthetic masked address'}
@@ -35,7 +35,7 @@ function verifier(projection,{verified=true,signupEligible=false,fleetInvite=fal
   '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'fixture-handoff',readProviderSignupHandoff:()=>({email:'synthetic@example.test'}),managedProviderSignupEligible:async()=>signupEligible},
   '@/lib/managed-oauth-flow.js':{MANAGED_OAUTH_COOKIE:'fixture-oauth'},'@/lib/rate-limit':{checkRateLimit:async()=>({allowed:true}),requestKey:()=> 'synthetic-rate-key'},
   '@/lib/redirects':{redirectUrl:(request,path)=>new URL(path,request.url),text:(form,key)=>String(form.get(key)||'')},
-  '@/lib/supabase/route':{createSupabaseRouteClient:()=>({auth:{verifyOtp:async()=>{calls.push('verify');return{data:{user:{id:'synthetic',email:'synthetic@example.test'}},error:verified?null:Error('SYNTHETIC_INVALID_CODE')};},signOut:async()=>calls.push('signOut')}})},
+  '@/lib/supabase/route':{createSupabaseRouteClient:()=>({auth:{verifyOtp:async()=>{calls.push('verify');return{data:{user:verified?{id:'synthetic',email:'synthetic@example.test'}:null},error:verified?null:{status:403,code:'otp_expired',message:'Token has expired or is invalid'}};},signOut:async()=>calls.push('signOut')}})},
   '@/lib/signup-audience.js':{signupAudience,signupEntry}
  };
  const api=compile('src/app/api/applications/email-otp/verify/route.ts',ports);
@@ -96,6 +96,23 @@ test('enabling local fixture login adds only blank credentials and carries the s
    assert.equal(field.props.required,true);assert.equal(field.props.value,undefined);assert.equal(field.props.defaultValue,undefined);
   }
   assert.equal(inputs.find(row=>row.props.name==='continue').props.value,target);
+ }
+});
+
+test('local fixture sign-in follows the same Tracking and Support handoffs as email verification',async()=>{
+ let projection;
+ const route=compile('src/app/api/auth/login/route.ts',{
+  'next/server.js':{NextResponse:Response},'@/lib/auth-flow.js':{...authFlow,localFixturePasswordLoginEnabled:()=>true},
+  '@/lib/identity/supabase':{getManagedCurrentUser:async()=>projection},
+  '@/lib/rate-limit':{checkRateLimit:async()=>({allowed:true}),requestKey:()=> 'synthetic-rate-key'},
+  '@/lib/redirects':{text:(form,key)=>String(form.get(key)||'')},
+  '@/lib/supabase/route':{createSupabaseRouteClient:()=>({auth:{signInWithPassword:async()=>({data:{user:{id:'synthetic'}},error:null})}})},
+ });
+ for(const [role,entry,path] of [['SHIPPER','tracking','/app/tracking'],['CUSTOMER','support','/app/support'],['SUPPORT','support','/support'],['ADMIN','support','/admin/support'],['CUSTOMER','https://outside.example','/app/business/capacity']]){
+  projection={id:'synthetic',active:true,role,selected_business_workspace:null};
+  const form=new FormData();form.set('email','synthetic@example.test');form.set('password','fixture-test-value');form.set('from',entry);
+  const response=await route.POST(new Request('http://localhost/api/auth/login',{method:'POST',body:form}));
+  assert.equal(response.status,303);assert.equal(response.headers.get('location'),path);
  }
 });
 

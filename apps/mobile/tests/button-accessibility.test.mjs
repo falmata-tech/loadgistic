@@ -41,3 +41,17 @@ for(const locale of ['en','am','om'])test(`${locale} actions keep their name thr
  assert.equal(disabled.props.disabled,true);
  assert.deepEqual(disabled.props.accessibilityState,{disabled:true,busy:false});
 });
+
+test('native radio choices expose the same selected value to native accessibility and browser assistive technology',()=>{
+ const file=ts.createSourceFile('choices.tsx',readFileSync(new URL('../src/components/choices.tsx',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(file,file.statements.filter(node=>!ts.isImportDeclaration(node))));const exports={};
+ const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS}}).outputText;
+ new Function('React','View','Pressable','Text','palette','exports',code)(React,'View','Pressable','Text',{},exports);
+ const options=[{id:'7',label:'7 days'},{id:'14',label:'14 days'}];let changed='';
+ for(const selected of ['7','14']){
+  const tree=exports.Choices({value:selected,options,onChange:value=>{changed=value;}}),controls=tree.props.children.flat();
+  assert.deepEqual(controls.map(control=>control.props['aria-checked']),options.map(option=>option.id===selected));
+  assert.deepEqual(controls.map(control=>control.props.accessibilityState.checked),options.map(option=>option.id===selected));
+  controls.find(control=>control.props.accessibilityLabel==='14 days').props.onPress();assert.equal(changed,'14');
+ }
+});

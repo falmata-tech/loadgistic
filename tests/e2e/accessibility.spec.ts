@@ -171,10 +171,10 @@ test.describe('server-rendered Capacity actions before hydration',()=>{
           await page.setViewportSize(viewport);
           await page.reload({waitUntil:'domcontentloaded'});
         }
-        const rail=page.getByRole('navigation',{name:'Edit capacity signals'});
+        const rail=page.getByRole('navigation',{name:'Capacity signals'});
         await expect(rail).toBeVisible();
         const actions=rail.getByRole('button');
-        await expect(actions).toHaveCount(4);
+        await expect(actions).toHaveCount(5);
         for(const action of await actions.all())await expect(action).toBeDisabled();
 
         let reachedByTab=false;

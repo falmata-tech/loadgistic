@@ -38,6 +38,28 @@ async function openAccountDetails(page:any){
   return dialog.getByRole('form',{name:'Account details'});
 }
 
+test('all provider Account sections stay visible at 320px in every locale',async({page},info)=>{
+  test.skip(info.project.name!=='desktop-chromium','The same Chromium run checks all four phone layouts.');
+  test.setTimeout(60000);
+  await page.setViewportSize({width:320,height:800});
+  await login(page,'driver@loadgistic.local');
+  for(const locale of ['en','am','om','so']){
+    await page.context().addCookies([{name:'loadgistic_language',value:locale,url:'http://127.0.0.1:3100'}]);
+    await page.goto('/app/more?tab=details');
+    await expect(page.locator('html')).toHaveAttribute('lang',locale);
+    const tabs=page.locator('nav').filter({has:page.locator('a[href="/app/more?tab=documents"]')});
+    await expect(tabs.getByRole('link')).toHaveCount(4);
+    await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+    expect(await tabs.getByRole('link').evaluateAll(links=>links.every(link=>{
+      const label=link.querySelector('span');
+      if(!label)return false;
+      const bounds=link.getBoundingClientRect(),text=label.getBoundingClientRect();
+      return bounds.left>=0&&bounds.right<=innerWidth&&text.right<=bounds.right&&label.scrollWidth<=label.clientWidth;
+    }))).toBe(true);
+    await page.screenshot({path:info.outputPath(`account-sections-${locale}-320.png`)});
+  }
+});
+
 test('providers and Company drivers save private account phones even with limited access',async({page}:{page:any},info:any)=>{
   test.setTimeout(180000);const service=localService();const suffix=randomUUID().slice(0,8);
   const runtimeDiagnostics:{pageErrors:{name:string;message:string}[];moreResponses:{kind:string;status:number}[]}={pageErrors:[],moreResponses:[]};
@@ -92,6 +114,54 @@ test('providers and Company drivers save private account phones even with limite
       expect((await service.from('profiles').select('phone').eq('id',identity.id).single()).data?.phone).toBe('+251900123456');
       const forged=await post(page,{name:'Forged',phone:'',actor_user_id:owner.id,role:'ADMIN',email:'tampered@example.test'});
       expect(forged.status).toBe(400);
+      if(identity.kind==='owner'){
+        const endpoint=(url:URL)=>url.pathname==='/api/account/details';
+        const savedRead=await page.request.get('/api/account/details');
+        expect(savedRead.status()).toBe(200);
+        expect(savedRead.headers()['cache-control']).toBe('private, no-store');
+        expect((await savedRead.json()).details).toEqual({
+          accountId:identity.id,firstName:'Abebe',lastName:'Tesfaye owner',phone:'+251900123456',publicCallbackPhone:''
+        });
+        expect((await post(page,{expectedAccountId:company.id,firstName:'Wrong identity',lastName:'',phone:''})).status).toBe(409);
+        await form.getByLabel('Account phone').fill('+251900123457');
+        let unblock!:()=>void;
+        const held=new Promise<void>(resolve=>{unblock=resolve;});
+        const dropBeforeWrite=async(route:import('playwright-core').Route)=>{
+          if(route.request().method()==='GET'){await route.continue();return;}
+          await held;await route.abort();
+        };
+        await page.route(endpoint,dropBeforeWrite);
+        try{
+          await form.getByRole('button',{name:'Save account details'}).click();
+          await expect(form.getByLabel('Account phone')).toBeDisabled();
+          const dialog=page.getByRole('dialog',{name:'Account details',exact:true});
+          await expect(dialog.getByRole('button',{name:'Close editor',exact:true})).toBeDisabled();
+          await expect(dialog.getByRole('button',{name:'Cancel',exact:true})).toBeDisabled();
+          await page.keyboard.press('Escape');
+          await expect(form).toBeVisible();
+          await page.screenshot({path:info.outputPath('account-details-saving.png')});
+        }finally{unblock();}
+        await form.getByRole('button',{name:'Check saved details'}).click();
+        await expect(form.getByText('The saved details differ from your draft.',{exact:true})).toBeVisible();
+        await expect(form.getByLabel('Account phone')).toHaveValue('+251900123457');
+        await form.getByRole('button',{name:'Resume draft'}).click();
+        await page.unroute(endpoint,dropBeforeWrite);
+        expect((await service.from('profiles').select('phone').eq('id',identity.id).single()).data?.phone).toBe('+251900123456');
+
+        let delivered=0;
+        const dropAfterWrite=async(route:import('playwright-core').Route)=>{
+          if(route.request().method()==='GET'){await route.continue();return;}
+          const written=await route.fetch();expect(written.status()).toBe(200);delivered++;
+          await route.abort();
+        };
+        await page.route(endpoint,dropAfterWrite);
+        await form.getByRole('button',{name:'Save account details'}).click();
+        await form.getByRole('button',{name:'Check saved details'}).click();
+        await expect(form.getByRole('status')).toHaveText('Account details saved.');
+        await page.unroute(endpoint,dropAfterWrite);
+        expect(delivered).toBe(1);
+        expect((await service.from('profiles').select('phone').eq('id',identity.id).single()).data?.phone).toBe('+251900123457');
+      }
       await form.getByLabel('Account phone').fill('');await saveAccountDetails(page,form);
       await page.reload();form=await openAccountDetails(page);await expect(form.getByLabel('Account phone')).toHaveValue('');
       expect((await service.from('profiles').select('phone').eq('id',identity.id).single()).data?.phone).toBeNull();
@@ -131,6 +201,7 @@ test('providers and Company drivers save private account phones even with limite
     expect((await post(page,{name:'Inactive edit',phone:''})).status).toBe(401);
     await page.context().clearCookies();await page.goto('/about');
     expect((await post(page,{name:'Anonymous edit',phone:''})).status).toBe(401);
+    expect((await page.request.get('/api/account/details')).status()).toBe(401);
     const crossOrigin=await page.request.post('/api/account/details',{headers:{origin:'https://example.invalid'},data:{name:'Forged',phone:''}});
     expect(crossOrigin.status()).toBe(403);
   }finally{
@@ -169,20 +240,64 @@ test('a verified broker chooses only the business username and opens the private
   await page.getByRole('button',{name:'Create workspace'}).click();
   const saved=await saving;expect(saved.status()).toBe(201);const workspace=await saved.json();
   expect(workspace).toMatchObject({actorId:id,membershipRole:'OWNER',handle});
-  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&url.searchParams.get('partners')==='find'&&url.searchParams.get('workspace')===workspace.id);
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&!url.searchParams.has('partners')&&url.searchParams.get('workspace')===workspace.id);
+  await expect(page.getByRole('dialog',{name:'Manage partners'})).toHaveCount(0);
+  const privateNetwork=page.getByRole('region',{name:'Dispatch Vehicles',exact:true});
+  await expect(privateNetwork).toBeVisible();
+  await expect(privateNetwork).toContainText('Submit all three business documents for review to activate your network.');
+  await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');
+  await privateNetwork.getByRole('button',{name:'Submit a document',exact:true}).click();
+  const upload=page.getByRole('dialog',{name:'Business documents',exact:true});
+  await expect(upload.getByLabel('Choose file',{exact:true})).toBeVisible();
+  await expect(upload.getByText('Optional verification',{exact:true})).toHaveCount(0);
+  await upload.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto('/app/business/account');
   const businessAccount=page.getByRole('main');
   await expect(businessAccount.getByRole('heading',{name:'Synthetic Freight Desk',exact:true})).toBeVisible();
   await expect(businessAccount.getByRole('paragraph').filter({hasText:new RegExp('^@'+handle+'$')})).toBeVisible();
   expect(before.data.username).toEqual(expect.any(String));
   await expect(page.getByText('@'+before.data.username,{exact:true})).toHaveCount(0);
-  await page.goto('/?view=private');await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private');
-  const privateNetwork=page.getByRole('region',{name:'Dispatch Vehicles',exact:true});
-  await expect(privateNetwork).toBeVisible();
-  await expect(privateNetwork).toContainText('Submit your business licence to activate your network.');
-  await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');
-  await expect(privateNetwork.getByRole('link',{name:'Open documents',exact:true})).toHaveAttribute('href','/app/business/account');
   expect((await page.request.get('/api/business-workspaces/'+workspace.id)).status()).toBe(200);
+  const workspaceEndpoint=`/api/business-workspaces/${workspace.id}`;
+  let writes=0;
+  let temporarilyUnavailable=false;
+  let conflict=true;
+  await page.route(url=>url.pathname===workspaceEndpoint,async route=>{
+   if(route.request().method()==='POST'){
+    if(conflict){
+     conflict=false;
+     await route.fulfill({status:409,json:{error:{code:'BUSINESS_REVISION_CONFLICT',message:'This workspace changed. Refresh before saving.'}}});
+     return;
+    }
+    const response=await route.fetch();
+    writes++;
+    temporarilyUnavailable=response.ok();
+    await route.fulfill({response});
+   }else if(temporarilyUnavailable){
+    await route.fulfill({status:503,json:{error:{message:'Temporarily unavailable'}}});
+   }else await route.continue();
+  });
+  await businessAccount.getByRole('button',{name:'Edit workspace details'}).click();
+  const edit=page.getByRole('dialog',{name:'Edit workspace details'});
+  await edit.getByLabel('Account name').fill('Updated Synthetic Freight Desk');
+  await edit.getByRole('button',{name:'Save changes'}).click();
+  await expect(edit.getByRole('alert')).toHaveText('This workspace changed. Refresh before saving.');
+  await expect(edit.getByRole('button',{name:'Save changes'})).toBeDisabled();
+  await edit.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(edit.getByLabel('Account name')).toHaveValue('Updated Synthetic Freight Desk');
+  await expect(edit.getByRole('button',{name:'Save changes'})).toBeEnabled();
+  await edit.getByRole('button',{name:'Save changes'}).click();
+  await expect(edit).toHaveCount(0);
+  await expect(businessAccount.getByRole('status').filter({hasText:'Changes saved.'})).toBeVisible();
+  await expect(businessAccount.getByText('The workspace could not be loaded. Try again.',{exact:true})).toBeVisible();
+  await expect(businessAccount.getByRole('button',{name:'Edit workspace details'})).toBeDisabled();
+  const committed=await page.request.get(workspaceEndpoint);
+  expect(await committed.json()).toMatchObject({workspace:{name:'Updated Synthetic Freight Desk',version:workspace.version+1}});
+  temporarilyUnavailable=false;
+  await businessAccount.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect(businessAccount.getByRole('heading',{name:'Updated Synthetic Freight Desk',exact:true})).toBeVisible();
+  await expect(businessAccount.getByRole('button',{name:'Edit workspace details'})).toBeEnabled();
+  expect(writes).toBe(1);
   const after=await db.rpc('user_username_state',{actor_user_id:id});expect(after.error).toBeNull();expect(after.data).toEqual(before.data);
   expect((await guest.request.get('/@'+handle)).status()).toBe(404);
   expect((await guest.request.get('/@'+before.data.username)).status()).toBe(404);

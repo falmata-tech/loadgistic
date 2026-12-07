@@ -13,6 +13,17 @@ rollout: Review affected actual web, Expo and installed Android tasks under the 
 
 ## Install and offline recovery
 
+“Get it on Google Play” opens the Android beta invitation form inside the
+website shell. The form introduces the initial goal of up to 100 testers and
+explains how selected applicants receive an invitation. The desktop install
+action keeps its own destination.
+The two entries have equal prominence in the desktop navigation. A visitor can
+submit the Gmail address they use for Google Play without signing in. A valid
+request goes to the developer inbox through application email. Invalid input,
+submission limits, and email delivery failures lead back to actionable feedback.
+Successful submission confirms the request. The operator approves access in Play
+Console and sends the opt-in link separately.
+
 Given a visitor selects Soomaali and uses the PWA offline\
 When a navigation cannot reach the site\
 Then the generic offline screen and retry action use Soomaali. Reconnection
@@ -368,6 +379,15 @@ fails, or the response is invalid\
 Then no expired, denied or unvalidated session is used as a fallback\
 And sign-out/account changes discard late success and failure from the older actor\
 And retry after sign-out cannot restore the removed actor.
+
+The December 6 recheck distinguishes unavailable Auth from an expired session.
+Provider throttling returns a wait response. Network, timeout and upstream Auth
+failures return a retryable error and preserve the saved token. If Auth already
+rotated the token but account validation temporarily failed, the server keeps
+the rotated session available for retry and withholds its credentials until it
+confirms the current identity. A denied or revoked identity still clears access.
+After a failed restore with no usable actor, the account screen offers a retry
+without opening a workspace on cached or expired credentials.
 
 Verification: `apps/mobile/tests/account-session.test.mjs`,
 `tests/e2e/mobile-session-recovery.spec.ts`, native types/lint,
@@ -742,6 +762,13 @@ truck's capacity and location controls directly, including first-use location an
 capacity setup. Company drivers retain the owner's existing editing permissions;
 an unassigned driver sees assignment guidance rather than an unavailable action.
 
+On a populated Driver Home, the saved capacity and its update time sit beside
+the primary reporting action before the map. Drivers with publishing authority
+see Update capacity. Drivers without it see Update duty status. Location, cargo
+photo and eligible preferred coverage controls remain reachable on a narrow phone
+without scrolling past the primary action. Vehicle identity stays with the editor,
+and the map carries the route and area instead of duplicating their labels here.
+
 GIVEN an assigned driver is on duty and has already granted foreground location
 permission, WHEN Home or Truck capacity remains open and a location update is due,
 THEN re-read assignment/duty authority and save only the obscured device fix,
@@ -1022,6 +1049,12 @@ upload control; an HTTP integration test from Node is not native transport evide
 
 ## Native account security
 
+If checking a stored deletion receipt returns an expired receipt or no
+matching request, the app clears that saved receipt and reopens email
+verification. A temporary failure leaves the receipt available to check again.
+Changing the driving setting keeps a read-only refresh available if the saved
+setting cannot be confirmed in the refreshed session.
+
 Given an active provider, regardless of historical billing state
 When they request an email change or history-preserving account closure
 Then a short-lived native-only handoff binds the actor, action and target; a fresh
@@ -1182,6 +1215,9 @@ Native marker views must stay clipped to the map while panning/zooming; an offsc
 cluster cannot paint over the search input, sharing tabs or navigation.
 An invalid point invalidates its display path; dropping it must not create a new
 straight route or closed boundary between the remaining points.
+On a compact screen, a selected provider or vehicle can expand its details from
+the visible card header, including when a sticky dispatch or profile action limits
+the body viewport. Collapse restores the same selected record and map context.
 
 Evidence: filter/search permission tests, malformed projection/coordinate tests,
 reset and cancellation races, partial/reversed/closed geometry separation and

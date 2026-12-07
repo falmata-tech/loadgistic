@@ -42,9 +42,13 @@ test('managed Support commands are bounded, actor scoped, terminal, and service-
   assert.doesNotMatch(sql,/grant execute[^;]+to authenticated/i);
 });
 
-test('private guest uploads are cleaned on failed metadata commands and never projected by queue reads',()=>{
+test('private guest uploads use rollback-aware cleanup and never project file paths through queue reads',()=>{
   const adapter=read('src/lib/support/supabase.js');const sql=read('supabase/migrations/054_managed_support_runtime.sql');
-  assert.match(adapter,/removePrivateUpload\(stored\.path\)\.catch/);
+  assert.match(adapter,/import \{commitPrivateUpload\} from '\.\.\/private-upload-commit\.js'/);
+  const send=adapter.slice(adapter.indexOf('export async function sendGuestSupportMessage('),adapter.indexOf('export async function closeGuestSupportConversation('));
+  // The helper's behavior tests exercise this adapter: explicit SQL rollback
+  // removes the new object, while a lost commit reply retains its private bytes.
+  assert.match(send,/await commitPrivateUpload\(stored,async\(\)=>\{[\s\S]*send_managed_guest_support_message[\s\S]*\},removePrivateUpload\)/);
   assert.match(adapter,/managed_guest_support_attachment_file/);
   const inbox=sql.slice(sql.indexOf('create or replace function public.managed_guest_support_inbox'),sql.indexOf('create or replace function public.send_managed_guest_support_message'));
   assert.doesNotMatch(inbox,/file_path|storage_path/);

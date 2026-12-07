@@ -1,5 +1,18 @@
 # Current reading order — housekeeping November12
 
+## Current business verification decision — December 6
+
+The owner now requires all three current approved records for BROKER and
+enterprise SHIPPER network/dispatch activation: the actual business owner's
+national ID, business licence and proof of business location. Missing, pending,
+rejected, expired or stale records do not activate that access. Identity remains
+bound to the current OWNER using the existing private fingerprint and transfer
+rules; no team admin's ID can substitute. Signup/public browsing and existing
+agreed Tracking/Support continue under their existing rights. Security removals
+remain available. Transporter identity/licence/address review stays optional and
+encouraged; the owner explicitly retained additional-Live-vehicle authority proof.
+This supersedes historical optional-business/licence-only statements below.
+
 Root AGENTS.md and the latest owner decisions control authority and workflow.
 [PROGRESS](PROGRESS.md) owns current source, hosted-ledger and publication state;
 older dated local/pending notes below preserve history. In particular, routine
@@ -7,6 +20,10 @@ visual/workflow review is agent-led under the October22 instruction, while
 production changes retain their exact owner authorization and release gates.
 Do not replay a historical database repair because an older paragraph calls it
 pending; first verify the actual installed catalog and source.
+
+Before a web or Android release build, walk the changed journeys and their
+role handoffs. Use the [workflow edge case register](operations/WORKFLOW_EDGE_CASES.md)
+to record visible recovery, saved results, and unresolved pilot checks.
 
 # October18 provider identity and courier restoration
 
@@ -52,7 +69,8 @@ ordinary viewers receive a separately minimized route/status projection, never
 hidden location data. Old obscured coordinates cannot be relabelled with a
 smaller radius. Verify new source/assignment/grant authority before every read.
 
-Shippers and brokers may create a workspace, appear in the Transport Provider
+Historical October18 policy, superseded for business network activation by the
+December6 decision above: shippers and brokers may create a workspace, appear in the Transport Provider
 directory, and receive explicitly shared Capacity without document review.
 Business licence, manager National ID and business address review is optional;
 the existing private submission, Trust queue, review, expiry and replacement

@@ -1,5 +1,17 @@
 # Architecture Decisions
 
+## December 6 — focused record tasks
+
+Keep record identity, operational state and the next required action on the
+overview. Put secondary jobs in existing nested routes or a shared bounded
+`RecordTaskDialog`, according to their navigation needs. Paginated administrator
+collections use whitelisted URL tasks so child-record Back retains their page
+and filters. Dialog children retain drafts and uncertain-save checkpoints;
+media previews explicitly unmount on Close. Pending writes prevent exit, and
+launchers wait for client readiness. This changes presentation, not authority,
+API contracts or persisted workflow state. See FEAT-UIX-001 and the December 6
+task-layout review for scope and actual qualification.
+
 ## ADR-096 — Negotiated GPS reporting and interruption reviews (2026-12-03)
 
 Tracking keeps the exact vehicle and GPS assignment for each unfinished
@@ -2657,3 +2669,44 @@ Only map clusters show counts. Search results and the fleet roster keep entries
 reachable when markers compete for room. The phone map opens directly to its
 workspace tabs. The private preview has one signup action, and the header keeps
 the existing sign-in path.
+
+## December 6 — Owned fleet map and explicit route progression
+
+Provider Vehicles keeps its management List and gains a map of that same owned
+roster. It reuses the existing signal inspector rather than creating a second
+per-vehicle map page. The server projects only the caller-authorized workspace,
+enriches only its assigned-driver contacts, and returns a private, non-cacheable
+response bound to that actor. The client rejects account changes and malformed
+nested data before replacing its last authorized snapshot. Draft, Off Duty,
+unreported and unlocated vehicles retain truthful states; preferred coverage
+never supplies an invented private vehicle location.
+
+Public Discovery is a different projection: preferred route or area coverage
+is required for a vehicle pin, while provider discovery and the basic vehicle
+listing remain available without that pin. Route offsets are display geometry
+only. Taps compare visible centerlines and approximate-location outlines in
+screen pixels, with labeled controls retained for ambiguous overlaps.
+
+The latest owner decision replaces the two-upcoming-route limit with one current
+and one upcoming route. Future percentages describe reservations, not loaded
+cargo. Starting the upcoming route still requires an explicit actual-space
+confirmation; elapsed time does not promote a trip or complete a shipment.
+Provider editing preserves ordinary legacy commitments for deliberate resolution;
+partner projections show the earliest upcoming route. Managed examples adopt
+one upcoming route through a scoped, journaled refresh. Cargo-space photo
+metadata, capture, requests and reads bind only to the exact current route;
+historical files remain stored and shipment milestone proof stays separate.
+
+
+## December 6 — customer links belong to the shipment owner
+
+Only the actual shipment-owning broker/shipper or its explicitly authorized
+workspace management shares customer links. Provider operation and assigned
+driver access remain distinct permissions. Show both sides a focused Tracking
+activity history: customer sharing and successful anonymous link openings,
+plus openings by the opposite operational side. Use server time and retry-safe
+visible-entry IDs; polling and preview bots are not recorded as human opens.
+Keep a bounded 90-day history and label it as access context, not proof of
+identity or reading. This supersedes provider customer-link controls; it does
+not remove owner attachment, agreements or assignment workflows. Migration 340
+is part of the local combined candidate. Production remains on hold.

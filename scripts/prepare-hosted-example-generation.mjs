@@ -110,7 +110,7 @@ export function planHostedGeneration(rows,asOf,releaseId){
   // expected post-293 number to the same UUID, including previously unnumbered review vehicles.
   const catalog={...row.catalog,platform_number:canonicalVehicleNumber(row.catalog.platform_number)||'LG-VEH-'+row.vehicle_id.replaceAll('-','').toUpperCase()};
   const active=row.active&&row.publication_status==='LIVE';
-  if(active)requireValue(scenario&&Array.isArray(scenario.plans)&&scenario.plans.length<=2&&(row.status==='OFF_DUTY'?scenario.current===null:scenario.current?.status===row.status),'EXAMPLE_SCENARIO_MISSING '+row.key);
+  if(active)requireValue(scenario&&Array.isArray(scenario.plans)&&scenario.plans.length===(row.status==='OFF_DUTY'?0:1)&&(row.status==='OFF_DUTY'?scenario.current===null:scenario.current?.status===row.status),'EXAMPLE_SCENARIO_MISSING '+row.key);
   const replacement=row.audience==='STANDARD'&&active?freightExampleReplacement({key:row.key,vehicle_id:row.vehicle_id,...catalog}):null;
   const catalogChange=replacement&&Object.entries(replacement.expected).every(([k,v])=>JSON.stringify(row.catalog[k])===JSON.stringify(v))
    ?{key:row.key,vehicle_id:row.vehicle_id,organization_id:row.organization_id,provider_profile_id:row.profile_id,
@@ -141,6 +141,18 @@ function stateProjection(plan,{baseline=false}={}){
  'listing',(select jsonb_agg(jsonb_build_array(cp.id,cp.published,cp.directory_listed) order by cp.id) from public.company_pages cp
  where (cp.organization_id,cp.provider_profile_id) is not distinct from (b.organization_id,b.profile_id)),
  'sharing',(select to_jsonb(vs) from public.vehicle_capacity_sharing vs where vs.vehicle_id=b.vehicle_id),
+ 'location_custody',jsonb_build_object(
+  'phone',(select jsonb_agg(jsonb_build_array(pb.id,pb.installation_id,pb.actor_user_id,pb.revision,pb.expires_at,pb.revoked_at) order by pb.id)
+   from public.phone_location_bindings pb where pb.vehicle_id=b.vehicle_id),
+  'gps',(select jsonb_agg(to_jsonb(ga) order by ga.id) from public.telematics_device_assignments ga where ga.vehicle_id=b.vehicle_id),
+  'selection',(select to_jsonb(ls) from public.telematics_location_sources ls where ls.vehicle_id=b.vehicle_id)),
+ -- Stop if a newer real observation arrives after capture, including an
+ -- observation not yet reflected in the saved capacity report. Re-capture;
+ -- never copy an older frozen position over the newer authoritative one.
+ 'location_observations',jsonb_build_object(
+  'phone',(select ${stateDigest('to_jsonb(dl)')} from public.vehicle_driver_locations dl where dl.vehicle_id=b.vehicle_id),
+  'gps',(select ${stateDigest('to_jsonb(gp)')} from public.telematics_positions gp where gp.vehicle_id=b.vehicle_id
+   order by gp.observed_at desc,gp.received_at desc,gp.id desc limit 1)),
  'business_grants',(select jsonb_agg(to_jsonb(g) order by g.id) from public.business_capacity_grants g where g.vehicle_id=b.vehicle_id),
  'account_grants',(select jsonb_agg(to_jsonb(g) order by g.id) from public.account_capacity_grants g where g.vehicle_id=b.vehicle_id),
  'requests',(select jsonb_agg(jsonb_build_array(q.id,q.route_id,q.status) order by q.id) from public.cargo_space_photo_requests q where q.vehicle_id=b.vehicle_id),
@@ -178,7 +190,9 @@ function checkedBefore(plan,receipt){
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-const requiredSchema=327;
+// This release packet is qualified only after the complete 328–344 transition.
+// Earlier packets remain in protected release receipts; never broaden this guard.
+const requiredSchema=344;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,
@@ -200,7 +214,8 @@ create temporary table release_examples(entry jsonb not null) on commit drop;
 insert into release_examples select * from jsonb_array_elements(${json(entries)});
 create temporary table release_outbound on commit drop as
  select relname,n_tup_ins,n_tup_upd,n_tup_del from pg_stat_xact_user_tables where schemaname in('public','auth') and relname in
- ('native_push_outbox','email_deliveries','access_email_deliveries','provider_tracking_email_otps','shared_capacity_email_otps','business_workspace_invitations','fleet_driver_invitations','user_policy_acceptances','users');
+ ('native_push_outbox','email_deliveries','access_email_deliveries','provider_tracking_email_otps','shared_capacity_email_otps','business_workspace_invitations','fleet_driver_invitations','user_policy_acceptances','users',
+  'vehicle_driver_locations','telematics_positions','phone_location_bindings','telematics_device_assignments','telematics_location_sources');
 select count(*) as locked_vehicles from (select v.id from public.vehicles v join release_examples e on v.id=(e.entry#>>'{ids,vehicle}')::uuid order by v.id for update of v) locked;
 create temporary view release_live as ${stateProjection(plan)};
 create temporary table release_old on commit drop as select * from release_live;
@@ -283,6 +298,9 @@ function routePostconditions(anchor){
 export function hostedGenerationSql(plan,before,{commit=false,restore=false}={}){
  const prefix=setup(plan,before),key=quote(plan.releaseId),anchor=quote(plan.asOf);
  const operations=restore?`
+-- The exact protected snapshot can contain pre-limit plans. Hold the table
+-- lock through the scoped restore and re-enable its guard before commit.
+alter table public.vehicle_trip_plans disable trigger check_upcoming_route_limit;
 do $revert$ declare w record;prev jsonb;begin
  for w in select * from release_work order by key loop
   if (w.entry->>'skip')::boolean then continue;end if;
@@ -299,7 +317,9 @@ do $revert$ declare w record;prev jsonb;begin
     on conflict(vehicle_id) do update set organization_id=excluded.organization_id,provider_profile_id=excluded.provider_profile_id,
     assignment_id=excluded.assignment_id,driver_id=excluded.driver_id,plan_revision=excluded.plan_revision,legs=excluded.legs;end if;
  end loop;
-end $revert$;`:`
+end $revert$;
+set constraints public.retire_route_photos_after_plan immediate;
+alter table public.vehicle_trip_plans enable trigger check_upcoming_route_limit;`:`
 do $apply$ declare w record;new_report uuid;begin
  for w in select * from release_work order by key loop
   if (w.entry->>'skip')::boolean or w.journal is not null then continue;end if;

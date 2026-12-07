@@ -8,6 +8,7 @@ import {promoteNetlifyProduction,requiredDeliveryJobs,verifyNetlifyProductionSou
 
 const firebaseBytes=readFileSync('apps/mobile/google-services.json');
 const environment={NETLIFY:'true',CONTEXT:'deploy-preview',SECRETS_SCAN_OMIT_KEYS:'LOADGISTIC_SMTP_USER,LOADGISTIC_EMAIL_REPLY_TO',SECRETS_SCAN_OMIT_PATHS:'apps/mobile/google-services.json'};
+const requestedSender='loadgistic.support@gmail.com';
 function recordedMailbox(){
  // Parse the surrounding source syntax, independently of the policy digest.
  // A broad email regex treated Markdown's opening backtick as a local-part byte.
@@ -26,10 +27,14 @@ test('Netlify exceptions accept only the reviewed public client file and precise
  }
  assert.equal(scanExceptionPolicy.firebasePath,'apps/mobile/google-services.json');
 });
-test('both reviewed mailbox fields accept the bare identity independently recorded in Markdown and JavaScript',()=>{
- const bare=recordedMailbox(),env={...environment,LOADGISTIC_SMTP_USER:bare,LOADGISTIC_EMAIL_REPLY_TO:bare};
- for(const key of ['LOADGISTIC_SMTP_USER','LOADGISTIC_EMAIL_REPLY_TO'])assert.equal(scanExceptionPolicy.mailboxSha256[key],createHash('sha256').update(bare).digest('hex'));
- assert.deepEqual(inspectNetlifyScanExceptions({firebaseBytes,environment:env}),{reviewedClientFiles:1,reviewedMailboxFields:2});
+test('both reviewed sender pairs accept only the exact mailbox bytes',()=>{
+ const bare=recordedMailbox();
+ assert.deepEqual(scanExceptionPolicy.mailboxSha256,[bare,requestedSender].map(value=>createHash('sha256').update(value).digest('hex')));
+ for(const sender of [bare,requestedSender]){
+  const env={...environment,LOADGISTIC_SMTP_USER:sender,LOADGISTIC_EMAIL_REPLY_TO:sender};
+  assert.deepEqual(inspectNetlifyScanExceptions({firebaseBytes,environment:env}),{reviewedClientFiles:1,reviewedMailboxFields:2});
+  assert.throws(()=>inspectNetlifyScanExceptions({firebaseBytes,environment:{...env,LOADGISTIC_EMAIL_REPLY_TO:sender===bare?requestedSender:bare}}),/NETLIFY_MAILBOX_REVIEW_REQUIRED/);
+ }
 });
 test('Markdown delimiters, quotes, whitespace and other changed mailbox bytes never become configuration values',()=>{
  const bare=recordedMailbox();
@@ -38,7 +43,7 @@ test('Markdown delimiters, quotes, whitespace and other changed mailbox bytes ne
  }
 });
 test('production requires both reviewed mailbox fields while non-production can withhold their values',()=>{
- const bare=recordedMailbox(),production={...environment,CONTEXT:'production',BRANCH:'production',COMMIT_REF:'a'.repeat(40)};
+ const bare=requestedSender,production={...environment,CONTEXT:'production',BRANCH:'production',COMMIT_REF:'a'.repeat(40)};
  for(const extra of [{},{LOADGISTIC_SMTP_USER:bare},{LOADGISTIC_EMAIL_REPLY_TO:bare}]){
   assert.throws(()=>inspectNetlifyScanExceptions({firebaseBytes,environment:{...production,...extra}}),/^Error: NETLIFY_MAILBOX_REVIEW_REQUIRED$/);
  }
@@ -46,7 +51,7 @@ test('production requires both reviewed mailbox fields while non-production can 
  for(const CONTEXT of ['deploy-preview','branch-deploy'])assert.equal(inspectNetlifyScanExceptions({firebaseBytes,environment:{...environment,CONTEXT}}).reviewedMailboxFields,0);
 });
 test('the actual prebuild accepts bare reviewed fields without printing mailbox values',()=>{
- const bare=recordedMailbox();
+ const bare=requestedSender;
  const result=spawnSync(process.execPath,['scripts/check-netlify-scan-exceptions.mjs'],{
   env:{...process.env,...environment,LOADGISTIC_SMTP_USER:bare,LOADGISTIC_EMAIL_REPLY_TO:bare},encoding:'utf8',timeout:10000
  });

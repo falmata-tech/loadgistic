@@ -8,23 +8,50 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
  await expect(directory).toBeVisible();
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toHaveCount(0);
  await expect(page.getByText('Saved lanes',{exact:true})).toHaveCount(0);
- await directory.getByRole('button',{name:'Directory filters',exact:true}).click();
- const panel=directory.getByTestId('directory-filters');
+ await directory.getByRole('button',{name:'Filters',exact:true}).click();
+ const panel=(native?page:directory).getByTestId('directory-filters');
  await expect(panel).toBeVisible();
- await expect(panel.getByText('Both places must share a preferred corridor or area.',{exact:true})).toBeVisible();
+ await expect(panel.getByText('Both places must be on the same preferred route or in the same preferred area.',{exact:true})).toBeVisible();
  await expect(panel.getByText(/^(Vehicle availability|Available space|Trip timing|Position source|Location source|Route photo|Vehicle documents|Verified ownership)$/i)).toHaveCount(0);
  if(native){
+  const zoom=directory.getByTestId('directory-map-zoom');
+  if(await zoom.isVisible()){
+   const [zoomBounds,toolbarBounds]=await Promise.all([zoom.boundingBox(),directory.getByTestId('directory-map-toolbar').boundingBox()]);
+   if(zoomBounds&&toolbarBounds)expect(zoomBounds.y>=toolbarBounds.y+toolbarBounds.height||zoomBounds.x>=toolbarBounds.x+toolbarBounds.width).toBe(true);
+  }
   for(const label of publicFacets)await expect(panel.getByRole('button',{name:label+' · Any',exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'Vehicle types offered · Any',exact:true}).click();
+  const vehicleOptions=panel.getByRole('checkbox');
+  await vehicleOptions.first().click();
+  await vehicleOptions.nth(1).click();
+  await expect(panel.getByRole('checkbox',{checked:true})).toHaveCount(2);
+  await panel.getByRole('button',{name:'Any',exact:true}).click();
+  await expect(panel.getByRole('checkbox',{checked:true})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'Vehicle types offered · Any',exact:true})).toBeVisible();
+
+  await panel.getByRole('button',{name:'Reviewed provider documents · Any',exact:true}).click();
+  await expect(panel.getByText('Only current, approved documents. Every selected document must match.',{exact:true})).toBeVisible();
+  await panel.getByRole('checkbox',{name:'National ID',exact:true}).click();
+  await panel.getByRole('checkbox',{name:'Driving licence',exact:true}).click();
+  await expect(panel.getByRole('checkbox',{checked:true})).toHaveCount(2);
+  await expect(panel.getByRole('button',{name:'Reviewed provider documents · National ID · Driving licence',exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
+  await expect(panel.getByRole('button',{name:'Reviewed provider documents · Any',exact:true})).toBeVisible();
+
   await panel.getByRole('button',{name:'Transporter type · Any',exact:true}).click();
   await panel.getByRole('button',{name:'Fleet operator',exact:true}).click();
  }else{
-  await panel.locator('summary').filter({hasText:'Vehicle types offered'}).click();
+  for(const facet of ['Reviewed provider documents','Vehicle types offered']){
+   await panel.locator('summary').filter({hasText:facet}).click();
+   await expect(panel.getByRole('group',{name:facet,exact:true}).getByRole('checkbox').first()).toBeVisible({timeout:30000});
+  }
   const selects=panel.getByRole('combobox');
-  await expect(selects).toHaveCount(publicFacets.length);
-  for(const label of publicFacets)await expect(panel.getByRole('combobox',{name:label,exact:true})).toBeVisible();
+  const singleFacets=publicFacets.filter(label=>label!=='Reviewed provider documents'&&label!=='Vehicle types offered');
+  await expect(selects).toHaveCount(singleFacets.length);
+  for(const label of singleFacets)await expect(panel.getByRole('combobox',{name:label,exact:true})).toBeVisible();
   await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
  }
  await panel.getByRole('button',{name:/^Show results \([1-9]\d*\)$/}).click();
  await expect(panel).toHaveCount(0);
- await expect(directory.getByRole('button',{name:'Directory filters (1)',exact:true})).toBeVisible();
+ await expect(directory.getByRole('button',{name:'Filters (1)',exact:true})).toBeVisible();
 }

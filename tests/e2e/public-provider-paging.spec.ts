@@ -1,3 +1,4 @@
+import {auditOpenRecordTask} from './audit-helpers';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {test,expect} from './browser-test';
 import nextEnv from '@next/env';
@@ -41,7 +42,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
   const captures=path.resolve('artifacts/public-fleet-paging-2026-09-14');mkdirSync(captures,{recursive:true});
   try{
     checkpoint('CREATE_OWNER');actor=checked(await createAuditUser(service,{email:`paging-${suffix}@loadgistic.local`,email_confirm:true})).user.id;manifest();
-    checked(await service.from('profiles').update({active:true,role:kind==='single'?'DRIVER':'TRANSPORTER',drives_truck:kind==='single',full_name:`Paging${suffix} PRIVATE-LAST-NAME`,phone:'PRIVATE-ACCOUNT-PHONE'}).eq('id',actor));
+    checked(await service.from('profiles').update({active:true,role:kind==='single'?'DRIVER':'TRANSPORTER',drives_truck:kind==='single',first_name:`Paging${suffix}`,last_name:'PRIVATE-LAST-NAME',full_name:`Paging${suffix} PRIVATE-LAST-NAME`,phone:'PRIVATE-ACCOUNT-PHONE'}).eq('id',actor));
     checkpoint('CREATE_PROVIDER_SCOPE');
     if(kind==='single'){provider=checked(await service.from('provider_profiles').insert({user_id:actor,business_name:`Paging ${suffix}`,handle,city:'Addis Ababa',public_visibility:'PUBLIC'}).select('id').single()).id;manifest();}
     else{
@@ -77,6 +78,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
       for(const vehicle of activeVehicles){
         const email=`paging-driver-${randomUUID()}@example.test`;
         const driver=checked(await createAuditUser(service,{email,email_confirm:true})).user.id;driverIds.push(driver);manifest();
+        checked(await service.from('profiles').update({first_name:'Paging',last_name:'PRIVATE-LAST-NAME',full_name:'Paging PRIVATE-LAST-NAME'}).eq('id',driver));
         const invitation=checked(await service.rpc('fleet_invite_driver',{actor_user_id:actor,command:{email,name:'Paging driver',phone:'+251900000001'}}));invitationIds.push(invitation);manifest();
         checked(await service.rpc('fleet_accept_invitation',{actor_user_id:driver,invitation_id:invitation}));
         checked(await service.rpc('accept_content_policy',{actor_user_id:driver,policy_version:'2026-10-09'}));
@@ -109,9 +111,11 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     await expect(page.locator('.provider-profile-facts')).toContainText(`${count} active ${count===1?'vehicle':'vehicles'}`);
     await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
     await expect(page.locator('.provider-fleet-disclosure,.provider-truck-card,.provider-corridor-list')).toHaveCount(0);
-    const information=page.locator('.provider-profile-documents');
+    await auditOpenRecordTask(page,'Account documents');
+    const information=page.getByRole('dialog',{name:'Account documents',exact:true});
     await expect(information.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();
     await expect(information.locator('.verification-group.rows')).toBeVisible();
+    await information.getByRole('button',{name:'Close',exact:true}).click();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     const html=await page.content();
     const hiddenFields=[`PRIVATE-PLATE-${suffix}`,'PRIVATE-ACCOUNT-PHONE','PRIVATE-LAST-NAME','PRIVATE-WHATSAPP','private-website.invalid','hidden-business@example.invalid','Private hidden area','synthetic-private-paging-proof'];
@@ -148,7 +152,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     checkpoint('UNPUBLISHED_DENIAL');checked(await service.from('company_pages').update({published:false}).eq(org?'organization_id':'provider_profile_id',org||provider));
     // The existing streamed layout can send 200 before notFound renders.
     await page.goto(`/@${handle}?truckPage=2`);
-    await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
     await expect(page.locator('.provider-microsite')).toHaveCount(0);
     await expect(page.getByTestId('transporter-directory')).toHaveCount(0);
     expect(await page.content()).not.toContain(`PG-${suffix}-`);checkpoint('COMPLETE');

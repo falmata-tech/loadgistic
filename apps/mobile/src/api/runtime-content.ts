@@ -1,5 +1,5 @@
 import type {Featured} from './public-content.ts';
-import {currentTrackingLocation,type TrackingSummary,type TrackingPublicTruck,type TrackingRoutePoint,type TrackingLocation} from './tracking.ts';
+import {currentTrackingLocation,type TrackingSummary,type TrackingPublicTruck,type TrackingRoutePoint,type TrackingLocation,type TrackingEvent} from './tracking.ts';
 
 type Row=Record<string,unknown>;
 const row=(value:unknown):value is Row=>Boolean(value)&&typeof value==='object'&&!Array.isArray(value);
@@ -11,7 +11,7 @@ const event=(value:unknown)=>row(value)&&strings(value,['id','status','note','cr
 export type TrackingPage={items:TrackingSummary[];total:number;page:number;pageCount:number};
 export type VisitorShipment=TrackingSummary&{provider:string;mode:string;canReview:boolean;canApprove:boolean;canShare?:boolean;canViewLocation?:boolean;
  route:TrackingRoutePoint[];publicTruck:TrackingPublicTruck|null;
- events:{id:string;status:string;note:string;hasProof:boolean;createdAt:string}[];
+ events:TrackingEvent[];
  location:TrackingLocation|null;
  review:{rating:number;note:string}|null};
 

@@ -5,18 +5,18 @@ import {blockChatReading} from '../session/chat-visibility';
 import {Button,Copy,Title,palette} from './ui';
 
 type Props=({message:string;label?:never}|{label:string;message?:never})&{
- title:string;detail:string;cancel:string;confirm:string;busy?:boolean;disabled?:boolean;
+ title:string;detail:string;cancel:string;confirm:string;busy?:boolean;disabled?:boolean;compact?:boolean;
  onConfirm:()=>void;
 };
 
 // React Native Web's Alert.alert is a no-op. Use the same explicit decision on
 // every platform; dismissing the overlay never invokes the protected command.
-export function ConfirmationButton({message,label,title,detail,cancel,confirm,busy=false,disabled=false,onConfirm}:Props){
+export function ConfirmationButton({message,label,title,detail,cancel,confirm,busy=false,disabled=false,compact=false,onConfirm}:Props){
  const {t}=useLanguage(),[open,setOpen]=useState(false),overlay=useRef({});
  useEffect(()=>{const source=overlay.current;blockChatReading(source,open);return()=>blockChatReading(source,false);},[open]);
  const dismiss=()=>{if(!busy)setOpen(false);};
  return <>
-  <Button secondary label={message===undefined?label:t(message)} busy={busy} disabled={disabled||open} onPress={()=>setOpen(true)}/>
+  <Button secondary compact={compact} label={message===undefined?label:t(message)} busy={busy} disabled={disabled||open} onPress={()=>setOpen(true)}/>
   <Modal visible={open} transparent animationType="fade" onRequestClose={dismiss}>
    <View style={styles.backdrop}>
     <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={dismiss}/>

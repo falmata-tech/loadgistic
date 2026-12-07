@@ -39,6 +39,19 @@ folder. An Expo ticket, local SQL or browser preview does not prove physical
 closed-phone delivery. Hosted installation and physical device testing remain
 separate gates.
 
+The December 6 audit adds the verified personal Tracking owner to this existing
+Support alert workflow. A current SHIPPER or RECEIVER can register through their
+own Auth session when Tracking captures that account as the shipment owner and
+its owner grant remains active. The device can receive an eligible unread
+event for that person's own Support conversation. Other conversations, inactive
+account records, old Auth sessions and removed shipment grants leave a delivery
+ineligible. Workspace-only access still follows its membership checks.
+
+Migration 342 and `tests/sql/personal-tracking-support-push.sql` verify this with
+synthetic owners, captured shipments, the exact local outbox lease and its
+cancellation. They do not send to Expo or Firebase. Existing workspace and
+provider push regressions continue to cover role, session and recipient bounds.
+
 ## Scope and delivery decision
 
 The initial foundation covers existing provider-to-Support and visitor-to-Brokerage

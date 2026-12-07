@@ -10,10 +10,10 @@ const actor='20000000-0000-4000-8000-000000000001',target='20000000-0000-4000-80
 const baseAccount={kind:'BUSINESS',id:target,name:'Adama Cargo Desk',handle:'adama-cargo',managerName:'Hana',city:'Adama'};
 const account={...baseAccount,connectionStatus:null,connectionDirection:null};
 function load(path,imports){const exports={};new Function('require','exports',ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>{assert.ok(name in imports,'Unexpected import '+name);return imports[name];},exports);return exports;}
-const portModule=load('src/lib/account-directory.ts',{zod:{z},'./supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_DB');}},'./business-directory/domain.js':domain});
+const connectionContract=load('src/lib/account-connection-contract.ts',{zod:{z}});
+const portModule=load('src/lib/account-directory.ts',{zod:{z},'./supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_DB');}},'./business-directory/domain.js':domain,'./account-connection-contract':connectionContract});
 function port(reply,networkSize=null){const calls=[],client={rpc:async(name,args)=>{calls.push([name,args]);if(name==='account_directory_statuses')return{data:args.account_ids.map((id,index)=>({kind:args.account_kinds[index],id,status:null})),error:null};if(name==='account_directory_network_sizes')return{data:args.account_ids.map((id,index)=>({kind:args.account_kinds[index],id,network_size:networkSize})),error:null};return typeof reply==='function'?reply(name,args):{data:reply,error:null};}};
- const module=load('src/lib/account-directory.ts',{zod:{z},'./supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_DB');}},'./business-directory/domain.js':domain});
- return {port:module.accountDirectoryPort(client),calls};
+ return {port:portModule.accountDirectoryPort(client),calls};
 }
 test('account directory validates the server projection and rejects extra personal fields',async()=>{
  const valid=[{payload:account,total_count:'1'}];const h=port(valid),result=await h.port.search(actor,'  Adama  ',1);
@@ -23,6 +23,17 @@ test('account directory validates the server projection and rejects extra person
  await assert.rejects(port(privateRow).port.search(actor,'',1),/DIRECTORY_UNAVAILABLE/);
  const badTotal=structuredClone(valid);badTotal[0].total_count='9007199254740993';
  await assert.rejects(port(badTotal).port.search(actor,'',1),/DIRECTORY_UNAVAILABLE/);
+});
+test('partner lookup sends an exact handle query without its display prefix',async()=>{
+ const calls=[],scope={id:target,membershipRevision:7};
+ const client={rpc:async(name,args)=>{calls.push([name,args]);return{data:[],error:null};}};
+ const directory=portModule.accountDirectoryPort(client,{scope});
+ for(const query of [' @adama-cargo ','Adama Cargo','@'])await directory.search(actor,query);
+ assert.deepEqual(calls.map(([name,args])=>[name,args.search_text,args.requested_workspace_id,args.required_membership_revision]),[
+  ['workspace_account_directory_page','adama-cargo',target,7],
+  ['workspace_account_directory_page','Adama Cargo',target,7],
+  ['workspace_account_directory_page','@',target,7],
+ ]);
 });
 test('discovery reads the complete accepted handle projection with explicit workspace membership',async()=>{
  const scope={id:target,membershipRevision:7};
@@ -59,6 +70,26 @@ test('Android can read the complete legacy partner list during staggered rollout
  const read=async ()=>[provider,{handle:'pending-provider'}];
  assert.deepEqual(await readTransporterDiscovery('',read,{id:target,membershipRevision:7},()=>({handles:['connected-fleet']})),[{handle:'pending-provider'}]);
  assert.deepEqual(await readTransporterDiscovery('connected-fleet',read,{id:target,membershipRevision:7},()=>{throw Error('Unexpected private request');}),await read());
+ await assert.rejects(readTransporterDiscovery('',async()=>{throw {status:503};},{id:target,membershipRevision:7},async()=>{await Promise.resolve();throw {status:403};}),{status:403});
+});
+test('directory timeouts release the pending request and keep only temporary failures displayable',async()=>{
+ const {boundedDiscoveryRead,canKeepDiscoveryResults}=load('src/lib/transporter-discovery.ts',{
+  './partner-workspace.js':{partnerApiPath},'./transporter-directory':{}
+ });
+ const stalled=new AbortController();
+ await assert.rejects(boundedDiscoveryRead(stalled,()=>new Promise(()=>{}),5),{status:408});
+ assert.equal(stalled.signal.aborted,true);
+ const superseded=new AbortController();
+ const pending=boundedDiscoveryRead(superseded,()=>new Promise(()=>{}));
+ superseded.abort();
+ await assert.rejects(pending,{status:0});
+ await assert.rejects(boundedDiscoveryRead(superseded,()=>assert.fail('Aborted reads must not start')),{status:0});
+ const denied=new AbortController();
+ await assert.rejects(boundedDiscoveryRead(denied,async()=>{throw {status:403};}),{status:403});
+ assert.equal(denied.signal.aborted,true);
+ for(const status of [0,408,429,502,503])assert.equal(canKeepDiscoveryResults({status}),true);
+ for(const status of [400,401,403,404,409])assert.equal(canKeepDiscoveryResults({status}),false);
+ assert.equal(canKeepDiscoveryResults({status:503,code:'INVALID_RESPONSE'}),false);
 });
 test('network size is a bounded opt-in aggregate and owner preference uses server identity',async()=>{
  const rows=[{payload:account,total_count:1}];
@@ -95,6 +126,43 @@ test('connection list rejects a hidden email or vehicle identifier from the data
   const rows=[{payload:structuredClone(payload)}];change(rows[0].payload);await assert.rejects(port(rows).port.connections(actor),/DIRECTORY_UNAVAILABLE/);
  }
 });
+test('accepted partner selectors read all bounded pages and reject inconsistent or private data',async()=>{
+ const items=Array.from({length:117},(_,index)=>({
+  id:`20000000-0000-4000-8000-${String(index+20).padStart(12,'0')}`,
+  status:'ACCEPTED',direction:'INCOMING',canManage:true,account:baseAccount,
+  createdAt:'2026-10-24T00:00:00Z',updatedAt:'2026-10-24T00:00:00Z',
+ }));
+ const response=page=>({items:items.slice((page-1)*100,page*100),total:117,page,pageSize:100,pageCount:2});
+ const calls=[],scope={id:target,membershipRevision:4};
+ const directory=portModule.accountDirectoryPort({rpc:async(name,args)=>{
+  calls.push([name,args]);return {data:response(args.requested_page),error:null};
+ }},{scope});
+ assert.deepEqual(await directory.acceptedConnections(actor),items);
+ assert.deepEqual(calls,[1,2].map(page=>['workspace_account_connection_page',{
+  actor_user_id:actor,requested_workspace_id:target,required_membership_revision:4,requested_page:page,accepted_only:true,
+ }]));
+ for(const update of [
+  page=>{page.pageSize=50;},page=>{page.pageCount=3;},page=>{page.total=118;},
+  page=>{page.items[0]=page.items[1];},page=>{page.items[0].status='PENDING';},
+  page=>{page.items[0].account.email='private@example.invalid';},
+ ]){
+  const invalid=structuredClone(response(2));update(invalid);
+  await assert.rejects(port(invalid).port.connectionPage(actor,2,true),/DIRECTORY_UNAVAILABLE/);
+ }
+ await assert.rejects(port(response(1)).port.connectionPage(actor,2,true),/DIRECTORY_UNAVAILABLE/);
+});
+test('vehicle sharing controls accept only explicit booleans and pass the exact current revision',async()=>{
+ const exclusiveGrant={id:target,vehicleId:target,connectionId,revision:3,created:false,exclusive:true};
+ const h=port(()=>({data:exclusiveGrant,error:null}));
+ assert.deepEqual(await h.port.grantVehicle(actor,connectionId,target,true,2),exclusiveGrant);
+ assert.deepEqual(h.calls[0],['grant_account_capacity_access',{actor_user_id:actor,target_connection_id:connectionId,target_vehicle_id:target,requested_exclusive:true,expected_revision:2}]);
+ for(const [flag,revision] of [['true',undefined],[null,2],[true,0],[true,2147483648],[undefined,2]])
+  await assert.rejects(h.port.grantVehicle(actor,connectionId,target,flag,revision),/DIRECTORY_INVALID_INPUT/);
+ assert.equal(h.calls.length,1);
+ await assert.rejects(h.port.grantVehicle(actor,connectionId,target,false,2),/DIRECTORY_UNAVAILABLE/);
+ const conflicted=port(()=>({data:null,error:{message:'CAPACITY_EXCLUSIVE_CONFLICT'}}));
+ await assert.rejects(conflicted.port.grantVehicle(actor,connectionId,target),/CAPACITY_EXCLUSIVE_CONFLICT/);
+});
 function http(){const calls=[],auth={actor},json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}}),deps={
   '@/lib/business-workspaces/http':{
    BusinessHttpError:class BusinessHttpError extends Error{constructor(status,code){super(code);this.status=status;this.code=code;}},
@@ -105,7 +173,7 @@ function http(){const calls=[],auth={actor},json=(body,status=200)=>Response.jso
   '@/lib/business-directory/domain.js':domain,
   '@/lib/account-directory':{
    AccountDirectoryError:portModule.AccountDirectoryError,partnerScope:portModule.partnerScope,
-   accountDirectoryPort:()=>({search:async(...args)=>{calls.push(['search',...args]);return{items:[],total:0,page:1,pageSize:8,pageCount:1};},connections:async(...args)=>{calls.push(['list',...args]);return[];},request:async(...args)=>{calls.push(['request',...args]);return{id:connectionId,status:'PENDING',created:true};},decide:async(...args)=>{calls.push(['decide',...args]);return{id:connectionId,status:'ACCEPTED'};},grantVehicle:async(...args)=>{calls.push(['grantVehicle',...args]);return{id:target,vehicleId:target,connectionId,revision:1,created:true};},revokeVehicle:async(...args)=>{calls.push(['revokeVehicle',...args]);return{id:target,revision:2,revoked:true};}})
+   accountDirectoryPort:(_client,{scope}={})=>({search:async(...args)=>{calls.push(['search',...args]);return{items:[],total:0,page:1,pageSize:8,pageCount:1};},connections:async(...args)=>{calls.push(['list',...args]);return[];},connectionPage:async(id,page,accepted)=>{calls.push(['page',scope,id,page,accepted]);return{items:[],total:0,page:1,pageSize:accepted?100:8,pageCount:1};},connectedTransporterHandles:async id=>{calls.push(['handles',scope,id]);return[];},request:async(...args)=>{calls.push(['request',...args]);return{id:connectionId,status:'PENDING',created:true};},decide:async(...args)=>{calls.push(['decide',...args]);return{id:connectionId,status:'ACCEPTED'};},grantVehicle:async(...args)=>{calls.push(['grantVehicle',...args]);return{id:target,vehicleId:target,connectionId,revision:1,created:true};},revokeVehicle:async(...args)=>{calls.push(['revokeVehicle',...args]);return{id:target,revision:2,revoked:true};}})
   }
  };
  const routes=[load('src/app/api/account-directory/route.ts',deps),load('src/app/api/account-connections/route.ts',deps),load('src/app/api/account-vehicle-shares/route.ts',deps)];
@@ -128,12 +196,33 @@ test('directory and connection HTTP reject caller identity, unknown fields and s
  assert.equal((await connections.GET(new Request(base+'/api/account-connections'))).status,401);
  assert.equal(h.calls.length,before);
 });
+test('connection HTTP pagination is opt-in, private, and bound to exact workspace and page',async()=>{
+ const h=http(),connections=h.routes[1],base='https://loadgistic.example/api/account-connections';
+ const scope={id:target,membershipRevision:4},query=`workspaceId=${scope.id}&membershipRevision=${scope.membershipRevision}`;
+ assert.deepEqual(await (await connections.GET(new Request(base))).json(),{items:[]});
+ const page=await connections.GET(new Request(`${base}?page=3&${query}`));
+ assert.equal(page.status,200);
+ assert.equal(page.headers.get('cache-control'),'private, no-store');
+ assert.deepEqual(await page.json(),{items:[],total:0,page:1,pageSize:8,pageCount:1});
+ assert.deepEqual(h.calls.at(-1),['page',scope,actor,3,false]);
+ assert.equal((await (await connections.GET(new Request(`${base}?view=accepted&page=2`))).json()).pageSize,100);
+ assert.deepEqual(h.calls.at(-1),['page',null,actor,2,true]);
+ assert.deepEqual(await (await connections.GET(new Request(`${base}?view=discovery&${query}`))).json(),{handles:[]});
+ const before=h.calls.length;
+ for(const invalid of ['page=0','page=1.5','page=01','page=abc','page=1&page=2','view=accepted','view=discovery&page=1&'+query,'page=1&actorId='+target])
+  assert.equal((await connections.GET(new Request(`${base}?${invalid}`))).status,400,invalid);
+ h.auth.actor=null;
+ assert.equal((await connections.GET(new Request(`${base}?page=1`))).status,401);
+ assert.equal(h.calls.length,before);
+});
 test('vehicle-share HTTP accepts exact vehicle commands only for the signed-in actor',async()=>{
  const h=http(),shares=h.routes[2],base='https://loadgistic.example/api/account-vehicle-shares';
  for(const body of [{action:'GRANT',connectionId,vehicleId:target,actorId:target},{action:'GRANT',connectionId,vehicleId:target,vehicles:[target]},{action:'REVOKE',grantId:target,revision:1,actorId:target}])
   assert.equal((await shares.POST(new Request(base,{method:'POST',body:JSON.stringify(body)}))).status,400);
  assert.equal((await shares.POST(new Request(base,{method:'POST',body:JSON.stringify({action:'GRANT',connectionId,vehicleId:target})}))).status,200);
  assert.deepEqual(h.calls.at(-1),['grantVehicle',actor,connectionId,target]);
+ assert.equal((await shares.POST(new Request(base,{method:'POST',body:JSON.stringify({action:'GRANT',connectionId,vehicleId:target,exclusive:false,revision:2})}))).status,200);
+ assert.deepEqual(h.calls.at(-1),['grantVehicle',actor,connectionId,target,false,2]);
  assert.equal((await shares.POST(new Request(base,{method:'POST',body:JSON.stringify({action:'REVOKE',grantId:target,revision:1})}))).status,200);
  assert.deepEqual(h.calls.at(-1),['revokeVehicle',actor,target,1]);
  const before=h.calls.length;h.auth.actor=null;

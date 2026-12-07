@@ -1,15 +1,215 @@
 # Current work and release status
 
+## December 6 — combined pilot release resumed
+
+The owner authorized About/beta copy polish, final workflow/test reconciliation,
+emulator qualification and coordinated web plus Internal/Closed Android release.
+Preparation is on `feat/pilot-launch-20261206`. Remote main/production are4d68dcd;
+hosted schema327 and both testing tracks serve1.3.2/code15. Prepare1.4.0/code16
+with328–344 and the complete qualified local workflow cohort. Older holds below
+are historical and superseded for this task; exact production authority,
+backup/recovery, source/CI, signing and installed-build gates still apply.
+See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) and protected
+`.local/release-20261206/` receipts for the active next step.
+
+December7 final preparation has current passing desktop/320px invitation,
+Tracking, map, About/beta and privacy replays, plus paired web/Expo cargo proof
+and private reviewer tasks with exact temporary-fixture cleanup. Native gates
+passed696 tests, types, lint and1,079 translation keys; the canonical Android
+export binds291 authored inputs and the actual shared runtime map. All143 local
+examples have fresh reports and one future plan; both original phone observation
+records are unchanged. Root's final quality gate passed2,131 tests without skips, source/spec/workflow
+checks and TypeScript. Fresh isolated fixture/profile-cost CI, installed Android
+and exact publication gates still need their terminal results. About installation actions
+are removed in favor of the existing navigation. No hosted release has occurred.
+
+## December 6 — task layout review across the platform
+
+The focused layout is implemented across confirmed mixed-task screens: admin
+Account/Tracking, public provider profiles, business Account/Team, document
+submission/history and native fleet editing/privacy. The source inventory
+covers 85 web and 39 registered mobile entries. Existing coherent list/detail,
+map, creation and reading tasks retain their structure.
+
+Actual final web recovery/navigation passed 12/12 at desktop/320px, followed by
+six profile/admin/language cases and two settled-map locale replays. All six
+owned business fixtures read back absent. Native compact task and private-file
+jobs passed; the full paired owner/staff web/Expo journey passed, including
+forbidden-change denial and exact fixture cleanup. Final gates passed: 2,126
+web/shared and 694 mobile tests, zero skips; web/mobile TypeScript, native lint
+and 1,079/1,079 native translations. Test-only harness repairs preserve the
+original missing-record, privacy and tenant-denial assertions.
+Managed examples refreshed twice: 143 fresh/current reports and one future plan
+each, with two real-phone observations unchanged. See the
+[task-layout review](operations/TASK_LAYOUT_REVIEW_2026-12-06.md) for source vs
+actual coverage, exact receipts and release-held gates. No production operation
+or release build is authorized by this layout request.
+
+## December 6 — compact Tracking and pilot confidence follow-up
+
+The owner's long-scrolling Tracking complaint is addressed with a compact
+shipment overview and focused Details, update, progress/proof, agreement, owner
+customer-link and completion tasks. Important approval/proof and incident
+controls stay prominent. Web provider/owner/shared and native owner/provider
+siblings retain permissions, drafts and saved-write readback. Recorded review
+also found a stale provider Unloading projection after owner approval; matching
+notification/focus/manual refresh now reconciles that record without retrying
+writes or interrupting active proof/edit tasks.
+
+Actual desktop/320px owner navigation passed 2/2; full two-actor proof, approval,
+completion mail and review passed 2/2. Provider role/task and camera-failure
+journeys passed. Final native/integrated gates completed with the broader task-layout cohort;
+see the current review above and `.local/launch-pilot-confidence-20261206/`. Six successful local QA recordings
+are indexed there. The [pilot review](operations/PILOT_LAUNCH_REVIEW_2026-12-06.md)
+recommends a small supported brokerage pilot after the exact coordinated release
+and installed-Android gates. No hosted mutation, build, publication or release
+hold removal is implied.
+
+## December 6 — business verification policy qualified locally
+
+The [business verification review](operations/BUSINESS_VERIFICATION_POLICY_2026-12-06.md)
+implements the latest owner decision: BROKER and enterprise SHIPPER networks
+require current approved business-owner National ID, business licence and
+location proof. Transporter reviews stay optional and encouraged; additional
+Live vehicles retain the existing authority safeguard. Migration 344 is local
+only. Existing agreed Tracking, Support and authorized security revocations
+remain available. Web and native share the required checklist and owner-name
+recovery; linked native Documents Back/reload now consumes its task intent safely.
+
+Actual web business journeys passed 4/4 at desktop/320 px; Expo policy/recovery
+journeys passed 4/4, and a fresh populated public/private map replay passed.
+Final gates: 2,067 web/shared and 686 native tests, zero skips; types, native
+lint, 1,080 native translations and 42 source-bound SQL rollback suites passed.
+All 143 managed examples have fresh reports and one future plan; both original
+phone observations and all temporary fixture cleanup were read back. Receipts:
+`.local/business-verification-policy-20261206/`. Installed Android remains a
+separate held gate. No commit, push, merge, remote CI, hosted mutation, signed
+build or Play publication occurred; existing release holds remain.
+
+## December 6 — additional first-customer local pass complete
+
+The [first-customer review](operations/FIRST_CUSTOMER_RECHECK_2026-12-06.md)
+completed new-business entry, beta delivery, driver/fleet reporting and recovery,
+fleet map return, shipment proof/approval/email/review and backend participant
+continuity. Repairs cover uncertain acknowledgements, stale denied editors,
+confirmed parent reloads, draft retention, focused feedback, compact accessible
+search, business identity in licence forms and native map selection on return.
+Full checks passed: 2,059 web/shared and 674 native tests, zero skips, types,
+native lint and translations. All 143 managed examples refreshed with one
+future plan; real-phone observations preserved. Exact temporary fixture cleanup
+and fresh public/private visual checks passed. Private receipts are under
+`.local/launch-customer-recheck-20261206/`. Installed Android remains a separate
+gate; production, push/merge, build and Play holds continue.
+
+## December 6 — second whole platform local review complete
+
+The owner requested another visual and task review and an explanation of the
+recurring defects. Independent web, mobile and backend lanes repaired
+sibling-form omissions, lost-response recovery, private-file delivery and
+dialog composition, plus planned-route Tracking context and shared-shipment
+Back navigation. The [second review](operations/WHOLE_APP_RECHECK_2026-12-06_R2.md)
+and [workflow procedure](operations/WORKFLOW_VERIFICATION.md) separate product
+defects from test/environment failures and track actual outcomes. Web/shared
+tests passed 2,042/2,042; native tests passed 649/649 without skips. Types, native
+lint and translations passed. All 85 web entries have replay evidence; Expo's
+39 screens have source/action review and 57 settled visual observations.
+Affected paired role journeys and final fresh Chrome/GPS checks passed. All
+143 managed vehicles have fresh capacity and one future plan; original phone
+observations were preserved. Installed Android acceptance remains separate;
+production, push/merge, build and Play holds continue.
+
+## December 6 — additional whole-platform repeat pass
+
+The new owner-requested pass inventories all 85 Next page entries, 39 Expo
+screens, nested role tasks, layouts/recovery states and 251 API route files.
+Its source coverage, settled browser evidence and remaining installed-device
+checks are recorded separately in `.local/whole-app-recheck-20261206`.
+Migrations 341–343 are installed locally only. Repairs include temporary Auth
+recovery, the retired capacity-photo upload bypass, personal-owner Support alert
+eligibility, full partner pagination/recipient reads, safe workspace conflict
+recovery, provider read-only shipper discovery, compatibility navigation,
+verification draft identity and translated compact layouts. The integrated
+replays and full quality gate are complete: 2,021 web/shared and 639 mobile tests
+passed without skips, alongside the recorded source, type, local HTTP/SQL and
+browser checks. The [whole-platform recheck](operations/WHOLE_APP_RECHECK_2026-12-06.md)
+separates source coverage from actual task evidence. Release builds and
+production remain held.
+
 ## Next combined web and Android batch
 
+The December 6 Tracking follow-up separates shipment-owner customer links from
+provider/driver operation. It adds a per-shipment, private, last-90-days activity
+view for real customer-link and opposite-side openings, retry-safe entry IDs
+and paginated server timestamps. Polling does not count as an opening. Owner
+attachment, assignment, agreements and handover stay separate. Proof delivery
+now rechecks current permission after Storage returns. Migration 340 is installed
+locally. The full web quality gate passed 1,994 tests, and the mobile suite
+passed 629. Final focused regressions, desktop/320 px role journeys, Amharic
+Expo layout, installed Android Back/foreground, and the full shipment completion
+and review replay passed. Receipts are in `.local/tracking-link-activity` and
+`.local/screen-recheck-3`. This is not a hosted deployment.
+
 Use the [release scope record](operations/RELEASE_SCOPE_REGISTER.md) for the
-combined candidate and its remaining release checks. The current web release is
-`82a4a03`. The combined candidate is in local review against schema 327. The
+combined candidate and its remaining release checks. The last recorded web release reference is
+`82a4a03`; recheck the deployed version before any promotion. The combined
+candidate is in local review against schema 344; the earlier Tracking-only
+qualification targeted schema 340. The
 December 4 pass checked actual web and Android workflows and corrected issues
 in Discover, Dispatch, Tracking Trust, Featured and installation. Exact signed
 Android verification, hosted changes and publication remain open. The example-only
 marketing staff role and retirement of non-location simulation are outside this
 batch.
+
+The December 5 local pass keeps Discover search available across a temporary
+refresh failure, preserves a selected transporter through business signup, and
+adds two-way partner invitations. Provider Tracking can page and search by its
+reference. A refreshed Tracking record clears sharing controls for links revoked
+in another tab. Support retains the specific Tracking interruption when that case
+opens the support form and shows the saved closure in the conversation. The
+[workflow edge case register](operations/WORKFLOW_EDGE_CASES.md) records local
+evidence and open field checks.
+
+The next local recheck focused on interrupted work. Discover restores the
+previous map view on browser Back. Partner invitation results lead to the
+workspace that sent the request. Browser Tracking revalidates the original
+recipient grant before showing a shipment after a tab or history change.
+Drivers retain a staged milestone photo if a browser save cannot be confirmed,
+and refresh reads the saved stage before enabling another attempt. The
+[workflow edge case register](operations/WORKFLOW_EDGE_CASES.md) tracks the
+desktop, phone browser and Expo replays and remaining device checks.
+
+## December 6 — repeated screen and interaction audit
+
+The local audit now includes public/business, provider/driver/fleet, Admin and
+Support workflows, record navigation, interruption recovery and localization.
+The detailed route inventories and browser/Expo evidence are in
+`.local/screen-recheck-3/{PUBLIC-BUSINESS,PROVIDER-OPERATIONS,MOBILE}.md`.
+These record actual task replays separately from source coverage and Android
+installation evidence; they do not claim that every possible combination ran.
+
+Vehicles keeps its default List and offers a Map of the same owned roster and
+filters. Selection stays on that map; management and Tracking preserve the
+selected vehicle and return context. Polling rejects a different authenticated
+actor and malformed nested data. Public Discovery requires preferred route or
+area coverage for a vehicle pin, while keeping its basic listing available.
+Coincident current, planned and preferred geometry uses separate display lanes
+and closest-line touch selection without changing saved coordinates or privacy.
+
+The final route decision is one current route plus one future planned route.
+Future percentages are reserved space. Continue and Start remain deliberate,
+with current-space confirmation and independent shipment milestones. Cargo-space
+photos and the photo filter refer only to the exact current route. Migrations
+338 and 339 passed local rollback checks and are applied locally. All 143
+managed example reports refreshed with one upcoming route; 141 simulated
+locations refreshed while two existing phone observations retained their true
+capture times. History and stored photos remain intact.
+
+Production, merges, signed Android builds and store publication remain on hold.
+Local gates passed: 1,978 web/shared and 622 mobile tests, both type checks,
+focused mobile lint, source/spec/workflow checks, desktop/phone/Expo reviews and
+the Android driver/fleet scenarios. Reconcile the release scope and complete the
+remaining signed-artifact/field qualification before requesting an exact-source
+release decision.
 
 ## December 4 — Transport Network and Android release candidate
 
@@ -2155,7 +2355,7 @@ and separate [main CI43352081887](https://github.com/falmata-tech/loadgistic/act
 each passed all16 exact required jobs on attempt1. Main's12 isolated Supabase
 starts passed with the reservation guard. The independent Operations proof and
 earlier admin focus each passed three desktop/three phone repetitions, no retries
-or skips. PR36 preview6af66dd67c93c0214a4ce0fa verified all8 final function ZIPs
+or skips. PR36 preview6af66dd67c93c0214a4ce0fa verified all 8 final function ZIPs
 on adapter5.16.6, zero private entries, and passed scanning2257 files.
 
 [Source workflow43355866914](https://github.com/falmata-tech/loadgistic/actions/runs/43355866914)
@@ -2197,7 +2397,7 @@ receipt limits below remain explicit.
 63cbb868b6521e2c02a94e893013eaaa847ef3b5 after all16 exact-head jobs in
 [CI43340452362](https://github.com/falmata-tech/loadgistic/actions/runs/43340452362)
 passed. Its actual Netlify preview6af65f2dee0414fbc504e277/adapter5.16.6 verified
-all8 final function ZIPs before deployment. Main/tree readback matches the
+all 8 final function ZIPs before deployment. Main/tree readback matches the
 qualified tree683324acaf01b19864794b3f47e002f69ddb3ae5.
 
 Netlify production branch is now production, saved and independently read back;

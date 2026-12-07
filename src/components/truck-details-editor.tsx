@@ -5,9 +5,10 @@ import {VEHICLE_CONFIGURATIONS} from '@/lib/vehicle-configurations';
 import {WorkspaceTaskDialog} from './workspace-task-dialog';
 
 interface EditableTruck {id:string;make:string|null;model:string|null;plate:string|null;cargo_configuration:string;trailer_interchangeable:boolean;use_basis?:string|null}
-export function TruckDetailsEditor({vehicle}:{vehicle:EditableTruck}){
+export function TruckDetailsEditor({vehicle,returnTo}:{vehicle:EditableTruck;returnTo?:string}){
   return <WorkspaceTaskDialog title="Edit vehicle details" triggerLabel="Edit vehicle details" icon={<Pencil aria-hidden="true"/>}>
     <form action={`/api/fleet/vehicles/${vehicle.id}/details`} method="post" className="form-grid">
+      {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
       <div className="form-group"><label htmlFor="edit-truck-make"><Text message="Make"/></label><input id="edit-truck-make" name="make" defaultValue={vehicle.make||''} required minLength={2} maxLength={60}/></div>
       <div className="form-group"><label htmlFor="edit-truck-model"><Text message="Model"/></label><input id="edit-truck-model" name="model" defaultValue={vehicle.model||''} required minLength={1} maxLength={60}/></div>
       <div className="form-group"><label htmlFor="edit-truck-plate"><Text message="Plate number"/></label><input id="edit-truck-plate" name="plate" defaultValue={vehicle.plate||''} required minLength={2} maxLength={32}/></div>

@@ -78,7 +78,7 @@ changing the other weekday themes still needs a separate decision.
    with those generated slots; edit start/end times and inspect the timeline. Gaps
    before, between and after trucks become mentions, at most four and two minutes
    each. Keep the full 08:30–12:00 window covered. Schedule sponsors under
-   **Manage sponsors**; truck selection does not create sponsorship agreements.
+   **Sponsors**. Vehicle selection does not create sponsorship agreements.
 4. Save draft to keep the day private; **Publish this day** makes it public.
 5. Open the public programme to confirm the published presentation.
 

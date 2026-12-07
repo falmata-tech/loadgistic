@@ -2,7 +2,7 @@ export type BusinessKind='BROKER'|'SHIPPER'|'RECEIVER';
 export type BusinessMemberRole='OWNER'|'ADMIN'|'STAFF';
 export type BusinessPermissions={capacity:boolean;tracking:boolean;team:boolean;owner:boolean};
 export interface BusinessWorkspaceSummary {
- id:string;name:string;handle:string;kind:BusinessKind;city:string|null;version:number;
+ id:string;name:string;handle:string;kind:BusinessKind;city:string|null;cityPlaceRef?:string|null;version:number;
  actorId:string;actorRole:'CUSTOMER';membershipRole:BusinessMemberRole;membershipRevision:number;permissions:BusinessPermissions;
 }
 export interface BusinessInvitation {
@@ -19,9 +19,10 @@ export interface BusinessPendingInvitation {
 }
 export interface BusinessWorkspaceDirectory {workspace:BusinessWorkspaceSummary;members:BusinessMember[];invitations:BusinessPendingInvitation[]}
 export interface BusinessPublicIdentity {id:string;name:string;handle:string;kind:BusinessKind;city:string|null}
-export interface BusinessCreateInput {name:string;handle:string;kind:BusinessKind;city?:string|null}
+type BusinessOfficeCity={cityPlaceRef?:string|null;city?:string|null};
+export type BusinessCreateInput={name:string;handle:string;kind:BusinessKind}&BusinessOfficeCity;
 export type BusinessCommand =
- | {action:'UPDATE_DETAILS';expectedVersion:number;name:string;city:string|null}
+ | ({action:'UPDATE_DETAILS';expectedVersion:number;name:string}&BusinessOfficeCity)
  | {action:'INVITE';expectedVersion:number;email:string;role:'ADMIN'|'STAFF';capacity:boolean;tracking:boolean}
  | {action:'UPDATE_MEMBER';expectedVersion:number;userId:string;role:'ADMIN'|'STAFF';capacity:boolean;tracking:boolean;active:boolean}
  | {action:'REMOVE_MEMBER'|'TRANSFER_OWNERSHIP';expectedVersion:number;userId:string}

@@ -3,6 +3,7 @@ import {normalizePublicAccountIdentity} from '../provider-public-identity.js';
 import {commitPrivateUpload} from '../private-upload-commit.js';
 import {readPrivateUpload,removePrivateUpload,storePrivateUpload} from '../private-storage.js';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
+import {readAuthorizedPrivateFile} from '../authorized-private-file.js';
 
 const MANAGED_ERRORS=[
   'FORBIDDEN','SUBSCRIPTION_ACCESS_REQUIRED','NOT_FOUND','LOCALITY_REQUIRED','BASE_LOCATION_REQUIRED',
@@ -99,12 +100,12 @@ export async function removeSupabaseProviderProfileImage(user){
 // Authorize through the managed workspace before reading an owner's unpublished image.
 // The page ID comes from the actor-scoped RPC, never from a client parameter.
 export async function readSupabaseOwnProviderProfileImage(user){
-  const page=await getSupabaseOwnCompanyPage(user);
-  if(!page?.id||!page.profile_image_is_custom)return null;
-  const {data,error}=await createSupabaseAdminClient().from('company_pages')
-    .select('profile_image_path,profile_image_mime').eq('id',page.id).maybeSingle();
-  if(error)throw new Error('SUPABASE_PROVIDER_IMAGE_READ_FAILED',{cause:error});
-  if(!data?.profile_image_path)return null;
-  const bytes=await readPrivateUpload(data.profile_image_path);
-  return bytes?{bytes,mimeType:data.profile_image_mime}:null;
+  return readAuthorizedPrivateFile(async()=>{
+    const page=await getSupabaseOwnCompanyPage(user);
+    if(!page?.id||!page.profile_image_is_custom)return null;
+    const {data,error}=await createSupabaseAdminClient().from('company_pages')
+      .select('profile_image_path,profile_image_mime').eq('id',page.id).maybeSingle();
+    if(error)throw new Error('SUPABASE_PROVIDER_IMAGE_READ_FAILED',{cause:error});
+    return data?.profile_image_path?{file_path:data.profile_image_path,mime_type:data.profile_image_mime}:null;
+  },{read:readPrivateUpload});
 }

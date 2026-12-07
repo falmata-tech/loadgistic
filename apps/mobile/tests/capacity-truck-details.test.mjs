@@ -51,6 +51,18 @@ test('vehicle actions retain the profile and use only published callback phones'
   assert.equal(action.props.accessibilityLabel,'Call transporter');await action.props.onPress();assert.equal(c.calls.at(-1),'tel:+251911111111');
  }
 });
+test('Start Tracking and the single authorized callback lead the private vehicle actions',()=>{
+ const c=components(),trackingHref='/business-tracking?workspace=authorized-workspace';
+ const actions=nodes(c.CapacityTruckContact({truck:fixture({contact_phone:'+251911111111'}),profile:true,inline:true,trackingHref}));
+ const call=actions.filter(node=>node.type==='Pressable'&&node.props.accessibilityRole==='button');
+ assert.equal(call.length,1);
+ assert.equal(call[0].props.accessibilityLabel,'Call driver');
+ const links=actions.filter(node=>node.type==='Link');
+ assert.equal(links[0].props.href,trackingHref);
+ assert.equal(Array.isArray(links[0].children[0].props.style),false);
+ assert.match(text(links[0]),/Start Tracking/);
+ assert.match(text(links[1]),/Vehicle capacity profile/);
+});
 test('the capacity header keeps concise public identity and portrait without location or contact prose',()=>{
  const c=components(),truck=fixture({capacity_confirmation_needed:true}),tree=c.CapacityTruckDetails({truck,showAvailability:true}),all=nodes(tree);
  assert.equal(all.filter(node=>node.type==='Text'&&text(node)==='Public first name · @public-provider').length,1);

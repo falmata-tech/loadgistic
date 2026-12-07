@@ -6,6 +6,7 @@ import {normalizePersonalName} from './personal-identity.js';
 export const MANAGED_SIGNUP_COOKIE='lg_provider_signup';
 export const MANAGED_SIGNUP_MAX_AGE_SECONDS=15*60;
 export const MANAGED_SIGNUP_ERROR='We could not create the transporter account. Please try again.';
+export const FLEET_REVIEW_REQUIRED='Fleet accounts require review. Use your transporter account to submit business documents, then contact Loadgistic Support.';
 
 const ACCOUNT_TYPES=new Set(['TRANSPORT_COMPANY','OWNER_OPERATOR','SELF_MANAGED_DRIVER']);
 
@@ -58,6 +59,12 @@ export function normalizeProviderSignupInput(input={}){
   const callback=Object.hasOwn(input,'publicCallbackPhone')?input.publicCallbackPhone:undefined;
   if(callback!==undefined&&(!structured||applicationType==='TRANSPORT_COMPANY'||typeof callback!=='string'||callback.trim().length>32||(callback.trim()!==''&&(!/^[0-9+() .-]+$/.test(callback.trim())||callback.replace(/\D/g,'').length<7))))return {ok:false,error:'Enter a valid public phone number.'};
   return {ok:true,input:{...identity,name,businessName,phone,applicationType:independentOperatingModel(applicationType),notes,...(structured?{firstName,lastName}:{}),...(unified?{drivesTruck:input.drivesTruck}:{}),...(callback!==undefined?{publicCallbackPhone:callback.trim()}:{})}};
+}
+
+export function normalizePublicProviderSignupInput(input){
+  const result=normalizeProviderSignupInput(input);
+  if(result.ok&&result.input?.applicationType==='TRANSPORT_COMPANY')return {ok:false,error:FLEET_REVIEW_REQUIRED};
+  return result;
 }
 
 export async function prepareManagedProviderSignup(input,token){

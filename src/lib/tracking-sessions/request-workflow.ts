@@ -13,12 +13,12 @@ function requestFailureMessage(error:unknown){
  return 'Could not load Tracking sessions. Please try again.';
 }
 
-export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string,initialQuery=''){
+export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string,initialQuery='',initialVehicleId?:string){
  const [query,setQueryValue]=React.useState(''),[searched,setSearched]=React.useState(false),[target,setTarget]:[z.infer<typeof targetResult>|null,(x:z.infer<typeof targetResult>|null)=>void]=React.useState(null as z.infer<typeof targetResult>|null);
  const [incoming,setIncoming]:[Incoming[],(x:Incoming[]|((rows:Incoming[])=>Incoming[]))=>void]=React.useState([] as Incoming[]),[shipment,setShipment]=React.useState('');
  const [busy,setBusy]=React.useState(true),[error,setError]=React.useState('');
- const generation=React.useRef(0),locked=React.useRef(false);
- const run=React.useCallback(async(command:RequestCommand)=>{
+ const generation=React.useRef(0),locked=React.useRef(false),keepRouteVehicle=React.useRef(false);
+ const run=React.useCallback(async(command:RequestCommand,vehicleId?:string)=>{
   if(locked.current)return;
   const current=++generation.current;locked.current=true;setBusy(true);setError('');
   try{
@@ -28,16 +28,34 @@ export function useTrackingRequests(send:SendTrackingRequest,sessionId?:string,i
     case 'INBOX':setIncoming(incomingResult.parse(response));break;
     case 'DECLINE':if(response!==true)throw Error();setIncoming(rows=>rows.filter(row=>row.id!==command.sessionId));break;
     case 'ACCEPT':setShipment(acceptedResult.parse(response).shipmentId);setIncoming(rows=>rows.filter(row=>row.id!==command.sessionId));break;
-    default:setTarget(targetResult.parse(response));setSearched(command.action==='SEARCH'&&command.query.trim().length>=2);break;
+    default:{
+     const result=targetResult.parse(response);
+     setTarget(vehicleId?{...result,items:result.selected?[]:result.items.filter(row=>row.vehicleId===vehicleId)}:result);
+     setSearched(command.action==='SEARCH'&&command.query.trim().length>=2&&!(vehicleId&&result.selected));
+     break;
+    }
    }
   }catch(failure){if(current===generation.current){setError(requestFailureMessage(failure));setIncoming([]);setTarget(null);}}
   finally{if(current===generation.current){locked.current=false;setBusy(false);}}
  },[send]);
- const refresh=React.useCallback(()=>run(sessionId?{action:'SEARCH',sessionId,query:''}:{action:'INBOX'}),[run,sessionId]);
- React.useEffect(()=>{setShipment('');setQuery(initialQuery);setIncoming([]);setTarget(null);void refresh();return()=>{generation.current++;locked.current=false;};},[refresh,initialQuery]);
+ const refresh=React.useCallback(()=>{
+  if(!sessionId)return run({action:'INBOX'});
+  const vehicleId=keepRouteVehicle.current?initialVehicleId:undefined;
+  return run({action:'SEARCH',sessionId,query:vehicleId?initialQuery:''},vehicleId);
+ },[run,sessionId,initialQuery,initialVehicleId]);
+ React.useEffect(()=>{
+  setShipment('');setQueryValue(initialQuery);setIncoming([]);setTarget(null);
+  keepRouteVehicle.current=Boolean(initialVehicleId);
+  void refresh();
+  return()=>{generation.current++;locked.current=false;};
+ },[refresh,initialQuery,initialVehicleId]);
  function setQuery(value:string){setQueryValue(value);setSearched(false);setTarget(target?{...target,items:[]}:null);}
  return {query,setQuery,searched,target,incoming,shipment,busy,error,refresh,
-  search:()=>sessionId&&run({action:'SEARCH',sessionId,query}),
+  search:()=>{
+   if(!sessionId)return;
+   keepRouteVehicle.current=false;
+   return run({action:'SEARCH',sessionId,query});
+  },
   select:(row:Target)=>sessionId&&target&&run({action:'SELECT',sessionId,vehicleId:row.vehicleId,driverId:row.driverId,revision:target.revision}),
   withdraw:()=>sessionId&&target?.selected&&run({action:'WITHDRAW',sessionId,revision:target.revision}),
   decline:(row:Incoming)=>run({action:'DECLINE',sessionId:row.id,revision:row.revision}),

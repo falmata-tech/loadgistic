@@ -4,6 +4,7 @@ import {z} from 'zod';
 import {createSupabaseAdminClient} from './supabase-adapter.js';
 import {createPrivateUploadReference,storePrivateUpload,removePrivateUpload,readPrivateUpload} from './private-storage.js';
 import {privateUploadMaxBytes} from './upload-policy.js';
+import {readAuthorizedPrivateFile} from './authorized-private-file.js';
 
 const uuid=z.string().uuid();
 const rows=z.array(z.object({id:uuid,file_path:z.string()})).max(20);
@@ -38,11 +39,13 @@ export async function sendSupportAttachment(user,conversationId,body,file){
 }
 export async function readSupportAttachment(user,conversationId,attachmentId){
   if(!uuid.safeParse(conversationId).success||!uuid.safeParse(attachmentId).success)throw new Error('NOT_FOUND');
-  const data=await command(createSupabaseAdminClient(),'support_attachment_file',{actor_user_id:user.id,target_conversation_id:conversationId,attachment_id:attachmentId});
-  if(!data)throw new Error('NOT_FOUND');
-  const file=z.object({file_path:z.string(),mime_type:z.enum(['image/jpeg','image/png','image/webp','application/pdf']),original_name:z.string().max(160)}).parse(data);
-  const bytes=await readPrivateUpload(file.file_path,{timeoutMs:30000});if(!bytes)throw new Error('NOT_FOUND');
-  return {bytes,mimeType:file.mime_type,originalName:file.original_name};
+  const client=createSupabaseAdminClient();
+  const file=await readAuthorizedPrivateFile(async()=>{
+    const data=await command(client,'support_attachment_file',{actor_user_id:user.id,target_conversation_id:conversationId,attachment_id:attachmentId});
+    return data?z.object({file_path:z.string(),mime_type:z.enum(['image/jpeg','image/png','image/webp','application/pdf']),original_name:z.string().max(160)}).parse(data):null;
+  },{read:readPrivateUpload,readOptions:{timeoutMs:30000}});
+  if(!file)throw new Error('NOT_FOUND');
+  return file;
 }
 export async function cleanupSupportAttachments(limit=20,{client=createSupabaseAdminClient(),remove=reference=>removePrivateUpload(reference,{timeoutMs:30000})}={}){
   const data=await command(client,'claim_support_attachment_cleanup',{requested_limit:Math.max(1,Math.min(20,Math.trunc(Number(limit))||20))});

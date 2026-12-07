@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import {cleanupFixtureProofs,fixtureProofPaths} from './e2e/tracking-proof-cleanup.mjs';
 
 function fixture(){
-  const event={id:'event',shipment_id:'shipment',created_by:'actor',status:'LOADING',proof_mime_type:'image/png',
-    proof_storage_path:'supabase://shipment-proof/tracking-proof/2026-10-20/12345678-1234-1234-1234-123456789abc.png'};
+  const event={id:'event',shipment_id:'shipment',created_by:'actor',status:'LOADING',proof_mime_type:'image/jpeg',
+    proof_storage_path:'supabase://shipment-proof/tracking-proof/2026-10-20/12345678-1234-1234-1234-123456789abc.jpg'};
   return {actor:{id:'actor',provider_profile_id:'provider',email:'fixture-12345678@loadgistic.local'},vehicleId:'vehicle',
     shipment:{id:'shipment',created_by:'actor',provider_profile_id:'provider',provider_organization_id:null,assigned_vehicle_id:'vehicle',assigned_driver_user_id:'actor'},
     events:[event],references:[{id:event.id,shipment_id:event.shipment_id,proof_storage_path:event.proof_storage_path}]};
 }
 
-test('proof cleanup plans only the exact synthetic pair and private browser-upload PNGs',()=>{
-  assert.deepEqual(fixtureProofPaths(fixture()),['tracking-proof/2026-10-20/12345678-1234-1234-1234-123456789abc.png']);
+test('proof cleanup plans only the exact synthetic pair and private camera JPEGs',()=>{
+  assert.deepEqual(fixtureProofPaths(fixture()),['tracking-proof/2026-10-20/12345678-1234-1234-1234-123456789abc.jpg']);
   const empty=fixture();empty.events=[];empty.references=[];assert.deepEqual(fixtureProofPaths(empty),[]);
 });
 

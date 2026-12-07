@@ -19,7 +19,7 @@ export function ExampleVisibilitySetting({initial}:{initial:boolean}){
   }catch{setFailed(true);}
   finally{setSaving(false);}
  }
- return <div className={styles.preference}>
+ return <div className={styles.preference} aria-busy={saving}>
   <label className={styles.row}>
    <span><strong><Text message="Hide example accounts"/></strong><small><Text message="Show real accounts in Discover, Dispatch, Featured and partner lists."/></small></span>
    <input type="checkbox" role="switch" checked={hidden} disabled={saving} onChange={event=>void change(event.currentTarget.checked)}/>

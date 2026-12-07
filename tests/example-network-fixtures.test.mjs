@@ -21,7 +21,7 @@ test('binding selected fixture scenarios never supplies implicit target IDs',()=
   assert.equal(bound.ids.vehicle,'c20f7238-5bb7-41d2-aa59-dbfcd530c77b');
   assert.equal(bound.ids.profile,null);
   assert.equal(bound.space,45);
-  assert.deepEqual(bound.plans.map(p=>p.reserved),[65,100]);
+  assert.deepEqual(bound.plans.map(p=>p.reserved),[100]);
 });
 
 test('each demo fleet has vehicle-specific public corridors with stable service coverage',()=>{

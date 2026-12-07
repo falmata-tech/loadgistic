@@ -1,4 +1,5 @@
 'use client';
+import {DisclosureSummary} from '@/components/disclosure-summary';
 import dynamic from 'next/dynamic';
 import React from 'react';
 import {Text} from './localization';
@@ -19,7 +20,7 @@ export function ManualTruckLocation({point,initialCenter=null,onChange,disabled=
   typing.current=true;typedPoint.current=next;onChange(next);
  }
  return <div><p className="meta"><Text message="Tap the map to choose the vehicle’s location."/></p><Picker point={point} initialCenter={initialCenter} onChange={value=>{if(!disabled)onChange(value);}}/>
-  <details><summary><Text message="Enter coordinates"/></summary><div className="form-grid">
+  <details><DisclosureSummary><Text message="Enter coordinates"/></DisclosureSummary><div className="form-grid">
    <label><Text message="Latitude"/><input type="number" aria-label="Latitude" min={-90} max={90} step="any" value={latitude} disabled={disabled} onChange={event=>coordinates(event.target.value,longitude)}/></label>
    <label><Text message="Longitude"/><input type="number" aria-label="Longitude" min={-180} max={180} step="any" value={longitude} disabled={disabled} onChange={event=>coordinates(latitude,event.target.value)}/></label>
   </div></details></div>;

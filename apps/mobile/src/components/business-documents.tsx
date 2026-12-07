@@ -1,33 +1,93 @@
-import {useRef,useState} from 'react';
-import { Text, View } from 'react-native';
+import {useEffect,useRef,useState} from 'react';
+import {StyleSheet,Text,View} from 'react-native';
+import {router} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
 import {useLanguage} from '../localization/provider';
 import { Button, Copy, ErrorText, Field, palette, LoadingSpinner } from './ui';
 import {Choices} from './choices';
+import {DocumentUploadView} from './document-upload-view';
 import {DatePicker} from './date-picker';
 import {FilePicker,PrivateFile,uploadBody,useFileSelection} from './private-file';
 import {BusinessDocumentBadges} from './business-directory';
-import {businessDocumentLabel,parseBusinessDocuments} from '../../../../src/lib/business-directory/client-contract.js';
+import {AppIcon} from './app-icon';
+import {businessDocumentLabel,businessDocumentRequestState,businessVerificationReview,parseBusinessDocuments} from '../../../../src/lib/business-directory/client-contract.js';
 import type {BusinessDocumentsView} from '../../../../src/lib/business-directory/contracts';
+import {ApiError} from '../api/response';
+import {SubmittedDocuments} from './submitted-documents';
 
-export function BusinessDocuments({workspaceId,canManage,summary=false}:{workspaceId:string;canManage:boolean;summary?:boolean}){
+export function BusinessDocuments({workspaceId,canManage,summary=false,verificationRequired=false,activation=false,onApproved}:{workspaceId:string;canManage:boolean;summary?:boolean;verificationRequired?:boolean;activation?:boolean;onApproved?:()=>unknown}){
  const account=useAccount(),{t}=useLanguage(),query=useAccountQuery<unknown>(`/api/business-workspaces/${workspaceId}/documents`);
  let data:BusinessDocumentsView|null=null,invalid='';try{if(query.data)data=parseBusinessDocuments(query.data,workspaceId,canManage);}catch{invalid=t('Could not load workspace details. Please try again.');}
- return <View style={{gap:16}}><ErrorText message={query.error||invalid}/>{query.loading&&<LoadingSpinner/>}{data&&<BusinessDocumentBadges documents={data.documents}/>}
-  {!summary&&data&&canManage&&<><Copy message="Documents are private and reviewed by Loadgistic administrators."/><Copy message="Optional verification"/><Submit key={`${workspaceId}:${data.subjects[0]?.allowedTypes.join(',')}`} data={data} reload={query.reloadConfirmed}/><Text style={{fontSize:17,fontWeight:'700',color:palette.ink}}>{t('Request history')}</Text>{data.requests.length?data.requests.map(request=><View key={request.id} style={{gap:8,paddingVertical:12,borderTopWidth:1,borderColor:palette.border}}><Text style={{fontSize:15,fontWeight:'600',color:palette.ink}}>{request.name}</Text><Copy>{t(businessDocumentLabel(request.type))} · {t(request.stale?'Account details changed':request.status==='PENDING'?'Awaiting review':request.status==='APPROVED'?'Loadgistic reviewed':request.status==='MORE_INFO'?'More information requested':'Not approved')}</Copy>{!!request.note&&<Copy>{request.note}</Copy>}{request.hasFile&&<PrivateFile label={t('Open private document')} load={()=>account.request(`/api/mobile/verification/${request.id}`)}/>}</View>):<Copy message="No submitted documents"/>}</>}
-  <Button secondary message="Refresh documents" busy={query.loading} onPress={()=>{void query.reload();}}/>
+ const required=verificationRequired||activation,review=required&&data?businessVerificationReview(data):null;
+ const ready=Boolean(activation&&review?.approved&&!query.error&&!invalid&&!query.loading&&!query.refreshing);
+ useEffect(()=>{if(ready)void onApproved?.();},[ready,onApproved]);
+ return <View style={[styles.panel,activation&&styles.activation]}><ErrorText message={query.error||invalid}/>{query.loading&&<LoadingSpinner/>}
+  {activation&&<Text accessibilityRole="header" style={styles.heading}>{t('Activate your dispatch network')}</Text>}
+  {!!data&&!summary&&<View style={styles.identity}><Text style={styles.name}>{data.name}</Text><Text style={styles.handle}>@{data.handle}</Text></View>}
+  {review?<View accessibilityLiveRegion="polite" style={styles.checklist}><Text accessibilityRole="header" style={styles.label}>{t('Required business documents')}</Text>{review.requirements.map(item=><View key={item.type} testID={`business-document-${item.type}`} style={styles.requirement}>
+   <AppIcon name={item.label==='Approved'?'check':item.type==='IDENTITY'?'user':item.type==='BUSINESS_ADDRESS'?'pin':'document'} size={19} color={palette.blue}/>
+   <View style={styles.requirementBody}><Text style={styles.label}>{t(businessDocumentLabel(item.type))}</Text><Text style={[styles.status,item.label==='Approved'&&styles.approved]}>{t(item.label)}</Text>{!!item.request?.note&&<Copy>{item.request.note}</Copy>}</View>
+  </View>)}</View>:data&&<BusinessDocumentBadges documents={data.documents}/>}
+  {activation&&review&&!review.approved&&<Copy message="Submit all three business documents for review to activate your network."/>}
+  {!activation&&!summary&&data&&canManage&&<><Copy message="Documents are private and reviewed by Loadgistic administrators."/>{!required&&<Copy message="Optional verification"/>}</>}
+  {data&&canManage&&!summary&&<Submit key={`${account.session?.user.id}:${workspaceId}`} data={data} reload={query.reloadConfirmed}/>}
+  {!activation&&!summary&&data&&canManage&&<SubmittedDocuments subject={`${data.name} · @${data.handle}`}>{data.requests.length?data.requests.map(request=><View key={request.id} style={styles.history}><Text style={styles.label}>{request.name}</Text><Copy>{t(businessDocumentLabel(request.type))} · {t(businessDocumentRequestState(request))}</Copy>{!!request.note&&<Copy>{request.note}</Copy>}{request.hasFile&&<PrivateFile label={t('Open private document')} load={()=>account.request(`/api/mobile/verification/${request.id}`)}/>}</View>):<Copy message="No submitted documents"/>}</SubmittedDocuments>}
+  <Button secondary message={activation?'Check review status':'Refresh documents'} busy={query.loading||query.refreshing} onPress={()=>{void query.reload();}}/>
  </View>;
 }
 function Submit({data,reload}:{data:BusinessDocumentsView;reload:()=>Promise<boolean>}){
- const account=useAccount(),{t}=useLanguage(),selection=useFileSelection(),[open,setOpen]=useState(false),[type,setType]=useState(''),[name,setName]=useState(''),[expiry,setExpiry]=useState(''),[busy,setBusy]=useState(false),[saved,setSaved]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),lock=useRef(false);
+ const account=useAccount(),{t}=useLanguage(),selection=useFileSelection(),[open,setOpen]=useState(false),[type,setType]=useState(''),[name,setName]=useState(''),[expiry,setExpiry]=useState(''),[busy,setBusy]=useState(false),[readback,setReadback]=useState<''|'SAVED'|'UNKNOWN'>(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),lock=useRef(false);
  const allowed=data.subjects[0]?.allowedTypes||[];
- async function submit(){if(lock.current||!saved&&(!selection.file||!type||!name.trim()))return;lock.current=true;setBusy(true);setError('');
-  try{
-   if(!saved){await account.request(`/api/business-workspaces/${data.workspaceId}/documents`,uploadBody({verificationType:type,documentName:name.trim(),expiresOn:expiry},selection.file!));setSaved(true);selection.setFile(null);}
-   if(!await reload())throw Error(t('Your change was saved. Reload to see the latest details.'));
-   setSaved(false);setOpen(false);setName('');setType('');setExpiry('');setNotice(t('Document submitted for review.'));
-  }catch(problem){setError(problem instanceof Error?problem.message:t('Could not confirm submission. Refresh documents before trying again.'));}finally{lock.current=false;setBusy(false);}
+ const [nameRequired,setNameRequired]=useState(false);
+ const verificationType=type,validType=allowed.some(candidate=>candidate===verificationType);
+ const ownerNameMissing=verificationType==='IDENTITY'&&(!data.managerName?.trim()||nameRequired);
+ function changeType(next:string){
+  if(lock.current||next===type)return;
+  setType(next);setName('');setExpiry('');selection.setFile(null);setError('');
  }
- return <View style={{gap:12}}><ErrorText message={error}/>{!!notice&&<Copy>{notice}</Copy>}{saved?<><Copy message="Your change was saved. Reload to see the latest details."/><Button secondary message="Reload saved change" busy={busy} onPress={()=>{void submit();}}/></>:open?<><Copy message="Document type"/><Choices value={type} options={allowed.map(id=>({id,label:t(businessDocumentLabel(id))}))} onChange={setType} disabled={busy}/><Field message="Document name" value={name} onChangeText={setName} maxLength={150} editable={!busy}/><DatePicker message="Expires on (optional)" value={expiry} onChange={setExpiry} min={new Date().toISOString().slice(0,10)} disabled={busy}/><FilePicker file={selection.file} onChange={selection.setFile} disabled={busy}/><Button message="Send for review" busy={busy} disabled={!type||!name.trim()||!selection.file} onPress={()=>{void submit();}}/><Button secondary message="Cancel" disabled={busy} onPress={()=>{setOpen(false);setType('');setName('');setExpiry('');selection.setFile(null);setError('');}}/></>:allowed.length?<Button message="Submit a document" onPress={()=>{setOpen(true);setNotice('');}}/>:<Copy message="No documents to submit"/>}</View>;
+ async function submit(){if(lock.current||!readback&&(!selection.file||!validType||!name.trim()||ownerNameMissing))return;lock.current=true;setBusy(true);setError('');
+  try{
+   if(!readback){
+    const result=await account.request(`/api/business-workspaces/${data.workspaceId}/documents`,uploadBody({verificationType,documentName:name.trim(),expiresOn:expiry},selection.file!)) as {ok?:boolean};
+    if(result?.ok!==true)throw TypeError();
+    setReadback('SAVED');selection.setFile(null);
+   }
+   if(!await reload()){
+    setError(t(readback==='UNKNOWN'?'Could not confirm submission. Refresh documents before trying again.':'Your change was saved. Reload to see the latest details.'));
+    return;
+   }
+   setReadback('');setOpen(false);
+   if(readback==='UNKNOWN')setError(t('Could not confirm submission. Check your documents before sending it again.'));
+   else{setName('');setType('');setExpiry('');setNotice(t('Document submitted for review.'));}
+  }catch(problem){
+   if(problem instanceof ApiError&&problem.code==='BUSINESS_MANAGER_NAME_REQUIRED'){
+    setNameRequired(true);setError('');return;
+   }
+   const uncertain=!(problem instanceof ApiError)||[0,401,403,404,408,409,410].includes(problem.status)||problem.status>=500;
+   if(uncertain&&!readback)setReadback('UNKNOWN');
+   setError(uncertain?t('Could not confirm submission. Refresh documents before trying again.'):problem.message);
+  }finally{lock.current=false;setBusy(false);}
+ }
+ function close(){
+  if(lock.current)return;
+  if(readback){setOpen(false);return;}
+  setOpen(false);setType('');setName('');setExpiry('');selection.setFile(null);setError('');
+ }
+ if(!open)return <View style={{gap:12}}><ErrorText message={error}/>{!!notice&&<Copy>{notice}</Copy>}
+  {allowed.length||readback?<Button message="Submit a document" onPress={()=>{setOpen(true);setNotice('');}}/>:<Copy message="No documents to submit"/>}
+ </View>;
+ return <DocumentUploadView title="Submit a document" subject={[data.name,data.handle?'@'+data.handle:''].filter(Boolean).join(' · ')} cancel="Cancel" busy={busy} onClose={close}>
+  <ErrorText message={error}/>
+  {readback?<Button secondary message={readback==='SAVED'?'Reload saved change':'Refresh documents'} busy={busy} onPress={()=>{void submit();}}/>:<>
+   <Copy message="Document type"/><Choices value={type} options={allowed.map(id=>({id,label:t(businessDocumentLabel(id))}))} onChange={changeType} disabled={busy}/>
+   {ownerNameMissing?<><Copy message="Add your first name in Account details before submitting your National ID."/><Button secondary message="Edit account details" disabled={busy} onPress={()=>{if(lock.current)return;close();setNameRequired(false);router.push('/account-details');}}/></>:<>
+   <Field message="Document name" value={name} onChangeText={setName} maxLength={150} editable={!busy}/>
+   <DatePicker message="Expires on (optional)" value={expiry} onChange={setExpiry} min={new Date().toISOString().slice(0,10)} disabled={busy}/>
+   <FilePicker key={verificationType} file={selection.file} onChange={selection.setFile} disabled={busy}/>
+   <Button message="Send for review" busy={busy} disabled={!validType||!name.trim()||!selection.file} onPress={()=>{void submit();}}/>
+   </>}
+  </>}
+ </DocumentUploadView>;
 }
+const styles=StyleSheet.create({panel:{gap:16},activation:{padding:16,borderWidth:1,borderColor:palette.border,borderRadius:12,backgroundColor:palette.surface},heading:{fontSize:17,fontWeight:'700',color:palette.ink},identity:{gap:3},name:{fontSize:15,lineHeight:21,fontWeight:'700',color:palette.ink},handle:{fontSize:13,lineHeight:19,color:palette.muted},checklist:{gap:4},requirement:{flexDirection:'row',gap:10,paddingVertical:10,borderBottomWidth:1,borderColor:palette.borderSoft},requirementBody:{flex:1,minWidth:0,gap:3},label:{fontSize:14,lineHeight:20,fontWeight:'600',color:palette.ink},status:{fontSize:13,lineHeight:18,color:palette.muted},approved:{fontWeight:'700',color:palette.blue},history:{gap:8,paddingVertical:12,borderTopWidth:1,borderColor:palette.border}});

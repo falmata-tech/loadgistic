@@ -4,15 +4,18 @@ import {KeyRound,LoaderCircle} from 'lucide-react';
 import Link from 'next/link';
 import {browserRequest} from '@/lib/browser-request';
 import {trackingSessionAccessSchema,type TrackingSessionAccess} from '@/lib/tracking-sessions/contracts';
-import {guestTrackingSession,trackingAccessCode,trackingLinkToken} from '@/lib/tracking-sessions/client';
+import {guestTrackingSession,trackingAccessCode,trackingBrowserGrantHeader,trackingLinkToken} from '@/lib/tracking-sessions/client';
 import {Text,useTranslation} from './localization';
 import {TrackingSessionGuest} from './tracking-session-guest';
 import {TrackingEntryMap} from './tracking-entry-map';
+import styles from './tracking-unlock-form.module.css';
 
-export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt}:{linkToken?:string;resumeSessionId?:string;resumeExpiresAt?:string}){
+type BrowserAccess=Pick<TrackingSessionAccess,'session'|'expiresAt'>&{browserGrant:string};
+export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt,resumeBrowserGrant}:{linkToken?:string;resumeSessionId?:string;resumeExpiresAt?:string;resumeBrowserGrant?:string}){
  const {t}=useTranslation(),lock=React.useRef(false);
- const [access,setAccess]:[TrackingSessionAccess|null,(value:TrackingSessionAccess|null)=>void]=React.useState(null);
- const [resume,setResume]=React.useState(Boolean(resumeSessionId));
+ const opening=React.useRef(null as {credentialKey:string;openId:string}|null);
+ const [access,setAccess]:[BrowserAccess|null,(value:BrowserAccess|null)=>void]=React.useState(null);
+ const [resume,setResume]=React.useState(Boolean(resumeSessionId&&resumeBrowserGrant));
  const [ready,setReady]=React.useState(false);
  React.useEffect(()=>setReady(true),[]);
  const [id,setId]=React.useState(''),[code,setCode]=React.useState(''),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
@@ -22,17 +25,22 @@ export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt}:{
   if(!token){setError('Enter the tracking ID you received.');return;}
   if(!secret){setError('Enter the 8-character tracking code.');return;}
   lock.current=true;setBusy(true);setError('');
+  const credentialKey=token+':'+secret;
+  if(opening.current?.credentialKey!==credentialKey)opening.current={credentialKey,openId:crypto.randomUUID()};
   try{
-   const {response,data}=await browserRequest<{ok?:boolean;data?:unknown}>('/api/tracking/access',{method:'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({linkToken:token,code:secret})});
-   if(!response.ok||data.ok!==true)throw Error('This Tracking link or code is unavailable. Check both and try again.');
-   const opened=trackingSessionAccessSchema.parse(data.data);guestTrackingSession(opened.session);
+   const {response,data}=await browserRequest<{ok?:boolean;data?:unknown}>('/api/tracking/access',{method:'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({linkToken:token,code:secret,openId:opening.current.openId})});
+   const browserGrant=response.headers.get(trackingBrowserGrantHeader);
+   if(!response.ok||data.ok!==true||!browserGrant)throw Error('This Tracking link or code is unavailable. Check both and try again.');
+   const {session,expiresAt}=trackingSessionAccessSchema.parse(data.data);
+   guestTrackingSession(session);
    if(!linkToken)window.history.replaceState(null,'',`/track/${token}`);
-   setId('');setCode('');setAccess(opened);setBusy(false);
+   opening.current=null;setId('');setCode('');setAccess({session,expiresAt,browserGrant});setBusy(false);
   }catch{setError(linkToken?'This Tracking link or code is unavailable. Check both and try again.':'This tracking ID or code is unavailable. Check both and try again.');setBusy(false);}
   finally{lock.current=false;}
  }
- if(access||resume)return <main className="public-app-page tracking-public-workspace"><div className="container tracking-public-container"><TrackingSessionGuest initial={access||undefined} sessionId={resumeSessionId} expiresAt={resumeExpiresAt} onClosed={()=>{setAccess(null);setResume(false);}}/></div></main>;
- return <main className="public-app-page tracking-entry-workspace"><div className="tracking-entry-stage"><TrackingEntryMap/><div className="container tracking-unlock-shell public-form-container"><section className="tracking-unlock-panel">
+ const browserGrant=access?.browserGrant||resumeBrowserGrant;
+ if((access||resume)&&browserGrant)return <main className="public-app-page tracking-public-workspace"><div className="container tracking-public-container"><TrackingSessionGuest key={browserGrant} initial={access||undefined} sessionId={resumeSessionId} expiresAt={resumeExpiresAt} browserGrant={browserGrant} onClosed={()=>{setAccess(null);setResume(false);}}/></div></main>;
+ return <main className="public-app-page tracking-entry-workspace"><div className={`tracking-entry-stage ${styles.stage}`}><TrackingEntryMap/><div className={`container tracking-unlock-shell public-form-container ${styles.shell}`}><section className={`tracking-unlock-panel ${styles.panel}`}>
   <div className="tracking-unlock-icon"><KeyRound aria-hidden="true"/></div>
   <div><h1 className="page-title"><Text message="Follow your shipment"/></h1><p className="page-subtitle"><Text message={linkToken?'Enter the code you received with this link.':'Enter the tracking ID and code you received.'}/></p></div>
   <form method="post" action="/api/tracking/access" className="stack auth-primary-form" onSubmit={open} aria-busy={busy}>

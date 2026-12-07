@@ -5,7 +5,7 @@ import type {BusinessWorkspacePort} from './contracts';
 
 export interface BusinessRpcPort {rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}>}
 const id=z.string().uuid(),kind=z.enum(['BROKER','SHIPPER','RECEIVER']),role=z.enum(['OWNER','ADMIN','STAFF']);
-const summary=z.object({id,name:z.string(),handle:z.string(),kind,city:z.string().nullable(),version:z.number().int().positive(),
+const summary=z.object({id,name:z.string(),handle:z.string(),kind,city:z.string().nullable(),cityPlaceRef:z.string().min(1).max(150).nullable().optional(),version:z.number().int().positive(),
  actorId:id,actorRole:z.literal('CUSTOMER'),membershipRole:role,membershipRevision:z.number().int().positive(),
  permissions:z.object({capacity:z.boolean(),tracking:z.boolean(),team:z.boolean(),owner:z.boolean()}).strict()}).strict();
 const incoming=z.object({id,workspaceId:id,businessName:z.string(),handle:z.string(),role:z.enum(['ADMIN','STAFF']),capacity:z.boolean(),tracking:z.boolean(),expiresAt:z.string()}).strict();
@@ -16,7 +16,7 @@ const directory=z.object({workspace:summary,members:z.array(member),invitations:
 const publicIdentity=z.object({id,name:z.string(),handle:z.string(),kind,city:z.string().nullable()}).strict();
 const commandResult=z.object({workspaceId:id,version:z.number().int().positive(),action:z.enum(['UPDATE_DETAILS','INVITE','UPDATE_MEMBER','REMOVE_MEMBER','REVOKE_INVITATION','TRANSFER_OWNERSHIP','LEAVE','ARCHIVE']),invitationId:id.optional()}).strict();
 const emailLease=z.object({id,workspaceId:id,email:z.string().email(),businessName:z.string(),expiresAt:z.string(),lease:id}).strict();
-const codes=['ACCOUNT_HANDLE_UNAVAILABLE','INVALID_ACCOUNT_HANDLE','BUSINESS_IDENTITY_REQUIRED','BUSINESS_FORBIDDEN','INVALID_BUSINESS_INPUT','BUSINESS_REVISION_CONFLICT','BUSINESS_HANDLE_UNAVAILABLE',
+const codes=['ACCOUNT_HANDLE_UNAVAILABLE','INVALID_ACCOUNT_HANDLE','BUSINESS_IDENTITY_REQUIRED','BUSINESS_FORBIDDEN','INVALID_BUSINESS_INPUT','BUSINESS_CITY_REQUIRED','BUSINESS_REVISION_CONFLICT','BUSINESS_HANDLE_UNAVAILABLE',
  'BUSINESS_LIMIT_REACHED','BUSINESS_ALREADY_MEMBER','BUSINESS_INVITATION_EXISTS','BUSINESS_INVITATION_UNAVAILABLE','BUSINESS_MEMBER_NOT_FOUND','BUSINESS_OWNER_HANDOVER_REQUIRED'];
 
 export function supabaseBusinessWorkspacePort(client:BusinessRpcPort=createSupabaseAdminClient()):BusinessWorkspacePort {

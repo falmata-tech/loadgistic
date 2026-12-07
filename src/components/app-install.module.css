@@ -1,0 +1,39 @@
+.playLink.playLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: min(136px,100%);
+  min-height: 50px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  text-decoration: none;
+}
+.playLink.playLink:hover, .playLink.playLink:focus-visible { border-color: var(--blue); color: var(--ink); }
+.playLink.playLink > svg { width: 18px; height: 18px; flex: none; color: currentColor; }
+.playCopy { display: grid; min-width: 0; gap: 2px; line-height: 1.1; }
+.playCopy small { font-size: .66rem; font-weight: 650; }
+.playCopy strong { font-size: .85rem; font-weight: 750; }
+.installOptions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.testingCard { display: grid; gap: 18px; }
+.testingHeader { display: flex; align-items: center; gap: 12px; }
+.testingHeader h1 { margin: 0; font-size: clamp(1.35rem,3.5vw,1.85rem); line-height: 1.17; }
+.testingIcon { display: grid; width: 43px; height: 43px; flex: none; place-items: center; border-radius: 10px; background: var(--accent-soft); color: var(--blue); }
+.testingCard .testingIntro { max-width: 51ch; color: var(--ink); font-size: .95rem; line-height: 1.52; }
+.requestForm { display: grid; justify-items: start; gap: 12px; }
+.field { display: grid; width: 100%; gap: 6px; }
+.field label { color: var(--ink); font-size: .875rem; font-weight: 700; }
+.field input { min-width: 0; min-height: 44px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font: inherit; }
+.field input[aria-invalid=true] { border-color: #9f3440; }
+.testingCard .requestError { color: #8d2525; font-weight: 650; }
+.testingCard .received { display: flex; align-items: flex-start; gap: 9px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--accent-soft); color: var(--ink); }
+.received svg { flex: none; color: var(--blue); }
+.installBack { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 44px; color: var(--blue-ink); font-size: .85rem; font-weight: 700; text-decoration: none; }
+.installBack:hover { text-decoration: underline; }
+
+.browserOption { display:grid; justify-items:start; gap:10px; padding-top:16px; border-top:1px solid var(--line); }
+.browserOption p { margin:0; max-width:55ch; color:var(--muted); font-size:.9rem; line-height:1.5; }
+.browserOption :global(.button) { min-height:44px; white-space:normal; }

@@ -6,6 +6,9 @@ import ts from 'typescript';
 import {CAPACITY_FILTER_CHOICES,capacityFilterRecord} from '../src/lib/capacity-filter-values.js';
 import {privatePhotoFilterValues} from '../src/lib/business-capacity/photo-filter.js';
 import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
+import {capacityIntroduction} from '../src/lib/platform-copy.js';
+import {PUBLIC_SITE_ORIGIN,publicPageMetadata} from '../src/lib/seo.js';
+import {managePartnersHref} from '../src/lib/partner-workspace.js';
 
 const node=(type,props)=>({type,props:props||{}});
 const nodes=value=>!value?[]:Array.isArray(value)?value.flatMap(nodes):typeof value==='object'?[value,...nodes(value.props?.children)]:[];
@@ -18,11 +21,11 @@ function load(file,ports){
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/(market)/page.tsx',{
-  ...networkReturn,BusinessPartners:'BusinessPartners',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
+  ...networkReturn,managePartnersHref,BusinessDocuments:'BusinessDocuments',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
   getCurrentUser:async()=>user,getPrivateCapacityEntryUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,profileVehicleNumber,
-  capacityIntroduction:{title:'Capacity',webDescription:'Capacity overview'},redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
+  capacityIntroduction,redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
   listPublicCapacityCursor:async(...args)=>{calls.push(['public',...args]);return feed;},
-  listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata:value=>value
+  listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata
  });return{module,calls};
 }
 
@@ -34,7 +37,29 @@ test('anonymous Private view stays selected and uses only the trusted sample Cap
  const header=nodes(tree).find(value=>value.type==='PublicHeader');
  assert.equal(header.props.user,null);
  assert.equal(header.props.signInFromCapacity,true);
- const metadata=await h.module.generateMetadata({searchParams:Promise.resolve({view:'private'})});assert.equal(metadata.privateView,true);
+ const intro=nodes(tree).find(value=>value.type==='header'&&value.props.className.startsWith('market-introduction'));
+ assert.ok(nodes(intro).some(value=>value.type==='Text'&&value.props.message===capacityIntroduction.privatePreviewDescription));
+});
+
+test('network tab metadata uses the relevant copy and reserves public search and social previews for Discover',async()=>{
+ const h=page(null);
+ const discovery=await h.module.generateMetadata({searchParams:Promise.resolve({view:'directory'})});
+ assert.equal(discovery.title.absolute,capacityIntroduction.title+' | Loadgistic');
+ assert.equal(discovery.description,capacityIntroduction.webDescription);
+ assert.equal(discovery.alternates.canonical,PUBLIC_SITE_ORIGIN+'/');
+ assert.equal(discovery.openGraph.title,discovery.title.absolute);
+ assert.equal(discovery.openGraph.description,discovery.description);
+ assert.equal(discovery.twitter.title,discovery.title.absolute);
+ for(const view of ['private','example']){
+  const dispatch=await h.module.generateMetadata({searchParams:Promise.resolve({view,email:'PRIVATE_EMAIL'})});
+  assert.equal(dispatch.title.absolute,capacityIntroduction.privatePreviewTitle+' | Loadgistic');
+  assert.equal(dispatch.description,capacityIntroduction.privatePreviewDescription);
+  assert.equal(dispatch.robots.index,false);
+  assert.equal(dispatch.alternates.canonical,null);
+  assert.equal(dispatch.openGraph,undefined);
+  assert.equal(dispatch.twitter,undefined);
+  assert.doesNotMatch(JSON.stringify(dispatch),/PRIVATE_EMAIL/);
+ }
 });
 
 test('public map and authorized business Private map retain their existing data/identity scopes',async()=>{
@@ -49,31 +74,48 @@ test('public map and authorized business Private map retain their existing data/
  assert.equal(denied.calls.some(value=>value[0]==='private'),false);
 });
 
-test('Private preview contains the interactive sample and one signup action',()=>{
+test('Private preview keeps the interactive map and a return action only when provided',()=>{
  const component=load('src/components/private-capacity-entry.tsx',{Link:'Link',Text:'Text',Localized:'Localized',styles:{}});
  const tree=component.PrivateCapacityEntry({children:node('SampleFeed')}),all=nodes(tree);
  assert.ok(all.some(value=>value.type==='SampleFeed'));
- assert.deepEqual(all.filter(value=>value.type==='Link').map(value=>value.props.href),['/signup?audience=BUSINESS']);
- assert.ok(all.some(value=>value.type==='Text'&&value.props.message==='Build your own network'));
+ assert.deepEqual(all.filter(value=>value.type==='Link'),[]);
  assert.ok(all.some(value=>value.type==='Localized'&&value.props['aria-label']==='Example Network'));
+ const signedIn=nodes(component.PrivateCapacityEntry({children:node('SampleFeed'),returnHref:'/?view=private'}));
+ assert.deepEqual(signedIn.filter(value=>value.type==='Link').map(value=>value.props.href),['/?view=private']);
+ assert.ok(signedIn.some(value=>value.type==='Text'&&value.props.message==='Back to your workspace'));
 });
 
-test('a signed-in broker goes directly to Private Network and sees licence guidance while review is pending',async()=>{
- const broker={id:'broker-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind:'BROKER',permissions:{capacity:false,owner:true}}};
+test('a stale partner workspace link preserves its exact task without loading the wrong network',async()=>{
+ const workspace='7c2cc023-fec4-418b-a594-9537ccffc34f';
+ const user={id:'synthetic-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'other-workspace',membershipRevision:4,permissions:{capacity:true}}};
+ const h=page(user);
+ await assert.rejects(h.module.default({searchParams:Promise.resolve({view:'private',workspace,partners:'connections'})}),{message:`REDIRECT:/app/network?workspace=${workspace}`});
+ assert.deepEqual(h.calls,[['redirect',`/app/network?workspace=${workspace}`]]);
+ const invalid=page(user),tree=await invalid.module.default({searchParams:Promise.resolve({view:'private',workspace,partners:'find',partnerQuery:'https://untrusted.example'})});
+ const link=nodes(tree).find(value=>value.type==='Link'&&value.props.children.props.message==='Switch workspace');
+ assert.equal(link.props.href,'/workspaces');
+ assert.deepEqual(invalid.calls,[]);
+});
+
+test('broker and enterprise owners see all document guidance without private data while review is pending',async()=>{
+ for(const kind of ['BROKER','SHIPPER']){
+ const broker={id:'broker-owner',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind,permissions:{capacity:false,owner:true}}};
  const entry=page(broker);
  await assert.rejects(entry.module.default({searchParams:Promise.resolve({q:'partial'})}),/REDIRECT:\/\?view=private&q=partial/);
  assert.deepEqual(entry.calls,[['redirect','/?view=private&q=partial']]);
  const pending=page(broker),tree=await pending.module.default({searchParams:Promise.resolve({view:'private'})});
  assert.deepEqual(pending.calls,[]);
- assert.ok(nodes(tree).some(value=>value.props.message==='Submit your business licence to activate your network.'));
+ assert.deepEqual(nodes(tree).find(value=>value.type==='BusinessDocuments').props,{workspaceId:broker.selected_business_workspace.id,canManage:true,verificationRequired:true,activation:true});
+ assert.equal(nodes(tree).some(value=>value.type==='BusinessPartners'),false);
  assert.ok(!nodes(tree).some(value=>value.type==='PublicCapacityFeed'||value.props.message==='Example Network'));
+ }
 });
 
 test('broker teammates denied private capacity get account help without a licence action or vehicle data',async()=>{
  for(const membershipRole of ['STAFF','ADMIN']){
   const broker={id:'broker-teammate',role:'CUSTOMER',active:true,selected_business_workspace:{id:'broker',kind:'BROKER',membershipRole,permissions:{capacity:false,owner:false}}};
   const entry=page(broker),tree=await entry.module.default({searchParams:Promise.resolve({view:'private'})});
-  const all=nodes(tree),documents=all.find(value=>value.props.message==='Open documents');
+  const all=nodes(tree),documents=all.find(value=>value.type==='BusinessDocuments');
   assert.equal(documents,undefined);
   assert.ok(all.some(value=>value.props.message==='Your team access does not include that page. Contact your workspace admin.'));
   assert.ok(all.some(value=>value.type==='Link'&&value.props.href==='/app/business/account'&&value.props.children.props.message==='Account'));

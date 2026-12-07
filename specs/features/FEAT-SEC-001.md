@@ -11,6 +11,21 @@ rollout: Verify exact targets and approved encrypted backups; repair the provide
 
 # Security operations
 
+## Scenario: a private file cannot outlive its read permission
+
+Given an application server authorizes a private Verification document,
+retained receipt, Support attachment or owner profile image\
+When Storage returns its bytes\
+Then the original actor and exact record are authorized again before delivery\
+And a lost permission, reassignment, replaced reference/MIME/name or failed
+authorization read suppresses those bytes\
+And existing Tracking and cargo evidence delivery retain equivalent rechecks\
+And no browser Storage grants or file URLs are introduced by this check.
+
+Controlled in-flight race cases and route/adapter coverage are in
+`tests/authorized-private-file.test.mjs`. PostgreSQL remains authoritative for
+subject, staff assignment and current workspace permissions.
+
 ## Scenario: first-party functions cannot defer search-path warnings to production
 
 Given a migrated local or rehearsed database contains first-party public functions\

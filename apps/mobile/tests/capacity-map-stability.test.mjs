@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {capacityRefreshResult} from '../src/map/capacity-refresh.ts';
+import {capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult} from '../src/map/capacity-refresh.ts';
 import {createCapacityCameraIntent,expandCapacityCluster} from '../src/map/capacity-camera-intent.ts';
 
 const rows=Array.from({length:48},(_,index)=>({id:`truck-${index}`,version:1}));
@@ -33,6 +33,21 @@ test('private 403 denial clears retained pages while a same-scope transient fail
  const denied=capacityRefreshResult(partial,previous.key,{phase:'denied',error:'403'});assert.deepEqual(denied.items,[]);assert.equal(denied.loading,false);
  const transient=capacityRefreshResult(previous,previous.key,{phase:'failed',error:'offline'});assert.equal(transient.items.length,48);
  assert.deepEqual(capacityRefreshResult(previous,'foreign',{phase:'failed',error:'offline'}).items,[]);
+});
+test('exclusive badges revalidate on resume or failed private reads without dropping the selected vehicle',()=>{
+ const signal={id:'existing-report',vehicleId:'vehicle',exclusiveToWorkspace:true};
+ const previous={...complete(),items:[signal]},key=previous.key;
+ const failed=capacityRefreshResult(previous,key,{phase:'failed',error:'offline'});
+ const paused=pauseCapacityRefreshResult(previous);
+ for(const current of [failed,paused]){
+  assert.equal(currentCapacitySelection(signal,current.items).exclusiveToWorkspace,undefined);
+  assert.equal(current.items[0].id,signal.id);
+ }
+ const confirmed=capacityRefreshResult(paused,key,{phase:'complete',items:[signal]});
+ assert.equal(currentCapacitySelection(signal,confirmed.items).exclusiveToWorkspace,true);
+ const updated=capacityRefreshResult(confirmed,key,{phase:'complete',items:[{id:'latest-report',vehicleId:'vehicle'}]});
+ assert.equal(currentCapacitySelection(signal,updated.items).id,'latest-report');
+ assert.equal(currentCapacitySelection(signal,updated.items).exclusiveToWorkspace,undefined);
 });
 
 for(const reason of ['source','selection','pan','zoom','unmount'])test(`late cluster expansion cannot move the camera after ${reason}`,async()=>{

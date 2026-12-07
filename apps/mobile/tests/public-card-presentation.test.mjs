@@ -1,13 +1,12 @@
 import {ApiError} from '../src/api/response.ts';
-import {withNetworkReturn} from '../src/navigation/network-return.ts';
-import {networkVehicleIntent} from '../../../src/lib/network-return-intent.js';
+import {addTransporterToNetworkHref,dispatchDirectoryVehicleHref,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
+import {networkPartnersIntent,networkVehicleIntent} from '../../../src/lib/network-return-intent.js';
 import {capacityStatusPresentation} from '../../../src/lib/capacity-status-presentation.js';
 import {profileVehicleNumber} from '../../../src/lib/vehicle-number.js';
 import {directoryContactLinks} from '../../../src/lib/directory-contact.js';
 import {vehicleConfigurationImage} from '../../../src/lib/vehicle-configurations.ts';
-import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryGroupKind,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleRows} from '../../../src/lib/transporter-directory.ts';
+import {directoryCorridorLabels,directoryFacts,directoryFleet,directoryGroupKind,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleHasCoverage,directoryVehicleRows} from '../../../src/lib/transporter-directory.ts';
 import {directoryMarkerDimensions} from '../../../src/lib/directory-callout-layout.js';
-import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
 import {partialLoadOwnerMessage,partialLoadOwnerSummary,partialLoadTrustMessage} from '../../../src/lib/partial-load-owners.js';
 import {formatWeekdayDate} from '../../../src/lib/date-calendar.js';
 import test from 'node:test';
@@ -20,8 +19,8 @@ import {featuredClock,featuredRange,featuredRangeLabel} from '../../../src/lib/f
 import {FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline} from '../../../src/lib/featured-heading-presentation.js';
 const React={createElement:(type,props,...children)=>({type,props:{...props,children},children:children.flat(Infinity)}),Fragment:'Fragment'};
 const hooks={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useMemo:compute=>compute(),useCallback:value=>value};
-const host={ApiError,networkVehicleIntent,withNetworkReturn,AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},featuredTikTokPresentation,featuredClock,featuredRange,featuredRangeLabel,FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline,useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
-function compile(path,parameters){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))),code=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(parameters),'exports',code)(...Object.values(parameters),exports);return exports;}
+const host={ApiError,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},featuredTikTokPresentation,featuredClock,featuredRange,featuredRangeLabel,FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline,useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
+function compile(path,parameters,extraExport=''){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8')+extraExport,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))),code=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(parameters),'exports',code)(...Object.values(parameters),exports);return exports;}
 const presentation=compile('../src/components/public-card.tsx',host);
 function nodes(root){if(root===null||root===undefined||root===false)return[];if(Array.isArray(root))return root.flatMap(nodes);if(typeof root!=='object')return[{text:String(root)}];if(typeof root.type==='function')return nodes(root.type(root.props));return[root,...root.children.flatMap(nodes)];}
 function renderedText(tree){return nodes(tree).filter(node=>'text'in node).map(node=>node.text).join(' ');}
@@ -67,6 +66,9 @@ test('selected directory contacts use only published links and discard a reply a
   if(expected.length)assert.ok(nodes(component(props)).some(n=>n.text===dto.phone));
   assert.equal(requests.length,1);assert.equal(requests[0].url,'https://local.test/api/public/transporter-directory/contact?handle=public-fleet');
   assert.equal(requests[0].options.credentials,'omit');assert.equal(requests[0].options.signal.aborted,leave);
+  const vehicleAction=nodes(component({...props,vehicleAction:true})).filter(n=>n.type==='Link');
+  assert.deepEqual(vehicleAction.map(n=>n.props.href),expected.filter(href=>href.startsWith('tel:')));
+  if(vehicleAction.length)assert.equal(vehicleAction[0].children[0].props.accessibilityLabel,'Call transporter');
  }
 });
 function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
@@ -88,11 +90,17 @@ test('Featured keeps blocked accounts out of the compact board and opens only el
  assert.equal(all.filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0,'an unconfigured broadcast leaves the daily lineup alone');
  assert.ok(!text.includes('Hidden account'));const tiles=all.filter(node=>node.props?.testID==='featured-account-tile');assert.equal(tiles.length,1);assert.equal(tiles[0].props.accessibilityRole,'button');assert.match(tiles[0].props.accessibilityLabel,/Long commercial transporter name.*3 vehicles/);
  const empty=renderedText(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default());assert.ok(empty.includes(FEATURED_PUBLIC_HEADING));assert.ok(empty.includes('10:30 PM–11:59 PM EAT'));assert.ok(empty.includes('No Transport Providers are scheduled today.'));
- assert.equal(all.filter(node=>node.type==='Link').length,1,'only Capacity is linked until a tile is selected');
+ assert.equal(all.filter(node=>node.type==='Link').length,1,'only Discovery is linked until a tile is selected');
+ assert.equal(all.find(node=>node.type==='Link').props.href,'/?view=directory');
+ assert.ok(all.some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Discover Transporters'));
+ const emptyLinks=nodes(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default()).filter(node=>node.type==='Link');
+ assert.deepEqual(emptyLinks.map(node=>node.props.href),['/?view=directory']);
+ assert.equal(renderedText(emptyLinks[0]),'Discover Transporters');
+ assert.ok(!empty.includes('published capacity'));
  assert.ok(all.filter(node=>node.type==='Text'&&node.props.accessibilityRole==='header').every(node=>node.props.style.fontSize<=22),'card headings do not reuse the oversized global title');
  let stateIndex=0;const selected=screen('../src/screens/featured.tsx',feature,{useBlockedProviders:()=>({blocked:['blocked-company']}),useState:initial=>[++stateIndex===3?truck:typeof initial==='function'?initial():initial,()=>{}]}).default();const selectedNodes=nodes(selected);
  assert.ok(selectedNodes.some(node=>node.text===truck.place));assert.ok(selectedNodes.some(node=>node.type==='Modal'&&node.props.onRequestClose));
- assert.deepEqual(selectedNodes.filter(node=>node.type==='Link').map(node=>node.props.href),['/',{pathname:'/transporter',params:{handle:'long-company'}},{pathname:'/',params:{view:'example',provider:'long-company'}}]);
+ assert.deepEqual(selectedNodes.filter(node=>node.type==='Link').map(node=>node.props.href),['/?view=directory',{pathname:'/transporter',params:{handle:'long-company'}},{pathname:'/',params:{view:'example',provider:'long-company'}}]);
  const scheduledFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'SCHEDULED'};const scheduledText=renderedText(screen('../src/screens/featured.tsx',scheduledFeature,{useBlockedProviders:()=>({blocked:[]})}).default());assert.ok(scheduledText.includes('TikTok LIVE broadcast planned · 10:30 PM EAT'));
  const liveFeature={...feature,tiktokUrl:'https://www.tiktok.com/@loadgistic/live',tiktokStatus:'LIVE'};const liveTree=screen('../src/screens/featured.tsx',liveFeature,{useBlockedProviders:()=>({blocked:[]})}).default(),liveNodes=nodes(liveTree),liveText=renderedText(liveTree);assert.ok(liveText.includes('TikTok LIVE broadcast is on now'));assert.ok(liveNodes.some(node=>node.type==='ExternalButton'&&node.props.label==='Watch live on TikTok'));
  for(const status of ['NOT_SCHEDULED','ENDED']){const hidden=screen('../src/screens/featured.tsx',{...liveFeature,tiktokStatus:status},{useBlockedProviders:()=>({blocked:[]})}).default(),hiddenText=renderedText(hidden);assert.ok(hiddenText.includes(truck.name));assert.ok(!hiddenText.includes('TikTok LIVE broadcast'));assert.equal(nodes(hidden).filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0);}
@@ -126,33 +134,27 @@ const publicProvider={
  fleet:{total:1,page:1,pages:1},trucks:[{number:'TRK1',name:'Toyota Hiace',driver:'Public Driver',phone:'222'}]
 };
 
-test('transporter profile retains public contacts, documents and reviews beside one scoped map',()=>{
- const translated=[],paths=[];
+test('transporter profile puts the scoped vehicle map before separate public information tasks',()=>{
+ const translated=[],paths=[];let task='';
  const component=screen('../src/screens/transporter.tsx',publicProvider,{
-  useLocalSearchParams:()=>({handle:publicProvider.handle}),
+  useLocalSearchParams:()=>({handle:publicProvider.handle}),useState:()=>[task,next=>{task=next;}],
   usePublicQuery:path=>{paths.push(path);return {data:publicProvider,error:'',loading:false};},
   useLanguage:()=>({t:(message,values={})=>{translated.push(message);return message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match));}})
  }).default;
- const all=nodes(component()),text=all.filter(node=>'text'in node).map(node=>node.text).join(' ');
- assert.deepEqual(paths,['/api/mobile/public/providers/long-company?view=map']);
- assert.deepEqual(all.filter(node=>node.type==='ProviderFleetMap').map(node=>node.props.handle),[publicProvider.handle]);
- assert.equal(all.filter(node=>node.props?.testID==='profile-fleet-map').length,1);
- for(const value of [publicProvider.name,publicProvider.about,'Based on 1 verified shipment rating.','Adama'])assert.ok(text.includes(value),value);
- for(const value of ['Original customer note /reference','Under dispute','Vehicles and drivers','TRK1','Public Driver','Toyota Hiace','Transport services','Regular service',publicProvider.services])assert.ok(!text.includes(value),value);
- assert.deepEqual(all.filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000','https://wa.me/111','mailto:public@example.test','https://example.test']);
- assert.equal(all.filter(node=>node.type==='PublicBadges').length,1);
- assert.equal(all.filter(node=>node.type==='ContentSafety').length,1,'public moderation targets the provider');
+ let all=nodes(component()),text=renderedText(component());assert.ok(paths.every(path=>path==='/api/mobile/public/providers/long-company?view=map'));
+ assert.deepEqual(all.filter(node=>node.type==='ProviderFleetMap').map(node=>node.props.handle),[publicProvider.handle]);assert.equal(all.filter(node=>node.props?.testID==='profile-fleet-map').length,1);
+ assert.ok(text.includes(publicProvider.name)&&text.includes('Adama'));assert.ok(!text.includes(publicProvider.about));assert.equal(all.filter(node=>node.type==='PublicBadges').length,0);assert.deepEqual(all.filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000']);
+ all.find(node=>node.type==='Button'&&node.props.message==='Public contact details').props.onPress();all=nodes(component());const contact=all.find(node=>node.type==='Modal');assert.deepEqual(nodes(contact).filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000','https://wa.me/111','mailto:public@example.test','https://example.test']);
+ contact.props.onRequestClose();all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='About this transporter').props.onPress();text=renderedText(component());assert.ok(text.includes(publicProvider.about));assert.ok(text.includes('Based on 1 verified shipment rating.'));assert.ok(!text.includes('Original customer note /reference'));nodes(component()).find(node=>node.type==='WorkspaceTaskHeader').props.onBack();
+ all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='Account documents').props.onPress();all=nodes(component());assert.equal(all.filter(node=>node.type==='PublicBadges').length,1);assert.equal(all.filter(node=>node.type==='ContentSafety').length,1);
  for(const key of ['Transport Provider','Call transporter','WhatsApp','Email transporter','Website','Based on 1 verified shipment rating.'])assert.ok(translated.includes(key),key+' is app-owned copy');
- for(const value of [publicProvider.name,publicProvider.about,publicProvider.headline,'Original customer note /reference',publicProvider.city])assert.ok(!translated.includes(value),value+' remains unaltered record content');
+ for(const value of [publicProvider.name,publicProvider.about,publicProvider.headline,'Original customer note /reference',publicProvider.city])assert.ok(!translated.includes(value),value+' remains record content');
 });
 
 test('transporter cover starts on its poster and plays in the profile on demand',()=>{
  let stage='poster';
- const component=screen('../src/screens/transporter.tsx',{...publicProvider,youtubeId:exampleCover.id,trucks:[]},{
-  useLocalSearchParams:()=>({handle:publicProvider.handle}),
-  useState:()=>[stage,next=>{stage=next;}],
-  useEffect:()=>{},
- }).default;
+ const {CoverVideo}=compile('../src/screens/transporter.tsx',{...host,CoverVideoPlayer:'CoverVideoPlayer',ImageBackground:'ImageBackground',Button:'Button',Copy:'Copy',ExternalButton:'ExternalButton',ActivityIndicator:'ActivityIndicator',useState:()=>[stage,next=>{stage=next;}],useEffect:()=>{}},'\nexport {CoverVideo};');
+ const component=()=>CoverVideo({videoId:exampleCover.id,poster:exampleCover.poster,wide:false});
  let tree=component(),all=nodes(tree);
  assert.equal(all.find(node=>node.type==='ImageBackground').props.source.uri,exampleCover.poster);
  assert.doesNotMatch(renderedText(tree),/Cover video|Example video|African Development Bank/);
@@ -180,7 +182,6 @@ test('transporter cover starts on its poster and plays in the profile on demand'
  all=nodes(tree);
  assert.equal(all.find(node=>node.type==='CoverVideoPlayer').props.loading,false);
  assert.ok(!all.some(node=>node.type==='ImageBackground'||node.type==='Link'));
- assert.ok(all.some(node=>node.type==='ProviderFleetMap'));
  assert.ok(!all.some(node=>node.props?.testID==='provider-fleet-disclosure'));
  assert.ok(!renderedText(tree).includes('Original customer note /reference'),'written feedback stays with the shipment');
 });
@@ -213,18 +214,18 @@ test('native cover player isolates the YouTube frame and supports inline and ful
  assert.equal(CoverVideoPlayer({videoId:'<script>',title:'Cover video'}),null);
 });
 
-test('signed-out example profiles disclose the preview once and send contact and network actions to business registration',()=>{
- const visits=[];const component=screen('../src/screens/transporter.tsx',{...publicProvider,exampleAccount:true},{
-   ProfileVehicle:'ProfileVehicle',router:{push:href=>visits.push(href)},useAccount:()=>({busy:false,session:null}),
+test('signed-out example profiles disclose the preview once and use the generic account action',()=>{
+ const component=screen('../src/screens/transporter.tsx',{...publicProvider,exampleAccount:true},{
+   ProfileVehicle:'ProfileVehicle',useAccount:()=>({busy:false,session:null}),
    useLocalSearchParams:()=>({handle:publicProvider.handle,truck:'00000000-0000-4000-8000-000000000001',example:'1',origin:'capacity'})}).default;
  const all=nodes(component());
- const disclosure='Explore this sample transporter’s vehicles and shipment history to see how a partner profile works.';
+ const disclosure='Example profile';
  assert.equal(all.filter(n=>n.text===disclosure).length,1);
  assert.equal(all.some(n=>n.text==='Example account'||n.text==='Example vehicle'),false);
  assert.equal(all.some(n=>n.type==='ExternalButton'),false);
  assert.equal(all.some(n=>n.type==='ProfileVehicle'),false);assert.equal(all.some(n=>n.type==='ProviderFleetMap'),true);
- for(const message of ['Contact','Add to your network'])all.find(n=>n.type==='Button'&&n.props.message===message).props.onPress();
- assert.deepEqual(visits,['/signup?from=capacity&setup=business','/signup?from=capacity&setup=business']);
+ const actions=all.filter(n=>n.type==='ActionLink'&&n.props.message==='Add to Network');
+ assert.deepEqual(actions.map(action=>action.props.href),['/account?from=capacity']);
 });
 
 test('a vehicle profile accepts canonical and retired vehicle-number links without switching to a different report',()=>{
@@ -244,7 +245,7 @@ test('the qualified vehicle profile renders the shared map and retains the exist
  for(const [example,workspace,vehicle,report,count] of [[true,null,'LG-VEH-F0103','',0],[true,null,'','historical-report',0],[false,{id:'private',permissions:{capacity:true}},'LG-VEH-F0103','',1],[false,{id:'private',permissions:{capacity:true}},'LG-VEH-MISSING','',1],[false,{id:'private',permissions:{capacity:true}},'','historical-report',1]]){
   const reads=[];let focused=false,state=null;
   const load=async(origin,query,signal,show,request,filters)=>{reads.push(filters);show([{...current,handle:'different-fleet'},{...current,accountIsDemo:false},current]);};
-  const component=compile('../src/components/profile-vehicle.tsx',{...host,useAccount:()=>({session:workspace?{state:'ACTIVE',user:{id:'broker',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}}:null,request:()=>{}}),useWindowDimensions:()=>({height:700,width:320}),useFocusEffect:fn=>{if(!focused){focused=true;fn();}},useState:()=>[state,next=>{state=next;}],loadCapacity:load,loadBusinessCapacity:(id,signal,show,request,filters)=>load(id,'',signal,show,request,filters),apiOrigin:'http://127.0.0.1',CapacityMap:'CapacityMap',Card:'Card',Title:'Title',View:'View',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner'}).ProfileVehicle;
+  const component=compile('../src/components/profile-vehicle.tsx',{...host,useAccount:()=>({session:workspace?{state:'ACTIVE',user:{id:'broker',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}}:null,request:()=>{}}),useWindowDimensions:()=>({height:700,width:320}),useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:fn=>{if(!focused){focused=true;fn();}},useState:()=>[state,next=>{state=next;}],loadCapacity:load,loadBusinessCapacity:(id,signal,show,request,filters)=>load(id,'',signal,show,request,filters),apiOrigin:'http://127.0.0.1',CapacityMap:'CapacityMap',Card:'Card',Title:'Title',View:'View',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner'}).ProfileVehicle;
   const props={handle,vehicle,id:report,example};component(props);await Promise.resolve();
   const all=nodes(component(props)),map=all.find(n=>n.type==='CapacityMap');
   assert.equal(reads.length,count);
@@ -257,18 +258,20 @@ test('the qualified vehicle profile renders the shared map and retains the exist
 
 test('backgrounding clears visible private vehicle data and foreground rechecks a withdrawn vehicle grant',async()=>{
  const handle='public-provider',vehicle='LG-VEH-101',workspace={id:'ws',permissions:{capacity:true},membershipRevision:4};
- let state=null,focus,foreground,pause,visible=true;
+ let state=null,focus,foreground,pause,visible=true,exclusiveToWorkspace=true;
  const ref={current:null},render=compile('../src/components/profile-vehicle.tsx',{
   ...host,useRef:()=>ref,useState:()=>[state,value=>{state=value;}],
   useAccount:()=>({session:{state:'ACTIVE',user:{id:'buyer',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}},request(){}}),
-  useFocusEffect:callback=>{if(!focus){focus=callback;callback();}},useForegroundRefresh:(callback,enabled,interval,onPause)=>{assert.equal(enabled,true);assert.equal(interval,60000);foreground=callback;pause=onPause;},
+  useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:callback=>{if(!focus){focus=callback;callback();}},useForegroundRefresh:(callback,enabled,interval,onPause)=>{assert.equal(enabled,true);assert.equal(interval,60000);foreground=callback;pause=onPause;},
   useWindowDimensions:()=>({height:640,width:320}),CapacityMap:'CapacityMap',Title:'Title',Card:'Card',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',
-  loadBusinessCapacity:async(id,signal,show)=>{assert.equal(id,'ws');show(visible?[{id:'ordinary',truck:'Shared model',handle,platformNumber:vehicle}]:[]);}
+  loadBusinessCapacity:async(id,signal,show)=>{assert.equal(id,'ws');show(visible?[{id:'ordinary',truck:'Shared model',handle,platformNumber:vehicle,exclusiveToWorkspace}]:[]);}
  }).ProfileVehicle;
  const props={handle,vehicle,id:'',children:'Published service information'};
  render(props);await Promise.resolve();
- assert.ok(nodes(render(props)).some(node=>node.type==='CapacityMap'));
+ assert.equal(nodes(render(props)).find(node=>node.type==='CapacityMap').props.selected.exclusiveToWorkspace,true);
  pause();assert.ok(!nodes(render(props)).some(node=>node.type==='CapacityMap'));
+ exclusiveToWorkspace=false;await foreground();
+ assert.equal(nodes(render(props)).find(node=>node.type==='CapacityMap').props.selected.exclusiveToWorkspace,false);
  visible=false;await foreground();assert.ok(!nodes(render(props)).some(node=>node.type==='CapacityMap'));
  assert.ok(renderedText(render(props)).includes('Published service information'));
 });
@@ -291,52 +294,78 @@ test('vehicle links on the embedded directory require the exact private grant fo
  }
 });
 
-test('public discovery offers one business signup on either a fleet vehicle or an independent vehicle',()=>{
+test('public discovery distinguishes adding a provider from dispatching its exact vehicle',()=>{
  const truck={id:'cargo-van',name:'Cargo van',number:'LG-VEH-F0103',configuration:'Cargo van',routes:[]};
  const provider={handle:'sample-transport',name:'Sample transport',history:{brokers:3,deliveries:5},trucks:[truck]};
- let workspace;const pushes=[];
+ let workspace,showNotice=false;const pushes=[];
  const {DirectoryCard}=compile('../src/components/transporter-directory-card.tsx',{
-  ...host,useSafeAreaInsets:()=>({top:0,bottom:0}),useEffect(){},useFocusEffect(){},
+  ...host,addTransporterToNetworkHref,dispatchDirectoryVehicleHref,useSafeAreaInsets:()=>({top:0,bottom:0}),useEffect(){},useFocusEffect(){},
   useAccount:()=>({session:workspace?{state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:workspace}}:null}),
   router:{push:href=>pushes.push(href)},
-  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),useDirectoryPreviewNotice:()=>({show(){},visible:false}),
-  directoryFacts,directoryFleet,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleRows,directoryCorridorLabels,privatePartnersHref,
+  DirectoryMarkerArt:'DirectoryMarkerArt',directoryEntryArt:()=>({}),useDirectoryPreviewNotice:()=>({show(){},visible:showNotice}),
+  directoryFacts,directoryFleet,directoryPreferredCoverage,directoryProviderDocuments,directoryProviderKind,directoryVehicleHasCoverage,directoryVehicleRows,directoryCorridorLabels,
  });
  function card(company,vehicle,props={}){
   return DirectoryCard({provider:{...provider,company},truck:vehicle,handle:'',signedIn:Boolean(workspace),business:Boolean(workspace?.permissions.capacity),...props});
  }
  const actions=(tree,label)=>nodes(tree).filter(n=>n.type==='Link'&&n.children.some(child=>child.props?.accessibilityLabel===label));
- const connect='Connect with this transporter';
+ const connect='Add to Network',dispatch='Dispatch Vehicle',start='Start Tracking';
+ const missingCoverage='No preferred route or area published.';
+ const expectedConnection=withNetworkReturn('/account?from=capacity',networkPartnersIntent('private','find','@sample-transport'));
+ const expectedDispatch=withNetworkReturn('/account?from=capacity',networkVehicleIntent('sample-transport',truck.number,''));
  for(const company of [true,false]){
   let savedSelection=false;
   const tree=card(company,truck,{onProfile:()=>{savedSelection=true;}});
-  const links=actions(tree,connect);
-  assert.deepEqual(links.map(link=>link.props.href),['/signup?setup=business']);
+  const links=actions(tree,dispatch);
+  assert.deepEqual(links.map(link=>link.props.href),[expectedDispatch]);
   let prevented=false;links[0].props.onPress({preventDefault(){prevented=true;}});
   assert.equal(savedSelection,true);
-  assert.equal(prevented,true);assert.equal(pushes.pop(),'/signup?setup=business');
+  assert.equal(prevented,true);assert.equal(pushes.pop(),expectedDispatch);
   assert.equal(links[0].children[0].props.style.minHeight,44);
   assert.match(renderedText(tree),/Connect with this transporter to dispatch their vehicles using current location, routes and available space\./);
+  assert.ok(renderedText(tree).includes(missingCoverage));
  }
- assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),['/signup?setup=business']);
- assert.deepEqual(actions(card(true,truck,{handle:provider.handle}),connect).map(link=>link.props.href),['/signup?setup=business']);
- assert.deepEqual(actions(card(true,undefined,{handle:provider.handle}),connect).map(link=>link.props.href),['/signup?setup=business']);
+ const vehicleWithArea={...truck,areas:[[{label:'West',point:[39,9]},{label:'East',point:[40,9]},{label:'North',point:[39.5,10]}]]};
+ const covered=renderedText(card(true,vehicleWithArea));
+ assert.ok(covered.includes('Preferred area'));
+ assert.ok(!covered.includes(missingCoverage));
+ assert.ok(renderedText(card(true,undefined)).includes(missingCoverage));
+ assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),[expectedConnection]);
+ assert.deepEqual(actions(card(true,truck,{handle:provider.handle}),dispatch).map(link=>link.props.href),[expectedDispatch]);
+ assert.equal(actions(card(true,undefined,{handle:provider.handle}),connect).length,0,'the profile header owns the provider action');
+ const sample={...provider,company:true,example:true};
+ assert.deepEqual(actions(card(true,truck,{provider:sample}),dispatch).map(link=>link.props.href),['/account?from=capacity']);
 
- workspace={id:'private-workspace',permissions:{capacity:true,team:true}};
+ const workspaceId='00000000-0000-4000-8000-000000000004';
+ workspace={id:workspaceId,permissions:{capacity:true,team:true,tracking:true}};
+ showNotice=true;
+ const sampleMember=card(true,truck,{provider:sample});
+ assert.equal(actions(sampleMember,connect).length,0);
+ assert.deepEqual(actions(sampleMember,'Dispatch Vehicles').map(link=>link.props.href),['/?view=private']);
+ assert.equal(actions(sampleMember,dispatch).length,0);
+ assert.equal(actions(sampleMember,start).length,0);
+ assert.match(renderedText(sampleMember),/This example vehicle is a preview\. Your network shows live dispatch signals\./);
+ showNotice=false;
  const member=card(true,truck);
- assert.deepEqual(actions(member,connect).map(link=>link.props.href),[privatePartnersHref('find',provider.handle,workspace.id)]);
- assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),[privatePartnersHref('find',provider.handle,workspace.id)]);
+ assert.deepEqual(actions(member,start).map(link=>link.props.href),['/transporter?handle=sample-transport&vehicle=LG-VEH-F0103&origin=directory']);
+ assert.equal(actions(member,dispatch).length,0);
+ assert.equal(actions(member,'View transporter profile').length,1);
+ assert.deepEqual(actions(card(true,undefined),connect).map(link=>link.props.href),[nativePartnersHref('find','@'+provider.handle,workspace.id)]);
  const embeddedMember=card(true,truck,{handle:provider.handle});
- assert.equal(actions(embeddedMember,connect).length,0);
+ assert.deepEqual(actions(embeddedMember,start).map(link=>link.props.href),['/transporter?handle=sample-transport&vehicle=LG-VEH-F0103&origin=directory']);
+ workspace={...workspace,permissions:{...workspace.permissions,tracking:false}};
+ assert.equal(actions(card(true,truck),start).length,0);
+ assert.equal(actions(card(true,truck),dispatch).length,0);
  workspace={...workspace,permissions:{...workspace.permissions,team:false}};
  const readOnly=card(true,truck);
- assert.equal(actions(readOnly,connect).length,0);
+ assert.equal(actions(readOnly,dispatch).length,0);
+ assert.equal(actions(readOnly,start).length,0);
  assert.equal(actions(readOnly,'View transporter profile').length,1);
  assert.equal(actions(card(true,undefined),connect).length,0);
  const basic={...provider,company:true,hasPublicProfile:false,trucks:[]};
- workspace={id:'private-workspace',permissions:{capacity:true,team:true}};
+ workspace={id:workspaceId,permissions:{capacity:true,team:true}};
  const basicCard=card(true,undefined,{provider:basic});
- assert.deepEqual(actions(basicCard,connect).map(link=>link.props.href),[privatePartnersHref('find',basic.handle,workspace.id)]);
+ assert.deepEqual(actions(basicCard,connect).map(link=>link.props.href),[nativePartnersHref('find','@'+basic.handle,workspace.id)]);
  assert.equal(actions(basicCard,'View transporter profile').length,0);
  assert.doesNotMatch(renderedText(basicCard),/Fleet vehicles|Deliveries completed on Loadgistic|Connected brokers/);
 });
@@ -368,6 +397,10 @@ test('a guest vehicle link offers sign-in to that exact vehicle and a member in 
  assert.ok(permitted);assert.equal(permitted.props.vehicle,vehicle);
  const switchOnDenied=nodes(permitted.props.unavailable).find(node=>node.type==='AppLink'&&node.props.message==='Switch workspace');
  assert.equal(new URL(switchOnDenied.props.href,'https://loadgistic.com').searchParams.get('continue'),intent);
+ const workspaceId='00000000-0000-4000-8000-000000000004';
+ const managing=nodes(open({state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:workspaceId,permissions:{capacity:true,team:true}}}})).find(node=>node.type==='ProfileVehicle');
+ const add=nodes(managing.props.unavailable).find(node=>node.type==='ActionLink'&&node.props.message==='Add to Network');
+ assert.equal(add.props.href,nativePartnersHref('find','@'+publicProvider.handle,workspaceId));
  assert.ok(!nodes(open(null,{vehicle,example:'1'})).some(node=>node.type==='ProfileVehicle'||node.type==='AppLink'&&node.props.message==='Sign in'));
 });
 
@@ -375,7 +408,7 @@ test('revoked private vehicle denies immediately and offers workspace selection;
  const workspace={id:'scoped',membershipRevision:2,permissions:{capacity:true,tracking:false}};
  for(const [status,denied] of [[401,true],[403,true],[404,true],[503,false]]){
   let state=null,focused=false;
-  const reader=compile('../src/components/profile-vehicle.tsx',{...host,Button:'Button',useAccount:()=>({session:{state:'ACTIVE',user:{id:'buyer',role:'CUSTOMER',selectedBusinessWorkspace:workspace}},request(){}}),useWindowDimensions:()=>({height:640,width:320}),useState:()=>[state,value=>{state=value;}],useFocusEffect:focus=>{if(!focused){focused=true;focus();}},loadBusinessCapacity:async()=>{throw new ApiError(status,'READ_FAILED','Could not read vehicle.');},LoadingSpinner:'LoadingSpinner',ErrorText:'ErrorText'}).ProfileVehicle;
+  const reader=compile('../src/components/profile-vehicle.tsx',{...host,Button:'Button',useAccount:()=>({session:{state:'ACTIVE',user:{id:'buyer',role:'CUSTOMER',selectedBusinessWorkspace:workspace}},request(){}}),useWindowDimensions:()=>({height:640,width:320}),useState:()=>[state,value=>{state=value;}],useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:focus=>{if(!focused){focused=true;focus();}},loadBusinessCapacity:async()=>{throw new ApiError(status,'READ_FAILED','Could not read vehicle.');},LoadingSpinner:'LoadingSpinner',ErrorText:'ErrorText'}).ProfileVehicle;
   const props={handle:'test-fleet',id:'',vehicle:'LG-VEH-F0103',unavailable:React.createElement('ChooseWorkspace'),children:React.createElement('PublicProfile')};
   reader(props);await Promise.resolve();const all=nodes(reader(props));assert.ok(!all.some(n=>n.type==='CapacityMap'));
   assert.equal(all.some(n=>n.type==='ChooseWorkspace'),denied);

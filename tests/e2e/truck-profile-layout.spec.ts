@@ -205,9 +205,9 @@ test('signed-out trip photos belong to the current example route and never send 
  await expect.poll(()=>photo.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
  await expect(current.getByRole('link',{name:'Request a new photo',exact:true})).toHaveAttribute('href','/signup?audience=BUSINESS');
  await current.getByRole('button',{name:'Close map signal details'}).click();
- await page.getByRole('button',{name:'Planned routes',exact:true}).click();
+ await page.getByRole('button',{name:sample.planned_legs.length===1?'Planned route':'Planned routes',exact:true}).click();
  if(sample.planned_legs.length>1)await page.getByRole('navigation',{name:'Planned routes'}).getByRole('button',{name:/Scheduled trip 1/}).click();
- const future=capacityDetails(page,'Scheduled trip 1');
+ const future=capacityDetails(page,sample.planned_legs.length===1?'Planned route':'Scheduled trip 1');
  await expect(future.getByRole('button',{name:'View photo'})).toHaveCount(0);
  await expect(future.getByRole('link',{name:'Request a new photo'})).toHaveCount(0);
  await expect(future.locator('.signal-route-stops li')).toHaveCount(sample.planned_legs[0].route_points.length);

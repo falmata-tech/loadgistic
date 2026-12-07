@@ -57,6 +57,25 @@ test('native workspace never exposes proof paths or grants owner device-location
  const json = JSON.stringify(ownDriver); for (const key of ['secret-path', 'location_lat', 'location_lng', '"lat"', '"lng"']) assert.equal(json.includes(key), false);
  assert.equal(projectMobileCapacity({ ...data, access: { can_manage_capacity: false } }, 'driver', 'DRIVER').canPublish, false);
 });
+
+test('native capacity retains inherited preferred route identity and the paired preferred area separately',()=>{
+ const stops=[{place_ref:'origin',label:'Origin',lat:9,lng:38},{place_ref:'destination',label:'Destination',lat:8,lng:39}];
+ const boundary=[...stops,{place_ref:'third',label:'Third',lat:10,lng:40}];
+ const truck=projectMobileCapacity({vehicles:[{id,assigned_driver:{id:'driver'}}],preferredCoverage:[
+  {id:'area-id',vehicle_id:id,driver_user_id:'driver',geometry:'RADIUS',area_boundary:boundary,storage_path:'private-file'},
+  {id:'other-area',vehicle_id:id,driver_user_id:'former-driver',geometry:'RADIUS',area_boundary:boundary},
+ ],capacities:[{vehicle_id:id,
+  planned_legs:[{route_id:'planned-id',route_points:stops}],fleet_corridors:[
+   {id:'legacy-route',route_points:stops,storage_path:'private-file'},
+  ]}]},'driver','DRIVER').vehicles[0];
+ const details=truck.current.mapRoutes;
+ assert.deepEqual(details.map(({id,kind,geometry,places})=>[id,kind,geometry,places.map(place=>place.placeRef)]),[
+  ['planned-id','leg','ROUTE',['origin','destination']],
+  ['legacy-route','preferred','ROUTE',['origin','destination']],
+ ]);
+ assert.deepEqual(truck.regularServices.map(item=>[item.id,item.geometry,item.boundary[2].coordinate]),[['area-id','RADIUS',[40,10]]]);
+ assert.ok(!JSON.stringify(truck).includes('private-'));
+});
 test('only the assigned driver receives the saved Phone report radius',()=>{
  const vehicle={id,assigned_driver:{id:'driver'},location_selection:{source:'MOBILE',precisionKm:3}};
  const radiusFor=(viewer,role)=>projectMobileCapacity({vehicles:[vehicle]},viewer,role).vehicles[0].selectedLocationPrecisionKm;

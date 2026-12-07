@@ -12,7 +12,7 @@ const id=key=>pilotUuid('corridors-test/'+key);
 const preferences=exampleFleetPreferences();
 function receipt(){
  return {rows:hostedExampleInventory.filter(v=>preferences.has(v.key)).map(v=>({
-  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:327,
+  key:v.key,project_ref:LOADGISTIC_PROJECT,source_sha:source,release_id:release,schema:344,
   facts:{owner:id(v.owner),handle:'hosted-example-'+v.owner,page:id(v.organization),excluded:null,
    stops:preferences.get(v.key)[0].stops.map((place_ref,index)=>({place_ref,label:place_ref,lng:index,lat:index})),routes:[]}
  }))};
@@ -44,7 +44,7 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>inspectHostedCorridors(LOADGISTIC_PROJECT,'short',release),/SOURCE/);
  for(const change of [
   r=>r.rows.pop(),r=>r.rows[0].key=r.rows[1].key,r=>r.rows[0].source_sha='b'.repeat(40),r=>r.rows[0].schema=311,
-  r=>r.rows.forEach(row=>{row.schema=313;}),
+  ...[310,311,312,313,328,333,343,345].map(schema=>r=>r.rows.forEach(row=>{row.schema=schema;})),
   r=>r.rows[0].facts.stops.reverse(),r=>r.rows[0].facts.owner='ordinary-account',r=>r.rows[0].facts.routes.push(sampleRoute,sampleRoute)
  ]){
   const data=receipt();change(data);
@@ -55,17 +55,17 @@ test('a missing vehicle, other project, wrong commit or changed ordered route ca
  assert.throws(()=>hostedCorridorSql(plan),/PLAN_CHANGED/);
 });
 
-test('the owner can review prior inspection receipts while the corridor packet requires schema 327',()=>{
- for(const observed of [310,311,312,327]){
+test('baseline inspection is reviewable but forward and recovery require exact schema 344',()=>{
+ for(const observed of [327,344]){
   const data=receipt();
   for(const row of data.rows)row.schema=observed;
   const plan=planHostedCorridors(data,...meta);
   assert.equal(plan.observedSchema,observed);
-  assert.equal(plan.schema,327);
-  assert.match(hostedCorridorSql(plan),/is distinct from 327/);
-  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 327/);
-  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=327/);
-  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=327/);
+  assert.equal(plan.schema,344);
+  assert.match(hostedCorridorSql(plan),/is distinct from 344/);
+  assert.match(hostedCorridorSql(plan,{restore:true}),/is distinct from 344/);
+  assert.match(verifyHostedCorridors(plan),/schema_migrations\)=344/);
+  assert.match(verifyHostedCorridors(plan,{restored:true}),/schema_migrations\)=344/);
   assert.match(hostedCorridorSql(plan),/\|\|'-hosted-'\|\|'corridor-test'/);
  }
 });
@@ -76,7 +76,8 @@ test('rehearsal and forward use the same guarded corridor command and independen
  assert.equal(forward,dry.replace(/rollback;\n$/,'commit;\n'));
  for(const required of ['SERIALIZABLE','HOSTED_CORRIDOR_SCHEMA_CHANGED','HOSTED_CORRIDOR_BASELINE_CHANGED','HOSTED_CORRIDOR_POSTCONDITION',
   'HOSTED_CORRIDOR_PUBLIC_READBACK','HOSTED_CORRIDOR_EXTERNAL_SIDE_EFFECT','apply_example_network_corridors','EXAMPLE_CORRIDOR_EDITED',
-  'array[(w.e->>\'vehicle\')::uuid]','HOSTED_EXAMPLE_CORRIDOR_VERIFIED','not exists(select 1 from jsonb_array_elements(w.facts->\'routes\')']) assert.ok(dry.includes(required),required);
+  'array[(w.e->>\'vehicle\')::uuid]','HOSTED_EXAMPLE_CORRIDOR_VERIFIED','not exists(select 1 from jsonb_array_elements(w.facts->\'routes\')',
+  'vehicle_driver_locations','telematics_positions','phone_location_bindings','telematics_device_assignments','telematics_location_sources']) assert.ok(dry.includes(required),required);
  assert.doesNotMatch(dry,/\b(?:insert into|update|delete from) (?:auth\.|public\.(?:capacities|vehicle_trip_plans|company_pages|vehicles|provider_shipments|cargo_space_photos))/i);
  const verify=verifyHostedCorridors(plan);
  assert.match(verify,/begin read only;/);

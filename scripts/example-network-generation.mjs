@@ -49,7 +49,7 @@ function generateVehicle(row) {
     lat:points[0]?.lat ?? 9.03, lng:points[0]?.lng ?? 38.74, radiusKm:report?.location_precision_km ?? 20
   };
   const authored = (featured?.plans ?? []).map(leg => ({...leg}));
-  if (authored.length > 2 || authored.some(leg => !Number.isInteger(leg.day))) throw Error('INVALID_NAMED_EXAMPLE_TRIPS '+key);
+  if (authored.length > 1 || authored.some(leg => !Number.isInteger(leg.day))) throw Error('INVALID_NAMED_EXAMPLE_TRIPS '+key);
   // Select from the existing city/corridor catalog. No interpolated road
   // position or implied movement is generated from an ordered list of stops.
   const destination = points.at(-1) ?? position;
@@ -57,7 +57,7 @@ function generateVehicle(row) {
     .sort((a,b)=>a.distance-b.distance||a.points[0].place_ref.localeCompare(b.points[0].place_ref));
   const index = demoPlanningSeed({id:key});
   for (const choice of choices) {
-    if (authored.length === 2) break;
+    if (authored.length === 1) break;
     const stops = [...new Set(routeRefs(choice.points))];
     if (new Set(stops).size !== stops.length || stops.length < 2 ||
         [refs,...authored.map(leg=>leg.stops)].some(existing=>existing.join('|')===stops.join('|'))) continue;
@@ -65,7 +65,7 @@ function generateVehicle(row) {
     const lastDay = authored.at(-1)?.day ?? 0;
     authored.push({stops, day:lastDay+1+index%2, reserved, inquiries:reserved<100});
   }
-  if (authored.length !== 2) throw Error('MISSING_EXAMPLE_TRIPS '+key);
+  if (authored.length !== 1) throw Error('MISSING_EXAMPLE_TRIPS '+key);
   const space = row.status==='FULL'?0:row.status==='EMPTY'?100:
     (row.available_percent ?? (featured?.space>0&&featured.space<100?featured.space:null) ?? report?.available_percent ?? 45);
   const plans=authored.map((leg,index)=>{

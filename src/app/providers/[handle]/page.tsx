@@ -1,4 +1,4 @@
-import {networkVehicleIntent,networkLoginHref,networkWorkspaceHref} from '@/lib/network-return-intent.js';
+import {networkVehicleIntent,networkLoginHref,networkProviderIntent,networkWorkspaceHref} from '@/lib/network-return-intent.js';
 import {cache} from 'react';
 import {matchesProfileVehicle,profileVehicleNumber} from '@/lib/vehicle-number.js';
 import type {Metadata} from 'next';
@@ -7,9 +7,11 @@ import {privatePageMetadata,publicPageMetadata} from '@/lib/seo.js';
 import {Text,Localized} from '@/components/localization';
 import {notFound,redirect} from 'next/navigation';
 import {ProfileReturnLink} from '@/components/profile-origin-navigation';
-import {ExternalLink,FileCheck2,Mail,MapPin,MessageCircle,Phone,Star,Truck} from 'lucide-react';
+import {ExternalLink,FileCheck2,Mail,MapPin,MessageCircle,Network,Phone,Star,Truck,Info,Play} from 'lucide-react';
 import {PublicHeader} from '@/components/public-header';
 import {ProviderIntroVideo} from '@/components/provider-intro-video';
+import {RecordTaskDialog} from '@/components/record-task-dialog';
+import profileStyles from '@/components/provider-profile-record.module.css';
 import type {TruckDetails} from '@/components/map-truck-details';
 import {PublicCapacityFeed} from '@/components/public-capacity-feed';
 import {listBusinessCapacity} from '@/lib/business-capacity/supabase';
@@ -47,6 +49,14 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
     returnIntent&&query.example!=='1'?getPrivateCapacityEntryUser(returnIntent):getCurrentUser({allowLimited:true}),
   ]);
   const workspace=managedBusinessContext(viewer);
+  const exampleProfile=provider?.account_is_demo===true;
+  const partnerIntent=provider?networkProviderIntent(exampleProfile?null:provider.handle,workspace?.id):'';
+  let addToNetwork='';
+  if(partnerIntent&&viewer?.username!==subject){
+    if(!viewer)addToNetwork=networkLoginHref(partnerIntent);
+    else if(workspace?.permissions.capacity&&workspace.permissions.team)addToNetwork=partnerIntent;
+    else if(!workspace&&viewer.role==='CUSTOMER')addToNetwork=networkWorkspaceHref(partnerIntent);
+  }
   if(!viewer&&returnIntent&&query.example!=='1')redirect(networkLoginHref(returnIntent));
   const marketHref=['DRIVER','TRANSPORTER'].includes(viewer?.role||'')?'/app/home/market':viewer?.role==='CUSTOMER'?'/?view=directory':'/';
   if(vehicleRequested&&workspace?.permissions.capacity&&viewer){
@@ -62,7 +72,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
         <div className="container provider-site-content"><section id="vehicle" className="card vehicle-profile-section">
           <h1><Text message="Vehicle capacity profile"/></h1>
           {truck&&<p>{truck.provider_name} · @{subject}</p>}
-          <PublicCapacityFeed trackingAllowed={workspace.permissions.tracking} profileMap apiPath={`/api/business-workspaces/${workspace.id}/capacity`} query={filters}
+          <PublicCapacityFeed trackingAllowed={workspace.permissions.tracking&&workspace.permissions.team} profileMap apiPath={`/api/business-workspaces/${workspace.id}/capacity`} query={filters}
             initial={{items:truck?[truck]:[],loadError:unavailable?'Could not finish loading vehicles. Please try again.':undefined,pageSize:1,hasMore:false,nextCursor:null}}/>
           {provider&&<a className="button secondary small vehicle-fleet-link" href={'/@'+encodeURIComponent(provider.handle)+'#fleet'}><Truck size={16} aria-hidden="true"/><Text message="Transporter profile"/></a>}
         </section></div></main></>;
@@ -70,10 +80,14 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
   }
   if(returnIntent&&viewer&&query.example!=='1'&&(['CUSTOMER','SHIPPER','RECEIVER'].includes(viewer.role)||viewer.business_workspaces?.length)){
     return <><PublicHeader user={viewer} documentNavigation/><main className="page container">
+      <ProfileReturnLink fallback={marketHref}/>
       <h1><Text message="Vehicle capacity profile"/></h1>
       <p><Text message="This workspace cannot open this vehicle. Choose a workspace where the transporter has shared its capacity."/></p>
-      <a className="button" href={networkWorkspaceHref(returnIntent)}><Text message="Switch workspace"/></a>
-      {provider&&<a className="button secondary" href={'/@'+provider.handle+'#fleet'}><Text message="Transporter profile"/></a>}
+      <div className="provider-profile-actions">
+        {addToNetwork&&<a className="button" href={addToNetwork}><Network size={16} aria-hidden="true"/><Text message="Add to Network"/></a>}
+        <a className={`button${addToNetwork?' secondary':''}`} href={networkWorkspaceHref(returnIntent)}><Text message="Switch workspace"/></a>
+        {provider&&<a className="button secondary" href={'/@'+provider.handle+'#fleet'}><Text message="Transporter profile"/></a>}
+      </div>
     </main></>;
   }
   if(!provider){
@@ -85,15 +99,12 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
     notFound();
   }
   if(vehicleRequested)redirect('/@'+encodeURIComponent(provider.handle)+'#fleet');
-  const exampleProfile=provider.account_is_demo===true;
-  const previewNotice=exampleProfile?<p className="profile-example-disclosure"><Text message="Explore this sample transporter’s vehicles and shipment history to see how a partner profile works."/></p>:null;
   const isCompany=provider.provider_kind==='FLEET_TRANSPORTER';
   const hasPublicContact=!exampleProfile&&Boolean(provider.contact_phone||isCompany&&(provider.contact_whatsapp||provider.contact_email||provider.contact_website));
   const videoId=provider.cover_video_id===undefined&&isCompany?provider.youtube_video_id:provider.cover_video_id;
   // The provider policy belongs to this document. Leaving the profile loads the destination's policy.
-  return <><PublicHeader user={viewer} documentNavigation/><ContentSafety handle={provider.handle}><main className="provider-microsite provider-microsite-v2 provider-map-profile">
+  return <><PublicHeader user={viewer} documentNavigation/><ContentSafety handle={provider.handle}><main className={`provider-microsite provider-microsite-v2 provider-map-profile ${profileStyles.page}`}>
     <div className="container provider-site-back"><ProfileReturnLink fallback={marketHref}/></div>
-    {previewNotice&&<div className="container">{previewNotice}</div>}
     <section className="container provider-site-hero">
       <div className="provider-site-hero-grid">
         <div className="provider-profile-main">
@@ -102,7 +113,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
             <div className="provider-site-identity">
               <span className="provider-handle"><Text message="Transport Provider"/></span>
               <h1>{provider.account_name||provider.name}</h1>
-              <p>@{provider.handle}</p>
+              <p className="provider-profile-identity-meta"><span>@{provider.handle}</span>{exampleProfile&&<span className="provider-profile-example-label"><Text message="Example profile"/></span>}</p>
             </div>
           </div>
           {isCompany&&provider.headline?<p className="provider-profile-headline">{provider.headline}</p>:null}
@@ -111,7 +122,10 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
             <span><Truck aria-hidden="true"/>{provider.fleet_page.total===1?<Text message="{count} active vehicle" values={{count:1}}/>:<Text message="{count} active vehicles" values={{count:provider.fleet_page.total}}/>}</span>
             {provider.directory_history?<><span><Text message="Connected brokers"/> · {provider.directory_history.brokers}</span><span><Text message="Deliveries completed on Loadgistic"/> · {provider.directory_history.deliveries}</span></>:null}
             {provider.manager_name?<span><Text message="Account manager"/> · {provider.manager_name}</span>:null}
+            <span><FileCheck2 aria-hidden="true"/><Text message="{count} reviewed documents" values={{count:(provider.verification_badges||[]).filter((badge:{verified:boolean})=>badge.verified).length}}/></span>
+            {provider.review_count>0?<span><Star aria-hidden="true"/> {provider.average_rating} / 5 · <Text message={exampleProfile?(provider.review_count===1?'Based on 1 shipment rating.':'Based on the latest {count} shipment ratings.'):(provider.review_count===1?'Based on 1 verified shipment rating.':'Based on the latest {count} verified shipment ratings.')} values={{count:provider.review_count}}/></span>:null}
           </div>
+          {addToNetwork&&<div className="provider-profile-actions"><a className="button" href={addToNetwork}><Network size={18} aria-hidden="true"/><Text message="Add to Network"/></a></div>}
           {hasPublicContact&&<Localized as="div" copy={["aria-label"]} id="provider-contacts" className="provider-public-contacts" aria-label="Public transporter contacts">
             {provider.contact_phone?<a href={`tel:${provider.contact_phone}`}><Phone aria-hidden="true"/><span><small><Text message="Call"/></small><strong>{provider.contact_phone}</strong></span></a>:null}
             {isCompany&&provider.contact_whatsapp?<a href={`https://wa.me/${String(provider.contact_whatsapp).replace(/\D/g,'')}`}><MessageCircle aria-hidden="true"/><span><small><Text message="Message"/></small><strong><Text message="WhatsApp"/></strong></span></a>:null}
@@ -119,24 +133,22 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
             {isCompany&&provider.contact_website?<a href={provider.contact_website} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true"/><span><small><Text message="Visit"/></small><strong><Text message="Website"/></strong></span></a>:null}
           </Localized>}
         </div>
-        {videoId?<ProviderIntroVideo key={videoId} videoId={videoId}/>:null}
-        <section className="provider-profile-documents">
-          <h2><FileCheck2 aria-hidden="true"/><Text message="Account documents"/></h2>
-          {provider.verification_badges?.length?<VerificationBadges badges={provider.verification_badges} rows/>:<p><Text message="No reviewed account documents yet."/></p>}
-        </section>
+        <div className={profileStyles.tasks}>
+          <RecordTaskDialog title="Account documents" reference={'@'+provider.handle} returnLabel="Transporter profile" icon={<FileCheck2 aria-hidden="true"/>}>
+            {provider.verification_badges?.length?<VerificationBadges badges={provider.verification_badges} rows/>:<p><Text message="No reviewed account documents yet."/></p>}
+          </RecordTaskDialog>
+          <RecordTaskDialog title="About this transporter" triggerLabel="About" reference={'@'+provider.handle} returnLabel="Transporter profile" icon={<Info aria-hidden="true"/>}>
+            <section className="provider-profile-about">{isCompany&&provider.headline?<strong>{provider.headline}</strong>:null}{isCompany&&provider.about?<p className={profileStyles.about}>{provider.about}</p>:null}</section>
+            <section className="provider-profile-reviews"><h3><Text message={exampleProfile?"Shipment ratings":"Verified shipment reviews"}/></h3>
+              {provider.review_count>0?<div className="provider-profile-rating"><strong><Star aria-hidden="true" size={18} fill="currentColor"/> {provider.average_rating} / 5</strong><p><Text message={exampleProfile?(provider.review_count===1?'Based on 1 shipment rating.':'Based on the latest {count} shipment ratings.'):(provider.review_count===1?'Based on 1 verified shipment rating.':'Based on the latest {count} verified shipment ratings.')} values={{count:provider.review_count}}/></p></div>:<p><Text message={exampleProfile?"No shipment ratings yet.":"No verified shipment reviews yet."}/></p>}
+            </section>
+          </RecordTaskDialog>
+          {videoId?<RecordTaskDialog title="Cover video" reference={'@'+provider.handle} returnLabel="Transporter profile" icon={<Play aria-hidden="true"/>} keepMounted={false}><ProviderIntroVideo key={videoId} videoId={videoId}/></RecordTaskDialog>:null}
+        </div>
       </div>
     </section>
     <div className="container provider-site-content">
-      <div className="profile-map-information">
-        {isCompany&&provider.about?<section className="provider-profile-about">
-          <h2><Text message="About this transporter"/></h2><p>{provider.about}</p>
-        </section>:null}
-        <section className="provider-profile-reviews">
-          <h2><Text message={exampleProfile?"Shipment ratings":"Verified shipment reviews"}/></h2>
-          {provider.review_count>0?<div className="provider-profile-rating"><strong><Star aria-hidden="true" size={18} fill="currentColor"/> {provider.average_rating} / 5</strong><p><Text message={exampleProfile?(provider.review_count===1?'Based on 1 shipment rating.':'Based on the latest {count} shipment ratings.'):(provider.review_count===1?'Based on 1 verified shipment rating.':'Based on the latest {count} verified shipment ratings.')} values={{count:provider.review_count}}/></p></div>:<p><Text message={exampleProfile?"No shipment ratings yet.":"No verified shipment reviews yet."}/></p>}
-        </section>
-      </div>
-      <div id="fleet"><TransporterDirectory workspaceId={workspace?.permissions.capacity?workspace.id:undefined} handle={provider.handle} business={Boolean(workspace?.permissions.capacity)} signedIn={Boolean(viewer)}/></div>
+      <div id="fleet"><TransporterDirectory viewerHandle={viewer?.username} workspaceId={workspace?.permissions.capacity?workspace.id:undefined} handle={provider.handle} business={Boolean(workspace?.permissions.capacity)} canStartTracking={Boolean(workspace?.permissions.tracking&&workspace.permissions.team)} signedIn={Boolean(viewer)}/></div>
 
     </div>
   </main></ContentSafety></>;

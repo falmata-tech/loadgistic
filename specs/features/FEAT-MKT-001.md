@@ -12,21 +12,70 @@ rollout: Release the public capacity surface with retired-route redirects, purge
 
 ## Discover Transporters and Dispatch Vehicles
 
+Discover and Dispatch use the same blue, indeterminate bar at the top of the
+map while results load. The map controls remain reachable. A failed Discover
+read replaces the bar with the existing retry action. The same indicator
+appears for the retried read and disappears when results arrive.
+
 Given an eligible provider in Discover Transporters, selecting the provider
 emphasizes its anchor and offers a way to close the selection. Its publicly
 listed vehicles use smaller configuration markers. An independent provider has
 their own identity marker and reveals the vehicle after selection. Closing
 restores the prior search and map. Display public preferred corridors or service
-areas with the provider and vehicle context. A directory action for live location,
-current routes or planned routes shows one temporary connection explanation.
-It does not request private capacity data. Use Connect with this transporter as
-the primary connection action under the current workspace rules.
+areas with the provider and vehicle context. Show live location, current route,
+and planned route as read-only capabilities with one explanation of network
+access. Use **Add to Network** on the provider card and full provider profile.
+Use **Dispatch Vehicle** on a selected vehicle and its eligible dispatch route.
+Guests start at sign-in. For real providers and vehicles the sign-in stores only
+the validated task identifiers. Connection and vehicle access are checked in the
+active business workspace. A route-based Tracking request requires the vehicle
+and route to be shared with that workspace. Sample actions point to the user's
+own workspace, and a public preview requests only public data.
+
+Discover filters open over the map and current results, keeping the workspace
+visible behind a light backdrop. The dialog keeps a draft until the user applies it. Closing the dialog
+discards the draft and returns focus to the trigger. Clearing a search leaves
+the committed filters intact. The directory preserves the last visible results
+and selection after a temporary refresh failure within the same scope. A
+permission denial clears the results, and a scope change starts a clean read.
+Discover's example-visibility control stays available when examples are hidden
+or the search is empty. Guests keep a device preference for Discover. Signed-in
+users update their existing account preference for example visibility.
+
+Given a user compares transporters on web or mobile, when they select several
+vehicle types, show providers with at least one listed vehicle of any selected
+type. When they select several reviewed documents, require every selected
+document on the same provider. Both groups combine with the other applied
+directory filters. Vehicle-type and vehicle-level coverage criteria match on
+the same vehicle. Clear restores the unrestricted group. A saved single-choice
+history entry still opens with that choice selected.
+
+Discover shows a control for example profiles beside its map and results. A
+signed-in change uses the account preference that also applies to Dispatch,
+Featured and partner lists. A visitor’s choice applies to Discover on that
+device or browser. Signing in uses the account’s own preference. Hiding examples
+filters browsing results without changing existing connections or direct
+profile access.
+
+When a signed-in user opens Dispatch Vehicles from Discover and uses browser
+Back, restore their committed directory filters, search, and last completed map
+position. The map position belongs to the directory's own history entry.
 
 Given a new business or provider workspace, the real network starts without
 invented connections. The separate example view uses only managed public example
 inventory. Opening it creates no connection, grant or shipment and provides a
 return to the signed-in workspace. Local role fixtures provide a populated
 network for walkthroughs.
+
+The signed-out Dispatch preview uses the heading **Dispatch the right vehicle for
+your customers**. The paragraph identifies the sample map, names the available
+space, routes, and reported locations, and points to Sign in. The map has no signup
+footer. A signed-in user exploring examples can return to their workspace.
+
+Dispatch filters also leave the map visible behind the dialog. In the journey
+filters, departure and arrival each have their own date, hour, minute, and AM/PM.
+Date and time share a row where there is room, and the clock stays full width
+under the date on narrow screens. The date picker returns to the journey filters.
 
 ## Broker map navigation
 
@@ -44,9 +93,15 @@ result keeps its own marker. When both types share a city, each has its own
 selectable marker and list of results. Multiple vehicles use the capacity map’s
 numbered cluster style. Independent-driver and fleet-operator counts have distinct
 visual styles and an accessible operator label. Inside a fleet, the count refers
-to vehicles. Individual rows retain their configuration artwork. Tapping a group
-advances toward its published positions by at most two zoom levels. At city detail
-(zoom 13 or the map's lower maximum), a group that still overlaps opens a list.
+to vehicles. Individual rows retain their configuration artwork. When a closer
+view can separate the anchors, tapping a group advances by up to two zoom levels.
+A group that would remain together at city detail opens its list immediately
+and centers on the shared area in the same action.
+On maps with space, the same interaction spreads the individual markers into
+separate tap targets with short links to their original locations. The full
+list is available on compact maps and for larger groups. These offsets only
+affect the screen and never change a saved location, published corridor,
+search result or sharing permission.
 Fleets have navy rounded-square count markers and a matching navy accent around
 each garage. Independent drivers have cobalt round count markers and the same
 cobalt accent around each driver marker. Inside a fleet, vehicle counts and
@@ -63,8 +118,13 @@ Public transporter results display the provider’s @handle. A vehicle also
 shows its unique Loadgistic vehicle number. Search accepts both the current
 `LG-VEH-` prefix and older `LG-TRK-` references to the same vehicle.
 
-The visible Back control and system Back return a selected fleet vehicle to its
-fleet and the fleet to its originating directory view. A transporter profile
+The detail header names the previous view. Its return control and system Back
+restore a selected fleet vehicle’s fleet and the fleet’s originating directory
+view, including the prior search, filters, and map position. A vehicle opened
+through a fleet can also return directly to the original search. On the provider
+overview, the base city, reviewed documents, and public relationship and delivery
+counts appear above the fleet and coverage lists. The vehicle view leads with
+that vehicle’s signals. A transporter profile
 opened from private Tracking returns to that record without carrying its access
 parameters onto the public profile. Direct profile visitors can open the public
 directory.
@@ -74,20 +134,26 @@ and provider vehicle profile. Show the vehicle, its number and configuration,
 and driver once in the header. Provide Current Location, Current route, Planned
 routes and Preferred routes in that order when the corresponding information is
 available. Current Location opens the last reported area and source under existing
-visibility rules. Header actions open the authorized profile, documents or photos.
+visibility rules. Header actions open the authorized profile or documents.
 A fleet driver appears on their assigned vehicle. Their fleet owns the public
 profile and contact link. An independently published provider can have their own
 profile.
 
 Current route opens the present trip's stops, dates, reported available space
-and photo. Planned routes compares up to two upcoming trips by date and estimated
-reserved space. One future trip opens directly. If the selected report disappears,
+and its capacity photo. The single upcoming plan opens directly with its dates
+and estimated reserved space. Capacity photo viewing and requests belong to the
+current route. The **Current trip photo** filter applies to the current trip even
+when searching all journeys, and is cleared when choosing upcoming plans or
+preferred coverage. If the selected report disappears,
 clear its estimate and evidence. A preferred corridor describes the provider's
 usual service and carries no estimate. A route detail shows stops in reading
 order with alternating diagonal arrows. A planned trip has forward arrows. A
 preferred corridor supports both directions. Area boundaries retain their list
 of places. A two-stop route has one connector and a five-stop route has four. The map, legend, controls and details
-use the same route colors and line patterns. The public directory offers only
+use the same route colors and line patterns. Coincident lines have bounded display
+offsets. A nearby map tap selects the nearest distinguishable signal. Each signal
+also has a labeled control for keyboard use or tightly overlapping geometry.
+The public directory offers only
 its published discovery information. Opening real current details from a profile
 requires a workspace vehicle grant and goes through the same scoped feed.
 
@@ -114,9 +180,13 @@ A fleet company has one directory marker at its base city, including when it
 has just one published vehicle or the search shows one matching vehicle. A
 single-vehicle independent operator appears at their published base city or at
 a preferred corridor midpoint if they have no published base. Selecting a
-provider opens its vehicle map. Each vehicle appears at the midpoint of its
-first published preferred corridor, with the published base city as its
-fallback. Opening an individual vehicle draws its preferred corridors and areas
+provider opens its vehicle map and vehicle list. A vehicle marker requires a
+valid published preferred corridor or area. It uses the first valid corridor's
+midpoint, or an anchor within or on the boundary of its preferred area. Curated
+example fleet vehicles may be spaced along their advertised corridor. Vehicles
+without published coverage remain in the provider's list with a coverage status.
+Providers remain discoverable and their eligibility to connect is unchanged.
+Opening an individual vehicle draws its published preferred corridors and areas
 while retaining the provider marker, which returns to the provider overview.
 Each vehicle shows its platform
 number, including in a group of overlapping markers. Visitors can return to
@@ -132,16 +202,14 @@ Account-level moderation removes the entire account from the next read.
 
 Given the owner saves multiple ordered corridors for the whole fleet or selected vehicles, a new fleet vehicle inherits the fleet-wide corridors. A vehicle keeps its own scoped corridors across driver reassignment. Existing driver-pair preferences retain their assignment checks. Each matching private vehicle exposes all its preferred corridors independently of its planned trip.
 
-When people compare transporters, the directory can filter by operator type, base, equipment and current reviewed evidence. Two places must match one preferred corridor or one preferred area. An area match uses published place coordinates inside or on its boundary. Equipment and vehicle coverage must match the same vehicle. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. On wide screens, an adjacent workspace holds transporter results, filters and the selected fleet or vehicle. Compact screens keep a map preview above the active panel, and details can expand for a longer route or vehicle list and return to the same selection. Transporter identity and profile/network actions stay accessible while the visitor scrolls vehicle records, reviewed evidence and preferred corridors. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
+When people compare transporters, the directory can filter by operator type, base, equipment and current reviewed evidence. Two places must match one preferred corridor or one preferred area. An area match uses published place coordinates inside or on its boundary. Equipment and vehicle coverage must match the same vehicle. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. On wide screens, an adjacent workspace holds transporter results and the selected fleet or vehicle. Compact screens keep a map preview above the active panel, and details can expand for a longer route or vehicle list and return to the same selection. Transporter identity and profile/network actions stay accessible while the visitor scrolls vehicle records, reviewed evidence and preferred corridors. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
 
-Given a visitor inspects a provider or vehicle in Discover Transporters or in
-its public profile map, Connect with this transporter opens business signup.
-An eligible signed-in business can request the transporter from discovery
-through its existing network permissions. The transporter retains control of
-vehicle sharing. The three vehicle preview controls, Live location, Current
-route and Planned route, show one temporary connection notice. Tapping them
-does not read or reveal private capacity. A business sees current availability,
-location and routes only after the transporter shares that vehicle with its workspace.
+Given a visitor inspects a provider or vehicle in Discover Transporters or its
+public profile map, **Add to Network** or **Dispatch Vehicle** starts at sign-in.
+An eligible signed-in business can request the transporter from discovery using
+its network permissions. Live location, Current route, and Planned route on the
+public card describe the signals available after sharing. The transporter
+chooses which vehicles to share with the business workspace.
 
 Given a visitor opens Dispatch Vehicles, they can interact with operator-managed
 examples, inspect an illustrative cargo photo and try requesting an update.

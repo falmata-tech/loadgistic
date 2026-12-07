@@ -35,8 +35,15 @@ export async function submitCapacityForm(form:HTMLFormElement){
     if(typeof value!=='string'){body=fields;break;}
     body.append(name,value);
   }
-  const {response,data:result}=await capacityRequest<{ok?:boolean;error?:string}>(endpoint,{method:'POST',headers:{Accept:'application/json'},body});
-  if(!response.ok||!result.ok)throw new Error(result.error||'Changes could not be saved. Please try again.');
+  let reply:{response:Response;data:{ok?:boolean;error?:string}};
+  try{reply=await capacityRequest<{ok?:boolean;error?:string}>(endpoint,{method:'POST',headers:{Accept:'application/json'},body});}
+  catch(problem){if(endpoint==='/api/capacity')throw Object.assign(problem instanceof Error?problem:new Error('The saved change could not be confirmed. Refresh before trying again.'),{capacityRecovery:'CHECK'});throw problem;}
+  const {response,data:result}=reply;
+  if(!response.ok||(endpoint==='/api/capacity'?result?.ok!==true:!result?.ok)){
+    const recovery=endpoint==='/api/capacity'?([401,403,404,410].includes(response.status)?'DENIED':response.status===408||response.status===409||response.status>=500||response.ok?'CHECK':null):null;
+    const message=recovery==='CHECK'&&response.status!==409?'The saved change could not be confirmed. Refresh before trying again.':result?.error||'Changes could not be saved. Please try again.';
+    throw Object.assign(new Error(message),recovery?{capacityRecovery:recovery}:{});
+  }
 }
 
 async function capacityRequest<T>(url:string,init:RequestInit){

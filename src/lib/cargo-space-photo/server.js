@@ -5,7 +5,10 @@ import {privateUploadMaxBytes} from '../upload-policy.js';
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PHOTO_REFERENCE=/^supabase:\/\/capacity-photo\/capacity\/[0-9]{4}-[0-9]{2}-[0-9]{2}\/[a-f0-9-]{36}\.jpg$/i;
-const codes=new Set(['CARGO_PHOTO_INVALID','CARGO_PHOTO_FORBIDDEN','CARGO_PHOTO_NOT_FOUND','CARGO_PHOTO_RATE_LIMITED']);
+const codes=new Set([
+ 'CARGO_PHOTO_INVALID','CARGO_PHOTO_FORBIDDEN','CARGO_PHOTO_NOT_FOUND','CARGO_PHOTO_RATE_LIMITED',
+ 'CARGO_PHOTO_CAPTURE_REQUIRED','CARGO_PHOTO_CAPTURE_EXPIRED','CARGO_PHOTO_OUTSIDE_LOCATION','CARGO_PHOTO_ROUTE_CHANGED',
+]);
 
 export class CargoPhotoError extends Error{
  constructor(code){super(code);this.code=code;}
@@ -15,23 +18,36 @@ function validId(value){if(typeof value!=='string'||!UUID.test(value))throw new 
 function routeArgs(routeId){
  return routeId===undefined?{}:{target_route_id:validId(routeId)};
 }
+function hasOnlyFields(value,fields){
+ return value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>fields.includes(key));
+}
 function publicPhoto(value){
  if(!value||typeof value!=='object')return null;
- const {id,vehicleId,receivedAt,cameraCapturedAt,source}=value;
+ const {id,vehicleId,receivedAt,cameraCapturedAt,source,captureVerification}=value;
  if(!UUID.test(String(id))||!UUID.test(String(vehicleId))||!receivedAt)throw new CargoPhotoError('CARGO_PHOTO_UNAVAILABLE');
- return {id,vehicleId,receivedAt,cameraCapturedAt:cameraCapturedAt||null,source};
+ const verification=['CAMERA_ONLY','NEAR_REPORTED_LOCATION'].includes(captureVerification)&&source==='CAMERA'?captureVerification:null;
+ return {id,vehicleId,receivedAt,cameraCapturedAt:cameraCapturedAt||null,source,captureVerification:verification};
+}
+function publicRoute(value){
+ if(!value||typeof value!=='object'||!UUID.test(String(value.id)))return null;
+ return {id:value.id,label:typeof value.label==='string'?value.label:'',starts:typeof value.starts==='string'?value.starts:null};
 }
 function rpcError(error){
  const message=String(error?.message||'');
  for(const code of codes)if(message.includes(code))throw new CargoPhotoError(code);
  throw new CargoPhotoError('CARGO_PHOTO_UNAVAILABLE');
 }
-function cameraTime(value,source){
- if(value==null||value==='')return null;
- if(source!=='CAMERA'||typeof value!=='string'||value.length>40)throw new CargoPhotoError('CARGO_PHOTO_INVALID');
- const parsed=new Date(value);
- if(!Number.isFinite(parsed.getTime()))throw new CargoPhotoError('CARGO_PHOTO_INVALID');
- return parsed.toISOString();
+// Only the database compares this transient reading. It never enters photo
+// metadata, audit details, image storage, or a response.
+function captureLocation(value){
+ if(value==null)return null;
+ if(!hasOnlyFields(value,['lat','lng','accuracyMeters','observedAt']))throw new CargoPhotoError('CARGO_PHOTO_INVALID');
+ const {lat,lng,accuracyMeters,observedAt}=value;
+ if(![lat,lng,accuracyMeters].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lng)>180||accuracyMeters<0||accuracyMeters>100000||
+  typeof observedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(observedAt)||!Number.isFinite(Date.parse(observedAt))){
+  throw new CargoPhotoError('CARGO_PHOTO_INVALID');
+ }
+ return {lat,lng,accuracyMeters,observedAt};
 }
 
 /** Server-only photo port. Dependencies may be substituted in focused tests. */
@@ -75,22 +91,32 @@ export function cargoPhotoService({client=createSupabaseAdminClient(),store=stor
   if(!bytes)throw new CargoPhotoError('CARGO_PHOTO_NOT_FOUND');
   if(bytes.length>privateUploadMaxBytes())throw new CargoPhotoError('CARGO_PHOTO_UNAVAILABLE');
   // Recheck after the Storage read; a grant or assignment could change during it.
-  await rpc(name,args);
+  const current=await rpc(name,args);
+  if(current?.storagePath!==file.storagePath)throw new CargoPhotoError('CARGO_PHOTO_NOT_FOUND');
   return {bytes,mimeType:'image/jpeg',receivedAt:file.receivedAt};
  }
  return {
+  async beginCapture(actorId,command){
+   if(!hasOnlyFields(command,['vehicleId','routeId']))throw new CargoPhotoError('CARGO_PHOTO_INVALID');
+   const captureId=await rpc('cargo_photo_begin_capture',{
+    actor_user_id:validId(actorId),target_vehicle_id:validId(command.vehicleId),target_route_id:routeArgs(command.routeId).target_route_id??null,
+   });
+   return {captureId:validId(captureId)};
+  },
   async upload(actorId,command,file){
    validId(actorId);
-   const vehicleId=validId(command?.vehicleId),source=command?.source;
-   if(source!=='CAMERA'&&source!=='UPLOAD')throw new CargoPhotoError('CARGO_PHOTO_INVALID');
-   const route=routeArgs(command?.routeId);
-   const capturedAt=cameraTime(command?.cameraCapturedAt,source);
+   if(!command?.captureId||command.source==='UPLOAD')throw new CargoPhotoError('CARGO_PHOTO_CAPTURE_REQUIRED');
+   if(!hasOnlyFields(command,['vehicleId','routeId','captureId','location']))throw new CargoPhotoError('CARGO_PHOTO_INVALID');
+   const vehicleId=validId(command.vehicleId),captureId=validId(command.captureId);
+   const route=routeArgs(command.routeId),location=captureLocation(command.location);
    const assignment=await rpc('cargo_photo_driver_assignment',{actor_user_id:actorId,target_vehicle_id:vehicleId});
    if(!assignment)throw new CargoPhotoError('CARGO_PHOTO_FORBIDDEN');
    const normalized=await prepare(file);
    const path=reference('capacity','image/jpeg');
-   const photoId=validId(await rpc(command?.routeId?'cargo_photo_reserve_route':'cargo_photo_reserve',{...route,actor_user_id:actorId,target_vehicle_id:vehicleId,
-    target_storage_path:path,target_source:source,target_camera_captured_at:capturedAt,target_byte_size:normalized.size}));
+   const photoId=validId(await rpc('cargo_photo_reserve_capture',{
+    actor_user_id:actorId,target_vehicle_id:vehicleId,target_route_id:route.target_route_id??null,target_capture_id:captureId,
+    target_storage_path:path,target_byte_size:normalized.size,target_capture_location:location,
+   }));
    try{
     await store(normalized,'capacity',{reference:path,timeoutMs:30000});
     const active=await rpc('cargo_photo_activate',{actor_user_id:actorId,target_photo_id:photoId});
@@ -107,11 +133,11 @@ export function cargoPhotoService({client=createSupabaseAdminClient(),store=stor
   async providerState(actorId,vehicleId,routeId){
    const data=await rpc('cargo_photo_provider_state',{...routeArgs(routeId),actor_user_id:validId(actorId),target_vehicle_id:validId(vehicleId)});
    const photo=publicPhoto(data?.photo);
-   return {photo:photo?{...photo,contentPath:`/api/capacity/cargo-space-photos/${photo.id}`}:null,
-    ...(Array.isArray(data?.routes)?{routes:data.routes.filter(r=>UUID.test(String(r?.id))&&typeof r.label==='string').map(r=>({
-     id:r.id,label:r.label,current:r.current===true,pending:r.pending===true,starts:r.starts||null}))}:{}),
-    requests:Array.isArray(data?.requests)?data.requests.map(request=>({
-    id:request.id,workspaceId:request.workspaceId,requestedAt:request.requestedAt})):[]};
+   const currentRoute=publicRoute(data?.currentRoute);
+   const requests=currentRoute&&Array.isArray(data?.requests)?data.requests.map(request=>({
+    id:request.id,workspaceId:request.workspaceId,requestedAt:request.requestedAt})):[];
+   return {currentRoute,photo:currentRoute&&photo?{...photo,contentPath:`/api/capacity/cargo-space-photos/${photo.id}`}:null,
+    routes:currentRoute?[{...currentRoute,current:true,pending:requests.length>0}]:[],requests};
   },
   async remove(actorId,photoId){
    const result=await rpc('cargo_photo_mark_delete',{actor_user_id:validId(actorId),target_photo_id:validId(photoId)});
@@ -121,8 +147,9 @@ export function cargoPhotoService({client=createSupabaseAdminClient(),store=stor
    const data=await rpc('cargo_photo_business_summary',{...routeArgs(routeId),actor_user_id:validId(actorId),
     target_workspace_id:validId(workspaceId),target_vehicle_id:validId(vehicleId)});
    const photo=publicPhoto(data?.photo);
-   return {photo:photo?{...photo,contentPath:`/api/business-workspaces/${workspaceId}/capacity/photos/${photo.id}`}:null,
-    request:data?.request?{id:data.request.id,status:data.request.status,
+   const currentRoute=publicRoute(data?.currentRoute);
+   return {currentRoute,photo:currentRoute&&photo?{...photo,contentPath:`/api/business-workspaces/${workspaceId}/capacity/photos/${photo.id}`}:null,
+    request:currentRoute&&data?.request?{id:data.request.id,status:data.request.status,
     requestedAt:data.request.requestedAt}:null};
   },
   async request(actorId,workspaceId,vehicleId,idempotencyKey,routeId){

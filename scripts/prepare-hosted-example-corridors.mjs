@@ -9,7 +9,7 @@ import {LOADGISTIC_PROJECT} from './lib/security-advisor.mjs';
 
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const hash=/^[0-9a-f]{64}$/;
-const schema=327;
+const schema=344;
 const quote=value=>"'"+String(value).replaceAll("'","''")+"'";
 const json=value=>quote(JSON.stringify(value))+'::jsonb';
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -70,7 +70,9 @@ export function planHostedCorridors(receipt,projectRef,sourceSha,releaseId){
  const meta=metadata(projectRef,sourceSha,releaseId),rows=receipt?.rows;
  requireValue(Array.isArray(rows)&&rows.length===candidates.length&&new Set(rows.map(r=>r.key)).size===rows.length,'HOSTED_CORRIDOR_COMPLETE_RECEIPT_REQUIRED');
  const observedSchema=rows[0]?.schema;
- requireValue([310,311,312,schema].includes(observedSchema),'HOSTED_CORRIDOR_RECEIPT_SCHEMA_REQUIRED');
+ // Review may start at the exact deployed baseline. Apply and recovery still
+ // require this release's complete target ledger, never an intermediate schema.
+ requireValue([327,schema].includes(observedSchema),'HOSTED_CORRIDOR_RECEIPT_SCHEMA_REQUIRED');
  const input=new Map(rows.map(row=>[row.key,row]));
  const entries=candidates.map(candidate=>{
   const row=input.get(candidate.key),facts=row?.facts;
@@ -120,7 +122,8 @@ function evidence(plan){
 
 const outbound=`('native_push_outbox','email_deliveries','access_email_deliveries','provider_tracking_email_otps',
  'shared_capacity_email_otps','business_workspace_invitations','fleet_driver_invitations','user_policy_acceptances',
- 'users','capacities','vehicle_trip_plans','example_capacity_route_previews','vehicles','company_pages','provider_shipments','tracking_sessions','cargo_space_photos')`;
+ 'users','capacities','vehicle_trip_plans','example_capacity_route_previews','vehicles','company_pages','provider_shipments','tracking_sessions','cargo_space_photos',
+ 'vehicle_driver_locations','telematics_positions','phone_location_bindings','telematics_device_assignments','telematics_location_sources')`;
 const publicDirectory=`with handles as materialized (
  select distinct facts->>'handle' handle from corridor_readback where e#>>'{facts,excluded}' is null
  ), directory as materialized (select h.handle,d.page from handles h

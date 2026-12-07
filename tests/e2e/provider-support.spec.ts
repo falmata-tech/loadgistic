@@ -24,7 +24,7 @@ test('transport companies, owner-operators and company drivers retain dashboard 
    signouts.push(await localSupportLogin(page,id));await page.goto('/app/home/vehicles',{waitUntil:'domcontentloaded'});
    // A company Driver has Home and Support, but no fleet-management tab.
    await expect(page).toHaveURL(kind==='COMPANY'?/\/app\/home$/:/\/app\/home\/vehicles$/);
-   await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Manage vehicles'})).toHaveCount(kind==='COMPANY'?0:1);
+   await expect(page.getByRole('navigation',{name:'Site navigation'}).getByRole('link',{name:'Manage vehicles'})).toHaveCount(kind==='COMPANY'?0:1);
    await expect(page.locator('.app-main .surface-skeleton')).toHaveCount(0);
    if((page.viewportSize()?.width||0)<980){const nav=page.getByRole('navigation',{name:'Mobile navigation',exact:true});await nav.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('dialog',{name:'More navigation'}).getByRole('link',{name:'Support',exact:true}).click();}
    else await page.getByRole('navigation',{name:'Site navigation',exact:true}).getByRole('link',{name:'Support',exact:true}).click();
@@ -33,7 +33,7 @@ test('transport companies, owner-operators and company drivers retain dashboard 
    await page.getByRole('link',{name:'New chat',exact:true}).click();
    await page.getByLabel('What do you need?').fill(`Help with ${role} capacity`);await page.getByRole('button',{name:'Send to support'}).click();
    await expect(page.getByText(`Help with ${role} capacity`,{exact:true})).toBeVisible();await expect(page.getByRole('combobox',{name:'Language'})).toBeEnabled();chat=new URL(page.url()).searchParams.get('conversation')!;expect(chat).toBeTruthy();
-   await page.getByLabel('Message',{exact:true}).fill('My dashboard question');await expect(page.getByLabel('Message',{exact:true})).toHaveValue('My dashboard question');const sent=page.waitForResponse(r=>r.url().endsWith(`/api/support/conversations/${chat}/messages`)&&r.request().method()==='POST');await page.getByRole('button',{name:'Send',exact:true}).click();expect((await sent).status()).toBe(303);await expect(page.getByText('My dashboard question',{exact:true})).toBeVisible();
+   await page.getByLabel('Message',{exact:true}).fill('My dashboard question');await expect(page.getByLabel('Message',{exact:true})).toHaveValue('My dashboard question');const sent=page.waitForResponse(r=>r.url().endsWith(`/api/support/conversations/${chat}/messages`)&&r.request().method()==='POST');await page.getByRole('button',{name:'Send',exact:true}).click();expect((await sent).status()).toBe(200);await expect(page.getByText('My dashboard question',{exact:true})).toBeVisible();
    await staffPage.goto(`/support/${chat}`);await staffPage.getByLabel('Message',{exact:true}).fill('We can help you update your capacity.');await staffPage.getByRole('button',{name:'Send',exact:true}).click();
    await expect(page.getByText('We can help you update your capacity.',{exact:true})).toBeVisible({timeout:20000});
    await page.screenshot({path:info.outputPath(`${kind.toLowerCase()}-support.png`),fullPage:true});

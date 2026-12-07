@@ -25,7 +25,7 @@ export default async function StaffAttentionPage(){
    const href=item.kind==='DOCUMENT'?'/admin/reviews?tab=documents&status=PENDING&q='+encodeURIComponent(item.label)
     :item.kind==='SUPPORT'?(user.role==='ADMIN'?'/admin/support?view=WAITING':'/support?view=WAITING')
     :item.kind==='DELIVERY'?'/admin/operations/tracking/'+item.related_id
-    :'/admin/privacy#case-'+item.id;
+    :'/admin/privacy?'+new URLSearchParams({case:item.id});
    const Icon=icons[item.kind];
    return <article key={item.kind+item.id} className="card staff-attention-case">
     <span className="staff-case-icon"><Icon aria-hidden="true"/></span><div className="stack">

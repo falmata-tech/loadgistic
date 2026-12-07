@@ -6,7 +6,9 @@ test('public search metadata and the unified shell preserve useful server HTML',
  const html=await documentResponse.text();expect(html).toContain(capacityIntroduction.title);expect(html).toContain('href="/about"');expect(html).toContain('https://loadgistic.com');
  expect(documentResponse.headers()['x-robots-tag']).toContain('noindex');
  await page.goto('/');const areas=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)>760?'Site navigation':'Mobile navigation'});
- await expect(page).toHaveTitle('Discover Transporters & Build Your Freight Network | Loadgistic');
+ await expect(page).toHaveTitle(capacityIntroduction.title+' | Loadgistic');
+ await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content',capacityIntroduction.title+' | Loadgistic');
+ await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content',capacityIntroduction.webDescription);
  expect(html).toMatch(/property="og:image" content="https:\/\/loadgistic\.com\/social-preview\.png"/);
  expect(html).toContain('application/ld+json');expect(html).toContain('https://schema.org');
  await expect(areas.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
@@ -14,7 +16,9 @@ test('public search metadata and the unified shell preserve useful server HTML',
  await areas.getByRole('link',{name:'Transport Network',exact:true}).click();await expect(page).toHaveURL(/\/$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goto('/?view=private&email=PRIVATE_EMAIL_SENTINEL');
- await expect(page).toHaveTitle('Dispatch Vehicles | Loadgistic');
+ await expect(page).toHaveTitle(capacityIntroduction.privatePreviewTitle+' | Loadgistic');
+ await expect(page.locator('meta[name="description"]')).toHaveAttribute('content',capacityIntroduction.privatePreviewDescription);
+ await expect(page.locator('link[rel="canonical"],meta[property^="og:"],meta[name^="twitter:"]')).toHaveCount(0);
  await expect(page.getByTestId('private-capacity-entry')).toBeVisible();
  expect(await page.locator('main').innerText()).not.toContain('PRIVATE_EMAIL_SENTINEL');
  await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();

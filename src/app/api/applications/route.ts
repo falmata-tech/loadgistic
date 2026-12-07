@@ -7,7 +7,7 @@ import {managedWorkspaceDestination} from '@/lib/auth-flow.js';
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
 import {
   completeManagedProviderSignup,managedProviderSignupEligible,MANAGED_SIGNUP_COOKIE,MANAGED_SIGNUP_ERROR,
-  normalizeProviderSignupInput,prepareManagedProviderSignup,readProviderSignupHandoff
+  normalizePublicProviderSignupInput,prepareManagedProviderSignup,readProviderSignupHandoff
 } from '@/lib/provider-signup.js';
 import {redirectUrl,text} from '@/lib/redirects';
 import {checkRateLimit,requestKey} from '@/lib/rate-limit';
@@ -37,11 +37,11 @@ export async function POST(request:NextRequest){
   if(!handoff)return responseFor(request,'/apply',MANAGED_SIGNUP_ERROR);
 
   const form=await request.formData();
-  const normalized=normalizeProviderSignupInput({
+  const normalized=normalizePublicProviderSignupInput({
     ...(form.has('firstName')?{firstName:text(form,'firstName'),lastName:text(form,'lastName')}:{name:text(form,'name')}),businessName:text(form,'businessName'),...(form.has('accountName')?{accountName:text(form,'accountName'),handle:text(form,'handle')}:{}),phone:text(form,'phone'),
     applicationType:text(form,'applicationType'),notes:text(form,'notes'),...(text(form,'applicationType')==='TRANSPORT_PROVIDER'?{drivesTruck:form.has('drivesTruck')}:{})
   });
-  if(!normalized.ok)return responseFor(request,'/apply?step=details',normalized.error||MANAGED_SIGNUP_ERROR);
+  if(!normalized.ok||!('input' in normalized))return responseFor(request,'/apply?step=details',normalized.error||MANAGED_SIGNUP_ERROR);
 
   const response=responseFor(request,'/apply?step=details',MANAGED_SIGNUP_ERROR);
   try{

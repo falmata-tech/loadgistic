@@ -1,5 +1,79 @@
 # Security failures we must not repeat
 
+## NR-92 — Business activation retained an earlier verification policy
+
+The December 6 owner decision requires three current business reviews. The
+earlier predicate still activated an enterprise without documents and a broker
+with only its licence. Changing the checklist alone would leave that server
+boundary open and could also leave test and example workspaces misleading.
+
+Migration 344 requires matching approved owner National ID, business licence
+and business location evidence for both account kinds. The identity subject is
+the existing canonical active OWNER. Keep the predicate private and retain
+ordinary agreed Tracking, Support, history and authorized revocation access.
+Transporter evidence remains optional and the separate additional-Live-vehicle
+authority safeguard stays in place. No blanket approval of existing businesses
+is permitted as fixture repair.
+
+The business/network maintainer owns [the rollback policy regression](../tests/sql/business-network-verification-required.sql)
+and [actual owner uploads and activation](../tests/e2e/business-verification-policy.spec.ts).
+They cover partial and stale approvals, owner transfer, private ID access,
+both business kinds and loss/recovery of eligibility. Managed examples and
+reviewer setup must meet the same policy through normal scoped review commands.
+This is local qualification; hosted release remains a separate held step.
+
+## NR-91 — A retired capacity report could attach a new photo
+
+The old multipart report accepted a file after the current-route camera workflow
+required a challenge. It also attempted to delete the uploaded object whenever
+the report write failed, including when the response left the save uncertain.
+
+The report now gives the camera instruction before writing data. Migration 341
+repeats the rule in the database command and leaves existing photo history in
+place. The Capacity maintainer owns the denied legacy attachment and successful
+current-route capture checks in [the photo SQL suite](../tests/sql/fresh-cargo-photo-capture.sql).
+
+## NR-90 — Shipment operation allowed customer link issuance
+
+The Tracking session grant let fleet owners and assigned drivers issue or
+revoke anonymous customer links merely because they were authorized to operate
+the shipment. A provider-issued link could also retain guest authority on
+future reads while the provider stayed assigned.
+
+Migration 340 checks the exact shipment-owner entitlement on issue, revoke,
+open and guest read. Existing provider-issued credentials lose guest access.
+Transporters and assigned drivers can read the authorized activity on their own
+shipments. They retain their agreement and operational permissions. The Tracking
+maintainer owns the legacy credential, same-vehicle scope, removed issuer and
+secret-free projection checks in [tracking-access-activity.sql](../tests/sql/tracking-access-activity.sql).
+
+## NR-89 — An older Tracking tab followed the newer link's browser grant
+
+Two different recipient links for one shipment share a browser cookie. A tab
+that opened the first link was able to refresh after a second tab replaced the
+cookie. The service checked the saved link using the replacement link's
+permissions. An old tab could also clear the newer cookie.
+
+The web view now carries an opaque reference to the exact signed cookie it
+opened with. Reads reject a mismatch before looking up the shipment. A tab
+closes its view on denial and preserves the newer tab's cookie. The Tracking
+maintainer owns the two-tab browser scenario and the API denial and logout
+checks in [the Tracking spec](../specs/features/FEAT-TRK-001.md).
+
+## NR-88 — Returning to completed guest Tracking kept a revoked view
+
+The December 5 local recheck found that terminal shipment status stopped both
+periodic progress polling and revalidation on return. A recipient could return
+to a completed shipment and continue seeing its saved details until the local
+grant expired. The server still denied a revoked grant on a new read.
+
+Web visibility changes and native screen focus now recheck access even for a
+completed shipment. On denial the client clears the saved details. Periodic
+progress polling still ends on completion. The Tracking release maintainer owns
+the web and native completed-to-revoked regression cases and should replay the
+return path on the installed release candidate. See the
+[Tracking spec](../specs/features/FEAT-TRK-001.md).
+
 ## December 2 freight owner verification and Capacity review authority
 
 A provider-started shipment used a saved session workspace for other-load

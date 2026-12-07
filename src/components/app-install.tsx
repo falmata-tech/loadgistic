@@ -3,13 +3,14 @@
 import React from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
-import {Download} from 'lucide-react';
-import {Text} from './localization';
+import {Download,Play} from 'lucide-react';
+import {androidTestingPath} from '@/lib/android-testing.js';
+import {Text,useTranslation} from './localization';
+import styles from './app-install.module.css';
 
 type InstallPrompt=Event&{prompt:()=>Promise<{outcome:'accepted'|'dismissed'}>};
 type InstallWindow=Window&{loadgisticInstallPrompt?:InstallPrompt};
-const closedPlayUrl='https://play.google.com/apps/testing/com.loadgistic.app';
-const playListingUrl='https://play.google.com/store/apps/details?id=com.loadgistic.app';
+const googlePlayWordmark='Google Play';
 
 function takeAppInstallPrompt(){
  const source=window as InstallWindow;
@@ -18,11 +19,11 @@ function takeAppInstallPrompt(){
  return prompt;
 }
 
-export function AppInstallLink({className,onOpen,documentNavigation=false}:{className?:string;onOpen?:()=>void;documentNavigation?:boolean}){
+export function AppInstallLink({className,onOpen,documentNavigation=false,androidTesting=false}:{className?:string;onOpen?:()=>void;documentNavigation?:boolean;androidTesting?:boolean}){
  const router=useRouter();
  const pathname=usePathname();
  const NavigationLink=documentNavigation?'a':Link;
- return <NavigationLink href="/install" className={className} data-pwa-install-link="" aria-current={pathname==='/install'?'page':undefined} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
+ return <NavigationLink href="/install" className={className} data-pwa-install-link="" aria-current={pathname==='/install'&&!androidTesting?'page':undefined} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
   onOpen?.();
   if(event.defaultPrevented||event.button!==0||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
   const prompt=takeAppInstallPrompt();
@@ -32,20 +33,12 @@ export function AppInstallLink({className,onOpen,documentNavigation=false}:{clas
  }}><Download aria-hidden="true"/><span><Text message="Install to desktop"/></span></NavigationLink>;
 }
 
-export function GooglePlayLink({onOpen}:{onOpen?:()=>void}){
- return <a className="google-play-link" href={closedPlayUrl} onClick={onOpen}>
-  <img src="/google-play-badge.png" alt="Get it on Google Play" width={646} height={250}/>
+export function GooglePlayLink({onOpen,current=false}:{onOpen?:()=>void;current?:boolean}){
+ const {t}=useTranslation();
+ return <a className={styles.playLink} href={androidTestingPath} data-android-testing-link="" aria-current={current?'page':undefined} aria-label={t('Get it on Google Play')} onClick={onOpen}>
+  <Play size={20} fill="currentColor" aria-hidden="true"/>
+  <span className={styles.playCopy}><small><Text message="Get it on"/></small><strong>{googlePlayWordmark}</strong></span>
  </a>;
-}
-
-export function AndroidInstallLinks(){
- return <section className="public-information-heading container app-install-page app-install-android stack" aria-labelledby="android-install-title">
-  <h2 id="android-install-title"><Text message="Android app"/></h2>
-  <div className="app-install-actions">
-   <a className="button" href={closedPlayUrl}><Text message="Join Android closed testing"/></a>
-   <a className="button secondary" href={playListingUrl}><Text message="Open Google Play listing"/></a>
-  </div>
- </section>;
 }
 
 export function AppInstall(){

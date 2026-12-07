@@ -30,12 +30,14 @@ test('featured route loading preserves the final page geometry without editorial
   assert.match(loading,/aria-busy="true"/);
   assert.doesNotMatch(loading,/Preparing|Loading the regional|portraits/);
 });
-test('empty featured roster keeps readable full-width copy and one market action',()=>{
+test('empty and unavailable Featured views lead to transporter discovery',()=>{
   const section=source('src/components/featured-provider-section.tsx');
+  const page=source('src/app/featured/page.tsx');
   const styles=source('src/app/globals.css');
   assert.match(section,/regional-expo-empty/);
   assert.match(section,/No Transport Providers are scheduled today\./);
-  assert.match(section,/href="\/"><Text message="Find capacity"\s*\/>/);
+  for(const view of [section,page])assert.match(view,/href="\/\?view=directory"><Text message="Discover Transporters"\s*\/>/);
+  assert.doesNotMatch(section,/published capacity/);
   assert.match(styles,/\.regional-expo-empty\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
   assert.match(styles,/@media\(max-width:760px\)\{\.regional-expo-empty\{grid-template-columns:minmax\(0,1fr\)/);
 });

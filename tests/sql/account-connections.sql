@@ -33,6 +33,16 @@ begin
  (workspace_fixture_id,'Synthetic cargo desk','directory-cargo-'||substr(business_owner::text,1,8),'SHIPPER','Adama');
  insert into business_workspace_members(workspace_id,user_id,role,can_view_capacity) values
   (workspace_fixture_id,business_owner,'OWNER',true),(workspace_fixture_id,staff_id,'STAFF',true);
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=business_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(business_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace_fixture_id,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace_fixture_id||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace_fixture_id)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  insert into organizations(id,name,handle,type) values(org_id,'Synthetic fleet','directory-fleet-'||substr(org_id::text,1,8),'TRANSPORT_COMPANY');
  insert into company_pages(organization_id,published) values(org_id,true);
  insert into organization_members(user_id,organization_id,membership_role) values
@@ -77,33 +87,52 @@ begin
  insert into driver_permissions(user_id,can_manage_capacity) values(driver_id,true);
  request_result:=decide_account_connection(driver_id,driver_connection,'ACCEPT');
  perform pg_temp.assert_connection(request_result->>'status'='ACCEPTED','DRIVER_ACCEPTANCE');
- vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id);
+ vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id,true,null);
  perform pg_temp.assert_connection(vehicle_grant->>'created'='true' and
-  public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'DRIVER_EXACT_VEHICLE_GRANT');
+  vehicle_grant->>'exclusive'='true' and public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'DRIVER_EXACT_VEHICLE_GRANT');
  perform pg_temp.assert_connection((select count(*)=0 from public.account_capacity_filtered_page(
   business_owner,repeat('0',64),null,null,100,'{}'::jsonb)),'ACCOUNT_MAP_QUERY_SAFE');
  perform pg_temp.assert_connection((select count(*)=0 from public.business_capacity_filtered_page(
   business_owner,workspace_fixture_id,null,null,100,'{}'::jsonb)),'BUSINESS_MAP_QUERY_SAFE');
  perform pg_temp.assert_connection((grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id)->>'created')='false','DUPLICATE_VEHICLE_GRANT');
+ perform pg_temp.assert_connection((select count(*)=1 from private_capacity_network(driver_id)), 'ASSIGNED_DRIVER_SHARING_WORKSPACE');
+ update driver_permissions set can_manage_capacity=false where user_id=driver_id;
+ perform pg_temp.assert_connection((select count(*)=0 from private_capacity_network(driver_id)), 'TRACKING_ONLY_DRIVER_SHARING_ACCESS');
+ perform pg_temp.connection_denied(format('select public.account_connection_list(%L)',driver_id));
+ perform pg_temp.connection_denied(format('select public.grant_account_capacity_access(%L,%L,%L)',driver_id,driver_connection,vehicle_fixture_id));
+ update driver_permissions set can_manage_capacity=true where user_id=driver_id;
  perform pg_temp.connection_denied(format('select public.grant_account_capacity_access(%L,%L,%L)',staff_id,driver_connection,vehicle_fixture_id));
  perform pg_temp.assert_connection((revoke_account_capacity_access(fleet_owner,(vehicle_grant->>'id')::uuid,1)->>'revoked')='true',
   'PROVIDER_OWNER_REVOKES_DRIVER_GRANT');
  perform pg_temp.assert_connection(not public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'REVOKED_GRANT_HIDDEN');
- vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id);
+ vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id,true,null);
  request_result:=decide_account_connection(business_owner,driver_connection,'REVOKE');
  perform pg_temp.assert_connection(request_result->>'status'='REVOKED' and
   not public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'DISCONNECT_STOPS_VEHICLE_ACCESS');
  request_result:=request_account_connection(business_owner,'DRIVER',driver_id);
  driver_connection:=(request_result->>'id')::uuid;
  perform pg_temp.assert_connection((decide_account_connection(driver_id,driver_connection,'ACCEPT')->>'status')='ACCEPTED','RECONNECT_ACCEPTED');
- vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id);
+ vehicle_grant:=grant_account_capacity_access(driver_id,driver_connection,vehicle_fixture_id,true,null);
  update driver_vehicle_assignments set active=false where driver_user_id=driver_id and vehicle_id=vehicle_fixture_id;
  perform pg_temp.assert_connection(not public.account_capacity_grant_valid((vehicle_grant->>'id')::uuid),'REASSIGNED_DRIVER_GRANT_HIDDEN');
+ perform pg_temp.connection_denied(format('select grant_account_capacity_access(%L,%L,%L,false,1)',driver_id,driver_connection,vehicle_fixture_id));
+ perform pg_temp.assert_connection((grant_account_capacity_access(fleet_owner,driver_connection,vehicle_fixture_id,false,1)->>'exclusive')='false',
+  'FLEET_CANNOT_CLEAR_REASSIGNED_DRIVER_EXCLUSIVITY');
  perform pg_temp.assert_connection(not directory_account_visible('DRIVER',driver_id),'UNASSIGNED_DRIVER_VISIBLE');
  perform pg_temp.connection_denied(format('select public.decide_account_connection(%L,%L,%L)',driver_id,(request_result->>'id')::uuid,'ACCEPT'));
  -- A second tab selected B. Both explicit readers and commands must retain their own scope.
  insert into business_workspaces(id,name,handle,kind) values(alternate_workspace,'Alternate desk','alternate-desk-'||substr(alternate_workspace::text,1,8),'SHIPPER');
  insert into business_workspace_members(workspace_id,user_id,role,can_view_capacity) values(alternate_workspace,business_owner,'OWNER',true);
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=business_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(business_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',alternate_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||alternate_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(alternate_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  perform public.business_workspace_select(business_owner,alternate_workspace);
  perform pg_temp.assert_connection(exists(select from public.workspace_account_connection_list(business_owner,workspace_fixture_id,1) where payload->>'id'=connection_id::text)
    and not exists(select from public.workspace_account_connection_list(business_owner,alternate_workspace,1)), 'SCOPED_RELATIONSHIPS_CROSSED_TABS');

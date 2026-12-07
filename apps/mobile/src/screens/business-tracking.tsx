@@ -1,19 +1,25 @@
-import {businessTrackingListQuery,networkTrackingOrigin,resolveNetworkTracking,type NetworkTrackingOrigin,type TrackingSuggestion} from '../../../../src/lib/tracking-sessions/network-origin.js';
-import {partnerApiPath,privatePartnersHref,type PartnerWorkspace} from '../../../../src/lib/partner-workspace.js';
+import {businessTrackingListQuery,networkTrackingOrigin,resolveNetworkTracking,type NetworkTrackingOrigin,type TrackingTripDraft} from '../../../../src/lib/tracking-sessions/network-origin.js';
+import {partnerApiPath,type PartnerWorkspace} from '../../../../src/lib/partner-workspace.js';
+import {nativePartnersHref} from '../navigation/network-return';
 import {formatDeviceDate} from '../localization/device-date';
-import {useState} from 'react';
+import {useCallback,useRef,useState} from 'react';
 import { Pressable, Text, View } from 'react-native';
 import {Redirect,router,useLocalSearchParams} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
+import {ApiError} from '../api/response';
 import {useForegroundRefresh} from '../hooks/foreground-refresh';
 import {useLanguage} from '../localization/provider';
 import { Page, Title, Copy, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
 import {AppIcon} from '../components/app-icon';
 import {TrackingWorkspace} from '../components/tracking-workspace';
 import {TrackingSharing} from '../components/tracking-sharing';
+import {TrackingActivityButton} from '../components/tracking-activity';
+import {useTrackingActivityOpen} from '../hooks/tracking-activity-open';
 import {PartialLoadWarning} from '../components/partial-load-warning';
-import {BusinessTrackingSessions} from '../components/tracking-session-manager';
+import {BusinessTrackingSessions,CreateTrackingSession,TrackingSessionManager,TrackingShipmentLinks} from '../components/tracking-session-manager';
+import {WorkspaceTab,WorkspaceTabs,WorkspaceTaskPane,WorkspaceTaskHeader,WorkspaceFact} from '../components/workspace-task';
+import {TrackingDetailTask} from '../components/tracking-detail-task';
 import {PrivateFile} from '../components/private-file';
 import {Choices} from '../components/choices';
 import {AppLink} from '../components/app-link';
@@ -22,44 +28,105 @@ import {isDemoTrackingShipment,demoTrackingLabel} from '../../../../src/lib/demo
 import {statusLabel} from '../api/tracking';
 import {hasPersonalTrackingAccount} from '../navigation/destinations';
 import {customerLinkUuid,customerTrackingPage} from '../navigation/customer-app-link';
+import {trackingSessionId} from '../../../../src/lib/tracking-sessions/contracts';
 import {parseBusinessTrackingList,parseBusinessTrackingDetail,type BusinessTrackingList,type BusinessTrackingDetail} from '../api/business-workspaces';
 export default function BusinessTracking(){
- const params=useLocalSearchParams(),view=params.view,origin=networkTrackingOrigin(params),initialPage=customerTrackingPage(params.page);
+ const params=useLocalSearchParams(),view=params.view,origin=networkTrackingOrigin(params),initialPage=customerTrackingPage(params.page),initialShared=view==='shared'||initialPage>1;
  const account=useAccount(),workspace=account.session?.user.selectedBusinessWorkspace;
  if(account.busy)return <Page><LoadingSpinner/></Page>;
  if(!account.session)return <Redirect href="/account"/>;
  if(account.session.user.role!=='CUSTOMER'&&!hasPersonalTrackingAccount(account.session))return <Redirect href="/workspaces"/>;
  if(origin){
-  if(!workspace||origin.kind==='invalid'||workspace.id!==origin.workspace||!workspace.permissions.tracking||origin.kind==='route'&&!workspace.permissions.capacity)return <UnavailableOrigin/>;
-  return <NetworkTracking key={`${JSON.stringify(origin)}:${initialPage}`} origin={origin} workspace={workspace} initialPage={initialPage}/>;
+  if(!workspace||origin.kind==='invalid'||workspace.id!==origin.workspace||!workspace.permissions.tracking||origin.kind!=='partner'&&!workspace.permissions.capacity){
+   const partnerWorkspace=origin.kind==='partner'&&workspace?.id===origin.workspace&&workspace.permissions.team?workspace.id:undefined;
+   const switchWorkspace=origin.kind!=='invalid'&&Boolean(workspace&&workspace.id!==origin.workspace);
+   return <UnavailableOrigin partnerWorkspace={partnerWorkspace} switchWorkspace={switchWorkspace}/>;
+  }
+  return <NetworkTracking key={`${JSON.stringify(origin)}:${initialPage}`} origin={origin} workspace={workspace} initialPage={initialPage} initialShared={initialShared}/>;
  }
- if(!workspace||view==='personal')return <Page><Title message="Tracking"/><BusinessTrackingSessions businesses={account.session.user.businessWorkspaces?.filter(item=>item.permissions.tracking&&item.permissions.team)||[]}/></Page>;
+ if(!workspace||view==='personal')return <Page><Title message="Tracking"/><BusinessTrackingSessions onOpen={id=>router.push(trackingTaskHref({id}))}/></Page>;
  if(!workspace.permissions.tracking)return <Page><Copy message="Your team access does not include that page. Contact your workspace admin."/></Page>;
- return <Shipments key={`${account.session.user.id}:${workspace.id}:${workspace.membershipRevision}:${initialPage}`} workspaceId={workspace.id} canCreate={workspace.permissions.team} initialPage={initialPage}/>;
+ return <Shipments key={`${account.session.user.id}:${workspace.id}:${workspace.membershipRevision}:${initialPage}:${initialShared}`} workspaceId={workspace.id} canCreate={workspace.permissions.team} initialPage={initialPage} initialShared={initialShared}/>;
 }
-function UnavailableOrigin(){
- return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/><AppLink href="/?view=private" message="Dispatch Vehicles"/></Page>;
+
+function trackingTaskHref({id,workspace,vehicle,search}:{id?:string;workspace?:string;vehicle?:string;search?:string}){
+ return {pathname:'/business-tracking-task' as const,params:{...id?{id}:{},...workspace?{workspace}:{},...vehicle?{vehicle}:{},...search?{search}:{}}};
 }
-function NetworkTracking({origin,workspace,initialPage}:{origin:Exclude<NetworkTrackingOrigin,{kind:'invalid'}>;workspace:PartnerWorkspace;initialPage:number}){
+
+function UnavailableOrigin({partnerWorkspace,switchWorkspace=false}:{partnerWorkspace?:string;switchWorkspace?:boolean}){
+ return <Page><Title message="Tracking"/><Copy message="This selection is no longer available in this workspace."/>
+  {switchWorkspace?<AppLink href="/workspaces" message="Switch workspace"/>:partnerWorkspace?
+   <AppLink href={nativePartnersHref('connections','',partnerWorkspace)} message="Manage partners"/>:<AppLink href="/?view=private" message="Dispatch Vehicles"/>}
+ </Page>;
+}
+
+function NetworkTracking({origin,workspace,initialPage,initialShared}:{origin:Exclude<NetworkTrackingOrigin,{kind:'invalid'}>;workspace:PartnerWorkspace;initialPage:number;initialShared:boolean}){
  const {t}=useLanguage();
- const partnerBack=origin.kind==='partner'?<Button secondary label={t('Back')+' · '+t('Manage partners')} onPress={()=>{if(router.canGoBack())router.back();else router.replace(privatePartnersHref('connections','',workspace.id));}}/>:null;
- const path=origin.kind==='route'?'/api/business-workspaces/'+workspace.id+'/capacity?'+(origin.vehicle?'vehicle='+encodeURIComponent(origin.vehicle):'truck='+origin.report):partnerApiPath('/api/account-connections',workspace);
+ const partnerBack=origin.kind==='partner'?<Button compact secondary label={t('Back')+' · '+t('Manage partners')} onPress={()=>{if(router.canGoBack())router.back();else router.replace(nativePartnersHref('connections','',workspace.id));}}/>:null;
+ const path=origin.kind==='partner'?partnerApiPath('/api/account-connections',workspace):'/api/business-workspaces/'+workspace.id+'/capacity?'+(origin.vehicle?'vehicle='+encodeURIComponent(origin.vehicle):'truck='+('report' in origin?origin.report:''));
  const query=useAccountQuery(path);
  if(query.loading)return <Page>{partnerBack}<LoadingSpinner/></Page>;
- if(query.error)return <Page>{partnerBack}<ErrorText message={query.error}/><Button secondary message="Retry" onPress={()=>void query.reload()}/></Page>;
+ if(query.error)return <Page>{partnerBack}<ErrorText message={query.error}/><Button compact secondary message="Retry" onPress={()=>void query.reload()}/></Page>;
  const suggestion=resolveNetworkTracking(origin,workspace,query.data);
- if(!suggestion)return <UnavailableOrigin/>;
- return <Shipments workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team} suggestion={suggestion} partnerBack={partnerBack} initialPage={initialPage}/>;
+ if(!suggestion)return <UnavailableOrigin partnerWorkspace={origin.kind==='partner'&&workspace.permissions.team?workspace.id:undefined}/>;
+ if(suggestion.trip&&workspace.permissions.team)return <TrackingCreation workspaceId={workspace.id} trip={suggestion.trip}/>;
+ return <Shipments workspaceId={workspace.id} canCreate={workspace.permissions.tracking&&workspace.permissions.team} initialVehicleSearch={suggestion.query} partnerBack={partnerBack} initialPage={initialPage} initialShared={initialShared}/>;
 }
-function Shipments({workspaceId,canCreate,suggestion,partnerBack,initialPage}:{workspaceId:string;canCreate:boolean;suggestion?:TrackingSuggestion;partnerBack?:React.ReactNode;initialPage:number}){
+
+const trackingTabs:WorkspaceTab[]=[
+ {id:'sessions',message:'Tracking sessions'},
+ {id:'shared',message:'Shared with your workspace'},
+];
+
+function Shipments({workspaceId,canCreate,initialVehicleSearch,partnerBack,initialPage,initialShared}:{workspaceId:string;canCreate:boolean;initialVehicleSearch?:string;partnerBack?:React.ReactNode;initialPage:number;initialShared:boolean}){
+ const [pane,setPane]=useState(initialShared?'shared':'sessions');
+ return <Page>{partnerBack}<Title message="Tracking"/>
+  <WorkspaceTabs balanced value={pane} items={trackingTabs} onChange={setPane}/>
+  <WorkspaceTaskPane active={pane==='sessions'}>
+   <BusinessTrackingSessions workspaceId={workspaceId} onCreate={canCreate?()=>router.push(trackingTaskHref({workspace:workspaceId,search:initialVehicleSearch})):undefined}
+    onOpen={id=>router.push(trackingTaskHref({id,workspace:workspaceId,search:initialVehicleSearch}))}/>
+   <AppLink href={{pathname:'/business-tracking',params:{view:'personal'}}} message="Shipments shared with my account"/>
+  </WorkspaceTaskPane>
+  <WorkspaceTaskPane active={pane==='shared'}>
+   <SharedShipments workspaceId={workspaceId} initialPage={initialPage}/>
+  </WorkspaceTaskPane>
+ </Page>;
+}
+
+function SharedShipments({workspaceId,initialPage}:{workspaceId:string;initialPage:number}){
  const {t}=useLanguage(),[page,setPage]=useState(initialPage),query=useAccountQuery<BusinessTrackingList>(`/api/business-workspaces/${workspaceId}/tracking?page=${page}`);
  let data:BusinessTrackingList|null=null;let invalid='';try{if(query.data)data=parseBusinessTrackingList(query.data,workspaceId);}catch{invalid=t('Could not load shipment updates. Please try again.');}
- return <Page>{partnerBack}<Title message="Tracking"/>{suggestion&&<View style={{gap:4}}><Title>{suggestion.label}</Title>{!!suggestion.stops.length&&<Copy>{suggestion.stops.join(' → ')}</Copy>}</View>}<AppLink href={{pathname:'/business-tracking',params:{view:'personal'}}} message="Shipments shared with my account"/><BusinessTrackingSessions workspaceId={workspaceId} canCreate={canCreate} initialVehicleSearch={suggestion?.query}/>
-  <ErrorText message={query.error||invalid}/>{query.loading&&<LoadingSpinner/>}{!!(query.error||invalid)&&<Button secondary message="Refresh updates" onPress={()=>{void query.reload();}}/>}
-  {data?.shipments.map(shipment=><Pressable key={shipment.id} accessibilityRole="button" onPress={()=>router.push({pathname:'/business-shipment',params:{id:shipment.id}})} style={{paddingVertical:17,borderBottomWidth:1,borderColor:palette.border,gap:7}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><AppIcon name="route" color={palette.blue}/><Text style={{flex:1,fontSize:16,fontWeight:'700',color:palette.ink}}>{shipment.origin} → {shipment.destination}</Text><AppIcon name="next"/></View>{isDemoTrackingShipment(shipment.id)&&<TrackingDemoLabel/>}<Text style={{fontSize:13,fontWeight:'600',color:palette.blue}}>{t(statusLabel(shipment.status))}</Text><Text style={{fontSize:14,lineHeight:20,color:palette.muted}}>{shipment.cargo}</Text></Pressable>)}
+ return <View style={{gap:12}} testID="shared-tracking-list">
+  <ErrorText message={query.error||invalid}/>{query.loading&&<LoadingSpinner/>}{!!(query.error||invalid)&&<Button compact secondary message="Refresh updates" onPress={()=>{void query.reload();}}/>}
+  {data?.shipments.map(shipment=><Pressable key={shipment.id} accessibilityRole="button" onPress={()=>router.push({pathname:'/business-shipment',params:{id:shipment.id,workspace:workspaceId,page:String(page)}})} style={{paddingVertical:17,borderBottomWidth:1,borderColor:palette.border,gap:7}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><AppIcon name="route" color={palette.blue}/><Text style={{flex:1,fontSize:16,fontWeight:'700',color:palette.ink}}>{shipment.origin} → {shipment.destination}</Text><AppIcon name="next"/></View>{isDemoTrackingShipment(shipment.id)&&<TrackingDemoLabel/>}<Text style={{fontSize:13,fontWeight:'600',color:palette.blue}}>{t(statusLabel(shipment.status))}</Text><Text style={{fontSize:14,lineHeight:20,color:palette.muted}}>{shipment.cargo}</Text></Pressable>)}
   {data&&!data.total&&<><Copy message="No shipments shared yet"/><Copy message="When a shipment owner shares tracking with your workspace, it will appear here."/></>}
-  {data&&data.pageCount>1&&<><Copy>{t('Page {page} of {pages}',{page:data.page,pages:data.pageCount})}</Copy><Button secondary message="Previous" disabled={page===1||query.loading} onPress={()=>setPage(value=>value-1)}/><Button secondary message="Next" disabled={page>=data.pageCount||query.loading} onPress={()=>setPage(value=>value+1)}/></>}
- </Page>;
+  {data&&data.pageCount>1&&<><Copy>{t('Page {page} of {pages}',{page:data.page,pages:data.pageCount})}</Copy><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button compact secondary message="Previous" disabled={page===1||query.loading} onPress={()=>setPage(value=>value-1)}/><Button compact secondary message="Next" disabled={page>=data.pageCount||query.loading} onPress={()=>setPage(value=>value+1)}/></View></>}
+ </View>;
+}
+
+function TrackingCreation({workspaceId,trip,search}:{workspaceId:string;trip?:TrackingTripDraft;search?:string}){
+ function dismiss(){if(router.canGoBack())router.back();else router.replace('/business-tracking');}
+ return <Page><View testID="tracking-create-task"><CreateTrackingSession workspaceId={workspaceId} trip={trip} onCancel={dismiss} onCreated={session=>router.replace(trackingTaskHref({id:session.id,workspace:workspaceId,vehicle:trip?.vehicleId,search:trip?.vehicleNumber||search}))}/></View></Page>;
+}
+
+export function BusinessTrackingTask(){
+ const params=useLocalSearchParams(),account=useAccount(),user=account.session?.user,workspace=user?.selectedBusinessWorkspace;
+ if(account.busy)return <Page><LoadingSpinner/></Page>;
+ if(!user)return <Redirect href="/account"/>;
+ if(user.role!=='CUSTOMER'&&!hasPersonalTrackingAccount(account.session))return <Redirect href="/workspaces"/>;
+ if(params.workspace!==undefined&&(!workspace||workspace.id!==params.workspace))return <Redirect href="/link-unavailable"/>;
+ const workspaceId=params.workspace===undefined?undefined:workspace?.id;
+ if(workspaceId&&!workspace?.permissions.tracking)return <Page><Copy message="Your team access does not include that page. Contact your workspace admin."/></Page>;
+ const search=typeof params.search==='string'?params.search.trim().slice(0,80):undefined;
+ if(params.id===undefined){
+  if(!workspaceId||!workspace?.permissions.team)return <Redirect href="/business-tracking"/>;
+  return <TrackingCreation workspaceId={workspaceId} search={search}/>;
+ }
+ const id=trackingSessionId.safeParse(params.id);
+ if(!id.success)return <Redirect href="/link-unavailable"/>;
+ const vehicle=trackingSessionId.safeParse(params.vehicle);
+ const businesses=!workspaceId?user.businessWorkspaces?.filter(item=>item.permissions.tracking&&item.permissions.team):undefined;
+ return <View style={{flex:1}}><TrackingSessionManager sessionId={id.data} workspaceId={workspaceId} businesses={businesses} initialVehicleId={vehicle.success?vehicle.data:undefined} initialVehicleSearch={search}/></View>;
 }
 export function BusinessShipment(){
  const account=useAccount(),workspace=account.session?.user.selectedBusinessWorkspace,params=useLocalSearchParams(),{id}=params;
@@ -67,26 +134,66 @@ export function BusinessShipment(){
  if(!account.session||account.session.user.role!=='CUSTOMER'||!workspace)return <Redirect href="/workspaces"/>;
  if(typeof id!=='string'||!customerLinkUuid.test(id)||(params.workspace!==undefined&&params.workspace!==workspace.id))return <Redirect href="/link-unavailable"/>;
  if(!workspace.permissions.tracking)return <Page><Copy message="Your team access does not include that page. Contact your workspace admin."/></Page>;
- const backQuery=params.workspace?new URLSearchParams(businessTrackingListQuery(params,workspace.id)).toString():'';
- const returnHref=params.workspace?'/business-tracking'+(backQuery?'?'+backQuery:''):undefined;
+ const backQuery=new URLSearchParams({...businessTrackingListQuery(params,workspace.id),view:'shared'});
+ const returnHref=router.canGoBack()?undefined:'/business-tracking?'+backQuery;
  return <Shipment key={`${account.session.user.id}:${workspace.id}:${workspace.membershipRevision}:${id}`} workspaceId={workspace.id} shipmentId={id} returnHref={returnHref}/>;
 }
 function Shipment({workspaceId,shipmentId,returnHref}:{workspaceId:string;shipmentId:string;returnHref?:string}){
  const {t,locale}=useLanguage(),account=useAccount(),path=`/api/business-workspaces/${workspaceId}/tracking/${encodeURIComponent(shipmentId)}`,query=useAccountQuery<BusinessTrackingDetail>(path);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[rating,setRating]=useState(''),[note,setNote]=useState(''),[termsAccepted,setTermsAccepted]=useState(false);
+ const [readback,setReadback]=useState<''|'SAVED'|'UNKNOWN'>(''),lock=useRef(false);
+ const [task,setTask]=useState('overview'),[relatedBusy,setRelatedBusy]=useState(false),relatedLock=useRef(false);
+ const relatedChanged=useCallback((value:boolean)=>{relatedLock.current=value;setRelatedBusy(value);},[]);
+ const openTask=(value:string)=>{if(!lock.current&&!relatedLock.current)setTask(value);};
+ async function refresh(){
+  if(lock.current)return;lock.current=true;setBusy(true);
+  try{if(await query.reloadConfirmed()){setReadback('');setError('');}}
+  finally{lock.current=false;setBusy(false);}
+ }
  async function act(input:{action:'APPROVE'}|{action:'REVIEW';rating:number;note:string;termsAccepted:true}){
-  if(busy)return;setBusy(true);setError('');try{await account.request(`${path}/actions`,input);await query.reload();}
-  catch(problem){setError(problem instanceof Error?problem.message:'Could not save. Refresh and try again.');}finally{setBusy(false);}
+  if(lock.current||readback)return;lock.current=true;setBusy(true);setError('');
+  try{
+   const saved=await account.request(`${path}/actions`,input) as {ok?:boolean};
+   if(saved?.ok!==true)throw TypeError();
+   if(!await query.reloadConfirmed()){setReadback('SAVED');setError(t('Your change was saved. Reload to see the latest details.'));}
+  }catch(problem){
+   const uncertain=!(problem instanceof ApiError)||[0,408,409].includes(problem.status)||problem.status>=500;
+   if(uncertain||problem instanceof ApiError&&[401,403,404,410].includes(problem.status))setReadback('UNKNOWN');
+   setError(uncertain?t('Could not confirm this change. Refresh before retrying.'):problem.message);
+  }finally{lock.current=false;setBusy(false);}
  }
  let data:BusinessTrackingDetail|null=null;let invalid='';try{if(query.data)data=parseBusinessTrackingDetail(query.data,workspaceId,shipmentId);}catch{invalid=t('Could not load shipment updates. Please try again.');}
+ const activityRecordError=useTrackingActivityOpen({shipmentId,ready:data?.isOwner===true});
  useForegroundRefresh(query.refresh,Boolean(data&& !['COMPLETED','CANCELLED'].includes(data.status)));
- const back=returnHref&&<AppLink message="Tracking" href={returnHref} replace style={{paddingVertical:14,color:palette.blue}}/>;
- if(!data)return <Page>{back}<ErrorText message={query.error||invalid}/>{query.loading?<LoadingSpinner/>:<Button secondary message="Refresh updates" onPress={()=>{void query.reload();}}/>}</Page>;
- return <TrackingWorkspace shipmentId={shipmentId} code={data.code} status={data.status} route={data.route} location={data.location} truck={data.publicTruck} canViewLocation={data.canViewLocation} recordedStatuses={data.events.map(event=>event.status)}>
-  {back}<ErrorText message={query.error}/><Copy>{data.cargo}</Copy><PartialLoadWarning value={data.partialLoadOwners}/><Button secondary message="Refresh updates" busy={query.refreshing} onPress={()=>{void query.reload();}}/>
-  {data.events.map(event=><View key={event.id} style={{gap:4,paddingVertical:9,borderBottomWidth:1,borderColor:palette.border}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text>{isDemoTrackingShipment(shipmentId)&&<TrackingDemoLabel kind="event"/>}<Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}{data.isOwner&&event.hasProof?<PrivateFile label={t(isDemoTrackingShipment(shipmentId)?demoTrackingLabel('proof'):'View photo proof')} load={()=>account.request(`${path}/proof/${event.id}?format=base64`)}/>:null}</View>)}
-  {data.isOwner&&<TrackingSharing shipmentId={shipmentId} workspaceId={workspaceId}/>}
-  {data.isOwner&&data.canApprove?<View style={{gap:9,paddingVertical:14}}><Title message="Approve unloading"/><Copy message="Check the unloading photo and confirm the shipment has arrived. Your approval completes this shipment."/><ErrorText message={error}/><Button message="Approve unloading" busy={busy} onPress={()=>void act({action:'APPROVE'})}/></View>:null}
-  {data.isOwner&&data.canReview?<View style={{gap:9,paddingVertical:14}}><Title message="Review your transporter"/><Choices value={rating} options={[5,4,3,2,1].map(value=>({id:String(value),label:`${value} ${value===1?'star':'stars'}`}))} onChange={setRating} disabled={busy}/><Field message="Review comment (optional)" value={note} onChangeText={setNote} maxLength={1000} editable={!busy} multiline/><Pressable accessibilityRole="checkbox" accessibilityState={{checked:termsAccepted}} onPress={()=>setTermsAccepted(value=>!value)} style={{minHeight:48,flexDirection:'row',gap:9,alignItems:'center'}}><Text style={{fontSize:21,color:palette.blue}}>{termsAccepted?'☑':'☐'}</Text><Copy message="I agree to the Terms and content rules."/></Pressable><AppLink href="/terms" message="Terms"/><ErrorText message={error}/><Button message="Publish review" busy={busy} disabled={!rating||!termsAccepted} onPress={()=>void act({action:'REVIEW',rating:Number(rating),note,termsAccepted:true})}/></View>:data.isOwner&&data.review?<View style={{gap:5,paddingVertical:14}}><Title message="Your review"/><Copy>{data.review.rating} / 5</Copy><Copy>{data.review.note||t('No written comment.')}</Copy></View>:null}
- </TrackingWorkspace>;
+ const leave=()=>{if(lock.current||relatedLock.current)return;if(returnHref)router.replace(returnHref);else if(router.canGoBack())router.back();else router.replace('/business-tracking?view=shared');};
+ if(!data)return <Page><Button secondary message="Tracking" onPress={leave}/><ErrorText message={query.error||invalid}/>{query.loading?<LoadingSpinner/>:<Button secondary message="Refresh updates" onPress={()=>{void query.reload();}}/>}</Page>;
+ const allowed=['overview','details','progress',...(data.isOwner?['links','agreement']:[]),...(data.isOwner&&(data.canReview||data.review)?['review']:[])],active=allowed.includes(task)?task:'overview';
+ const blocked=busy||relatedBusy,overview=()=>openTask('overview');
+ const feedback=<><ErrorText message={query.error}/><ErrorText message={error}/>{readback&&<Button secondary message="Refresh updates" busy={busy} onPress={()=>void refresh()}/>}</>;
+ const latestUnloading=data.events.filter(event=>event.status==='UNLOADING'&&event.hasProof).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt))[0];
+ const controls=<WorkspaceTaskHeader title={data.code} backMessage="Tracking" disabled={blocked} onBack={leave}/>;
+ const primary=<View style={{gap:10}}>{feedback}
+  {data.isOwner&&data.canApprove&&<>{latestUnloading&&<PrivateFile label={t('View photo proof')} load={()=>account.request(`${path}/proof/${latestUnloading.id}?format=base64`)}/>}<Button message="Approve unloading" disabled={!!readback} busy={busy} onPress={()=>void act({action:'APPROVE'})}/></>}
+  {data.isOwner&&(data.canReview||data.review)&&<Button compact message={data.review?'Your review':'Review your transporter'} onPress={()=>openTask('review')}/>}
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button compact secondary message="Shipment details" disabled={blocked} onPress={()=>openTask('details')}/><Button compact secondary message="Shipment progress" disabled={blocked} onPress={()=>openTask('progress')}/>{data.isOwner&&<Button compact secondary message="Customer links" disabled={blocked} onPress={()=>openTask('links')}/>}</View>
+ </View>;
+ return <View style={{flex:1}}>
+  <WorkspaceTaskPane active={active==='overview'} fill><TrackingWorkspace presentation="owner" shipmentId={shipmentId} code={data.code} showReference={false} cargo={data.cargo} status={data.status} route={data.route} location={data.location} truck={data.publicTruck} canViewLocation={data.canViewLocation} providerControls={controls} overviewActions={primary}>
+   {!readback&&<Button compact secondary message="Refresh updates" busy={query.refreshing} disabled={blocked} onPress={()=>void refresh()}/>}
+  </TrackingWorkspace></WorkspaceTaskPane>
+  <TrackingDetailTask active={active==='details'} title="Shipment details" reference={data.code} disabled={blocked} onBack={overview}>
+   {feedback}<WorkspaceFact message="Cargo" value={data.cargo}/>{data.route.map((point,index)=><WorkspaceFact key={point.placeRef+index} message={index===0?'Pickup city':index===data.route.length-1?'Delivery city':'Passing through city'} value={point.label}/>)}
+   <PartialLoadWarning value={data.partialLoadOwners}/>
+   {data.isOwner&&<><Button secondary message="Tracking agreement" onPress={()=>openTask('agreement')}/><TrackingActivityButton target={{shipmentId}} reference={data.code} recordError={activityRecordError}/></>}
+   <AppLink message="Ask Support about this shipment" href={{pathname:'/support',params:{category:'LOAD_TRACKING',trackingShipment:shipmentId}}}/>
+  </TrackingDetailTask>
+  <TrackingDetailTask active={active==='progress'} title="Shipment progress" reference={data.code} disabled={blocked} onBack={overview}>
+   {feedback}{data.events.map(event=><View key={event.id} style={{gap:4,paddingVertical:10,borderBottomWidth:1,borderColor:palette.border}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text>{isDemoTrackingShipment(shipmentId)&&<TrackingDemoLabel kind="event"/>}<Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{!!event.note&&<Copy>{event.note}</Copy>}{data.isOwner&&event.hasProof?<>{event.proofCaptureVerification==='CAMERA_ONLY'&&<Copy message="Taken in app"/>}<PrivateFile label={t(isDemoTrackingShipment(shipmentId)?demoTrackingLabel('proof'):'View photo proof')} load={()=>account.request(`${path}/proof/${event.id}?format=base64`)}/></>:null}</View>)}
+  </TrackingDetailTask>
+  <TrackingDetailTask active={active==='links'} title="Customer links" reference={data.code} disabled={blocked} onBack={overview}>{data.isOwner&&<TrackingSharing shipmentId={shipmentId} workspaceId={workspaceId} autoOpen={active==='links'} onBusyChange={relatedChanged}/>}</TrackingDetailTask>
+  <TrackingDetailTask active={active==='agreement'} title="Tracking agreement" reference={data.code} backMessage="Shipment details" disabled={blocked} onBack={()=>openTask('details')}>{data.isOwner&&<TrackingShipmentLinks shipmentId={shipmentId} workspaceId={workspaceId} agreementOnly autoOpen={active==='agreement'} onBusyChange={relatedChanged}/>}</TrackingDetailTask>
+  <TrackingDetailTask active={active==='review'} title={data.review?'Your review':'Review your transporter'} reference={data.code} disabled={blocked} onBack={overview}>
+   {feedback}{data.isOwner&&data.canReview?<View style={{gap:12}}><Copy message="Choose 1–5 stars"/><Choices compact value={rating} options={[5,4,3,2,1].map(value=>({id:String(value),label:String(value)}))} onChange={setRating} disabled={busy||!!readback}/><Field message="Review comment (optional)" value={note} onChangeText={setNote} maxLength={1000} editable={!busy&&!readback} multiline/><Pressable accessibilityRole="checkbox" accessibilityState={{checked:termsAccepted,disabled:busy||!!readback}} disabled={busy||!!readback} onPress={()=>setTermsAccepted(value=>!value)} style={{minHeight:48,flexDirection:'row',gap:9,alignItems:'center'}}><Text style={{fontSize:21,color:palette.blue}}>{termsAccepted?'☑':'☐'}</Text><Copy message="I agree to the Terms and content rules."/></Pressable><AppLink href="https://loadgistic.com/terms" target="_blank" message="Terms"/>{!readback&&<Button message="Publish review" busy={busy} disabled={!rating||!termsAccepted} onPress={()=>void act({action:'REVIEW',rating:Number(rating),note,termsAccepted:true})}/>}</View>:data.isOwner&&data.review?<View style={{gap:5}}><Copy>{data.review.rating} / 5</Copy><Copy>{data.review.note||t('No written comment.')}</Copy></View>:null}
+  </TrackingDetailTask>
+ </View>;
 }

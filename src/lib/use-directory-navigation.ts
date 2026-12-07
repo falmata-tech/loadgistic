@@ -5,20 +5,6 @@ export type DirectoryCamera={center:Point;zoom:number};
 type View={drilling?:boolean;clusterKeys?:string[];chosen:string;truckId:string;query:string;list:boolean;filters:DirectoryFilters;camera:DirectoryCamera|null;scroll:number};
 type Entry={scope:string;view:View;parents:View[]};
 const nativeProfileReturns=new Map<string,Entry>();
-export function useDirectoryPreviewNotice(scope:string){
- const [active,setActive]=React.useState('');
- const timer=React.useRef(undefined as ReturnType<typeof setTimeout>|undefined);
- React.useEffect(()=>{
-  setActive('');
-  return ()=>clearTimeout(timer.current);
- },[scope]);
- function show(){
-  clearTimeout(timer.current);
-  setActive(scope);
-  timer.current=setTimeout(()=>setActive(''),5000);
- }
- return {show,visible:active===scope};
-}
 function browserHistory(){
  return typeof window!=='undefined'&&typeof window.history?.replaceState==='function'?window.history:null;
 }
@@ -69,19 +55,23 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
  function beginClusterZoom(){
   if(!store.entry.view.drilling)pushView({drilling:true},false);
  }
- function openGroup(clusterKeys:string[]){
-  if(clusterKeys.length)pushView({clusterKeys,list:false,scroll:0});
+ function openGroup(clusterKeys:string[],camera?:DirectoryCamera){
+  if(clusterKeys.length)pushView({clusterKeys,list:false,scroll:0,...(camera?{camera}:{})});
  }
- function restoreParent(index:number){
+ function restoreParent(index:number,inPlace=false){
   const prev=store.entry,depth=prev.parents.length;
   if(index<0||index>=depth)return false;
+  const next={...prev,parents:prev.parents.slice(0,index),view:prev.parents[index]};
   const browser=browserHistory();
-  if(browser?.state?.loadgisticDirectory?.scope===scope)browser.go(index-depth);
-  else restore({...prev,parents:prev.parents.slice(0,index),view:prev.parents[index]});
+  if(browser?.state?.loadgisticDirectory?.scope===scope&&!inPlace)browser.go(index-depth);
+  else{
+   restore(next);
+   if(inPlace)saveEntry(next);
+  }
   return true;
  }
- function back(all=false){
-  return restoreParent(all?0:store.entry.parents.length-1);
+ function back(all=false,inPlace=false){
+  return restoreParent(all?0:store.entry.parents.length-1,inPlace);
  }
  function backToProvider(chosen:string){
   const {view,parents}=store.entry;
@@ -89,9 +79,23 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   const isProviderOverview=(view:View)=>view.chosen===chosen&&!view.truckId&&!view.clusterKeys?.length&&!view.drilling;
   return isProviderOverview(view)||restoreParent(parents.map(isProviderOverview).lastIndexOf(true));
  }
+ function backTrail(fleet:boolean){
+  const {view,parents}=store.entry;
+  const parent=parents.at(-1);
+  if(!parent)return null;
+  const sameProvider=parent.chosen===view.chosen;
+  const destination=sameProvider?(fleet?'Fleet vehicles':'Transporter details'):parent.clusterKeys?.length?'Back to map':'Find transporters';
+  return {destination,search:!handle&&sameProvider&&parents.length>1};
+ }
  const remember=React.useCallback((patch:Partial<Pick<View,'camera'|'scroll'>>)=>{
+  const prior=store.entry.view.camera;
   store.entry={...store.entry,view:{...store.entry.view,...patch}};
- },[store]);
+  // The camera reports completed moves. Persist those to the current browser
+  // entry so returning from another tab restores the map even without bfcache.
+  const camera=patch.camera;
+  if(camera&&(!prior||prior.zoom!==camera.zoom||prior.center.some((point,index)=>point!==camera.center[index]))&&
+   browserHistory()?.state?.loadgisticDirectory?.scope===scope)saveEntry(store.entry);
+ },[store,scope]);
  const resume=React.useCallback(()=>{
   const saved=nativeProfileReturns.get(scope);
   if(saved){nativeProfileReturns.delete(scope);restore(saved);}
@@ -101,5 +105,5 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   if(keepCheckpointInMemory||!browserHistory())nativeProfileReturns.set(scope,store.entry);
   if(browserHistory())saveEntry(store.entry);
  }
- return {view,restored,update,select,beginClusterZoom,openGroup,back,backToProvider,remember,checkpoint,resume};
+ return {view,restored,update,select,beginClusterZoom,openGroup,back,backToProvider,backTrail,remember,checkpoint,resume};
 }

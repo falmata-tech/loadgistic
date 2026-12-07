@@ -28,7 +28,7 @@ test('retired Brokerage assignment stays unavailable after hydration',async({pag
  try{
   await page.goto('/brokerage',{waitUntil:'commit'});
   release();
-  await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   await expect(page.locator('[name=assignee],.brokerage-assignment')).toHaveCount(0);
  }finally{release();}
 });

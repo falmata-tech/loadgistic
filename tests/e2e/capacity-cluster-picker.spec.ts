@@ -51,7 +51,7 @@ test('public entry keeps ordinary vehicle markers round with compact location ba
  await check('ordinary-capacity-markers-after-zoom');
 });
 
-test('two colocated vehicles zoom in before offering a picker with ordinary truck details',async({page}:{page:any},info:any)=>{
+test('two colocated vehicles immediately offer a picker with ordinary vehicle details',async({page}:{page:any},info:any)=>{
  test.setTimeout(90_000);
  const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
  expect(response.status()).toBe(200);
@@ -61,13 +61,11 @@ test('two colocated vehicles zoom in before offering a picker with ordinary truc
  const names=['Synthetic overlap one','Synthetic overlap two'];
  const ids=names.map(()=>randomUUID());
  let anchor:{lat:number;lng:number}|null=null;
- const viewportWidths:number[]=[];
  let releaseSynthetic:()=>void=()=>{};
  const syntheticGate=new Promise<void>(resolve=>{releaseSynthetic=resolve;});
  await page.route('**/api/public/capacity?**',(route:any)=>{
   const bounds=new URL(route.request().url()).searchParams.get('viewport')?.split(',').map(Number);
   if(!bounds||bounds.length!==4||bounds.some((value:number)=>!Number.isFinite(value)))throw Error('VISIBLE_VIEWPORT_REQUIRED');
-  viewportWidths.push(bounds[2]-bounds[0]);
   if(!anchor){
    anchor={lat:(bounds[1]+bounds[3])/2,lng:(bounds[0]+bounds[2])/2};
   }
@@ -93,23 +91,15 @@ test('two colocated vehicles zoom in before offering a picker with ordinary truc
  await syntheticResponse;
  await expect.poll(()=>initialCluster!.evaluate((element:Element)=>element.isConnected)).toBe(false);
  await expect(cluster).toBeVisible();
- const originalWidth=viewportWidths.at(-1)!;
- await cluster.click();
- await expect.poll(()=>viewportWidths.at(-1)!).toBeLessThan(originalWidth);
  const picker=page.locator('.capacity-cluster-picker:visible');
  await expect(picker).toHaveCount(0);
- await expect(page.locator('.capacity-fan-connector,.capacity-truck-map-marker.spread')).toHaveCount(0);
  const zoomIn=page.locator('.leaflet-control-zoom-in');
- for(let attempt=0;attempt<8&&!(await zoomIn.evaluate((element:HTMLElement)=>element.classList.contains('leaflet-disabled')));attempt+=1){
-  await cluster.click();
-  await expect(picker).toHaveCount(0);
-  await expect(page.locator('.capacity-fan-connector,.capacity-truck-map-marker.spread')).toHaveCount(0);
- }
- await expect(zoomIn).toHaveClass(/leaflet-disabled/);
+ const originalZoomEnabled=await zoomIn.getAttribute('aria-disabled');
  const clusterColor=await cluster.evaluate((node:Element)=>getComputedStyle(node).backgroundColor);
  await cluster.focus();
  await page.keyboard.press('Space');
  await expect(picker).toBeVisible();
+ expect(await zoomIn.getAttribute('aria-disabled')).toBe(originalZoomEnabled);
  await expect(picker.getByRole('button',{name:/Synthetic overlap/})).toHaveCount(2);
  await page.screenshot({path:info.outputPath('coincident-truck-picker.png'),scale:'css'});
  await picker.getByRole('button',{name:/Synthetic overlap one/}).click();
@@ -117,7 +107,6 @@ test('two colocated vehicles zoom in before offering a picker with ordinary truc
  await expect(page.locator('.capacity-truck-map-marker.selected .vehicle-marker-image')).toHaveCSS('background-color',clusterColor);
  await page.locator('.capacity-truck-exit').click();
  await expect(cluster).toBeVisible();
- await expect(zoomIn).toHaveClass(/leaflet-disabled/);
  await expect(cluster.locator('span').first()).toHaveText('2');
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0);
  await expect(picker).toHaveCount(0);
@@ -159,9 +148,8 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  let compactCamera:string|undefined;
  for(let attempt=0;attempt<8&&await picker.count()===0;attempt+=1){
   await expect(cluster).toBeVisible();
-  const atMaxZoom=await page.locator('.leaflet-control-zoom-in').getAttribute('aria-disabled')==='true';
   const mapHeight=(await page.locator('.public-map-canvas').boundingBox())!.height;
-  if(atMaxZoom&&mapHeight<260)compactCamera=await pane.evaluate((el:HTMLElement)=>el.style.transform);
+  if(mapHeight<260)compactCamera=await pane.evaluate((el:HTMLElement)=>el.style.transform);
   await cluster.click();
   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});

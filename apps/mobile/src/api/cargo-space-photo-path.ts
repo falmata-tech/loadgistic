@@ -1,7 +1,11 @@
 import {cargoPhotoApiPathAllowed} from '../../../../src/lib/mobile/cargo-space-photo-path.js';
+import type {PhotoObservation} from '../location/photo-observation';
+import {readPhotoCaptureId as cargoPhotoCaptureId} from './photo-capture.ts';
 export {cargoPhotoApiPathAllowed};
+export {cargoPhotoCaptureId};
 
 const collection='/api/capacity/cargo-space-photos';
+export const cargoPhotoCapturePath=collection+'/capture';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function routeScope(routeId?:string){
@@ -22,7 +26,10 @@ export function cargoPhotoRemovePath(contentPath:string){
  return contentPath;
 }
 
-export function cargoPhotoUploadCommand(vehicleId:string,source:'CAMERA'|'UPLOAD',capturedAt?:string,routeId?:string){
+export function cargoPhotoCaptureScope(vehicleId:string,routeId?:string){
  if(!uuid.test(vehicleId))throw new Error('Invalid vehicle');
- return {vehicleId,source,...routeScope(routeId),...source==='CAMERA'&&capturedAt?{cameraCapturedAt:new Date(capturedAt).toISOString()}:{} };
+ return {vehicleId,...routeScope(routeId)};
+}
+export function cargoPhotoUploadCommand(vehicleId:string,captureId:string,routeId?:string,location?:PhotoObservation){
+ return {...cargoPhotoCaptureScope(vehicleId,routeId),captureId:cargoPhotoCaptureId({captureId}),...(location?{location}:{})};
 }

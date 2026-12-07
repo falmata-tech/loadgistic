@@ -1,3 +1,4 @@
+import {auditOpenShipmentTask} from './audit-helpers';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {test,expect} from './browser-test';
 import {localAuditService,checked,auditProvider,auditFleetProvider,auditFleetDriver,auditDeleteVehicles} from './audit-helpers';
@@ -29,7 +30,7 @@ test('real provider and Operations recovery controls match their authoritative a
    expect(context.actions).toEqual(['CORRECT','REASSIGN']);
    evidence.stage=kind+'_LOGIN';sessions.push(await localSupportLogin(page,actor.id));
    evidence.stage=kind+'_NAVIGATION';await page.goto(`/app/provider-shipments/${shipment.id}`,{waitUntil:'domcontentloaded'});
-   evidence.stage=kind+'_CONTROLS';
+   evidence.stage=kind+'_CONTROLS';await auditOpenShipmentTask(page,'Shipment details');
    const recovery=page.getByRole('region',{name:'Tracking recovery',exact:true});await expect(recovery).toBeVisible();
    await expect(recovery.getByRole('button',{name:'Cancel Tracking',exact:true})).toHaveCount(0);
    await expect(recovery.getByRole('button',{name:'Change vehicle',exact:true})).toHaveCount(0);
@@ -48,9 +49,9 @@ test('real provider and Operations recovery controls match their authoritative a
    Object.assign(roleEvidence,{correctionSaved:true,forgedCancellationDenied:true});
   }
   evidence.stage='OPERATIONS';const admin=checked(await db.from('profiles').select('id').eq('active',true).eq('role','ADMIN').order('id').limit(1).single());sessions.push(await localSupportLogin(page,admin.id));
-  await page.goto(`/admin/operations/tracking/${shipments[1]}`,{waitUntil:'domcontentloaded'});const recovery=page.getByRole('region',{name:'Tracking recovery',exact:true});await expect(recovery).toBeVisible();
+  await page.goto(`/admin/operations/tracking/${shipments[1]}`,{waitUntil:'domcontentloaded'});await auditOpenShipmentTask(page,'Record details');const recovery=page.getByRole('region',{name:'Tracking recovery',exact:true});await expect(recovery).toBeVisible();
   for(const name of ['Edit details','Cancel Tracking'])await expect(recovery.getByRole('button',{name,exact:true})).toHaveCount(1);
-  await expect(recovery.getByRole('button',{name:'Change vehicle',exact:true})).toHaveCount(0);await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(recovery.getByRole('button',{name:'Change vehicle',exact:true})).toHaveCount(0);await expect(page.getByRole('dialog',{name:'Correct Tracking details',exact:true})).not.toBeVisible();
   await page.screenshot({path:info.outputPath('operations-permitted-recovery.png'),fullPage:true});
   evidence.roles.push({kind:'OPERATIONS',expectedActions:['CORRECT','REASSIGN','CANCEL'],allControlsVisible:true});evidence.stage='COMPLETE';
  }catch(error){evidence.failureStage=evidence.stage;const safe=error instanceof Error?error.message:'';evidence.roles.push({failureStage:evidence.stage,failureCode:/^[A-Z][A-Z0-9_]{3,70}(?=:| |$)/.exec(safe)?.[0]||null,failureCategory:/plan|subscription/i.test(safe)?'LEGACY_BILLING_FIXTURE':/driver|assign/i.test(safe)?'ASSIGNMENT':/pick.?up|delivery|date|arrival/i.test(safe)?'DATES':/publication|live|draft/i.test(safe)?'LIFECYCLE':'OTHER'});

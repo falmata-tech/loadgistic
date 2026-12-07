@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {capacityMapData,renderedCapacityPoints,capacityMarkerOffsets} from '../src/map/capacity-clusters.ts';
+import {capacityMapData,renderedCapacityPoints,capacityMarkerOffsets,capacityClusterVehicles} from '../src/map/capacity-clusters.ts';
 import {parseCapacityPage} from '../src/api/public-capacity.ts';
 import {focusedMarkers} from '../src/map/focused-markers.ts';
 const row=(id,status,full,shared)=>({id,status,assigned_driver_first_name:'Driver',location_source:'GPS',location_lat:9,location_lng:38,accepts_full_load:full,accepts_partial_load:shared});
@@ -34,4 +34,18 @@ test('a full private truck has its own marker source even when the colocated tru
  const data=capacityMapData(items);
  for(const status of ['EMPTY','PARTIAL','FULL'])assert.deepEqual(data[status].features.map(feature=>feature.properties.id),[status]);
  assert.deepEqual(items.map(item=>item.status),['EMPTY','PARTIAL','FULL']);
+});
+
+test('co-located capacity leaves open as distinct vehicles with their source and original coordinate',()=>{
+ const items=parseCapacityPage({hasMore:false,items:[row('vehicle-b','EMPTY',true,true),row('vehicle-a','PARTIAL',false,true)]}).items;
+ items[1].matchedPreferred=true;
+ items[1].regular=[{geometry:'ROUTE',points:[{longitude:37,latitude:9},{longitude:39,latitude:9}]}];
+ const data=capacityMapData(items),leaves=data.EMPTY.features;
+ const cluster=renderedCapacityPoints([{type:'Feature',properties:{cluster:true,cluster_id:2,point_count:2},geometry:{type:'Point',coordinates:[38,9]}}],'EMPTY')[0];
+ const resolved=capacityClusterVehicles(leaves,cluster,items,new Set());
+ assert.deepEqual(resolved.map(({point})=>[point.key,point.coordinate,point.status]),[['truck:vehicle-a',[38,9],'EMPTY'],['truck:vehicle-b',[38,9],'EMPTY']]);
+ assert.throws(()=>capacityClusterVehicles(leaves,cluster,items,new Set(['vehicle-b'])),/Cluster changed/);
+ assert.throws(()=>capacityClusterVehicles(leaves,cluster,items.slice(0,1),new Set()),/Cluster changed/);
+ assert.throws(()=>capacityClusterVehicles([leaves[0],leaves[0]],cluster,items,new Set()),/Cluster changed/);
+ assert.throws(()=>capacityClusterVehicles([{...leaves[0],geometry:{type:'Point',coordinates:[38.01,9]}},leaves[1]],cluster,items,new Set()),/Cluster changed/);
 });

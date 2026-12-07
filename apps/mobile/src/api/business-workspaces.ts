@@ -14,6 +14,7 @@ export function parseBusinessSummary(value:unknown,actorId:string):BusinessWorks
  const data=row(value),permissions=row(data.permissions);
  if(data.actorId!==actorId||data.actorRole!=='CUSTOMER'||!strings(data,['id','name','handle'])||!['BROKER','SHIPPER','RECEIVER'].includes(String(data.kind))
   ||!['OWNER','ADMIN','STAFF'].includes(String(data.membershipRole))||!positive(data.version)||!positive(data.membershipRevision)||data.city!==null&&typeof data.city!=='string'
+  ||data.cityPlaceRef!=null&&(typeof data.cityPlaceRef!=='string'||!data.cityPlaceRef||data.cityPlaceRef.length>150||!data.city)
   ||['capacity','tracking','team','owner'].some(key=>typeof permissions[key]!=='boolean')
   ||permissions.owner!==(data.membershipRole==='OWNER')||permissions.team!==['OWNER','ADMIN'].includes(String(data.membershipRole)))throw invalid();
  return data as unknown as BusinessWorkspaceSummary;

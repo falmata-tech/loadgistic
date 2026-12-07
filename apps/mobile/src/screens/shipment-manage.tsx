@@ -6,7 +6,7 @@ import {ConfirmationButton} from '../components/confirmation-button';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
-import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSpinner } from '../components/ui';
+import { Page, Copy, Card, Field, Button, ErrorText, LoadingSpinner } from '../components/ui';
 import { PlacePicker, type Place } from '../components/place-picker';
 import { Choices } from '../components/choices';
 import { ApiError } from '../api/http';
@@ -14,13 +14,14 @@ import {WorkspaceAction,WorkspaceTaskHeader,WorkspaceFact} from '../components/w
 import {useLanguage} from '../localization/provider';
 type Recovery = { id: string; revision: string; status: string; cargo: string; origin: Place; passing:Place;destination: Place; pickupDate: string; deliveryDate: string; vehicleId: string; actions: string[]; vehicles: { id: string; label: string }[] };
 export default function ManageShipment() {
- const { id } = useLocalSearchParams<{ id: string }>(), account = useAccount();
+ const { id } = useLocalSearchParams<{ id: string }>(), account = useAccount(),{t}=useLanguage();
  const query = useAccountQuery<Recovery>(`/api/mobile/shipments/${encodeURIComponent(typeof id === 'string' ? id : '')}/recovery`);
  if (account.busy) return <Page><LoadingSpinner /></Page>;
  if (!account.session) return <Redirect href="/account" />;
- return <Page><Title message={"Manage shipment"}/><ErrorText message={query.error} /><Button secondary message="Reload current details" busy={query.loading} onPress={() => { void query.reload(); }} />{query.data && <RecoveryForm key={query.data.revision} data={query.data} />}</Page>;
+ const back=()=>{if(router.canGoBack())router.back();else router.replace({pathname:'/shipment-detail',params:{id}});};
+ return <Page><ErrorText message={query.error} />{query.data?<RecoveryForm key={query.data.revision} data={query.data} reload={query.reload} onClose={back}/>:<><WorkspaceTaskHeader title={t('Manage shipment')} backMessage="Shipment details" onBack={back}/>{query.loading?<LoadingSpinner/>:<Button secondary message="Reload current details" onPress={()=>void query.reload()}/>}</>}</Page>;
 }
-function RecoveryForm({ data }: { data: Recovery }) {
+function RecoveryForm({ data,reload,onClose }: { data: Recovery;reload:()=>Promise<void>;onClose:()=>void }) {
  const account = useAccount(), lock = useRef(false),{t,locale}=useLanguage();
  const [action, setAction] = useState(''), [reason, setReason] = useState(''), [cargo, setCargo] = useState(data.cargo);
  const [origin, setOrigin] = useState(data.origin), [passing,setPassing]=useState(data.passing),[destination, setDestination] = useState(data.destination);
@@ -38,12 +39,14 @@ function RecoveryForm({ data }: { data: Recovery }) {
   } catch (error) { setError(error instanceof Error ? error.message : 'Could not confirm the change. Reload current details before trying again.'); if (!(error instanceof ApiError) || error.status === 0 || error.status >= 500 || error.status === 409) setMustReload(true); }
   finally { lock.current = false; setBusy(false); }
  }
- if (!data.actions.length) return <Copy message={"This shipment is closed. Its history is retained."}/>;
+ const heading=<WorkspaceTaskHeader title={t('Manage shipment')} subtitle={data.cargo} backMessage="Shipment details" hardwareBack disabled={busy} onBack={()=>{if(!lock.current)onClose();}}/>;
+ if (!data.actions.length) return <>{heading}<Copy message={"This shipment is closed. Its history is retained."}/></>;
  const routeEditable = ['CREATED', 'TO_PICKUP'].includes(data.status);
  const actions=[{id:'CORRECT',label:'Correct details',icon:'manual' as const},{id:'REASSIGN',label:'Change vehicle and driver',icon:'truck' as const},{id:'CANCEL',label:'Cancel tracking',icon:'close' as const}].filter(item=>data.actions.includes(item.id)&&(item.id!=='REASSIGN'||replacementVehicles.length>0));
- if(!actions.length)return <Copy message="No other eligible vehicle is available."/>;
- if(!action)return <Card><WorkspaceFact message="Cargo" value={data.cargo}/><WorkspaceFact message="Route" value={[data.origin.label,data.passing.label,data.destination.label].filter(Boolean).join(' → ')}/>{actions.map(item=><WorkspaceAction key={item.id} message={item.label} icon={item.icon} onPress={()=>{setError('');setReason('');setAction(item.id);}}/>)}</Card>;
- return <Card><WorkspaceTaskHeader title={t(actions.find(item=>item.id===action)?.label||'Manage shipment')} backMessage="Back to shipment actions" onBack={()=>{if(!busy)setAction('');}}/>
+ if(!actions.length)return <>{heading}<Copy message="No other eligible vehicle is available."/></>;
+ if(!action)return <>{heading}<Card><WorkspaceFact message="Cargo" value={data.cargo}/><WorkspaceFact message="Route" value={[data.origin.label,data.passing.label,data.destination.label].filter(Boolean).join(' → ')}/>{actions.map(item=><WorkspaceAction key={item.id} message={item.label} icon={item.icon} onPress={()=>{setError('');setReason('');setAction(item.id);}}/>)}</Card><Button compact secondary message="Reload current details" onPress={()=>void reload()}/></>;
+ return <Card><WorkspaceTaskHeader title={t(actions.find(item=>item.id===action)?.label||'Manage shipment')} subtitle={data.cargo} backMessage="Back to shipment actions" hardwareBack disabled={busy} onBack={()=>{if(!lock.current)setAction('');}}/>
+  {mustReload&&<Button secondary message="Reload current details" busy={busy} onPress={()=>void reload()}/>}
   {action === 'CORRECT' && <><Field message="Cargo" value={cargo} onChangeText={setCargo} maxLength={500} editable={!busy} />{routeEditable ? <><PlacePicker label="Pickup city" value={origin} onChange={setOrigin} disabled={busy} /><PlacePicker label="Passing through city" value={passing} onChange={setPassing} disabled={busy}/><PlacePicker label="Delivery city" value={destination} onChange={setDestination} disabled={busy} /></> : <WorkspaceFact message="Route" value={[origin.label,passing.label,destination.label].filter(Boolean).join(' → ')}/>}<DatePicker message="Expected pickup" value={pickup} onChange={setPickup} disabled={busy} />{routeEditable?<DatePicker message="Expected delivery" value={delivery} onChange={setDelivery} disabled={busy}/>:<WorkspaceFact message="Expected delivery" value={formatWeekdayDate(delivery,locale)||t('Not set')}/>}</>}
   {action === 'REASSIGN' && <><Copy message="The new Driver takes over. A fresh location update is needed."/><Choices value={vehicle} options={replacementVehicles} onChange={setVehicle} disabled={busy} /></>}
   {action === 'CANCEL' && <Copy message={"Cancellation ends customer access and keeps your shipment history. It cannot be undone here."}/>}

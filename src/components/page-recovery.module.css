@@ -1,0 +1,18 @@
+.page { min-height: 100dvh; background: #f3f5f7; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; background: #fff; border-bottom: 1px solid #d7dfeb; }
+.main { display: grid; place-items: center; padding: 48px 20px; }
+.card { min-width: 0; width: min(100%, 560px); padding: 28px; border: 1px solid #d7dfeb; border-radius: 16px; background: #fff; }
+.icon { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: #155eef; background: #eaf1ff; }
+.icon svg { width: 26px; height: 26px; }
+.card h1 { margin: 18px 0 10px; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; color: #0b1d3a; }
+.card p { margin: 0; color: #526375; line-height: 1.5; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.actions > * { white-space: normal; }
+@media (max-width: 480px) {
+ .header { padding: 12px; }
+ .header > :first-child { flex-shrink: 0; }
+ .header :global(.logo-lockup) { width: 150px; }
+ .main { padding: 24px 12px; }
+ .card { padding: 20px; }
+ .actions { flex-direction: column; align-items: stretch; }
+}

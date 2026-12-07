@@ -2,14 +2,15 @@
 
 import {routeReportTime} from '@/lib/capacity-space-estimate.js';
 import React from 'react';
-import {Camera,ChevronDown,ImagePlus} from 'lucide-react';
+import {Camera,ChevronDown} from 'lucide-react';
 import {Text,useTranslation} from './localization';
+import {ProofCamera} from './proof-camera';
 
-type Photo={id:string;vehicleId:string;receivedAt:string;source:'CAMERA'|'UPLOAD';contentPath:string};
+type Photo={id:string;vehicleId:string;receivedAt:string;source:'CAMERA'|'UPLOAD';contentPath:string;captureVerification?:'NEAR_REPORTED_LOCATION'|'CAMERA_ONLY'|null};
 type PhotoRequest={id:string;status:string;requestedAt:string};
-type PhotoRoute={id:string;label:string;current:boolean;pending:boolean;starts:string|null};
-type ProviderState={routes?:PhotoRoute[];photo:Photo|null;requests:{id:string;requestedAt:string}[]};
-type BusinessState={photo:Photo|null;request:PhotoRequest|null};
+type PhotoRoute={id:string;label:string;starts:string|null};
+type ProviderState={currentRoute:PhotoRoute|null;photo:Photo|null;requests:{id:string;requestedAt:string}[]};
+type BusinessState={currentRoute:PhotoRoute|null;photo:Photo|null;request:PhotoRequest|null};
 
 class PhotoRequestError extends Error{
  constructor(readonly status:number){super('Cargo space photo is unavailable.');}
@@ -21,15 +22,15 @@ async function photoJson<T>(response:Response):Promise<T>{
 }
 
 function usePhotoSummary<T>(endpoint:string){
- const [state,setState]=React.useState(null as T|null),[loading,setLoading]=React.useState(true),[failed,setFailed]=React.useState(false);
+ const [state,setState]=React.useState(null as T|null),[loading,setLoading]=React.useState(true),[failure,setFailure]=React.useState(null as number|null);
  const refresh=React.useCallback(async(signal?:AbortSignal)=>{
-  setLoading(true);setFailed(false);
+  setLoading(true);setFailure(null);
   try{
    const timeout=AbortSignal.timeout(30000);
    const result=await photoJson<T>(await fetch(endpoint,{cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout}));
    if(!signal?.aborted)setState(result);
-  }catch{
-   if(!signal?.aborted){setState(null);setFailed(true);}
+  }catch(error){
+   if(!signal?.aborted){setState(null);setFailure(error instanceof PhotoRequestError?error.status:0);}
   }finally{if(!signal?.aborted)setLoading(false);}
  },[endpoint]);
  React.useEffect(()=>{
@@ -37,7 +38,7 @@ function usePhotoSummary<T>(endpoint:string){
   void refresh(controller.signal);
   return()=>controller.abort();
  },[refresh]);
- return {state,setState,loading,failed,refresh};
+ return {state,setState,loading,failure,refresh};
 }
 
 function PrivatePhoto({photo}:{photo:Photo}){
@@ -48,7 +49,13 @@ function PrivatePhoto({photo}:{photo:Photo}){
  function toggle(){setFailed(false);setLoaded(false);setOpen((value:boolean)=>!value);}
  React.useEffect(()=>{if(open&&(loaded||failed))image.current?.scrollIntoView({block:'nearest'});},[open,loaded,failed]);
  return <div className="cargo-photo-preview">
-  <div className="cargo-photo-meta"><span>{t('Photo received {date}',{date:received})}</span><button type="button" className="button secondary" aria-expanded={open} aria-controls={region} onClick={toggle}><Text message={open?'Close photo':'Open photo'}/></button></div>
+  <div className="cargo-photo-meta">
+   <span className="cargo-photo-meta-copy">
+    <span>{t('Photo received {date}',{date:received})}</span>
+    {photo.captureVerification?<span className="cargo-photo-evidence"><Camera size={14} aria-hidden="true"/><span><Text message="Taken in app"/></span><span aria-hidden="true">·</span><span><Text message={photo.captureVerification==='NEAR_REPORTED_LOCATION'?'Near reported location':'Location not checked'}/></span></span>:null}
+   </span>
+   <button type="button" className="button secondary" aria-expanded={open} aria-controls={region} onClick={toggle}><Text message={open?'Close photo':'Open photo'}/></button>
+  </div>
   {open?<div id={region} ref={image} className="cargo-photo-image" aria-busy={!loaded&&!failed}>
    {failed?<p role="alert" className="meta"><Text message="This photo cannot be opened."/></p>:<>
     {!loaded?<p role="status" className="meta"><Text message="Loading photo"/></p>:null}
@@ -58,84 +65,52 @@ function PrivatePhoto({photo}:{photo:Photo}){
  </div>;
 }
 
-export function ProviderCargoSpacePhoto({vehicleId,canUpload,canRemove}:{vehicleId:string;canUpload:boolean;canRemove:boolean}){
- const {t,locale}=useTranslation();
- const summary=usePhotoSummary<ProviderState>(`/api/capacity/cargo-space-photos?vehicleId=${encodeURIComponent(vehicleId)}`);
- const [chosen,setChosen]=React.useState(null as string|null),[busy,setBusy]=React.useState(false);
- const routes:PhotoRoute[]=summary.state?.routes||[];
- const suggested=summary.state?.requests.length?'':routes.find(r=>r.pending)?.id||(summary.state?.photo?'':routes.find(r=>r.current)?.id)||'';
- const selection=chosen??suggested;
- function updateBusy(value:boolean){if(value)setChosen(selection);setBusy(value);}
- const route=routes.find(r=>r.id===selection);
+export function ProviderCargoSpacePhoto({vehicleId,canUpload,canRemove,expectedRouteId}:{vehicleId:string;canUpload:boolean;canRemove:boolean;expectedRouteId?:string}){
+ return <ProviderCurrentPhoto key={`${vehicleId}:${expectedRouteId||''}`} {...{vehicleId,canUpload,canRemove,expectedRouteId}}/>;
+}
+
+function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId}:{vehicleId:string;canUpload:boolean;canRemove:boolean;expectedRouteId?:string}){
+ const summary=usePhotoSummary<ProviderState>(`/api/capacity/cargo-space-photos?vehicleId=${encodeURIComponent(vehicleId)}${expectedRouteId?'&routeId='+encodeURIComponent(expectedRouteId):''}`);
+ const route=summary.state?.currentRoute;
+ const matches=Boolean(route&&(!expectedRouteId||route.id===expectedRouteId));
  return <details className="cargo-photo-panel">
-  <summary><Camera aria-hidden="true"/><strong><Text message="Cargo space photo"/></strong>{(summary.state?.requests.length||routes.some(r=>r.pending))?<span className="status yellow"><Text message="New photo requested"/></span>:null}<ChevronDown className="cargo-photo-chevron" aria-hidden="true"/></summary>
+  <summary><Camera aria-hidden="true"/><strong><Text message="Cargo space photo"/></strong>{matches&&summary.state?.requests.length?<span className="status yellow"><Text message="New photo requested"/></span>:null}<ChevronDown className="cargo-photo-chevron" aria-hidden="true"/></summary>
   <div className="cargo-photo-panel-body">
-   {routes.length>0&&<label><Text message="Photo for"/><select aria-label={t('Photo for')} value={route?.id||''} disabled={busy} onChange={e=>setChosen(e.target.value)}>
-    <option value="">{t('General vehicle photo')}</option>{routes.map((r,index)=><option key={r.id} value={r.id}>{r.current?t('Current route'):t('Planned route')+' '+(index+(routes[0]?.current?0:1))} · {r.label}{r.starts?' · '+routeReportTime(r.starts,locale)+' EAT':''}{r.pending?' · '+t('Photo requested'):''}</option>)}</select></label>}
-   {route?<ProviderRoutePhoto key={vehicleId+route.id} {...{vehicleId,canUpload,canRemove,routeId:route.id}} onBusy={updateBusy} onChanged={()=>void summary.refresh()}/>:<ProviderPhotoControls key={vehicleId} {...{vehicleId,canUpload,canRemove,summary}} onBusy={updateBusy}/>}
+   {matches&&route&&summary.state?
+    <ProviderPhotoControls key={route.id} {...{vehicleId,canUpload,canRemove,route}} photo={summary.state.photo} refresh={summary.refresh}/>:
+    summary.loading?<p role="status" className="meta"><Text message="Loading photo"/></p>:
+    summary.failure!==null||expectedRouteId?
+     <div className="cargo-photo-retry"><p role="alert" className="meta"><Text message={summary.failure===409||summary.failure===null?'The current route changed. Refresh the vehicle and try again.':'Cargo space photo is unavailable.'}/></p><button type="button" className="button secondary" onClick={()=>void summary.refresh()}><Text message="Try again"/></button></div>:
+     <p className="meta"><Text message="Cargo space photos are available on the current route."/></p>}
   </div>
  </details>;
 }
 
-type ControlsProps={vehicleId:string;routeId?:string;canUpload:boolean;canRemove:boolean;onBusy:(value:boolean)=>void;onChanged?:()=>void};
-function ProviderRoutePhoto(props:ControlsProps){
- const summary=usePhotoSummary<ProviderState>(`/api/capacity/cargo-space-photos?vehicleId=${encodeURIComponent(props.vehicleId)}&routeId=${encodeURIComponent(props.routeId!)}`);
- return <ProviderPhotoControls {...props} summary={summary}/>;
-}
-function ProviderPhotoControls({vehicleId,routeId,canUpload,canRemove,summary,onBusy,onChanged}:ControlsProps&{summary:ReturnType<typeof usePhotoSummary<ProviderState>>}){
+function ProviderPhotoControls({vehicleId,route,photo,canUpload,canRemove,refresh}:{vehicleId:string;route:PhotoRoute;photo:Photo|null;canUpload:boolean;canRemove:boolean;refresh:()=>Promise<void>}){
  const {t}=useTranslation();
- const {state,loading,failed,refresh}=summary;
  const [error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[busy,setBusy]=React.useState(false);
- const [file,setFile]=React.useState(null as File|null),[preview,setPreview]=React.useState('');
- const input=React.useRef(null as HTMLInputElement|null),locked=React.useRef(false);
- React.useEffect(()=>{
-  if(!file){setPreview('');return;}
-  const url=URL.createObjectURL(file);setPreview(url);
-  return()=>URL.revokeObjectURL(url);
- },[file]);
+ const [cameraOpen,setCameraOpen]=React.useState(false),locked=React.useRef(false);
 
- function clearFile(){setFile(null);if(input.current)input.current.value='';}
- function choose(selected:File|null){
-  setError('');setNotice('');
-  if(selected&&(selected.size<1||selected.size>4*1024*1024||!['image/jpeg','image/png','image/webp'].includes(selected.type))){
-   clearFile();setError('Choose a JPG, PNG or WebP photo under 4 MB.');return;
-  }
-  if(selected)setFile(selected);
- }
- async function upload(){
-  if(!file||!canUpload||locked.current)return;
-  locked.current=true;setBusy(true);onBusy(true);setError('');setNotice('');
-  try{
-   const body=new FormData();body.append('command',JSON.stringify({vehicleId,routeId,source:'UPLOAD'}));body.append('file',file);
-   await photoJson(await fetch('/api/capacity/cargo-space-photos',{method:'POST',body,signal:AbortSignal.timeout(60000)}));
-   clearFile();setNotice('Photo saved.');await refresh();onChanged?.();
-  }catch{setError('Could not save the photo. Please try again.');}
-  finally{locked.current=false;setBusy(false);onBusy(false);}
- }
+ function openCamera(){setCameraOpen(true);setNotice('');setError('');}
+ function closeCamera(){setCameraOpen(false);}
+ function photoSaved(){closeCamera();setNotice('Photo saved.');void refresh();}
  async function remove(){
-  if(!canRemove||!state?.photo||locked.current)return;
-  locked.current=true;setBusy(true);onBusy(true);setError('');setNotice('');
+  if(!canRemove||!photo||locked.current)return;
+  locked.current=true;setBusy(true);setError('');setNotice('');
   try{
-   await photoJson(await fetch(state.photo.contentPath,{method:'DELETE',signal:AbortSignal.timeout(20000)}));
-   setNotice('Photo removed.');await refresh();onChanged?.();
+   await photoJson(await fetch(photo.contentPath,{method:'DELETE',signal:AbortSignal.timeout(20000)}));
+   setNotice('Photo removed.');await refresh();
   }catch{setError('Could not remove the photo. Please try again.');}
-  finally{locked.current=false;setBusy(false);onBusy(false);}
+  finally{locked.current=false;setBusy(false);}
  }
- return <div className="stack" aria-busy={loading||busy}>
-   {!state&&loading?<p role="status" className="meta"><Text message="Loading photo"/></p>:null}
-   {failed?<div className="cargo-photo-retry"><p role="alert" className="meta"><Text message="Cargo space photo is unavailable."/></p><button type="button" className="button secondary" onClick={()=>{void refresh();onChanged?.();}}><Text message="Try again"/></button></div>:null}
-   {!file&&(state?.photo?<PrivatePhoto key={state.photo.id} photo={state.photo}/>:state?<p className="meta"><Text message="No photo yet"/></p>:null)}
-   {canUpload&&state?<div className="cargo-photo-upload">
-    {file?<div className="cargo-photo-actions">
-     <button type="button" className="button" disabled={busy} onClick={()=>void upload()}><Text message={busy?'Saving…':'Save photo'}/></button>
-     <button type="button" className="button secondary" disabled={busy} onClick={()=>{clearFile();setError('');}}><Text message="Cancel"/></button>
-    </div>:null}
-    {file&&preview?<img className="cargo-photo-draft" src={preview} alt={t('Selected cargo space photo')}/>:null}
-    <div className="cargo-photo-actions">
-     <label className="button secondary"><ImagePlus aria-hidden="true"/><Text message={file?'Choose another photo':'Choose photo'}/><input ref={input} type="file" aria-label={t(file?'Choose another photo':'Choose photo')} accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={event=>choose(event.target.files?.[0]||null)}/></label>
-    </div>
+ return <div className="stack" aria-busy={busy}>
+   {route.label?<p className="meta">{route.label}</p>:null}
+   {photo?<PrivatePhoto key={photo.id} photo={photo}/>:<p className="meta"><Text message="No photo yet"/></p>}
+   {(canUpload||canRemove&&photo)?<div className="cargo-photo-actions">
+    {canUpload?<button type="button" className="button secondary" disabled={busy} onClick={openCamera}><Camera size={16} aria-hidden="true"/><Text message="Open camera"/></button>:null}
+    {canRemove&&photo?<button type="button" className="button secondary" disabled={busy} onClick={()=>void remove()}><Text message="Remove photo"/></button>:null}
    </div>:null}
-   {canRemove&&state?.photo&&!file?<div><button type="button" className="button secondary" disabled={busy} onClick={()=>void remove()}><Text message="Remove photo"/></button></div>:null}
+   {canUpload&&cameraOpen?<ProofCamera purpose="CAPACITY" vehicleId={vehicleId} routeId={route.id} routeLabel={route.label} onCancel={closeCamera} onSaved={photoSaved}/>:null}
    {notice?<p role="status" className="meta">{t(notice)}</p>:null}
    {error?<p role="alert" className="alert error">{t(error)}</p>:null}
  </div>;
@@ -143,33 +118,35 @@ function ProviderPhotoControls({vehicleId,routeId,canUpload,canRemove,summary,on
 
 export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspaceId:string;vehicleId:string;routeId?:string}){
  const {t}=useTranslation();
- const {state,setState,loading,failed,refresh}=usePhotoSummary<BusinessState>(`/api/business-workspaces/${encodeURIComponent(workspaceId)}/capacity/photos?vehicleId=${encodeURIComponent(vehicleId)}${routeId?'&routeId='+encodeURIComponent(routeId):''}`);
+ const {state,setState,loading,failure,refresh}=usePhotoSummary<BusinessState>(`/api/business-workspaces/${encodeURIComponent(workspaceId)}/capacity/photos?vehicleId=${encodeURIComponent(vehicleId)}${routeId?'&routeId='+encodeURIComponent(routeId):''}`);
  const [error,setError]=React.useState(''),[busy,setBusy]=React.useState(false);
  const idempotencyKey=React.useRef(null as string|null),locked=React.useRef(false);
+ const currentRoute=state?.currentRoute&&(!routeId||routeId===state.currentRoute.id)?state.currentRoute:null;
  const pending=state?.request?.status==='PENDING';
  async function requestPhoto(){
-  if(!state||pending||locked.current)return;
+  if(!state||!currentRoute||pending||locked.current)return;
   locked.current=true;setBusy(true);setError('');
   idempotencyKey.current??=crypto.randomUUID();
   try{
    const request=await photoJson<PhotoRequest>(await fetch(`/api/business-workspaces/${encodeURIComponent(workspaceId)}/capacity/photo-requests`,{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vehicleId,routeId,idempotencyKey:idempotencyKey.current}),signal:AbortSignal.timeout(20000)
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vehicleId,routeId:currentRoute.id,idempotencyKey:idempotencyKey.current}),signal:AbortSignal.timeout(20000)
    }));
    idempotencyKey.current=null;
    setState({...state,request});
   }catch(error){
    const status=error instanceof PhotoRequestError?error.status:0;
-   if([401,403,404].includes(status))await refresh();
-   setError(status===429?'A new photo was requested recently.':'Could not request a photo. Please try again.');
+   if(status===409)idempotencyKey.current=null;
+   if([401,403,404,409].includes(status))await refresh();
+   if(status!==409)setError(status===429?'A new photo was requested recently.':'Could not request a photo. Please try again.');
   }finally{locked.current=false;setBusy(false);}
  }
- return <section className="cargo-photo-panel cargo-photo-inline" aria-label={t(routeId?'Route photo':'General vehicle photo')}>
-  <h4><Camera aria-hidden="true"/><Text message={routeId?'Route photo':'General vehicle photo'}/></h4>
+ return <section className="cargo-photo-panel cargo-photo-inline" aria-label={t('Current trip photo')}>
+  <h4><Camera aria-hidden="true"/><Text message="Current trip photo"/></h4>
   <div className="cargo-photo-panel-body" aria-busy={loading||busy}>
    {!state&&loading?<p role="status" className="meta"><Text message="Loading photo"/></p>:null}
-   {failed?<div className="cargo-photo-retry"><p role="alert" className="meta"><Text message="Cargo space photo is unavailable."/></p><button type="button" className="button secondary" onClick={()=>void refresh()}><Text message="Try again"/></button></div>:null}
-   {state?.photo?<PrivatePhoto key={state.photo.id} photo={state.photo}/>:state?<p className="meta"><Text message="No photo yet"/></p>:null}
-   {state?<div className="cargo-photo-actions">{pending?<><span className="status yellow" role="status"><Text message="Photo requested"/></span><button type="button" className="button secondary" disabled={loading} onClick={()=>void refresh()}><Text message="Refresh"/></button></>:<button type="button" className="button secondary" disabled={busy||loading} onClick={()=>void requestPhoto()}><Text message={state.photo?'Request new photo':'Request photo'}/></button>}</div>:null}
+   {failure!==null?<div className="cargo-photo-retry"><p role="alert" className="meta"><Text message={failure===409?'The current route changed. Refresh the vehicle and try again.':'Cargo space photo is unavailable.'}/></p><button type="button" className="button secondary" onClick={()=>void refresh()}><Text message="Try again"/></button></div>:null}
+   {currentRoute&&state?.photo?<PrivatePhoto key={state.photo.id} photo={state.photo}/>:currentRoute?<p className="meta"><Text message="No photo yet"/></p>:null}
+   {currentRoute?<div className="cargo-photo-actions">{pending?<><span className="status yellow" role="status"><Text message="Photo requested"/></span><button type="button" className="button secondary" disabled={loading} onClick={()=>void refresh()}><Text message="Refresh"/></button></>:<button type="button" className="button secondary" disabled={busy||loading} onClick={()=>void requestPhoto()}><Text message={state?.photo?'Request new photo':'Request photo'}/></button>}</div>:null}
    {error?<p role="alert" className="alert error">{t(error)}</p>:null}
   </div>
  </section>;

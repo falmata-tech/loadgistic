@@ -8,6 +8,34 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 native action review: About's signup link navigated correctly but
+rendered white text over a transparent background at41px tall. The pinned Expo
+Router `Link asChild` lost its child Pressable's style callback. Pass resolved
+styles through that Slot, preserve pressed feedback separately, and check the
+actual painted action and touch target. The About renderer regression and
+four-language browser journey now cover the destination, blue/white paint,
+48px target, last fact and action inside the viewport, and real signup. Wait
+for animated content to enter and settle before accepting a screenshot.
+
+December 7 release-test reconciliation: business activation changed while some
+positive invitation, private-photo and new Tracking-selection fixtures still
+created unnamed, unverified owners. Review the fixture's intended action before
+approving evidence: new network/SEARCH/SELECT positives need the current owner
+and all three normal document reviews; existing Tracking/read/link and required-
+document negatives stay unverified. Remove only owned evidence during cleanup.
+Wait for streamed task triggers before clicking; a one-shot visibility check
+must not silently skip opening a still-closed form. Keep these harness failures
+separate from product failures and preserve the original permission assertions.
+
+December 6 repeated-review lesson: fixes to a generic workflow did not always
+reach its separate business-account renderer or Auth/private-file adapter.
+Before closing a repair, follow callers and sibling implementations across web,
+Expo and API. Prove the saved/rejected outcome and recovery, not just a heading
+or screenshot. Keep product defects separate from stale harnesses and stopped
+services. Follow [workflow verification](operations/WORKFLOW_VERIFICATION.md)
+for outcome evidence, independent review and pilot-blocking severity. The
+engineering skill now follows the current one-future-route decision.
+
 Map marker review (November 23): a selected vehicle and its hover card can
 pass while ordinary vehicle markers deform. Open a fresh public map at desktop
 and phone widths for changes that touch map code or styles, including wording

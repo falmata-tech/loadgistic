@@ -11,6 +11,21 @@ rollout: Qualify228 and229 locally with permission, state-transition, file, web 
 
 # Guest tracking
 
+## Provider shipment history
+
+Web and mobile provider workspaces show Tracking history in 20-record pages,
+newest updates first. Searching by a Loadgistic shipment reference covers the
+authorized history beyond the first page. Return from a shipment to the same
+web history page or search. Scope the list and exact search to current permission,
+including assigned vehicle checks for employed drivers. A missing match offers a
+search reset. Old installed clients retain their previous recent list.
+
+Contacting Support from a Tracking interruption opens a shipment-linked request.
+Save the authorized case reference separately from the customer's message, then
+show it in the Support thread to the customer and authorized staff. Changing the
+message does not remove the link. Opening or attaching a Support conversation
+does not change a review, a vehicle hold, or the GPS rollout gates.
+
 ## Agreed GPS reporting window
 
 A shipment owner can propose an optional GPS reporting term. The proposal
@@ -73,6 +88,15 @@ A Tracking request begun from a capacity report keeps its exact eligible trip
 and vehicle context. Direct Tracking keeps its independent pickup and delivery
 route. It needs no duplicate capacity listing. Neither start creates a space
 reservation or changes estimated capacity by itself.
+
+Given a shipment owner opens Start Tracking request on an eligible current or
+planned trip, prefill the editable pickup and delivery and its single passing
+city where available. On a longer trip, ask which one passing city to include.
+After saving the draft, look up the exact vehicle using the existing scoped
+request lookup. The broker still explicitly sends the request. If the vehicle
+is no longer eligible, show the normal search without substituting another
+vehicle. Catalog, workspace, vehicle, and provider request authorization retain
+their existing write boundaries. Rollback restores the two-step manual search.
 
 Qualify exact-deadline, distinct deadlines on one vehicle, old-client omissions,
 unaccepted revisions, unauthorized device and case access, delayed and replayed
@@ -159,10 +183,50 @@ refresh after the driver posts an update, then the map controls stay within the
 map and the Refresh Tracking button stays reachable on desktop and phone web.
 The updated shipment progress appears in the same session.
 
+### Pilot status and problem recovery
+
+Given a broker is viewing the Tracking list or an open session, when the
+provider accepts, the driver saves a status, or the owner approves unloading,
+then the authorized shipment status appears in the list. The selected detail
+updates its list entry as soon as the server confirms the change. A late list
+response must not replace a newer confirmed status. Foreground lists with
+active rows may refresh once a minute. A connection alone never represents
+the current stage of a shipment with saved operational progress.
+
+Given a broker or recipient keeps an active per-load session open, when the
+driver saves an update, then the view checks quietly about every 20 seconds
+while visible, backs off on transient errors and retains a manual Refresh
+action. Drafts and map selection are retained. Terminal, hidden and expired
+views stop progress polling. When a recipient returns to a guest view with an
+unexpired grant, revalidate access once even after completion. Denial clears the
+visible shipment, and revalidation preserves the original expiry. On the web,
+hide the previous shipment while this check is pending, including after browser
+history restoration. A transient failure leaves Refresh available. Authorization
+and location consent remain checked by the existing read boundary. Older
+verified-email Tracking continues to check at the existing 60-second cadence.
+
+Given a driver saved a problem after loading, when they reopen the update
+controls, then Loading is marked Last confirmed and En route is suggested
+where the driver has permission. No status is preselected. A driver must
+deliberately select a previous step to record it again. Read the latest saved
+regular event in chronological order, including prior corrections, and never
+suggest a status outside the current driver's permitted actions. The server
+continues to authorize transitions and require existing proof.
+
+This change uses the existing detail and list contracts and status-save audit
+history. Rollback restores the previous client presentation and read cadence
+without changing saved shipments. Use the browser session-link, completion and
+progress workflows to verify guest isolation, saved status and readable phone
+controls.
+
 ## November17 owner decision — supersedes anonymous email access
 
 Implementation and release qualification are in progress. Linked base IDs remain
 BASE-FE-001, BASE-BE-001 and BASE-DEP-001, with FEAT-IAM/SHP/ENT/GPS/MOB-001.
+
+Given a visitor opens `/track` on a 320×740 phone viewport\
+When the tracking ID and code form is ready in any supported language\
+Then the **Open tracking** action and account sign-in link are reachable without scrolling the form or overlapping the mobile navigation.
 
 Given a current shipper/broker member with Tracking permission\
 When they create a session for agreed work with pickup and delivery cities and an optional distinct stop\
@@ -201,6 +265,15 @@ And if the account that issued the link loses sharing authority on that shipment
 And the guest cannot list shipments, read proofs, approve, review, mutate or share\
 And only explicitly permitted obscured GPS/Phone location is returned; pending,
 terminal, wrong-assignment/source-epoch and retired Manual points remain absent.
+
+Given a browser recipient opens a second link for a shipment in another tab,
+when the original tab refreshes or closes, then it is scoped to its original
+grant. The original view closes on denial and the current link still resumes
+from its own URL while its cookie is valid. The browser sends an opaque grant
+reference alongside the existing signed cookie. Native clients continue to
+use their explicit grant. This change has no schema dependency. Web rollback
+restores the previous tracking entry and link handlers together. See
+[NR-89](../../docs/SECURITY_REGRESSION_REGISTER.md#nr-89--an-older-tracking-tab-followed-the-newer-links-browser-grant).
 
 Given an old email OTP endpoint, email-wide grant or stored native email session\
 When it is used after cutover\
@@ -986,6 +1059,35 @@ withdraws the offer and clears the outstanding review. Location updates, normal
 route edits, and opening or dismissing a notification preserve the review.
 Loading never changes the advertised space by inference.
 
+## Fresh loading and unloading proof
+
+The assigned driver opens the app camera from Loading or Unloading. The app
+lets the driver cancel, retake, or use the photo. Using the photo stages it for
+the driver to save the selected step. A five-minute capture is valid for one
+save and belongs to the driver, shipment, assignment, and current milestone.
+If the shipment changes, the driver returns to its current step and retakes the
+photo. Each shipment has separate evidence even when several share a vehicle.
+
+Given a browser driver has staged a loading or unloading photo and its save
+response cannot confirm the result, the current step keeps the photo in memory
+and offers a shipment refresh before another save. If a refresh shows that the
+step advanced, its draft disappears. If the step is unchanged, the driver can
+retry the same capture while it remains valid. The server independently checks
+permissions, the assignment, status, and capture on every attempt. Expired
+captures require a new photo and changed or revoked access requires a refresh.
+
+The status change and the proof reference commit together. New images are
+re-encoded without EXIF or original file metadata. Authorized proof viewers see
+**Taken in app** on new camera evidence. Historical files retain their prior
+receipt and access rules. Link guests receive only the status they can follow.
+Loading and unloading work for status-only agreements without a GPS permission
+prompt. An earlier location ping is insufficient to verify a loading bay or
+delivery address. Problem reports retain their optional attachment.
+
+Regression coverage: `tests/sql/fresh-tracking-proof-capture.sql`,
+`tests/e2e/tracking-proof-audit.spec.ts`, `tests/e2e/tracking-progress.spec.ts`,
+and `tests/e2e/tracking-completion-review.spec.ts`.
+
 ## Other loads on the requested vehicle
 
 Given the current offer is Partial, an authorized requesting workspace and the
@@ -997,6 +1099,8 @@ transport provider. The signal follows the agreement into active, connected
 Tracking and shipments shared with a workspace. It excludes the current load and
 shows only the combined verification state of other tracked loads. Guest links
 and completed or cancelled Tracking omit the warning.
+The assigned provider sees the warning when reviewing an incoming request.
+Provider progress after assignment focuses on the shipment and its next update.
 
 Given a provider starts Tracking with a registered owner, when the owner shares
 that shipment with their licensed workspace, assess the current sharing record
@@ -1008,3 +1112,157 @@ leaves the space report and first load unchanged. A problem before pickup does
 not count as cargo aboard. After Loading, each agreement sees only the combined
 state of the other onboard loads. Completing or cancelling a load removes it
 from that assessment. The truck's space estimate still requires a human report.
+
+
+## Focused business Tracking workspaces
+
+Given a broker, shipper, or authorized personal owner selects a session, show
+the selected record and its actions in place of the collection. The same applies
+when a business owner opens the create form. Back or Cancel restores the source
+collection, search, page, and selection. A partner or dispatch handoff can
+prefill the creation task and retains the exact selected vehicle for the request.
+
+Given a tracking collection includes shipments shared with the business, the
+shared collection owns its own list and empty state. Each active record has a
+visible support path. Shipment progress, link management, and review open at
+the record. A short dialog restores the invoking control on close. Issuing a
+link still shows its confidential code only on the authorized response. A denied
+read clears cached controls and cannot leave a link or proof visible.
+
+
+### December 6 — customer link ownership and Tracking activity (local candidate)
+
+The shipment owner shares customer Tracking links. A transporter or assigned
+company driver does not acquire this authority by starting or operating the
+shipment. The exact registered owner can share their own provider-started load;
+for a broker-created session, only the owning workspace's current OWNER or ADMIN
+with the established Tracking and team-management permissions can issue or
+revoke links. Ordinary delegated viewers remain read-only. An already attached
+shipment owner uses their account access; do not ask the transporter to send
+that owner a customer link. Keep the legitimate Add partner flow for an
+unclaimed, provider-started shipment and preserve provider reporting agreements.
+
+`Tracking activity` is a focused, paginated, read-only task. Both operational
+sides see customer link creation and deliberate copy/share actions, and
+successful credential-authorized link openings. The owner sees transporter or
+assigned-driver openings; the transporter and assigned driver see owner-side
+openings. Attribute anonymous or forwarded credential use only as `Opened by an external party`, never as a known customer. A share action records that sharing
+started, not delivery. Link secrets, IP addresses, browser details and recipient
+email are not participant-facing history.
+
+Record each successful visible detail entry or foreground revisit with a
+server timestamp, showing seconds with the normal localized date and 12-hour
+clock. Reuse the entry identifier for a retry or Strict Mode replay. Ordinary
+refresh, polling, link previews and failed/expired/revoked access do not create
+an opening. Histories cover the last 90 days with cursor pagination; this is
+access context rather than proof of personal identity, reading or delivery.
+Old entries are removed in bounded batches by the existing guest cleanup job.
+
+Scope all records and queries to the exact authorized shipment/session, not
+its vehicle. A driver reassignment, lost grant or detached workspace removes
+access on the next read. Reading a historical operational shipment does not
+create a canonical session. Keep strict legacy session responses unchanged;
+only `activity=1` manager reads opt into `canManageRequest`, separated from
+customer link capabilities. Proof downloads recheck current authorization and
+the exact stored file after Storage returns, including native base64 responses.
+
+Qualification: migration 340, rollback SQL ownership/access/pagination tests,
+focused web/native lifecycle tests, browser role journeys and release-scope
+receipts. This entry is a local implementation direction, not hosted release
+evidence. Production publication remains on hold.
+
+## Provider shipment status coherence — December 6
+
+The provider's existing shipment detail must not remain on Unloading after its
+ordinary Updates feed reports owner or staff approval. The authorized handover
+feed emits a same-window invalidation hint bound to the current actor, exact
+shipment and approval timestamp. It carries no authority, proof, route or
+location data. Only the matching provider detail revalidates its existing server
+projection. Initial and subsequent approval observations are deduplicated; no
+new interval, legacy email-grant endpoint or mutation retry is introduced.
+
+A visible **Refresh Tracking** action also revalidates the page. Focus and
+foreground return remain valid on completed records so later permission and
+review changes are not left indefinitely stale. Automatic revalidation defers
+while a camera/dialog is open, a progress task or proof is staged, an appeal is
+unsent, a write is pending or an uncertain proof-save checkpoint needs review.
+The deferred read runs when safe, or the user deliberately refreshes. Changing
+actor/shipment or leaving the page disposes queued work. Existing server checks
+still authorize every read and update; an invalidation hint grants nothing.
+
+Given an owner approves the exact vehicle's unloading proof\
+When the provider's existing detail receives the matching authorized approval or returns to the foreground\
+Then its server projection shows Completed and removes the obsolete waiting, appeal and progress controls\
+And a hint for another actor or shipment cannot refresh this record\
+And no shipment write or proof upload is automatically repeated.
+
+Given an approval arrives during a staged camera proof, pending write, uncertain save, open task or unsent appeal\
+When the provider keeps working\
+Then automatic revalidation preserves that work and the explicit refresh remains available when no write is pending\
+And closing or clearing the protected task permits the queued read\
+And changing the actor or shipment cancels it instead of replaying it on the next record.
+
+## Provider record tasks and compact overview — December 6
+
+The provider shipment detail at `/app/provider-shipments/[id]` keeps the record
+reference, cargo, Current/Next state, vehicle/driver, refresh, map and the next
+allowed update prominent. It does not append the entire record history and all
+forms below the map. Desktop places the operational console beside the map;
+phone uses a compact console and bounded map with separated vehicle/zoom controls.
+
+**Tracking update** is a focused task containing the existing permitted next
+step, problem/resume action and fresh Loading/Unloading camera proof. Its
+**Current location** subtask contains the existing privacy radius and location
+retry controls, returning to Tracking update. GPS and phone behavior, assigned
+Driver restrictions, source/precision and foreground-location rules are unchanged.
+
+**Shipment details** owns cargo, vehicle/driver, dates, the shipment owner or
+eligible Add partner, active-record email state, provider-only Tracking agreement,
+Tracking activity, scoped Support and permitted revision-bound recovery actions.
+**Shipment progress** owns chronological events and authorized proof. Closing a
+proof returns to that history with focus on its launcher. A closed shipment's
+**Completion record** owns Email updates and saved review/dispute information.
+Sent, Pending and Delivery failed describe email delivery, not freight progress.
+Waiting for owner approval remains in the primary Next state; its eligible appeal
+and previous resolution have a separate focused task. ISSUE recovery still uses
+the latest chronological valid stage and the existing capability checks.
+
+Focused provider tasks retain their children when closed. Staged proof,
+correctable input and an uncertain-save checkpoint therefore survive a return to
+Overview without another upload. Actual writes block Close/Back/Escape; a nested
+modal closes only its own level and restores focus. A queued projection refresh
+defers protected work and never replays a mutation. Saving still rechecks proof
+age, assignment, stage and permission; retaining a staged image does not extend
+its validity. Actor/record changes retain the existing privacy reset boundary.
+
+Local qualification includes actual driver/fleet desktop/320 task navigation,
+Oromo phone layout and location/history return, plus the existing camera audit
+with staged/unknown Close/reopen, saved-state readback, normal save and proof
+permissions. Those read-only managed role samples were IN_TRANSIT; the separate
+full delivery replay owns all-stage/approval/completion evidence. No backend,
+Android capability or hosted release is claimed by this presentation change.
+
+### Owner and shared record tasks — December 6 local candidate
+
+The selected owner session replaces its collection; unrelated lists and creation
+forms do not continue underneath it. Overview carries reference/cargo preview,
+status, bounded map and the next required action. The full cargo remains in
+Shipment details. Details owns dates, reporting agreement, access activity and
+shipment-scoped Support. Shipment progress owns dated events/proof; Customer
+links and review are separate capability-gated tasks. The latest authorized
+unloading proof sits beside owner approval on Overview.
+
+Shared business staff retain their existing safe projection, with no inherited
+proof, review or owner writes. Business-owner sharing stays under Details;
+collection/page/reference/workspace Back context stays intact. Healthy reporting
+state is compact, while an interruption/hold remains prominent. Do not replace
+status-only route orientation with a misleading live-location claim.
+
+Nested linked-session managers retain their keyed record and draft through
+Close. They pause polling and reject writes while inactive, then perform an
+authorized read on reopening. Pending writes guard exits; unknown outcomes keep
+their explicit saved-state check and never cause automatic resubmission.
+Native uses the same job names, a fixed task-return header and one scrollable
+active task. Its existing provider email/appeal capabilities remain intact;
+absence of review/dispute in the native provider response does not authorize a
+new feature or fake parity.

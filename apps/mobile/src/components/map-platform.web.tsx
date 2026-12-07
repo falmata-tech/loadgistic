@@ -13,7 +13,7 @@ type RegionEvent={nativeEvent:ViewState};
 export type MapRef={project:(coordinate:Coordinate)=>Promise<Coordinate>;queryRenderedFeatures:(options:{layers:string[]})=>Promise<Feature[]>};
 export type CameraRef={fitBounds:(bounds:[number,number,number,number],options:FitBoundsOptions)=>void;jumpTo:(options:CameraOptions)=>void;easeTo:(options:EaseToOptions)=>void};
 export type GeoJSONSourceRef={getClusterExpansionZoom:(id:number)=>Promise<number>;getClusterLeaves:(id:number,limit:number,offset:number)=>Promise<Feature[]>};
-type PressEvent={nativeEvent:{features:Feature[]};stopPropagation:()=>void};
+type PressEvent={nativeEvent:{features:Feature[];point:Coordinate};stopPropagation:()=>void};
 const Context=createContext<BrowserMap|null>(null);
 const SourceContext=createContext<string>('');
 type MapProps=PropsWithChildren<{onPress?:(event:{nativeEvent:{lngLat:Coordinate;point:[number,number]}})=>void;style?:StyleProp<ViewStyle>;mapStyle:StyleSpecification;attribution?:boolean;androidView?:string;onDidFinishLoadingMap?:()=>void;onDidFailLoadingMap?:()=>void;onDidFinishRenderingFrame?:()=>void;onRegionIsChanging?:(event:RegionEvent)=>void;onRegionDidChange?:(event:RegionEvent)=>void}>;
@@ -56,7 +56,7 @@ export const Camera=forwardRef<CameraRef,CameraProps>(function BrowserCamera({in
  return null;
 });
 
-type SourceProps=PropsWithChildren<{id:string;data:GeoJSON;cluster?:boolean;clusterRadius?:number;clusterMaxZoom?:number;maxzoom?:number;onPress?:(event:PressEvent)=>void}>;
+type SourceProps=PropsWithChildren<{id:string;data:GeoJSON;cluster?:boolean;clusterRadius?:number;clusterMaxZoom?:number;maxzoom?:number;hitbox?:Partial<Record<'top'|'right'|'bottom'|'left',number>>;onPress?:(event:PressEvent)=>void}>;
 export const GeoJSONSource=forwardRef<GeoJSONSourceRef,SourceProps>(function BrowserGeoJSON(props,ref){
  const map=useContext(Context),[ready,setReady]=useState(false),initial=useRef(props),latest=useRef(props);
  useLayoutEffect(()=>{latest.current=props;},[props]);
@@ -64,7 +64,18 @@ export const GeoJSONSource=forwardRef<GeoJSONSourceRef,SourceProps>(function Bro
  useEffect(()=>{
   if(!map)return;const p=initial.current;
   map.addSource(props.id,{type:'geojson',data:p.data,cluster:p.cluster,clusterRadius:p.clusterRadius,clusterMaxZoom:p.clusterMaxZoom,maxzoom:p.maxzoom??Math.max(18,(p.clusterMaxZoom??17)+1)});let active=true;queueMicrotask(()=>{if(active)setReady(true);});
-  const click=(event:maplibre.MapMouseEvent)=>{const layers=map.getStyle().layers.filter(layer=>'source' in layer&&layer.source===props.id).map(layer=>layer.id);if(!layers.length)return;const features=map.queryRenderedFeatures(event.point,{layers});if(features.length)latest.current.onPress?.({nativeEvent:{features},stopPropagation:()=>event.originalEvent.stopPropagation()});};
+  const click=(event:maplibre.MapMouseEvent)=>{
+   const {hitbox,onPress}=latest.current;
+   if(!onPress)return;
+   const layers=map.getStyle().layers.filter(layer=>'source' in layer&&layer.source===props.id).map(layer=>layer.id);
+   if(!layers.length)return;
+   const point:Coordinate=[event.point.x,event.point.y];
+   const query=hitbox
+    ?[[point[0]-(hitbox.left??0),point[1]-(hitbox.top??0)],[point[0]+(hitbox.right??0),point[1]+(hitbox.bottom??0)]] as [Coordinate,Coordinate]
+    :event.point;
+   const features=map.queryRenderedFeatures(query,{layers});
+   if(features.length)onPress({nativeEvent:{features,point},stopPropagation:()=>event.originalEvent.stopPropagation()});
+  };
   map.on('click',click);
   return()=>{active=false;map.off('click',click);if(map.getStyle()){for(const layer of map.getStyle().layers)if('source' in layer&&layer.source===props.id)map.removeLayer(layer.id);if(map.getSource(props.id))map.removeSource(props.id);}};
  },[map,props.id]);

@@ -1,38 +1,58 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Image,Text,View} from 'react-native';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {Image,Text,View,type LayoutChangeEvent} from 'react-native';
+import type {Feature,FeatureCollection,LineString,Polygon} from 'geojson';
 import {MapCalloutViewport,MarkerCallout,useCalloutViewport} from './marker-callout';
 import {Map,Camera,GeoJSONSource,Layer,type CameraRef,type MapRef} from './map-platform';
 import {mapStyle} from './map-style';
 import {trackingAreaGeometry,type TrackingArea} from '../location/tracking-area';
-import {Copy,ErrorText} from './ui';
+import {Copy,ErrorText,palette} from './ui';
 import {canonicalRouteGeometry,coverageBounds,coverageGeometry} from '../map/coverage-preview';
+import {displaySignalLanes,type LngLat} from '../map/capacity-geometry';
 import {useLanguage} from '../localization/provider';
 import {apiOrigin} from '../api/http';
 import {vehicleConfigurationImage} from '../../../../src/lib/vehicle-configurations';
 import type {Place} from './place-picker';
 import type {TrackingRoutePoint,TrackingPublicTruck} from '../api/tracking';
+import type {CapacityMapRoute} from '../api/capacity';
 import {AppIcon} from './app-icon';
 import {locationSourceKind,locationSourceLabel,locationSourceColor} from '../../../../src/lib/location-source.js';
 import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
-import {capacityMapColors,capacityStatusPresentation} from '../theme/capacity-status-presentation';
-export type MapCoverage={kind:string;places:Place[];partial:boolean};
+import {nearestSignalPathIndex} from '../../../../src/lib/map-signal-offset.js';
+import {capacityMapColors,capacityStatusPresentation,capacityLocationAreaPaint} from '../theme/capacity-status-presentation';
+export type MapCoverage={id?:string;kind:string;places:Place[];partial:boolean};
 const cameraFailureMessage='The map view could not update. Shipment progress remains available.';
-export function TrackingMap({location=null,route=[],truck=null,onTruckPress,coverage,regular=[],additionalRoutes=[],fill=false,vehicleConfiguration}:{
- location?:TrackingArea|null;route?:TrackingRoutePoint[];truck?:TrackingPublicTruck|null;onTruckPress?:()=>void;
- additionalRoutes?:{kind:string;places:Place[]}[];coverage?:MapCoverage;regular?:MapCoverage[];fill?:boolean;vehicleConfiguration?:string;
+// Leave room for both the driver's signal rail and the vehicle callout's face.
+const driverMapPadding={top:28,right:128,bottom:28,left:20};
+type DriverPathKind='current'|'leg'|'regular';
+type DriverPath={key:string;kind:DriverPathKind;routeIndex?:number;preferredIndex?:number;closed?:boolean;points:LngLat[]};
+type VisibleDriverPath=Omit<DriverPath,'kind'>&{kind:DriverPathKind|'location'};
+function pathPoints(shape:Feature<LineString|Polygon>){
+ const coordinates=shape.geometry.type==='Polygon'?shape.geometry.coordinates[0]:shape.geometry.coordinates;
+ return coordinates as LngLat[];
+}
+export function TrackingMap({location=null,route=[],truck=null,onTruckPress,truckPressLabel='Vehicle details',onCapacityPress,onPlannedPress,onPreferredPress,onLocationPress,coverage,regular=[],additionalRoutes=[],fill=false,vehicleConfiguration,driverHome=false,compact=false}:{
+ location?:TrackingArea|null;route?:TrackingRoutePoint[];truck?:TrackingPublicTruck|null;onTruckPress?:()=>void;truckPressLabel?:string;onCapacityPress?:()=>void;onPlannedPress?:()=>void;onPreferredPress?:(index:number)=>void;onLocationPress?:()=>void;
+ additionalRoutes?:CapacityMapRoute[];coverage?:MapCoverage;regular?:MapCoverage[];fill?:boolean;vehicleConfiguration?:string;driverHome?:boolean;compact?:boolean;
 }){
- const {t}=useLanguage(),[error,setError]=useState('');
+ const {t}=useLanguage(),[error,setError]=useState(''),[zoom,setZoom]=useState(8);
+ const interactive=Boolean(onCapacityPress||onPlannedPress||onPreferredPress||onLocationPress);
+ const driverSignals=driverHome||interactive;
  const geometry=useMemo(()=>location?trackingAreaGeometry(location):null,[location]);
  const planned=useMemo(()=>route.length>=2?coverageGeometry('ROUTE',route):null,[route]);
  const current=useMemo(()=>coverage?coverageGeometry(coverage.kind,coverage.places):null,[coverage]);
- const regularShapes=useMemo(()=>regular.map(item=>coverageGeometry(item.kind,item.places)).filter(item=>item!==null),[regular]);
+ const regularSignals=useMemo(()=>regular.flatMap((item,index)=>{
+  const shape=coverageGeometry(item.kind,item.places);return shape?[{id:item.id,index,shape}]:[];
+ }),[regular]);
+ const regularShapes=useMemo(()=>regularSignals.map(item=>item.shape),[regularSignals]);
  const extras=useMemo(()=>{
   let upcoming=0;
   return additionalRoutes.flatMap(r=>{
-   const geometry=coverageGeometry('ROUTE',r.places);
+   const geometry=coverageGeometry(r.kind==='leg'?'ROUTE':r.geometry||'ROUTE',r.places);
    if(!geometry)return [];
-   const style=r.kind==='leg'?capacityRouteStyle('leg',upcoming++):capacityRouteStyle('regular');
-   return [{style,shape:canonicalRouteGeometry(geometry)}];
+   const kind:DriverPathKind=r.kind==='leg'?'leg':'regular';
+   const routeIndex=kind==='leg'?upcoming++:undefined;
+   const style=capacityRouteStyle(kind,routeIndex);
+   return [{id:r.id,kind,routeIndex,style,shape:canonicalRouteGeometry(geometry)}];
   });
  },[additionalRoutes]);
  const currentDisplay=useMemo(()=>current?canonicalRouteGeometry(current):null,[current]);
@@ -42,10 +62,44 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,cove
   return bounds.length?[Math.min(...bounds.map(b=>b[0])),Math.min(...bounds.map(b=>b[1])),Math.max(...bounds.map(b=>b[2])),Math.max(...bounds.map(b=>b[3]))]:[32,3,49,15];
  },[geometry,planned,current,regularShapes,extras]);
  const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
+ const signalTap=useRef(0);
+ const visibleSignals=useMemo<VisibleDriverPath[]>(()=>{
+  if(!driverSignals)return [];
+  const lanes:DriverPath[]=[
+   ...(current?[{key:'current',kind:'current' as const,closed:current.geometry.type==='Polygon',points:pathPoints(current)}]:[]),
+   ...extras.map((extra,index)=>({key:`itinerary-${extra.id||index}`,kind:extra.kind,routeIndex:extra.routeIndex,closed:extra.shape.geometry.type==='Polygon',points:pathPoints(extra.shape)})),
+   ...regularSignals.map(({id,index,shape})=>({key:`preferred-${id||index}`,kind:'regular' as const,preferredIndex:index,closed:shape.geometry.type==='Polygon',points:pathPoints(shape)})),
+  ];
+  const displayed=lanes.length>1?displaySignalLanes(lanes,zoom):lanes;
+  return [...(geometry?[{key:'location',kind:'location' as const,points:pathPoints(geometry)}]:[]),...displayed];
+ },[driverSignals,current,extras,regularSignals,geometry,zoom]);
+ const signalGeometry=useMemo<FeatureCollection<LineString>>(()=>({type:'FeatureCollection',features:visibleSignals.map(path=>({type:'Feature',properties:{key:path.key},geometry:{type:'LineString',coordinates:path.points}}))}),[visibleSignals]);
+ useLayoutEffect(()=>()=>{signalTap.current++;},[visibleSignals,onCapacityPress,onPlannedPress,onPreferredPress,onLocationPress]);
+ async function selectSignal(point:[number,number]){
+  const target=map.current,attempt=++signalTap.current;
+  if(!target)return;
+  try{
+   const projected=await Promise.all(visibleSignals.map(async path=>({points:await Promise.all(path.points.map(async coordinate=>{
+    const [x,y]=await target.project(coordinate);return {x,y};
+   }))})));
+   if(attempt!==signalTap.current)return;
+   const signal=visibleSignals[nearestSignalPathIndex({x:point[0],y:point[1]},projected)];
+   if(signal?.kind==='location')onLocationPress?.();
+   if(signal?.kind==='current')onCapacityPress?.();
+   if(signal?.kind==='leg')onPlannedPress?.();
+   if(signal?.kind==='regular'&&signal.preferredIndex!==undefined)onPreferredPress?.(signal.preferredIndex);
+  }catch{/* The existing signal buttons remain available if projection fails. */}
+ }
  const camera=useRef<CameraRef|null>(null),mapLoaded=useRef(false),mapReady=useRef(false),latestFrame=useRef(frame),fitRequest=useRef(0);
  const pendingFit=useRef<{frame:typeof frame;request:number;attempt:number}|null>(null);
  const routeCoordinates=planned?JSON.stringify(route.map(point=>point.coordinate)):'';
- const previousView=useRef({routeCoordinates,located:!!geometry});
+ const layoutSize=useRef({width:0,height:0});
+ const savedGeometry=driverHome?JSON.stringify([
+  coverage&&[coverage.kind,coverage.places.map(place=>place.coordinate)],
+  ...regular.map(item=>[item.kind,item.places.map(place=>place.coordinate)]),
+  ...additionalRoutes.map(item=>[item.kind,item.places.map(place=>place.coordinate)]),
+ ]):'';
+ const previousView=useRef({routeCoordinates,savedGeometry,located:!!geometry});
  const fitPendingFrame=useCallback((allowRetry=false)=>{
   const target=pendingFit.current;
   if(!mapReady.current||!camera.current||!target||(target.attempt>0&&!allowRetry))return;
@@ -57,35 +111,48 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,cove
   };
   try{
    // Native dispatch returns a Promise at runtime despite the shared void signature.
-   void Promise.resolve(camera.current.fitBounds(target.frame,{padding:{top:130,right:76,bottom:100,left:76},duration:0})).then(()=>{
+   void Promise.resolve(camera.current.fitBounds(target.frame,{padding:driverHome?driverMapPadding:{top:130,right:76,bottom:100,left:76},duration:0})).then(()=>{
     if(fitRequest.current===target.request)setError(previous=>previous===cameraFailureMessage?'':previous);
    },failed);
   }catch{failed();}
- },[]);
+ },[driverHome]);
  const attachCamera=useCallback((instance:CameraRef|null)=>{
   camera.current=instance;
   // Native Camera can replace its imperative handle while the same map stays loaded.
   if(instance)fitPendingFrame();
  },[fitPendingFrame]);
+ function onMapLayout(event:LayoutChangeEvent){
+  callouts.onLayout(event);
+  const {width,height}=event.nativeEvent.layout,previous=layoutSize.current;
+  layoutSize.current={width,height};
+  if(!driverHome||!previous.width||!width||!height||previous.width===width&&previous.height===height)return;
+  pendingFit.current={frame,request:++fitRequest.current,attempt:0};
+  requestAnimationFrame(()=>fitPendingFrame());
+ }
  useEffect(()=>{
   const previous=previousView.current;
   latestFrame.current=frame;
-  if(routeCoordinates&&(routeCoordinates!==previous.routeCoordinates||(!previous.located&&geometry)))pendingFit.current={frame,request:++fitRequest.current,attempt:0};
+  const trackingChanged=routeCoordinates&&(routeCoordinates!==previous.routeCoordinates||(!previous.located&&geometry));
+  const coverageChanged=driverHome&&(savedGeometry!==previous.savedGeometry||(!previous.located&&geometry));
+  if(trackingChanged||coverageChanged)pendingFit.current={frame,request:++fitRequest.current,attempt:0};
   else if(pendingFit.current)pendingFit.current={...pendingFit.current,frame};
-  previousView.current={routeCoordinates,located:previous.located||!!geometry};
+  previousView.current={routeCoordinates,savedGeometry,located:previous.located||!!geometry};
   fitPendingFrame();
- },[routeCoordinates,geometry,frame,fitPendingFrame]);
+ },[routeCoordinates,savedGeometry,driverHome,geometry,frame,fitPendingFrame]);
  const color=coverage?.partial?capacityStatusPresentation.PARTIAL.color:capacityStatusPresentation.EMPTY.color;
  const source=locationSourceKind(location?.source),sourceLabel=locationSourceLabel(source);
  // Only the saved obscured center positions this marker; city stops are not GPS fixes.
- return <MapCalloutViewport value={callouts.value}><View style={fill?{flex:1}:{gap:8}}><View onLayout={callouts.onLayout} style={fill?{flex:1,overflow:'hidden'}:{height:280,borderRadius:14,overflow:'hidden'}}>
-  <Map ref={map} onRegionDidChange={callouts.onRegionDidChange} style={{flex:1}} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>{mapLoaded.current=true;}} onDidFinishRenderingFrame={()=>{if(mapLoaded.current&&camera.current){mapReady.current=true;fitPendingFrame(true);}}} onDidFailLoadingMap={()=>setError(route.length?'Map tiles could not load. The reported route and update time remain available.':geometry?'Map tiles could not load. The reported area and update time are shown above.':'Map tiles unavailable.')}>
-   <Camera ref={attachCamera} initialViewState={{bounds:frame,padding:route.length?{top:130,right:76,bottom:100,left:76}:{top:28,right:28,bottom:28,left:28}}}/>
-   {planned&&<GeoJSONSource id="tracking-planned-route" data={planned}><Layer id="tracking-planned-route-line" type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':'#155eef','line-width':4,'line-dasharray':[2,1]}}/></GeoJSONSource>}
-   {geometry&&<GeoJSONSource id="tracking-area" data={geometry}><Layer id="tracking-area-fill" type="fill" paint={{'fill-color':capacityMapColors.location,'fill-opacity':.1}}/><Layer id="tracking-area-outline" type="line" paint={{'line-color':capacityMapColors.location,'line-width':3,'line-dasharray':[2,2]}}/></GeoJSONSource>}
-   {route.map((point,index)=><MarkerCallout key={point.placeRef} id={`tracking-city-${index}`} lngLat={[point.coordinate[0],point.coordinate[1]]} size={[114,42]} shape="rect" faceSize={[114,40]} color="#526276" spread={[0,1]}>
-    <View accessible accessibilityLabel={point.label} style={{width:114,height:40,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4,paddingHorizontal:5,borderWidth:1,borderColor:'#d7dfeb',borderRadius:6,backgroundColor:'#fff'}}>
-     <View style={{width:8,height:8,borderRadius:4,backgroundColor:index===route.length-1?'#8a5d00':'#155eef'}}/><Text numberOfLines={2} style={{flexShrink:1,fontSize:11,fontWeight:'600',color:'#0b1d3a'}}>{point.label}</Text>
+ return <MapCalloutViewport value={callouts.value}><View style={fill?{flex:1}:{gap:8}}><View onLayout={onMapLayout} style={fill?{flex:1,overflow:'hidden'}:{height:compact?220:280,borderRadius:14,overflow:'hidden'}}>
+  <Map ref={map} onRegionDidChange={event=>{callouts.onRegionDidChange(event);if(driverSignals)setZoom(event.nativeEvent.zoom);}} style={{flex:1}} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>{mapLoaded.current=true;}} onDidFinishRenderingFrame={()=>{if(mapLoaded.current&&camera.current){mapReady.current=true;fitPendingFrame(true);}}} onDidFailLoadingMap={()=>setError(route.length?'Map tiles could not load. The reported route and update time remain available.':geometry?'Map tiles could not load. The reported area and update time are shown above.':'Map tiles unavailable.')}>
+   <Camera ref={attachCamera} initialViewState={{bounds:frame,padding:driverHome?driverMapPadding:route.length?{top:130,right:76,bottom:100,left:76}:{top:28,right:28,bottom:28,left:28}}}/>
+   {planned&&<GeoJSONSource id="tracking-planned-route" data={planned}><Layer id="tracking-planned-route-line" type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityMapColors.planned,'line-width':4,'line-dasharray':[2,1]}}/></GeoJSONSource>}
+   {geometry&&<GeoJSONSource id="tracking-area" data={geometry}>
+    <Layer id="tracking-area-fill" type="fill" paint={driverHome?capacityLocationAreaPaint.fill:{'fill-color':capacityMapColors.location,'fill-opacity':.1}}/>
+    {!driverSignals&&<Layer id="tracking-area-outline" type="line" paint={{'line-color':capacityMapColors.location,'line-width':3,'line-dasharray':[2,2]}}/>}
+   </GeoJSONSource>}
+   {route.map((point,index)=><MarkerCallout key={point.placeRef} id={`tracking-city-${index}`} lngLat={[point.coordinate[0],point.coordinate[1]]} size={[114,42]} shape="rect" faceSize={[114,40]} color={capacityMapColors.location} spread={index===0?[0,-1]:index===route.length-1?[0,1]:[-3,0]}>
+    <View accessible accessibilityLabel={point.label} style={{width:114,height:40,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:4,paddingHorizontal:5,borderWidth:1,borderColor:palette.borderSoft,borderRadius:6,backgroundColor:palette.surface}}>
+     <View style={{width:8,height:8,borderRadius:4,backgroundColor:index===route.length-1?palette.ink:capacityMapColors.planned}}/><Text numberOfLines={2} style={{flexShrink:1,fontSize:11,fontWeight:'600',color:palette.ink}}>{point.label}</Text>
     </View>
    </MarkerCallout>)}
    {!truck&&!vehicleConfiguration&&source&&location&&geometry&&<MarkerCallout size={[30,30]} color={capacityMapColors.location} id="tracking-reported-area" lngLat={[location.longitude,location.latitude]}>
@@ -93,10 +160,20 @@ export function TrackingMap({location=null,route=[],truck=null,onTruckPress,cove
      <AppIcon name={source==='EXAMPLE'?'pin':source==='GPS'?'gps':'phone'} size={17} color={locationSourceColor(source)}/>
     </View>
    </MarkerCallout>}
-   {(truck||vehicleConfiguration)&&location&&geometry&&<MarkerCallout size={[58,58]} faceSize={[54,54]} color={capacityMapColors.location} id="tracking-reported-truck" lngLat={[location.longitude,location.latitude]} onPress={onTruckPress}><View accessible accessibilityRole={onTruckPress?'button':'image'} accessibilityLabel={`${t(onTruckPress?'Vehicle details':'Vehicle')}${sourceLabel?', '+t(sourceLabel):''}${location.demo?', '+t('Demo location'):''}`} style={{position:'relative',width:58,height:58,alignItems:'center',justifyContent:'center'}}><View style={{width:54,height:54,borderRadius:27,borderWidth:3,borderColor:capacityMapColors.location,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck?.configuration||vehicleConfiguration||'')}} resizeMode="contain" style={{width:44,height:40}}/></View>{source&&<View pointerEvents="none" testID="tracking-location-source" style={{position:'absolute',top:0,left:0,width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:locationSourceColor(source),backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><AppIcon name={source==='EXAMPLE'?'pin':source==='GPS'?'gps':'phone'} size={13} color={locationSourceColor(source)}/></View>}</View></MarkerCallout>}
-   {current&&currentDisplay&&<GeoJSONSource id="saved-capacity" data={currentDisplay}>{current.geometry.type==='Polygon'&&<Layer id="saved-capacity-fill" type="fill" paint={{'fill-color':color,'fill-opacity':.1}}/>}<Layer id="saved-capacity-outline" type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':color,'line-width':4,...(current.geometry.type==='LineString'&&regularShapes.some(shape=>shape.geometry.type==='LineString')?{'line-offset':-6}:{})}}/></GeoJSONSource>}
-   {extras.map((r,i)=><GeoJSONSource key={'extra-'+i} id={'vehicle-itinerary-'+i} data={r.shape}><Layer id={'vehicle-itinerary-line-'+i} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':r.style.color,'line-width':r.style.width,'line-dasharray':r.style.dash,'line-offset':i%2?-8:6}}/></GeoJSONSource>)}
-   {regularShapes.map((shape,index)=><GeoJSONSource key={index} id={`home-regular-${index}`} data={regularDisplay[index]}><Layer id={`home-regular-line-${index}`} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityMapColors.preferred,'line-width':3,'line-dasharray':[2,2],...(shape.geometry.type==='LineString'&&current?.geometry.type==='LineString'?{'line-offset':6}:{})}}/></GeoJSONSource>)}
+   {(truck||vehicleConfiguration)&&location&&geometry&&<MarkerCallout size={[58,58]} faceSize={[54,54]} color={capacityMapColors.location} id="tracking-reported-truck" lngLat={[location.longitude,location.latitude]} onPress={onTruckPress}><View accessible accessibilityRole={onTruckPress?'button':'image'} accessibilityLabel={`${t(onTruckPress?truckPressLabel:'Vehicle')}${sourceLabel?', '+t(sourceLabel):''}${location.demo?', '+t('Demo location'):''}`} style={{position:'relative',width:58,height:58,alignItems:'center',justifyContent:'center'}}><View style={{width:54,height:54,borderRadius:27,borderWidth:3,borderColor:capacityMapColors.location,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Image source={{uri:apiOrigin+vehicleConfigurationImage(truck?.configuration||vehicleConfiguration||'')}} resizeMode="contain" style={{width:44,height:40}}/></View>{source&&<View pointerEvents="none" testID="tracking-location-source" style={{position:'absolute',top:0,left:0,width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:locationSourceColor(source),backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><AppIcon name={source==='EXAMPLE'?'pin':source==='GPS'?'gps':'phone'} size={13} color={locationSourceColor(source)}/></View>}</View></MarkerCallout>}
+   {current&&currentDisplay&&(!driverSignals||current.geometry.type==='Polygon')&&<GeoJSONSource id="saved-capacity" data={currentDisplay}>{current.geometry.type==='Polygon'&&<Layer id="saved-capacity-fill" type="fill" paint={{'fill-color':color,'fill-opacity':.1}}/>}{!driverSignals&&<Layer id="saved-capacity-outline" type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':color,'line-width':4,...(current.geometry.type==='LineString'&&regularShapes.some(shape=>shape.geometry.type==='LineString')?{'line-offset':-6}:{})}}/>}</GeoJSONSource>}
+   {!driverSignals&&extras.map((r,i)=><GeoJSONSource key={'extra-'+(r.id||i)} id={'vehicle-itinerary-'+i} data={r.shape}><Layer id={'vehicle-itinerary-line-'+i} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':r.style.color,'line-width':r.style.width,'line-dasharray':r.style.dash,...(r.shape.geometry.type==='LineString'?{'line-offset':i%2?-8:6}:{})}}/></GeoJSONSource>)}
+   {!driverSignals&&regularShapes.map((shape,index)=><GeoJSONSource key={index} id={`home-regular-${index}`} data={regularDisplay[index]}><Layer id={`home-regular-line-${index}`} type="line" layout={{'line-cap':'round','line-join':'round'}} paint={{'line-color':capacityMapColors.preferred,'line-width':3,'line-dasharray':[2,2],...(shape.geometry.type==='LineString'&&current?.geometry.type==='LineString'?{'line-offset':6}:{})}}/></GeoJSONSource>)}
+   {driverSignals&&visibleSignals.length>0&&<GeoJSONSource id="driver-map-signals" data={signalGeometry} hitbox={{top:22,right:22,bottom:22,left:22}} onPress={interactive?event=>{event.stopPropagation();void selectSignal(event.nativeEvent.point);}:undefined}>
+    {visibleSignals.map(path=>{
+     const leg=path.kind==='leg'?capacityRouteStyle('leg',path.routeIndex):null;
+     const paint=path.kind==='location'?capacityLocationAreaPaint.outline:path.kind==='current'?{'line-color':color,'line-width':4}:leg
+      ?{'line-color':leg.color,'line-width':leg.width,'line-dasharray':leg.dash}
+      :{'line-color':capacityMapColors.preferred,'line-width':3,'line-dasharray':[2,2]};
+     const id=path.kind==='location'?'tracking-area-outline':path.kind==='current'?'saved-capacity-outline':`driver-signal-${path.key}`;
+     return <Layer key={id} id={id} type="line" layout={{'line-cap':'round','line-join':'round'}} filter={['==',['get','key'],path.key]} paint={paint}/>;
+    })}
+   </GeoJSONSource>}
   </Map>
  </View>{!fill&&<>{geometry&&<Copy message="Location is approximate, not exact."/>}{current&&<Copy message="Coverage preview · not driving directions"/>}</>}{fill&&route.length>0?!!error&&<View style={{position:'absolute',left:10,right:10,bottom:88,maxWidth:440,padding:10,borderRadius:10,backgroundColor:'#fff'}}><ErrorText message={error}/></View>:<ErrorText message={error}/>}</View></MapCalloutViewport>;
 }

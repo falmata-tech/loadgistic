@@ -24,17 +24,26 @@ Then that driver's grant no longer authorizes the vehicle.
 Given a provider owner opens Network
 When they inspect or revoke a vehicle grant
 Then they can see the recipient account and revoke the grant immediately
-And other accounts' grants, public Capacity, Tracking and audit history remain intact.
+And other accounts' grants, Discovery profiles, Tracking and audit history remain intact.
 
-Given a signed-out visitor selects Shared with you
-Then the selected Private tab and map area remain visible with a centered
-“Sign in to see vehicles shared with your account.” invitation
-And only choosing Sign in or Sign up opens the corresponding account flow
-And an empty basemap accepts no vehicle records or coordinates, mounts no Capacity
-feed, and calls neither public nor private Capacity data ports
+Given an Expo vehicle grant, exclusivity change or revocation loses its response
+or its saved readback, keep the exact vehicle task and prevent another mutation
+until an authorized inventory read completes. A failed read preserves the
+checkpoint and existing displayed grants. A successful read presents the current
+grants without sending the command again. Pending task Back and sibling sharing
+actions stay disabled while that outcome is unresolved. Definitive validation
+errors leave the same scoped editor available. Existing server grant uniqueness,
+expected revisions, assignment and relationship checks remain authoritative.
+
+Given a signed-out visitor selects Dispatch Vehicles
+Then the map uses only the approved operator-managed example projection
+And the visitor can inspect example routes, capacity and existing photos
+And protected actions enter the appropriate business account flow
+And no ordinary vehicle's private signals or grants are included
 And the private API returns no vehicle data until account authorization succeeds.
 
-November17 owner UX clarification (BASE-FE-001 / FEAT-UIX-001 / NR-13): the
+Historical November17 owner UX clarification, superseded by the subsequent
+example dispatch network decision (BASE-FE-001 / FEAT-UIX-001 / NR-13): the
 anonymous Private view is an explicit account-entry state, not an automatic Auth
 redirect. Existing authorized-account/workspace selection, grant revocation and
 API denials remain unchanged. Preserve map/footer geometry at phone widths,
@@ -49,10 +58,12 @@ Given an old client or direct service request attempts to create an email Capaci
 request or consume a Capacity OTP, or select Exclusive email sharing
 Then the application and database fail closed; no new private recipient is created.
 
-Given a Capacity signal is Private or Public plus private
-Then public search, map clusters, provider summaries and cached pages never reveal its
-private geometry unless the signal is also explicitly public; private account views
-still apply current status, location freshness, reviewed-document and filter rules.
+Given a real vehicle has current or planned Capacity signals
+Then only current authorized private recipients can read those signals
+And public Discovery exposes only its permitted basic profile and preferred coverage
+And public search, clusters, profiles and caches never publish its detailed capacity,
+actual location, planned route or private proof
+And private views still apply status, freshness, document and filter rules.
 
 Account directory, connection lifecycle, team permissions and Featured account
 rotation are specified in [FEAT-CON-001](FEAT-CON-001.md). The retired email

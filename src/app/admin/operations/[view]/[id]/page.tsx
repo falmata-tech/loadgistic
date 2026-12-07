@@ -25,22 +25,24 @@ import {displayStatus} from '@/lib/ui';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {AdminRecordDocuments} from '@/components/admin-record-documents';
 import {adminUsernames,getAdminAccountOverview,getAdminRecordDocuments} from '@/lib/platform-admin/account';
-import {adminAccountReturnPath,adminOperationListReturnPath} from '@/lib/admin-account-navigation.js';
+import {adminAccountPageKeys,adminAccountPagePattern,adminAccountReturnPath,adminOperationListReturnPath} from '@/lib/admin-account-navigation.js';
 import {AdminBrokerWork} from '@/components/admin-broker-work';
+import {RecordTaskDialog} from '@/components/record-task-dialog';
+import trackingStyles from '@/components/admin-tracking-detail.module.css';
 import {AdminAccountOverviewView} from '@/components/admin-account-overview';
 
 const views:Record<string,{label:string;permission:keyof typeof PLATFORM_PERMISSIONS;icon:any}>={
-  USERS:{label:'User',permission:'CUSTOMERS',icon:UserRoundCog},
-  WORKSPACES:{label:'Client',permission:'CUSTOMERS',icon:Building2},
-  TRUCKS:{label:'Vehicle',permission:'OPERATIONS',icon:Truck},
-  DRIVERS:{label:'Driver access',permission:'OPERATIONS',icon:UserRoundCog},
-  TRACKING:{label:'Tracking',permission:'OPERATIONS',icon:PackageSearch},
+  USERS:{label:'Accounts',permission:'CUSTOMERS',icon:UserRoundCog},
+  WORKSPACES:{label:'Workspaces',permission:'CUSTOMERS',icon:Building2},
+  TRUCKS:{label:'Vehicles',permission:'OPERATIONS',icon:Truck},
+  DRIVERS:{label:'Driver Access',permission:'OPERATIONS',icon:UserRoundCog},
+  TRACKING:{label:'Tracking list',permission:'OPERATIONS',icon:PackageSearch},
   CAPACITY:{label:'Capacity',permission:'OPERATIONS',icon:Gauge},
-  ROUTES:{label:'Preferred route',permission:'OPERATIONS',icon:Route},
+  ROUTES:{label:'Preferred routes',permission:'OPERATIONS',icon:Route},
 };
 
 function text(value:any,fallback='Not recorded'){return value===null||value===undefined||value===''?fallback:String(value);}
-function date(value:any){return value?<DisplayDate value={value} time/>:'Not recorded';}
+function date(value:any){return value?<DisplayDate value={value} time/>:<Text message="Not recorded"/>;}
 function titleFor(record:any){
   if(record.view==='USERS')return record.name;
   if(record.view==='WORKSPACES')return record.name;
@@ -64,20 +66,20 @@ function factsFor(record:any){
   if(record.view==='WORKSPACES')return [['Type',['OWNER_OPERATOR','SELF_MANAGED_DRIVER','INDEPENDENT_PROVIDER'].includes(record.type)?'Transport Provider':record.type==='TRANSPORT_COMPANY'?'Transport Provider':record.type==='ENTERPRISE_SHIPPER'?'Shipper / broker workspace':record.type==='ENTERPRISE_RECEIVER'?'Receiver workspace':displayStatus(record.type)],['City',record.city],['Public handle',record.handle?`@${record.handle}`:null],['Users',record.user_count],['Active vehicles',record.active_truck_count],['All vehicles',record.truck_count],['Tracking sessions',record.tracking_count]];
   if(record.view==='TRUCKS')return [['Owner',record.owner_name],['Cargo configuration',record.cargo_configuration],['Plate',record.plate],['Assigned Driver',record.driver_name],['Capacity',displayStatus(record.capacity_status)],['Visibility',record.capacity_visibility==='PRIVATE_NETWORK'?'Private capacity':displayStatus(record.capacity_visibility)],['Reported area',record.location_area],['Capacity updated',date(record.capacity_updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='DRIVERS')return [['Email',record.email],['Phone',record.phone],['Fleet transporter',record.owner_name],['Assigned vehicle',record.platform_number],['Capacity updates',record.can_manage_capacity?'Allowed':'Not allowed'],['Tracking updates',record.can_manage_tracking?'Allowed':'Not allowed']];
-  if(record.view==='TRACKING')return [['Cargo',record.cargo_summary],['Route',`${record.origin} → ${record.destination}`],['Transporter',record.provider_name],['Vehicle',record.platform_number],['Driver',record.driver_name],['Tracking mode',displayStatus(record.tracking_mode)],['Expected pickup',record.expected_pickup_date&&<DisplayDate value={record.expected_pickup_date}/>],['Expected delivery',record.expected_delivery_date&&<DisplayDate value={record.expected_delivery_date}/>],['Updated',date(record.updated_at)]];
+  if(record.view==='TRACKING')return [['Cargo',record.cargo_summary],['Route',`${record.origin} → ${record.destination}`],['Transporter',record.provider_name],['Vehicle',record.platform_number],['Driver',record.driver_name],['Tracking mode',record.tracking_mode==='LOCATION_AND_STATUS'?'Location and status updates':record.tracking_mode==='STATUS_ONLY'?'Status only':displayStatus(record.tracking_mode)],['Expected pickup',record.expected_pickup_date&&<DisplayDate value={record.expected_pickup_date}/>],['Expected delivery',record.expected_delivery_date&&<DisplayDate value={record.expected_delivery_date}/>],['Updated',date(record.updated_at)]];
   if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Dispatch Vehicles':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Planned coverage',record.availability_geometry==='ROUTE'?'Planned route':null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
-  if(record.view==='ROUTES')return [['Transporter',record.owner_name],['Type',record.geometry==='RADIUS'?'Preferred area':'Preferred route'],['Geometry',record.geometry==='RADIUS'?'Area':'Route'],['Service',record.geometry==='RADIUS'?`Area around ${record.origin}`:`${record.origin} → ${record.destination}`],['Added',date(record.created_at)]];
+  if(record.view==='ROUTES')return [['Transporter',record.owner_name],['Type',record.geometry==='RADIUS'?'Preferred area':'Preferred route'],['Geometry',record.geometry==='RADIUS'?'Area':'Route'],['Service',record.geometry==='RADIUS'?<Text message="Area around {place}" values={{place:record.origin}}/>:`${record.origin} → ${record.destination}`],['Added',date(record.created_at)]];
   return [];
 }
 
-function RecordActions({record,returnTo,actorId,actorIsAdmin=false}:{record:any;returnTo:string;actorId:string;actorIsAdmin?:boolean}){
+function RecordActions({record,returnTo,removeReturnTo,actorId,actorIsAdmin=false}:{record:any;returnTo:string;removeReturnTo?:string;actorId:string;actorIsAdmin?:boolean}){
   if(record.view==='WORKSPACES')return <WorkspaceTaskDialog title="Edit account name" triggerLabel="Edit account name"><form className="stack" action={`/api/admin/workspaces/${record.id}/details`} method="post"><input type="hidden" name="kind" value={record.record_kind}/><input type="hidden" name="previous_name" value={record.name}/><input type="hidden" name="returnTo" value={returnTo}/><label><Text message="Account name"/><input name="name" defaultValue={record.name} minLength={2} maxLength={120} required/></label><label><Text message="Reason"/><textarea name="reason" minLength={5} maxLength={500} required/></label><button className="button secondary"><Text message="Save account name"/></button></form></WorkspaceTaskDialog>;
   if(record.view==='USERS'&&record.id!==actorId&&!actorIsAdmin&&['ADMIN','SUPPORT'].includes(record.role))return <span className="meta"><Text message="Read-only"/></span>;
   if(record.view==='USERS')return <>{actorIsAdmin&&record.role==='SUPPORT'?<Link className="button secondary small" href="/admin/support?tab=team"><Text message="Platform team"/></Link>:null}<WorkspaceTaskDialog title={record.active?'Suspend account':'Restore account'} triggerLabel={record.id===actorId?'Current account':record.active?'Suspend account':'Restore account'} disabled={record.id===actorId} variant={record.active?'danger':'default'}><form action={`/api/admin/records/user/${record.id}`} method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!record.active?<input type="hidden" name="active" value="on"/>:null}<Localized as="button" copy={['title']} className={`button ${record.active?'danger':'success'}`} disabled={record.id===actorId} title={record.id===actorId?'Administrators cannot suspend their own account.':undefined}>{record.id===actorId?<Text message="Current account"/>:record.active?<Text message="Suspend account"/>:<Text message="Restore account"/>}</Localized></form></WorkspaceTaskDialog></>;
   if(record.view==='TRUCKS')return <WorkspaceTaskDialog title={record.active?'Deactivate vehicle':'Reactivate vehicle'} triggerLabel={record.active?'Deactivate vehicle':'Reactivate vehicle'} variant={record.active?'danger':'default'}><form action={`/api/admin/records/vehicle/${record.id}`} method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!record.active?<input type="hidden" name="active" value="on"/>:null}<button className={`button ${record.active?'danger':'success'}`}>{record.active?<Text message="Deactivate vehicle"/>:<Text message="Reactivate vehicle"/>}</button></form></WorkspaceTaskDialog>;
   if(record.view==='DRIVERS')return <div className={styles.recordActions}><WorkspaceTaskDialog title="Driver permissions" triggerLabel="Edit permissions"><form action={`/api/admin/records/driver_permissions/${record.id}`} method="post" className="admin-record-permissions"><input type="hidden" name="returnTo" value={returnTo}/><label><input name="canManageCapacity" type="checkbox" defaultChecked={Boolean(record.can_manage_capacity)}/><Text message="Capacity updates"/></label><label><input name="canManageTracking" type="checkbox" defaultChecked={Boolean(record.can_manage_tracking)}/><Text message="Tracking updates"/></label><button className="button"><Save aria-hidden="true"/><Text message="Save permissions"/></button></form></WorkspaceTaskDialog><WorkspaceTaskDialog title={record.active?'Suspend Driver':'Restore Driver'} triggerLabel={record.active?'Suspend Driver':'Restore Driver'} variant={record.active?'danger':'default'}><form action={`/api/admin/records/driver/${record.id}`} method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!record.active?<input type="hidden" name="active" value="on"/>:null}<button className={`button ${record.active?'danger':'success'}`}>{record.active?<Text message="Suspend Driver"/>:<Text message="Restore Driver"/>}</button></form></WorkspaceTaskDialog></div>;
   if(record.view==='CAPACITY'&&record.status!=='OFF_DUTY')return <WorkspaceTaskDialog title="Set Off Duty" triggerLabel="Set Off Duty" variant="danger"><form action={`/api/admin/records/capacity/${record.id}`} method="post"><input type="hidden" name="returnTo" value={returnTo}/><button className="button danger" name="command" value="OFF_DUTY"><Text message="Set Off Duty"/></button></form></WorkspaceTaskDialog>;
-  if(record.view==='ROUTES')return <WorkspaceTaskDialog title="Remove preferred route" triggerLabel="Remove preferred route" variant="danger"><form action={`/api/admin/records/${String(record.record_kind).toLowerCase()}/${record.id}`} method="post"><input type="hidden" name="returnTo" value={`/admin/operations?view=ROUTES`}/><button className="button danger" name="command" value="REMOVE"><Text message="Remove preferred route"/></button></form></WorkspaceTaskDialog>;
+  if(record.view==='ROUTES')return <WorkspaceTaskDialog title="Remove preferred route" triggerLabel="Remove preferred route" variant="danger"><form action={`/api/admin/records/${String(record.record_kind).toLowerCase()}/${record.id}`} method="post"><input type="hidden" name="returnTo" value={removeReturnTo||'/admin/operations?view=ROUTES'}/><button className="button danger" name="command" value="REMOVE"><Text message="Remove preferred route"/></button></form></WorkspaceTaskDialog>;
   return null;
 }
 
@@ -101,9 +103,10 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     const canonicalSubject=!businessPerson&&identity?.username_chosen?'@'+identity.username:id;
     if(subject!==canonicalSubject){
       const kept=new URLSearchParams();
+      if(query.task&&adminAccountReturnPath('/admin/operations/users/'+subject+'?'+new URLSearchParams({task:query.task})))kept.set('task',query.task);
       if(query.provider&&adminAccountReturnPath('/admin/operations/users/'+subject+'?'+new URLSearchParams({provider:query.provider})))kept.set('provider',query.provider);
-      for(const key of ['businessPage','truckPage','trackingPage','documentPage','supportPage','devicePage']){
-        const page=query[key];if(page&&/^[1-9][0-9]{0,4}$/.test(page))kept.set(key,page);
+      for(const key of adminAccountPageKeys){
+        const page=query[key];if(page&&adminAccountPagePattern.test(page))kept.set(key,page);
       }
       const list=adminOperationListReturnPath(query.returnTo,'USERS');if(list)kept.set('returnTo',list);
       redirect('/admin/operations/users/'+canonicalSubject+(kept.size?'?'+kept:''));
@@ -114,44 +117,63 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     const listReturn=adminOperationListReturnPath(query.returnTo,'USERS');
     const returnTo=listReturn||'/admin/operations/users/'+canonicalSubject;
     const accountActions=RecordActions({record:{...account.account,view:'USERS'},returnTo,actorId:user.id,actorIsAdmin:account.actorIsAdmin});
-    return <div className={"page admin-operation-record-page "+styles.workspace}><Flash error={query.error} success={query.success}/><AdminAccountOverviewView usernames={userPaths} data={account} actions={accountActions} backHref={listReturn||'/admin/operations?view=USERS'}/>{account.account.role==='CUSTOMER'&&hasPlatformPermission(user,'OPERATIONS')?<AdminBrokerWork actorId={user.id} customerId={id}/>:null}</div>;
+    const businessWork=account.account.role==='CUSTOMER'&&hasPlatformPermission(user,'OPERATIONS')?await AdminBrokerWork({actorId:user.id,customerId:id}):null;
+    return <div className={"page admin-operation-record-page "+styles.workspace}><Flash error={query.error} success={query.success}/><AdminAccountOverviewView usernames={userPaths} data={account} actions={accountActions} task={query.task} backHref={listReturn||'/admin/operations?view=USERS'} businessWork={businessWork}/></div>;
   }
   const record:any=await getAdminOperationRecord(user,view,id,query.kind||'');
   if(!record)notFound();
   const Icon=config.icon,accountReturn=adminAccountReturnPath(query.returnTo),inventoryReturn=adminOperationListReturnPath(query.returnTo,view),listHref=accountReturn||inventoryReturn||`/admin/operations?view=${view}`;
-  const detailParams=new URLSearchParams();if(record.record_kind)detailParams.set('kind',record.record_kind);if(accountReturn)detailParams.set('returnTo',accountReturn);
-  const returnTo=inventoryReturn||`/admin/operations/${view.toLowerCase()}/${record.id}${detailParams.size?'?'+detailParams:''}`;
+  const returningToAppeals=new URLSearchParams(inventoryReturn?.split('?')[1]).get('panel')==='appeals';
+  const recordReturn=accountReturn||inventoryReturn;
+  const detailParams=new URLSearchParams();if(record.record_kind)detailParams.set('kind',record.record_kind);if(recordReturn)detailParams.set('returnTo',recordReturn);
   const relatedHref=(path:string)=>path+(accountReturn?(path.includes('?')?'&':'?')+new URLSearchParams({returnTo:accountReturn}):'');
   const events=Array.isArray(record.events)?record.events:[];
   // The bounded Driver projection joins exactly its employing organization.
   const ownerKind=record.owner_kind||(view==='DRIVERS'?'ORGANIZATION':'');
-  const actions=RecordActions({record,returnTo,actorId:user.id});
+  const canOpenWorkspaces=hasPlatformPermission(user,PLATFORM_PERMISSIONS.CUSTOMERS);
   const recovery=view==='TRACKING'?await getTrackingRecovery(user,id):null;
   const appeals=view==='TRACKING'?await listProviderTrackingAppeals(user,id):[];
   const trackingMap=view==='TRACKING'?await adminTrackingLocation(user,id):null;
   const documents=view==='TRUCKS'||view==='WORKSPACES'?await getAdminRecordDocuments(user,view,id,record.record_kind||'',query.documentPage):null;
-  const management=actions||view==='TRACKING'&&recovery?.actions?.length?<aside className="admin-operation-actions"><h2><Text message="Management"/></h2>{view==='TRACKING'?<TrackingRecoveryControls context={recovery} returnTo={returnTo} allowOperationsDateEdit/>:actions}</aside>:null;
-  return <div className={"page admin-operation-record-page "+styles.workspace}>
-    <PageHeader icon={Icon} title={titleFor(record)} action={<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/>{accountReturn?<Text message="Account"/>:<>{config.label}<Text message=" list"/></>}</Link>}/>
-    {view==='TRACKING'&&isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}
-    <Flash error={query.error} success={query.success}/>
-    {trackingMap?<div className={styles.trackingWorkspace}>
-      <div className={styles.trackingMap}><TrackingLocationMap shipment={trackingMapData(trackingMap)} showProgress={false}/></div>
-      {management}
-    </div>:null}
-    <section className="admin-operation-record-card">
-      <header><div><h2><Text message="Record details"/></h2></div><StatusPill status={statusFor(record)}/></header>
-      <dl>{factsFor(record).map(([label,value])=><div key={label}><dt><Text message={label}/></dt><dd>{['Role','Type','Capacity','Visibility','Tracking mode'].includes(label)?<Text message={text(value)}/>:React.isValidElement(value)?value:text(value)}</dd></div>)}</dl>
+  if(documents&&documents.page>1)detailParams.set('documentPage',String(documents.page));
+  const returnTo=`/admin/operations/${view.toLowerCase()}/${record.id}${detailParams.size?'?'+detailParams:''}`;
+  const actions=RecordActions({record,returnTo,removeReturnTo:listHref,actorId:user.id});
+  const management=view==='TRACKING'&&recovery?.actions?.length?<aside className="admin-operation-actions"><h2><Text message="Management"/></h2><TrackingRecoveryControls context={recovery} returnTo={returnTo} allowOperationsDateEdit/></aside>:null;
+  const recordDetails=<><section className="admin-operation-record-card">
+      {view!=='TRACKING'?<header><div><h2><Text message="Record details"/></h2></div><StatusPill status={statusFor(record)}/></header>:null}
+      {actions?<div className={styles.recordActions}>{actions}</div>:null}
+      <dl>{factsFor(record).map(([label,value])=><div key={label}><dt><Text message={label}/></dt><dd>{['Role','Type','Capacity','Visibility','Tracking mode','Capacity updates','Tracking updates','Planned coverage','Geometry'].includes(label)?<Text message={text(value)}/>:React.isValidElement(value)?value:value===null||value===undefined||value===''?<Text message="Not recorded"/>:text(value)}</dd></div>)}</dl>
       <div className="admin-record-links">
         {record.provider_handle?<a className="button secondary" href={`/@${record.provider_handle}`}><ExternalLink aria-hidden="true"/><Text message="Public transporter"/></a>:null}
         {record.vehicle_id&&view!=='TRUCKS'?<Link className="button secondary" href={relatedHref(`/admin/operations/trucks/${record.vehicle_id}`)}><Truck aria-hidden="true"/><Text message="Open vehicle"/></Link>:null}
-        {record.workspace_id?<Link className="button secondary" href={relatedHref(`/admin/operations/workspaces/${record.workspace_id}?kind=${record.workspace_kind}`)}><Building2 aria-hidden="true"/><Text message="Open workspace"/></Link>:null}
-        {record.owner_id?<Link className="button secondary" href={relatedHref(`/admin/operations/workspaces/${record.owner_id}?kind=${ownerKind}`)}><Building2 aria-hidden="true"/><Text message="Open owner"/></Link>:null}
+        {record.workspace_id&&canOpenWorkspaces?<Link className="button secondary" href={relatedHref(`/admin/operations/workspaces/${record.workspace_id}?kind=${record.workspace_kind}`)}><Building2 aria-hidden="true"/><Text message="Open workspace"/></Link>:null}
+        {record.owner_id&&canOpenWorkspaces?<Link className="button secondary" href={relatedHref(`/admin/operations/workspaces/${record.owner_id}?kind=${ownerKind}`)}><Building2 aria-hidden="true"/><Text message="Open owner"/></Link>:null}
       </div>
-    </section>
-    {documents?<AdminRecordDocuments data={documents} title={view==='TRUCKS'?'Vehicle documents':'Provider documents'} path={`/admin/operations/${view.toLowerCase()}/${id}`} query={{kind:record.record_kind||undefined,returnTo:accountReturn||undefined}} returnTo={returnTo}/>:null}
-    {view==='TRACKING'?<section className="admin-operation-timeline"><h2><CalendarClock aria-hidden="true"/><Text message="Status timeline"/></h2>{events.length?<ol>{events.map((event:any)=><li key={event.id}><span/><div><strong><Text message={displayStatus(event.status)}/></strong>{isDemoTrackingShipment(id)?<DemoTrackingLabel kind="event"/>:null}<p>{event.note||'Status updated'}</p><small>{date(event.created_at)}</small>{event.has_proof?<TrackingProofLink shipmentId={id} eventId={event.id}/>:null}</div></li>)}</ol>:<div className="empty-state"><Text message="No status events recorded."/></div>}</section>:null}
-    {view==='TRACKING'&&appeals.length?<section className="card"><h2><Text message="Unloading appeals"/></h2>{appeals.map((appeal:any)=><article key={appeal.id}><p>{appeal.reason}</p><span className="status"><Text message={appeal.status}/></span>{appeal.status==='OPEN'?<WorkspaceTaskDialog title="Review unloading appeal" triggerLabel="Review appeal"><form action={`/api/admin/tracking-appeals/${appeal.id}`} method="post" className="stack"><input type="hidden" name="returnTo" value={returnTo}/><label><Text message="Investigation note"/><textarea name="note" minLength={5} maxLength={1000} required/></label><label><Text message="Decision"/><select name="decision" required defaultValue=""><option value="" disabled><Text message="Choose a decision"/></option><option value="APPROVED"><Text message="Approve handover after investigation"/></option><option value="RELEASED"><Text message="Release driver and close tracking"/></option><option value="DISMISSED"><Text message="Keep tracking active"/></option></select></label><button className="button"><Text message="Save decision"/></button></form></WorkspaceTaskDialog>:<p>{appeal.resolution_note}</p>}</article>)}</section>:null}
-    {trackingMap?null:management}
+    </section></>;
+  if(view==='TRACKING'){
+    const openAppeals=appeals.filter((appeal:any)=>appeal.status==='OPEN');
+    const reviewAppeal=(appeal:any)=><WorkspaceTaskDialog key={appeal.id} title="Review unloading appeal" triggerLabel="Review appeal"><form action={`/api/admin/tracking-appeals/${appeal.id}`} method="post" className="stack"><input type="hidden" name="returnTo" value={returnTo}/><p>{appeal.reason}</p><label><Text message="Investigation note"/><textarea name="note" minLength={5} maxLength={1000} required/></label><label><Text message="Decision"/><select name="decision" required defaultValue=""><option value="" disabled><Text message="Choose a decision"/></option><option value="APPROVED"><Text message="Approve handover after investigation"/></option><option value="RELEASED"><Text message="Release driver and close tracking"/></option><option value="DISMISSED"><Text message="Keep tracking active"/></option></select></label><button className="button"><Text message="Save decision"/></button></form></WorkspaceTaskDialog>;
+    return <div className={"page admin-operation-record-page "+styles.workspace+' '+trackingStyles.page}>
+      <PageHeader icon={Icon} title={titleFor(record)} action={<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/>{accountReturn?<Text message="Account"/>:returningToAppeals?<Text message="Unloading appeals"/>:<Text message={config.label}/>}</Link>}/>
+      {isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}<Flash error={query.error} success={query.success}/>
+      <Localized as="section" copy={['aria-label']} className={trackingStyles.overview} aria-label="Tracking">
+        <div className={trackingStyles.identity}><StatusPill status={statusFor(record)}/><span>{record.platform_number} · {record.driver_name}</span></div><p className={trackingStyles.cargo}>{record.cargo_summary}</p>
+        {openAppeals.length?<div className={trackingStyles.urgent}><strong><Text message="Unloading appeals"/> · {openAppeals.length}</strong>{openAppeals.map(reviewAppeal)}</div>:null}
+        <div className={trackingStyles.tasks}>
+          <RecordTaskDialog title="Record details" reference={record.code} icon={<PackageSearch aria-hidden="true"/>}>{recordDetails}{management}</RecordTaskDialog>
+          <RecordTaskDialog title="Status timeline" reference={record.code} icon={<CalendarClock aria-hidden="true"/>}><section className="admin-operation-timeline">{events.length?<ol>{events.map((event:any)=><li key={event.id}><span/><div><strong><Text message={displayStatus(event.status)}/></strong>{isDemoTrackingShipment(id)?<DemoTrackingLabel kind="event"/>:null}<p>{event.note||<Text message="Status updated"/>}</p><small>{date(event.created_at)}</small>{event.has_proof?<TrackingProofLink shipmentId={id} eventId={event.id} captureVerification={event.proof_capture_verification}/>:null}</div></li>)}</ol>:<div className="empty-state"><Text message="No status events recorded."/></div>}</section></RecordTaskDialog>
+          {appeals.length?<RecordTaskDialog title="Unloading appeals" reference={record.code}><section className="card">{appeals.map((appeal:any)=><article key={appeal.id}><p>{appeal.reason}</p><span className="status"><Text message={appeal.status}/></span>{appeal.status==='OPEN'?reviewAppeal(appeal):<p>{appeal.resolution_note}</p>}</article>)}</section></RecordTaskDialog>:null}
+        </div>
+      </Localized>
+      {trackingMap?<div className={trackingStyles.map}><TrackingLocationMap shipment={trackingMapData(trackingMap)} showProgress={false} compact/></div>:null}
+    </div>;
+  }
+  return <div className={"page admin-operation-record-page "+styles.workspace}>
+    <PageHeader icon={Icon} title={titleFor(record)} action={<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/>{accountReturn?<Text message="Account"/>:returningToAppeals?<Text message="Unloading appeals"/>:<Text message={config.label}/>}</Link>}/>
+    {view==='TRACKING'&&isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}
+    <Flash error={query.error} success={query.success}/>
+    {recordDetails}
+    {documents?<AdminRecordDocuments data={documents} title={view==='TRUCKS'?'Vehicle documents':'Provider documents'} path={`/admin/operations/${view.toLowerCase()}/${id}`} query={{kind:record.record_kind||undefined,returnTo:recordReturn||undefined}} returnTo={returnTo}/>:null}
+
   </div>;
 }

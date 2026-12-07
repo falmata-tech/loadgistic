@@ -30,7 +30,7 @@ export function emptyShipmentPreferenceLabel(percent,preference){
 export function plannedSpaceSummary(reserved,t){
  if(!Number.isInteger(reserved)||reserved<0||reserved>100)return t('Reserved space not reported');
  if(reserved===100)return t('Fully reserved');
- return t('About {reserved}% reserved · {free}% available',{reserved,free:100-reserved});
+ return t('About {reserved}% reserved · {free}% expected free',{reserved,free:100-reserved});
 }
 
 export function routeReportTime(timestamp,locale){

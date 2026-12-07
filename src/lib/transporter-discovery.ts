@@ -3,6 +3,36 @@ import {readDirectory,type DirectoryPage} from './transporter-directory';
 
 export type DiscoveryWorkspace=Pick<PartnerWorkspace,'id'|'membershipRevision'>;
 
+export class DiscoveryReadError extends Error{
+ readonly status:number;
+ constructor(status:number){super('Directory request failed');this.status=status;}
+}
+
+export function canKeepDiscoveryResults(error:unknown){
+ const failure=error as {status?:unknown;code?:unknown}|null;
+ if(failure?.code==='INVALID_RESPONSE')return false;
+ if(typeof failure?.status==='number')return failure.status===0||failure.status===408||failure.status===429||failure.status>=500;
+ return error instanceof TypeError;
+}
+
+/** The entire paginated read gets one deadline, including workspace lookup. */
+export async function boundedDiscoveryRead<T>(controller:AbortController,read:()=>Promise<T>,timeoutMs=30000):Promise<T>{
+ if(controller.signal.aborted)throw new DiscoveryReadError(0);
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ let cancel=()=>{};
+ const deadline=new Promise<never>((_,reject)=>{
+  cancel=()=>reject(new DiscoveryReadError(0));
+  timer=setTimeout(()=>{
+   reject(new DiscoveryReadError(408));
+   controller.abort();
+  },timeoutMs);
+ });
+ controller.signal.addEventListener('abort',cancel,{once:true});
+ try{return await Promise.race([deadline,read()]);}
+ catch(error){controller.abort();throw error;}
+ finally{clearTimeout(timer);controller.signal.removeEventListener('abort',cancel);}
+}
+
 export function discoveryWorkspaceKey(workspace?:DiscoveryWorkspace|null){
  return workspace?`${workspace.id}:${workspace.membershipRevision}`:'';
 }
@@ -31,12 +61,16 @@ export async function readTransporterDiscovery(
 ){
  if(handle||!workspace)return readDirectory(handle,readPublic);
  if(!readPrivate)throw Error('Workspace connection lookup required');
- const [items,connections]=await Promise.all([
-  readDirectory('',readPublic),
-  readPrivate(partnerApiPath('/api/account-connections?view=discovery',workspace))
- ]);
+ // A failed public read must not hide a denial of the workspace scope. Start
+ // the reads together, then verify access before using the directory result.
+ const publicRead=readDirectory('',readPublic).then(
+  items=>({items} as const),error=>({error} as const)
+ );
+ const connections=await readPrivate(partnerApiPath('/api/account-connections?view=discovery',workspace));
  const handles=(connections as {handles?:unknown}|null)?.handles;
  if(!Array.isArray(handles)||handles.some(handle=>typeof handle!=='string'))throw Error('Invalid workspace connections');
+ const result=await publicRead;
+ if('error' in result)throw result.error;
  const connected=new Set<string>(handles);
- return items.filter(item=>!connected.has(item.handle));
+ return result.items.filter(item=>!connected.has(item.handle));
 }

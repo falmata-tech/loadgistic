@@ -35,6 +35,15 @@ test('customer record patterns open fixed-length IDs and leave other workspace p
   assert.ok(!data.some(entry=>entry.pathPrefix&&route.startsWith(entry.pathPrefix)),route);
  }
 });
+test('partner invite App Links accept one exact fragment and resume without a URL token',()=>{
+ const token='a'.repeat(43),path='/partner-invite',url='https://loadgistic.com'+path;
+ assert.ok(config.android.intentFilters.flatMap(filter=>filter.data).some(entry=>entry.path===path));
+ assert.equal(normalizeNativeLink(url),path);
+ assert.equal(normalizeNativeLink(url+'#invite='+token),path+'?invite='+token);
+ assert.equal(normalizeNativeLink(url+'?invite='+token),'/link-unavailable');
+ assert.equal(normalizeNativeLink(url+'#invite='+token+'#other'),'/link-unavailable');
+ assert.equal(normalizeNativeLink('https://example.test'+path+'#invite='+token),'/link-unavailable');
+});
 test('website association uses the actual Play signing certificate without debug or upload keys',()=>{
  const association=JSON.parse(read('public/.well-known/assetlinks.json'));
  assert.equal(association.length,1);

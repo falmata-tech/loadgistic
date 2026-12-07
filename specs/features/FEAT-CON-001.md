@@ -3,7 +3,7 @@ id: FEAT-CON-001
 title: Account directory, connections and shared capacity
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-ENT-001, FEAT-SHR-001, FEAT-FLT-001, FEAT-VER-001, FEAT-FTR-001, FEAT-UIX-001, FEAT-TRK-001]
 problem: People need one clear place to find transport accounts and manage connections, plus a Capacity map that can show only the vehicles shared with them. Email-only private Capacity makes the boundary and team experience unclear.
-behavior: Enterprises and currently licensed freight broker workspaces can find transporters and request connections. Transporters receive requests and manage vehicle grants. The signed-in capacity map opens to Private Network with exact vehicle grants. The Example Network and authorized public-link Tracking remain available to visitors. Account and driver labels derive from current relationships and reviewed evidence. Featured rotates eligible provider accounts.
+behavior: Enterprise shipper and brokerage workspaces require current approved business-owner National ID, business licence and location proof for network activation before they can request connections or use private vehicle Capacity. Transporters receive requests and manage vehicle grants. Discover Transporters shows basic public provider information, while Dispatch Vehicles uses exact private vehicle grants for signed-in workspaces and operator-managed examples for signed-out visitors. Authorized customer Tracking links remain separate. Account and driver labels derive from current relationships and reviewed evidence. Featured rotates eligible provider accounts.
 contracts: [AccountDirectory, ConnectionRequest, ConnectionDecision, AccountCapacityGrant, DriverVehicleShare, SharedCapacityProjection, AccountStatusBadge, ProviderFeaturedRound]
 observability: [connection_requested, connection_approved, connection_declined, connection_revoked, account_capacity_denied, directory_count_visibility_changed, provider_featured_selected]
 rollout: Introduce account-bound grants and requests. Remove obsolete demo email Capacity grants, challenges and their delivery jobs; constrain those legacy tables against new email access and exclude that path from private Capacity reads. Keep the visitor's Shared with you entry as a sign-in invitation; it never opens private rows anonymously. Keep public Tracking untouched. Convert Featured selection only after account eligibility, history and saved/manual-day rehearsals pass. Back up and rehearse the demo-data removal before any hosted rollout; roll back UI and new commands without deleting account request, grant or roster history. Never expose private rows through public discovery.
@@ -24,26 +24,78 @@ And the Shared with you switch stays visible as a reason to join
 And opening it leads to sign-in or account creation, not an email-only access form
 And existing authorized public-link Tracking remains usable without an account.
 
-Given a signed-in business opens Your Dispatch Network
-Then Manage partners opens a focused panel over the map
-And the panel shows incoming, outgoing, accepted and past connections
-And members with Capacity permission can find eligible accounts
-And owners and admins may request a connection or share the transporter signup link
-And an accepted partner can open its explicitly shared vehicles
+Given a signed-in business opens Manage partners from its navigation
+Then the standalone workspace shows incoming, outgoing, accepted and past connections
+And the workspace shows loading until the first connection list is available
+And an empty result is shown only after a successful read
+And members with Capacity permission can find eligible accounts in Discover Transporters
+And an exact provider selected from Discovery can open the scoped request task
+And owners and admins may request a connection or create a partner invitation for a transport provider
+And an accepted partner's shared-vehicle action opens Dispatch Vehicles filtered to that provider
 And the selected workspace and membership revision bind every partner command
-And the business has one private map destination in its navigation.
+And the business can open Dispatch Vehicles separately to work with each vehicle's private signals
+And the partner workspace retains search and selection when returning from an authorized vehicle or shipment.
+
+Given a business or eligible transporter has several pages of connections
+Then Manage partners shows eight connections per page, with pending and accepted
+connections before historical requests. The current workspace and membership
+revision govern every business page. Vehicle sharing can reach every accepted
+partner, including partners past the first 100, through bounded accepted-only
+pages. Hidden example accounts stay outside these counts and pages. The older
+unpaginated response remains compatible during rollout. Public Discovery uses
+only its separate authorized connection-handle projection.
+
+Old `/shared-capacity` bookmarks support the current Dispatch criteria after
+sign-in, including combined selections from repeated filter parameters. A signed-
+out exact vehicle or partner request can resume through the existing allowed
+sign-in continuation. The old email, link token, or verification code carries no
+authority and is dropped from those redirects.
 
 Given a broker or enterprise opens Find New Transporters
 When a listed provider has an accepted connection with the selected workspace
 Then the provider is omitted from discovery results, filters and markers
-And the provider's connection and shared vehicles remain accessible through Your Dispatch Network.
+And the provider's connection and shared vehicles remain accessible through Manage partners.
 Pending and historical requests do not hide public providers. Another workspace,
 signed-out discovery and direct public transporter profiles retain their own view.
 
-Given a provider or assigned driver opens Network
+Given a provider or assigned driver opens Manage partners
 Then the provider's existing Connections and Vehicle sharing views remain available
 according to the current assignment and sharing permissions.
-The public Find New Transporters directory remains available separately.
+The public Discover Transporters directory remains available separately.
+Providers connect with shippers or brokers using accepted connections and
+email-bound invitations in Network.
+
+## Inviting a known partner
+
+A business network manager can create an invitation for a transporter. A fleet
+owner or independent transporter can invite a shipper or broker. The sender can
+share or copy the link, replace it for the same invited address, or revoke it
+while it is pending. The link expires after seven days and can be claimed once.
+A fleet employee cannot invite on behalf of the fleet merely because the
+employee can share an assigned vehicle.
+
+Opening a link never accepts it. The recipient verifies the invited email and
+can resume the pending task after signing in or setting up an account. When
+more than one business workspace is eligible, the recipient chooses the exact
+workspace before reviewing or confirming the invitation. Current ownership and
+permissions are checked again when the recipient confirms. Brokerage and enterprise shipper accounts
+need all three current business reviews to participate.
+
+Given a recipient confirms from a different business than the workspace open
+in the app, the confirmation names the business that sent the request. The
+workspace switch preserves the link to that business's Manage partners view.
+Inviting or confirming never switches the current workspace by itself.
+
+Accepting a business invitation connects that business and the transporter.
+Confirming a transporter invitation sends the business workspace's connection
+request to the transporter. The transporter accepts the pending request in
+Network. These operations reuse the same connection records and leave vehicle
+Capacity grants, team membership, and Tracking to their respective workflows.
+The shared token stays in the HTTPS URL fragment and in protected client
+storage during the handoff. It is exchanged as a POST body with the server.
+If the invitation preview times out or the service is temporarily unavailable,
+the recipient can retry the preview with the same link. An invalid, expired,
+revoked or used link shows the corresponding unavailable message.
 
 Given a team member opens Tracking from a private route or accepted partner
 Then Tracking checks the workspace and its current grant or relationship.
@@ -58,6 +110,31 @@ accepted Network connection, without entering an email address
 And that account's permitted Capacity team sees the vehicle after the share
 And obsolete demo email Capacity grants, access challenges and delivery jobs are removed
 And retired email-grant API and database mutation paths reject new grants.
+
+## Exclusive vehicle sharing
+
+Given a transporter authorized to manage the vehicle has an accepted connection
+with an eligible shipper or broker, when they choose **Share only with this
+workspace**, save an explicit exclusive grant for that vehicle. A sole ordinary
+share carries no exclusivity promise. If another workspace retains an accepted
+grant or a direct legacy grant, ask the transporter to remove conflicting access
+first. Keep all existing shares unchanged on failure. Both current and older
+clients must respect the same vehicle-level write guard.
+
+Given a permitted member of the exact recipient workspace opens Dispatch or a
+private vehicle capacity profile, show **Exclusive to your workspace** only while
+the explicit grant confers access. Directory and signed-out example data carry
+no recipient or exclusivity data. Removing exclusivity keeps the selected
+recipient's existing access. Disconnect or revoke stops access through that
+grant. A temporary eligibility pause removes the badge and retains the owner's
+ability to clear or revoke the share. Existing Tracking agreements keep their
+independent permissions.
+
+New sharing requests from older clients use the same accepted connection.
+Historical direct grants remain visible to the provider for removal and continue
+under their existing recipient permissions. Apply migrations 334 and 335 before
+the clients. Preserve grant revisions and audit records during rollback. If the
+client rolls back before the schema, old clients still honor exclusivity.
 
 ## Connection authority
 
@@ -162,26 +239,26 @@ keep Capacity, Track, Featured and About in their existing order; their
 Shared with you discovery/sign-in path also stays unchanged
 And a signed-out person sees Sign in at the top right, while a signed-in person
 sees their account control and only authorized destinations
-And a Transport Provider's primary destination is Home, with My capacity for
-an assigned driver, Manage vehicles for an authorized vehicle manager, and
-Public capacity for viewing the open marketplace; each tab is present only
-when its capability applies, except Public capacity which is always present
-And a provider who drives and manages vehicles may switch among all three Home
-tabs without losing access to either job, while a fleet driver sees no vehicle
-management tab and a non-driving manager sees no personal capacity editor
-And provider navigation has no separate Capacity or My Fleet destination;
-Network, Tracking, Featured, Support, Account and About remain destinations
-And a signed-in shipper/broker keeps Capacity as a navigation destination; its
-map switch selects public or Shared with you without a second navigation item
-And Capacity appears before Network on desktop and phone, with Featured as its
+And a Transport Provider's primary destination is Home, which opens capacity
+reporting for drivers or vehicle management for non-driving managers
+And a driver who also manages vehicles can open Manage vehicles from desktop
+navigation or the phone's More menu, and use Home to return to reporting
+And the driver map has no second navigation row, while fleet drivers still
+have access to Network and Tracking through the workspace navigation
+And explicit provider-facing links to the public transporter directory still
+open its transporter map, with a return link to the role-appropriate Home view
+And the signed-in business keeps Transport Network as a navigation destination.
+Its Discover Transporters and Dispatch Vehicles tabs retain their separate data and actions.
+Manage partners is a separate navigation destination where the business has permission.
+And Transport Network stays prominent on desktop and phone, with Featured as its
 own marketplace destination
 And the phone More menu opens on its first enabled tap after page load and
 keeps authorized destinations available until dismissed or navigation occurs
 And the signed-in shipper/broker's Tracking destination opens the list of
 shipments that workspace members may access, with role-authorized details and
 actions after selecting a shipment; it does not ask for an email to find them
-And provider Home's Public capacity tab never shows Shared with you or private
-data; the signed-out visitor's existing switch and sign-in path remain unchanged
+And the explicit public transporter map does not expose private data; the
+signed-out visitor's existing switch and sign-in path remain unchanged
 And each of the provider's own currently published public vehicles has a
 distinct, labeled marker, including when nearby vehicles are clustered; its
 Empty or Partial status color and location-source badge remain accurate
@@ -190,13 +267,13 @@ vehicle workspace, never from a caller-supplied handle or a public claim
 And public Track remains a visible navigation item for signed-out visitors;
 it is not a signed-in workspace destination, although authorized public links
 continue to work
-And providers use Network for their connections and vehicle shares, while
-businesses use Manage partners inside Your Dispatch Network
+And eligible providers and businesses have a Manage partners workspace for their
+relationships, with vehicle sharing available under the provider's permitted scope
 And signing in lands a provider on Home and a shipper/broker on Capacity unless
 an intentional protected destination sent the person to sign-in; signing out
 returns to public Capacity without a shell switch
 And no Marketplace/My workspace switch is presented on web or Expo
-And compact phone navigation places provider Home first, with Network and
+And compact phone navigation places provider Home first, with Manage partners and
 Tracking directly reachable and the remaining destinations in More; About is
 last, while visitor navigation remains unchanged
 And the About footer on web and Expo says Jigjiga, Somali Region, Ethiopia
@@ -227,11 +304,43 @@ These are required evidence targets, not a claim that they already exist.
 
 ## Freight Broker and Enterprise networks
 
-Given an eligible Enterprise or a Freight Broker with current workspace-specific
-broker licence review, its authorized team may use the signed-in transporter
-directory and network. A pending broker may set up its workspace. The workspace
-owner sees the business licence action and can submit the licence. A teammate
-without Capacity access sees how to reach their workspace admin and keeps any
-separately granted Tracking access. Existing Tracking and owner document access
-remain available while licence review is pending. A legacy receiver can still
-receive Tracking.
+Given a BROKER or enterprise SHIPPER workspace has current approved business-owner
+National ID, business licence and business location proof, its authorized team
+may activate the private network and Dispatch. Each review must match the exact
+workspace and current evidence context; the ID belongs to the actual current
+OWNER. A pending, rejected, more-information, expired or changed-context record
+does not qualify. One or two approvals alone never activate either account kind.
+This December 6 decision supersedes the former licence-only broker gate and
+optional enterprise review. It does not require transporter ID/business/location
+review or change the additional-Live-vehicle authority safeguard.
+
+Given either business owner enters Dispatch before activation, the partner sheet
+is closed and a compact three-document checklist shows the current saved status
+of each requirement. The owner can open the focused Business documents uploader.
+If the owner's private first name is missing, the existing Account details task
+collects it and returns to the same business documents without another personal
+@username. A teammate can read safe statuses but cannot upload the owner's ID.
+A teammate without Capacity still has the existing Account/admin guidance and
+any separately granted Tracking access.
+
+Given the owner uploads evidence, Account and Dispatch read the same saved
+private document state. A pending category suppresses a duplicate submission;
+a correction exposes its review note and permits a new file. Expired or stale
+evidence needs a new current review. After all three approvals, Check review
+status refreshes session authority and enters Dispatch under server permission.
+An unknown upload result requires authorized history/readback before another
+write, retaining the same-scope draft. Storage, reviewer authority and private
+history remain unchanged.
+
+Signup, public browsing, owner document access, existing agreed Tracking,
+Support, relationship history, decline/disconnect and authorized grant revocation
+retain their own permissions while evidence is incomplete or lapses. New network
+requests, invitations and pending dispatch vehicle selection require activation.
+A legacy receiver can still receive authorized Tracking. Neither reverting the
+checklist nor rolling back the predicate deletes review or relationship history.
+
+Given a directory visitor inspects live location, the current route or a planned
+route on an example vehicle, then the notice describes the example and the live
+signals available in their own network. An eligible signed-in broker can still
+request a connection with an ordinary, unconnected provider. Example profiles
+continue to suppress contact and connection writes.

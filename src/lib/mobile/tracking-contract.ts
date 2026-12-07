@@ -3,7 +3,7 @@ import {dateOnly} from '../date-calendar.js';
 import {trackingRoute,trackingMapLocation,trackingPublicTruck} from '../tracking-map.js';
 import {phoneInstallationProof} from '../phone-location-contract.js';
 const place = z.string().trim().min(1).max(150);
-const date = z.string().regex(/^$|^\d{4}-\d{2}-\d{2}$/).default('');
+const date = z.string().refine(value=>value===''||Boolean(dateOnly(value))).default('');
 const email = z.string().trim().email().max(254);
 const trackingCreation = z.object({ vehicleId: z.string().uuid(), originPlaceRef: place, passingPlaceRef:place.optional(), destinationPlaceRef: place,
   cargoSummary: z.string().trim().min(3).max(500), customerEmail: email.or(z.literal('')).optional(),
@@ -16,12 +16,14 @@ export const createTracking=trackingCreation.refine(input=>{
 },{message:'Choose distinct cities for the route.'});
 export const trackingLocation = z.object({ approximateLat: z.number().finite().min(-90).max(90), approximateLng: z.number().finite().min(-180).max(180), locationPrecisionKm: z.number().refine(value => [1, 3, 5, 10].includes(value)),phoneInstallation:phoneInstallationProof.optional() }).strict();
 export const trackingCommand = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('STATUS'), nextStatus: z.enum(['TO_PICKUP', 'LOADING', 'IN_TRANSIT', 'UNLOADING', 'ISSUE']), note: z.string().trim().max(1000).default(''), location: trackingLocation.optional() }).strict(),
+  z.object({ action: z.literal('STATUS'), nextStatus: z.enum(['TO_PICKUP', 'LOADING', 'IN_TRANSIT', 'UNLOADING', 'ISSUE']), note: z.string().trim().max(1000).default(''), location: trackingLocation.optional(), proofCaptureId: z.string().uuid().optional() }).strict(),
   z.object({ action: z.literal('LOCATION'), location: trackingLocation }).strict(),
 ]);
 const row = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const list = (value: unknown): Record<string, unknown>[] => Array.isArray(value) ? value.map(row) : [];
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
+const trackingEvent=(item:Record<string,unknown>)=>({id:text(item.id),status:text(item.status),note:text(item.note),
+  hasProof:item.has_proof===true,proofCaptureVerification:item.has_proof===true&&item.proof_capture_verification==='CAMERA_ONLY'?'CAMERA_ONLY':null,createdAt:text(item.created_at)});
 export function trackingSummary(value: unknown) {
   const item = row(value);
   return { id: text(item.id), code: text(item.code), origin: text(item.origin), destination: text(item.destination), cargo: text(item.cargo_summary), status: text(item.operational_status), driver: text(item.driver_name), truck: [item.vehicle_make, item.vehicle_model].filter(Boolean).join(' '), updatedAt: text(item.updated_at) };
@@ -42,7 +44,7 @@ export function trackingDetail(value: unknown, actor: { id: string; role: string
     canManageRecipients: false, canAddPartner:data.can_add_partner===true,
     route:trackingRoute(data),publicTruck:trackingPublicTruck(data),location:trackingMapLocation(data),
     appeals: list(data.appeals).map(item=>({id:text(item.id),reason:text(item.reason),status:text(item.status),resolutionNote:text(item.resolution_note)})),
-    events: list(data.events).map(item => ({ id: text(item.id), status: text(item.status), note: text(item.note), hasProof: Boolean(item.has_proof), createdAt: text(item.created_at) })),
+    events: list(data.events).map(trackingEvent),
     recipients: list(data.tracking_recipients).map(item => ({ id: text(item.id), email: text(item.recipient_email), owner: item.recipient_role === 'OWNER', revoked: Boolean(item.revoked_at) })),
     deliveries: list(data.email_deliveries).map(item => ({ kind: text(item.delivery_kind), status: text(item.status) })),
   };
@@ -64,7 +66,7 @@ export function guestTrackingDetail(value: unknown) {
   canShare:data.recipient_role==='OWNER'&&data.can_share===true,canViewLocation:data.can_view_location===true,
   canApprove: data.recipient_role==='OWNER'&&data.can_approve===true,
   canReview: data.recipient_role === 'OWNER' && data.can_review === true,
-  events: list(data.events).map(item => ({ id: text(item.id), status: text(item.status), note: text(item.note), hasProof: item.has_proof === true, createdAt: text(item.created_at) })),
+  events: list(data.events).map(trackingEvent),
   route:trackingRoute(data),publicTruck:trackingPublicTruck(data),location:trackingMapLocation(data),
   review: typeof review.rating === 'number' ? { rating: review.rating, note: text(review.note) } : null,
  };

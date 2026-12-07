@@ -26,7 +26,7 @@ async function clearTouchTargets(page:Page,selectors:string){
   },selectors)).toEqual([]);
 }
 
-test('Capacity basemap fills its space above the sign-up card without retired transport chat',async({page},info)=>{
+test('Capacity basemap fills the preview workspace without a footer action',async({page},info)=>{
   test.setTimeout(90_000);
   const phone=info.project.name.includes('mobile');
   for(const width of phone?[390,320]:[1440,1024]){
@@ -35,15 +35,14 @@ test('Capacity basemap fills its space above the sign-up card without retired tr
     await page.locator('main.public-market-workspace').evaluate(element=>{element.scrollTop=element.scrollHeight;});
     await expect.poll(()=>page.evaluate(()=>{
       const map=document.querySelector('.public-map-shell')!.getBoundingClientRect();
-      const entry=document.querySelector('[data-testid="private-capacity-entry"] a[href="/signup?audience=BUSINESS"]')!.parentElement!.getBoundingClientRect();
       const footer=document.querySelector<HTMLElement>('.site-copyright')!;
       const nav=document.querySelector('.public-mobile-nav')!.getBoundingClientRect();
       const compact=innerWidth<=760,footerBox=footer.getBoundingClientRect();
       const contentEnd=compact?nav.top:footerBox.top;
-      const bottomGap=contentEnd-entry.bottom;
-      return {fillsAvailableSpace:map.height>entry.height&&Math.abs(map.bottom-entry.top)<=2&&bottomGap>=-1&&bottomGap<=(compact?6:2),companyFooterFits:compact?getComputedStyle(footer).display==='none':footerBox.height>0&&footerBox.bottom<=innerHeight+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
+      const bottomGap=contentEnd-map.bottom;
+      return {fillsAvailableSpace:map.height>0&&bottomGap>=-1&&bottomGap<=(compact?6:2),companyFooterFits:compact?getComputedStyle(footer).display==='none':footerBox.height>0&&footerBox.bottom<=innerHeight+1,noRetiredChat:document.querySelector('.public-assistance-dock')===null,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
     })).toEqual({fillsAvailableSpace:true,companyFooterFits:true,noRetiredChat:true,noOverflow:true});
-    await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);
     await clearTouchTargets(page,'.capacity-map-controls button,.leaflet-control-zoom a,.public-map-legend summary,.leaflet-control-attribution a,.public-mobile-nav a');
     await page.getByRole('button',{name:'Search transporters',exact:true}).click();
     await expect(page.locator('#capacity-market-search')).toBeVisible();

@@ -29,12 +29,21 @@ fit and desktop/phone experience checks. Keep its product-specific design detail
 there instead of expanding this general engineering skill.
 
 For marketplace and workflow changes, keep the example-data contract with the
-changed behavior. Generate a fresh report and verify the current and two upcoming trips for every eligible operator-owned truck, including
+changed behavior. Generate a fresh report and verify the current route and at
+most one upcoming planned route for every eligible operator-owned vehicle, including
 existing rows that would otherwise disappear. Reconcile the authored records
 against actual directory, private Capacity and role-workspace results.
 Exercise each new filter with a positive and an intentional negative case.
 Include a second run to detect duplicate trucks, grants, route instances or
 history. Coordinate independent implementation and review with subagents.
+
+When repairing a workflow, find its other renderers and API adapters before
+declaring the fix complete. Business-document submission and generic document
+submission, for example, are separate implementations on both clients. Follow
+the actual callers; a shared-looking label does not establish shared behavior.
+For whole-platform reviews, use the task/outcome evidence and defect categories
+in `docs/operations/WORKFLOW_VERIFICATION.md`. Keep route inventory, visual
+inspection, saved outcomes and installed-device evidence distinct.
 
 Choose evidence by the changed boundary:
 

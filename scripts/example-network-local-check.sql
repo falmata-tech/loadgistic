@@ -12,11 +12,12 @@ begin
       if (row_data->>'available_percent')::integer is distinct from (e->>'space')::integer
         or jsonb_array_length(row_data->'planned_legs')<>jsonb_array_length(e->'plans')
         then raise exception 'EXAMPLE_ROUTE_PROJECTION %',e->>'vehicle';end if;
+      -- Both authored shipment-owner workspaces now have all three current
+      -- reviews. An enterprise no longer means unverified other-load owners.
       if (e->>'space')::integer between 1 and 99 and row_data->>'partial_load_owners' is distinct from
-         (case w.kind when 'broker' then 'VERIFIED' else 'UNVERIFIED' end) then raise exception 'EXAMPLE_ABOARD_PROJECTION';end if;
+         'VERIFIED' then raise exception 'EXAMPLE_ABOARD_PROJECTION';end if;
       for r in select * from public.cargo_photo_vehicle_routes(v) loop
-        if (public.cargo_photo_business_summary(w.actor,w.workspace,v,r.route_id)->'photo'->>'id' is not null) <>
-          (case when r.is_current then (e->>'currentPhoto')::boolean else coalesce((e->'plans'->(r.route_order::int-1)->>'photo')::boolean,false) end)
+        if not r.is_current or (public.cargo_photo_business_summary(w.actor,w.workspace,v,r.route_id)->'photo'->>'id' is not null) <> (e->>'currentPhoto')::boolean
           then raise exception 'EXAMPLE_PHOTO_PROJECTION %',e->>'vehicle';end if;
       end loop;
     end loop;

@@ -47,7 +47,7 @@ test('desktop maps reserve company footer space and compact pages show company i
     await directory.locator('.leaflet-control-attribution').scrollIntoViewIfNeeded();
     await expect(directory.locator('.leaflet-control-attribution')).toBeInViewport();
     if(width===320){
-      const filter=directory.getByRole('button',{name:'Directory filters',exact:true});
+      const filter=directory.getByRole('button',{name:'Filters',exact:true});
       await expect(filter).toBeInViewport();
       expect((await filter.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
@@ -56,27 +56,21 @@ test('desktop maps reserve company footer space and compact pages show company i
     await page.locator('.leaflet-control-attribution').waitFor();
     await page.evaluate(()=>document.fonts.ready.then(()=>undefined));
     await page.locator('main').evaluate((element:HTMLElement)=>{element.scrollTop=element.scrollHeight;});
-    const signup=page.getByTestId('private-capacity-entry').getByRole('link',{name:'Build your own network',exact:true});
-    await expect(signup).toHaveAttribute('href','/signup?audience=BUSINESS');
+    await expect(page.getByTestId('private-capacity-entry').getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);
     await expect.poll(()=>page.evaluate(()=>{
       const box=(selector:string)=>document.querySelector(selector)?.getBoundingClientRect();
       const map=box('.public-map-canvas'),contentEnd=box(innerWidth<=760?'.public-mobile-nav':'.site-copyright')?.top,attribution=box('.leaflet-control-attribution'),controls=box('.capacity-map-controls');
-      const action=document.querySelector('[data-testid="private-capacity-entry"] > div > a[href="/signup?audience=BUSINESS"]');
-      const actionBox=action?.getBoundingClientRect(),signupBox=action?.parentElement?.getBoundingClientRect();
       const main=document.querySelector('main');
-      const canReachSignup=Boolean(main&&(main.scrollHeight<=main.clientHeight+2||['auto','scroll'].includes(getComputedStyle(main).overflowY)));
+      const canReachMap=Boolean(main&&(main.scrollHeight<=main.clientHeight+2||['auto','scroll'].includes(getComputedStyle(main).overflowY)));
       return {
-        mapAboveSignup:Boolean(map&&signupBox&&map.bottom<=signupBox.top+1),
-        signupClear:Boolean(signupBox&&contentEnd&&signupBox.bottom<=contentEnd+1),
+        mapClear:Boolean(map&&contentEnd&&map.bottom<=contentEnd+2),
         attributionContained:Boolean(attribution&&map&&attribution.bottom<=map.bottom+1),
         controlsReachable:Boolean(controls&&controls.height>=44),
         usableMap:Boolean(map&&controls&&attribution&&map.height>=controls.height+attribution.height+50),
         noDocumentOverflow:document.documentElement.scrollHeight<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+2,
-        canReachSignup,
-        signupActionFits:Boolean(actionBox&&signupBox&&actionBox.height>=44&&actionBox.left>=signupBox.left-1&&actionBox.right<=signupBox.right+1)
+        canReachMap,
       };
-    })).toEqual({mapAboveSignup:true,signupClear:true,attributionContained:true,controlsReachable:true,usableMap:true,noDocumentOverflow:true,canReachSignup:true,signupActionFits:true});
-    await expect(signup).toBeInViewport();
+    })).toEqual({mapClear:true,attributionContained:true,controlsReachable:true,usableMap:true,noDocumentOverflow:true,canReachMap:true});
     await expect(page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true})).toBeInViewport();
     await page.goto('/track',{waitUntil:'domcontentloaded'});
     await page.locator('.leaflet-control-attribution').waitFor();

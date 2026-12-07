@@ -6,6 +6,7 @@ import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
+import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {addFleetDriver,inviteFleetDriver} from '../../src/lib/fleet-driver-management';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
@@ -21,6 +22,7 @@ function removeLocalBrokerFixture(workspaceId:string,connectionId:string){
  delete from public.audit_logs where entity_id in(select id from public.account_capacity_grants where connection_id=nullif('${connectionId}','')::uuid);
  delete from public.account_capacity_grants where connection_id=nullif('${connectionId}','')::uuid;
  delete from public.account_connections where id=nullif('${connectionId}','')::uuid;
+ delete from public.verification_requests where subject_type='BUSINESS_WORKSPACE' and subject_id='${workspaceId}'::uuid and submitted_by in(select user_id from public.business_workspace_members where workspace_id='${workspaceId}'::uuid and role='OWNER');
  delete from public.business_workspace_selections where workspace_id='${workspaceId}'::uuid;
  delete from public.business_workspace_audit where workspace_id='${workspaceId}'::uuid;
  delete from public.business_workspace_invitations where workspace_id='${workspaceId}'::uuid;
@@ -43,7 +45,7 @@ async function login(page:Page,email:string){
  const since=Date.now();await page.getByRole('button',{name:'Send code',exact:true}).click();
  await expect(page.getByLabel('Sign-in code',{exact:true})).toBeVisible({timeout:30_000});
  await page.getByLabel('Sign-in code',{exact:true}).fill(await localMailpitNumericCode(email,since,['Your Loadgistic sign-in code','Your Loadgistic signup code']));
- await page.getByRole('button',{name:'Sign in',exact:true}).last().click();await expect(page.getByRole('tab',{name:'Manage vehicles',exact:true})).toBeVisible({timeout:30_000});
+ await page.getByRole('button',{name:'Sign in',exact:true}).last().click();await expect(page.getByTestId('provider-home-capacity').filter({visible:true})).toBeVisible({timeout:30_000});
 }
 
 test('Expo confirmations cancel safely and persist fleet, sharing and Tracking changes',async({page,context},info)=>{
@@ -110,6 +112,7 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   owned.brokerId=checked(await createAuditUser(db,{email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic'}).eq('id',owned.brokerId));
   owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'SHIPPER'}})).id;manifest();
+  await approveLocalBusinessDocuments(db,owned.brokerId,owned.brokerWorkspaceId);
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',actor.organization_id));
   owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:owned.brokerId,target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;manifest();
   checked(await db.rpc('decide_account_connection',{actor_user_id:actor.id,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
@@ -134,10 +137,22 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   await page.getByRole('button',{name:'Share with connection',exact:true}).click();
   await expect(page.getByRole('radio',{name:'Synthetic broker desk',exact:true})).toBeVisible();
   stage='TRACKING_RECIPIENT';evidence();await openWorkspacePage(page,'/shipment-detail?id='+owned.shipmentId,'/api/mobile/shipments/'+owned.shipmentId);await expect(page.getByTestId('tracking-provider-workspace')).toBeVisible();
-  // Provider sharing is a deliberate link action, never an email guest invite.
-  const sharing=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/sessions/from-shipment'&&response.request().method()==='POST');
-  await page.getByRole('button',{name:'Agreement and sharing',exact:true}).click();const shared=await sharing;expect(shared.status()).toBe(200);expect((await shared.json()).ok).toBe(true);
-  await expect(page.getByRole('button',{name:'Create Tracking link',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Shipment details',exact:true}).click();
+  const activity=page.waitForResponse(response=>{
+   const url=new URL(response.url());
+   return url.pathname==='/api/tracking/activity'&&url.searchParams.get('shipmentId')===owned.shipmentId&&response.request().method()==='GET';
+  });
+  await page.getByRole('button',{name:'Tracking activity',exact:true}).click();
+  const activityRead=await activity;expect(activityRead.status()).toBe(200);
+  expect((await activityRead.json()).data).toEqual({events:[],nextCursor:null});
+  await expect(page.getByText('No recent tracking activity.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Refresh activity',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Back to Tracking',exact:true}).click();
+  const agreement=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/sessions/from-shipment'&&response.request().method()==='POST');
+  await page.getByRole('button',{name:'Tracking agreement',exact:true}).click();
+  const agreementRead=await agreement;expect(agreementRead.status()).toBe(200);
+  expect((await agreementRead.json()).data.capabilities).toMatchObject({canIssueLink:false,canRevokeLink:false});
+  await expect(page.getByRole('button',{name:'Create customer link',exact:true})).toHaveCount(0);
   await expect(page.getByLabel('Viewer email',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:/^Remove access for /})).toHaveCount(0);
   const recipients=checked(await db.from('provider_tracking_recipients').select('recipient_role,revoked_at').eq('shipment_id',owned.shipmentId));expect(recipients).toEqual([{recipient_role:'OWNER',revoked_at:null}]);checks.PROVIDER_RECIPIENT_REMOVAL_ABSENT=true;

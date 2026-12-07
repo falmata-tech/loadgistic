@@ -1,3 +1,4 @@
+import {openNativeManageVehicles} from './provider-home-tabs-helper';
 import {test,expect} from './browser-test';
 import {localAuditService,auditIdentity} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
@@ -34,6 +35,8 @@ test('read-only admin GPS desktop and phone review',async({page},info)=>{
     await provider.click();
     await expect(page).toHaveURL(/owner=6727b198-d771-436a-9f1f-7bf27b8cea2f/,{timeout:30000});
     await expect(page.getByRole('heading',{name:'BlueLine Transport PLC'})).toBeVisible({timeout:30000});
+    await expect(page.getByRole('textbox',{name:'Find transport provider'})).toHaveCount(0);
+    await expect(page.getByRole('navigation',{name:'Transport providers'})).toHaveCount(0);
     await capture(`gps-admin-readback-${width}.png`);
     evidence.providerReadback=true;
    }
@@ -52,6 +55,10 @@ test('read-only admin GPS desktop and phone review',async({page},info)=>{
    evidence.spareFixture=available;
    await capture(`gps-admin-form-${width}.png`);
    await dialog.getByRole('button',{name:'Cancel'}).click();
+   await page.getByRole('link',{name:'Transport providers',exact:true}).click();
+   await expect(page).toHaveURL(/\/admin\/devices\?q=BlueLine$/,{timeout:30000});
+   await expect(page.getByRole('textbox',{name:'Find transport provider'})).toHaveValue('BlueLine',{timeout:30000});
+   await expect(page.getByRole('navigation',{name:'Transport providers'}).getByRole('link',{name:'BlueLine Transport PLC'})).toBeVisible();
    evidence.widths.push(width);
   }
   expect(evidence.domainWrites).toBe(0);
@@ -181,8 +188,7 @@ test('Expo Web provider reads the saved spare, assignment, source and command li
   const verify=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/verify'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Sign in',exact:true}).last().click();expect((await verify).status()).toBe(200);
   await expect(page.getByRole('tab',{name:'Home',exact:true}).filter({visible:true})).toBeVisible();
-  const fleet=page.getByRole('tab',{name:'Manage vehicles',exact:true}).filter({visible:true});
-  if(await fleet.count())await fleet.click();
+  await openNativeManageVehicles(page);
   await page.getByRole('tab',{name:'GPS devices',exact:true}).filter({visible:true}).click();
   const devices=page.getByRole('region',{name:'GPS devices',exact:true}).filter({visible:true});
   await expect(devices.getByRole('button',{name:'View GPS device: Demo GPS 02'})).toBeVisible({timeout:20000});
@@ -222,7 +228,7 @@ test('guarded Expo Web provider reassigns only the saved Demo spare',async({brow
   const verified=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/verify'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Sign in',exact:true}).last().click();expect((await verified).status()).toBe(200);
   await expect(page.getByRole('tab',{name:'Home',exact:true}).filter({visible:true})).toBeVisible();
-  const fleet=page.getByRole('tab',{name:'Manage vehicles',exact:true}).filter({visible:true});if(await fleet.count())await fleet.click();
+  await openNativeManageVehicles(page);
   await page.getByRole('tab',{name:'GPS devices',exact:true}).filter({visible:true}).click();
   const workspace=page.getByRole('region',{name:'GPS devices',exact:true}).filter({visible:true});
   await expect(workspace.getByRole('button',{name:'View GPS device: Demo GPS 02'})).toBeVisible({timeout:20000});

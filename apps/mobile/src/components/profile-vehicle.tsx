@@ -18,13 +18,13 @@ export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:
  const pending=useRef<AbortController|null>(null);
  const clear=useCallback(()=>{pending.current?.abort();pending.current=null;setRead(null);},[]);
  const refresh=useCallback(async()=>{
+  if(!workspaceId||!(id||vehicle))return;
   pending.current?.abort();
   const controller=new AbortController();pending.current=controller;
   const filters={provider:handle,...(vehicle?{vehicle}:{truck:id})};
   function show(rows:CapacitySignal[]){if(!controller.signal.aborted)setRead({key,truck:rows.find(row=>row.handle===handle&&(!vehicle||row.platformNumber===vehicle))});}
   try{
-   if(workspaceId&&(id||vehicle))await loadBusinessCapacity(workspaceId,controller.signal,show,request,filters);
-   else show([]);
+   await loadBusinessCapacity(workspaceId,controller.signal,show,request,filters);
   }catch(error){
    if(!controller.signal.aborted){
     if(error instanceof ApiError&&[401,403,404].includes(error.status))setRead({key});
@@ -32,13 +32,20 @@ export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:
    }
   }
  },[key,handle,id,vehicle,workspaceId,request]);
- useFocusEffect(useCallback(()=>{void refresh();return clear;},[refresh,clear]));
- useForegroundRefresh(refresh,Boolean(workspaceId),60000,clear);
+ const canRead=Boolean(workspaceId&&(id||vehicle));
+ // The profile can mount after session restore on a direct link.
+ useFocusEffect(useCallback(()=>{
+  if(!canRead)return;
+  void refresh();
+  return clear;
+ },[canRead,clear,refresh]));
+ useForegroundRefresh(refresh,canRead,60000,clear);
+ if(!canRead)return <>{unavailable}{children}</>;
  const row=read?.key===key?read:null;
  if(!row)return <LoadingSpinner/>;
  if(row.error)return <><ErrorText message={row.error}/><Button secondary message="Try again" onPress={()=>{void refresh();}}/>{children}</>;
  if(!row.truck)return <>{unavailable}{children}</>;
  return <Card><Title message="Vehicle capacity profile"/>
-   <View testID="profile-vehicle-capacity-map" style={{height:Math.max(340,Math.min(620,height*.65)),overflow:'hidden',borderRadius:10}}><CapacityMap profileVehicle selected={row.truck} items={[row.truck]} onSelect={()=>{}} onDeselect={()=>{}} topInset={10} trackingAllowed={Boolean(workspace?.permissions.tracking)} privatePhotoWorkspaceId={workspaceId}/></View>
+   <View testID="profile-vehicle-capacity-map" style={{height:Math.max(340,Math.min(620,height*.65)),overflow:'hidden',borderRadius:10}}><CapacityMap profileVehicle selected={row.truck} items={[row.truck]} onSelect={()=>{}} onDeselect={()=>{}} topInset={10} trackingAllowed={Boolean(workspace?.permissions.tracking&&workspace.permissions.team)} privatePhotoWorkspaceId={workspaceId}/></View>
   </Card>;
 }

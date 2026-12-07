@@ -1,6 +1,12 @@
-import type {BusinessDirectoryPage,BusinessDocumentsView,BusinessDocumentBadge,BusinessDocumentType} from './contracts';
+import type {BusinessDirectoryPage,BusinessDocumentsView,BusinessDocumentBadge,BusinessDocumentRequest,BusinessDocumentType} from './contracts';
 export const businessDocumentTypes:BusinessDocumentType[];
 export function businessDocumentLabel(type:string):string;
 export function businessDocumentState(badge:BusinessDocumentBadge):string;
+export function businessDocumentExpired(expiresOn:string|null,today?:string):boolean;
+export function businessDocumentRequestState(request:BusinessDocumentRequest):string;
+export type BusinessDocumentReview={label:'Approved'|'Awaiting review'|'More information requested'|'Not approved'|'Expired'|'Account details changed'|'Required';request:BusinessDocumentRequest|null};
+export function businessDocumentReview(view:Pick<BusinessDocumentsView,'documents'|'requests'>,type:BusinessDocumentType,today?:string):BusinessDocumentReview;
+export function businessVerificationReview(view:Pick<BusinessDocumentsView,'documents'|'requests'>,today?:string):{approved:boolean;requirements:(BusinessDocumentReview&{type:BusinessDocumentType})[]};
+export function businessLicenceReview(view:Pick<BusinessDocumentsView,'documents'|'requests'>,today?:string):BusinessDocumentReview;
 export function parseBusinessDirectoryPage(value:unknown):BusinessDirectoryPage;
 export function parseBusinessDocuments(value:unknown,workspaceId:string,canManage:boolean):BusinessDocumentsView;

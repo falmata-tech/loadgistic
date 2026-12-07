@@ -3,7 +3,7 @@ import {mkdirSync,writeFileSync} from 'node:fs';
 import {dirname} from 'node:path';
 import type {Page,Request,Response} from 'playwright-core';
 
-import {auditLogin} from './audit-helpers';
+import {auditLogin,auditOpenShipmentTask} from './audit-helpers';
 async function loginAsAdministrator(page:any){await auditLogin(page,'admin@loadgistic.local');}
 
 const inventoryViews=['WORKSPACES','USERS','TRUCKS','DRIVERS','TRACKING','CAPACITY','ROUTES'] as const;
@@ -74,11 +74,11 @@ test('administrator primary destinations resolve to working pages',async({page}:
     const response=await page.goto(path);
     expect(response?.status(),`${path} returned an error status`).toBeLessThan(400);
     await expect(page.locator('.app-main')).toBeVisible();
-    await expect(page.getByRole('heading',{name:'404',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toHaveCount(0);
   }
   await page.goto('/admin/capacity-network');
   // Next can stream a 200 shell before rendering notFound; assert the final page.
-  await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   await expect(page.locator('.app-main')).toHaveCount(0);
 });
 
@@ -130,11 +130,12 @@ test('every current Operations inventory opens a real bounded record detail',asy
       await expect(detail.getByRole('region',{name:'Account details',exact:true})).toBeVisible();
       await expect(detail.getByRole('link',{name:'Accounts',exact:true})).toHaveAttribute('href',/^\/admin\/operations\?view=USERS/);
     }else{
+      if(view==='TRACKING')await auditOpenShipmentTask(page,'Record details');
       await expect(detail.locator('.admin-operation-record-card')).toBeVisible({timeout:20000});
-      await expect(detail.locator('.admin-operation-record-card').getByRole('heading',{name:'Record details'})).toBeVisible();
-      await expect(detail.getByRole('link',{name:new RegExp(`${listLabels[view]} list`,'i')})).toBeVisible();
+      if(view!=='TRACKING')await expect(detail.locator('.admin-operation-record-card').getByRole('heading',{name:'Record details'})).toBeVisible();
+      if(view!=='TRACKING')await expect(detail.getByRole('link',{name:new RegExp(`${listLabels[view]} list`,'i')})).toBeVisible();
     }
-    if(view==='TRACKING')await expect(page.getByRole('heading',{name:'Status timeline'})).toBeVisible();
+    if(view==='TRACKING'){await page.getByRole('dialog',{name:'Record details',exact:true}).getByRole('button',{name:'Overview',exact:true}).click();await auditOpenShipmentTask(page,'Status timeline');await expect(page.getByRole('dialog',{name:'Status timeline',exact:true})).toBeVisible();}
   }
   }finally{timing.save(info);}
 });

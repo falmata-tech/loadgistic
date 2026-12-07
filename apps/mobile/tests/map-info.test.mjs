@@ -39,7 +39,7 @@ test('a planned-route match preserves the current Full marker and independent re
  assert.deepEqual(truck.plannedLegs.map(leg=>[leg.routeId,leg.reserved,leg.spaceUpdatedAt]),[[ids[1],0,stamp],[ids[2],100,stamp],[ids[3],null,'']]);
  const describe=(message,values={})=>message.replace(/\{(\w+)\}/g,(_,key)=>values[key]);
  assert.deepEqual([0,35,100,null,undefined,101,-1,'0'].map(reserved=>plannedSpaceSummary(reserved,describe)),[
-  'About 0% reserved · 100% available','About 35% reserved · 65% available','Fully reserved',...Array(5).fill('Reserved space not reported')]);
+  'About 0% reserved · 100% expected free','About 35% reserved · 65% expected free','Fully reserved',...Array(5).fill('Reserved space not reported')]);
  assert.ok(routeReportTime(stamp,'en'));assert.equal(routeReportTime(null,'en'),'');
  const [hidden]=parseCapacityPage({hasMore:false,items:[{...raw,current_signal_geometry_visible:false}]},true).items;
  assert.deepEqual([hidden.currentRouteId,hidden.matchedRoutes,hidden.plannedLegs],['',[],[]]);

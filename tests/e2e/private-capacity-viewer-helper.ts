@@ -1,12 +1,13 @@
+import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {expect} from './browser-test';
-import {auditIdentity,checked,createAuditUser,localAuditService} from './audit-helpers';
+import {checked,createAuditUser,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import type {Page} from 'playwright-core';
 
 // Real network permission for private-profile journeys. Each test owns its
-// temporary broker, licence, relationship and exact vehicle grant.
+// temporary broker, reviewed documents, relationship and exact vehicle grant.
 export async function privateCapacityViewer(page:Page,vehicleId:string){
  const db=localAuditService(),suffix=randomUUID().slice(0,8),handle='profile-viewer-'+suffix;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -51,16 +52,10 @@ export async function privateCapacityViewer(page:Page,vehicleId:string){
    ?checked(await db.from('organization_members').select('user_id').eq('organization_id',targetId).eq('membership_role','OWNER').single()).user_id
    :checked(await db.from('provider_profiles').select('user_id').eq('id',targetId).single()).user_id;
   actorId=checked(await createAuditUser(db,{email:handle+'@loadgistic.local',email_confirm:true})).user.id;
-  checked(await db.from('profiles').update({role:'SHIPPER',active:true,full_name:'Synthetic profile viewer'}).eq('id',actorId));
+  checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic',last_name:'Profile viewer',full_name:'Synthetic profile viewer'}).eq('id',actorId));
   checked(await db.rpc('accept_content_policy',{actor_user_id:actorId,policy_version:'2026-10-09'}));
   workspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:actorId,command:{kind:'BROKER',name:'Synthetic profile viewer',handle}})).id;
-  const reviewer=await auditIdentity(db,'admin@loadgistic.local');
-  const verification=checked(await db.rpc('submit_managed_verification',{actor_user_id:actorId,command:{
-   subject_type:'BUSINESS_WORKSPACE',subject_id:workspaceId,verification_type:'BUSINESS_LICENSE',
-   document_name:'Synthetic freight broker licence',storage_path:`supabase://verification/verification/profile-${workspaceId}.pdf`,
-   original_name:'synthetic-broker-licence.pdf',mime_type:'application/pdf'
-  }}));
-  checked(await db.rpc('review_managed_verification',{actor_user_id:reviewer.id,request_id:verification,review_status:'APPROVED',review_note:'Synthetic local freight brokerage licence.'}));
+  await approveLocalBusinessDocuments(db,actorId,workspaceId);
   connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:actorId,target_kind:targetKind,target_id:targetId})).id;
   checked(await db.rpc('decide_account_connection',{actor_user_id:providerOwner,target_connection_id:connectionId,decision:'ACCEPT'}));
   grantId=checked(await db.rpc('grant_account_capacity_access',{actor_user_id:providerOwner,target_connection_id:connectionId,target_vehicle_id:vehicleId})).id;

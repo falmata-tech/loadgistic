@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {offerNeedsConfirmation,capacityMatchMessages} from '../src/lib/capacity-offer-decision.js';
-import {savedLaneFilters} from '../src/lib/broker-saved-lanes.js';
+import {savedLaneFilters,savedLaneMapParams} from '../src/lib/broker-saved-lanes.js';
 import {nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {nativePushDestination,nativePushMessage} from '../src/lib/native-push-policy.js';
 import {partialLoadOwnerMessage,partialLoadOwnerSummary} from '../src/lib/partial-load-owners.js';
@@ -29,6 +29,23 @@ test('a saved Dispatch search keeps the preferred shape and selected network pro
  assert.deepEqual(savedLaneFilters({routeScope:'CURRENT',providers:'only-fleet'}),{routeScope:'CURRENT',providers:'only-fleet'});
  assert.throws(()=>savedLaneFilters({routeScope:'PREFERRED',geometry:'RADIUS',originPlaceRef:'builtin:adama'}),/INVALID_BUSINESS_INPUT/);
  assert.throws(()=>savedLaneFilters({providers:'fleet-a,https://elsewhere.example'}),/INVALID_BUSINESS_INPUT/);
+});
+
+test('saved lanes retain reusable criteria and drop the default distances of an unselected location',()=>{
+ const applied={minAvailablePercent:'25',status:'partial,empty',truckCityPlaceRef:'builtin:adama',truckLocationRadiusKm:'10',
+  originRadiusKm:'50',destinationRadiusKm:'50',directionMode:'DIRECT',stopOption:'multi_drop',locationSource:'mobile',
+  ownerDocs:'BUSINESS_LICENSE,IDENTITY',freshness:'FRESH',photoMaxAgeHours:'24',nearLat:'9.03',vehicle:'LG-VEH-1001'};
+ const expected={minAvailablePercent:'25',status:'EMPTY,PARTIAL',truckCityPlaceRef:'builtin:adama',truckLocationRadiusKm:'10',
+  stopOption:'MULTI_DROP',locationSource:'MOBILE',ownerDocs:'BUSINESS_LICENSE,IDENTITY',freshness:'FRESH',photoPresent:'true',photoMaxAgeHours:'24'};
+ assert.deepEqual(savedLaneFilters(applied),expected);
+ assert.deepEqual(savedLaneMapParams(applied,'workspace-id'),{...expected,view:'private',workspace:'workspace-id'});
+ assert.deepEqual(savedLaneFilters({routeScope:'CURRENT',originRadiusKm:'50',directionMode:'EITHER'}),{routeScope:'CURRENT'});
+ assert.deepEqual(savedLaneFilters({originPlaceRef:'builtin:adama',originRadiusKm:'2'}),{originPlaceRef:'builtin:adama'});
+ assert.deepEqual(savedLaneFilters({departAfter:'2026-12-01T10:00:00Z',nearLat:'9.03',directionMode:'EITHER'}),{});
+ assert.throws(()=>savedLaneFilters({status:'EMPTY',nearLat:'9.03'},{strict:true}),/INVALID_BUSINESS_INPUT/);
+ assert.throws(()=>savedLaneFilters({status:[],minAvailablePercent:'25'},{strict:true}),/INVALID_BUSINESS_INPUT/);
+ assert.throws(()=>savedLaneFilters({ownerDocs:'ADMIN_ONLY'}),/INVALID_BUSINESS_INPUT/);
+ assert.throws(()=>savedLaneFilters({photoMaxAgeHours:'5'}),/INVALID_BUSINESS_INPUT/);
 });
 
 test('the first Phone report names the person who can send it',()=>{

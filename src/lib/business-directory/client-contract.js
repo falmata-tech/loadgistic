@@ -1,7 +1,36 @@
 // Public/client projection only. Never reuse the private review-center payload here.
 export const businessDocumentTypes=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];
-export const businessDocumentLabel=type=>({IDENTITY:'Account manager National ID',BUSINESS_LICENSE:'Business license',BUSINESS_ADDRESS:'Business address'})[type]||'Document';
+export const businessDocumentLabel=type=>({IDENTITY:'Business owner National ID',BUSINESS_LICENSE:'Business license',BUSINESS_ADDRESS:'Business location proof'})[type]||'Document';
 export const businessDocumentState=badge=>badge.verified?'Loadgistic reviewed':badge.expired?'Expired':'Not reviewed';
+export function businessDocumentExpired(expiresOn,today=new Date().toISOString().slice(0,10)){
+ return Boolean(expiresOn&&expiresOn.slice(0,10)<today);
+}
+export function businessDocumentRequestState(request){
+ if(request.stale)return 'Account details changed';
+ if(['PENDING','APPROVED'].includes(request.status)&&businessDocumentExpired(request.expiresOn))return 'Expired';
+ return {PENDING:'Awaiting review',APPROVED:'Loadgistic reviewed',MORE_INFO:'More information requested',REJECTED:'Not approved'}[request.status];
+}
+export function businessDocumentReview({documents,requests},type,today=new Date().toISOString().slice(0,10)){
+ const document=documents.find(badge=>badge.type===type);
+ if(document?.verified&&!document.expired&&!businessDocumentExpired(document.expiresOn,today))return {label:'Approved',request:null};
+ const submissions=requests.filter(request=>request.type===type);
+ const active=submissions.filter(request=>!request.stale);
+ const current=active.filter(request=>!businessDocumentExpired(request.expiresOn,today));
+ const pending=current.find(request=>request.status==='PENDING');
+ if(pending)return {label:'Awaiting review',request:pending};
+ const latest=current.reduce((newest,request)=>!newest||Date.parse(request.submittedAt)>Date.parse(newest.submittedAt)?request:newest,null);
+ if(latest?.status==='MORE_INFO')return {label:'More information requested',request:latest};
+ if(latest?.status==='REJECTED')return {label:'Not approved',request:latest};
+ if(document?.expired||document?.verified&&businessDocumentExpired(document.expiresOn,today)||active.some(request=>businessDocumentExpired(request.expiresOn,today)))return {label:'Expired',request:null};
+ if(submissions.some(request=>request.stale))return {label:'Account details changed',request:null};
+ return {label:'Required',request:null};
+}
+export function businessVerificationReview(view,today=new Date().toISOString().slice(0,10)){
+ const requirements=businessDocumentTypes.map(type=>({type,...businessDocumentReview(view,type,today)}));
+ return {approved:requirements.every(item=>item.label==='Approved'),requirements};
+}
+// Retained for older direct readers; activation now assesses all three types.
+export function businessLicenceReview(view,today){return businessDocumentReview(view,'BUSINESS_LICENSE',today);}
 const invalid=()=>new Error('Could not load workspace details. Please try again.');
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);
 const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);

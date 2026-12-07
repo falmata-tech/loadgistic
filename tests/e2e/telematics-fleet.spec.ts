@@ -1,3 +1,4 @@
+import {openNativeManageVehicles} from './provider-home-tabs-helper';
 import {createHash} from 'node:crypto';
 import {chmodSync,readFileSync,writeFileSync} from 'node:fs';
 import {createClient} from '@supabase/supabase-js';
@@ -42,14 +43,14 @@ async function mobileLogin(page:Page,email:string,checkpoint:(stage:string)=>voi
  await page.getByRole('button',{name:'Sign in',exact:true}).last().click();const verification=await verified;requireValue(verification.status()===200,'MOBILE_OTP_VERIFY_FAILED');
  const identity=await verification.json() as {user:{drivesTruck:boolean;canManageFleet:boolean}};
  requireValue(typeof identity.user?.drivesTruck==='boolean'&&typeof identity.user?.canManageFleet==='boolean','MOBILE_CAPABILITIES_REQUIRED');
- const home=identity.user.drivesTruck?{tab:'capacity',label:'My capacity'}:identity.user.canManageFleet?{tab:'vehicles',label:'Manage vehicles'}:{tab:'market',label:'Discover Transporters'};
- await expect(page).toHaveURL('http://localhost:8084/account?tab='+home.tab);
- await expect(page.getByRole('tab',{name:home.label,exact:true})).toHaveAttribute('aria-selected','true');
+ const home=identity.user.drivesTruck?'capacity':identity.user.canManageFleet?'vehicles':'network';
+ await expect(page).toHaveURL('http://localhost:8084'+(home==='network'?'/network':'/account?tab='+home));
+ if(home!=='network')await expect(page.getByTestId('provider-home-'+home).filter({visible:true})).toBeVisible();
 }
 async function openNativeFleet(page:Page){
  // Provider Home contains vehicle management for both driving and non-driving owners.
  await expect(page.getByRole('tab',{name:'Home',exact:true}).filter({visible:true})).toBeVisible();
- await page.getByRole('tab',{name:'Manage vehicles',exact:true}).click();
+ await openNativeManageVehicles(page);
  await expect(page).toHaveURL('http://localhost:8084/account?tab=vehicles');
 }
 

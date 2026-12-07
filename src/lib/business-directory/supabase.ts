@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {directoryIdentity,directorySearch,BusinessDirectoryError} from './domain.js';
+import {businessDocumentExpired} from './client-contract.js';
 import type {BusinessDirectoryPort,BusinessDirectoryPage,BusinessDocumentsView,BusinessDocumentType} from './contracts';
 
 export interface DirectoryRpcPort {rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}>}
@@ -34,7 +35,8 @@ export function supabaseBusinessDirectoryPort(client:DirectoryRpcPort=createSupa
    directoryIdentity(actorId);directoryIdentity(workspaceId);
    const data=await rpc('business_verification_center',{actor_user_id:actorId,target_workspace_id:workspaceId},view);
    if(data.workspaceId!==workspaceId||data.subjects.some(subject=>subject.subject_id!==workspaceId)||data.canManage&&data.subjects.length!==1||!data.canManage&&(data.subjects.length>0||data.requests.length>0)||data.requests.some(r=>r.subject_id!==workspaceId))throw new BusinessDirectoryError('BUSINESS_DIRECTORY_UNAVAILABLE');
-   const pending=data.requests.filter(r=>r.status==='PENDING'&&!r.stale),types:BusinessDocumentType[]=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];
+   const today=new Date().toISOString().slice(0,10);
+   const pending=data.requests.filter(r=>r.status==='PENDING'&&!r.stale&&!businessDocumentExpired(r.expires_on,today)),types:BusinessDocumentType[]=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];
    return {id:workspaceId,workspaceId,name:data.name,handle:data.handle,managerName:data.managerName,canManage:data.canManage,documents:data.documents,
     subjects:data.canManage?[{id:workspaceId,kind:'BUSINESS_WORKSPACE',name:data.name,allowedTypes:types.filter(t=>!data.documents.some(b=>b.type===t&&b.verified)&&!pending.some(r=>r.verification_type===t)),pending:pending.length,badges:data.documents,vehicles:[]}]:[],
     requests:data.requests.map(r=>({id:r.id,subjectId:r.subject_id,subjectKind:r.subject_type,name:r.document_name,type:r.verification_type,status:r.status,submittedAt:r.submitted_at,reviewedAt:r.reviewed_at,expiresOn:r.expires_on,note:r.review_note||'',stale:r.stale,hasFile:r.has_file}))};

@@ -12,10 +12,12 @@ const text = (value: unknown): string => typeof value === 'string' ? value : '';
 export async function GET(request: Request) {
   try { const user = await mobileActor(request), data = await listPrivateCapacityNetwork(user);
   return mobileJson({ profilePublished: await mobileProfilePublished(user), vehicles: data.map((value: unknown) => { const item = row(value);
-   return { id: text(item.id), label: [item.make, item.model, item.platform_number].filter(Boolean).join(' · '), driver: text(item.driver_name),
+   return { id: text(item.id), label: [item.make, item.model, item.platform_number].filter(Boolean).join(' · '), platformNumber: text(item.platform_number), driver: text(item.driver_name),
     sharingMode: text(item.sharing_mode),
     businessGrants:(Array.isArray(item.business_grants)?item.business_grants.map(row):[]).filter(grant=>!grant.revoked_at).map(grant=>({id:text(grant.id),name:text(grant.name),handle:text(grant.handle),city:typeof grant.city==='string'?grant.city:null,revision:Number(grant.revision)})),
-    accountGrants:(Array.isArray(item.account_grants)?item.account_grants.map(row):[]).filter(grant=>grant.effective===true).map(grant=>({id:text(grant.id),name:text(grant.recipient_name),connectionId:text(grant.connection_id),revision:Number(grant.revision)})),
+    accountGrants:(Array.isArray(item.account_grants)?item.account_grants.map(row):[])
+      .filter(grant=>grant.effective===true||grant.exclusive===true&&!grant.revoked_at&&grant.connection_accepted===true)
+      .map(grant=>({id:text(grant.id),name:text(grant.recipient_name),connectionId:text(grant.connection_id),revision:Number(grant.revision),exclusive:grant.exclusive===true,effective:grant.effective===true})),
    };
   }) });
  } catch (error) { return mobileFailure(error); }

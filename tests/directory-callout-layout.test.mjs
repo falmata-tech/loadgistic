@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {directoryCalloutLayout} from '../src/lib/directory-callout-layout.js';
+import {clusterExpansionOffsets} from '../src/lib/map-cluster-expansion.js';
 
 const group=(key,x,y,count=1)=>({key,point:[x,y],count});
 const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
@@ -59,7 +60,7 @@ test('a selected fleet keeps its depot callout when only one position is availab
 });
 
 test('cluster taps advance at most two zoom levels and open the list at city detail',async()=>{
- const {directoryClusterZoom}=await import('../src/lib/directory-cluster-zoom.js');
+ const {directoryClusterZoom,directoryGroupFocusZoom}=await import('../src/lib/directory-cluster-zoom.js');
  assert.deepEqual([5,7,9,11,13].map(zoom=>directoryClusterZoom(zoom,20)),[7,9,11,13,null]);
  assert.equal(directoryClusterZoom(12.5,18),13);
  assert.equal(directoryClusterZoom(10,11),11);
@@ -68,7 +69,24 @@ test('cluster taps advance at most two zoom levels and open the list at city det
  const spread=[[90,90],[155,165]];
  assert.equal(directoryClusterZoom(7,20,{points:spread,viewport:[320,375]}),8);
  assert.equal(directoryClusterZoom(7,20,{points:spread,viewport:[1200,800]}),9);
- assert.equal(directoryClusterZoom(7,20,{points:[[50,40],[50,40]],viewport:[320,220]}),9);
+ assert.equal(directoryClusterZoom(7,20,{points:[[50,40],[50,40]],viewport:[320,220]}),null);
+ assert.equal(directoryClusterZoom(12,20,{points:[[50,40],[54,41]],viewport:[320,220]}),null);
+ assert.equal(directoryClusterZoom(12,20,{points:[[50,40],[89,41]],viewport:[320,220]}),13);
+ assert.equal(directoryGroupFocusZoom(5,18),11);
+ assert.equal(directoryGroupFocusZoom(12,18),12);
+ assert.equal(directoryGroupFocusZoom(5,9),9);
+});
+test('shared-location expansion gives each item a bounded independent screen target',()=>{
+ const points=Array.from({length:5},()=>[160,155]);
+ const toolbar={left:0,right:320,top:0,bottom:58};
+ const offsets=clusterExpansionOffsets(points,[320,310],60,[toolbar]);
+ assert.ok(offsets);
+ assert.deepEqual(clusterExpansionOffsets(points,[320,310],60,[toolbar]),offsets);
+ const boxes=offsets.map(([dx,dy])=>({left:160+dx-34,right:160+dx+34,top:155+dy-34,bottom:155+dy+34}));
+ assert.ok(boxes.every((box,index)=>box.left>=0&&box.right<=320&&box.top>=58&&box.bottom<=310
+  &&boxes.slice(index+1).every(other=>!intersects(box,other))));
+ assert.equal(clusterExpansionOffsets(points,[120,90],60,[toolbar]),null);
+ assert.deepEqual(points,Array.from({length:5},()=>[160,155]));
 });
 test('an unplaced group does not reserve bottom space from other markers',()=>{
  const records=[{...group('covered',15,12),kind:'company'},{...group('bottom',260,207),kind:'truck'}];

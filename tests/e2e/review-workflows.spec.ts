@@ -1,3 +1,4 @@
+import {auditOpenRecordTask} from './audit-helpers';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
@@ -83,6 +84,23 @@ test('document reviews persist notes and context; each truck excludes its pendin
   try{
     for(const model of ['Approved first','Needs approval'])vehicles.push(checked(await service.rpc('create_provider_vehicle',{actor_user_id:actor.id,command:{use_basis:'OWNED',make:'Audit',model,plate:`TEST-${randomUUID().slice(0,8)}`,cargo_configuration:'Mini Box Truck'}})).id);
     await auditLogin(page,actor.email,'/app/home/vehicles');admin=await adminBrowser(browser,page,info);guest=await browser.newContext({baseURL:info.project.use.baseURL});
+    await page.goto('/app/verification');
+    const verificationNavigation=page.getByRole('navigation',{name:'Verification',exact:true});
+    const upload=page.locator('form[action="/api/verifications"]');
+    await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toBeVisible();
+    await expect(upload).toHaveCount(0);
+    await verificationNavigation.getByRole('link',{name:'Submit verification',exact:true}).click();
+    await expect(page).toHaveURL(/view=submit/, {timeout:30000});
+    await expect(upload).toBeVisible({timeout:30000});
+    await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'Request history',exact:true})).toHaveCount(0);
+    await verificationNavigation.getByRole('link',{name:'Request history',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Request history',exact:true})).toBeVisible();
+    await expect(upload).toHaveCount(0);
+    await page.goto(`/app/verification?truck=${randomUUID()}`);
+    await expect(page.getByRole('alert').getByText('Vehicle unavailable',{exact:true})).toBeVisible();
+    await expect(upload).toHaveCount(0);
+    await expect(verificationNavigation.getByRole('link',{name:'Badge status',exact:true})).toBeVisible();
     for(let index=0;index<2;index++){
       if(index===0){
         let releaseScripts=()=>{};
@@ -102,12 +120,18 @@ test('document reviews persist notes and context; each truck excludes its pendin
       await chooseDate(page,'Permission expires',new Date(Date.now()+60*86400000).toISOString().slice(0,10));
       await page.getByLabel('Document name',{exact:true}).fill(`${marker}-${index}`);
       await page.getByLabel('Verification document',{exact:true}).setInputFiles({name:'synthetic-authorization.png',mimeType:'image/png',buffer:bytes});
-      await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.getByText('Verification submitted for review.',{exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Document submitted for review.'})).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('view')).toBe('submit');
+      expect(new URL(page.url()).searchParams.get('truck')).toBe(vehicles[index]);
+      await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toHaveCount(0);
       const stored=checked(await service.from('verification_requests').select('id,status').eq('submitted_by',actor.id).eq('related_vehicle_id',vehicles[index]).single());
       await deniedReview(page,`/api/admin/verifications/${stored.id}`,{status:'APPROVED'});
       expect(checked(await service.from('verification_requests').select('status').eq('id',stored.id).single()).status).toBe('PENDING');
       await page.reload();
       await expect(page.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.')).toBeVisible();
+      await verificationNavigation.getByRole('link',{name:'Request history',exact:true}).click();
+      await expect(page.getByText(`${marker}-${index}`,{exact:true})).toBeVisible();
+      await expect(upload).toHaveCount(0);
       await page.goto(`/app/verification?truck=${vehicles[index]}`);
       await expect(page.getByLabel('Verification type',{exact:true})).toBeEnabled();
       await expect(page.getByLabel('Verification type',{exact:true}).locator('option[value=VEHICLE_AUTHORIZATION]')).toHaveCount(0);
@@ -220,11 +244,14 @@ test('independent content holds survive rating decisions and revoked Trust canno
     for(const privateValue of [...reviewIds,noteA,noteB,controlNote])expect(JSON.stringify(data)).not.toContain(privateValue);
     operation='PUBLIC_PAGE_NAVIGATION';const document=await page.goto(`/providers/${handle}`,{waitUntil:'domcontentloaded'});expect(document?.status()).toBe(200);
     operation='PUBLIC_VISIBLE_RATING';
-    await expect(page.getByRole('heading',{name:'Verified shipment reviews',exact:true})).toBeVisible();
-    const summary=page.locator('.provider-profile-rating');
+    await auditOpenRecordTask(page,'About this transporter','About');
+    const about=page.getByRole('dialog',{name:'About this transporter',exact:true});
+    await expect(about.getByRole('heading',{name:'Verified shipment reviews',exact:true})).toBeVisible();
+    const summary=about.locator('.provider-profile-rating');
     await expect(summary.locator('strong')).toHaveText(`${average} / 5`);
     await expect(summary.locator('p')).toHaveText(`Based on the latest ${count} verified shipment ratings.`);
     for(const note of [noteA,noteB,controlNote])await expect(page.getByText(note,{exact:true})).toHaveCount(0);
+    await about.getByRole('button',{name:'Close',exact:true}).click();
   }
   async function contentForm(control:Page,id:string){
     operation='CONTENT_QUEUE_NAVIGATION';await control.goto('/admin/reviews/content?page=999999',{waitUntil:'domcontentloaded'});await expect(control.getByRole('heading',{name:'Content reports',exact:true})).toBeVisible();

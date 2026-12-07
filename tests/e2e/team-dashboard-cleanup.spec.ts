@@ -28,7 +28,7 @@ test('admin support and Team controls fit desktop and phones while brokerage sta
    await expect(form.getByLabel('Max open chats')).toHaveCount(0);
    if(width===1440){watchTeam=true;await form.getByLabel('Name',{exact:true}).fill('Unsaved synthetic draft');await page.waitForTimeout(6500);await expect(form.getByLabel('Name',{exact:true})).toHaveValue('Unsaved synthetic draft');evidence.teamDraftKept=true;watchTeam=false;}
    await capture(page,info,`admin-team-${width}.png`);await page.getByRole('dialog',{name:'Add member',exact:true}).getByRole('button',{name:'Cancel',exact:true}).click();await expect(form).toHaveCount(0);await expect(page.getByRole('button',{name:'Add member',exact:true})).toBeFocused();await capture(page,info,`admin-team-list-${width}.png`);
-   await page.goto('/brokerage?queue=ALL&view=ALL&page=1');await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+   await page.goto('/brokerage?queue=ALL&view=ALL&page=1');await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
    await expect(page.locator('.transport-request-card')).toHaveCount(0);evidence.retiredBrokeragePages++;
    await capture(page,info,`admin-retired-brokerage-${width}.png`);evidence.widths.push(width);
   }
@@ -72,5 +72,5 @@ test('Support staff can reach sign-out from the phone header without additional 
 test('retired general Guest support remains unavailable after dashboard restructuring',async({page})=>{
  test.skip(test.info().project.name!=='desktop-chromium','One focused route-denial check.');test.setTimeout(60000);
  const db=localAuditService(),admin=await auditIdentity(db,'admin@loadgistic.local'),logout=await localSupportLogin(page,admin.id);
- try{await page.goto('/support/assisted');await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();await expect(page.locator('.guest-support-thread')).toHaveCount(0);}finally{await logout();}
+ try{await page.goto('/support/assisted');await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();await expect(page.locator('.guest-support-thread')).toHaveCount(0);}finally{await logout();}
 });

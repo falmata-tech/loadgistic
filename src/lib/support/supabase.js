@@ -3,12 +3,15 @@ import {removePrivateUpload,readPrivateUpload,storePrivateUpload} from '../priva
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
 import {requireTeamCreator} from './team-authorization.js';
 import {supportHistoryCursor,supportMessageWindow} from '../support-history.js';
+import {readWindowedPage} from '../pagination.js';
+import {commitPrivateUpload} from '../private-upload-commit.js';
+import {readAuthorizedPrivateFile} from '../authorized-private-file.js';
 
 const ERRORS=['PUBLIC_SUPPORT_CLOSED','FORBIDDEN','NOT_FOUND','INVALID_SUPPORT_CATEGORY','INVALID_SUPPORT_MESSAGE','SUPPORT_CONVERSATION_ALREADY_OPEN',
   'SUPPORT_MESSAGE_RATE_LIMITED','SUPPORT_CONVERSATION_CLOSED','SUPPORT_AGENT_UNAVAILABLE','SUPPORT_AGENT_AT_CAPACITY',
   'SUPPORT_CONVERSATION_NOT_WAITING','INVALID_SUPPORT_VIEW','CALLBACK_PHONE_REQUIRED','GUEST_CONVERSATION_ALREADY_OPEN',
   'GUEST_SUPPORT_ACCESS_DENIED','INVALID_SUPPORT_AGENT_LIMIT','MISSING_REQUIRED_FIELDS','EMAIL_ALREADY_EXISTS',
-  'MANAGED_IDENTITY_NOT_FOUND','INVALID_PRIVATE_STORAGE_REFERENCE','INVALID_SUPPORT_CURSOR'];
+  'MANAGED_IDENTITY_NOT_FOUND','INVALID_PRIVATE_STORAGE_REFERENCE','INVALID_SUPPORT_CURSOR','INVALID_SUPPORT_RESOLUTION'];
 
 function managedError(fallback,error){
   const message=String(error?.message||'');
@@ -16,8 +19,9 @@ function managedError(fallback,error){
 }
 
 function bounds(options={},defaultSize=12){
-  const pageSize=Math.max(1,Math.min(50,Number(options.pageSize)||defaultSize));
-  const page=Math.max(1,Number(options.page)||1);
+  const requestedSize=Number(options.pageSize),requestedPage=Number(options.page);
+  const pageSize=Number.isSafeInteger(requestedSize)&&requestedSize>0?Math.min(50,requestedSize):defaultSize;
+  const page=Number.isSafeInteger(requestedPage)&&requestedPage>0&&requestedPage<=1_000_000?requestedPage:1;
   return {page,pageSize,offset:(page-1)*pageSize};
 }
 
@@ -40,14 +44,33 @@ function uploadCommand(stored){
 export async function createSupportConversation(user,input){
   if(!isTransportSupportMember(user))throw new Error('FORBIDDEN');
   const client=createSupabaseAdminClient();
-  const {data,error}=await client.rpc('create_managed_support_conversation',{actor_user_id:user.id,command:{category:String(input.category||''),body:String(input.body||'')}});
+  const command={category:String(input.category||''),body:String(input.body||'')};
+  const context=input.trackingContext;
+  const {data,error}=context?.trackingCase
+    ? await client.rpc('create_managed_tracking_interruption_support_conversation',{actor_id:user.id,command,session_id:context.trackingSession,case_id:context.trackingCase})
+    : context
+    ? await client.rpc('create_managed_tracking_support_conversation',{actor_id:user.id,command,session_id:context.trackingSession||null,shipment_id:context.trackingShipment||null})
+    : await client.rpc('create_managed_support_conversation',{actor_user_id:user.id,command});
   if(error)throw managedError('SUPABASE_SUPPORT_CREATE_FAILED',error);return data;
 }
 
+export async function getSupportTrackingPreview(user,input){
+  if(!isTransportSupportMember(user))throw new Error('FORBIDDEN');
+  const client=createSupabaseAdminClient();
+  const {data,error}=input.trackingCase
+    ? await client.rpc('support_tracking_interruption_preview',{actor_id:user.id,session_id:input.trackingSession,case_id:input.trackingCase})
+    : await client.rpc('support_tracking_preview',{actor_id:user.id,session_id:input.trackingSession||null,shipment_id:input.trackingShipment||null});
+  if(error)throw managedError('SUPABASE_SUPPORT_TRACKING_FAILED',error);
+  return data;
+}
+
 export async function listMemberSupportConversations(user,options={}){
-  const paging=bounds(options,10);const client=createSupabaseAdminClient();
-  const {data,error}=await client.rpc('managed_member_support_page',{actor_user_id:user.id,requested_offset:paging.offset,requested_limit:paging.pageSize});
-  if(error)throw managedError('SUPABASE_SUPPORT_HISTORY_FAILED',error);return pageFromRows(data,options,10);
+  const client=createSupabaseAdminClient();
+  return readWindowedPage(async(offset,limit)=>{
+    const {data,error}=await client.rpc('managed_member_support_page',{actor_user_id:user.id,requested_offset:offset,requested_limit:limit});
+    if(error)throw managedError('SUPABASE_SUPPORT_HISTORY_FAILED',error);
+    return data||[];
+  },{page:options.page,pageSize:options.pageSize||10});
 }
 
 export async function getOpenMemberSupportConversation(user){
@@ -57,18 +80,23 @@ export async function getOpenMemberSupportConversation(user){
 
 export async function getSupportConversation(user,conversationId,options={}){
   const before=supportHistoryCursor(options.beforeMessageId);
-  const client=createSupabaseAdminClient();const {data,error}=await client.rpc(before?'managed_support_history':'managed_support_conversation',{
-    actor_user_id:user.id,conversation_id:conversationId,requested_limit:Math.max(1,Math.min(50,Number(options.messageLimit)||50)),
-    ...(before?{requested_before:before}:{mark_read:false})
+  const client=createSupabaseAdminClient();const {data,error}=await client.rpc('managed_support_thread_with_interruption',{
+    actor_id:user.id,target_conversation:conversationId,message_limit:Math.max(1,Math.min(50,Number(options.messageLimit)||50)),before_message:before,
   });
   if(error)throw managedError('SUPABASE_SUPPORT_CONVERSATION_FAILED',error);return supportMessageWindow(data);
 }
 
 export async function listSupportInbox(user,view='ASSIGNED',options={}){
-  const paging=bounds(options,15);const client=createSupabaseAdminClient();const {data,error}=await client.rpc('managed_support_inbox',{
-    actor_user_id:user.id,requested_view:String(view||'ASSIGNED'),requested_offset:paging.offset,requested_limit:paging.pageSize
-  });
-  if(error)throw managedError('SUPABASE_SUPPORT_INBOX_FAILED',error);return pageFromJson(data,options,15);
+  const client=createSupabaseAdminClient();
+  async function read(paging){
+    const {data,error}=await client.rpc('managed_support_inbox',{
+      actor_user_id:user.id,requested_view:String(view||'ASSIGNED'),requested_offset:paging.offset,requested_limit:paging.pageSize
+    });
+    if(error)throw managedError('SUPABASE_SUPPORT_INBOX_FAILED',error);
+    return pageFromJson(data,paging,15);
+  }
+  const paging=bounds(options,15),first=await read(paging);
+  return first.page>first.pageCount?read({...paging,page:1,offset:0}):first;
 }
 
 export async function sendSupportMessage(user,conversationId,body){
@@ -82,8 +110,11 @@ export async function claimSupportConversation(user,conversationId){
   if(error)throw managedError('SUPABASE_SUPPORT_CLAIM_FAILED',error);
 }
 
-export async function closeSupportConversation(user,conversationId){
-  const client=createSupabaseAdminClient();const {error}=await client.rpc('close_managed_support_conversation',{actor_user_id:user.id,conversation_id:conversationId});
+export async function closeSupportConversation(user,conversationId,resolution=''){
+  const client=createSupabaseAdminClient();
+  const {error}=['ADMIN','SUPPORT'].includes(user.role)
+    ? await client.rpc('close_managed_support_with_resolution',{actor_id:user.id,target_conversation:conversationId,resolution_note:resolution})
+    : await client.rpc('close_managed_support_conversation',{actor_user_id:user.id,conversation_id:conversationId});
   if(error)throw managedError('SUPABASE_SUPPORT_CLOSE_FAILED',error);
 }
 
@@ -128,10 +159,11 @@ export async function claimGuestSupportConversation(user,conversationId){
 export async function sendGuestSupportMessage(actor,conversationId,body,emailDigest=/** @type {string|null} */(null),file=/** @type {File|null} */(null)){
   if(!actor||emailDigest||!['ADMIN','SUPPORT'].includes(actor.role))throw new Error('PUBLIC_SUPPORT_CLOSED');
   const stored=file&&typeof file.arrayBuffer==='function'&&file.size?await storePrivateUpload(file,'guest-support'):null;
-  const client=createSupabaseAdminClient();const {error}=await client.rpc('send_managed_guest_support_message',{
+  const client=createSupabaseAdminClient();await commitPrivateUpload(stored,async()=>{const {error}=await client.rpc('send_managed_guest_support_message',{
     actor_user_id:actor?.id||null,conversation_id:conversationId,requested_email_digest:emailDigest||null,message_body:String(body||''),command:uploadCommand(stored)
   });
-  if(error){if(stored)await removePrivateUpload(stored.path).catch(()=>undefined);throw managedError('SUPABASE_GUEST_SUPPORT_MESSAGE_FAILED',error);}
+  if(error)throw managedError('SUPABASE_GUEST_SUPPORT_MESSAGE_FAILED',error);
+  },removePrivateUpload);
 }
 
 export async function closeGuestSupportConversation(user,conversationId){
@@ -140,18 +172,23 @@ export async function closeGuestSupportConversation(user,conversationId){
 }
 
 export async function readGuestSupportAttachment(actor,conversationId,attachmentId,emailDigest=/** @type {string|null} */(null)){
-  const client=createSupabaseAdminClient();const {data,error}=await client.rpc('managed_guest_support_attachment_file',{
+  const client=createSupabaseAdminClient();const file=await readAuthorizedPrivateFile(async()=>{const {data,error}=await client.rpc('managed_guest_support_attachment_file',{
     actor_user_id:actor?.id||null,conversation_id:conversationId,attachment_id:attachmentId,requested_email_digest:emailDigest||null
   });
-  if(error||!data)throw managedError('NOT_FOUND',error);const bytes=await readPrivateUpload(data.storage_path);if(!bytes)throw new Error('NOT_FOUND');
-  return {bytes,mimeType:data.mime_type,originalName:data.original_name};
+  if(error||!data)throw managedError('NOT_FOUND',error);
+  return {...data,file_path:data.storage_path};
+  },{read:readPrivateUpload});
+  if(!file)throw new Error('NOT_FOUND');
+  return file;
 }
 
 export async function listSupportAgents(user,options={}){
-  const paging=bounds(options,10);const client=createSupabaseAdminClient();const {data,error}=await client.rpc('managed_support_agent_page',{
-    actor_user_id:user.id,requested_offset:paging.offset,requested_limit:paging.pageSize
-  });
-  if(error)throw managedError('SUPABASE_SUPPORT_AGENT_PAGE_FAILED',error);return pageFromRows(data,options,10);
+  const client=createSupabaseAdminClient();
+  return readWindowedPage(async(offset,limit)=>{
+    const {data,error}=await client.rpc('managed_support_agent_page',{actor_user_id:user.id,requested_offset:offset,requested_limit:limit});
+    if(error)throw managedError('SUPABASE_SUPPORT_AGENT_PAGE_FAILED',error);
+    return data||[];
+  },{page:options.page,pageSize:options.pageSize||10});
 }
 
 function agentCommand(input){if(input.canManageBrokerage)throw new Error('PLATFORM_BROKERAGE_RETIRED');return {

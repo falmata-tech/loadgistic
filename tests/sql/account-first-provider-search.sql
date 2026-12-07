@@ -45,6 +45,16 @@ begin
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(buyer_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace_id,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace_id||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace_id)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  connection_id:=(public.request_account_connection(buyer_id,'PROVIDER_PROFILE',provider_id)->>'id')::uuid;
  perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
  first_grant:=(public.grant_account_capacity_access(owner_id,connection_id,first_vehicle)->>'id')::uuid;

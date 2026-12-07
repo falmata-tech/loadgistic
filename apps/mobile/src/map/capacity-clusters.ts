@@ -51,3 +51,31 @@ export function renderedCapacityPoints(features: Feature[], status: CapacityStat
 export function capacityMarkerOffsets(points: MapPoint[], zoom: number) {
   return separateMarkers(points.map(point => ({id: point.key, coordinate: point.coordinate})), zoom, 96);
 }
+
+/** Cluster leaves can finish loading after their source or access has changed. */
+export function capacityClusterVehicles(
+  leaves: Feature[],
+  point: MapPoint,
+  items: CapacitySignal[],
+  ownIds: Set<string>,
+) {
+  if (leaves.length !== point.count) throw Error('Cluster changed');
+  const byId = new Map(items.map(item => [item.id, item]));
+  const vehicles = new Map<string, {item: CapacitySignal; point: MapPoint}>();
+  for (const leaf of leaves) {
+    const id = leaf.properties?.id;
+    const item = typeof id === 'string' ? byId.get(id) : undefined;
+    const coordinate = item && markerLocation(item);
+    const sourcePoint = leaf.geometry.type === 'Point' ? leaf.geometry.coordinates : null;
+    if (!item || (item.matchedPreferred ? 'EMPTY' : item.status) !== point.status
+      || ownIds.has(item.id) !== Boolean(point.mine) || !coordinate || sourcePoint?.length !== 2
+      || !sourcePoint.every(Number.isFinite) || Math.abs(sourcePoint[0] - coordinate[0]) > 1e-6
+      || Math.abs(sourcePoint[1] - coordinate[1]) > 1e-6) throw Error('Cluster changed');
+    vehicles.set(item.id, {item, point: {
+      key: `truck:${item.id}`, coordinate, cluster: null, count: 1, itemId: item.id,
+      status: point.status, mine: point.mine,
+    }});
+  }
+  if (vehicles.size !== point.count) throw Error('Cluster changed');
+  return [...vehicles.values()].sort((a,b) => a.item.id.localeCompare(b.item.id));
+}

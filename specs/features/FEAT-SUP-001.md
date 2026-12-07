@@ -19,6 +19,15 @@ Given a signed-out visitor, when they open a saved help URL, present a recovery 
 
 # Transport Provider support inbox
 
+### Private attachment delivery and uncertain uploads
+
+Member and retained historical staff attachment readers recheck the same actor,
+conversation and attachment after Storage responds. Reassignment, lost access,
+replacement or a failed authorization read cannot release previously fetched
+bytes. Historical staff reply uploads preserve their private object if the
+database commit response is lost. Only an explicit database rollback permits
+cleanup of the new object, and the application does not retry that write.
+
 ### Scenario: every retained message remains reachable
 
 Given an authorized member or staff actor opens a conversation with more than 50 messages\
@@ -47,6 +56,15 @@ And the conversation is assigned to the least-loaded available agent when capaci
 And the redirect immediately renders that stored message inside the member's active chat\
 And no shipment, tracking, verification, location, or payment record is copied into chat automatically.
 
+Given a member's new-chat request loses its response, times out, conflicts or
+returns an unusable acknowledgment, the app keeps the drafted message and
+requires an authorized Support read before another Send. A failed read keeps
+that checkpoint. A successful read shows an existing active conversation when
+one was created; otherwise the same draft becomes available for a deliberate
+retry. An acknowledged creation opens only its validated conversation ID.
+The native component regression and actual Expo interrupted-response replay
+record write counts separately from the read and visible navigation outcomes.
+
 ### Scenario: ask for GPS setup from the fleet
 
 Given an active Transport Provider opens GPS devices on web or Expo
@@ -56,6 +74,26 @@ And the member enters their own message before it is sent
 And staff see GPS device setup as the conversation topic in their queue
 And if the member already has an active conversation, Support shows it instead
 of silently creating another request.
+
+### Scenario: ask for help from an authorized Tracking record
+
+Given a registered member can read a shipment or Tracking session in their current scope\
+When they choose Ask Support about this shipment and send their own message\
+Then Support records the selected shipment reference with the conversation and sets the Shipment & tracking topic\
+And the member or assigned Support agent sees its reference and current status without sharing a code, route, location, proof or access link\
+And only staff whose Operations permission is current can open the shipment record\
+And forged, revoked or cross-workspace contexts cannot be attached\
+And the assigned Transport Provider can ask about a Tracking interruption on a broker-created shipment through their own Support scope\
+And help for an owned personal Tracking record stays in the customer's personal Support scope even if a business workspace is selected\
+And an existing open conversation stays available instead of silently changing its context.
+
+Given a staff member may close a conversation\
+When they close it with a short customer-facing outcome or next step\
+Then the closed transcript shows that note after refreshing, with the actor and time\
+And a customer who ends their own chat retains access to its read-only messages\
+And a historical conversation without a note still shows its saved closed state.
+
+Migration 328 adds private case context and keeps the existing queue, message history and lifecycle contracts. Apply the migration before the new web/native clients. Rolling back the clients preserves the context and closure notes. The new RPCs deny browser execution. Verify FEAT-SEC-001 NR-10 and FEAT-SUP-001 with `tests/sql/support-tracking-context.sql` and `tests/e2e/support-tracking-context.spec.ts`.
 
 ### Scenario: support agents receive bounded work
 
@@ -71,7 +109,7 @@ And assignment, claim, availability, and closure remain visible in the support a
 
 Given a support conversation exists\
 When its customer, assigned support agent, or administrator opens it\
-Then only the latest bounded message window and safe participant identity are returned\
+Then the latest bounded message window, safe participant identity and explicitly linked case context are returned\
 And an unrelated customer or unassigned support agent receives no conversation\
 And no account phone, password, tracking code, exact location, or private document is projected.
 
@@ -86,6 +124,10 @@ And an owner may end the active chat so New chat becomes available immediately\
 And when no active chat exists, New chat remains visible even when closed history exists\
 And each history row shows status, update time, message count, and a short latest-message preview\
 And selecting an owned closed conversation opens its read-only message history\
+And the back action restores the past-chat page after opening a thread or paging its messages\
+And web draft text and selected reply files remain available after a confirmed rejection\
+And an unconfirmed send requires an authorized read of the current chat before resuming the draft\
+And a current matching message is read from the saved conversation before the interface treats it as sent\
 And another member's conversation remains inaccessible.
 
 ### Scenario: support authority is not administration

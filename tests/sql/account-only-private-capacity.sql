@@ -17,7 +17,9 @@ begin
  if position('capacity_access_grants' in definition)>0
  then raise exception 'BUSINESS_CAPACITY_EMAIL_AUTHORITY';end if;
 
- definition:=pg_get_functiondef('public.grant_account_capacity_access(uuid,uuid,uuid)'::regprocedure);
+ -- The legacy three-argument wrapper delegates to the current revision-checked
+ -- grant command; inspect that authority boundary rather than wrapper text.
+ definition:=pg_get_functiondef('public.grant_account_capacity_access(uuid,uuid,uuid,boolean,integer)'::regprocedure);
  if position($phrase$recipient_kind<>'BUSINESS'$phrase$ in definition)=0
  then raise exception 'NON_BUSINESS_ACCOUNT_SHARE_ALLOWED';end if;
 

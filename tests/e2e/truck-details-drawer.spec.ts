@@ -66,7 +66,7 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
   await expect(preview).toContainText('Available space: 45%');
   const coverage=preview.locator('.capacity-coverage-indicators');
   await expect(preview).toContainText('Current route');
-  await expect(coverage.getByText('Planned routes',{exact:true})).toHaveCount(0);
+  await expect(coverage.getByText(/^Planned routes?$/)).toHaveCount(0);
   await expect(coverage.getByText('Preferred route',{exact:true})).toBeVisible();
   await expect(preview).toContainText('Capacity updated:');
   await expect(preview).toContainText('Location updated:');

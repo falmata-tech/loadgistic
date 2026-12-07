@@ -9,8 +9,8 @@ import styles from './business-directory.module.css';
 export function BusinessDocumentBadges({documents}:{documents:BusinessDocumentBadge[]}){
  return <ul className={styles.badges}>{documents.map(badge=><li key={badge.type}><span><Text message={businessDocumentLabel(badge.type)}/></span><strong data-reviewed={badge.verified}>{badge.verified?<CheckCircle2 aria-hidden="true"/>:<Minus aria-hidden="true"/>}<Text message={businessDocumentState(badge)}/></strong></li>)}</ul>;
 }
-export function BusinessDirectory({active=true}:{active?:boolean}){
- const [query,setQuery]=React.useState(''),[page,setPage]=React.useState(1),[result,setResult]=React.useState(null as BusinessDirectoryPage|null),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[retry,setRetry]=React.useState(0);
+export function BusinessDirectory({active=true,initialQuery=''}:{active?:boolean;initialQuery?:string}){
+ const [query,setQuery]=React.useState(initialQuery),[page,setPage]=React.useState(1),[result,setResult]=React.useState(null as BusinessDirectoryPage|null),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[retry,setRetry]=React.useState(0);
  React.useEffect(()=>{
   if(!active)return;
   const controller=new AbortController();let current=true;
@@ -30,7 +30,7 @@ export function BusinessDirectory({active=true}:{active?:boolean}){
   {result?<><div className={styles.grid}>{result.items.map((business:DirectoryBusiness)=>{const reviewed=business.documents.filter(document=>document.verified);return <article className={styles.business} key={business.id}><header><Building2 aria-hidden="true"/><div><h2>{business.name}</h2><span className={styles.handle}>@{business.handle}</span></div></header>{business.managerName?<p><Text message="Account manager"/> · {business.managerName}</p>:null}{business.city?<p>{business.city}</p>:null}{reviewed.length?<div className={styles.reviewed}><strong><Text message="Reviewed documents"/></strong><BusinessDocumentBadges documents={reviewed}/></div>:null}</article>;})}</div>{result.pageCount>1?<Localized as="nav" copy={['aria-label']} className={styles.pager} aria-label="Shipper / broker result pages"><button className="button secondary small" disabled={result.page===1||busy} onClick={()=>setPage(result.page-1)}><Text message="Previous"/></button><span>{result.page} / {result.pageCount}</span><button className="button secondary small" disabled={result.page>=result.pageCount||busy} onClick={()=>setPage(result.page+1)}><Text message="Next"/></button></Localized>:null}</>:null}
  </section>;
 }
-export function NetworkViews({children}:{children:React.ReactNode}){
- const [view,setView]=React.useState('SHARED');
- return <><Localized as="nav" copy={['aria-label']} className={styles.tabs} role="tablist" aria-label="Network"><button type="button" role="tab" aria-selected={view==='SHARED'} onClick={()=>setView('SHARED')}><Text message="Shared with"/></button><button type="button" role="tab" aria-selected={view==='DIRECTORY'} onClick={()=>setView('DIRECTORY')}><Text message="Shippers & brokers"/></button></Localized><div hidden={view!=='SHARED'}>{children}</div>{view==='DIRECTORY'?<BusinessDirectory/>:null}</>;
+export function NetworkViews({children,initialDirectory=false,initialQuery='',sharingLabel='Shared with'}:{children:React.ReactNode;initialDirectory?:boolean;initialQuery?:string;sharingLabel?:string}){
+ const [view,setView]=React.useState(initialDirectory?'DIRECTORY':'SHARED');
+ return <><Localized as="nav" copy={['aria-label']} className={styles.tabs} role="tablist" aria-label="Network"><button type="button" role="tab" aria-selected={view==='SHARED'} onClick={()=>setView('SHARED')}><Text message={sharingLabel}/></button><button type="button" role="tab" aria-selected={view==='DIRECTORY'} onClick={()=>setView('DIRECTORY')}><Text message="Shippers & brokers"/></button></Localized><div hidden={view!=='SHARED'}>{children}</div>{view==='DIRECTORY'?<BusinessDirectory initialQuery={initialQuery}/>:null}</>;
 }

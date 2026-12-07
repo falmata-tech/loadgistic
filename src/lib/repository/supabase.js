@@ -22,40 +22,55 @@ const PLACE_TYPE_ORDER=new Map([
 ]);
 
 function safeSearchToken(value){
-  return String(value||'').replace(/[,%()_*]/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+  // Keep written place names intact and exclude PostgREST delimiters and LIKE wildcards.
+  const cleaned=String(value||'').normalize('NFC').replace(/[^\p{L}\p{M}\p{N}\s'’-]/gu,' ').replace(/\s+/g,' ').trim();
+  const token=Array.from(cleaned).slice(0,120).join('').trim();
+  return /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(token)?token:'';
 }
 
-export async function searchSupabasePlaces(query,normalized,limit=20){
+/** @param {string} query @param {string} normalized @param {number} [limit] @param {'city'} [scope] */
+export async function searchSupabasePlaces(query,normalized,limit=20,scope){
   const boundedLimit=Math.max(1,Math.min(Number(limit)||20,50));
   const normalizedToken=safeSearchToken(normalized);
   const rawToken=safeSearchToken(query);
-  if(normalizedToken.length<2)return [];
+  const filters=[];
+  if(normalizedToken)filters.push(`normalized_name.ilike.*${normalizedToken}*`);
+  if(rawToken)filters.push(`alternate_names.ilike.*${rawToken}*`);
+  if(!filters.length)return [];
   const client=createSupabaseAdminClient();
-  const filters=[`normalized_name.ilike.*${normalizedToken}*`];
-  if(rawToken.length>=2)filters.push(`alternate_names.ilike.*${rawToken}*`);
-  const {data,error}=await client.from('place_catalog')
+  let matches=client.from('place_catalog')
     .select('id,name,normalized_name,alternate_names,place_type,latitude,longitude,population,wikidata_id,source,parent_name,country_name,country_code')
-    .or(filters.join(','))
-    .limit(Math.max(100,boundedLimit*4));
+    .or(filters.join(','));
+  if(scope==='city')matches=matches.in('place_type',['city','town']);
+  const {data,error}=await matches.limit(Math.max(100,boundedLimit*4));
   if(error)throw new Error('SUPABASE_PLACE_SEARCH_FAILED',{cause:error});
-  return projectSupabasePlaces(data,normalizedToken,boundedLimit);
+  return projectSupabasePlaces(data,normalizedToken,boundedLimit,rawToken);
 }
 
-export function projectSupabasePlaces(data,normalizedToken,limit=20){
+function placeMatchRank(place,normalizedToken,aliasToken){
+  if(normalizedToken){
+    const name=String(place.normalized_name||'');
+    return name===normalizedToken?0:name.startsWith(normalizedToken)?1:2;
+  }
+  if(!aliasToken)return 2;
+  const aliases=String(place.alternate_names||'').split(';').map(name=>name.trim().toLowerCase());
+  return aliases.includes(aliasToken)?0:aliases.some(name=>name.startsWith(aliasToken))?1:2;
+}
+
+export function projectSupabasePlaces(data,normalizedToken,limit=20,rawToken=''){
   const boundedLimit=Math.max(1,Math.min(Number(limit)||20,50));
-  return (data||[]).sort((first,second)=>{
-    const firstName=String(first.normalized_name||'');
-    const secondName=String(second.normalized_name||'');
-    const firstMatch=firstName===normalizedToken?0:firstName.startsWith(normalizedToken)?1:2;
-    const secondMatch=secondName===normalizedToken?0:secondName.startsWith(normalizedToken)?1:2;
+  const aliasToken=rawToken.toLowerCase();
+  const ranked=(data||[]).sort((first,second)=>{
+    const firstMatch=placeMatchRank(first,normalizedToken,aliasToken);
+    const secondMatch=placeMatchRank(second,normalizedToken,aliasToken);
     if(firstMatch!==secondMatch)return firstMatch-secondMatch;
     const firstType=PLACE_TYPE_ORDER.get(String(first.place_type))??6;
     const secondType=PLACE_TYPE_ORDER.get(String(second.place_type))??6;
     if(firstType!==secondType)return firstType-secondType;
     const populationDifference=Number(second.population||0)-Number(first.population||0);
     if(populationDifference!==0)return populationDifference;
-    return String(first.name).localeCompare(String(second.name));
-  }).slice(0,boundedLimit).map(place=>({
+    return String(first.name).localeCompare(String(second.name))||String(first.id).localeCompare(String(second.id));
+  }).map(place=>({
     id:place.id,
     name:place.name,
     display_name:[place.name,place.parent_name&&String(place.parent_name).toLowerCase()!==String(place.name).toLowerCase()?place.parent_name:null,place.country_name].filter(Boolean).join(', '),
@@ -63,6 +78,30 @@ export function projectSupabasePlaces(data,normalizedToken,limit=20){
     place_type:place.place_type,lat:place.latitude,lng:place.longitude,population:place.population,
     wikidata_id:place.wikidata_id,source:place.source
   }));
+  const distinct=[],byLabel=new Map();
+  const coordinates=place=>[place.lat,place.lng].every(Number.isFinite);
+  for(const place of ranked){
+    const key=place.display_name.normalize('NFC').toLowerCase();
+    const indexes=byLabel.get(key)||[];
+    const alias=indexes.find(index=>{
+      const peer=distinct[index];
+      if(peer.place_type!==place.place_type||peer.country_code!==place.country_code||!coordinates(peer)||!coordinates(place))return false;
+      const distance=distanceBetweenKm(peer,place);
+      return distance!==null&&distance<=2;
+    });
+    if(alias!==undefined){
+      // Keep the existing catalog rows for saved references. Search yields one
+      // choice for nearby same-type aliases, preferring the OSM locality.
+      if(String(distinct[alias].id).startsWith('builtin:')&&String(place.id).startsWith('osm:'))distinct[alias]=place;
+      continue;
+    }
+    indexes.push(distinct.length);byLabel.set(key,indexes);distinct.push(place);
+  }
+  for(const indexes of byLabel.values())if(indexes.length>1)for(const index of indexes){
+    const place=distinct[index];
+    if(coordinates(place))distinct[index]={...place,place_context:`${Math.abs(place.lat).toFixed(2)}° ${place.lat<0?'S':'N'}, ${Math.abs(place.lng).toFixed(2)}° ${place.lng<0?'W':'E'}`};
+  }
+  return distinct.slice(0,boundedLimit);
 }
 
 function publicBoardTime(value){
@@ -582,7 +621,7 @@ function featuredProviderKey(row){
   return row.provider_organization_id?`organization:${row.provider_organization_id}`:`profile:${row.provider_profile_id}`;
 }
 
-async function hiddenFeaturedProviderKeys(client,rows,providerByKey){
+async function exampleFeaturedProviderKeys(client,rows,providerByKey){
   const keys=[...new Set(rows.map(featuredProviderKey))];
   const checks=await Promise.all(keys.map(async key=>{
     const provider=providerByKey.get(key);
@@ -594,6 +633,15 @@ async function hiddenFeaturedProviderKeys(client,rows,providerByKey){
     return data?key:null;
   }));
   return new Set(checks.filter(Boolean));
+}
+
+async function featuredExampleMapHref(candidate){
+  // Only advertise the link when its actual public destination includes a vehicle.
+  try{
+    const {items}=await listSupabasePublicCapacityCursor({provider:candidate.handle});
+    return items.some(item=>item.provider_handle===candidate.handle)
+      ?`/?view=example&provider=${encodeURIComponent(candidate.handle)}`:null;
+  }catch{return null;}
 }
 
 export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideExamples=false}={}){
@@ -616,12 +664,17 @@ export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideEx
   const slotsResult=day?await client.from('featured_provider_slots').select('slot_position,provider_organization_id,provider_profile_id,vehicle_id,driver_user_id').eq('day_id',day.id).order('slot_position'):{data:[],error:null};
   if(slotsResult.error)throw new Error('SUPABASE_PUBLIC_FEATURED_SLOTS_FAILED',{cause:slotsResult.error});
   const slots=slotsResult.data||[];
-  const hiddenKeys=hideExamples?await hiddenFeaturedProviderKeys(client,[...slots,...[...sponsorById.values()].filter(sponsor=>sponsor.sponsor_kind==='TRANSPORTER')],providerByKey):new Set();
+  const exampleScope=hideExamples?[...slots,...[...sponsorById.values()].filter(sponsor=>sponsor.sponsor_kind==='TRANSPORTER')]:slots;
+  const exampleKeys=await exampleFeaturedProviderKeys(client,exampleScope,providerByKey);
+  const hiddenKeys=hideExamples?exampleKeys:new Set();
+  const exampleMaps=new Map(hideExamples?[]:await Promise.all([...exampleKeys].map(async key=>[
+    key,await featuredExampleMapHref(providerByKey.get(key))
+  ])));
   const hiddenSponsorPositions=new Set();
   for(const placement of placements||[]){const sponsor=sponsorById.get(placement.sponsor_id);if(!sponsor)continue;if(sponsor.sponsor_kind==='ADVERTISER'){sponsoredProviders.push({sponsor_kind:'ADVERTISER',name:sponsor.business_name,description:sponsor.description,profile_image_url:['machining','motors'].includes(placement.artwork_key)?`/marketing/sponsors/${placement.artwork_key}.webp`:null,website_url:sponsor.website_url||null,phone:sponsor.phone||null,sponsor_position:placement.position,sponsored:true});continue;}
     const key=featuredProviderKey(sponsor);const provider=providerByKey.get(key);if(!provider?.eligible)continue;
     if(hiddenKeys.has(key))hiddenSponsorPositions.add(placement.position);
-    const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,...safe}=provider;
+    const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,active_capacity_count:unusedCapacity,...safe}=provider;
     sponsoredProviders.push({...safe,sponsor_kind:'TRANSPORTER',sponsor_position:placement.position,sponsored:true});
   }
   const visibleSponsors=sponsoredProviders.filter(sponsor=>!hiddenSponsorPositions.has(sponsor.sponsor_position));
@@ -637,10 +690,10 @@ export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideEx
     seen.add(key);
     const {provider_organization_id:unusedOrganization,provider_profile_id:unusedProfile,eligible:unusedEligibility,
       base_region_code:unusedRegion,has_profile_image:unusedImage,profile_image_preset:unusedPreset,
-      profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,...safe}=candidate;
+      profile_image_updated_at:unusedUpdated,regular_signal:unusedSignal,active_capacity_count:unusedCapacity,...safe}=candidate;
+    const mapHref=exampleMaps.get(key)||null;
     featured.push({...safe,provider_key:key,truck_key:key,
-      public_capacity_available:Number(candidate.active_capacity_count)>0,
-      map_href:Number(candidate.active_capacity_count)>0?`/?view=example&provider=${encodeURIComponent(candidate.handle)}`:null,
+      public_capacity_available:Boolean(mapHref),map_href:mapHref,
       position:slot.slot_position});
     providerKeys.push(key);aliases.set(`vehicle:${slot.vehicle_id}`,key);aliases.set(key,key);
   }

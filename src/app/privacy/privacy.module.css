@@ -1,0 +1,17 @@
+div.policyGrid > section,
+aside.contact {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.policyGrid > section {
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+div.policyGrid > section > p {
+  grid-column: 1;
+}
+
+.contact a {
+  overflow-wrap: anywhere;
+}

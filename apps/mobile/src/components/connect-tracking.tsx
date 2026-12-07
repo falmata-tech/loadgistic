@@ -2,35 +2,41 @@ import {formatWeekdayDate} from '../../../../src/lib/date-calendar.js';
 import {useCallback,useState} from 'react';
 import {View} from 'react-native';
 import {useTrackingRequests,type SendTrackingRequest} from '../../../../src/lib/tracking-sessions/request-workflow';
+import {requestStatusMessages} from '../../../../src/lib/tracking-sessions/requests';
 import {useAccount} from '../session/provider';
 import {AppLink} from './app-link';
 import {Button,Card,Copy,ErrorText,Field,Title} from './ui';
 import {PartialLoadWarning} from './partial-load-warning';
 import {useLanguage} from '../localization/provider';
 
-export function TrackingRequests({sessionId,initialQuery=''}:{sessionId?:string;initialQuery?:string}){
+export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onBusyChange}:{sessionId?:string;initialQuery?:string;initialVehicleId?:string;onBusyChange?:(busy:boolean)=>void}){
  const account=useAccount(),{t,locale}=useLanguage(),request=account.request;
  const send=useCallback<SendTrackingRequest>(async command=>{
   const path=command.action==='INBOX'?'/api/tracking/requests?terms=1':'/api/tracking/requests';
-  const response=await request(path,command) as {ok:boolean;data:unknown};
-  if(!response.ok)throw Error();
-  return response.data;
- },[request]);
- const w=useTrackingRequests(send,sessionId,initialQuery),[locationId,setLocationId]=useState('');
+  onBusyChange?.(true);
+  try{const response=await request(path,command) as {ok:boolean;data:unknown};
+   if(!response.ok)throw Error();
+   return response.data;
+  }finally{onBusyChange?.(false);}
+ },[request,onBusyChange]);
+ const w=useTrackingRequests(send,sessionId,initialQuery,initialVehicleId),[locationId,setLocationId]=useState('');
+ const statusMessage=w.target?.status?requestStatusMessages[w.target.status]:'';
+ const choices=w.target?.items.map(row=><View key={row.vehicleId} style={{gap:8}}>
+  <Copy>{row.label}{row.connected?' · '+t('In your network'):''}</Copy>
+  <PartialLoadWarning value={row.partialLoadOwners}/>
+  <Button secondary={!initialVehicleId} message="Request tracking" disabled={w.busy} onPress={()=>void w.select(row)}/>
+ </View>);
  return <Card><Title message={sessionId?'Request a vehicle':'Tracking requests'}/>
   {!!w.error&&<ErrorText message={w.error}/>}
   {sessionId?<>{!!w.target?.selected&&<Copy>{t('Requested vehicle')} · {w.target.selected}</Copy>}
    <PartialLoadWarning value={w.target?.selectedPartialLoadOwners}/>
-   {w.target?.status==='DECLINED'&&<Copy message="The provider declined the request."/>}
-   {w.target?.status==='WITHDRAWN'&&<Copy message="You withdrew the request."/>}
-   {w.target?.status==='EXPIRED'&&<Copy message="This tracking request has expired."/>}
+   {!!statusMessage&&<Copy>{t(statusMessage)}</Copy>}
    {!!w.target?.selected&&<Button secondary message="Withdraw tracking request" disabled={w.busy} onPress={()=>void w.withdraw()}/>}
    {w.target?.status!=='EXPIRED'?<>
+   {initialVehicleId?choices:null}
    <Field message="Vehicle number, driver or provider" value={w.query} editable={!w.busy} onChangeText={w.setQuery} maxLength={100}/>
    <Button secondary message="Search" disabled={w.busy||w.query.trim().length<2} onPress={()=>void w.search()}/>
-   {w.target?.items.map(row=><View key={row.vehicleId}><Copy>{row.label}{row.connected?' · '+t('In your network'):''}</Copy>
-    <PartialLoadWarning value={row.partialLoadOwners}/>
-    <Button secondary message="Request tracking" disabled={w.busy} onPress={()=>void w.select(row)}/></View>)}
+   {!initialVehicleId?choices:null}
    {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<Copy message="No vehicles match your search."/>:null}
    </>:null}
   </>:<>

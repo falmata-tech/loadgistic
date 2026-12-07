@@ -1,0 +1,35 @@
+@media (max-width: 760px) and (min-height: 601px) and (max-height: 840px) {
+  div.stage > div.shell {
+    padding-block: 56px 10px;
+  }
+
+  .stage section.panel {
+    gap: 8px;
+    padding: 14px;
+  }
+
+  .panel :global(.page-title) {
+    margin: 0;
+    font-size: clamp(1.25rem, 5.6vw, 1.5rem);
+    line-height: 1.2;
+  }
+
+  .panel :global(.page-subtitle) {
+    margin: 4px 0 0;
+    font-size: .88rem;
+    line-height: 1.4;
+  }
+
+  .panel :global(.auth-primary-form) {
+    gap: 8px;
+  }
+
+  .panel :global(.form-group) {
+    gap: 3px;
+    margin: 0;
+  }
+
+  .panel :global(.meta) {
+    margin: 0;
+  }
+}

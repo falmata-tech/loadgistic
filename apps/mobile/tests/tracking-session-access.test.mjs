@@ -22,6 +22,20 @@ test('guest uses one memory-only load with a dedicated header and no email list 
 test('absolute five-minute access expires without refresh or user activity extending it',async()=>{
  const x=setup();await x.controller.open(token,code);x.advance(299999);await x.controller.read(id);assert.equal(x.controller.snapshot().sessionId,id);x.advance(1);x.controller.expire();assert.equal(x.controller.snapshot().session,null);assert.equal(x.controller.snapshot().sessionId,null);await assert.rejects(x.controller.read(id));assert.equal(x.calls.filter(call=>call.path==='/api/tracking/access'&&call.options?.body).length,1);
 });
+test('guest unlock passes the visit ID and only an explicit authorized reopen posts activity',async()=>{
+ const x=setup();
+ await x.controller.open(token,code,other);
+ assert.equal(x.calls[0].options.body.openId,other);
+ await x.controller.read(id);
+ assert.equal(x.calls.filter(call=>call.path==='/api/tracking/activity').length,0);
+ await x.controller.recordReopen(other,other);
+ assert.equal(x.calls.filter(call=>call.path==='/api/tracking/activity').length,0);
+ await x.controller.recordReopen(id,other);
+ assert.deepEqual(x.calls.at(-1),{path:'/api/tracking/activity',options:{body:{action:'GUEST_OPEN',sessionId:id,openId:other},trackingGrant:grant}});
+ x.advance(300000);
+ await x.controller.recordReopen(id,other);
+ assert.equal(x.calls.filter(call=>call.path==='/api/tracking/activity').length,1);
+});
 test('logout and background discard late reads; resume performs fresh authorization before display',async()=>{
  const x=setup();await x.controller.open(token,code);let resolve;x.port.request=(path,options)=>options?.method==='DELETE'?Promise.resolve({ok:true}):new Promise(done=>{resolve=()=>done({ok:true,data:view()});});const reading=x.controller.read(id);await x.controller.clear();resolve();await assert.rejects(reading);assert.equal(x.controller.snapshot().session,null);
  const y=setup();await y.controller.open(token,code);y.controller.setForeground(false);assert.equal(y.controller.snapshot().session,null);let resume;y.port.request=()=>new Promise(done=>resume=done);y.controller.setForeground(true);assert.equal(y.controller.snapshot().session,null);resume({ok:true,data:view()});await new Promise(done=>setImmediate(done));assert.equal(y.controller.snapshot().session.id,id);
@@ -53,6 +67,24 @@ test('native shipment reference search accepts only the exact POST without URL p
  for(const method of ['GET','HEAD','DELETE'])assert.equal(trackingSessionApiPathAllowed(path,method),false);
  assert.equal(trackingSessionApiPathAllowed(path+'?reference=example','POST'),false);
  assert.equal(trackingSessionApiPathAllowed(path+'/extra','POST'),false);
+});
+
+test('native Tracking requests proof provenance only on the exact manager read',()=>{
+ const detail=`/api/tracking/sessions/${id}`;
+ const manager=detail+'?view=manager&proofCapture=1';
+ assert.equal(trackingSessionApiPathAllowed(manager,'GET'),true);
+ assert.equal(trackingSessionApiPathAllowed(manager,'POST'),false);
+ for(const query of ['?proofCapture=1','?view=manager&proofCapture=2','?view=manager&proofCapture=1&proofCapture=1'])
+  assert.equal(trackingSessionApiPathAllowed(detail+query,'GET'),false);
+});
+test('native activity routes accept only one exact subject, an optional cursor and reviewed methods',()=>{
+ const path='/api/tracking/activity';
+ assert.equal(trackingSessionApiPathAllowed(path,'POST'),true);
+ assert.equal(trackingSessionApiPathAllowed(path+`?sessionId=${id}`,'GET'),true);
+ assert.equal(trackingSessionApiPathAllowed(path+`?shipmentId=${id}&cursor=${other}`,'GET'),true);
+ for(const [suffix,method] of [['','GET'],['?','POST'],[`?sessionId=${id}`,'POST'],[`?sessionId=${id}&shipmentId=${id}`,'GET'],[`?cursor=${id}`,'GET'],[`?sessionId=${id}&cursor=invalid`,'GET'],[`?sessionId=${id}&grant=private`,'GET']])assert.equal(trackingSessionApiPathAllowed(path+suffix,method),false,suffix);
+ assert.equal(trackingSessionApiPathAllowed(`/api/tracking/sessions/${id}?view=manager&activity=1`,'GET'),true);
+ assert.equal(trackingSessionApiPathAllowed(`/api/tracking/sessions/${id}?activity=1`,'GET'),false);
 });
 
 test('native normal review is an exact authenticated POST path without query or guest-header variants',()=>{

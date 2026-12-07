@@ -1,3 +1,4 @@
+import {auditOpenShipmentTask} from './audit-helpers';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink,trackingFixtureLoopback} from './tracking-session-fixtures';
 import {auditDeleteVehicles} from './audit-helpers';
 import {test,expect as baseExpect} from './browser-test';
@@ -42,15 +43,18 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   const shipment=await createProviderShipment(actor,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId:vehicles[0],originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:checked(await service.from('place_catalog').select('id').eq('normalized_name','dire dawa').limit(1).single()).id,cargoSummary:'Original audit cargo',customerEmail:email,trackingMode:'LOCATION_AND_STATUS'});shipmentId=shipment.id;
   await updateProviderShipmentStatus(drivers[0],shipment.id,'TO_PICKUP','Travelling to pickup',null,{locationArea:'Around Addis Ababa',approximateLat:String(origin.latitude),approximateLng:String(origin.longitude),locationPrecisionKm:'10',locationSource:'DEVICE_OBSCURED'});
   phase('PROVIDER_CORRECTION');await auditLogin(page,actor.email,`/app/provider-shipments/${shipment.id}`);
-  await page.getByRole('button',{name:'Edit details',exact:true}).click();const correction=page.getByRole('dialog',{name:'Correct Tracking details',exact:true});
+  await auditOpenShipmentTask(page,'Shipment details');await page.getByRole('button',{name:'Edit details',exact:true}).click();const correction=page.getByRole('dialog',{name:'Correct Tracking details',exact:true});
   await correction.getByRole('textbox',{name:'Cargo summary',exact:true}).fill('Corrected audit cargo');await correction.getByLabel('Reason',{exact:true}).fill('Correct the agreed cargo description');
   await correction.getByRole('button',{name:'Save correction'}).click();await expect(page.getByText('Tracking updated. Earlier events are retained.',{exact:true})).toBeVisible();
-  await expect(page.locator('.provider-shipment-summary')).toContainText('Corrected audit cargo');
-  phase('ACTIVE_RETIREMENT_DENIED');await page.goto(`/app/fleet/${vehicles[0]}`,{waitUntil:'domcontentloaded'});await page.getByRole('link',{name:'Vehicle details',exact:true}).click();await page.getByRole('button',{name:'Retire vehicle',exact:true}).click();const retirement=page.getByRole('dialog',{name:'Retire vehicle',exact:true});
+  await expect(page.locator('.page-header')).toContainText('Corrected audit cargo');
+  phase('ACTIVE_RETIREMENT_DENIED');await page.goto(`/app/fleet/${vehicles[0]}?vehicleQuery=Toyota&truckPage=2`,{waitUntil:'domcontentloaded'});await page.getByRole('link',{name:'Vehicle details',exact:true}).click();await page.getByRole('button',{name:'Retire vehicle',exact:true}).click();const retirement=page.getByRole('dialog',{name:'Retire vehicle',exact:true});
   await retirement.getByLabel('Reason',{exact:true}).fill('Truck should leave service');await retirement.getByRole('checkbox').check();await retirement.getByRole('button',{name:'Retire vehicle',exact:true}).click();
   // Wait for the streamed workspace after the denied POST redirects; the
   // loading shell is not the completed retirement response.
   await expect(page.getByText('Resolve active Tracking before changing or retiring this vehicle.',{exact:true})).toBeVisible({timeout:20000});
+  expect(new URL(page.url()).pathname).toBe('/app/fleet/'+vehicles[0]);
+  expect(new URL(page.url()).searchParams.get('vehicleQuery')).toBe('Toyota');
+  expect(new URL(page.url()).searchParams.get('truckPage')).toBe('2');
   expect(checked(await service.from('vehicles').select('active').eq('id',vehicles[0]).single()).active).toBe(true);
   phase('GUEST_SCOPE');diagnostics.activeOwnerRecipients=checked(await service.from('provider_tracking_recipients').select('id').eq('shipment_id',shipment.id).eq('recipient_email',email).eq('recipient_role','OWNER').is('revoked_at',null)).length;
   diagnostics.activeShipperGrants=checked(await service.from('shipment_party_grants').select('id').eq('shipment_id',shipment.id).eq('party_role','SHIPPER').is('revoked_at',null)).length;
@@ -71,29 +75,13 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   const operationsMap=page.getByTestId('tracking-map-workspace');
   await expectTrackingOverlaysContained(operationsMap);
   await expect(operationsMap.locator('.tracking-progress-float')).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Status timeline',exact:true})).toHaveCount(1);
-  expect(await operationsMap.evaluate((map:HTMLElement)=>{
-   const record=map.closest('.admin-operation-record-page');
-   const heading=record?.querySelector('.page-header')?.getBoundingClientRect();
-   const details=record?.querySelector('.admin-operation-record-card')?.getBoundingClientRect();
-   const bounds=map.getBoundingClientRect();
-   return Boolean(heading&&details&&heading.bottom<=bounds.top&&bounds.bottom<=details.top);
-  })).toBe(true);
+  await expect(page.locator('.admin-operation-timeline')).not.toBeVisible();
+  await expect(page.getByRole('button',{name:'Record details',exact:true})).toBeVisible();
   await page.screenshot({path:path.join(snapshots,`${info.project.name}-admin-map.png`),fullPage:true,scale:'css'});
+  await auditOpenShipmentTask(page,'Record details');
   const replacement=checked(await service.from('vehicles').select('platform_number').eq('id',vehicles[1]).single());
   const reassignVehicle=page.getByRole('button',{name:'Change vehicle',exact:true});
-  const viewport=page.viewportSize();
-  if(viewport&&viewport.width<=760){
-   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
-   // A wheel over the page gutter exercises normal scrolling beside Leaflet.
-   await page.mouse.move(4,Math.floor(viewport.height/2));
-   await page.mouse.wheel(0,Math.floor(viewport.height*.64));
-   await expect.poll(()=>reassignVehicle.evaluate((control:HTMLElement)=>{
-    const rect=control.getBoundingClientRect();
-    const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-    return window.scrollY>0&&Boolean(hit&&control.contains(hit));
-   })).toBe(true);
-  }
+  await expect(reassignVehicle).toBeVisible();
   phase('OPERATIONS_REASSIGN');await reassignVehicle.click();const reassign=page.getByRole('dialog',{name:'Reassign Tracking',exact:true});
   await reassign.getByLabel('Replacement vehicle number').fill(replacement.platform_number);await reassign.getByLabel('Reason',{exact:true}).fill('The replacement truck takes over');
   await reassign.getByRole('button',{name:'Save reassignment'}).click();await expect(page.getByText('Tracking updated. Earlier events are retained.',{exact:true})).toBeVisible();
@@ -111,13 +99,14 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   await page.getByRole('link',{name:/^Retired vehicles/}).click();const retired=page.getByRole('region',{name:'Retired vehicles'});await retired.getByText('Restore vehicle',{exact:true}).first().click();
   const restore=page.getByRole('dialog',{name:'Restore vehicle',exact:true});await restore.getByLabel('Reason',{exact:true}).fill('Return this truck to service');await restore.getByRole('checkbox').check();await restore.getByRole('button',{name:'Restore vehicle',exact:true}).click();
   await expect(page.getByText('Vehicle restored. Assign a Driver and publish fresh capacity when ready.',{exact:true})).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/app/fleet/'+vehicles[0]);
   const last=checked(await service.from('capacities').select('market_status').eq('vehicle_id',vehicles[0]).order('updated_at',{ascending:false}).limit(1).single());expect(last.market_status).toBe('OFF_DUTY');
   phase('PROVIDER_CANCEL_DENIED');await page.goto(`/app/provider-shipments/${shipment.id}`,{waitUntil:'domcontentloaded'});const cancel=page.getByRole('dialog',{name:'Cancel Tracking',exact:true});await expect(page.getByRole('button',{name:'Cancel Tracking',exact:true})).toHaveCount(0);
   const current=checked(await service.from('provider_shipments').select('updated_at').eq('id',shipment.id).single());
   const deniedCancel=await page.request.post(`/api/provider-shipments/${shipment.id}/recovery`,{form:{action:'CANCEL',confirm:'CANCEL',reason:'The customer cancelled this work',revision:current.updated_at},maxRedirects:0});
   expect(deniedCancel.status()).toBe(303);expect(new URL(deniedCancel.headers().location).searchParams.get('error')).toBe('Ask the team to review and release this agreed tracking session.');
   expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipment.id).single()).operational_status).not.toBe('CANCELLED');
-  phase('INVESTIGATED_CANCEL');await auditLogin(page,'admin@loadgistic.local',`/admin/operations/tracking/${shipment.id}`);await page.getByRole('button',{name:'Cancel Tracking',exact:true}).click();
+  phase('INVESTIGATED_CANCEL');await auditLogin(page,'admin@loadgistic.local',`/admin/operations/tracking/${shipment.id}`);await auditOpenShipmentTask(page,'Record details');await page.getByRole('button',{name:'Cancel Tracking',exact:true}).click();
   await cancel.getByLabel('Reason',{exact:true}).fill('Investigated and confirmed the customer cancellation');await cancel.getByRole('checkbox').check();await cancel.getByRole('button',{name:'Cancel Tracking',exact:true}).click();
   await expect(page.getByText('Tracking cancelled. Guest access has ended.',{exact:true})).toBeVisible({timeout:20000});
   await auditLogin(page,actor.email,`/app/provider-shipments/${shipment.id}`);await expect(page.getByRole('region',{name:'Shipment progress'}).getByText('Cancelled',{exact:true})).toBeVisible();

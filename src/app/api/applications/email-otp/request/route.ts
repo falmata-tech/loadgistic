@@ -1,4 +1,4 @@
-import {networkReturnIntent} from '@/lib/network-return-intent.js';
+import {networkAuthContinuation} from '@/lib/network-return-intent.js';
 import {NextRequest,NextResponse} from 'next/server.js';
 import {
   MANAGED_AUTH_CODE_SENT,MANAGED_AUTH_UNAVAILABLE,managedAuthCallbackUrl,normalizeManagedAuthEmail
@@ -31,7 +31,7 @@ export async function POST(request:NextRequest){
   const email=normalizeManagedAuthEmail(text(form,'email'));
   const audience=signupAudience(text(form,'audience'));
   const from=signupEntry(text(form,'from'));
-  const continuation=audience==='EXISTING'&&from==='shared-capacity'?networkReturnIntent(text(form,'continue')):'';
+  const continuation=networkAuthContinuation(audience,from,text(form,'continue'));
   if(!email)return redirectAccess(request,'error','Enter a valid email address.','',audience,from,continuation);
   const clientRate=await checkRateLimit(requestKey(request,'managed-account-email-request'),10,10*60_000);
   const accountRate=await checkRateLimit(`managed-account-email-request:${email}`,5,10*60_000);

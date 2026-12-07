@@ -23,7 +23,7 @@ export default async function FeaturedTransportersPage(){
     if(!/^SUPABASE_(?:PUBLIC_FEATURED|PUBLIC_SPONSORS|FEATURED_(?:TRUCKS|CAPACITY|DRIVERS))_FAILED$/.test(category)
       &&category!=='SUPABASE_PUBLIC_FEATURED_SLOTS_FAILED')throw error;
     console.error(category);
-    return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><section className="container regional-expo-shell"><h1><Text message={FEATURED_PUBLIC_HEADING}/></h1><p role="alert"><Text message="Featured is unavailable right now. Please try again."/></p><div className="actions"><FeaturedRetry/><Link className="button secondary" href="/"><Text message="Find capacity"/></Link></div></section></main></>;
+    return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><section className="container regional-expo-shell"><h1><Text message={FEATURED_PUBLIC_HEADING}/></h1><p role="alert"><Text message="Featured is unavailable right now. Please try again."/></p><div className="actions"><FeaturedRetry/><Link className="button secondary" href="/?view=directory"><Text message="Discover Transporters"/></Link></div></section></main></>;
   }
-  return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><h1 className="sr-only"><Text message={FEATURED_PUBLIC_HEADING}/></h1><FeaturedProviderSection feature={featured} hideExamples={hideExamples}/></main></>;
+  return <><PublicHeader user={user}/><main className="public-app-page featured-workspace-page"><FeaturedProviderSection feature={featured} hideExamples={hideExamples}/></main></>;
 }

@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {dateOnly} from './date-calendar.js';
 
 const date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable();
 const fact=z.object({verified:z.boolean(),reviewedAt:z.string().nullable(),expiresOn:date});
@@ -31,7 +32,7 @@ export const providerPublicationSchema=z.object({canPublish:z.boolean(),liveTruc
 export const authorityConfirmationSchema=z.object({
   factKind:z.enum(['OWNERSHIP','PERMISSION','OPERATING_LICENCE']),
   contextRevision:z.string().regex(/^[a-f0-9]{64}$/),
-  holderBasis:z.enum(['OWNED','FINANCED']).optional(),expiresOn:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  holderBasis:z.enum(['OWNED','FINANCED']).optional(),expiresOn:z.string().refine(value=>Boolean(dateOnly(value))).optional(),
   reviewNote:z.string().trim().min(5).max(500)
 }).strict().superRefine((value,context)=>{
   if(value.factKind==='OPERATING_LICENCE'&&!value.holderBasis)context.addIssue({code:z.ZodIssueCode.custom,message:'AUTHORITY_HOLDER_BASIS_REQUIRED'});

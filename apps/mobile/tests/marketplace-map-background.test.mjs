@@ -67,7 +67,8 @@ function trackingEntry(token){
  const port={now:()=>1800000000000,changed(){},request:async(path,options)=>{requests.push({path,options});if(failure)throw Object.assign(Error('Synthetic denied'),{status:401});return path==='/api/tracking/access'&&options?.body?{ok:true,data:{session:trackingView(),grant:'private.grant',expiresAt:new Date(1800000300000).toISOString()}}:{ok:true,data:trackingView()};}};
  const controller=createTrackingSessionController(port);
  const screen=render.compile('../src/screens/visitor-tracking.tsx',{
-  'react-native':native,'expo-router':{useLocalSearchParams:()=>({linkToken:token})},'../session/tracking-session-provider':{useTrackingSession:()=>({controller,snapshot:controller.snapshot()})},'../localization/provider':language,
+  'react-native':native,'expo-router':{useLocalSearchParams:()=>({linkToken:token}),useIsFocused:()=>true},'expo-crypto':{randomUUID:()=>shipmentId},'../session/tracking-session-provider':{useTrackingSession:()=>({controller,snapshot:controller.snapshot()})},'../localization/provider':language,
+  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../components/workspace-task':{WorkspaceTaskHeader:'WorkspaceTaskHeader'},
   '../components/ui':ui,'../api/tracking':{statusLabel:value=>value},'../components/tracking-workspace':{TrackingWorkspace:'TrackingWorkspace'},'../components/tracking-map':{TrackingMap:'TrackingMap'},
   '../components/map-platform':{Map:'Map',Camera:'Camera'},'../components/map-style':{mapStyle:{}},'../../../../src/lib/tracking-refresh-policy.js':refreshPolicy
  });
@@ -95,14 +96,14 @@ test('both credentials and retry remain usable over the empty map without an ema
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'),undefined);
  find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code').props.onChangeText('ABCD-EF23');entry.fail();
  tree=entry.render();find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.onPress();await settle();
- assert.deepEqual(entry.requests[0],{path:'/api/tracking/access',options:{body:{linkToken,code:'ABCDEF23'}}});
+ assert.deepEqual(entry.requests[0],{path:'/api/tracking/access',options:{body:{linkToken,code:'ABCDEF23',openId:shipmentId}}});
  tree=entry.render();assert.ok(find(tree,item=>item.type==='Map'));assert.ok(find(tree,item=>item.type==='ErrorText'&&item.props.message==='This Tracking link or code is unavailable. Check both and try again.'));assert.equal(entry.queries(),0);
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code').props.value,'ABCD-EF23');
  assert.equal(find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.busy,false);
  entry.recover();find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.onPress();await settle();tree=entry.render();
  assert.ok(find(tree,item=>item.type==='TrackingWorkspace'));assert.equal(find(tree,item=>item.type==='Map'),undefined);
  assert.equal(entry.queries(),0,'unlock returns one authorized session rather than mounting an email shipment list');
- assert.equal(entry.requests.length,2);assert.ok(entry.requests.every(request=>request.path==='/api/tracking/access'));
+ assert.equal(entry.requests.length,2);assert.deepEqual(entry.requests[1],entry.requests[0]);
 });
 
 test('checking an exact-session resume and background pause retain the neutral map without private markers',async()=>{
@@ -130,6 +131,7 @@ function capacityScreen(){
   '../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},
   '../api/public-capacity':{loadCapacity:async()=>{},loadSharedCapacity:async()=>{}},'../../../../src/lib/transporter-search.js':transporterSearch,
   '../map/capacity-refresh':capacityRefresh,
+  '../components/business-documents':{BusinessDocuments:'BusinessDocuments'},
   '../components/business-partners':{BusinessPartners:'BusinessPartners'},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../navigation/network-return':{},'../navigation/destinations':navigation,
   '../api/business-workspaces':{loadBusinessCapacity:()=>{throw Error('business-only loader used by public Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/ui':ui
@@ -142,7 +144,7 @@ test('Capacity keeps the map full height with search and vehicle filters after t
  const tabs=nodes(tree).filter(({node})=>node.props.accessibilityRole==='tab');
  const intro=tabs[0].ancestors.at(-2);
  const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
- assert.deepEqual(introductionText.map(({node})=>node.props.children),[],'visitor tabs use the space above the map');
+ assert.deepEqual(introductionText.map(({node})=>node.props.children),[capacityIntroduction.privatePreviewTitle,capacityIntroduction.privatePreviewDescription]);
  assert.equal(tabs.length,2);
  for(const {node} of tabs)assert.ok(style(node).minHeight>=44,'map choices keep a useful touch target');
  const workspace=find(tree,item=>item.props.testID==='capacity-map-workspace');

@@ -28,7 +28,7 @@ export function useFileSelection() {
  useEffect(() => () => { void removeSelection(current.current).catch(() => undefined); }, []);
  return { file, setFile: replace };
 }
-export function FilePicker({ file, onChange, imagesOnly = false, disabled = false }: { file: SelectedFile | null; onChange: (file: SelectedFile | null) => void; imagesOnly?: boolean; disabled?: boolean }) {
+export function FilePicker({ file, onChange, imagesOnly = false, disabled = false, compact = false }: { file: SelectedFile | null; onChange: (file: SelectedFile | null) => void; imagesOnly?: boolean; disabled?: boolean; compact?: boolean }) {
  const {t}=useLanguage();
  const [error, setError] = useState(''), [busy, setBusy] = useState(false), lock = useRef(false), mounted = useRef(true);
  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -43,7 +43,7 @@ export function FilePicker({ file, onChange, imagesOnly = false, disabled = fals
   } catch { if (mounted.current) setError(t('Could not open this file. Please choose it again.')); }
   finally { lock.current = false; if (mounted.current) setBusy(false); }
  }
- return <View style={{ gap: 8 }}><Copy>{imagesOnly ? t('JPG, PNG or WebP photo') : t('JPG, PNG, WebP or PDF')} · {t('Up to 4 MB')}</Copy>{file && <Copy>{file.name}</Copy>}<Button secondary label={file ? t('Choose another file') : t('Choose file')} onPress={() => { void choose(); }} busy={busy} disabled={disabled} />{file && <Button secondary message="Remove selected file" disabled={disabled || busy} onPress={() => onChange(null)} />}<ErrorText message={error} /></View>;
+ return <View style={{ gap: 8 }}>{!compact&&<Copy>{imagesOnly ? t('JPG, PNG or WebP photo') : t('JPG, PNG, WebP or PDF')} · {t('Up to 4 MB')}</Copy>}{file && <Copy>{file.name}</Copy>}<Button secondary compact={compact} label={file ? t('Choose another file') : t('Choose file')} onPress={() => { void choose(); }} busy={busy} disabled={disabled} />{file && <Button secondary compact={compact} message="Remove selected file" disabled={disabled || busy} onPress={() => onChange(null)} />}<ErrorText message={error} /></View>;
 }
 type FileData = { base64: string; mimeType: string };
 export function PrivateFile({ load, label, title, imageLabel, closeLabel, compact }: { load: () => Promise<unknown>; label?: string; title?: string; imageLabel?: string; closeLabel?: string; compact?: boolean }) {
@@ -70,7 +70,7 @@ export function PrivateFile({ load, label, title, imageLabel, closeLabel, compac
    if (!await Sharing.isAvailableAsync()) throw new Error('File sharing is unavailable on this device.');
    const temporary = new File(Paths.cache, `loadgistic-document-${Date.now()}.pdf`); cleanup = () => { if (temporary.exists) temporary.delete(); };
    temporary.write(data.base64, { encoding: 'base64' });
-   await Sharing.shareAsync(temporary.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Open your document' });
+   await Sharing.shareAsync(temporary.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Open document') });
   } catch (error) { setError(error instanceof Error ? error.message : 'Could not open the document.'); }
   finally { cleanup?.(); lock.current = false; setBusy(false); setData(null); }
  }

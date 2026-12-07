@@ -1,0 +1,45 @@
+.viewerRow {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid #d7dfeb;
+  padding-bottom: 12px;
+}
+
+.identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspaceRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.rowAction {
+  justify-self: end;
+}
+
+@media (max-width: 480px) {
+  .viewerRow {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+
+  .viewerRow > .rowAction {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .workspaceRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .workspaceRow > .rowAction {
+    justify-self: start;
+  }
+}

@@ -2,6 +2,11 @@
   "comment": "Reviewed intentional opt-in and one-project skips. Any new skip requires explicit inventory review; release shards fail closed.",
   "allowed": [
     {
+      "file": "account-details.spec.ts",
+      "title": "all provider Account sections stay visible at 320px in every locale",
+      "project": "mobile-chromium"
+    },
+    {
       "file": "account-read-first.spec.ts",
       "title": "Account shows saved facts, explicit editing, isolated tasks and reversible navigation",
       "project": "mobile-chromium"
@@ -103,7 +108,37 @@
     },
     {
       "file": "cargo-photo-business-reads.spec.ts",
-      "title": "private cargo photo request goes from a broker’s map to the assigned driver and back to permitted staff",
+      "title": "private cargo photo request goes from a broker\u2019s map to the assigned driver and back to permitted staff",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "directory-loading.spec.ts",
+      "title": "signed-in Expo Discover Back returns to the vehicle and its searched fleet",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "directory-loading.spec.ts",
+      "title": "signed-in Expo Discover Back returns to the vehicle and its searched fleet",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "directory-loading.spec.ts",
+      "title": "Discover shows the map loading bar and recovers after a failed read on expo",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "directory-loading.spec.ts",
+      "title": "Discover shows the map loading bar and recovers after a failed read on expo",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "directory-loading.spec.ts",
+      "title": "Discover cancels filter drafts, restores focus and clears an unmatched search on expo",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "directory-loading.spec.ts",
+      "title": "Discover cancels filter drafts, restores focus and clears an unmatched search on expo",
       "project": "mobile-chromium"
     },
     {
@@ -252,6 +287,16 @@
       "project": "mobile-chromium"
     },
     {
+      "file": "partner-invites.spec.ts",
+      "title": "Expo opens a transporter invitation and preserves it while starting business signup",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "partner-invites.spec.ts",
+      "title": "Expo opens a transporter invitation and preserves it while starting business signup",
+      "project": "mobile-chromium"
+    },
+    {
       "file": "play-review-business.spec.ts",
       "title": "Play reviewer owner and teammate use one private business workspace through the Expo UI",
       "project": "mobile-chromium"
@@ -394,6 +439,56 @@
     {
       "file": "preferred-corridor-parity.spec.ts",
       "title": "the Expo private preview opens the planned reservation link and rejects an invalid scope",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "directory-vehicle-coverage.spec.ts",
+      "title": "Expo Discover keeps the listed vehicle available without a marker and shows the preferred area",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "directory-vehicle-coverage.spec.ts",
+      "title": "Expo Discover keeps the listed vehicle available without a marker and shows the preferred area",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile business documents isolate type and reconcile a lost committed response",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile workspace conflict shows authoritative fields and requires reopening",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile workspace creation recovers the exact committed workspace after a lost response",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile new Support chat recovers one committed conversation after response loss",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile vehicle sharing holds unknown decisions and rereads the exact saved grants",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile uninterrupted browser creates workspace, submits evidence and opens Support",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-compact-tasks.spec.ts",
+      "title": "native vehicle editing is a focused task and a saved readback never repeats its write",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-compact-tasks.spec.ts",
+      "title": "native privacy actions open focused blocked transporters and restore a locally hidden profile",
       "project": "desktop-chromium"
     }
   ]

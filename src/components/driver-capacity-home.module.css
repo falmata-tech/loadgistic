@@ -1,0 +1,185 @@
+:global(.capacity-home-page) .console.console {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(220px, 1fr) auto;
+  gap: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  overflow: visible;
+  background: var(--surface);
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-map-header) {
+  position: static;
+  grid-row: 1;
+  width: auto;
+  padding: 8px 12px 0;
+}
+
+.statusStrip,
+.locationLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  padding: 6px 8px;
+  color: var(--muted);
+  font-size: .76rem;
+}
+
+.statusStrip strong {
+  color: var(--ink);
+  font-size: .92rem;
+}
+
+.locationLine {
+  grid-row: 4;
+  padding-inline: 12px;
+}
+
+.locationLine svg {
+  width: 16px;
+  flex: none;
+  color: var(--blue);
+}
+
+.signalReview {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.signalReview :is(p, h3, ul) { margin: 0; }
+.signalReview .reviewValue { font-size: 1rem; font-weight: 750; }
+.signalReview h3 { font-size: .9rem; margin-top: 6px; }
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) {
+  position: static;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  width: auto;
+  max-height: none;
+  padding: 8px 12px;
+  gap: 6px;
+  overflow: visible;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) :is(button, a) {
+  display: inline-flex;
+  width: auto;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 9px;
+  text-align: left;
+  color: var(--ink);
+  font-size: .8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: none;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) :is(button, a) > span {
+  display: grid;
+  line-height: 1.2;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) small {
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) strong {
+  display: none;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) svg {
+  flex: none;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-layout) {
+  position: relative;
+  inset: auto;
+  grid-row: 3;
+  min-height: 220px;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-map .leaflet-top.leaflet-left) {
+  top: 6px;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-map .capacity-map-key) {
+  display: flex;
+  width: auto;
+  bottom: 18px;
+  max-width: calc(100% - 20px);
+  gap: 4px 8px;
+  font-size: .6rem;
+}
+
+:global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
+  position: static;
+  grid-row: 4;
+  width: auto;
+  margin: 6px 12px;
+  box-shadow: none;
+}
+
+:global(.capacity-home-page) .console.console.console > :global(.cargo-photo-panel) {
+  position: static;
+  align-self: flex-start;
+  width: min(420px, calc(100% - 24px));
+  max-height: none;
+  margin: 0 12px 8px;
+  box-shadow: none;
+}
+
+@media (max-width: 530px) {
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-map-header) {
+    padding-inline: 8px;
+  }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-inline: 8px;
+  }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-summary-toolrail) :is(button, a) {
+    width: 100%;
+    padding-inline: 4px;
+  }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) {
+    grid-template-columns: 16px minmax(0, 1fr) auto auto;
+    margin-inline: 8px;
+  }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock--source) {
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+  }
+
+  :global(.capacity-home-page) .workspace.workspace.workspace :global(.capacity-location-dock) > :is(:global(.capacity-radius-action), :global(.button)) {
+    grid-column: auto;
+    grid-row: auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
+}

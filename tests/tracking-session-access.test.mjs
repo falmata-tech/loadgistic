@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import ts from 'typescript';
 import {z} from 'zod';
 import {createTrackingSessionCredentials,trackingSessionCredentialDigests,createSessionToken,providerTrackingRecipientDigest} from '../src/lib/security.js';
-import {issueTrackingLinkGrant,parseTrackingLinkGrant,TRACKING_LINK_GRANT_COOKIE,TRACKING_LINK_GRANT_MS} from '../src/lib/tracking-sessions/grant.js';
+import {issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE,TRACKING_LINK_GRANT_MS} from '../src/lib/tracking-sessions/grant.js';
+import {trackingBrowserGrantHeader} from '../src/lib/tracking-sessions/client.ts';
 import {trackingMapLocation} from '../src/lib/tracking-map.js';
 import {mutationOriginAllowed} from '../src/lib/origin.js';
 import {dateOnly} from '../src/lib/date-calendar.js';
@@ -93,14 +95,43 @@ test('Tracking issue port sends only keyed digests, authenticated actor and boun
 
 test('guest port strips manager/proof capability fields and revalidates exact session, expiry and location authority',async()=>{
  let raw={...rawGuest(),state:'CONNECTED',shipmentId:other,shipment:shipment()},calls=0;
+ raw.shipment.events[0].proof_capture_verification='CAMERA_ONLY';
  const service=trackingSessionService({rpc:async()=>{calls++;return{data:raw,error:null};}});
  const shared=await service.guest(credentials,id);
  assert.equal(shared.session.workspaceId,null);assert.deepEqual(shared.session.links,[]);assert.equal(Object.values(shared.session.capabilities).some(Boolean),false);
  assert.equal(Object.hasOwn(shared.session.tracking.events[0],'hasProof'),false);assert.equal(shared.session.tracking.location.source,'MOBILE');assert.equal(shared.session.tracking.location.radiusKm,20);
+ assert.equal(Object.hasOwn(shared.session.tracking.events[0],'proofCaptureVerification'),false);
  raw={...raw,shipment:{...shipment(),can_view_location:false}};assert.equal((await service.guest(credentials,id)).session.tracking.location,null);
  raw={...raw,id:actor};await assert.rejects(service.guest(credentials,id),/TRACKING_ACCESS_DENIED/);raw={...raw,id};
  await assert.rejects(service.guest(credentials,other),/TRACKING_ACCESS_DENIED/);
  raw={...raw,expiresAt:new Date(Date.now()-1).toISOString()};await assert.rejects(service.guest(credentials,id),/TRACKING_ACCESS_DENIED/);assert.equal(calls,5);
+});
+
+test('only opted-in Tracking managers with proof access see camera provenance for saved proofs',async()=>{
+ const record=shipment(),event=record.events[0];
+ record.events=[{...event,proof_capture_verification:'CAMERA_ONLY'},
+  {...event,id:other,proof_capture_verification:null},{...event,id,has_proof:false,proof_capture_verification:'CAMERA_ONLY'}];
+ const raw={...rawManager(),state:'CONNECTED',shipmentId:other,shipment:record};
+ raw.capabilities.canReadProof=true;
+ const h=httpRuntime(),service=trackingSessionService({rpc:async()=>({data:raw,error:null})});
+ h.state.actor=actor;
+ h.service.detail=service.detail;
+ const read=async query=>{
+  const response=await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+query),'DETAIL',{sessionId:id});
+  assert.equal(response.status,200);
+  return (await response.json()).data.tracking.events;
+ };
+ for(const query of ['?view=manager','?proofCapture=1']){
+  const events=await read(query);
+  assert.deepEqual(events.map(item=>item.hasProof),[true,true,false]);
+  assert.ok(events.every(item=>!Object.hasOwn(item,'proofCaptureVerification')));
+ }
+ const query='?view=manager&proofCapture=1';
+ const events=await read(query);
+ assert.equal(events[0].proofCaptureVerification,'CAMERA_ONLY');
+ assert.ok(events.slice(1).every(item=>!Object.hasOwn(item,'proofCaptureVerification')));
+ raw.capabilities.canReadProof=false;
+ assert.ok((await read(query)).every(item=>!Object.hasOwn(item,'hasProof')&&!Object.hasOwn(item,'proofCaptureVerification')));
 });
 
 test('manager ports reject changed session/workspace identity in the RPC response',async()=>{
@@ -189,18 +220,21 @@ test('new SQL sessions begin at revision0 and remain readable after their first 
 });
 
 function httpRuntime(){
- const calls=[],state={actor:null,originAllowed:true,scopeAllowed:true,revoked:false,proofAllowed:true};
+ const calls=[],state={actor:null,originAllowed:true,scopeAllowed:true,revoked:false,proofAllowed:true,afterProofRead:null};
  const consume=async(key,limit,windowMs)=>{calls.push(['limit',key,limit,windowMs]);return{allowed:key==='origin'?state.originAllowed:state.scopeAllowed,retryAfterSeconds:60};};
  const {checkOriginBeforeScopedLimit}=compile('src/lib/guest-rate-limit.js',{checkRateLimit:consume});
  const service={guest:async(...args)=>{calls.push(['guest',...args]);if(state.revoked)throw new TrackingSessionError('TRACKING_ACCESS_DENIED');return{session:{...rawManager(),workspaceId:null,capabilities:{canIssueLink:false,canRevokeLink:false,canAcceptProvider:false},links:[],tracking:null},expiresAt:new Date(Date.now()+600000).toISOString()};},detail:async(...args)=>{calls.push(['detail',...args]);return rawManager();},approve:async(...args)=>{calls.push(['approve',...args]);return rawManager();}};
+ service.activity=async(...args)=>{calls.push(['activity',...args]);return {events:[],nextCursor:null};};
+ service.recordOpen=async(...args)=>{calls.push(['recordOpen',...args]);return true;};
+ service.recordShare=async(...args)=>{calls.push(['recordShare',...args]);return true;};
  const proofBytes=Buffer.from('Synthetic proof transport bytes');
  service.proof=async(...args)=>{calls.push(['proof',...args]);if(!state.proofAllowed)throw new TrackingSessionError('FORBIDDEN');return{storage_path:'supabase://shipment-proof/synthetic-proof.png',mime_type:'image/png',original_name:'synthetic-proof.png'};};
  const {trackingSessionHttp}=compile('src/lib/tracking-sessions/http.ts',{
-  z,...contracts,TrackingSessionError,mutationOriginAllowed,checkOriginBeforeScopedLimit,requestKey:()=> 'origin',
+  z,...contracts,randomUUID,TrackingSessionError,mutationOriginAllowed,checkOriginBeforeScopedLimit,requestKey:()=> 'origin',
   businessBody:body.businessBody,BusinessHttpError:body.BusinessHttpError,businessActorIdentity:async()=>{calls.push(['actor']);if(!state.actor)throw new body.BusinessHttpError(401,'SIGN_IN_REQUIRED');return{id:state.actor};},businessLimit:async(...args)=>calls.push(['actorLimit',...args]),
   createTrackingSessionCredentials:()=>createTrackingSessionCredentials(environment),trackingSessionCredentialDigests:digest,
-  ...requestSchemas,issueTrackingLinkGrant,parseTrackingLinkGrant,TRACKING_LINK_GRANT_COOKIE,trackingSessionService:()=>service,
-  privateFilePayload,privateDocumentHeaders,readPrivateUpload:async reference=>{calls.push(['privateFile',reference]);return proofBytes;},
+  ...requestSchemas,issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantHeader,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE,trackingSessionService:()=>service,
+  privateFilePayload,privateDocumentHeaders,readPrivateUpload:async reference=>{calls.push(['privateFile',reference]);state.afterProofRead?.();return proofBytes;},
   process:{env:{NODE_ENV:'production',APP_URL:'https://loadgistic.example'}}
  });
  const access=(value={linkToken:credentials.linkToken,code:credentials.code},headers={})=>new Request('https://loadgistic.example/api/tracking-sessions/access',{method:'POST',headers:{'content-type':'application/json',...headers},body:typeof value==='string'?value:JSON.stringify(value)});
@@ -215,8 +249,26 @@ test('account proof binary and native base64 use the same exact-session authoriz
   if(format){assert.deepEqual(await response.json(),{ok:true,data:{mimeType:'image/png',base64:h.proofBytes.toString('base64')}});}
   else{assert.equal(response.headers.get('content-type'),'image/png');assert.equal(response.headers.get('x-content-type-options'),'nosniff');assert.deepEqual(Buffer.from(await response.arrayBuffer()),h.proofBytes);}
  }
- assert.deepEqual(h.calls.filter(call=>call[0]==='proof'),[['proof',actor,id,other],['proof',actor,id,other]]);
+ assert.deepEqual(h.calls.filter(call=>call[0]==='proof'),Array.from({length:4},()=>['proof',actor,id,other]));
  assert.equal(h.calls.filter(call=>call[0]==='privateFile').length,2);
+});
+
+test('proof transfer releases no binary or base64 bytes when access or the file changes during Storage read',async()=>{
+ for(const format of ['', '?format=base64']){
+  for(const changed of ['access','reference']){
+   const h=httpRuntime();h.state.actor=actor;
+   h.state.afterProofRead=()=>{
+    if(changed==='access'){h.state.proofAllowed=false;return;}
+    const original=h.service.proof;
+    h.service.proof=async(...args)=>({...await original(...args),storage_path:'supabase://shipment-proof/moved.png'});
+   };
+   const response=await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+'/proof/'+other+format),'PROOF',{sessionId:id,eventId:other});
+   assert.equal(response.status,changed==='access'?403:404);
+   assert.match(response.headers.get('cache-control'),/private, no-store/);
+   assert.equal((await response.json()).data,undefined);
+   assert.deepEqual(h.calls.map(call=>call[0]),['actor','proof','privateFile','proof']);
+  }
+ }
 });
 
 test('guest grants, denied accounts and malformed proof formats cannot reach private file bytes',async()=>{
@@ -282,6 +334,101 @@ test('every grant read revalidates revocation and cannot switch to another sessi
  assert.equal((await read(id)).status,200);const before=h.calls.filter(call=>call[0]==='guest').length;
  assert.equal((await read(other)).status,401);assert.equal(h.calls.filter(call=>call[0]==='guest').length,before);
  h.state.revoked=true;assert.equal((await read(id)).status,401);assert.equal(h.calls.filter(call=>call[0]==='guest').length,before+1);
+});
+
+test('activity reads and deliberate writes require the current authenticated record scope',async()=>{
+ const h=httpRuntime(),url='https://loadgistic.example/api/tracking/activity',openId=randomUUID();
+ const get=query=>h.run(new Request(url+query),'ACTIVITY');
+ const post=(input,headers={})=>h.run(new Request(url,{method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(input)}),'ACTIVITY');
+ assert.equal((await get('?sessionId='+id)).status,401);
+ assert.equal((await post({action:'OPEN',shipmentId:id,openId})).status,401);
+ h.state.actor=actor;
+ for(const query of ['?sessionId='+id+'&shipmentId='+other,'?shipmentId='+id+'&shipmentId='+other,'?shipmentId='+id+'&cursor=bad','?sessionId='+id+'&actorId='+actor]){
+  assert.equal((await get(query)).status,400);
+ }
+ assert.equal((await post({action:'OPEN',shipmentId:id,openId,actorId:other})).status,400);
+ assert.equal((await post({action:'OPEN',shipmentId:id,openId},{origin:'https://cross-site.example'})).status,403);
+ assert.equal(h.calls.some(call=>['activity','recordOpen','recordShare'].includes(call[0])),false);
+ const page=await get('?shipmentId='+id+'&cursor='+other);
+ assert.equal(page.headers.get('cache-control'),'private, no-store');
+ assert.deepEqual(await page.json(),{ok:true,data:{events:[],nextCursor:null}});
+ assert.deepEqual(h.calls.at(-1),['activity',actor,{shipmentId:id},other]);
+ assert.deepEqual((await (await post({action:'OPEN',shipmentId:id,openId})).json()).data,{recorded:true});
+ assert.deepEqual(h.calls.at(-1),['recordOpen',actor,{shipmentId:id},openId]);
+ assert.deepEqual((await (await post({action:'SHARE',sessionId:id,linkId:other,openId})).json()).data,{recorded:true});
+ assert.deepEqual(h.calls.at(-1),['recordShare',actor,id,other,openId]);
+ h.service.recordOpen=async()=>false;
+ assert.deepEqual((await (await post({action:'OPEN',shipmentId:id,openId})).json()).data,{recorded:false});
+ h.service.activity=async()=>{throw new TrackingSessionError('NOT_FOUND');};
+ assert.equal((await get('?shipmentId='+other)).status,404);
+});
+
+test('successful code unlock and explicit restored-grant entry record visits while refresh never records one',async()=>{
+ const h=httpRuntime(),openId=randomUUID();
+ const access=await h.run(h.access({linkToken:credentials.linkToken,code:credentials.code,openId}),'ACCESS');
+ assert.equal(access.status,200);
+ const {grant}= (await access.json()).data;
+ const headers={'x-loadgistic-tracking-grant':grant};
+ assert.equal(h.calls.find(call=>call[0]==='guest').at(-1),openId);
+ const get=await h.run(new Request('https://loadgistic.example/api/test',{headers}),'DETAIL',{sessionId:id});
+ assert.equal(get.status,200);assert.equal(h.calls.at(-1).length,3);
+ const enter=(sessionId,entryId=openId)=>h.run(new Request('https://loadgistic.example/api/tracking/activity',{
+  method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({action:'GUEST_OPEN',sessionId,openId:entryId})
+ }),'ACTIVITY');
+ const resumeId=randomUUID();
+ assert.deepEqual((await (await enter(id,resumeId)).json()).data,{recorded:true});
+ assert.equal(h.calls.at(-1).at(-1),resumeId);
+ const before=h.calls.filter(call=>call[0]==='guest').length;
+ assert.equal((await enter(other)).status,401);
+ assert.equal(h.calls.filter(call=>call[0]==='guest').length,before);
+ h.state.revoked=true;
+ assert.equal((await enter(id)).status,401);
+});
+
+test('activity service validates the bounded cursor projection and separates opens from ordinary detail reads',async()=>{
+ const calls=[],event={id:other,kind:'GUEST_OPENED',linkId:workspace,occurredAt:new Date().toISOString()};
+ let activity={events:[event],nextCursor:null};
+ const service=trackingSessionService({rpc:async(name,args)=>{
+  calls.push([name,args]);
+  if(name==='tracking_access_activity')return {data:activity,error:null};
+  if(name==='tracking_session_detail')return {data:{...rawManager(),capabilities:{...rawManager().capabilities,canManageRequest:true}},error:null};
+  if(name==='record_tracking_access_open'||name==='record_tracking_customer_share')return {data:false,error:null};
+  return {data:rawGuest(),error:null};
+ }});
+ assert.deepEqual(await service.activity(actor,{sessionId:id},other),activity);
+ assert.deepEqual(calls.at(-1),['tracking_access_activity',{actor_user_id:actor,target_session_id:id,target_shipment_id:null,page_cursor:other}]);
+ assert.equal(await service.recordOpen(actor,{shipmentId:other},workspace),false);
+ assert.deepEqual(calls.at(-1),['record_tracking_access_open',{actor_user_id:actor,target_session_id:null,target_shipment_id:other,open_id:workspace}]);
+ assert.equal(await service.recordShare(actor,id,other,workspace),false);
+ await service.guest(credentials,id);assert.equal(calls.at(-1)[0],'read_tracking_session_link');
+ await service.guest(credentials,id,workspace);assert.deepEqual(calls.at(-1),['open_tracking_customer_link',{link_digest:credentials.linkDigest,code_digest:credentials.codeDigest,target_session_id:id,open_id:workspace}]);
+ assert.equal((await service.detail(actor,id)).capabilities.canManageRequest,undefined);
+ assert.equal((await service.detail(actor,id,false,false,true)).capabilities.canManageRequest,true);
+ for(const bad of [{events:[{...event,device:'sensitive'}],nextCursor:null},{events:[event],nextCursor:id},{events:[{...event,linkId:null}],nextCursor:null}]){
+  activity=bad;await assert.rejects(service.activity(actor,{sessionId:id}),error=>error.code==='TRACKING_UNAVAILABLE');
+ }
+});
+
+test('browser Tracking checks the exact tab grant before reading or clearing a replacement cookie',async()=>{
+ const h=httpRuntime(),first=await h.run(h.access(),'ACCESS');
+ const otherCredentials=createTrackingSessionCredentials(environment);
+ const second=await h.run(h.access({linkToken:otherCredentials.linkToken,code:otherCredentials.code}),'ACCESS');
+ const token=(await second.json()).data.grant,expected=second.headers.get(trackingBrowserGrantHeader);
+ assert.equal(expected,trackingBrowserGrantId(token));
+ const old=first.headers.get(trackingBrowserGrantHeader);assert.notEqual(old,expected);
+ const headers={cookie:`${TRACKING_LINK_GRANT_COOKIE}=${token}`};
+ const read=(browserGrant,options={})=>h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id,{headers:{...headers,[trackingBrowserGrantHeader]:browserGrant,...options}}),'DETAIL',{sessionId:id});
+ const before=h.calls.filter(call=>call[0]==='guest').length;
+ assert.equal((await read(old)).status,401);
+ assert.equal((await read(old,{authorization:'Bearer signed-in-fallback'})).status,401);
+ assert.equal(h.calls.filter(call=>call[0]==='guest').length,before);
+ assert.equal((await read(expected)).status,200);
+ const staleClose=await h.run(new Request('https://loadgistic.example/api/tracking/access',{method:'DELETE',headers:{...headers,[trackingBrowserGrantHeader]:old}}),'LOGOUT');
+ assert.equal(staleClose.headers.get('set-cookie'),null);
+ assert.deepEqual((await staleClose.json()).data,{cleared:false});
+ const close=await h.run(new Request('https://loadgistic.example/api/tracking/access',{method:'DELETE',headers:{...headers,[trackingBrowserGrantHeader]:expected}}),'LOGOUT');
+ assert.match(close.headers.get('set-cookie'),/Max-Age=0/);
+ assert.deepEqual((await close.json()).data,{cleared:true});
 });
 
 test('guest grants never authorize manager commands or turn into an owner session',async()=>{
@@ -366,7 +513,7 @@ test('HTTP negotiates private terms only after account authentication; stale acc
  assert.equal((await h.run(post(body),'REQUEST')).status,200);
  assert.deepEqual(h.calls.at(-1),['request',actor,body,true]);
  assert.equal((await h.run(new Request('https://loadgistic.example/api/tracking/sessions/'+id+'?terms=1'),'DETAIL',{sessionId:id})).status,200);
- assert.deepEqual(h.calls.at(-1),['detail',actor,id,true]);
+ assert.deepEqual(h.calls.at(-1),['detail',actor,id,true,false,false]);
  for(const code of ['TRACKING_TERMS_ACCEPTANCE_REQUIRED','TRACKING_GPS_REQUIRED','VEHICLE_TRACKING_REVIEW_HOLD']){
   h.service.request=async()=>{throw new TrackingSessionError(code);};
   const res=await h.run(post(body),'REQUEST');assert.equal(res.status,409);const denial=(await res.json()).error;assert.equal(denial.code,code);

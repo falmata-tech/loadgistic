@@ -2,6 +2,10 @@
 // Capacity filter parser or its query projection.
 export const PHOTO_MAX_AGE_HOURS=Object.freeze([12,24,72,168]);
 
+export function privatePhotoFilterAvailable(routeScope){
+ return !routeScope||routeScope==='CURRENT';
+}
+
 function invalid(){throw new Error('INVALID_PRIVATE_PHOTO_FILTER');}
 function value(input){
  if(input===undefined||input===null||input==='')return '';
@@ -12,11 +16,12 @@ export function privatePhotoFilterValues(record={}){
  const present=value(record.photoPresent),age=value(record.photoMaxAgeHours);
  if(!['','true','false'].includes(present))invalid();
  if(age!==''&&!PHOTO_MAX_AGE_HOURS.some(hours=>String(hours)===age))invalid();
+ if(!privatePhotoFilterAvailable(record.routeScope))return {photoPresent:'',photoMaxAgeHours:''};
  return {photoPresent:age?'true':present==='true'?'true':'',photoMaxAgeHours:age};
 }
 export function privatePhotoFilterParams(params){
  if(params.getAll('photoPresent').length>1||params.getAll('photoMaxAgeHours').length>1)invalid();
- return privatePhotoFilterValues({photoPresent:params.get('photoPresent'),photoMaxAgeHours:params.get('photoMaxAgeHours')});
+ return privatePhotoFilterValues({routeScope:params.get('routeScope'),photoPresent:params.get('photoPresent'),photoMaxAgeHours:params.get('photoMaxAgeHours')});
 }
 export function privatePhotoDatabaseFilters(record={}){
  const values=privatePhotoFilterValues(record);

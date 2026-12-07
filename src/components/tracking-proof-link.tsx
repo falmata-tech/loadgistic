@@ -2,7 +2,7 @@
 'use client';
 
 import React from 'react';
-import {Image} from 'lucide-react';
+import {Camera,Image} from 'lucide-react';
 import {Text,useTranslation} from '@/components/localization';
 import {TrackingDetailDialog} from '@/components/tracking-detail-dialog';
 import {PRIVATE_UPLOAD_MAX_BYTES} from '@/lib/upload-policy.js';
@@ -35,11 +35,11 @@ function TrackingProofPhoto({shipmentId,eventId,endpoint}:{shipmentId:string;eve
   return <>{error?<div className="tracking-proof-error"><p role="alert"><Text message={error}/></p><button type="button" className="button secondary" onClick={()=>setAttempt((value:number)=>value+1)}><Text message="Try again"/></button></div>:image?<img className="tracking-proof-photo" src={image} alt={t('Shipment proof photo')} onError={()=>setError('The proof could not be opened. Please retry.')}/>:<p className="tracking-proof-loading" role="status"><Text message="Opening proof…"/></p>}</>;
 }
 
-export function TrackingProofLink({shipmentId,eventId,endpoint}:{shipmentId:string;eventId:string;endpoint?:string}){
+export function TrackingProofLink({shipmentId,eventId,endpoint,captureVerification}:{shipmentId:string;eventId:string;endpoint?:string;captureVerification?:unknown}){
   const [open,setOpen]=React.useState(false),[ready,setReady]=React.useState(false);
   const demo=isDemoTrackingShipment(shipmentId);
   React.useEffect(()=>setReady(true),[]);
-  return <><button type="button" className="button secondary small" disabled={!ready} onClick={()=>setOpen(true)}><Image aria-hidden="true"/><Text message={demo?demoTrackingLabel('proof'):'Open proof'}/></button>
+  return <><span className="tracking-proof-actions"><button type="button" className="button secondary small" disabled={!ready} onClick={()=>setOpen(true)}><Image aria-hidden="true"/><Text message={demo?demoTrackingLabel('proof'):'Open proof'}/></button>{captureVerification==='CAMERA_ONLY'?<span className="status blue"><Camera size={14} aria-hidden="true"/><Text message="Taken in app"/></span>:null}</span>
     {open?<TrackingDetailDialog title={demo?demoTrackingLabel('proof'):'Shipment proof'} closeLabel="Close proof" className="tracking-proof-dialog" onClose={()=>setOpen(false)}><TrackingProofPhoto shipmentId={shipmentId} eventId={eventId} endpoint={endpoint}/></TrackingDetailDialog>:null}
   </>;
 }

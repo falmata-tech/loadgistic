@@ -4,7 +4,7 @@ create temporary table example_assets (key text primary key, value jsonb) on com
 insert into example_assets select key,value from jsonb_each(current_setting('loadgistic.example_assets')::jsonb);
 
 do $workspaces$
-declare k text; actor uuid; workspace uuid; reviewer uuid; fixture_handle text; verification uuid;
+declare k text; actor uuid; workspace uuid; reviewer uuid; fixture_handle text; verification uuid; document_type text; asset_key text;
 begin
   select id into strict reviewer from auth.users where raw_app_meta_data->>'fixture_source'='loadgistic'
     and raw_user_meta_data->>'fixture_key'='user-admin' and email='admin@loadgistic.local' and deleted_at is null;
@@ -23,12 +23,18 @@ begin
     if not exists(select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.user_id=actor and m.active and m.role='OWNER') or exists(
       select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.active and m.user_id<>actor)
       then raise exception 'LOCAL_EXAMPLE_WORKSPACE_MISMATCH %',k;end if;
-    if k='broker' and not public.business_network_licence_current(workspace) then
-      verification:=public.submit_managed_verification(actor,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
-        'verification_type','BUSINESS_LICENSE','document_name','Fictional brokerage licence for local demonstration',
-        'storage_path',(select value->>'reference' from example_assets where key='licence'),'original_name','Example-licence.jpg','mime_type','image/jpeg','expires_on',current_date+365));
-      perform public.review_managed_verification(reviewer,verification,'APPROVED','Synthetic local brokerage evidence for the example network.');
-    end if;
+    foreach document_type in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
+      if not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge
+          where badge->>'type'=document_type and(badge->>'verified')::boolean) then
+        asset_key:=case document_type when 'IDENTITY' then 'owner-id' when 'BUSINESS_ADDRESS' then 'business-location'
+          else case k when 'broker' then 'licence' else 'enterprise-licence' end end;
+        verification:=public.submit_managed_verification(actor,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
+          'verification_type',document_type,'document_name','Fictional '||document_type||' for local demonstration',
+          'storage_path',(select value->>'reference' from example_assets where key=asset_key),'original_name','Example-'||asset_key||'.jpg','mime_type','image/jpeg','expires_on',current_date+365));
+        perform public.review_managed_verification(reviewer,verification,'APPROVED','Synthetic owner-bound business evidence for the local example network.');
+      end if;
+    end loop;
+    if not public.business_network_active(workspace) then raise exception 'LOCAL_EXAMPLE_BUSINESS_VERIFICATION_INCOMPLETE %',k;end if;
     if not exists(select 1 from public.business_workspace_selections s where s.actor_user_id=actor and s.workspace_id=workspace) then
       perform public.business_workspace_select(actor,workspace);
     end if;
@@ -38,7 +44,7 @@ end $workspaces$;
 
 do $operations$
 declare e jsonb; ids jsonb; v public.vehicles; c public.capacities; manager uuid; driver uuid; viewer record; relation jsonb;
-  assignment uuid; trip jsonb; item record; route uuid; asset jsonb; saved_photo uuid;
+  assignment uuid; trip jsonb; route uuid; asset jsonb; saved_photo uuid;
   generation_report boolean; revision_key text; history_kind text; reference_key text; session_id uuid; shipment uuid; tracking jsonb; report_status text;
   stops jsonb; space integer; anchor date:=current_setting('loadgistic.example_day')::date;
 begin
@@ -78,10 +84,9 @@ begin
     else pg_temp.apply_example_network_trip(e,anchor,assignment,c.id) end;
   perform pg_temp.apply_example_network_corridors(e,array(select value::uuid from jsonb_array_elements_text(e->'approved_scope_vehicles')));
 
-  for item in select 0 as position where (e->>'currentPhoto')::boolean union all
-    select ord::integer from jsonb_array_elements(e->'plans') with ordinality x(value,ord) where (value->>'photo')::boolean loop
-    route:=(case when item.position=0 then trip->>'current_id' else trip->'legs'->(item.position-1)->>'route_id' end)::uuid;
-    select value into strict asset from example_assets where key=(e->>'vehicle')||'/'||item.position;
+  if (e->>'currentPhoto')::boolean then
+    route:=(trip->>'current_id')::uuid;
+    select value into strict asset from example_assets where key=(e->>'vehicle')||'/0';
     select id into saved_photo from public.cargo_space_photos where storage_path=asset->>'reference' and vehicle_id=v.id and uploaded_by=driver and state='ACTIVE' and route_id=route;
     if saved_photo is null then
       if exists(select 1 from public.cargo_space_photos where vehicle_id=v.id and route_id=route and state='ACTIVE')
@@ -89,11 +94,13 @@ begin
       saved_photo:=public.cargo_photo_reserve_route(driver,v.id,asset->>'reference','UPLOAD',null,(asset->>'size')::int,route);
       perform public.cargo_photo_activate(driver,saved_photo);
     end if;
-  end loop;
+  end if;
 
   for history_kind in select value from jsonb_array_elements_text(e->'history') loop
     reference_key:='Example '||v.platform_number||' '||history_kind;
-    select id into session_id from public.tracking_sessions where workspace_id=viewer.workspace and broker_reference in(reference_key,replace(reference_key,'LG-VEH-','LG-TRK-')) and created_by=viewer.actor;
+    select id into session_id from public.tracking_sessions
+      where workspace_id=viewer.workspace and broker_reference in(reference_key,replace(reference_key,'LG-VEH-','LG-TRK-')) and created_by=viewer.actor
+      order by (broker_reference=reference_key) desc,id limit 1;
     if session_id is null then
       select jsonb_agg(jsonb_build_object('placeRef',value) order by ord) into stops from jsonb_array_elements_text(e->'current') with ordinality x(value,ord);
       tracking:=public.create_tracking_session(viewer.actor,jsonb_build_object('workspaceId',viewer.workspace,'route',stops,'brokerReference',reference_key,
@@ -110,6 +117,12 @@ begin
         perform public.update_provider_tracking_status(driver,shipment,jsonb_build_object('next_status','UNLOADING','proof',jsonb_build_object('path',(select value->>'reference' from example_assets where key='unloading'),'original_name','Example unloading receipt.jpg','mime_type','image/jpeg')));
         perform public.approve_tracking_session_handover(viewer.actor,session_id);
       end if;
+    else
+      -- A managed local Tracking preview can predate current vehicle numbers.
+      -- Keep its identity and saved events while refreshing the authored reference.
+      update public.tracking_sessions set broker_reference=reference_key
+        where id=session_id and workspace_id=viewer.workspace and created_by=viewer.actor
+          and broker_reference=replace(reference_key,'LG-VEH-','LG-TRK-') and broker_reference<>reference_key;
     end if;
   end loop;
  end loop;

@@ -29,7 +29,7 @@ test('verified identity adapter validates cookie/bearer with Auth and never trus
 });
 test('cookie and bearer requests distinguish unavailable Auth from an invalid session and never proceed',async()=>{
  const h=harness();
- for(const [authError,status] of [[{status:504,code:'request_timeout'},503],[{status:0,name:'AuthRetryableFetchError'},503],[{status:429},429],[{status:403,code:'bad_jwt'},401]]){
+ for(const [authError,status] of [[{status:504,code:'request_timeout'},503],[{status:0},503],[{status:408},503],[{code:'request_timeout'},503],[{name:'AuthRetryableFetchError'},503],[{name:'AuthUnknownError'},503],[{status:429},429],[{code:'over_request_rate_limit'},429],[{status:403,code:'bad_jwt'},401],[{status:401,code:'session_not_found'},401]]){
   h.setError(authError);
   for(const headers of [{},{authorization:'Bearer synthetic-token'}]){
    await assert.rejects(h.http.businessActorIdentity(request('',{},headers),true),error=>h.http.businessFailure(error).status===status);

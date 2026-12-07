@@ -98,7 +98,7 @@ function page(data){
  return load('src/app/admin/operations/[view]/[id]/page.tsx',{
   '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
   'next/navigation':{redirect:()=>{throw Error('DENIED');},notFound:()=>{throw Error('MISSING');}},
-  '@/app/admin/admin-presentation.module.css':{__esModule:true,default:simple},'@/components/localization':{Text:'Text'},
+  '@/app/admin/admin-presentation.module.css':{__esModule:true,default:simple},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/record-task-dialog':{RecordTaskDialog:'RecordTask'},'@/components/admin-tracking-detail.module.css':{__esModule:true,default:simple},
   '@/components/page-header':{PageHeader:'Header'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'Status'},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},
   '@/components/lifecycle-controls':{TrackingRecoveryControls:'Recovery'},'@/components/tracking-location-map':{TrackingLocationMap:'TrackingMap'},
   '@/components/demo-tracking-label':{DemoTrackingLabel:'DemoTrackingLabel'},'@/lib/demo-tracking-identity.js':demoTrackingIdentity,

@@ -1,10 +1,12 @@
 import {z} from 'zod';
+import {randomUUID} from 'node:crypto';
 import {businessActorIdentity,businessBody,businessLimit,BusinessHttpError} from '../business-workspaces/http';
 import {mutationOriginAllowed} from '../origin.js';
 import {checkOriginBeforeScopedLimit} from '../guest-rate-limit.js';
 import {requestKey} from '../rate-limit';
 import {providerTrackingRecipientDigest,createTrackingSessionCredentials,trackingSessionCredentialDigests} from '../security.js';
-import {issueTrackingLinkGrant,parseTrackingLinkGrant,TRACKING_LINK_GRANT_COOKIE} from './grant.js';
+import {issueTrackingLinkGrant,parseTrackingLinkGrant,trackingBrowserGrantId,TRACKING_LINK_GRANT_COOKIE} from './grant.js';
+import {trackingBrowserGrantHeader} from './client';
 import {trackingSessionId,trackingLinkToken,trackingLinkCode,trackingSessionIssueInput,trackingSessionReferenceSearch} from './contracts';
 import {trackingSessionService,TrackingSessionError} from './supabase';
 import {readPrivateUpload,privateDocumentHeaders} from '../private-storage.js';
@@ -12,10 +14,10 @@ import {privateFilePayload} from '../mobile/file-contract.js';
 
 import {requestCommand} from './requests';
 
-type Operation='TERMS_AVAILABILITY'|'REQUEST'|'ACCESS'|'LOGOUT'|'LIST'|'REFERENCE_SEARCH'|'CREATE'|'DETAIL'|'ATTACH_PARTNER'|'FROM_SHIPMENT'|'ISSUE'|'REVOKE'|'CONNECT'|'APPROVE'|'REVIEW'|'PROOF';
+type Operation='TERMS_AVAILABILITY'|'REQUEST'|'ACCESS'|'ACTIVITY'|'LOGOUT'|'LIST'|'REFERENCE_SEARCH'|'CREATE'|'DETAIL'|'ATTACH_PARTNER'|'FROM_SHIPMENT'|'ISSUE'|'REVOKE'|'CONNECT'|'APPROVE'|'REVIEW'|'PROOF';
 type Params={sessionId?:string;eventId?:string};
 export function trackingSessionJson(data:unknown,status=200):Response{
- return Response.json({ok:true,data},{status,headers:{'Cache-Control':'private, no-store','CDN-Cache-Control':'no-store','Netlify-CDN-Cache-Control':'no-store',Vary:'Cookie, Authorization, x-loadgistic-tracking-grant','X-Robots-Tag':'noindex, nofollow, nosnippet, noimageindex','Referrer-Policy':'no-referrer'}});
+ return Response.json({ok:true,data},{status,headers:{'Cache-Control':'private, no-store','CDN-Cache-Control':'no-store','Netlify-CDN-Cache-Control':'no-store',Vary:`Cookie, Authorization, x-loadgistic-tracking-grant, ${trackingBrowserGrantHeader}`,'X-Robots-Tag':'noindex, nofollow, nosnippet, noimageindex','Referrer-Policy':'no-referrer'}});
 }
 export function retiredTrackingAccess():Response{
  const response=trackingSessionJson(null,410);return failure(410,'TRACKING_LINK_REQUIRED','Open the shipment’s current tracking link and enter its code.',response.headers);
@@ -25,8 +27,7 @@ function failure(status:number,code:string,message:string,headers?:Headers):Resp
  if(headers)for(const [name,value]of headers)response.headers.set(name,value);
  return new Response(JSON.stringify({ok:false,error:{code,message}}),{status,headers:response.headers});
 }
-function cookie(request:Request){
- const supplied=request.headers.get('x-loadgistic-tracking-grant');if(supplied!==null)return supplied;
+function browserCookie(request:Request){
  const match=(request.headers.get('cookie')||'').split(';').map(value=>value.trim()).find(value=>value.startsWith(TRACKING_LINK_GRANT_COOKIE+'='));
  return match?.slice(TRACKING_LINK_GRANT_COOKIE.length+1)??null;
 }
@@ -40,25 +41,61 @@ function applicationOrigin(){
 export async function trackingSessionHttp(request:Request,operation:Operation,params:Params={}){
  try{
   if(!['GET','HEAD'].includes(request.method)&&!mutationOriginAllowed(request.headers,request.url))throw new BusinessHttpError(403,'INVALID_ORIGIN');
-  if(operation==='LOGOUT'){const response=trackingSessionJson({cleared:true});setCookie(response,'',0);return response;}
+  const browserGrant=request.headers.get(trackingBrowserGrantHeader);
+  if(operation==='LOGOUT'){
+   const cleared=browserGrant===null||browserGrant===trackingBrowserGrantId(browserCookie(request));
+   const response=trackingSessionJson({cleared});
+   if(cleared)setCookie(response,'',0);
+   return response;
+  }
   const service=trackingSessionService();
   if(operation==='ACCESS'){
    const rate=await checkOriginBeforeScopedLimit({originKey:requestKey(request,'tracking-unlock'),originLimit:12,windowMs:10*60_000,scopedLimit:5,
     readScope:async()=>{
-     const parsed=z.object({linkToken:trackingLinkToken,code:trackingLinkCode}).strict().safeParse(await businessBody(request));
+     const parsed=z.object({linkToken:trackingLinkToken,code:trackingLinkCode,openId:trackingSessionId.optional()}).strict().safeParse(await businessBody(request));
      if(!parsed.success)throw new TrackingSessionError('TRACKING_ACCESS_DENIED');
      const digests=trackingSessionCredentialDigests(parsed.data.linkToken,parsed.data.code);
-     return {key:'tracking-unlock-link:'+digests.linkDigest,value:digests};
+     return {key:'tracking-unlock-link:'+digests.linkDigest,value:{...digests,openId:parsed.data.openId??randomUUID()}};
     }});
    if(!rate.allowed||!rate.scope)return failure(429,'RATE_LIMITED','Please wait before trying again.');
-   const shared=await service.guest(rate.scope);
+   const shared=await service.guest(rate.scope,undefined,rate.scope.openId);
    const granted=issueTrackingLinkGrant(shared.session.id,rate.scope,shared.expiresAt),response=trackingSessionJson({...granted,session:shared.session});
+   response.headers.set(trackingBrowserGrantHeader,trackingBrowserGrantId(granted.grant)!);
    setCookie(response,granted.grant,Math.max(1,Math.floor((Date.parse(granted.expiresAt)-Date.now())/1000)));return response;
   }
   const sessionId=params.sessionId?input(trackingSessionId,params.sessionId):null;
-  const url=new URL(request.url),rawGrant=cookie(request);
-  if(operation==='DETAIL'&&rawGrant&&url.searchParams.get('view')!=='manager'&&(request.headers.has('x-loadgistic-tracking-grant')||!request.headers.has('authorization'))){
-   const grant=parseTrackingLinkGrant(rawGrant);
+  const url=new URL(request.url),cookieGrant=browserCookie(request),nativeGrant=request.headers.get('x-loadgistic-tracking-grant');
+  if(operation==='ACTIVITY'){
+   const scopeSchema=z.union([z.object({sessionId:trackingSessionId}).strict(),z.object({shipmentId:trackingSessionId}).strict()]);
+   if(request.method==='POST'){
+    const body=input(z.union([
+     z.object({action:z.literal('OPEN'),sessionId:trackingSessionId,openId:trackingSessionId}).strict(),
+     z.object({action:z.literal('OPEN'),shipmentId:trackingSessionId,openId:trackingSessionId}).strict(),
+     z.object({action:z.literal('SHARE'),sessionId:trackingSessionId,linkId:trackingSessionId,openId:trackingSessionId}).strict(),
+     z.object({action:z.literal('GUEST_OPEN'),sessionId:trackingSessionId,openId:trackingSessionId}).strict()
+    ]),await businessBody(request));
+    if(body.action==='GUEST_OPEN'){
+     if(browserGrant!==null&&browserGrant!==trackingBrowserGrantId(cookieGrant))throw new TrackingSessionError('TRACKING_ACCESS_DENIED');
+     const grant=parseTrackingLinkGrant(browserGrant!==null?cookieGrant:nativeGrant??cookieGrant);
+     if(!grant||grant.sessionId!==body.sessionId)throw new TrackingSessionError('TRACKING_ACCESS_DENIED');
+     await businessLimit(requestKey(request,'tracking-guest-activity'),'tracking-guest-activity',60);
+     await service.guest(grant,body.sessionId,body.openId);
+     return trackingSessionJson({recorded:true});
+    }
+    const actor=await businessActorIdentity(request);await businessLimit(actor.id,'tracking-activity',60);
+    const recorded=body.action==='SHARE'?await service.recordShare(actor.id,body.sessionId,body.linkId,body.openId):await service.recordOpen(actor.id,'sessionId'in body?{sessionId:body.sessionId}:{shipmentId:body.shipmentId},body.openId);
+    return trackingSessionJson({recorded});
+   }
+   if(request.method!=='GET')return failure(405,'METHOD_NOT_ALLOWED','Use GET or POST for this request.');
+   const values=Object.fromEntries(url.searchParams),cursor=values.cursor;delete values.cursor;
+   // Reject duplicated scope/cursor values instead of silently picking one.
+   for(const name of url.searchParams.keys())if(url.searchParams.getAll(name).length!==1)throw new TrackingSessionError('INVALID_TRACKING_INPUT');
+   const scope=input(scopeSchema,values),actor=await businessActorIdentity(request);await businessLimit(actor.id,'tracking-activity-read',120);
+   return trackingSessionJson(await service.activity(actor.id,scope,cursor===undefined?undefined:input(trackingSessionId,cursor)));
+  }
+  if(operation==='DETAIL'&&url.searchParams.get('view')!=='manager'&&(browserGrant!==null||nativeGrant!==null||cookieGrant&&!request.headers.has('authorization'))){
+   if(browserGrant!==null&&browserGrant!==trackingBrowserGrantId(cookieGrant))throw new TrackingSessionError('TRACKING_ACCESS_DENIED');
+   const grant=parseTrackingLinkGrant(browserGrant!==null?cookieGrant:nativeGrant??cookieGrant);
    if(!grant||grant.sessionId!==sessionId)throw new TrackingSessionError('TRACKING_ACCESS_DENIED');
    const shared=await service.guest(grant,sessionId!);
    return trackingSessionJson(shared.session);
@@ -66,9 +103,14 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
   const actor=await businessActorIdentity(request);
   if(operation==='PROOF'){
    if(url.searchParams.has('format')&&url.searchParams.get('format')!=='base64')throw new TrackingSessionError('INVALID_TRACKING_INPUT');
-   const file=await service.proof(actor.id,sessionId!,input(trackingSessionId,params.eventId));
+   const eventId=input(trackingSessionId,params.eventId);
+   const file=await service.proof(actor.id,sessionId!,eventId);
    if(!file)throw new TrackingSessionError('NOT_FOUND');
    const bytes=await readPrivateUpload(file.storage_path);if(!bytes)throw new TrackingSessionError('NOT_FOUND');
+   // Assignment or ownership can change while private Storage is responding.
+   const current=await service.proof(actor.id,sessionId!,eventId);
+   if(!current||current.storage_path!==file.storage_path||current.mime_type!==file.mime_type||current.original_name!==file.original_name)
+    throw new TrackingSessionError('NOT_FOUND');
    if(url.searchParams.get('format')==='base64')return trackingSessionJson(privateFilePayload(bytes,file.mime_type));
    return new Response(bytes,{headers:{...privateDocumentHeaders(file.mime_type,file.original_name),'Referrer-Policy':'no-referrer'}});
   }
@@ -83,7 +125,11 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
    return trackingSessionJson({available:service.termsAvailable});
   }
   const includeTerms=url.searchParams.get('terms')==='1';
-  if(operation==='DETAIL')return trackingSessionJson(await service.detail(actor.id,sessionId!,includeTerms));
+  if(operation==='DETAIL'){
+   // Existing app versions parse the event object strictly.
+   const includeProofCapture=url.searchParams.get('view')==='manager'&&url.searchParams.get('proofCapture')==='1';
+   return trackingSessionJson(await service.detail(actor.id,sessionId!,includeTerms,includeProofCapture,url.searchParams.get('activity')==='1'));
+  }
   await businessLimit(actor.id,'tracking-session:'+operation,operation==='CONNECT'?5:20);
   if(operation==='REFERENCE_SEARCH'){
    const inputValue=input(trackingSessionReferenceSearch,await businessBody(request));

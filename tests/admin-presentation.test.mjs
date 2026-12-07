@@ -1,3 +1,4 @@
+import {businessDocumentLabel} from '../src/lib/business-directory/client-contract.js';
 import {supportCategoryName} from '../src/lib/support-policy.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,6 +15,7 @@ import * as demoTrackingIdentity from '../src/lib/demo-tracking-identity.js';
 import {readWindowedPage} from '../src/lib/pagination.js';
 import * as accountNavigation from '../src/lib/admin-account-navigation.js';
 import * as teamNavigation from '../src/lib/team-navigation.js';
+import * as reviewNavigation from '../src/lib/review-navigation.js';
 import {supportRevisionTag} from '../src/lib/support-polling.js';
 
 const id='00000000-0000-4000-8000-000000000001',vehicle='00000000-0000-4000-8000-000000000002';
@@ -30,18 +32,19 @@ function load(file,overrides={}){
  const code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
  const node=(type,props)=>({type,props:props||{}}),simple=new Proxy({},{get:(_target,key)=>key});
  const imports={
+  '@/lib/business-directory/client-contract.js':{businessDocumentLabel},
   '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:node,jsxs:node},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,'zod':{z},
   'next/navigation':{redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},
-  '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized'},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'StatusPill'},'@/components/pagination':{Pagination:'Pagination'},
+  '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized'},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'StatusPill'},'@/components/pagination':{Pagination:'Pagination'},'@/components/disclosure-summary':{DisclosureSummary:'DisclosureSummary'},
   '@/components/transport-request-queue-summary':{TransportRequestQueueSummary:'TransportSummary'},'@/components/lifecycle-controls':{TrackingRecoveryControls:'Recovery'},'@/components/tracking-location-map':{TrackingLocationMap:'TrackingMap'},'@/components/tracking-proof-link':{TrackingProofLink:'Proof'},
   '@/components/demo-tracking-label':{DemoTrackingLabel:'DemoTrackingLabel'},'@/lib/demo-tracking-identity.js':demoTrackingIdentity,
-  '@/components/provider-authority-review':{ProviderAuthorityReview:'AuthorityReview'},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/lib/admin-account-navigation.js':accountNavigation,'@/components/admin-broker-work':{AdminBrokerWork:'BrokerWork'},'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>{throw Error('UNEXPECTED_ACCOUNT_OVERVIEW');},getAdminRecordDocuments:async()=>({permitted:false,items:[],total:0,page:1,pageCount:1})},
+  '@/components/provider-authority-review':{ProviderAuthorityReview:'AuthorityReview'},'@/components/workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/lib/admin-account-navigation.js':accountNavigation,'@/components/admin-broker-work':{AdminBrokerWork:async()=>({type:'BrokerWork',props:{}})},'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},'@/components/record-task-dialog':{RecordTaskDialog:'RecordTask'},'@/components/admin-tracking-detail.module.css':{__esModule:true,default:simple},'@/lib/platform-admin/account':{adminUsernames,getAdminAccountOverview:async()=>{throw Error('UNEXPECTED_ACCOUNT_OVERVIEW');},getAdminRecordDocuments:async()=>({permitted:false,items:[],total:0,page:1,pageCount:1})},
   '@/components/tracking-map-data':{trackingMapData:()=>{throw Error('Unexpected map projection without authorized test data');}},
   '@/lib/auth':{requireUser:async()=>user},'@/lib/ui':{displayStatus:statusLabel,relativeTime:()=> '1h ago'},
   '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS',TRUST:'TRUST'},getAdminOperations:async()=>({items:[],counts:{},pagination:{page:1,pageCount:1,total:0}})},
   '@/lib/workspace.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{TRUST:'TRUST',OPERATIONS:'OPERATIONS'}},
   '@/lib/lifecycle.js':{getTrackingRecovery:async()=>({actions:[]}),adminTrackingLocation:async()=>null},'@/lib/provider-tracking.js':{listProviderTrackingAppeals:async()=>[]},
-  '@/lib/review-navigation.js':{reviewQueueStatus:()=> 'PENDING',reviewQueuePath:()=> '/admin/reviews?tab=documents'},
+  '@/lib/review-navigation.js':reviewNavigation,
   '@/lib/featured-status.js':featuredStatus,
   '@/lib/featured-tiktok-presentation.js':featuredTikTok,
   '@/lib/featured-time-presentation.js':featuredTime,
@@ -112,6 +115,7 @@ for(const queue of boundedQueues){
   const view=boundedQueue(queue,()=>({data:[queue.row],count:45,error:null}));
   const tree=await view.page({searchParams:Promise.resolve({page:'2'})});assert.deepEqual(view.ranges,[[20,39]]);
   const links=all(tree,'Link');assert.ok(links.some(node=>node.props.href===`${queue.path}?page=1`));assert.ok(links.some(node=>node.props.href===`${queue.path}?page=3`));
+  if(queue.table==='content_reports')assert.equal(all(tree,'input').find(node=>node.props.name==='page').props.value,2);
  });
  test(`${queue.table} keeps genuine emptiness and reports both initial and recovery read failures`,async()=>{
   const empty=boundedQueue(queue,()=>({data:[],count:0,error:null}));
@@ -138,11 +142,42 @@ for(const queue of boundedQueues){
   await assert.rejects(()=>retry.page({searchParams:Promise.resolve({page:'4'})}),new RegExp(queue.unavailable));assert.deepEqual(retry.ranges,[[60,79],[0,19]]);
  });
 }
+test('a privacy exception opens only its exact case without depending on queue pagination',async()=>{
+ const request=boundedQueues.find(queue=>queue.table==='account_deletion_requests').row;
+ const requestQuery={eq(column,value){assert.equal(column,'id');assert.equal(value,id);return this;},order(){return this;},async range(start,end){assert.deepEqual([start,end],[0,19]);return {data:[request],count:1,error:null};}};
+ const client={from:table=>({select:()=>table==='profiles'?{in:async()=>({data:[{id:vehicle,full_name:'Account owner',email:'owner@example.invalid'}],error:null})}:requestQuery})};
+ const attention=load('src/app/admin/attention/page.tsx',{'@/lib/platform-admin/staff-work':{staffWorkExceptions:async()=>[{id,kind:'PRIVACY',status:'REQUESTED',due_at:request.review_due_at}]}});
+ const attentionTree=await attention();
+ assert.ok(all(attentionTree,'Link').some(link=>link.props.href===`/admin/privacy?case=${id}`));
+ const privacy=load('src/app/admin/privacy/page.tsx',{'@/lib/supabase-adapter.js':{createSupabaseAdminClient:()=>client}});
+ const tree=await privacy({searchParams:Promise.resolve({case:id,page:'2'})});
+ assert.deepEqual(all(tree,'section').map(section=>section.props['data-request-id']),[id]);
+ assert.equal(all(tree,'form')[0].props.action,`/api/admin/privacy/${id}?detail=1`);
+ assert.ok(all(tree,'Link').some(link=>link.props.href==='/admin/privacy'));
+ await assert.rejects(()=>privacy({searchParams:Promise.resolve({case:'invalid'})}),/NOT_FOUND/);
+});
+test('unloading appeals are a separate Tracking view with context back to its search',async()=>{
+ let appealReads=0;
+ const page=load('src/app/admin/operations/page.tsx',{'@/lib/provider-tracking.js':{listProviderTrackingAppeals:async()=>{appealReads++;return [{id,shipment_id:vehicle,code:'LGT-SYNTHETIC',reason:'Exact appeal'}];}}});
+ const search=await page({searchParams:Promise.resolve({view:'TRACKING',q:'LGT',page:'1'})});
+ const inventory='/admin/operations?view=TRACKING&q=LGT&page=1',appeals=inventory+'&panel=appeals';
+ assert.equal(appealReads,0);
+ assert.ok(all(search,'Link').some(link=>link.props.href===appeals));
+ const task=await page({searchParams:Promise.resolve({view:'TRACKING',q:'LGT',page:'1',panel:'appeals'})});
+ assert.equal(appealReads,1);
+ assert.equal(all(task,'form').length,0);
+ assert.equal(all(task,'PageHeader')[0].props.action.props.href,inventory);
+ const shipment=`/admin/operations/tracking/${vehicle}?${new URLSearchParams({returnTo:appeals})}`;
+ assert.ok(all(task,'Link').some(link=>link.props.href===shipment));
+ assert.equal(accountNavigation.adminOperationListReturnPath(appeals,'TRACKING'),appeals);
+ assert.equal(accountNavigation.adminOperationReturnPath(shipment),shipment);
+ assert.equal(accountNavigation.adminOperationReturnPath('/admin/operations?view=TRUCKS&panel=appeals'),null);
+});
 test('document review keeps authorized proof and decisions with exact related reference in a secondary disclosure',async()=>{
  const request={id,document_name:'Driver permit',submitter_name:'Driver',subject_type:'DRIVER',verification_type:'IDENTITY',status:'PENDING',original_name:'permit.png',submitted_at:'2026-10-13T10:00:00Z',related_vehicle_id:vehicle};
  const page=load('src/app/admin/reviews/page.tsx',{'@/lib/verification.js':{listVerificationRequests:async()=>({items:[request],page:1,pageCount:1,total:1})}});
  const tree=await page({searchParams:Promise.resolve({})});assert.ok(all(tree,'a').some(n=>n.props.href===`/api/files/verification/${id}`));
- assert.ok(all(tree,'details').some(n=>all(n,'code').some(code=>text(code)===vehicle)));
+ assert.ok(all(tree,'details').some(n=>all(n,'DisclosureSummary').length===1&&all(n,'code').some(code=>text(code)===vehicle)));
  assert.ok(all(tree,'Link').some(n=>n.props.href===`/admin/operations/trucks/${vehicle}`));
  for(const status of ['APPROVED','MORE_INFO','REJECTED'])assert.ok(all(tree,'button').some(n=>n.props.name==='status'&&n.props.value===status));
 });
@@ -161,7 +196,7 @@ test('account erasure retains exact account reference and all irreversible confi
  const request={id,subject_user_id:vehicle,status:'PENDING',requested_at:'2026-10-13T00:00:00Z',review_due_at:'2026-10-20T00:00:00Z',retention_reason:null,review_after:null,completed_at:null};
  const client={from:table=>({select:()=>table==='profiles'?{in:async()=>({data:[{id:vehicle,full_name:'Account owner',email:'owner@example.invalid'}],error:null})}:{order:()=>({range:async()=>({data:[request],error:null,count:1})})}})};
  const page=load('src/app/admin/privacy/page.tsx',{'@/lib/supabase-adapter.js':{createSupabaseAdminClient:()=>client}});
- const tree=await page({searchParams:Promise.resolve({})});assert.ok(all(tree,'details').some(n=>all(n,'code').some(code=>text(code)===vehicle)));
+ const tree=await page({searchParams:Promise.resolve({})});assert.ok(all(tree,'details').some(n=>all(n,'DisclosureSummary').length===1&&all(n,'code').some(code=>text(code)===vehicle)));
  const form=all(tree,'form').find(n=>n.props.action===`/api/admin/privacy/${id}`);assert.ok(form);assert.equal(form.props.method,'post');
  assert.ok(all(form,'input').some(n=>n.props.name==='reviewed'&&n.props.required&&n.props.value==='yes'));assert.ok(all(form,'input').some(n=>n.props.name==='confirmation'&&n.props.pattern==='DELETE'&&n.props.required));
  assert.ok(text(tree).includes('Cleanup is permanent.'));
@@ -188,8 +223,9 @@ test('content review humanizes display but retains exact moderation command valu
   assert.deepEqual(decisions,status==='PENDING'?['HIDE','DISMISS']:status==='HIDDEN'?['RESTORE']:[]);
  }
 });
+const sharedDisclosure=load('src/components/disclosure-summary.tsx');
 test('Featured overview retains seven day links, account rotation and manual disclosure',()=>{
- const component=load('src/components/featured-operation-overview.tsx').FeaturedOperationOverview;
+ const component=load('src/components/featured-operation-overview.tsx',{'@/components/disclosure-summary':sharedDisclosure}).FeaturedOperationOverview;
  const days=Array.from({length:7},(_,index)=>({date:`2026-10-${13+index}`,theme:'Cargo vans',status:'PUBLISHED',source:'AUTO',selected:8,invalid:0,eligible:15,remaining:7}));
  const tree=component({mode:'AUTO',overview:{eligible:131,remaining:15,days,run:{outcome:'FAILED',checked_at:'2026-10-13T12:00:00Z',succeeded_at:null,created_count:5,skipped_count:2,empty_count:0}}});
  assert.equal(all(tree,'Link').length,7);for(const day of days)assert.ok(all(tree,'Link').some(link=>link.props.href===`/admin/featured?date=${day.date}#featured-day-editor`));
@@ -197,6 +233,9 @@ test('Featured overview retains seven day links, account rotation and manual dis
  assert.ok(text(tree).includes('Transport Providers who have not appeared in this round go first.'));assert.ok(text(tree).includes('A new round starts after every eligible account has had a turn.'));
  const window=all(tree,'Text').find(node=>node.props.message?.startsWith('Up to eight different Transport Providers appear during {time}.'));
  assert.equal(window?.props.values.time,'10:30 PM–11:59 PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
+ const summary=all(tree,'summary')[0];
+ assert.equal(summary.props.className,'app-disclosure-summary');
+ assert.equal(all(summary,'ChevronDown')[0].props['aria-hidden'],'true');
 });
 test('retired platform Brokerage queue denies access without reading requests',async()=>{
  let reads=0;
@@ -210,8 +249,9 @@ test('retired platform Brokerage queue denies access without reading requests',a
 test('Featured day starts read-only and the complete editor requires the explicit edit view',async()=>{
  const page=load('src/app/admin/featured/page.tsx',{
   '@/components/date-picker':{DatePicker:'DatePicker'},'@/components/featured-operation-overview':{FeaturedOperationOverview:'FeaturedOverview'},
+  '@/components/disclosure-summary':sharedDisclosure,
   '@/lib/featured-automation.js':{getFeaturedOverview:async()=>({})},
-  '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,getAdminFeaturedProviderDay:async()=>({candidates:[],slots:[],slotEvaluations:[],sponsorships:[],walkthroughs:[],providerCandidates:[],day:null,schedule:{}})},
+  '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,getAdminFeaturedProviderDay:async()=>({candidates:[{provider_key:'needs-review',eligible:false,name:'Account pending review'}],slots:[],slotEvaluations:[],sponsorships:[],walkthroughs:[],providerCandidates:[],day:null,schedule:{}})},
   '@/lib/featured-trucks.js':{FEATURED_PROVIDER_DAY:{label:'Transport Providers'}},
   '@/components/featured-roster-editor':{FeaturedRosterEditor:'RosterEditor'},'@/components/sponsor-admin-form':{SponsorAdminForm:'SponsorForm'},
   '@/lib/platform-controls.js':{getFeaturedControls:async()=>({featured_mode:'AUTO',featured_target_count:8})},
@@ -221,6 +261,9 @@ test('Featured day starts read-only and the complete editor requires the explici
  assert.ok(all(view,'Link').some(n=>n.props.href==='/admin/featured?date=2026-10-15&edit=day#featured-day-editor'));
  const edit=await page({searchParams:Promise.resolve({date:'2026-10-15',edit:'day'})});assert.equal(all(edit,'RosterEditor').length,1);assert.equal(all(edit,'FeaturedOverview').length,0);
  const form=all(edit,'form').find(n=>n.props.action==='/api/admin/featured');assert.ok(form);assert.equal(form.props.method,'post');assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='DRAFT'));assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='PUBLISH'));
+ const exclusions=all(form,'details').find(node=>node.props.className.includes('featured-exclusions'));
+ assert.equal(all(exclusions,'summary')[0].props.className,'app-disclosure-summary');
+ assert.ok(text(exclusions).includes('Account pending review'));
  assert.ok(all(edit,'Link').some(n=>n.props.href==='/admin/featured?date=2026-10-15'&&text(n)==='Cancel editing'));
 });
 
@@ -265,9 +308,58 @@ test('staff business identity shows the workspace handle while omitting a legacy
  const empty={permitted:false,items:[],total:0,page:1,pageCount:1};
  const data={account:{id:vehicle,role:'CUSTOMER',name:'Business administrator',email:'synthetic@example.invalid',active:true,created_at:'2026-12-03'},providers:[],selectedProvider:null,driver:null,fleet:empty,tracking:empty,documents:empty,support:empty,devices:empty,
   businessAccounts:{...empty,permitted:true,total:1,items:[{id,handle:'business-handle',name:'Synthetic business',kind:'BROKER',active:true,memberRole:'OWNER',memberActive:true}]}};
- const tree=component({data,actions:null,usernames:{[vehicle]:'legacy-private-name'}});
+ const tree=component({data,actions:null,usernames:{[vehicle]:'legacy-private-name'},task:'businesses'});
  assert.equal(JSON.stringify(tree).includes('legacy-private-name'),false);
  assert.equal(all(tree,'Text').some(n=>n.props.message==='Username'),false);
  assert.match(text(tree),/@\s+business-handle/);
  assert.ok(all(tree,'Pagination').some(n=>n.props.pageParam==='businessPage'&&n.props.path===`/admin/operations/users/${vehicle}`));
+});
+test('child links return to the exact Admin Account and its visible section pages',()=>{
+ const {AdminAccountOverviewView:component}=load('src/components/admin-account-overview.tsx',{
+  './page-header':{PageHeader:'PageHeader'},'./status-pill':{StatusPill:'StatusPill'},
+  './workspace-task-dialog':{WorkspaceTaskDialog:'TaskDialog'},'./pagination':{Pagination:'Pagination'},
+  './admin-account-overview.module.css':{__esModule:true,default:{}}
+ });
+ const provider={key:`ORGANIZATION:${id}`,id,kind:'ORGANIZATION',name:'Synthetic provider',relationship:'OWNER',isTransportProvider:true};
+ const page={permitted:true,items:[],total:12,page:2,pageCount:3};
+ const data={account:{id:vehicle,role:'TRANSPORTER',name:'Transport owner',email:'synthetic@example.invalid',active:true},providers:[provider],selectedProvider:provider,driver:null,actorIsAdmin:true,
+  fleet:{...page,items:[{id:vehicle,make:'Hino',model:'500',active:true}]},tracking:{...page,page:3,items:[{id}]},documents:page,support:{...page,items:[{id}]},devices:{...page,page:1}};
+ for(const task of ['fleet','tracking','support']){
+  const tree=component({data,actions:null,usernames:{[vehicle]:'synthetic-member'},task});
+  const links=all(tree,'Link').filter(link=>link.props.href.includes('returnTo=')&&!link.props.href.startsWith('/admin/operations/users/'));
+  const expected=`/admin/operations/users/@synthetic-member?${new URLSearchParams({provider:provider.key,truckPage:'2',trackingPage:'3',documentPage:'2',supportPage:'2',task,returnTo:'/admin/operations?view=USERS'})}`;
+  assert.ok(links.length>=1,task+' retains a real child return link');
+  for(const link of links){
+   const target=new URL(link.props.href,'https://account.invalid'),context=target.searchParams.get('returnTo');
+   assert.equal(context,expected);
+   assert.equal(target.pathname.startsWith('/support/')?teamNavigation.supportConversationReturnPath(context,'ADMIN'):accountNavigation.adminAccountReturnPath(context),expected);
+  }
+ }
+});
+
+
+test('Tracking overview separates management, timeline and appeals while urgent decisions remain reachable',async()=>{
+ const record={id,view:'TRACKING',code:'LGT-BOUNDED',operational_status:'UNLOADING',cargo_summary:'Exact full cargo',origin:'A',destination:'B',vehicle_id:vehicle,platform_number:'LG-VEH-1',driver_name:'Driver',events:[{id:vehicle,status:'UNLOADING',has_proof:true,note:'Exact unloading proof',created_at:'2026-12-06T12:00:00Z'}]};
+ const context={id,actions:['CANCEL','CORRECT'],revision:'exact-revision'},appeal={id:vehicle,status:'OPEN',reason:'Investigate handover'};
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record},'@/lib/lifecycle.js':{getTrackingRecovery:async()=>context,adminTrackingLocation:async()=>null},'@/lib/provider-tracking.js':{listProviderTrackingAppeals:async()=>[appeal]}});
+ const tree=await page({params:Promise.resolve({view:'tracking',id}),searchParams:Promise.resolve({returnTo:'/admin/operations?view=TRACKING&panel=appeals'})}),tasks=all(tree,'RecordTask');
+ assert.deepEqual(tasks.map(task=>task.props.title),['Record details','Status timeline','Unloading appeals']);assert.ok(tasks.every(task=>task.props.reference==='LGT-BOUNDED'));
+ const details=tasks[0];assert.equal(all(details,'Recovery')[0].props.context,context);assert.equal(all(details,'Recovery')[0].props.returnTo,'/admin/operations/tracking/'+id+'?returnTo=%2Fadmin%2Foperations%3Fview%3DTRACKING%26panel%3Dappeals');assert.ok(text(details).includes('Exact full cargo'));
+ const timeline=tasks[1];assert.equal(all(timeline,'Proof')[0].props.shipmentId,id);assert.equal(all(timeline,'Proof')[0].props.eventId,vehicle);assert.ok(text(timeline).includes('Exact unloading proof'));
+ const urgent=all(tree,'div').find(node=>node.props.className==='urgent');assert.ok(urgent);assert.equal(all(urgent,'TaskDialog')[0].props.triggerLabel,'Review appeal');const form=all(urgent,'form')[0];assert.equal(form.props.action,'/api/admin/tracking-appeals/'+vehicle);assert.deepEqual(all(form,'option').map(option=>option.props.value),['','APPROVED','RELEASED','DISMISSED']);
+});
+
+test('closed Tracking appeals show their resolution with no decision form and denied record access is unchanged',async()=>{
+ const record={id,view:'TRACKING',code:'LGT-CLOSED',operational_status:'COMPLETED',events:[]};
+ const base={'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record},'@/lib/provider-tracking.js':{listProviderTrackingAppeals:async()=>[{id:vehicle,status:'APPROVED',reason:'Original reason',resolution_note:'Exact resolution'}]}};
+ const tree=await load('src/app/admin/operations/[view]/[id]/page.tsx',base)({params:Promise.resolve({view:'tracking',id}),searchParams:Promise.resolve({})});assert.equal(all(tree,'div').some(node=>node.props.className==='urgent'),false);const history=all(tree,'RecordTask').find(node=>node.props.title==='Unloading appeals');assert.ok(text(history).includes('Exact resolution'));assert.equal(all(history,'form').length,0);assert.equal(all(tree,'Recovery').length,0);
+ await assert.rejects(load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>false,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'}}})({params:Promise.resolve({view:'tracking',id}),searchParams:Promise.resolve({})}),/REDIRECT:\/admin\/operations/);
+});
+
+
+test('Tracking facts use the shared localized mode labels without mislabelling unknown modes',async()=>{
+ for(const [mode,label]of [['LOCATION_AND_STATUS','Location and status updates'],['STATUS_ONLY','Status only'],['LEGACY_MODE','Legacy Mode']]){
+  const record={id,view:'TRACKING',code:'LGT-MODE',tracking_mode:mode,events:[]};const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record}});
+  const tree=await page({params:Promise.resolve({view:'tracking',id}),searchParams:Promise.resolve({})});const details=all(tree,'RecordTask').find(task=>task.props.title==='Record details');assert.ok(text(details).includes(label));
+ }
 });

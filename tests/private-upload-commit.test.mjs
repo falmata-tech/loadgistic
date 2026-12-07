@@ -4,6 +4,7 @@ import {commitPrivateUpload} from '../src/lib/private-upload-commit.js';
 import {submitSupabaseVerification} from '../src/lib/verification/supabase.js';
 import {submitSupabasePaymentProof} from '../src/lib/billing/supabase.js';
 import {updateSupabaseProviderProfileImage} from '../src/lib/provider-profile/supabase.js';
+import {sendGuestSupportMessage} from '../src/lib/support/supabase.js';
 
 test('a committed reference remains readable after response loss and no write is retried', async () => {
   const storage = new Map([['private-proof', 'proof bytes']]);
@@ -53,7 +54,8 @@ test('real upload adapters retain files on lost RPC responses and clean explicit
   try {
     for (const save of [
       ()=>submitSupabaseVerification({id:actorId},{subjectType:'VEHICLE',subjectId:vehicleId,verificationType:'VEHICLE_OWNERSHIP'},file),
-      ()=>updateSupabaseProviderProfileImage({id:actorId},file)
+      ()=>updateSupabaseProviderProfileImage({id:actorId},file),
+      async()=>{await sendGuestSupportMessage({id:actorId,role:'SUPPORT'},vehicleId,'Historical case follow-up',null,file);return {id:'committed'};}
     ]) for (const outcome of ['lost','rejected','success']) {
       const objects=new Map();let referenced,commandCount=0;
       globalThis.fetch=async(input,init)=>{

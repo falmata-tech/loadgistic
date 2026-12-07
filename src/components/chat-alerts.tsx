@@ -5,10 +5,11 @@ import {DisplayDate} from './display-date';
 import {Bell,Volume2,VolumeX,X} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {chatAlertSnapshot,chatAlertHref} from '@/lib/chat-read-policy.js';
-import {chatAlertCopy,createChatAlertTracker} from '@/lib/chat-alert-delivery.js';
+import {chatAlertCopy,chatAlertPresenceSequence,createChatAlertTracker} from '@/lib/chat-alert-delivery.js';
 import type {ChatAlertSnapshot,ChatAlertEvent,ChatAlertItem,ContinuityUpdates} from '@/lib/chat-alert-contract';
 import {createBrowserAlertDelivery,type BrowserAlertDelivery,type BrowserAlertStatus} from '@/lib/browser-alert-delivery.js';
-import {handoverAlertSnapshot,handoverAlertCopy,handoverAlertHref,isTrackingApproval,providerUpdateAction,visibilityReminder,createHandoverAlertTracker,type HandoverAlertSnapshot,type HandoverAlert} from '@/lib/handover-alerts.js';
+import {browserRequest} from '@/lib/browser-request';
+import {handoverAlertSnapshot,handoverAlertCopy,handoverAlertHref,isTrackingApproval,providerUpdateAction,visibilityReminder,createHandoverAlertTracker,createShipmentApprovalPublisher,SHIPMENT_APPROVAL_REFRESH_EVENT,type HandoverAlertSnapshot,type HandoverAlert} from '@/lib/handover-alerts.js';
 export function useChatAlerts(endpoint:string,identity:string,allowHandoverAlerts=false){
  const [snapshot,setSnapshot]=React.useState(null as ChatAlertSnapshot|null),[toast,setToast]=React.useState(null as ChatAlertEvent|null),[offline,setOffline]=React.useState(false);
  const [sound,setSound]=React.useState(false),audio=React.useRef(null as AudioContext|null),soundEnabled=React.useRef(false);
@@ -28,9 +29,10 @@ export function useChatAlerts(endpoint:string,identity:string,allowHandoverAlert
      etag=response.headers.get('etag')||'';setSnapshot(next);
      void delivery.current?.reconcile('chat',next.items.map((item:ChatAlertItem)=>chatAlertHref(item)==='#transport-chat'?'/about#transport-chat':chatAlertHref(item)));
      const changes=tracker.next(next).filter(change=>{
-      if(change.event!=='MESSAGE'||document.visibilityState!=='visible'||!document.hasFocus())return true;
+      const through=chatAlertPresenceSequence(change);
+      if(through===null||document.visibilityState!=='visible'||!document.hasFocus())return true;
       const key=change.item.kind+':'+change.item.id;
-      return !Array.from(document.querySelectorAll<HTMLElement>('[data-chat-key]')).some(node=>node.dataset.chatKey===key&&Number(node.dataset.chatVisibleThrough||'-1')>=change.item.incomingSequence);
+      return !Array.from(document.querySelectorAll<HTMLElement>('[data-chat-key]')).some(node=>node.dataset.chatKey===key&&Number(node.dataset.chatVisibleThrough||'-1')>=through);
      });
      if(changes.length){setToast(changes[changes.length-1]);ding();for(const change of changes)void delivery.current?.deliver({eventKey:JSON.stringify([change.item.kind,change.item.id,change.event,change.item.assignmentVersion,change.item.incomingSequence,change.item.endedAt]),body:translate.current(chatAlertCopy(change)),href:chatAlertHref(change.item)==='#transport-chat'?'/about#transport-chat':chatAlertHref(change.item)});}
     }}failures=0;if(!disposed)setOffline(false);
@@ -50,23 +52,83 @@ export function useChatAlerts(endpoint:string,identity:string,allowHandoverAlert
 }
 function useHandoverAlerts(identity:string,enabled:boolean,delivery:React.RefObject<BrowserAlertDelivery|null>,translate:React.RefObject<ReturnType<typeof useTranslation>['t']>,ding:()=>void){
  const [snapshot,setSnapshot]=React.useState(null as HandoverAlertSnapshot|null),[toast,setToast]=React.useState(null as HandoverAlert|null),[offline,setOffline]=React.useState(false);
- React.useEffect(()=>{setSnapshot(null);setToast(null);setOffline(false);if(!enabled)return;let disposed=false,running=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined,controller:AbortController|undefined;const tracker=createHandoverAlertTracker();
+ const [savingEmail,setSavingEmail]=React.useState(false),writeScope=React.useRef(0),emailWrite=React.useRef(false);
+ React.useEffect(()=>{writeScope.current++;emailWrite.current=false;setSavingEmail(false);setSnapshot(null);setToast(null);setOffline(false);if(!enabled)return()=>{writeScope.current++;};let disposed=false,running=false,failures=0,timer:ReturnType<typeof setTimeout>|undefined,controller:AbortController|undefined;const tracker=createHandoverAlertTracker();const publishApproval=createShipmentApprovalPublisher(identity,detail=>window.dispatchEvent(new CustomEvent(SHIPMENT_APPROVAL_REFRESH_EVENT,{detail})));
   const poll=async()=>{if(disposed||running||(document.visibilityState!=='visible'&&!delivery.current?.enabled()))return;running=true;controller=new AbortController();const deadline=setTimeout(()=>controller?.abort(),12000);
-   try{const response=await fetch('/api/notifications/handover',{headers:{'x-loadgistic-updates':'visibility-v1','x-loadgistic-foreground':document.visibilityState==='visible'?'1':'0'},cache:'no-store',signal:controller.signal});if(response.status===403){if(!disposed){setSnapshot(null);setToast(null);}tracker.reset();return;}if(!response.ok)throw Error('UNAVAILABLE');const data=handoverAlertSnapshot(await response.json());if(!disposed){setSnapshot(data);setOffline(false);void delivery.current?.reconcile('handover',data.items.filter(item=>item.unread).map(handoverAlertHref));const changes=tracker.next(data);if(changes.length){setToast(changes[changes.length-1]);ding();for(const item of changes)void delivery.current?.deliver({eventKey:'handover:'+item.approvalKind+':'+item.id+':'+item.approvedAt,body:translate.current(handoverAlertCopy(item)),href:handoverAlertHref(item)});}}failures=0;
+   try{
+    const response=await fetch('/api/notifications/handover',{
+     headers:{'x-loadgistic-updates':'visibility-v1','x-loadgistic-foreground':document.visibilityState==='visible'?'1':'0'},
+     cache:'no-store',signal:controller.signal,
+    });
+    if(response.status===401||response.status===403){
+     if(!disposed){
+      // Denial invalidates in-flight writes as well as the visible feed.
+      writeScope.current++;
+      emailWrite.current=false;
+      setSavingEmail(false);
+      setSnapshot(null);
+      setToast(null);
+      void delivery.current?.reconcile('handover',[]);
+     }
+     tracker.reset();return;
+    }
+    if(!response.ok)throw Error('UNAVAILABLE');
+    const data=handoverAlertSnapshot(await response.json());
+    if(!disposed){
+     setSnapshot(data);setOffline(false);publishApproval(data);
+     void delivery.current?.reconcile('handover',data.items.filter(item=>item.unread).map(handoverAlertHref));
+     const changes=tracker.next(data);
+     if(changes.length){
+      setToast(changes[changes.length-1]);ding();
+      for(const item of changes)void delivery.current?.deliver({
+       eventKey:'handover:'+item.approvalKind+':'+item.id+':'+item.approvedAt,
+       body:translate.current(handoverAlertCopy(item)),href:handoverAlertHref(item),
+      });
+     }
+    }
+    failures=0;
    }catch{failures=Math.min(failures+1,3);if(!disposed)setOffline(true);}finally{clearTimeout(deadline);running=false;if(!disposed)timer=setTimeout(poll,Math.min(30000,(document.visibilityState==='visible'?5000:15000)*2**failures));}};
-  const resume=()=>{clearTimeout(timer);void poll();};void poll();document.addEventListener('visibilitychange',resume);window.addEventListener('loadgistic-chat-refresh',resume);return()=>{disposed=true;controller?.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('loadgistic-chat-refresh',resume);};
+  const resume=()=>{clearTimeout(timer);void poll();};void poll();document.addEventListener('visibilitychange',resume);window.addEventListener('loadgistic-chat-refresh',resume);return()=>{disposed=true;writeScope.current++;controller?.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',resume);window.removeEventListener('loadgistic-chat-refresh',resume);};
  },[identity,enabled,delivery,translate,ding]);
  React.useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),10000);return()=>clearTimeout(timer);},[toast]);
- async function acknowledge(item:HandoverAlert){setToast(null);if(!isTrackingApproval(item))return;try{const response=await fetch('/api/notifications/handover',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json','x-loadgistic-updates':'visibility-v1'},body:JSON.stringify({id:item.id,approvedAt:item.approvedAt})});if(response.ok)setSnapshot(handoverAlertSnapshot(await response.json()));else setOffline(true);}catch{setOffline(true);}}
- const [savingEmail,setSavingEmail]=React.useState(false);
+ async function acknowledge(item:HandoverAlert){
+  setToast(null);
+  if(!enabled||!isTrackingApproval(item))return;
+  const frame=writeScope.current;
+  try{
+   const {response,data}=await browserRequest('/api/notifications/handover',{
+    method:'POST',keepalive:true,
+    headers:{'Content-Type':'application/json','x-loadgistic-updates':'visibility-v1'},
+    body:JSON.stringify({id:item.id,approvedAt:item.approvedAt}),
+   });
+   if(frame!==writeScope.current)return;
+   if(response.ok)setSnapshot(handoverAlertSnapshot(data));
+   else setOffline(true);
+  }catch{
+   if(frame===writeScope.current)setOffline(true);
+  }
+ }
  async function toggleEmail(){
-  if(savingEmail||typeof snapshot?.reminderEmail!=='boolean')return;
+  if(!enabled||emailWrite.current||typeof snapshot?.reminderEmail!=='boolean')return;
+  const frame=writeScope.current;
+  emailWrite.current=true;
   setSavingEmail(true);
   try{
-   const response=await fetch('/api/notifications/handover',{method:'POST',headers:{'Content-Type':'application/json','x-loadgistic-updates':'visibility-v1'},body:JSON.stringify({reminderEmail:!snapshot.reminderEmail})});
+   // Never repeat an uncertain write. The normal feed reads back the saved
+   // preference; a timeout releases the control even if fetch ignores abort.
+   const {response,data}=await browserRequest('/api/notifications/handover',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-loadgistic-updates':'visibility-v1'},
+    body:JSON.stringify({reminderEmail:!snapshot.reminderEmail}),
+   });
+   if(frame!==writeScope.current)return;
    if(!response.ok)throw Error('UNAVAILABLE');
-   setSnapshot(handoverAlertSnapshot(await response.json()));
-  }catch{setOffline(true);}finally{setSavingEmail(false);}
+   setSnapshot(handoverAlertSnapshot(data));
+  }catch{
+   if(frame===writeScope.current)setOffline(true);
+  }finally{
+   if(frame===writeScope.current){emailWrite.current=false;setSavingEmail(false);}
+  }
  }
  return {snapshot,toast,offline,acknowledge,toggleEmail,savingEmail,dismiss:()=>setToast(null)};
 }

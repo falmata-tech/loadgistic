@@ -13,16 +13,17 @@ test('explicit business sharing binds actor, truck and selected business and rej
  const calls=[];let data={id:grant,vehicleId:vehicle,workspaceId:workspace,revision:1,created:true};
  const {businessCapacitySharingPort}=adapter({});const port=businessCapacitySharingPort({rpc:async(name,args)=>{calls.push([name,args]);return {data,error:null};}});
  assert.deepEqual(await port.command(actor,{action:'GRANT',vehicleId:vehicle,workspaceId:workspace}),data);
- assert.deepEqual(calls[0],['grant_business_capacity_access',{actor_user_id:actor,target_vehicle_id:vehicle,target_workspace_id:workspace}]);
+ assert.deepEqual(calls[0],['grant_connected_business_capacity_access',{actor_user_id:actor,target_vehicle_id:vehicle,target_workspace_id:workspace}]);
  for(const value of [{action:'GRANT',vehicleId:vehicle,workspaceId:workspace,actorId:actor},{action:'GRANT',vehicleId:vehicle,email:'company@example.test'},{action:'GRANT',vehicleId:vehicle,workspaceId:'not-id'},{action:'REVOKE',grantId:grant,revision:'1'},{action:'REVOKE',grantId:grant,revision:0}])await assert.rejects(port.command(actor,value),/INVALID_BUSINESS_INPUT/);
  assert.equal(calls.length,1);
  data={...data,workspaceId:vehicle};await assert.rejects(port.command(actor,{action:'GRANT',vehicleId:vehicle,workspaceId:workspace}),/BUSINESS_UNAVAILABLE/);
  data={id:grant,revision:2,revoked:true};assert.deepEqual(await port.command(actor,{action:'REVOKE',grantId:grant,revision:1}),data);
+ assert.deepEqual(calls.at(-1),['revoke_connected_business_capacity_access',{actor_user_id:actor,target_grant_id:grant,expected_revision:1}]);
  data={...data,id:workspace};await assert.rejects(port.command(actor,{action:'REVOKE',grantId:grant,revision:1}),/BUSINESS_UNAVAILABLE/);
 });
 test('scope denials retain authorization failures and never return raw database diagnostics',async()=>{
  const {businessCapacitySharingPort}=adapter({});
- for(const [message,expected] of [['private details BUSINESS_FORBIDDEN','BUSINESS_FORBIDDEN'],['BUSINESS_REVISION_CONFLICT','BUSINESS_REVISION_CONFLICT'],['EXCLUSIVE_RECIPIENT_ONLY','INVALID_BUSINESS_INPUT'],['internal credentials error','BUSINESS_UNAVAILABLE']]){
+ for(const [message,expected] of [['private details BUSINESS_FORBIDDEN','BUSINESS_FORBIDDEN'],['DIRECTORY_FORBIDDEN','BUSINESS_FORBIDDEN'],['BUSINESS_REVISION_CONFLICT','BUSINESS_REVISION_CONFLICT'],['DIRECTORY_REVISION_CONFLICT','BUSINESS_REVISION_CONFLICT'],['EXCLUSIVE_RECIPIENT_ONLY','INVALID_BUSINESS_INPUT'],['CAPACITY_CONNECTION_REQUIRED','CAPACITY_CONNECTION_REQUIRED'],['CAPACITY_EXCLUSIVE_CONFLICT','CAPACITY_EXCLUSIVE_CONFLICT'],['internal credentials error','BUSINESS_UNAVAILABLE']]){
   const port=businessCapacitySharingPort({rpc:async()=>({data:null,error:{message}})});
   await assert.rejects(port.command(actor,{action:'GRANT',vehicleId:vehicle,workspaceId:workspace}),error=>error.message===expected);
  }

@@ -8,6 +8,10 @@ export function nativeTrackingLocation(input: { approximateLat: number; approxim
 export function trackingFailure(error: unknown): never {
   if (error instanceof MobileError) throw error;
   const code = error instanceof Error ? error.message : '';
+  if(code==='TRACKING_PROOF_CAPTURE_FORBIDDEN')throw new MobileError(403,code,errorMessage(error));
+  if(['TRACKING_PROOF_CAPTURE_REQUIRED','TRACKING_PROOF_CAPTURE_EXPIRED','TRACKING_PROOF_CAPTURE_CHANGED'].includes(code))throw new MobileError(409,code,errorMessage(error));
+  if(code==='PHOTO_IMAGE_INVALID')throw new MobileError(400,code,errorMessage(error));
+  if(code==='FILE_TOO_LARGE')throw new MobileError(413,code,errorMessage(error));
   if (code === 'TRACKING_GPS_LOCATION_AUTOMATIC') throw new MobileError(409,code,errorMessage(error));
   if (code === 'VEHICLE_TRACKING_REVIEW_HOLD') throw new MobileError(409, code, errorMessage(error));
   if (['FORBIDDEN', 'SUBSCRIPTION_ACCESS_REQUIRED', 'INVALID_VEHICLE', 'ASSIGNED_DRIVER_LOCATION_REQUIRED','PHONE_LOCATION_UNAVAILABLE'].includes(code)) throw new MobileError(403, 'FORBIDDEN', 'This action is not available for this shipment and account.');

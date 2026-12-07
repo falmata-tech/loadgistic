@@ -50,6 +50,11 @@ And a provider with no registered GPS devices sees a concise empty state there\
 And device rows remain read-only and omit IMEI values and raw location\
 And a staff member without the required current Operations access sees no device inventory or device-empty state.
 
+Given an administrator or authorized staff member opens a child record from a paged account section\
+When they return from the vehicle, Tracking, provider documents or Support conversation\
+Then the account restores the selected provider and the account's section pages\
+And each destination applies its own current access checks.
+
 ### Scenario: operation rows open bounded record details
 
 Given an administrator or delegated platform team member can open one Records inventory\
@@ -59,6 +64,12 @@ And it identifies the selected record, its owning workspace or provider, current
 And Tracking detail includes its bounded status-event timeline\
 And the detail offers a clear return to the same inventory type without relying on a fake link or browser-only state\
 And mutations remain separate explicit controls rather than making the whole row destructive.
+
+Given a permitted workspace or vehicle is opened from a searched or paged inventory\
+When staff opens a document page or saves a correction\
+Then the current record and its applicable document page remain open\
+And the Back action restores the selected inventory, search, and page\
+And malformed or unrelated return paths fall back to the permitted inventory.
 
 Given an administrator opens a company Driver record\
 When they select Open owner\
@@ -97,6 +108,7 @@ Given an administrator or staff member has permission for multiple operations se
 When they open `/admin/operations` at a phone width\
 Then every permitted section remains visible in the responsive record navigation\
 And Accounts, Vehicles, Driver Access, Tracking, Capacity, and Routes remain directly operable without a hidden replacement picker\
+And the localized tab labels and search feedback fit at 320 CSS pixels\
 And selecting a section opens its matching record query without horizontal page overflow.
 
 ### Scenario: Review Center keeps related queues together
@@ -379,6 +391,11 @@ Then invalid pages use page one and an empty later page recovers at most once to
 And existing reports, their current moderation controls, and usable pagination remain visible\
 And a genuinely empty queue remains empty while either read failure is reported as unavailable\
 And the existing Trust permission and moderation commands remain unchanged.
+
+Content decisions return to the page that contained the selected report. Trust
+staff see the private transporter investigation link only with Customers access.
+Staff member edits keep their team roster page. Removing a preferred route
+returns to the originating search and page.
 
 Given the content queue's requested later range is beyond the available records\
 When the authoritative API returns its specific out-of-range response rather than an empty array\

@@ -187,7 +187,8 @@ test('active provider Capacity pages and routes use the application port, not SQ
     assert.doesNotMatch(source,/lib\/repository\.js/);
   }
   const publishRoute=fs.readFileSync(path.join(root,'src','app','api','capacity','route.ts'),'utf8');
-  assert.match(publishRoute,/removePrivateUpload\(upload\.path\)/);
+  assert.doesNotMatch(publishRoute,/storePrivateUpload|removePrivateUpload/);
+  assert.match(publishRoute,/CARGO_PHOTO_CAPTURE_REQUIRED/);
 
   const application=fs.readFileSync(path.join(root,'src','lib','provider-capacity.js'),'utf8');
   assert.match(application,/provider-capacity\/supabase\.js/);

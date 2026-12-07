@@ -1,8 +1,9 @@
 "use client";
 
 import React from 'react';
-import {MapContainer,ZoomControl,useMap} from 'react-leaflet';
+import {MapContainer,useMap} from 'react-leaflet';
 import {BaseMapTiles} from './base-map-tiles';
+import {MapZoomControls} from './map-zoom-controls';
 
 function ResizeBasemap(){
   const map=useMap();
@@ -18,7 +19,7 @@ function ResizeBasemap(){
 export default function TrackingEntryMapLeaflet(){
   return <MapContainer center={[9,39.5]} zoom={5} minZoom={2} maxZoom={13} scrollWheelZoom={false} attributionControl zoomControl={false}>
     <BaseMapTiles/>
-    <ZoomControl position="topleft"/>
+    <MapZoomControls position="topleft"/>
     <ResizeBasemap/>
   </MapContainer>;
 }

@@ -23,6 +23,11 @@ export function networkPartnersIntent(view,partners,query,workspace){
  return '/?'+params.toString();
 }
 
+export function networkProviderIntent(provider,workspace=''){
+ if(provider==null)return networkPartnersIntent('private','find','',workspace);
+ return typeof provider==='string'&&handle.test(provider)?networkPartnersIntent('private','find','@'+provider.toLowerCase(),workspace):'';
+}
+
 export function networkReturnIntent(value){
  if(typeof value!=='string'||value.length>640||!value.startsWith('/')||value.startsWith('//')||/[\\#\x00-\x1f\x7f]/.test(value))return '';
  const [path,query,...rest]=value.split('?');
@@ -38,6 +43,28 @@ export function networkLoginHref(value){
  const target=networkReturnIntent(value),params=new URLSearchParams({from:'shared-capacity'});
  if(target)params.set('continue',target);
  return '/login?'+params.toString();
+}
+
+export function networkPartnerSignupHref(provider){
+ const target=typeof provider==='string'&&handle.test(provider)?networkPartnersIntent('private','find','@'+provider.toLowerCase()):'';
+ return networkBusinessSignupHref(target);
+}
+
+export function networkBusinessSignupHref(value){
+ const params=new URLSearchParams({audience:'BUSINESS'});
+ const target=networkAuthContinuation('BUSINESS','shared-capacity',value);
+ if(target){
+  params.set('from','shared-capacity');
+  params.set('continue',target);
+ }
+ return '/signup?'+params.toString();
+}
+
+export function networkAuthContinuation(audience,from,value){
+ if(from!=='shared-capacity')return '';
+ const target=networkReturnIntent(value);
+ if(audience==='EXISTING')return target;
+ return audience==='BUSINESS'&&target.startsWith('/?')?target:'';
 }
 
 export function networkWorkspaceHref(value,startBusiness=false){

@@ -1,3 +1,4 @@
+import {auditOpenRecordTask} from './audit-helpers';
 import {capacityDetails,capacityIdentity} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {chooseDate} from './date-picker-helper';
@@ -12,6 +13,7 @@ test('truck document alternatives submit private evidence and show only its revi
  test.setTimeout(150000);const service=localAuditService(),actor=await auditProvider(service,'truck-doc');
  let truckId='';const paths:string[]=[];const ids:string[]=[];
  try{
+  checked(await service.from('profiles').update({first_name:'Audit',last_name:`Driver ${actor.suffix}`}).eq('id',actor.id));
   // This workflow owns its local client bucket; unrelated OTP tests must not
   // consume its allowance. The application's actual request limits stay intact.
   await page.context().setExtraHTTPHeaders({'x-forwarded-for':info.project.name.startsWith('mobile')?'127.0.0.247':'127.0.0.246'});
@@ -80,8 +82,10 @@ test('vehicle details show driver and vehicle evidence and link to account docum
  await expect(page.getByRole('heading',{name:'Account documents',exact:true})).toHaveCount(0);
  await page.getByRole('link',{name:'Transporter profile',exact:true}).click();
  await expect(page).toHaveURL(/\/@abyssinia-road-cargo-03#fleet$/,{timeout:20000});
- const documents=page.locator('.provider-profile-documents');
+ await auditOpenRecordTask(page,'Account documents');
+ const documents=page.getByRole('dialog',{name:'Account documents',exact:true});
  await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible({timeout:50000});
  await expect(documents.getByText('Business License',{exact:true})).toBeVisible();
+ await documents.getByRole('button',{name:'Close',exact:true}).click();
  }finally{await viewer.cleanup();}
 });

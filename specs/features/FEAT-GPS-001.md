@@ -11,6 +11,23 @@ rollout: Prepare additive RLS-enabled private schema and pinned isolated server 
 
 # Fleet GPS integration and location signals
 
+## Admin enrollment availability
+
+Add GPS device lists only configured tracker modes. With no configured mode,
+it shows the named Demo GPS device choice disabled and its unavailable status,
+instead of an empty selector. Setup cannot submit using a stale fixture choice.
+Synthetic-only local configuration excludes physical enrollment. If gateway
+availability changes, the selected mode follows the remaining configured
+choice without changing backend enrollment, ownership or device authority.
+
+A lost, unavailable or malformed enrollment acknowledgment and a pending gateway
+link hold the original form for readback. Refresh returns to the same provider,
+search and page; it never sends another registration. A valid acknowledged
+device ID/revision likewise navigates to that provider's saved inventory.
+Definitive input rejection preserves editable fields. The existing gateway's
+exact binding verification and database reconciliation remain authoritative;
+an IMEI alone never proves successful enrollment.
+
 ## November17 — two current location sources
 
 Owner direction supersedes the historical Manual presentation below. GPS and

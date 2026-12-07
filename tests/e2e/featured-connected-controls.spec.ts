@@ -66,7 +66,7 @@ test('Featured staff save and publish an isolated manual day and manage its spon
    await expect(control.getByLabel('AM/PM')).toHaveValue('PM');
   }
   await editor.screenshot({path:info.outputPath('featured-saved-manual.png')});
-  phase('SPONSOR_SAVE');await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
+  phase('SPONSOR_SAVE');await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('link',{name:'Sponsors',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   const sponsorForm=page.locator('.featured-sponsor-form');await sponsorForm.getByLabel('Sponsor type',{exact:true}).selectOption('ADVERTISER');
   await sponsorForm.getByLabel('Business name',{exact:true}).fill(marker+' sponsor');await sponsorForm.getByLabel('Short description',{exact:true}).fill('Synthetic spare parts supplier for this isolated programme.');
   await sponsorForm.getByLabel('Website (optional)',{exact:true}).fill('https://example.com');

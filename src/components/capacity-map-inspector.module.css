@@ -36,7 +36,7 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-block-size: min(200px, 46dvh);
+  max-block-size: min(212px, 46dvh);
   overflow: hidden;
   border-block-start: 1px solid var(--line, #d7dfeb);
   background: #fff;
@@ -44,7 +44,7 @@
 }
 
 .compactWorkspace .mapSurface :global(.public-map-legend) {
-  bottom: 10px;
+  bottom: 18px;
 }
 
 .compactWorkspace .mapSurface > .compactExit {
@@ -52,7 +52,8 @@
 }
 
 :global(.public-map-shell) .compactWorkspace .mapSurface > :global(.leaflet-container .leaflet-top.leaflet-left) {
-  top: var(--compact-map-controls-top);
+  top: auto;
+  bottom: 18px;
   left: auto;
   right: 10px;
 }
@@ -259,7 +260,6 @@
   line-height: 1.25;
 }
 
-.compactInspector .identityActions,
 .compactInspector .signalNavigation {
   display: flex;
   flex-wrap: nowrap;
@@ -274,11 +274,22 @@
   border-bottom: 0;
 }
 
-.compactInspector .signalNavigation > :global(.map-info-bubble),
-.compactInspector .identityActions > :global(.button) {
+.compactInspector .signalNavigation > :global(.map-info-bubble) {
   flex: 0 0 auto;
   width: auto;
   max-width: 80%;
+}
+
+.compactInspector .identityActions > :global(.button) {
+  flex: 1 1 115px;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.compactInspector :global(.truck-inspection-identity) > .exclusiveBadge {
+  display: inline-flex;
+  line-height: 1.2;
 }
 
 .compactInspector .signalNavigation > :global(.map-info-bubble) > span small {
@@ -626,3 +637,6 @@ dialog.sheet:global(.capacity-info-card)::backdrop {
     padding-block-end: 8px;
   }
 }
+
+.exclusiveBadge{display:inline-flex;align-items:center;gap:.35rem;align-self:start;width:fit-content;padding:.24rem .48rem;border-radius:7px;background:var(--blue-soft);color:var(--blue-dark);font-size:.75rem;font-weight:750}
+.exclusiveBadge svg{flex:none}

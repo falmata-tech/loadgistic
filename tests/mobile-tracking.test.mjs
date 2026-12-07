@@ -23,6 +23,8 @@ test('tracking inputs reject spoofed authority, secrets, exact location and unsu
  const {passingPlaceRef:unused,...direct}=input;
  assert.equal(createTracking.safeParse(direct).success,true);
  for(const changed of [{actor_user_id:id},{customerEmail:'invalid'},{destinationPlaceRef:'origin'},{passingPlaceRef:'origin'},{passingPlaceRef:''}])assert.equal(createTracking.safeParse({...direct,...changed}).success,false);
+ for(const expectedPickupDate of ['2027-02-29','2027-02-30','2027-13-01','2027-00-02'])assert.equal(createTracking.safeParse({...direct,expectedPickupDate}).success,false);
+ assert.equal(createTracking.safeParse({...direct,expectedPickupDate:'2028-02-29'}).success,true);
  assert.equal(createTracking.safeParse({...input,passingPlaceRef:'origin'}).success,false);
  for (const extra of [{ actor_user_id: id }, { trackingCode: 'secret' }, { trackingMode: 'INVALID' }]) assert.equal(createTracking.safeParse({ ...input, ...extra }).success, false);
  const command = { action: 'STATUS', nextStatus: 'LOADING' };

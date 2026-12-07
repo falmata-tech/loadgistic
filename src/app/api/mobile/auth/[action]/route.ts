@@ -1,5 +1,5 @@
 import { closeNativeSession } from '@/lib/mobile/logout.js';
-import { mobileBody, mobileClient, mobileFailure, mobileJson, MobileError, mobileSession } from '@/lib/mobile/server';
+import { mobileBody, mobileClient, mobileFailure, mobileJson, MobileError, mobileSession, throwTemporaryMobileAuthError } from '@/lib/mobile/server';
 import { createSessionToken, verifySessionToken } from '@/lib/security.js';
 import { normalizeManagedAuthEmail, isNumericEmailOtp } from '@/lib/auth-flow.js';
 import { checkRateLimit, requestKey } from '@/lib/rate-limit';
@@ -28,7 +28,11 @@ export async function POST(request: Request, context: { params: Promise<{ action
         return mobileJson({ handoff: createSessionToken(`mobile-login:${email}`, 900), message: 'Check your email for your sign-in code.' });
       }
       let result = await client.auth.verifyOtp({ email, token: String(body.code), type: 'signup' });
-      if (result.error) result = await client.auth.verifyOtp({ email, token: String(body.code), type: 'email' });
+      throwTemporaryMobileAuthError(result.error);
+      if (result.error) {
+        result = await client.auth.verifyOtp({ email, token: String(body.code), type: 'email' });
+        throwTemporaryMobileAuthError(result.error);
+      }
       if (result.error || !result.data.session || result.data.user?.email?.trim().toLowerCase() !== email) throw new MobileError(401, 'INVALID_CODE', 'The code is incorrect or expired.');
       try { return mobileJson(await mobileSession(client, result.data.session)); }
       catch (error) { await client.auth.signOut({ scope: 'local' }).catch(() => undefined); throw error; }
@@ -38,9 +42,18 @@ export async function POST(request: Request, context: { params: Promise<{ action
     if (typeof body.refreshToken !== 'string' || body.refreshToken.length > 2048 || !body.refreshToken) throw new MobileError(401, 'SIGN_IN_REQUIRED', 'Please sign in again.');
     if (action === 'refresh') {
       const { data, error } = await client.auth.refreshSession({ refresh_token: body.refreshToken });
+      throwTemporaryMobileAuthError(error);
       if (error || !data.session) throw new MobileError(401, 'SIGN_IN_REQUIRED', 'Please sign in again.');
       try { return mobileJson(await mobileSession(client, data.session)); }
-      catch (error) { await client.auth.signOut({ scope: 'local' }).catch(() => undefined); throw error; }
+      catch (error) {
+        // On a temporary identity failure, the client has only the previous
+        // refresh token. Supabase can recover the rotation from that token as
+        // long as we keep the current session alive. No unverified tokens leave.
+        if (error instanceof MobileError && [401, 403].includes(error.status)) {
+          await client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        }
+        throw error;
+      }
     }
     if (typeof body.accessToken !== 'string' || body.accessToken.length > 8192) throw new MobileError(401, 'SIGN_IN_REQUIRED', 'Please sign in again.');
     await closeNativeSession(client.auth, { access_token: body.accessToken, refresh_token: body.refreshToken },async(session:{access_token:string})=>{

@@ -54,6 +54,12 @@ function accessMessage(payload){
 }
 
 export function buildEmailMessage(payload){
+  if(payload?.template==='android-testing-request'){
+    const subject='Loadgistic Android closed-testing request';
+    const instruction='If approved, add this Gmail address to the closed testing list in Play Console, then email the tester the opt-in link.';
+    return {...payload,subject,text:[line('Tester Gmail',payload.applicant),instruction].join('\n\n'),
+      html:emailHtml(subject,[htmlLine('Tester Gmail',payload.applicant),`<p>${escapeHtml(instruction)}</p>`])};
+  }
   if(payload?.template==='capacity-reminder'){
     const title='Your private network needs a capacity update';
     const intro='Open Updates in Loadgistic to see which shared vehicle needs a current route or space estimate. Your transport partners use these updates to plan freight.';

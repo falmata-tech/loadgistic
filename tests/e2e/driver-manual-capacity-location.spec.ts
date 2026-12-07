@@ -22,8 +22,9 @@ test('retired selection stays unselected with owner lock until the assigned driv
   // never by a currently supported application source command.
   checked(await db.from('telematics_location_sources').insert({vehicle_id:vehicles[0],source:'MANUAL',manual_latitude:40.015,manual_longitude:-105.27,selected_by:driver.id,precision_km:5}));
   logout=await localSupportLogin(page,driver.id);await page.goto('/app/home',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'Edit approximate location'}).click();
+  await page.getByRole('button',{name:'Location',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Approximate location'});await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Edit',exact:true}).click();
   await expect(dialog.getByText('Selected source:')).toContainText('Choose GPS or Phone');
   await expect(dialog.getByRole('button',{name:'Choose on map'})).toHaveCount(0);
   await expect(dialog.getByLabel('Latitude')).toHaveCount(0);await expect(dialog.getByLabel('Longitude')).toHaveCount(0);
@@ -40,10 +41,10 @@ test('retired selection stays unselected with owner lock until the assigned driv
   await dialog.getByRole('button',{name:'Cancel'}).click();
   let selected=legacyBefore;
   // The retained choice has no published report. The map must not invent one.
-  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('button',{name:'Edit approximate location'})).toContainText('Not set');
+  await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByRole('button',{name:'Location',exact:true})).toBeVisible();
   expect(checked(await db.from('telematics_location_sources').select('source,manual_latitude,manual_longitude,selected_by,precision_km,revision').eq('vehicle_id',vehicles[0]).single())).toEqual(legacyBefore);
-  await expect(page.getByRole('button',{name:'Edit current capacity: Off Duty'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Edit approximate location'}).first()).toBeVisible();
+  await expect(page.getByRole('button',{name:'Current capacity',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Location',exact:true}).first()).toBeVisible();
   checked(await db.rpc('update_fleet_driver_access',{actor_user_id:owner.id,command:{driver_user_id:driver.id,vehicle_id:vehicles[0],can_manage_capacity:false,can_manage_tracking:true}}));
   await page.reload({waitUntil:'domcontentloaded'});await expect(page.getByTestId('restricted-driver-map')).toContainText('Choose GPS or Phone');
 
@@ -52,7 +53,10 @@ test('retired selection stays unselected with owner lock until the assigned driv
   expect(checked(await db.from('telematics_location_sources').select('vehicle_id').eq('vehicle_id',vehicles[1]))).toHaveLength(0);
 
   ownerContext=await browser.newContext({baseURL:'http://127.0.0.1:3100',viewport:{width:390,height:844},extraHTTPHeaders:{'x-forwarded-for':'127.0.0.249'}});
-  const ownerPage=await ownerContext.newPage();await localSupportLogin(ownerPage,owner.id);await ownerPage.goto(`/app/fleet/${vehicles[0]}?view=location`,{waitUntil:'domcontentloaded'});
+  const ownerPage=await ownerContext.newPage();await localSupportLogin(ownerPage,owner.id);
+  const ownerDevices=ownerPage.waitForResponse(response=>new URL(response.url()).pathname==='/api/fleet/devices'&&response.request().method()==='GET');
+  await ownerPage.goto(`/app/fleet/${vehicles[0]}?view=location`,{waitUntil:'domcontentloaded'});
+  expect((await ownerDevices).ok()).toBe(true);
   await expect(ownerPage.getByText('Assigned driver must choose a location source.',{exact:true})).toBeVisible();
   await expect(ownerPage.getByRole('button',{name:'Edit location source'})).toHaveCount(0);
   await ownerPage.screenshot({path:`${screenshots}/provider-location-read-only-phone.png`});
@@ -69,8 +73,8 @@ test('retired selection stays unselected with owner lock until the assigned driv
   expect(checked(await db.from('vehicles').select('publication_status').eq('id',vehicles[0]).single()).publication_status).toBe('LIVE');
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',owner.organization_id));
   await page.goto('/app/home',{waitUntil:'domcontentloaded'});
-  await page.getByRole('button',{name:'Edit capacity location'}).click();
-  const restrictedDialog=page.getByRole('dialog',{name:'Capacity map location'});await expect(restrictedDialog.getByText('Selected source:')).toContainText('Choose GPS or Phone');
+  await page.getByRole('button',{name:'Location',exact:true}).click();
+  const restrictedDialog=page.getByRole('dialog',{name:'Approximate location'});await restrictedDialog.getByRole('button',{name:'Edit',exact:true}).click();await expect(restrictedDialog.getByText('Selected source:')).toContainText('Choose GPS or Phone');
   await expect(restrictedDialog.getByRole('button',{name:'Choose on map'})).toHaveCount(0);
   await expect(restrictedDialog.getByRole('button',{name:'Save location'})).toBeDisabled();
   await restrictedDialog.getByRole('button',{name:'Use my phone'}).click();
@@ -94,14 +98,21 @@ test('retired selection stays unselected with owner lock until the assigned driv
   selected=checked(await db.from('telematics_location_sources').select('source,manual_latitude,manual_longitude,selected_by,precision_km').eq('vehicle_id',vehicles[0]).single());expect(selected.source).toBe('MOBILE');
   await publishProviderCapacity(owner,{vehicleId:vehicles[0],status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',visibility:'OPEN',locationSource:'PRESERVE_DRIVER',currentRoutePlaces:places.map((place:{id:string;name:string})=>({placeRef:place.id,label:place.name}))});
   await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Duty status',exact:true}).click();
   await expect(page.getByRole('button',{name:'Off Duty',exact:true})).toBeVisible();
   await Promise.all([page.waitForURL(url=>url.pathname==='/app/home'&&url.searchParams.has('success'),{waitUntil:'domcontentloaded'}),page.getByRole('button',{name:'Off Duty',exact:true}).click()]);
-  await page.getByRole('button',{name:'Edit capacity location'}).click();
-  const refresh=page.getByRole('dialog',{name:'Capacity map location'});await refresh.getByRole('button',{name:'Save location'}).click();await expect(refresh).toHaveCount(0);
+  await page.getByRole('button',{name:'Location',exact:true}).click();
+  const refresh=page.getByRole('dialog',{name:'Approximate location'});
+  await refresh.getByRole('button',{name:'Edit',exact:true}).click();
+  const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST');
+  await refresh.getByRole('button',{name:'Save location'}).click();
+  expect((await refreshed).ok()).toBe(true);
+  await expect(refresh).toHaveCount(0);
+  await page.getByRole('button',{name:'Duty status',exact:true}).click();
   await expect(page.getByRole('button',{name:'Available',exact:true})).toBeEnabled();
   await Promise.all([page.waitForURL(url=>url.pathname==='/app/home'&&url.searchParams.get('success')==='Vehicle is On Duty.',{waitUntil:'domcontentloaded',timeout:30_000}),page.getByRole('button',{name:'Available',exact:true}).click()]);
   expect(new URL(page.url()).searchParams.get('success')).toBe('Vehicle is On Duty.');
-  await expect(page.getByRole('button',{name:'Off Duty',exact:true})).toBeVisible({timeout:15_000});
+  await expect(page.locator('.capacity-summary-map-header')).toContainText('Available space',{timeout:15_000});
   const capacity=checked(await db.from('capacities').select('location_source,location_updated_at,availability_geometry,current_route_points_json').eq('vehicle_id',vehicles[0]).order('updated_at',{ascending:false}).limit(1).single());expect(capacity.location_source).toBe('DEVICE_OBSCURED');expect(Number.isFinite(Date.parse(capacity.location_updated_at))).toBe(true);
   expect(capacity.availability_geometry).toBe('ROUTE');expect(capacity.current_route_points_json.map((point:{place_ref:string})=>point.place_ref)).toEqual(places.map(place=>place.id));
   const manualAfter=await page.request.get(`/api/public/capacity?locationSource=MANUAL&viewport=-106,39,-104,41`);expect(manualAfter.status()).toBe(400);

@@ -49,3 +49,24 @@ export function createHandoverAlertTracker(){
   initialized=true;return changes;
  }};
 }
+
+// A same-window invalidation hint, never permission or a status projection.
+export const SHIPMENT_APPROVAL_REFRESH_EVENT='loadgistic-shipment-approval-refresh';
+export function shipmentApprovalRefreshMatches(value,actorId,shipmentId){
+ return Boolean(value&&typeof value==='object'&&!Array.isArray(value)
+  &&Object.keys(value).length===3&&uuid(value.actorId)&&uuid(value.shipmentId)&&stamp(value.approvedAt)
+  &&value.actorId===actorId&&value.shipmentId===shipmentId);
+}
+export function createShipmentApprovalPublisher(actorId,emit){
+ const seen=new Set();
+ return snapshot=>{
+  if(!uuid(actorId))return;
+  for(const item of snapshot.items){
+   if(!isTrackingApproval(item))continue;
+   const key=item.id+':'+item.approvedAt;
+   if(seen.has(key))continue;
+   seen.add(key);if(seen.size>200)seen.delete(seen.values().next().value);
+   emit({actorId,shipmentId:item.id,approvedAt:item.approvedAt});
+  }
+ };
+}

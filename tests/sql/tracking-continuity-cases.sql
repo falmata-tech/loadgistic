@@ -39,6 +39,7 @@ declare
   short_session uuid;
   long_session uuid;
   review_id uuid;
+  support_id uuid;
   term_window integer;
   places text[];
   result jsonb;
@@ -113,6 +114,24 @@ begin
     'Own shipment owner can see review');
   perform pg_temp.continuity_ok(tracking_continuity_session_case(long_owner, long_session) is null, 'Long agreement keeps its own deadline');
   perform pg_temp.continuity_denied(format('select tracking_continuity_session_case(%L,%L)', long_owner, short_session), 'NOT_FOUND');
+  perform pg_temp.continuity_ok(support_tracking_interruption_preview(short_owner,short_session,review_id)->>'trackingCase'=review_id::text,
+    'The Support preview resolves the exact interruption reference');
+  perform pg_temp.continuity_ok(support_tracking_interruption_preview(long_owner,long_session,review_id) is null,
+    'An interruption ID from another shipment cannot attach to an authorized session');
+  perform pg_temp.continuity_denied(format('select create_managed_tracking_interruption_support_conversation(%L,%L::jsonb,%L,%L)',
+    long_owner,'{"category":"LOAD_TRACKING","body":"Local support test"}',short_session,review_id),'NOT_FOUND');
+  support_id:=create_managed_tracking_interruption_support_conversation(short_owner,
+    '{"category":"LOAD_TRACKING","body":"Please check the device reporting gap."}',short_session,review_id);
+  perform pg_temp.continuity_ok((select tracking_case_id=review_id from support_case_contexts where conversation_id=support_id),
+    'Saves the case separately from the customer message');
+  perform pg_temp.continuity_ok(managed_support_thread_with_interruption(short_owner,support_id,null,20)#>>'{trackingContext,trackingCase}'=review_id::text,
+    'Customer thread keeps the saved case after submission');
+  perform pg_temp.continuity_ok(managed_support_thread_with_interruption(admin_actor,support_id,null,20)#>>'{trackingContext,trackingCase}'=review_id::text,
+    'Authorized staff thread keeps the saved case');
+  perform pg_temp.continuity_denied(format('select managed_support_thread_with_interruption(%L,%L,null,20)',long_owner,support_id),'NOT_FOUND');
+  perform pg_temp.continuity_ok(not has_function_privilege('authenticated','support_tracking_interruption_preview(uuid,uuid,uuid)','execute')
+    and not has_function_privilege('anon','create_managed_tracking_interruption_support_conversation(uuid,jsonb,uuid,uuid)','execute'),
+    'Browser roles cannot call actor-id Support commands');
   perform pg_temp.continuity_denied(format('select tracking_continuity_review_queue(%L,1)', short_owner), 'FORBIDDEN');
   perform pg_temp.continuity_ok(exists (
     select 1 from jsonb_array_elements(tracking_continuity_review_queue(admin_actor, 1)) row

@@ -1,6 +1,8 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useRef,useState} from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import {useFocusEffect} from 'expo-router';
 import {useAccount} from '../session/provider';
+import {ApiError} from '../api/response';
 import {useLanguage} from '../localization/provider';
 import { Button, Copy, ErrorText, Field, palette, LoadingSpinner } from './ui';
 import {AppIcon} from './app-icon';
@@ -11,25 +13,31 @@ export function BusinessDocumentBadges({documents}:{documents:BusinessDocumentBa
  const {t}=useLanguage();
  return <View style={styles.badges}>{documents.map(badge=><View key={badge.type} style={styles.badge}><Text style={styles.label}>{t(businessDocumentLabel(badge.type))}</Text><Text style={[styles.state,badge.verified&&styles.reviewed]}>{t(businessDocumentState(badge))}</Text></View>)}</View>;
 }
-export function BusinessDirectory(){
+export function BusinessDirectory({active=true}:{active?:boolean}){
  const account=useAccount(),{t}=useLanguage(),[query,setQuery]=useState(''),[page,setPage]=useState(1),[data,setData]=useState<BusinessDirectoryPage|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[retry,setRetry]=useState(0);
- const generation=useRef(0),lock=useRef(false),pending=useRef<{q:string;page:number;generation:number}|null>(null),request=account.request;
- useEffect(()=>{
+ const generation=useRef(0),lock=useRef(false),pending=useRef<{q:string;page:number;generation:number;retry:number}|null>(null),request=account.request;
+ const retryRevision=useRef(0);
+ useFocusEffect(useCallback(()=>{
+  if(!active)return;
   const version=++generation.current;
-  const timer=setTimeout(()=>{pending.current={q:query.trim(),page,generation:version};void drain();},300);
+  const timer=setTimeout(()=>{pending.current={q:query.trim(),page,generation:version,retry};void drain();},300);
   async function drain(){
    if(lock.current)return;lock.current=true;
    try{while(pending.current){const work=pending.current;pending.current=null;
-    try{const value=await request(`/api/business-directory?${new URLSearchParams({q:work.q,page:String(work.page)})}`),parsed=parseBusinessDirectoryPage(value);if(parsed.page!==work.page&&!(work.page>1&&parsed.page===1))throw Error('Could not load workspace details. Please try again.');if(generation.current===work.generation){setData(parsed);setError('');}}
-    catch(problem){if(generation.current===work.generation)setError(problem instanceof Error?problem.message:'Could not load workspace details. Please try again.');}
-    finally{if(generation.current===work.generation)setBusy(false);}
+    const current=()=>generation.current===work.generation&&retryRevision.current===work.retry;
+    try{const value=await request(`/api/business-directory?${new URLSearchParams({q:work.q,page:String(work.page)})}`),parsed=parseBusinessDirectoryPage(value);if(parsed.page!==work.page&&!(work.page>1&&parsed.page===1))throw Error('Could not load workspace details. Please try again.');if(current()){setData(parsed);setError('');}}
+    catch(problem){if(current()){
+     if(problem instanceof ApiError&&[401,403,404,410].includes(problem.status))setData(null);
+     setError(problem instanceof Error?problem.message:'Could not load workspace details. Please try again.');
+    }}
+    finally{if(current())setBusy(false);}
    }}finally{lock.current=false;}
   }
   return()=>{clearTimeout(timer);generation.current=version+1;pending.current=null;};
- },[query,page,retry,request]);
+ },[active,query,page,retry,request]));
  function resetSearch(value:string){setQuery(value);setPage(1);setData(null);setError('');setBusy(true);}
- return <View style={{gap:18}}><Field message="Account name, manager or @handle" value={query} maxLength={120} autoCapitalize="none" autoCorrect={false} onChangeText={resetSearch}/>{!!query&&<Button secondary message="Clear search" onPress={()=>resetSearch('')}/>}
-  {busy&&<LoadingSpinner/>}<ErrorText message={error}/>{!!error&&<Button secondary message="Retry" onPress={()=>{setError('');setBusy(true);setRetry(retry+1);}}/>}
+ return <View style={{gap:18}}><Field message="Find shippers or brokers" placeholder={t('Account name, manager or @handle')} value={query} maxLength={120} autoCapitalize="none" autoCorrect={false} onChangeText={resetSearch}/>{!!query&&<Button secondary message="Clear search" onPress={()=>resetSearch('')}/>}
+  {busy&&<LoadingSpinner/>}<ErrorText message={error}/>{!!error&&<Button secondary message="Retry" onPress={()=>{setError('');setBusy(true);setRetry(++retryRevision.current);}}/>}
   {data?.items.map(business=>{const reviewed=business.documents.filter(document=>document.verified);return <View key={business.id} style={styles.business}><View style={styles.header}><AppIcon name="network" size={26} color={palette.blue}/><View style={{flex:1,minWidth:0,gap:4}}><Text style={styles.name}>{business.name}</Text><Text style={styles.handle}>@{business.handle}</Text></View></View>{!!business.managerName&&<Copy>{t('Account manager')} · {business.managerName}</Copy>}{!!business.city&&<Copy>{business.city}</Copy>}{!!reviewed.length&&<View style={styles.reviewedSection}><Text style={styles.reviewedHeading}>{t('Reviewed documents')}</Text><BusinessDocumentBadges documents={reviewed}/></View>}</View>;})}
   {data&&!data.items.length&&<Copy message="No shippers or brokers match this search."/>}
   {!!data&&data.pageCount>1&&<View style={styles.pager}><Button secondary message="Previous" disabled={data.page===1||busy} onPress={()=>{setData(null);setError('');setBusy(true);setPage(data.page-1);}}/><Text>{data.page} / {data.pageCount}</Text><Button secondary message="Next" disabled={data.page>=data.pageCount||busy} onPress={()=>{setData(null);setError('');setBusy(true);setPage(data.page+1);}}/></View>}

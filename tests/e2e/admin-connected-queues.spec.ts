@@ -13,7 +13,7 @@ const expect=baseExpect.configure({timeout:20000});
 async function failureEvidence(page:any,info:any,stage:string,error:unknown,pageErrors:string[]){
  // Capture is best-effort and cannot replace the original workflow failure.
  let recordCards=null,notFound=null;
- try{recordCards=await page.locator('.admin-operation-record-card').count();notFound=await page.getByRole('heading',{name:'404',exact:true}).count();}catch{}
+ try{recordCards=await page.locator('.admin-operation-record-card').count();notFound=await page.getByRole('heading',{name:'Page not found',exact:true}).count();}catch{}
  const evidence=adminQueueEvidence({title:info.title,project:info.project.name,stage,pageUrl:page.url(),error,recordCards,notFound,pageErrors});
  if(!evidence)return;
  console.log('CI_BROWSER_WORKFLOW_EVIDENCE '+JSON.stringify(evidence));
@@ -54,14 +54,14 @@ test('retired staff capacity feed cannot expose records and the public map remai
   stage='RETIRED_PAGE';await page.goto('/admin/capacity-network?status=EMPTY&status=PARTIAL&q=Synthetic%20transporter');
   // A streamed Next.js notFound can return the shell with HTTP 200 while
   // rendering the 404 state. Assert the actual page and the 410 API below.
-  await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0);
   stage='RETIRED_API';const retiredApi=await page.request.get('/api/admin/capacity-network?status=EMPTY&status=PARTIAL');
   expect(retiredApi.status()).toBe(410);
   expect((await retiredApi.json()).error.code).toBe('PLATFORM_CAPACITY_RETIRED');
   expect(retiredApi.headers()['cache-control']).toContain('no-store');
   // Reload cannot revive the old privileged feed or silently broaden access.
-  stage='RELOAD_DENIAL';await page.reload();await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  stage='RELOAD_DENIAL';await page.reload();await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   stage='PUBLIC_MAP';await page.goto('/');await expect(page.locator('.leaflet-container')).toBeVisible();
   const invalid=await page.request.get('/api/public/capacity?status=EMPTY&status=PARTIAL');expect(invalid.status()).toBe(400);
   await page.screenshot({path:info.outputPath('retired-admin-feed-public-map.png'),scale:'css'});
@@ -110,6 +110,38 @@ test('Content and deletion overflow pages recover saved synthetic cases with unc
   await expect(request.getByRole('link',{name:'Review account',exact:true})).toHaveAttribute('href',await auditAccountPath(db,admin,subject));
   await request.getByRole('button',{name:'Process deletion request',exact:true}).click();await expect(request.getByRole('checkbox')).toHaveAttribute('required','');await expect(request.getByLabel('Type DELETE to confirm')).toHaveAttribute('pattern','DELETE');await expect(request.getByRole('dialog',{name:'Process deletion request',exact:true}).getByRole('button',{name:'Process deletion request',exact:true})).toBeVisible();
   await expect(page.getByText('No deletion requests yet.',{exact:true})).toHaveCount(0);await expect(page.getByRole('link',{name:'Previous',exact:true})).toHaveCount(0);const deletionDialog=request.getByRole('dialog',{name:'Process deletion request',exact:true});await deletionDialog.screenshot({path:info.outputPath('privacy-review-controls.png')});await deletionDialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(deletionDialog).toHaveCount(0);await request.screenshot({path:info.outputPath('privacy-overflow-recovered.png')});
+  stage='PRIVACY_ATTENTION';await page.goto('/admin/attention');
+  const caseUrl=`/admin/privacy?case=${requestId}`;
+  await page.locator(`a[href="${caseUrl}"]`).click();
+  await expect(page.locator('section[data-request-id]')).toHaveCount(1);
+  await expect(request).toBeVisible();
+  await page.goto(`${caseUrl}&page=99999`);
+  await expect(request).toBeVisible();
+  await expect(page.getByRole('link',{name:'Account deletion requests',exact:true})).toHaveAttribute('href','/admin/privacy');
+  const incomplete=await page.request.post(`/api/admin/privacy/${requestId}?detail=1`,{form:{reviewed:'yes',confirmation:'CANCEL'},maxRedirects:0});
+  const result=new URL(incomplete.headers().location, 'http://127.0.0.1:3100');
+  expect(result.searchParams.get('case')).toBe(requestId);
+  expect(result.searchParams.get('error')).toBe('Review the exact request and confirm DELETE.');
+  stage='WORKSPACE_CORRECTION';
+  const workspaceList='/admin/operations?'+new URLSearchParams({view:'WORKSPACES',q:owner.suffix,page:'1'});
+  await page.goto(workspaceList);
+  await expect(page.getByLabel('Search Workspaces',{exact:true})).toHaveValue(owner.suffix);
+  const workspace=page.locator('.admin-record-list article').filter({hasText:owner.suffix});
+  await workspace.getByRole('link',{name:'Open',exact:true}).click();
+  const edit=page.getByRole('button',{name:'Edit account name',exact:true});
+  await expect(edit).toBeInViewport({ratio:1});
+  await edit.click();
+  const correction=page.getByRole('dialog',{name:'Edit account name',exact:true});
+  const correctedName='Corrected synthetic fleet '+owner.suffix;
+  await correction.getByLabel('Account name',{exact:true}).fill(correctedName);
+  await correction.getByLabel('Reason',{exact:true}).fill('Verify scoped return after correction');
+  await correction.getByRole('button',{name:'Save account name',exact:true}).click();
+  await expect(page.getByText('Business name corrected.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:correctedName,exact:true})).toBeVisible();
+  expect(checked(await db.from('organizations').select('name').eq('id',owner.organization_id).single()).name).toBe(correctedName);
+  await page.locator('.page-header').getByRole('link',{name:'Workspaces',exact:true}).click();
+  await expect(page).toHaveURL(url=>url.pathname==='/admin/operations'&&url.searchParams.get('q')===owner!.suffix&&url.searchParams.get('page')==='1');
+  await expect(workspace.getByText(correctedName,{exact:true})).toBeVisible();
   stage='INVALID_PAGE';await page.goto('/admin/privacy?page=1.5');await expect(request).toBeVisible();await page.goto('/admin/reviews/content?page=1.5');await expect(report).toBeVisible();
   const trust=await identity(db,ids,'SUPPORT',{can_manage_trust:true});stage='TRUST_SCOPE';logouts.push(await settledLocalLogin(page,trust));await page.goto('/admin/reviews/content?page=99999');await expect(report).toBeVisible();
   await page.goto('/admin/privacy?page=99999');await expect(page).toHaveURL(/\/admin\/reviews(?:\?.*)?$/);await expect(page.getByRole('heading',{name:'Review Center',exact:true})).toBeVisible();await expect(page.locator(`section[data-request-id="${requestId}"]`)).toHaveCount(0);
