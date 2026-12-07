@@ -16,7 +16,10 @@ Retired-feature absence/denial tests remain useful; retained historical helpers
 do not establish an active feature. A test-list command does not exercise setup.
 
 Search affected tests and their shared fixture creators together, including
-gated captures, web/phone, Expo and SQL. Repair the smallest complete set before
+gated captures, web/phone, Expo, SQL and operational setup/verifier scripts.
+Trace the complete `configure-local-supabase` verification chain when a stored
+workflow changes; passing unit/E2E tests do not execute those operational checks.
+Repair the smallest complete set before
 another long gate. Preserve denial, private-data, persistence, recovery, scale,
 viewport and touch-target assertions. Own synthetic fixtures and clean exact
 records/uploads in finally; never borrow mutable customer records or sweep data.

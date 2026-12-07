@@ -8,6 +8,14 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 fresh-stack preflight: the operational Tracking verifier still sent
+Loading/Unloading without capture challenges after migration330. The isolated
+setup caught this before the full PR matrix. Include every setup-invoked
+verifier in a changed-contract audit. Obtain separate normal challenges, retain
+no-capture/no-file/replay denials and private projections, and distinguish
+synthetic protocol images from actual device-camera evidence. A five-case
+regression executes the verifier helper without importing its operational work.
+
 December 7 native action review: About's signup link navigated correctly but
 rendered white text over a transparent background at41px tall. The pinned Expo
 Router `Link asChild` lost its child Pressable's style callback. Pass resolved
