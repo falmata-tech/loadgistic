@@ -29,6 +29,35 @@ traceability and do not describe the current baseline above.
 - Android 1.3.1 (14) was produced locally from `741d02a`. Three web-only test files differ from `82a4a03`. The submitted signed bundle hash is `a42ddbf373652abddb45d997e375a87c74a1ebb5fa9c52c04fb8c0e745ba0f7d`. The December 4 Play Console check showed build 14 in review and build 12 active in Closed Alpha for Ethiopia and the United States. Confirm current availability before directing testers to install it.
 - The marketing handoff and old script removal are separate from the released runtime. [PR #52](https://github.com/falmata-tech/loadgistic/pull/52)
 
+## December 7 — bounded CI repair and unsigned package ready
+
+The ten browser cases represented by the eight failures on `4e5801b4` now have
+passing focused CI evidence: six on `a3877f25` and the remaining four on
+`41904acd` (runs 47894506842 and 47898713495). The final four also pass locally
+on desktop and phone. Corrections own complete synthetic fixtures and check the
+rendered saved location rather than an unrelated streamed-response lifetime.
+No application, API, SQL or native input changed in this diagnostic cohort.
+The complete local quality gate passes 2,205 tests with no failures or skips,
+TypeScript, source/spec checks and the pinned workflow linter. The restricted
+first socket attempt is retained separately; the qualified run includes actual
+local mail, relay and GPS loopback access. Full final-candidate CI remains a
+separate required gate; focused diagnosis cannot authorize publication.
+
+Android 1.4.0/code 16 is built unsigned from `4e5801b4`: 93,212,166 bytes,
+SHA-256 `8cec8b4a51b99ef345406be3a048c19c2cc4d6b3b8fd7f7f5b3a0c271aad537e`.
+Inspection verifies four ABIs, canonical HTTPS, the standalone manifest and
+permissions, 341 matched runtime sources and all 43 generated route targets.
+The generated wrapper differs only by its isolated absolute source prefix.
+All 291 authored inputs, mapped sources and four dependency locks still match
+`41904acd`; test/tool/documentation changes reuse these exact artifact bytes.
+The resource-only continuation preserved completed objects and source; it is
+not a new signing, installed-device result or Play qualification.
+
+No production database/configuration writes, merge, signing, upload or publication
+follow from these checks. Web remains `4d68dcde`, and Internal/Closed remain
+1.3.2/code 15. Exact owner review, required source CI, bounded hosted changes,
+signing and actual Play-installed/readback checks are still outstanding.
+
 ## December 6 — combined pilot release resumed
 
 The fleet-managed web driver's missing foreground Phone reporter is fixed

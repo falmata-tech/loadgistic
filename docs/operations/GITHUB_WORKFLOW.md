@@ -31,6 +31,14 @@ The measured startup and serial validation costs should inform later pipeline
 optimization. Do not replace security/fixture isolation or production behavior
 with a development shortcut merely to shorten a release run.
 
+The first diagnostic run passed six of ten cases. The corrected remaining four
+passed on `41904acd` in run 47898713495, with zero skips/retries. Its complete
+local quality gate also passed all 2,205 tests and TypeScript. Preserve these
+unchanged focused results while running the final required release matrix once.
+The unsigned Android artifact has unchanged executable inputs and is reused;
+source and artifact creation commits remain distinct. Runner browser setup cost
+is measured separately from case execution; do not mislabel setup as app slowness.
+
 ## Current delivery checkpoint, November 13 UTC
 
 [PR37's final receipts](https://github.com/falmata-tech/loadgistic/pull/37) establish
