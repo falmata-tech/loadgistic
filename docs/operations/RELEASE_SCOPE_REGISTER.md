@@ -34,11 +34,26 @@ traceability and do not describe the current baseline above.
 Latest owner steering restores the agreed **Tracking ID** and **Tracking code**
 manual entry. An opened shared link remains code-only. Tracking ID is the
 privately issued opaque ID, not a public `LGT-…` shipment reference, and the ID
-alone does not grant access. The copy correction is in progress with a new pin
-and affected checks pending. Keep the existing keyboard-avoidance layout,
-single footer, Go action, quiet fresh-entry state and security boundaries;
-do not resume packaging on the superseded label. Prior `7b2ebbc5`/R4 outcomes
-remain source-bound historical evidence until this correction is qualified.
+alone does not grant access. The correction is pinned in `9206255ec83f3d5dc476de8648933a4cd297689f`.
+Six actual Chrome journeys, 31 focused root checks and full native qualification
+(742 tests, zero skips, types, lint and 1,079 translations) pass. Installed
+Android checks confirm English/Oromo Tracking ID/code and opened-link code-only
+entry, with the original keyboard-avoidance layout, single footer, Go action,
+quiet fresh-entry state and security boundaries. The owned emulator is closed.
+The R5 qualification and cleanup receipts are in
+`.local/release-prep-20261206/mobile/tracking-id-final-r5/` and
+`.local/release-prep-20261206/mobile/dev16-r5-closeout.json`.
+Prior `7b2ebbc5`/R4 results remain historical and do not establish final release
+CI or signed/Play-byte qualification.
+
+The superseded `7b2ebbc5` CI completed with 83 browser failures across eight
+shards (635 passed, 98 project skips, zero flaky) and one failed Featured team
+job. Operational proof, validation, container and mobile boundary jobs pass.
+Confirmed obsolete task/navigation selectors and proof fixtures are being
+repaired in one coordinated batch and replayed locally at the relevant desktop
+and phone sizes. Preserve all actual authorization, persistence, privacy and
+recovery assertions. Unreproduced or unclassified failures remain open; final
+packaging and another full CI await resolution of the known findings.
 
 The earlier guest-entry repair is pinned locally in
 `40979fce4dbb5d91f95f29adf1de9e5f9d956d97`. Opening a fresh valid Tracking link displayed an incorrect access-ended

@@ -73,11 +73,26 @@ unsigned packaging, signing, store and live publication remain pending.
 The owner's latest correction restores **Tracking ID** plus **Tracking code**
 for manual guest entry; an opened shared link asks only for its code. Tracking
 ID means the privately issued opaque ID, not the public `LGT-…` reference.
-The correction is in progress and awaits a new source pin and affected checks;
-it preserves keyboard avoidance, one footer, Go, quiet fresh-entry state and
-the existing access rules. The `7b2ebbc5`/R4 evidence above remains an earlier
-checkpoint and does not certify this later copy correction. Packaging remains
-held until the corrected candidate is qualified.
+The correction is pinned in `9206255ec83f3d5dc476de8648933a4cd297689f`.
+Six actual Chrome journeys and 31 focused root checks pass. Native qualification
+passes 742 tests with zero skips, types, lint and all 1,079 translations; its
+Android export binds 291 authored inputs (`e19193e3…`). Installed Android checks
+confirm English and Oromo Tracking ID/code fields above the keyboard and an
+opened-link code-only form. Keyboard avoidance, one footer, Go, quiet fresh-entry
+state and access rules are preserved. The owned emulator/Metro sessions are
+closed and the original display configuration is restored. This remains debug
+runtime qualification, separate from signed/Play installation.
+
+The earlier `7b2ebbc5` CI has finished: the eight browser shards report 635
+passes, 98 intentional project skips and 83 failures; Featured team permission
+also fails its old navigation expectation. Operational proof, validation,
+container and mobile boundaries pass. This is a failed superseded baseline,
+not release qualification. The team is reconciling confirmed obsolete task,
+navigation and fresh-proof fixture assumptions against actual desktop/phone
+outcomes, preserving permission, privacy, saved-state and recovery checks. Any
+unconfirmed product issue stays open. No repeat full CI or final unsigned build
+will start until known findings and focused replays are resolved. Publication,
+final exact-head CI, signing and Play acceptance remain pending.
 
 ## December 6 — task layout review across the platform
 

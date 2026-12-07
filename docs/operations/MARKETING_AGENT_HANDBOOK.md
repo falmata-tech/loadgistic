@@ -260,9 +260,11 @@ Also rehearse Tracking with a passed-through stop, two agreements on one vehicle
 Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued
 opaque ID and its code; a public `LGT-…` shipment reference is not that ID and
 grants no access. Opening the owner's shared link asks only for the code.
-Restoring this agreed terminology is the latest correction, awaiting a new
-source pin and affected checks; retain the existing keyboard/footer/Go behavior
-and access rules. Do not use the earlier **Tracking link** label in new copy.
+The agreed terminology is restored locally in `9206255e`. Actual web journeys
+and installed Android English/Oromo entry checks pass, including code-only
+entry from a shared link. Existing keyboard/footer/Go behavior and access rules
+are preserved. This is not yet live or Play-published. Do not use the earlier
+**Tracking link** label in new copy.
 
 The earlier local `40979fce`
 repair addresses an incorrect access-ended notice on a fresh link and
