@@ -29,15 +29,15 @@ function TrackingLinkAccessView({linkToken,sessionId}:{linkToken?:string;session
   const restored=snapshot.session;
   if(restored&&(!linkToken||controller.matchesLink(linkToken))&&(!sessionId||sessionId===restored.id))void controller.recordReopen(restored.id,randomUUID()).catch(()=>undefined);
  },[controller,focused,linkToken,sessionId,snapshot.foreground,snapshot.sessionId,snapshot.session]);
- async function open(){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{openId.current??=randomUUID();await controller.open(linkToken||id,code,openId.current);openId.current=null;setId('');setCode('');}catch{setError('This Tracking link or code is unavailable. Check both and try again.');}finally{lock.current=false;setBusy(false);}}
+ async function open(){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{openId.current??=randomUUID();await controller.open(linkToken||id,code,openId.current);openId.current=null;setId('');setCode('');}catch{setError(linkToken?'This Tracking link or code is unavailable. Check both and try again.':'This tracking ID or code is unavailable. Check both and try again.');}finally{lock.current=false;setBusy(false);}}
  if(view)return <TrackingGuestView key={view.id}/>;
  if(matchingLink&&snapshot.sessionId&&!snapshot.foreground)return <TrackingEntrySurface><Copy message="Private access is paused while the app is in the background."/></TrackingEntrySurface>;
  if(matchingLink&&snapshot.sessionId&&snapshot.needsRead)return <TrackingEntrySurface><LoadingSpinner/><Copy message="Checking Tracking access"/><Button secondary message="Refresh updates" onPress={()=>void controller.read(snapshot.sessionId!).catch(()=>setError('Could not refresh Tracking. Please try again.'))}/><ErrorText message={error||snapshot.notice}/></TrackingEntrySurface>;
  return <TrackingEntrySurface actions={<><Button message="Open tracking" busy={busy} onPress={()=>void open()}/>{!linkToken?<Button secondary message="Sign in to view your shipments" onPress={()=>router.push('/account')}/>:null}</>}>
   <Title message="Follow your shipment"/>
-  <Copy message={linkToken?'Enter the code you received with this link.':'Paste the tracking link and enter its code.'}/>
+  <Copy message={linkToken?'Enter the code you received with this link.':'Enter the tracking ID and code you received.'}/>
   {!!snapshot.notice&&<Copy>{t(snapshot.notice)}</Copy>}
-  {!linkToken?<Field message="Tracking link" value={id} onChangeText={value=>{openId.current=null;setId(value);}} autoCapitalize="none" autoComplete="off" autoCorrect={false} keyboardType="url" maxLength={2048} editable={!busy}/>:null}
+  {!linkToken?<Field message="Tracking ID" value={id} onChangeText={value=>{openId.current=null;setId(value);}} autoCapitalize="none" autoComplete="off" autoCorrect={false} maxLength={2048} editable={!busy}/>:null}
   <Field message="Tracking code" value={code} onChangeText={value=>{openId.current=null;setCode(value.toUpperCase());}} autoCapitalize="characters" autoComplete="off" autoCorrect={false} maxLength={9} placeholder="XXXX-XXXX" editable={!busy} returnKeyType="go" submitBehavior="blurAndSubmit" onSubmitEditing={()=>void open()}/><Copy message={linkToken?'The link and code open this shipment only.':'Tracking access is for one shipment.'}/><ErrorText message={error}/>
  </TrackingEntrySurface>;
 }

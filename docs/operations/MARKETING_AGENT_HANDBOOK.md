@@ -257,9 +257,14 @@ In the provider's Tracking workspace, open an older shipment by paging through h
 
 Also rehearse Tracking with a passed-through stop, two agreements on one vehicle if the fixtures permit, a declined/revoked case, and no-location mode. Capacity can contain multiple route stops and pickup/drop preferences. A standard tracking record has its own smaller stop/proof model. Avoid inventing a per-stop proof capability from capacity’s longer list. Do not use a deep link from a real customer’s inbox.
 
-Guest entry uses **Tracking link** plus **Tracking code**. Paste the owner's
-copied link and enter its code; a public `LGT-…` shipment reference grants no
-access. Existing raw 43-character tokens remain compatible. The local `40979fce`
+Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued
+opaque ID and its code; a public `LGT-…` shipment reference is not that ID and
+grants no access. Opening the owner's shared link asks only for the code.
+Restoring this agreed terminology is the latest correction, awaiting a new
+source pin and affected checks; retain the existing keyboard/footer/Go behavior
+and access rules. Do not use the earlier **Tracking link** label in new copy.
+
+The earlier local `40979fce`
 repair addresses an incorrect access-ended notice on a fresh link and
 keeps **Open tracking** above the keyboard with one action footer and keyboard
 Go submission. Focused web and short-phone Expo checks, 742 native tests, types,

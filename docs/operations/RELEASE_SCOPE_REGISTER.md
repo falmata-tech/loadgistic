@@ -31,12 +31,21 @@ traceability and do not describe the current baseline above.
 
 ## December 6 — combined pilot release resumed
 
-Latest guest-entry follow-up is pinned locally in
+Latest owner steering restores the agreed **Tracking ID** and **Tracking code**
+manual entry. An opened shared link remains code-only. Tracking ID is the
+privately issued opaque ID, not a public `LGT-…` shipment reference, and the ID
+alone does not grant access. The copy correction is in progress with a new pin
+and affected checks pending. Keep the existing keyboard-avoidance layout,
+single footer, Go action, quiet fresh-entry state and security boundaries;
+do not resume packaging on the superseded label. Prior `7b2ebbc5`/R4 outcomes
+remain source-bound historical evidence until this correction is qualified.
+
+The earlier guest-entry repair is pinned locally in
 `40979fce4dbb5d91f95f29adf1de9e5f9d956d97`. Opening a fresh valid Tracking link displayed an incorrect access-ended
 notice; the keyboard also covered **Open tracking**. The
 visitor entry now measures keyboard avoidance locally and keeps one action
-footer outside the scroller, with Go submitting the code. The input is labeled
-**Tracking link**: paste the copied link and enter its Tracking code. Existing
+footer outside the scroller, with Go submitting the code. That checkpoint labeled
+the input **Tracking link**: paste the copied link and enter its Tracking code. Existing
 raw 43-character access tokens remain supported; the public `LGT-…` reference
 is an identifier, not an access grant. Six focused web Chrome cases pass across
 desktop and narrow/short phone sizes, including invalid access, retained drafts,

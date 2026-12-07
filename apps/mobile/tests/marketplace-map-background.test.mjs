@@ -75,13 +75,13 @@ function trackingEntry(token){
  return{controller,requests,port,queries:()=>requests.filter(request=>request.path.startsWith('/api/tracking/sessions/')).length,fail:()=>{failure=true;},recover:()=>{failure=false;},render:()=>render.render(screen.default)};
 }
 
-test('public Track offers a tracking link and code over an empty basemap',()=>{
+test('public Track offers a tracking ID and code over an empty basemap',()=>{
  const entry=trackingEntry(),tree=entry.render(),map=find(tree,item=>item.type==='Map');
  assert.ok(map,'entry must display the basemap before authorization');assert.equal(map.props.attribution,true);
  const mapHost=nodes(tree).find(({node})=>node===map).ancestors.at(-1);
  assert.deepEqual(style(mapHost),{position:'absolute',top:0,left:0,right:0,bottom:0});
- assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'),undefined);
- assert.ok(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking link'));
+ assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking link'),undefined);
+ assert.ok(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'));
  assert.ok(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code'));
  assert.ok(find(tree,item=>item.type==='Button'&&item.props.message==='Sign in to view your shipments'));
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Your email'),undefined);
@@ -93,6 +93,7 @@ test('public Track offers a tracking link and code over an empty basemap',()=>{
 
 test('both credentials and retry remain usable over the empty map without an email or private list request',async()=>{
  const entry=trackingEntry(linkToken);let tree=entry.render();
+ assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'),undefined);
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking link'),undefined);
  find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code').props.onChangeText('ABCD-EF23');entry.fail();
  tree=entry.render();find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.onPress();await settle();

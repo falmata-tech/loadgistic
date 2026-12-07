@@ -71,7 +71,7 @@ test('private Tracking identifies the site to the tile provider without sharing 
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content','no-referrer');
 });
 
-test('Tracking accepts a copied link ID or an opened link over the same empty map',async({page,context},info)=>{
+test('Tracking accepts a copied ID or an opened link over the same empty map',async({page,context},info)=>{
   test.setTimeout(90_000);
   await context.setExtraHTTPHeaders({'x-forwarded-for':info.project.name.includes('mobile')?'127.0.0.246':'127.0.0.245'});
   const privateRequests:string[]=[];
@@ -91,15 +91,15 @@ test('Tracking accepts a copied link ID or an opened link over the same empty ma
       const contentEnd=compact?nav.top:footerBox.top;
       return {mapBehindForm:map.left<=form.left&&map.right>=form.right&&map.top<=form.top&&map.bottom>=form.bottom,fillsAvailableSpace:map.bottom<=contentEnd+1&&contentEnd-map.bottom<=10,companyFooterFits:compact?getComputedStyle(footer).display==='none':footerBox.height>0&&footerBox.bottom<=innerHeight+1,noOverflow:document.documentElement.scrollWidth<=innerWidth&&document.documentElement.scrollHeight<=innerHeight};
     })).toEqual({mapBehindForm:true,fillsAvailableSpace:true,companyFooterFits:true,noOverflow:true});
-    await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
-    await expect(page.getByLabel('Tracking link',{exact:true})).toBeVisible();
+    await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
+    await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();
     await expect(page.getByRole('link',{name:'Sign in to view your shipments'})).toHaveAttribute('href','/login?from=tracking');
     if(width===(phone?320:1024)){
       await page.goto('/track/'+'a'.repeat(43));await basemapReady(page,'.tracking-entry-map .leaflet-container');
-      await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
+      await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
     }else{
-      await page.getByLabel('Tracking link',{exact:true}).fill('a'.repeat(43));
+      await page.getByLabel('Tracking ID',{exact:true}).fill('a'.repeat(43));
     }
     await page.getByLabel('Tracking code',{exact:true}).fill('ABCD-EF23');
     await clearTouchTargets(page,'.tracking-entry-map .leaflet-control-zoom a,.tracking-entry-map .leaflet-control-attribution a,.public-mobile-nav a');

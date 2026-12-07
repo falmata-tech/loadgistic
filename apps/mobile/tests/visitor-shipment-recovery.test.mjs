@@ -38,29 +38,29 @@ test('a fresh link starts quietly while replacing another link still revokes its
 
 test('a public shipment reference cannot replace the private link or bypass its separate code',async()=>{
  const h=screen();let tree=h.render();
- const field=find(tree,'Field','Tracking link');
+ const field=find(tree,'Field','Tracking ID');
  field.props.onChangeText('LGT-CA66A99D');
  find(tree,'Field','Tracking code').props.onChangeText('ABCD-EF23');
  tree=h.render();find(tree,'Button','Open tracking').props.onPress();await settle();
  tree=h.render();assert.equal(h.calls.length,0);
  assert.equal(h.controller.snapshot().session,null);
- assert.ok(find(tree,'ErrorText').props.message);
- assert.equal((find(tree,'Field','Tracking link')).props.value,'LGT-CA66A99D');
+ assert.equal(find(tree,'ErrorText').props.message,'This tracking ID or code is unavailable. Check both and try again.');
+ assert.equal((find(tree,'Field','Tracking ID')).props.value,'LGT-CA66A99D');
  assert.equal(find(tree,'Field','Tracking code').props.value,'ABCD-EF23');
 });
 
 test('link entry exposes failure/retry and never an email form or private map before both credentials succeed',async()=>{
- const h=screen();let tree=h.render();assert.ok(find(tree,'Field','Tracking link'));assert.equal(find(tree,'Field','Tracking ID'),undefined);assert.ok(find(tree,'Field','Tracking code'));
- tree=h.render('TrackingLinkAccess',{linkToken});assert.equal(find(tree,'Field','Tracking link'),undefined);assert.equal(find(tree,'TrackingWorkspace'),undefined);assert.equal(find(tree,'Field','Your email'),undefined);
+ const h=screen();let tree=h.render();assert.ok(find(tree,'Field','Tracking ID'));assert.equal(find(tree,'Field','Tracking link'),undefined);assert.ok(find(tree,'Field','Tracking code'));assert.equal(find(tree,'Field','Tracking ID').props.keyboardType,undefined);assert.equal(find(tree,'Field','Tracking ID').props.autoCorrect,false);assert.equal(find(tree,'Field','Tracking ID').props.autoCapitalize,'none');
+ tree=h.render('TrackingLinkAccess',{linkToken});assert.equal(find(tree,'Field','Tracking ID'),undefined);assert.equal(find(tree,'Field','Tracking link'),undefined);assert.equal(find(tree,'TrackingWorkspace'),undefined);assert.equal(find(tree,'Field','Your email'),undefined);
  find(tree,'Field','Tracking code').props.onChangeText('ABCD-EF23');tree=h.render('TrackingLinkAccess',{linkToken});
- const original=h.port.request;h.port.request=async()=>{throw Error('Unavailable');};find(tree,'Button','Open tracking').props.onPress();await settle();tree=h.render('TrackingLinkAccess',{linkToken});assert.ok(find(tree,'ErrorText').props.message);assert.equal(h.controller.snapshot().session,null);assert.equal(find(tree,'Button','Open tracking').props.busy,false);
+ const original=h.port.request;h.port.request=async()=>{throw Error('Unavailable');};find(tree,'Button','Open tracking').props.onPress();await settle();tree=h.render('TrackingLinkAccess',{linkToken});assert.equal(find(tree,'ErrorText').props.message,'This Tracking link or code is unavailable. Check both and try again.');assert.equal(h.controller.snapshot().session,null);assert.equal(find(tree,'Button','Open tracking').props.busy,false);
  h.port.request=original;find(tree,'Button','Open tracking').props.onPress();await settle();assert.equal(h.controller.snapshot().session.id,id);
 });
 test('entry keeps verification actions outside its bounded scrolling form body',()=>{
  const h=screen(),tree=h.render();
- assert.ok(find(tree,'Copy','Paste the tracking link and enter its code.'));
+ assert.ok(find(tree,'Copy','Enter the tracking ID and code you received.'));
  const body=find(tree,'ScrollView');assert.ok(body);
- assert.ok(find(body,'Field','Tracking link'));assert.ok(find(body,'Field','Tracking code'));
+ assert.ok(find(body,'Field','Tracking ID'));assert.ok(find(body,'Field','Tracking code'));
  assert.equal(find(body,'Button','Open tracking'),undefined);
  assert.equal(find(body,'Button','Sign in to view your shipments'),undefined);
  assert.equal(nodes(tree).filter(node=>node.type==='Button'&&node.props.message==='Open tracking').length,1);
@@ -161,7 +161,7 @@ test('a different link entry never renders the previous load while its access is
 
 test('the public Track tab sends the copied private link ID and code through the same access endpoint',async()=>{
  const h=screen();let tree=h.render();
- find(tree,'Field','Tracking link').props.onChangeText(linkToken);
+ find(tree,'Field','Tracking ID').props.onChangeText(linkToken);
  find(tree,'Field','Tracking code').props.onChangeText('ABCD-EF23');
  tree=h.render();find(tree,'Button','Open tracking').props.onPress();await settle();
  assert.deepEqual(h.calls[0],{path:'/api/tracking/access',options:{body:{linkToken,code:'ABCDEF23',openId:id}}});

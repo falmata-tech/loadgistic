@@ -55,9 +55,10 @@ A subsequent guest Tracking-entry repair is pinned in `40979fce`. Opening a fres
 link displayed an incorrect access-ended notice, and the keyboard covered
 **Open tracking**. The visitor
 entry now has a measured local keyboard-avoidance container, one action footer
-and the keyboard's Go submission action. **Tracking link** accepts a copied
-link, with its separate Tracking code; legacy raw 43-character tokens remain
-supported. A public `LGT-…` shipment reference does not grant private access.
+and the keyboard's Go submission action. At this earlier checkpoint the manual
+input was labeled **Tracking link** and accepted a copied link or private raw
+43-character ID, with its separate Tracking code. A public `LGT-…` shipment
+reference does not grant private access.
 Focused web Chrome, short-phone Expo and installed Android guest checks pass on
 `40979fce`, including fresh-link notice, IME clearance, invalid-code draft
 retention and corrected keyboard Go access to the exact shipment. Evidence is
@@ -68,6 +69,15 @@ digest `ea73a3f7…`. The test-only descendant `c5d55205564b6f0ae68ac07f1d37393c
 reconciles a stale GPS harness expectation without changing product or native
 inputs, then passes the complete local root gate. Exact-head remote CI,
 unsigned packaging, signing, store and live publication remain pending.
+
+The owner's latest correction restores **Tracking ID** plus **Tracking code**
+for manual guest entry; an opened shared link asks only for its code. Tracking
+ID means the privately issued opaque ID, not the public `LGT-…` reference.
+The correction is in progress and awaits a new source pin and affected checks;
+it preserves keyboard avoidance, one footer, Go, quiet fresh-entry state and
+the existing access rules. The `7b2ebbc5`/R4 evidence above remains an earlier
+checkpoint and does not certify this later copy correction. Packaging remains
+held until the corrected candidate is qualified.
 
 ## December 6 — task layout review across the platform
 
