@@ -23,6 +23,13 @@ For a candidate that changes Expo, run its own `typecheck`, `lint`, tests, stric
 translation audit and Android export before the first CI push; root `quality`
 does not cover the native job. Use explicit synthetic fixture inputs matching
 fresh CI when testing demo-world database scenarios.
+Before the first full release CI, run the production web build locally with
+the existing metadata-restoring wrapper and a separate ignored output folder.
+Check that output path is ignored before building; prefer the task's `.local`
+directory and keep generated output out of the owned source manifest.
+Development rendering and TypeScript do not exercise Webpack CSS compilation
+or production page generation. The early source check also compiles every CSS
+Module with the installed Next pipeline; keep its invalid-selector regression.
 Do not restart completed preparation or infer green status from partial jobs.
 Use BASE-DEP-001 for required gates. Use the test-repair procedure only when an
 actual failing/stale test requires it, not as a fresh whole-repository audit.

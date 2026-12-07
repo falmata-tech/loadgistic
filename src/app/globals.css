@@ -4499,3 +4499,6 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
  .market-visitor-introduction>h1{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
  .market-visitor-introduction>p{display:none}
 }
+
+/* The owner record supplies its own title; keep this relational rule global. */
+.tracking-owner-workspace:has([data-testid="tracking-session-record"]) > .page-header { display:none; }

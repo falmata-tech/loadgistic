@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {checkCssModules} from './lib/css-module-compiler.mjs';
 const root=path.resolve(process.cwd(),'src');
 const required=['app/(market)/page.tsx','app/featured/page.tsx','app/shared-capacity/page.tsx','app/about/page.tsx','app/login/page.tsx','app/app/home/page.tsx','app/app/provider-shipments/page.tsx','app/app/network/page.tsx','app/app/support/page.tsx','app/support/page.tsx','app/admin/support/page.tsx','app/admin/capacity-network/page.tsx','app/api/health/route.ts','app/api/auth/google/route.ts','app/api/auth/email-otp/request/route.ts','app/api/auth/email-otp/verify/route.ts','app/api/auth/callback/route.ts','app/api/files/payment-proof/[id]/route.ts','middleware.ts','lib/auth-flow.js','lib/repository/supabase.js','lib/private-storage.js','lib/launch-readiness.js'];
 for(const item of required){if(!fs.existsSync(path.join(root,item)))throw new Error(`Missing ${item}`)}
@@ -45,4 +46,5 @@ const capacityForm=fs.readFileSync(path.join(root,'components/capacity-form.tsx'
 for(const retired of ['MANUAL_GENERAL_AREA','Current general area','City or town']){
   if(capacityForm.includes(retired))throw new Error(`Retired manual truck-location UI returned: ${retired}`);
 }
-console.log(`Source check passed: ${names.length} files, all required routes present.`);
+const css=await checkCssModules({sourceDirectory:root});
+console.log(`Source check passed: ${names.length} files, all required routes present; ${css.count} CSS Modules passed the production compiler.`);

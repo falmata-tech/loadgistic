@@ -85,7 +85,6 @@
 .sessionMap :global(.tracking-route-card strong) { display:block; overflow:visible; white-space:normal; overflow-wrap:normal; word-break:normal; }
 
 /* A shipment overview owns the map and next action; secondary records stay in tasks. */
-:global(.tracking-owner-workspace:has([data-testid="tracking-session-record"]) > .page-header) { display:none; }
 .ownerRecord { gap:10px; }
 .ownerActions { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px; }
 .ownerActions > :global(.button) { min-width:0;white-space:normal;line-height:1.3;justify-content:flex-start;text-align:start; }

@@ -8,6 +8,14 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 production compiler gap: Turbopack rendered a global-only selector
+inside a CSS Module that Webpack's pure mode correctly rejected. Keep relational
+global rules in the global stylesheet, preserving their selector and behavior.
+The early source check now runs the installed Next CSS Module compiler across
+all modules; invalid/global-only fixtures prove it rejects this regression.
+Run the full local production build before the release matrix as well: types
+and development journeys do not establish production compilation or generation.
+
 December 7 fresh-stack preflight: the operational Tracking verifier still sent
 Loading/Unloading without capture challenges after migration330. The isolated
 setup caught this before the full PR matrix. Include every setup-invoked
