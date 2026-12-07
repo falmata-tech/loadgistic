@@ -1,4 +1,4 @@
-import {auditLogin} from './audit-helpers';
+import {auditLogin,auditOpenRecordTask} from './audit-helpers';
 import {test,expect} from './browser-test';
 
 test('broker Tracking keeps the list, record, and create task separate on a narrow screen',async({page},info)=>{
@@ -20,7 +20,6 @@ test('broker Tracking keeps the list, record, and create task separate on a narr
  await expect(list.locator('[data-tracking-session]')).toHaveCount(1);
  const sessionId=await row.getAttribute('data-tracking-session');
  expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
- const support=record.getByRole('link',{name:'Ask Support about this shipment',exact:true});
  const back=record.getByRole('button',{name:'Back',exact:true});
 
  let releaseFailedRead!:()=>void;
@@ -44,7 +43,12 @@ test('broker Tracking keeps the list, record, and create task separate on a narr
  await record.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
  await expect(record.getByRole('heading',{name:/^LGT-/})).toBeVisible({timeout:30000});
  await expect(record.getByRole('status',{name:'',exact:true}).filter({hasText:'Completed'})).toBeVisible();
- await expect(support).toHaveAttribute('href',new RegExp(`trackingSession=${sessionId}`));
+  await auditOpenRecordTask(page,'Shipment details');
+  const details=page.getByRole('dialog',{name:'Shipment details',exact:true});
+  await expect(details.getByRole('link',{name:'Ask Support about this shipment',exact:true})).toHaveAttribute('href',new RegExp(`trackingSession=${sessionId}`));
+  await details.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(details).not.toBeVisible();
+  await expect(record.getByRole('button',{name:'Shipment details',exact:true})).toBeFocused();
  await expect(page.getByRole('button',{name:'Refresh Tracking',exact:true})).toHaveCount(1);
  await expect(page.getByLabel('Link expiry',{exact:true})).toHaveCount(0);
  await expect(page.getByLabel('Rating',{exact:true})).toHaveCount(0);

@@ -39,17 +39,20 @@ test('admin vehicle save and denied account action return to their searched inve
     const row=page.locator('.admin-record-list article').filter({hasText:suffix});
     await expect(row).toHaveCount(1);
     await row.getByRole('link',{name:'Open',exact:true}).click();
-    await expect(page.getByRole('link',{name:'Vehicle list',exact:true})).toHaveAttribute('href',vehicleList,{timeout:20000});
+    await expect(page.locator('.admin-operation-record-page .page-header').getByRole('link',{name:'Vehicles',exact:true})).toHaveAttribute('href',vehicleList,{timeout:20000});
     await page.screenshot({path:info.outputPath('admin-vehicle-detail-return.png'),fullPage:true});
     await page.getByRole('button',{name:'Deactivate vehicle',exact:true}).click();
     await page.getByRole('dialog',{name:'Deactivate vehicle',exact:true}).getByRole('button',{name:'Deactivate vehicle',exact:true}).click();
-    await expect(page).toHaveURL(new RegExp(`view=TRUCKS&q=${suffix}&page=1&success=`));
+    await expect(page).toHaveURL((url:URL)=>url.pathname===`/admin/operations/trucks/${id}`&&url.searchParams.get('returnTo')===vehicleList&&url.searchParams.has('success'));
     await expect(page.locator('.alert.success')).toBeVisible();
     const persisted=await client.from('vehicles').select('active').eq('id',id).single();expect(persisted.error).toBeNull();expect(persisted.data?.active).toBe(false);
+    const vehiclesBack=page.locator('.admin-operation-record-page .page-header').getByRole('link',{name:'Vehicles',exact:true});
+    await expect(vehiclesBack).toHaveAttribute('href',vehicleList);
+    await vehiclesBack.click();await expect(page).toHaveURL((url:URL)=>url.pathname+url.search===vehicleList);
     await row.getByRole('link',{name:'Open',exact:true}).click();
     await expect(page).toHaveURL(/\/admin\/operations\/trucks\/[a-f0-9-]+/,{timeout:20000});
     await expect(page.getByRole('button',{name:'Reactivate vehicle',exact:true})).toBeVisible({timeout:20000});
-    await page.getByRole('link',{name:'Vehicle list',exact:true}).click();
+    await page.locator('.admin-operation-record-page .page-header').getByRole('link',{name:'Vehicles',exact:true}).click();
     await expect(page).toHaveURL(new RegExp(`view=TRUCKS&q=${suffix}&page=1`));
     await page.screenshot({path:info.outputPath('admin-truck-save-context.png'),fullPage:true});
     // A denied record action retains the list search even though editing lives on the detail page.
@@ -60,7 +63,7 @@ test('admin vehicle save and denied account action return to their searched inve
     const administrator=await auditIdentity(client,'admin@loadgistic.local');
     const accountPath=await auditAccountPath(client,administrator.id,actor.id);
     await expect(page).toHaveURL((url:URL)=>decodeURIComponent(url.pathname)===accountPath);
-    await expect(page.locator('.admin-operation-record-page').getByRole('link',{name:'Accounts',exact:true})).toHaveAttribute('href',accountList);
+    await expect(page.locator('.admin-operation-record-page .page-header').getByRole('link',{name:'Accounts',exact:true})).toHaveAttribute('href',accountList);
     await page.screenshot({path:info.outputPath('admin-account-detail-return.png'),fullPage:true});
     await page.getByRole('button',{name:'Suspend account',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Suspend account',exact:true});
@@ -95,8 +98,8 @@ test('provider home displays authoritative counts and latest activity',async({pa
    await localSupportLogin(page,owner.id);await page.goto('/app/home/vehicles',{waitUntil:'domcontentloaded'});
    await expect(page.getByTestId('provider-home')).toBeVisible();
    const fleet=page.getByRole('navigation',{name:'Manage vehicles',exact:true});
-   await expect(fleet.getByRole('link',{name:/^Vehicles/}).locator('span')).toHaveText(String(capacity.vehicles.length));
-   await expect(fleet.getByRole('link',{name:/^Drivers/}).locator('span')).toHaveText(String(driverTotal));
+    await expect(fleet.getByRole('link',{name:/^Vehicles/})).toHaveText(new RegExp(`^Vehicles\\s*${capacity.vehicles.length}$`));
+    await expect(fleet.getByRole('link',{name:/^Drivers/})).toHaveText(new RegExp(`^Drivers\\s*${driverTotal}$`));
    await page.getByRole('link',{name:'Tracking',exact:true}).filter({visible:true}).first().click();
    if(projection.data.recent.length){const recent=page.locator('a.tracking-row').filter({hasText:projection.data.recent[0].code});await expect(recent).toBeVisible();await expect(recent).toHaveAttribute('href',`/app/provider-shipments/${projection.data.recent[0].id}`);}
    else await expect(page.getByText('No Tracking sessions yet.',{exact:true})).toBeVisible();
@@ -139,8 +142,10 @@ test('admin stale pagination recovers and regular service areas remain areas',as
     await expect(page.getByRole('navigation',{name:'Results pages'})).toContainText('Page 1 of');
     const invalid=await page.goto('/admin/operations?view=USERS&page=1.5');expect(invalid?.status()).toBe(200);
     await expect(page.locator('.admin-record-list article').first()).toBeVisible();
-    await page.goto(`/admin/operations?${new URLSearchParams({view:'ROUTES',q:`Audit Provider ${owner.suffix}`})}`);
-    const link=page.locator(`a[href="/admin/operations/routes/${areaId}?kind=PROFILE_ROUTE"]`);
+    const routeList=`/admin/operations?${new URLSearchParams({view:'ROUTES',q:`Audit Provider ${owner.suffix}`,page:'1'})}`;
+    await page.goto(routeList);
+    const recordPath=`/admin/operations/routes/${areaId}?${new URLSearchParams({returnTo:routeList,kind:'PROFILE_ROUTE'})}`;
+    const link=page.locator(`a[href="${recordPath}"]`);
     const row=page.locator('.admin-record-list article').filter({has:link});
     await expect(row.locator('small')).toContainText('Preferred area');
     await expect(row.locator('.status')).toHaveText(/service area/i);

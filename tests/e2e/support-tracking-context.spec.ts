@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {test,expect} from './browser-test';
-import {checked,localAuditService} from './audit-helpers';
+import {checked,localAuditService,auditOpenRecordTask} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {cleanupBroker,localDatabase} from './tracking-local-database';
 import {registeredTrackingOwner,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
@@ -10,10 +10,11 @@ test('shipment help carries a scoped reference and the customer sees the closing
  if(info.project.use.isMobile)await page.setViewportSize({width:320,height:740});
  const service=localAuditService(),suffix=randomUUID().slice(0,8),handle=`tracking-link-${suffix}`;
  localDatabase();
- const customer=(await registeredTrackingOwner(service,`support-context-${suffix}@example.test`)).id;
+ const owner=await registeredTrackingOwner(service,`support-context-${suffix}@example.test`);expect(owner.created).toBe(true);
+ const customer=owner.id;
  const admin=checked(await service.from('profiles').select('id').eq('role','ADMIN').eq('active',true).limit(1).single()).id;
  const staff=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()??undefined,extraHTTPHeaders:{'x-forwarded-for':'127.0.0.248'}});
- let workspaceId='',sessionId='',conversationId='';
+ let workspaceId='',sessionId='',conversationId='';let primaryFailure:unknown;
  try {
   checked(await service.rpc('accept_content_policy',{actor_user_id:customer,policy_version:'2026-10-09'}));
   const workspace=checked(await service.rpc('business_workspace_create',{actor_user_id:customer,command:{name:`Tracking link ${suffix}`,handle,kind:'SHIPPER'}}));
@@ -27,7 +28,8 @@ test('shipment help carries a scoped reference and the customer sees the closing
   await localSupportLogin(page,customer);
   await page.goto('/app/business/tracking');
   await page.getByRole('button',{name:new RegExp(session.reference)}).click();
-  await page.getByRole('link',{name:'Ask Support about this shipment',exact:true}).click();
+  await auditOpenRecordTask(page,'Shipment details');
+  await page.getByRole('dialog',{name:'Shipment details',exact:true}).getByRole('link',{name:'Ask Support about this shipment',exact:true}).click();
   await page.waitForURL(url=>url.pathname==='/app/support'&&url.searchParams.get('trackingSession')===sessionId,{timeout:30000});
   await expect(page.locator('.support-start-form')).toContainText(session.reference,{timeout:20000});
   await expect(page.getByRole('region',{name:'Support conversation',exact:true})).toHaveCount(0);
@@ -35,8 +37,9 @@ test('shipment help carries a scoped reference and the customer sees the closing
   await expect(page.getByRole('radio')).toHaveCount(0);
   await page.getByLabel('What do you need?',{exact:true}).fill('Please confirm whether this shipment was assigned.');
   await page.getByRole('button',{name:'Send to support',exact:true}).click();
-  await expect(page.getByText('Please confirm whether this shipment was assigned.',{exact:true})).toBeVisible();
+  await page.waitForURL(url=>url.pathname==='/app/support'&&/^[0-9a-f-]{36}$/.test(url.searchParams.get('conversation')||''),{timeout:30000});
   conversationId=new URL(page.url()).searchParams.get('conversation')!;
+  await expect(page.getByText('Please confirm whether this shipment was assigned.',{exact:true})).toBeVisible();
   await expect(page.getByRole('region',{name:'Support conversation',exact:true})).toBeVisible();
   await expect(page.locator('.support-start-form')).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Past chats',exact:true})).toHaveCount(0);
@@ -65,13 +68,23 @@ test('shipment help carries a scoped reference and the customer sees the closing
   await expect(page.getByRole('textbox',{name:'Message',exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath('member-closure.png')});
- } finally {
+ } catch(error){primaryFailure=error;throw error;} finally {
+  try{
   await staff.close();
+  // A creation can commit before its navigation completes. Read back only this
+  // new actor's one shipment-linked conversation; never leave it to block cleanup.
+  const conversations=checked(await service.from('support_conversations').select('id,member_workspace_id,category').eq('customer_user_id',customer).limit(2));
+  expect(conversations.length).toBeLessThanOrEqual(1);
+  if(conversations.length){
+   const saved=conversations[0];if(conversationId)expect(saved.id).toBe(conversationId);
+   expect(saved.member_workspace_id).toBe(workspaceId);expect(saved.category).toBe('LOAD_TRACKING');conversationId=saved.id;
+  }
   if(conversationId){
    checked(await service.from('audit_logs').delete().eq('entity_id',conversationId));
    checked(await service.from('support_conversations').delete().eq('id',conversationId).eq('customer_user_id',customer));
   }
   if(workspaceId)cleanupBroker(workspaceId,customer,handle,sessionId,'','');
   await cleanupTrackingOwnerFixtures();
+  }catch(cleanupError){if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'SUPPORT_CONTEXT_AND_CLEANUP_FAILED');throw cleanupError;}
  }
 });

@@ -30,7 +30,8 @@ test('Independent Account groups saved details, profile edits and documents with
   await expect(page.getByRole('heading',{name:'Grouped Account Test',exact:true})).toBeVisible({timeout:30000});
   await Promise.all([page.waitForURL(url=>url.pathname==='/app/more'&&url.searchParams.get('tab')==='profile',{timeout:30000}),page.getByRole('navigation',{name:'Account sections'}).getByRole('link',{name:'Transporter profile',exact:true}).click()]);
   const business=page.locator('#business');await expect(business).toBeVisible({timeout:30000});
-  await expect(business.getByRole('link',{name:'Open public page'})).toHaveAttribute('href',/^\/@/);
+  await expect(business.getByRole('link',{name:'Open public page',exact:true})).toHaveCount(0);
+  expect(checked(await service.from('company_pages').select('published').eq('provider_profile_id',actor.provider_profile_id).single()).published).toBe(false);
   await expect(business.getByLabel('Headline',{exact:true})).toHaveCount(0);
   const legacyHeadline=checked(await service.from('company_pages').select('headline').eq('provider_profile_id',actor.provider_profile_id).single()).headline;
   await business.getByRole('button',{name:'Edit profile',exact:true}).click();
@@ -54,7 +55,8 @@ test('Independent Account groups saved details, profile edits and documents with
   editor=page.getByRole('dialog',{name:'Transporter profile',exact:true});
   await expect(editor.getByLabel('Region or city administration',{exact:true})).toHaveValue(selectedRegion);
   await editor.getByRole('button',{name:'Cancel',exact:true}).click();
-  expect(checked(await service.from('company_pages').select('headline,base_region_code').eq('provider_profile_id',actor.provider_profile_id).single())).toEqual({headline:legacyHeadline,base_region_code:selectedRegion});
+  expect(checked(await service.from('company_pages').select('headline,base_region_code,published').eq('provider_profile_id',actor.provider_profile_id).single())).toEqual({headline:legacyHeadline,base_region_code:selectedRegion,published:false});
+  await expect(business.getByRole('link',{name:'Open public page',exact:true})).toHaveCount(0);
   await Promise.all([page.waitForURL(url=>url.pathname==='/app/more'&&url.searchParams.get('tab')==='documents',{timeout:30000}),page.getByRole('navigation',{name:'Account sections'}).getByRole('link',{name:'Documents',exact:true}).click()]);
   const documents=page.locator('#documents');
   await expect(documents).toBeVisible({timeout:30000});
