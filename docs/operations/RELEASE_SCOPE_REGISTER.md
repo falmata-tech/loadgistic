@@ -31,6 +31,15 @@ traceability and do not describe the current baseline above.
 
 ## December 6 — combined pilot release resumed
 
+The narrow native guest Dispatch filter now temporarily hides only its marketing
+introduction while filters are open. Actual 320px Chrome replays preserve more
+than 100px of map context, the same map canvas, full filter controls and Close/
+Apply restoration. The real-handler regression passes before native packaging.
+A fresh native qualification/export and focused Android filter review are next;
+earlier R5 native evidence alone does not qualify this new source condition.
+All historical CI failures remain individually tracked in the protected
+`CI_RECONCILIATION.json`; source-only test repairs are not counted as actual passes.
+
 A subsequent actual desktop/phone replay found location-permission instructions
 behind the active **Current location** dialog. The local repair keeps translated
 recovery guidance beside **Retry location** and separates location failures from

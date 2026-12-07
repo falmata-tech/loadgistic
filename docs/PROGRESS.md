@@ -2,6 +2,15 @@
 
 ## December 6 — combined pilot release resumed
 
+The narrow native guest Dispatch filter now temporarily hides only its marketing
+introduction while filters are open. Actual 320px Chrome replays preserve more
+than 100px of map context, the same map canvas, full filter controls and Close/
+Apply restoration. The real-handler regression passes before native packaging.
+A fresh native qualification/export and focused Android filter review are next;
+earlier R5 native evidence alone does not qualify this new source condition.
+All historical CI failures remain individually tracked in the protected
+`CI_RECONCILIATION.json`; source-only test repairs are not counted as actual passes.
+
 A subsequent actual desktop/phone replay found location-permission instructions
 behind the active **Current location** dialog. The local repair keeps translated
 recovery guidance beside **Retry location** and separates location failures from
@@ -25,7 +34,7 @@ See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) and protected
 
 December7 final preparation has current passing desktop/320px invitation,
 Tracking, map, About/beta and privacy replays, plus paired web/Expo cargo proof
-and private reviewer tasks with exact temporary-fixture cleanup. The last pinned
+and private reviewer tasks with exact temporary-fixture cleanup. The earlier pinned
 `40979fce` native checkpoint passes742 tests with zero skips, types, lint and
 1,079 translation keys. Its canonical Android JavaScript export binds291
 authored inputs and the actual shared runtime map. This automated/export result

@@ -30,7 +30,7 @@ test('review login keeps one shell across provider Home, Network and public capa
   await expect(page.getByRole('tab',{name:'My workspace',exact:true})).toHaveCount(0);
   await expect(page.getByRole('tab',{name:'Transport Network',exact:true})).toHaveCount(0);
   const connections=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/account-connections'&&response.request().method()==='GET');
-  await page.getByRole('tab',{name:'Network',exact:true}).click();
+  await page.getByRole('tab',{name:'Manage partners',exact:true}).click();
   const connectionsResponse=await connections;expect(connectionsResponse.status()).toBe(200);expect((await connectionsResponse.json()).items).toEqual([]);
   await expect(page.getByRole('tab',{name:'Find transporters',exact:true})).toHaveCount(0);
   await page.screenshot({path:info.outputPath('expo-connections-phone.png')});
@@ -85,7 +85,7 @@ test('review login keeps one shell across provider Home, Network and public capa
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button',{name:'Sign in',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sign out',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('tab',{name:'Network',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('tab',{name:'Manage partners',exact:true})).toHaveCount(0);
   await page.goto('http://localhost:8084/account',{waitUntil:'domcontentloaded'});
   await expect(page.getByRole('button',{name:'Send code',exact:true})).toBeVisible();
  }finally{

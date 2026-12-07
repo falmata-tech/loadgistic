@@ -20,7 +20,7 @@ test('the web introductions, native guest dispatch preview, and shared About sto
       assert.match(source,/capacityIntroduction\.privatePreviewDescription/);
     }else{
       assert.doesNotMatch(source,/capacityIntroduction\.(title|webDescription)/);
-      assert.match(source,/guestPreview&&<View[^>]*>\s*<Text[^>]*>\{t\(capacityIntroduction\.privatePreviewTitle\)\}<\/Text>\s*<Text[^>]*>\{t\(capacityIntroduction\.privatePreviewDescription\)\}/);
+      assert.match(source,/guestPreview&&!filtersOpen&&<View[^>]*>\s*<Text[^>]*>\{t\(capacityIntroduction\.privatePreviewTitle\)\}<\/Text>\s*<Text[^>]*>\{t\(capacityIntroduction\.privatePreviewDescription\)\}/);
     }
     assert.doesNotMatch(source,/capacityIntroduction\.body/);
     assert.match(source,/Discover Transporters/);assert.match(source,/Dispatch Vehicles/);

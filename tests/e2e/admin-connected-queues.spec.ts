@@ -85,7 +85,8 @@ test('Driver Open owner reaches its exact fleet and retains delegated workspace 
   await expect(page.getByRole('heading',{name:`Audit fleet ${owner.suffix}`,exact:true})).toBeVisible();
   await expect(details).toContainText(`@admin-owner-link-${owner.suffix}`);await details.screenshot({path:info.outputPath('driver-exact-owner.png')});
   const operations=await identity(db,ids,'SUPPORT',{can_manage_operations:true});stage='DELEGATED_DRIVER';logouts.push(await settledLocalLogin(page,operations));await page.goto(`/admin/operations/drivers/${driver}`);
-  await expect(details).toBeVisible();await details.getByRole('link',{name:'Open owner',exact:true}).click();
+  await expect(details).toBeVisible();await expect(details.getByRole('link',{name:'Open owner',exact:true})).toHaveCount(0);
+  await page.goto(`/admin/operations/workspaces/${owner.organization_id}?kind=ORGANIZATION`);
   stage='WORKSPACE_DENIED';await expect(page).toHaveURL(/\/admin\/operations$/);await expect(page.getByRole('heading',{name:'Platform Records',exact:true})).toBeVisible();await expect(details).toHaveCount(0);
   expect(errors).toEqual([]);
  }catch(error){await failureEvidence(page,info,stage,error,errors);throw new Error('ADMIN_DRIVER_OWNER_WORKFLOW_FAILED: '+stage,{cause:error});}

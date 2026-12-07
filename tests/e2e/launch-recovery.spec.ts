@@ -13,8 +13,9 @@ test('signed-out Shared capacity reaches account signup and retired email access
  await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
  await expect(page.getByRole('link',{name:'Sign up',exact:true})).toBeVisible();
  await page.getByRole('link',{name:'Sign up',exact:true}).click();
- await expect(page).toHaveURL(/\/signup$/);
+ await expect(page).toHaveURL(url=>url.pathname==='/signup'&&url.searchParams.get('audience')==='BUSINESS');
  await expect(page.getByRole('radio',{name:/Plan freight with your transporters/})).toBeVisible();
+ await expect(page.getByRole('radio',{name:/Plan freight with your transporters/})).toBeChecked();
  await page.getByRole('radio',{name:/Manage vehicles and share capacity/}).check();
  await page.getByLabel('Email',{exact:true}).fill('held@example.test');
  await expect(page.getByLabel('Email',{exact:true})).toHaveValue('held@example.test');

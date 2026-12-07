@@ -28,6 +28,19 @@ saved area across driver, transporter, buyer and platform workspaces. Use
 **Preferred coverage** when a filter or map group includes both. Action labels
 can reflect the role’s permissions while retaining those data names.
 
+## Compact guest filter task
+
+Given a visitor explores the example Dispatch map in the native app or Expo view\
+When they open Vehicle filters on a narrow screen\
+Then the promotional heading and supporting copy temporarily give way to the
+filter task, keeping the mode tabs and real map context visible above the sheet\
+And the existing map remains mounted with its camera, selection and data intact\
+And closing restores the introduction and original map layout without reloading
+map data; applying changed filters restores the introduction and performs the
+normal filtered read\
+And the fixed filter actions remain reachable at 320 pixels without weakening
+location, grant or example-only boundaries.
+
 ## Search in Dispatch Vehicles
 
 On a shared vehicle, an authorized shipment owner can call its driver when

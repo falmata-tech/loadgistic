@@ -173,8 +173,10 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(driver.getByRole('combobox',{name:'Vehicle',exact:true})).toHaveValue(truckId);
     await driver.getByLabel('Capacity updates',{exact:true}).check();
     await driver.getByLabel('Tracking updates',{exact:true}).check();
+    const assignmentReturn=new URL(await driver.locator('input[name="returnTo"]').inputValue(),page.url());
+    expect(assignmentReturn.pathname).toBe(truckPath);expect(assignmentReturn.searchParams.get('view')).toBe('details');
     await driver.getByRole('button',{name:'Save driver',exact:true}).click();
-    await expect(page).toHaveURL(new RegExp(`${truckPath}\\?success=`));
+    await expect(page).toHaveURL(url=>url.pathname===assignmentReturn.pathname&&url.searchParams.has('success')&&!url.searchParams.has('error')&&[...assignmentReturn.searchParams].every(([key,value])=>url.searchParams.get(key)===value));
     await showVehicleDetails(page);
     await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(driverName);
     const assignment=await service.from('driver_vehicle_assignments').select('driver_user_id').eq('vehicle_id',truckId).eq('active',true).single();
@@ -541,7 +543,14 @@ for(const useBasis of ['OWNED','PERMISSION']){
    const truckPath=new URL(page.url()).pathname;await clickFleetLink(page,page.getByRole('region',{name:'Vehicle driver'}).getByRole('link',{name:'Assign driver',exact:true}));
    workflowStage='ASSIGN_AND_PUBLISH';
    const self=await openFleetDriver(page,{id:userId},true);await self.getByRole('combobox',{name:'Vehicle',exact:true}).selectOption(vehicleId);await self.getByRole('button',{name:'Save driver',exact:true}).click();await expect(page).toHaveURL(new RegExp(truckPath));
-   expect((await service.from('driver_vehicle_assignments').select('driver_user_id').eq('vehicle_id',vehicleId).eq('active',true).single()).data?.driver_user_id).toBe(userId);await showVehicleDetails(page);await page.getByRole('button',{name:'Go live',exact:true}).click();
+   expect((await service.from('driver_vehicle_assignments').select('driver_user_id').eq('vehicle_id',vehicleId).eq('active',true).single()).data?.driver_user_id).toBe(userId);await showVehicleDetails(page);
+   // Finish the ordinary publication before leaving this page. Navigating to
+   // Home while its form POST is pending can abort the intentional Go live.
+   const publication=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${vehicleId}/publication`&&response.request().method()==='POST');
+   await page.getByRole('button',{name:'Go live',exact:true}).click();expect((await publication).status()).toBe(303);
+   await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
+   const liveVehicle=await service.from('vehicles').select('publication_status').eq('id',vehicleId).single();
+   expect(liveVehicle.error).toBeNull();expect(liveVehicle.data?.publication_status).toBe('LIVE');
    await page.goto('/app/home');await page.getByRole('button',{name:'Current capacity',exact:true}).click();
    workflowStage='PUBLISH_CAPACITY';
    const dialog=page.getByRole('dialog',{name:'Current capacity',exact:true});

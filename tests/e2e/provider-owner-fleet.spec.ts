@@ -122,7 +122,20 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await expect(page.locator('.driver-map-summary')).toBeVisible();await expect(page.getByText('Choose the vehicle you drive under Manage vehicles.',{exact:true})).toBeVisible();
   await checkpoint('TWO_DRAFTS');const first=await addTruck('OWNED','Provider first'),second=await addTruck('FINANCED','Provider second');
   const noImplicitAssignment=checked(await service.from('driver_vehicle_assignments').select('id').in('vehicle_id',owned.truckIds).eq('active',true));expect(noImplicitAssignment).toHaveLength(0);
-  await page.goto('/app/fleet',{waitUntil:'domcontentloaded'});const fleet=page.getByRole('region',{name:'Vehicles',exact:true});await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);await expect(fleet).toContainText('Provider first');await expect(fleet).toContainText('Provider second');await expect(fleet.getByText('Draft',{exact:true})).toHaveCount(2);for(const locale of ['en','am','om']){await page.locator('.language-picker select:visible').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));const rows=page.locator('article').filter({has:page.locator('a[href^="/app/fleet/"]')});await expect(rows.first().getByRole('link',{name:messages['View vehicle']||'View vehicle',exact:true})).toBeVisible();await expectFleetPhoneRows(page,rows);}await page.locator('.language-picker select:visible').selectOption('en');await page.screenshot({path:info.outputPath('provider-two-drafts.png'),fullPage:true});
+  await page.goto('/app/fleet',{waitUntil:'domcontentloaded'});
+  const fleet=page.getByRole('region',{name:'Vehicles',exact:true});
+  const rows=fleet.locator('article').filter({has:page.locator('a[href^="/app/fleet/"]')});
+  await expect(rows).toHaveCount(2);await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);
+  await expect(fleet).toContainText('Provider first');await expect(fleet).toContainText('Provider second');
+  // Count the publication badges, not the filter's separate Draft option.
+  await expect(rows.locator('span.status').filter({hasText:/^Draft$/})).toHaveCount(2);
+  for(const locale of ['en','am','om']){
+   await page.locator('.language-picker select:visible').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);
+   const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
+   await expect(rows.first().getByRole('link',{name:messages['View vehicle']||'View vehicle',exact:true})).toBeVisible();
+   await expectFleetPhoneRows(page,rows);
+  }
+  await page.locator('.language-picker select:visible').selectOption('en');await page.screenshot({path:info.outputPath('provider-two-drafts.png'),fullPage:true});
   const roster=fleet.getByRole('form',{name:'Filter fleet vehicles'});
   await roster.getByRole('searchbox',{name:'Search vehicles'}).fill('Isuzu provider second');
   await roster.getByRole('combobox',{name:'Publication status'}).selectOption('DRAFT');

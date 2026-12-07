@@ -232,13 +232,27 @@ test('a verified broker chooses only the business username and opens the private
   await page.getByLabel('Account name',{exact:true}).fill('Synthetic Freight Desk');
   const field=page.getByRole('textbox',{name:'Workspace username',exact:true});
   await field.fill('sheger-freight-network-01');
+  let createPosts=0;
+  page.on('request',request=>{if(new URL(request.url()).pathname==='/api/business-workspaces'&&request.method()==='POST')createPosts++;});
   const duplicate=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
+  const checkedConflict=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/business-workspaces'&&r.request().method()==='GET');
   await page.getByRole('button',{name:'Create workspace'}).click();expect((await duplicate).status()).toBe(409);
-  await expect(page.getByRole('alert').filter({hasText:'That handle is already in use.'})).toHaveText('That handle is already in use. Choose another.');
+  expect((await checkedConflict).status()).toBe(200);
+  await expect(page.locator('p.alert.error[role="alert"]')).toHaveText('The saved change could not be confirmed. Refresh before trying again.');
+  await expect(field).toBeDisabled();await expect(page.getByRole('button',{name:'Create workspace',exact:true})).toBeDisabled();
+  const conflictContext=await db.rpc('business_workspace_context',{actor_user_id:id});
+  expect(conflictContext.error).toBeNull();expect(conflictContext.data.workspaces).toEqual([]);
+  expect(createPosts).toBe(1);
+  const identityAfterConflict=await db.rpc('user_username_state',{actor_user_id:id});expect(identityAfterConflict.error).toBeNull();
+  expect(identityAfterConflict.data).toMatchObject({username:before.data.username,username_chosen:before.data.username_chosen});
+  await page.getByRole('button',{name:'Resume draft',exact:true}).click();
+  await expect(page.getByLabel('Account name',{exact:true})).toHaveValue('Synthetic Freight Desk');
+  await expect(field).toHaveValue('sheger-freight-network-01');await expect(field).toBeEnabled();
   await field.fill('@'+handle.toUpperCase());await expect(field).toHaveValue(handle);
   const saving=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
   await page.getByRole('button',{name:'Create workspace'}).click();
   const saved=await saving;expect(saved.status()).toBe(201);const workspace=await saved.json();
+  expect(createPosts).toBe(2);
   expect(workspace).toMatchObject({actorId:id,membershipRole:'OWNER',handle});
   await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&!url.searchParams.has('partners')&&url.searchParams.get('workspace')===workspace.id);
   await expect(page.getByRole('dialog',{name:'Manage partners'})).toHaveCount(0);
@@ -248,6 +262,9 @@ test('a verified broker chooses only the business username and opens the private
   await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');
   await privateNetwork.getByRole('button',{name:'Submit a document',exact:true}).click();
   const upload=page.getByRole('dialog',{name:'Business documents',exact:true});
+  // This entry-only fixture has no private owner name yet. Choose the business
+  // licence explicitly; missing-name recovery for Owner ID is a separate task.
+  await upload.getByRole('combobox',{name:'Document type',exact:true}).selectOption('BUSINESS_LICENSE');
   await expect(upload.getByLabel('Choose file',{exact:true})).toBeVisible();
   await expect(upload.getByText('Optional verification',{exact:true})).toHaveCount(0);
   await upload.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -289,7 +306,7 @@ test('a verified broker chooses only the business username and opens the private
   await edit.getByRole('button',{name:'Save changes'}).click();
   await expect(edit).toHaveCount(0);
   await expect(businessAccount.getByRole('status').filter({hasText:'Changes saved.'})).toBeVisible();
-  await expect(businessAccount.getByText('The workspace could not be loaded. Try again.',{exact:true})).toBeVisible();
+  await expect(businessAccount.getByRole('alert').filter({hasText:'The workspace could not be loaded. Try again.'})).toHaveText('The workspace could not be loaded. Try again.');
   await expect(businessAccount.getByRole('button',{name:'Edit workspace details'})).toBeDisabled();
   const committed=await page.request.get(workspaceEndpoint);
   expect(await committed.json()).toMatchObject({workspace:{name:'Updated Synthetic Freight Desk',version:workspace.version+1}});

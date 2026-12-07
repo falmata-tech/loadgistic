@@ -81,9 +81,19 @@ test('admin grants Featured alone; staff sign in, publish and lose access when r
   expect((await staff.request.get('/api/brokerage/updates?queue=MINE&view=ALL')).status()).toBe(410);
   await expect(siteNav.locator('a[href="/admin/featured"]')).toHaveAttribute('aria-current','page');
   if((staff.viewportSize()?.width??1000)<=760){
-   await staff.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'More'}).click();
+   const mobileNav=staff.getByRole('navigation',{name:'Mobile navigation'});
+   // Shared phone navigation keeps the three highest-priority responsibilities
+   // in the primary bar; More contains only destinations outside that bar.
+   for(const [name,href] of [['Support','/support'],['Accounts','/admin/operations'],['Reviews','/admin/reviews']]){
+    await expect(mobileNav.getByRole('link',{name,exact:true})).toHaveAttribute('href',href);
+    await expect(mobileNav.locator(`a[href="${href}"]`)).toHaveCount(1);
+   }
+   await expect(mobileNav.locator('a[href="/admin/featured"]')).toHaveCount(0);
+   await mobileNav.getByRole('button',{name:'More',exact:true}).click();
    const more=staff.getByRole('dialog',{name:'More navigation'});
-   for(const href of ['/admin/featured','/admin/operations','/admin/reviews'])await expect(more.locator(`a[href="${href}"]`)).toBeVisible();
+   await expect(more.getByRole('link',{name:'Featured settings',exact:true})).toHaveAttribute('href','/admin/featured');
+   await expect(more.locator('a[href="/admin/featured"]')).toHaveCount(1);
+   for(const href of ['/support','/admin/operations','/admin/reviews'])await expect(more.locator(`a[href="${href}"]`)).toHaveCount(0);
    await more.getByRole('button',{name:'Close menu'}).click();
   }
   await staff.screenshot({path:info.outputPath('combined-responsibilities.png'),fullPage:true});

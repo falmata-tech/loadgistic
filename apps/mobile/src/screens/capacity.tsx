@@ -271,7 +271,7 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
           </Pressable>;
         })}
       </View>}
-      {guestPreview&&<View style={styles.previewIntro}>
+      {guestPreview&&!filtersOpen&&<View style={styles.previewIntro}>
         <Text accessibilityRole="header" style={styles.previewHeading}>{t(capacityIntroduction.privatePreviewTitle)}</Text>
         <Text style={styles.previewDescription}>{t(capacityIntroduction.privatePreviewDescription)}</Text>
       </View>}

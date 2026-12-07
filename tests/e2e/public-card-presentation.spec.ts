@@ -224,8 +224,28 @@ test('native card labels translate in Amharic and Oromo while public record cont
   const tile=page.getByTestId('featured-account-tile').filter({hasText:truck.name}).first();await expect(tile).toBeVisible({timeout:45_000});await expect(tile).toContainText(truck.handle);await expect(tile).toContainText(t('Transport Provider'));await actualPortrait(tile,truck.name,truck.portrait);await bounded(page,tile);
   await page.screenshot({path:info.outputPath(`native-featured-${locale}-390.png`),scale:'css'});await page.getByRole('button',{name:t('View schedule'),exact:true}).click();const times=page.getByTestId('featured-schedule-time');await expect(times).toHaveCount(feature.programme.length);expect(await featuredTimesStayOnOneLine(times)).toBe(true);await page.screenshot({path:info.outputPath(`native-featured-schedule-${locale}-390.png`),scale:'css'});await page.getByRole('button',{name:t('Hide schedule'),exact:true}).click();await tile.click();if(truck.place)await expect(page.getByText(truck.place,{exact:true}).last()).toBeVisible();
   const action=page.getByRole('link',{name:t('Transporter profile'),exact:true}).last();await action.click({trial:true});expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);await action.click();
-  const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await expect(page.locator('body')).toContainText(t(provider.kind));if(provider.headline)await expect(page.getByText(provider.headline,{exact:true})).toBeVisible();await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
-  for(const [field,label] of [['phone','Call transporter'],['whatsapp','WhatsApp'],['email','Email transporter'],['website','Website']] as const)expect(await page.getByRole('button',{name:t(label),exact:true}).count()).toBe(provider.contacts[field]?1:0);
+  const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();
+  const identity=page.getByRole('heading',{name:provider.name,exact:true});await expect(identity).toBeVisible({timeout:30_000});await bounded(page,identity);
+  await expect(identity.locator('..').getByText(t('Transport Provider'),{exact:true})).toBeVisible();await expect(identity.locator('..').getByText('@'+provider.handle,{exact:true})).toBeVisible();
+  await expect(page.getByTestId('profile-fleet-map')).toBeVisible();
+  // Record copy and all public contact choices retain their original values
+  // inside the compact profile's explicit related tasks.
+  await page.getByRole('button',{name:t('About this transporter'),exact:true}).click();const about=page.getByRole('dialog');
+  await expect(about.getByRole('heading',{name:t('About this transporter'),exact:true})).toBeVisible();
+  if(provider.headline)await expect(about.getByText(provider.headline,{exact:true})).toBeVisible();
+  if(provider.about)await expect(about.getByText(provider.about,{exact:true})).toBeVisible();
+  await about.getByRole('button',{name:t('Transporter profile'),exact:true}).click();await expect(about).toHaveCount(0);await expect(identity).toBeVisible();
+  const contactLabels=[['phone','Call transporter'],['whatsapp','WhatsApp'],['email','Email transporter'],['website','Website']] as const;
+  const hasContacts=Object.values(provider.contacts).some(Boolean);
+  expect(await page.getByRole('button',{name:t('Call transporter'),exact:true}).count()).toBe(provider.contacts.phone?1:0);
+  if(hasContacts){
+   await page.getByRole('button',{name:t('Public contact details'),exact:true}).click();const contacts=page.getByRole('dialog');await expect(contacts.getByRole('heading',{name:t('Public contact details'),exact:true})).toBeVisible();
+   for(const [field,label]of contactLabels)expect(await contacts.getByRole('button',{name:t(label),exact:true}).count()).toBe(provider.contacts[field]?1:0);
+   await contacts.getByRole('button',{name:t('Transporter profile'),exact:true}).click();await expect(contacts).toHaveCount(0);await expect(identity).toBeVisible();
+  }else{
+   await expect(page.getByRole('button',{name:t('Public contact details'),exact:true})).toHaveCount(0);
+   for(const [,label]of contactLabels)await expect(page.getByRole('button',{name:t(label),exact:true})).toHaveCount(0);
+  }
   await page.screenshot({path:info.outputPath(`native-transporter-${locale}-390.png`),scale:'css'});await page.goto(preview+'/featured');await expect(page.getByRole('heading',{name:t(FEATURED_PUBLIC_HEADING),exact:true})).toBeVisible({timeout:45_000});previous=catalog;
  }
 });

@@ -66,7 +66,29 @@ test('blue location feedback stays by controls and the small map key opens withi
   await expect(page.locator('.public-viewer-location-marker')).toHaveAttribute('fill','#1a73e8');
   await closeCapacityFilters(page);
   const key=page.locator('.public-map-legend');await expect(key).not.toHaveAttribute('open','');
-  const summary=key.locator('summary');const closed=await summary.boundingBox();expect(closed.width).toBeLessThan(100);expect(closed.height).toBeGreaterThanOrEqual(44);
+  const summary=key.locator('summary');
+  await expect(summary.locator('.app-disclosure-label')).toHaveText('Map key');
+  await expect(summary.locator('.app-disclosure-chevron')).toBeVisible();
+  const closed=await summary.boundingBox();expect(closed.height).toBeGreaterThanOrEqual(44);
+  // Compact means the visible label and styled chevron fit their content, not
+  // the old text-only control's arbitrary 100px width.
+  const fittedWidth=await summary.evaluate((element:HTMLElement)=>{
+    const style=getComputedStyle(element),number=(value:string)=>Number.parseFloat(value)||0;
+    return Array.from(element.children).reduce((width,child)=>width+child.getBoundingClientRect().width,0)
+      +number(style.columnGap)+number(style.paddingLeft)+number(style.paddingRight)
+      +number(style.borderLeftWidth)+number(style.borderRightWidth);
+  });
+  expect(Math.abs(closed.width-fittedWidth),'Map key fits just its label, chevron and styled spacing').toBeLessThanOrEqual(1);
+  const canvas=await page.locator('.public-capacity-map .leaflet-container').boundingBox(),viewport=page.viewportSize();
+  expect(closed.x).toBeGreaterThanOrEqual(Math.max(0,canvas.x));
+  expect(closed.x+closed.width).toBeLessThanOrEqual(Math.min(viewport.width,canvas.x+canvas.width));
+  expect(closed.y).toBeGreaterThanOrEqual(Math.max(0,canvas.y));
+  expect(closed.y+closed.height).toBeLessThanOrEqual(Math.min(viewport.height,canvas.y+canvas.height));
+  if(info.project.name.includes('mobile')){
+    // Allow the full readable content on a 320px canvas; on the CI phone this
+    // complete control still uses no more than a third of the actual map.
+    expect(closed.width).toBeLessThanOrEqual(Math.max(canvas.width/3,fittedWidth));
+  }
   await summary.click();await expect(key.locator('.public-map-legend-items')).toBeVisible();
   const box=await key.locator('.public-map-legend-items').boundingBox();const size=page.viewportSize();
   expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(size.width);expect(box.height).toBeLessThan(200);

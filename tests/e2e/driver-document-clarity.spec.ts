@@ -32,11 +32,27 @@ test('truck management names its Driver and verification stays optional',async({
   await expect(page).toHaveURL((url:URL)=>url.pathname===`/app/fleet/${vehicleId}`&&url.searchParams.get('view')==='details',{timeout:20000});
   await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(expectedDriver);
   await expect(page.getByRole('link',{name:'Manage driver'})).toHaveAttribute('href',`/app/home/vehicles?view=drivers&vehicle=${vehicleId}&driver=${driverId}`);
+  const db=localAuditService(),publication=page.getByRole('region',{name:'Vehicle publication',exact:true});
+  await expect(page.getByText('Vehicle authority not verified',{exact:true})).toBeVisible();
+  await expect(publication.getByRole('button',{name:'Go live',exact:true})).toBeEnabled();
+  const published=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${vehicleId}/publication`&&response.request().method()==='POST');
+  await publication.getByRole('button',{name:'Go live',exact:true}).click();expect((await published).status()).toBe(303);
+  await expect(publication.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
+  const savedVehicle=checked(await db.from('vehicles').select('publication_status,organization_id').eq('id',vehicleId).single());
+  expect(savedVehicle.publication_status).toBe('LIVE');
+  expect(checked(await db.from('verification_requests').select('id').in('subject_id',[vehicleId,savedVehicle.organization_id]))).toHaveLength(0);
+  await expect(publication.getByText('One vehicle can go live without reviewed documents. To publish more, verify ownership or an operating licence in your name for a vehicle you own or are financing.',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('truck-driver-link.png')});
   await page.goto('/app/verification',{waitUntil:'domcontentloaded'});
-  await expect(page.getByText('Build confidence in your transport service with optional document review.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toBeVisible();
   await expect(page.locator('.verification-subject-list')).toBeVisible();
+  await page.getByRole('navigation',{name:'Verification',exact:true}).getByRole('link',{name:'Submit verification',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Submit verification',exact:true})).toBeVisible();
+  await page.getByLabel('Profile, driver, or vehicle',{exact:true}).selectOption(`ORGANIZATION:${savedVehicle.organization_id}`);
+  const category=page.getByLabel('Verification type',{exact:true});await expect(category).toBeEnabled();
+  for(const type of ['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'])await expect(category.locator(`option[value="${type}"]`)).toHaveCount(1);
+  await category.selectOption('BUSINESS_LICENSE');await expect(page.getByLabel('Verification document',{exact:true})).toBeVisible();
   });
 });
 

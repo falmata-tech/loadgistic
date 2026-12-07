@@ -3,7 +3,9 @@ import type {Page} from 'playwright-core';
 import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
 import {calendarDay,todayDate} from '../../src/lib/date-calendar';
 import {capacityJourneyTime} from '../../src/lib/capacity-journey.js';
+import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import sharp from 'sharp';
+import {writeFileSync} from 'node:fs';
 
 const csv='Cargo van,Mini Box Truck';
 const expoPreview='http://localhost:8084';
@@ -175,15 +177,53 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
 
  await page.goto(expoPreview+'/?view=private');
  const dispatch=page.getByTestId('capacity-map-workspace');
- await expect(dispatch.locator('.maplibregl-canvas')).toBeVisible({timeout:45_000});
- const dispatchMap=await dispatch.locator('.maplibregl-canvas').boundingBox();
+ const dispatchCanvas=dispatch.locator('.maplibregl-canvas');
+ await expect(dispatchCanvas).toBeVisible({timeout:45_000});await mapPainted(page);
+ const originalDispatchMap=await dispatchCanvas.boundingBox(),originalDispatchCanvas=await dispatchCanvas.elementHandle();
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  const panel=page.getByTestId('dispatch-filter-dialog');
- const panelBox=await panel.boundingBox();
+ await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
+ // Modal's fade must finish before judging map context or pointer stacking.
+ await expect.poll(()=>panel.evaluate(element=>{
+  for(let current:Element|null=element;current;current=current.parentElement){
+   if(Number(getComputedStyle(current).opacity)!==1)return false;
+   if(current.getAnimations().some(animation=>animation.playState==='running'||animation.pending))return false;
+  }
+  return true;
+ })).toBe(true);
+ const panelBox=await panel.boundingBox(),dispatchMap=await dispatchCanvas.boundingBox();
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toHaveCount(0);
+ expect(await originalDispatchCanvas!.evaluate(element=>element.isConnected)).toBe(true);
+ const geometry=await panel.evaluate(element=>{
+  const ancestors=[];
+  for(let current:Element|null=element;current;current=current.parentElement){
+   const style=getComputedStyle(current),box=current.getBoundingClientRect();
+   ancestors.push({tag:current.tagName,role:current.getAttribute('role'),testId:current.getAttribute('data-testid'),
+    x:box.x,y:box.y,width:box.width,height:box.height,opacity:style.opacity,zIndex:style.zIndex,position:style.position});
+  }
+  return {ancestors};
+ });
+ const pointer=[];
+ for(const [name,target] of [['heading',panel.getByRole('heading',{name:'Vehicle filters',exact:true})],['submit',panel.getByRole('button',{name:'Show vehicles',exact:true})]] as const){
+  const box=await target.boundingBox();expect(box).not.toBeNull();
+  const owned=await panel.evaluate((element,point)=>element.contains(document.elementFromPoint(point.x,point.y)),{x:box!.x+box!.width/2,y:box!.y+box!.height/2});
+  pointer.push({name,box,owned});
+ }
+ writeFileSync(info.outputPath('dispatch-filter-geometry.json'),JSON.stringify({viewport:page.viewportSize(),originalMap:originalDispatchMap,map:dispatchMap,panel:panelBox,...geometry,pointer},null,2));
+ await page.screenshot({path:info.outputPath('dispatch-filters-settled-before-geometry-320.png'),scale:'css',animations:'disabled'});
  expect(panelBox!.y-dispatchMap!.y).toBeGreaterThanOrEqual(28);
  await expect(page.getByTestId('dispatch-filter-backdrop')).toHaveCSS('background-color','rgba(11, 29, 58, 0.12)');
  await checkControls(page);
  await page.screenshot({path:info.outputPath('dispatch-filters-map-context-320.png'),scale:'css'});
+ await panel.getByRole('button',{name:'Close filters',exact:true}).click();
+ await expect(panel).toHaveCount(0);
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ expect(await originalDispatchCanvas!.evaluate(element=>element.isConnected)).toBe(true);
+ await expect.poll(()=>dispatchCanvas.boundingBox()).toEqual(originalDispatchMap);
+ await dispatchCanvas.click({trial:true});
+ await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
+ await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
  await panel.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
  const zone='Africa/Addis_Ababa',day=todayDate(new Date(),zone);
  const {label:dateLabel,ethiopian}=calendarDay(day,'en',{timeZone:zone});
@@ -228,4 +268,5 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  await panel.getByRole('button',{name:'Show vehicles',exact:true}).click();
  expect((await applied).ok()).toBe(true);
  await expect(panel).toHaveCount(0);
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
 });

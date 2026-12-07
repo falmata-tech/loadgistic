@@ -43,10 +43,17 @@ test('read-only admin GPS desktop and phone review',async({page},info)=>{
    await page.getByRole('button',{name:'Add GPS device'}).click();
    const dialog=page.getByRole('dialog',{name:'Add GPS device'});
    await expect(dialog.getByLabel('Demo GPS fixture')).toBeVisible();
-   const spareOption=dialog.getByRole('option',{name:/Demo GPS for Truck 02/});
+   const spareOption=dialog.locator('option[value="990000000000013"]');
    const available=await spareOption.count()===1;
    if(available)await dialog.getByLabel('Demo GPS fixture').selectOption('990000000000013');
-   else await expect(dialog.getByText(/^(All Demo GPS devices for this provider have already been added\.|No ready Demo GPS fixture is available for this provider\.)$/)).toBeVisible();
+   else {
+    const unavailable=dialog.getByRole('status').filter({hasText:'Demo GPS setup is unavailable.'});
+    if(await unavailable.count()){
+     await expect(unavailable).toBeVisible();
+     await expect(dialog.getByLabel('Tracker type')).toBeDisabled();
+     await expect(dialog.getByLabel('Demo GPS fixture')).toBeDisabled();
+    }else await expect(dialog.getByText(/^(All Demo GPS devices for this provider have already been added\.|No ready Demo GPS fixture is available for this provider\.)$/)).toBeVisible();
+   }
    const demoOption=dialog.getByRole('option',{name:'Demo GPS device'});
    if(available)await expect(demoOption).toHaveCount(1);
    await expect(dialog.getByRole('option',{name:'Physical GPS tracker'})).toHaveCount(0);

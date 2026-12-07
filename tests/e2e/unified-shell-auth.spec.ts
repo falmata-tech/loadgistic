@@ -34,7 +34,8 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  const accountNavigation=page.getByRole('navigation',{name:info.project.name==='mobile-chromium'?'Mobile navigation':'Site navigation'});
  await expect(accountNavigation.getByRole('link',{name:'Home'})).toHaveCount(1);
  await expect(accountNavigation.getByRole('link',{name:'Transport Network'})).toHaveCount(0);
- await expect(accountNavigation.getByRole('link',{name:'Network'})).toHaveCount(1);
+ await expect(accountNavigation.getByRole('link',{name:'Manage partners',exact:true})).toHaveCount(1);
+ await expect(accountNavigation.getByRole('link',{name:'Manage partners',exact:true})).toHaveAttribute('href','/app/network');
  for(const name of ['Shared with you','Dispatch Vehicles'])await expect(accountNavigation.getByRole('link',{name,exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('unified-shell-signed-in.png')});
  await expect(page.getByRole('navigation',{name:'Switch view'})).toHaveCount(0);

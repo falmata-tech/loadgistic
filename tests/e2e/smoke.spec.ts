@@ -999,7 +999,11 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
   await expect(page.getByText('Tracking status updated.')).toBeVisible({timeout:30_000});
   await auditOpenTrackingProgress(page);await page.getByLabel('En route').check();
   await expect(page.getByRole('button',{name:'Open camera',exact:true})).toHaveCount(0);
-  await expect(page.getByText('The shipment owner manages who can follow this shipment.')).toBeVisible();
+  await page.getByRole('dialog',{name:'Tracking update',exact:true}).getByRole('button',{name:'Close',exact:true}).click();
+  await auditOpenShipmentTask(page,'Shipment details');
+  const details=page.getByRole('dialog',{name:'Shipment details',exact:true});
+  await expect(details.getByText('The shipment owner manages who can follow this shipment.')).toBeVisible();
+  await details.getByRole('button',{name:'Close',exact:true}).click();
   });
   await test.step('tracking: registered owner issues a per-load status link',async()=>{
    const session=await auditTrackingOwnerLogin(page,ownerEmail,shipmentId);
@@ -1088,8 +1092,9 @@ test('assigned Driver shares only an approximate location during travel',async({
   await expect(reportedArea).toContainText(`Within ${location.location_precision_km} km of the map pin`);
   await expect(page.locator('.tracking-location-map .leaflet-container')).toBeVisible();
   await expect(page.getByText('Vehicle circle shows an approximate location, not exact GPS.',{exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Shipment progress',exact:true})).toBeVisible();
-  await expect(page.getByText('Going to pickup',{exact:true}).first()).toBeVisible();
+  await auditOpenShipmentTask(page,'Status timeline');
+  const timeline=page.getByRole('dialog',{name:'Status timeline',exact:true});
+  await expect(timeline.getByText('Going to pickup',{exact:true}).first()).toBeVisible();
   }finally{await removeSmokeShipment(pair.service,shipmentId);}
 });
 
@@ -1116,7 +1121,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
   if((page.viewportSize()?.width||0)<=760){
     const mobileNav=page.getByRole('navigation',{name:'Mobile navigation'});
     await expect(mobileNav.getByRole('link')).toHaveCount(3);
-    for(const label of ['Home','Network','Tracking'])await expect(mobileNav.getByRole('link',{name:label,exact:true})).toBeVisible();
+    for(const label of ['Home','Manage partners','Tracking'])await expect(mobileNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(mobileNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveCount(0);
     await expect(mobileNav.getByRole('link',{name:'Fleet',exact:true})).toHaveCount(0);
     await mobileNav.getByRole('button',{name:'More',exact:true}).click();
@@ -1171,7 +1176,8 @@ test('capacity summary keeps the map visible and Driver refresh persists locatio
   await expect(summary).toBeVisible();
   await expect(summary.locator('.leaflet-container')).toBeVisible();
   await expect(summary.locator('.capacity-setting-truck-marker')).toBeVisible();
-  await expect(summary.locator('.capacity-setting-truck-label')).toHaveText('Driver’s phone');
+  await expect(summary.locator('.capacity-setting-truck-label')).toHaveCount(0);
+  await expect(summary.getByRole('button',{name:'Approximate vehicle location · Driver’s phone',exact:true})).toBeVisible();
   await expect(summary.locator('.capacity-setting-truck-marker + [data-source="MOBILE"]')).toBeVisible();
   await expect(summary.locator('.capacity-summary-map-header')).toBeVisible();
   await expect(summary.getByRole('navigation',{name:'Capacity signals'})).toBeVisible();

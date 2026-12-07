@@ -115,7 +115,9 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   await expect(page.getByRole('region',{name:'Tracking update'}).locator('.tracking-control-panel')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Tracking update',exact:true})).toHaveCount(0);
   await expect(page.getByText('Tracking complete',{exact:true})).toHaveCount(0);
-  await expect(page.getByLabel('Location privacy radius',{exact:true})).toHaveCount(0);await expect(page.getByText('Tracking truck or Driver reassigned',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Location privacy radius',{exact:true})).toHaveCount(0);
+  await auditOpenShipmentTask(page,'Shipment progress');
+  await expect(page.getByText('Tracking truck or Driver reassigned',{exact:true})).toBeVisible();
   await page.screenshot({path:path.join(snapshots,`${info.project.name}-cancelled-history.png`),fullPage:true,scale:'css'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   phase('GUEST_REVOCATION');await guestPage.goto(guestUrl);await expect(guestPage.getByRole('heading',{name:'Shipment progress',exact:true})).toHaveCount(0);

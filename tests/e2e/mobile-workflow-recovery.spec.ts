@@ -270,7 +270,10 @@ test('mobile uninterrupted browser creates workspace, submits evidence and opens
         const posted = page.waitForResponse(response => new URL(response.url()).pathname === `/api/business-workspaces/${saved.id}/documents` && response.request().method() === 'POST');
         await page.getByRole('button', { name: 'Send for review', exact: true }).click();
         expect((await posted).status()).toBe(200);
+        await expect(page.getByText('Document submitted for review.', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Submitted documents', exact: true }).click();
         await expect(page.getByText('Uninterrupted address evidence', { exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Documents', exact: true }).click();
         await page.goto('/support');
         await page.getByRole('button', { name: 'New chat', exact: true }).click();
         await page.getByRole('textbox', { name: 'What do you need help with?', exact: true }).fill('Uninterrupted account help');

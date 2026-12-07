@@ -5,6 +5,7 @@ import {test,expect} from './browser-test';
 import {directoryClusterStyle} from '../../src/lib/directory-marker-art';
 import {directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
 import {networkLoginHref,networkProviderIntent,networkVehicleIntent} from '../../src/lib/network-return-intent.js';
+import {managePartnersHref} from '../../src/lib/partner-workspace.js';
 
 test('discover a transporter, inspect its fleet and try the private workspace before signup',async({page,context},info)=>{
  test.setTimeout(180_000);await context.clearCookies();
@@ -494,9 +495,12 @@ test('a signed-in business connects to the discovered transporter through its pa
   const network=card.getByRole('link',{name:'Add to Network',exact:true});
   await expect(network).toHaveAttribute('href',networkProviderIntent(handle,workspaceId));
   await network.click();
-  await expect(page).toHaveURL(url=>url.searchParams.get('view')==='private'&&url.searchParams.get('partners')==='find'
-   &&url.searchParams.get('workspace')===workspaceId&&url.searchParams.get('partnerQuery')==='@'+handle);
-  await expect(page.getByRole('dialog',{name:'Manage partners'})).toBeVisible();
+  const partnerWorkspace=managePartnersHref('find','@'+handle,workspaceId);
+  await expect(page).toHaveURL(url=>url.pathname+url.search===partnerWorkspace);
+  await expect(page.getByRole('heading',{name:'Manage partners',exact:true})).toBeVisible();
+  await expect(page.getByRole('tab',{name:'Find transporters',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('textbox',{name:'Find transport accounts',exact:true})).toHaveValue('@'+handle);
+  await expect(page.getByRole('dialog',{name:'Manage partners'})).toHaveCount(0);
   await page.goto('/@'+handle,{waitUntil:'domcontentloaded'});
   const embedded=page.getByTestId('directory-provider-card');
   const embeddedFleet=embedded.getByTestId('directory-fleet-list');
@@ -645,7 +649,9 @@ test('Discover equipment choices match either type and reviewed documents requir
  await directory.getByRole('button',{name:common[0].name,exact:true}).first().click();
  const selected=directory.getByTestId('directory-provider-card');
  await expect(selected.getByRole('heading',{name:common[0].name,exact:true})).toBeVisible();
- await selected.getByRole('button',{name:'Close',exact:true}).click();
+ await selected.getByRole('navigation',{name:'Transporter search',exact:true}).getByRole('button',{name:'Find transporters',exact:true}).click();
+ await expect(selected).toHaveCount(0);
+ await expect(directory.getByRole('textbox',{name:'Search transporters',exact:true})).toBeVisible();
  await open();
  await toggleFacet(documentsFacet);
  for(const proof of [firstProof!,secondProof!])await expect(checkbox(proof[1])).toBeChecked();

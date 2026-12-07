@@ -48,7 +48,7 @@ test('providers browse the directory and receive connections in a separate Netwo
   await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   await expect(page.getByRole('tablist',{name:'Network views'})).toHaveCount(0);
   const navigation=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)<980?'Mobile navigation':'Site navigation'});
-  await navigation.getByRole('link',{name:'Network'}).click();
+  await navigation.getByRole('link',{name:'Manage partners',exact:true}).click();
   await expect(page).toHaveURL(/\/app\/network/,{timeout:30_000});
   }finally{
     if(!page.isClosed())await page.goto('about:blank',{waitUntil:'commit',timeout:5000}).catch(()=>undefined);

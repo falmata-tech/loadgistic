@@ -86,6 +86,29 @@ test('signed-out Private map explains the example and ignores an obsolete visito
  }finally{view.close();}
 });
 
+test('guest filter task frees map context and restores its introduction without remounting the map',async()=>{
+ const view=harness({mode:'private',session:null,showModeSwitch:true,initialFilters:{}});
+ try{
+  view.render();await settle();let tree=view.render();const originalMap=map(tree);
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  const openFilters=()=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters').props.onPress();
+  openFilters();tree=view.render();
+  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewTitle),false);
+  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewDescription),false);
+  assert.equal(nodes(tree).filter(node=>node.props.accessibilityRole==='tab').length,2);
+  assert.equal(map(tree).type,originalMap.type);assert.equal(map(tree).key,originalMap.key);
+  assert.equal(map(tree).props.items,originalMap.props.items);assert.equal(view.mapLoads.length,1);
+  find(tree,node=>node.type==='DiscoveryFilters').props.onClose();tree=view.render();
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.equal(map(tree).key,originalMap.key);assert.equal(view.mapLoads.length,1);
+  openFilters();tree=view.render();
+  find(tree,node=>node.type==='DiscoveryFilters').props.onApply({status:'PARTIAL'});tree=view.render();
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.equal(find(tree,node=>node.type==='DiscoveryFilters'),undefined);
+  assert.equal(view.mapLoads.length,2,'only applying changed filters reloads map data');
+ }finally{view.close();}
+});
+
 test('the signed-in example map keeps its workspace return',async()=>{
  for(const [role,href] of [['CUSTOMER','/?view=private'],['DRIVER','/network']]){
   const view=harness({mode:'private',exampleView:true,session:{user:{role}}});try{

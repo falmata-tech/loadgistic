@@ -119,7 +119,7 @@ test('Expo selected fleet corridor route saves updates removes without changing 
    expect(item?.platformNumber).toMatch(/^LG-VEH-/);
    return page.getByRole('button',{name:`Manage vehicle: ${item!.make} ${item!.model} · ${item!.platformNumber}`,exact:true});
   };
-  const openVehicle=async(id:string)=>{await vehicle(id).click();await expect(page.getByRole('button',{name:'Back to vehicles',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'Network',exact:true})).toBeVisible();};
+  const openVehicle=async(id:string)=>{await vehicle(id).click();await expect(page.getByRole('button',{name:'Back to vehicles',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'Capacity',exact:true})).toHaveAttribute('aria-selected','true');};
   const backToVehicles=async()=>{await page.getByRole('button',{name:'Back to vehicles',exact:true}).click();};
   const reopenRoutes=async()=>{const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/regular-service'&&response.request().method()==='GET');await expect(page.getByRole('button',{name:'Update preferred coverage',exact:true})).toBeVisible();await page.getByRole('button',{name:'Update preferred coverage',exact:true}).click();expect((await loaded).ok()).toBe(true);await expect(page.getByRole('dialog').getByRole('progressbar')).toHaveCount(0,{timeout:30000});};
   await openVehicle(data.a.vehicleId);

@@ -263,6 +263,12 @@ In the provider's Tracking workspace, open an older shipment by paging through h
 
 Also rehearse Tracking with a passed-through stop, two agreements on one vehicle if the fixtures permit, a declined/revoked case, and no-location mode. Capacity can contain multiple route stops and pickup/drop preferences. A standard tracking record has its own smaller stop/proof model. Avoid inventing a per-stop proof capability from capacity’s longer list. Do not use a deep link from a real customer’s inbox.
 
+On the local native guest Dispatch preview, opening **Vehicle filters** hides
+only the promotional introduction so the map stays visible above the sheet.
+Closing or applying filters restores that introduction. The same map remains
+mounted. Browser qualification passes; installed qualification and publication
+are separate pending release steps.
+
 Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued
 opaque ID and its code; a public `LGT-…` shipment reference is not that ID and
 grants no access. Opening the owner's shared link asks only for the code.
