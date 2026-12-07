@@ -165,12 +165,11 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} accessibilityState={{disabled:saving}} disabled={saving} onPress={close} style={styles.iconButton}><AppIcon name="close" color={palette.blue}/></Pressable>
      </View>
-     <ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.editor}>
+     {isEditor&&section==='CAPACITY'?<CapacityEditor persistentActions scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section={canPublish&&truck.location?'CAPACITY':'HOME'} showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={changeBusy} onSaved={saved} onCancel={close}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.editor}>
       {section==='PHOTO'&&<CargoSpacePhoto vehicleId={truck.id} assignedDriverId={truck.driverId} canRemove={canRegular} inSheet onBusyChange={changeBusy}/>}
       {isEditor&&section==='REGULAR'&&canEditRegular&&<RegularService embedded startEditing vehicleId={truck.id} expectedDriverId={truck.driverId} onBusy={changeBusy} onSaved={saved}/>}
       {isEditor&&section==='LOCATION'&&truck.canSetPhoneLocation&&<DriverLocationEditor truck={truck} onBusy={changeBusy} onSaved={saved}/>}
       {section==='PLANNED'&&canPlan&&<TripPlanEditor vehicle={truck.id} currentEndsAt={current?.journeyEndAt} open showHeading={false} showClose={false} onOpenChange={close} onCurrent={()=>{setSignal({section:'CAPACITY',preferredIndex:0});edit();}} onBusy={changeBusy} onStart={saved} onUpdate={refresh}/>}
-      {isEditor&&section==='CAPACITY'&&<CapacityEditor scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section={canPublish&&truck.location?'CAPACITY':'HOME'} showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={changeBusy} onSaved={saved} onCancel={close}/>}
       {!isEditor&&section==='CAPACITY'&&<>
        <View style={styles.readout}>
         <Text style={[styles.status,{color}]}>{status}</Text>
@@ -202,7 +201,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
        <View style={styles.readout}><Text style={styles.readoutTitle}>{current&&current.status!=='OFF_DUTY'?t(capacitySharingLabel(capacitySharingMode(current.sharingMode))):status}</Text><Copy message="Only the accounts you share with can see this vehicle."/></View>
        {canRegular&&<AppLink href="/network" message="Manage vehicle sharing" style={styles.link} onPress={close}/>}
       </>}
-     </ScrollView>
+     </ScrollView>}
     </View>
    </SafeAreaView>
   </Modal>

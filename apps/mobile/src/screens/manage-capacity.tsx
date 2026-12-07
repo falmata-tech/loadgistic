@@ -20,7 +20,7 @@ import { AppLink } from '../components/app-link';
 import { Cities } from '../components/cities';
 import { ProfileSetup } from '../components/profile-setup';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { AppState, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import {Switch} from '../components/branded-switch';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -120,13 +120,12 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
             <View style={{flex:1,minWidth:0,gap:3}}><Text accessibilityRole="header" style={{fontSize:18,lineHeight:24,fontWeight:'700',color:palette.ink}}>{t(taskTitle)}</Text><Text numberOfLines={2} style={{fontSize:12,color:palette.muted}}><Text style={truck.platformNumber?vehicleNumberStyle:undefined}>{truck.platformNumber||truck.plate}</Text>{truck.platformNumber||truck.plate?' · ':''}{truck.label}</Text></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Close capacity editor')} accessibilityState={{disabled:saving}} disabled={saving} onPress={close} style={{width:48,height:48,alignItems:'center',justifyContent:'center'}}><AppIcon name="close" color={palette.blue}/></Pressable>
           </View>
-          <ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:14,paddingBottom:28}}>
+          {editingSection==='CAPACITY'?<CapacityEditor persistentActions scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section="CAPACITY" showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:14,paddingBottom:28}}>
             {editingSection==='PLANNED'&&canPlan&&<TripPlanEditor vehicle={truck.id} currentEndsAt={truck.current?.journeyEndAt} open showHeading={false} showClose={false} onOpenChange={close} onCurrent={editCapacity} onBusy={setSaving} onStart={onSaved} onUpdate={refresh}/>}
-            {editingSection==='CAPACITY'&&<CapacityEditor scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section="CAPACITY" showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>}
             {editingSection==='SHARING'&&<CapacityEditor scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} section="SHARING" showClose={false} truck={truck} canPublish={canPublish} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>}
             {editingSection==='ROUTES'&&<RegularService embedded vehicleId={truck.id} expectedDriverId={truck.driverId} onBusy={setSaving} onSaved={onSaved}/>}
             {editingSection==='LOCATION'&&<TruckLocationSource vehicleId={truck.id} onBusy={setSaving} onSaved={onSaved}/>}
-          </ScrollView>
+          </ScrollView>}
         </View>
       </SafeAreaView>
     </Modal>
@@ -146,12 +145,14 @@ type CapacitySaveCheck = {state:'checking'|'unavailable'|'denied'} | {state:'rev
 function completeJourneyTime(value:string) {
   try{return capacityJourneyTime(value);}catch{return '';}
 }
-export function CapacityEditor({ scrollRef,refreshPlan,confirmRefresh,reviewEvent,truck:receivedTruck, canPublish, onSaved, onCancel, onBusy, onPlanningChange, section='ALL',showClose=true,showJourneyTimesInitially=false }: { scrollRef?:RefObject<ScrollView|null>;refreshPlan?:()=>void;confirmRefresh:()=>Promise<boolean>;reviewEvent?:string;truck: Truck; canPublish: boolean; onSaved: () => void; onCancel: () => void; onBusy?: (busy: boolean) => void; onPlanningChange?:(open:boolean)=>void; section?:CapacitySection;showClose?:boolean;showJourneyTimesInitially?:boolean }) {
+export function CapacityEditor({ persistentActions=false,scrollRef,refreshPlan,confirmRefresh,reviewEvent,truck:receivedTruck, canPublish, onSaved, onCancel, onBusy, onPlanningChange, section='ALL',showClose=true,showJourneyTimesInitially=false }: { persistentActions?:boolean;scrollRef?:RefObject<ScrollView|null>;refreshPlan?:()=>void;confirmRefresh:()=>Promise<boolean>;reviewEvent?:string;truck: Truck; canPublish: boolean; onSaved: () => void; onCancel: () => void; onBusy?: (busy: boolean) => void; onPlanningChange?:(open:boolean)=>void; section?:CapacitySection;showClose?:boolean;showJourneyTimesInitially?:boolean }) {
   const {t,locale}=useLanguage();
   const truck={...receivedTruck,location:currentCapacityLocation(receivedTruck)};
   const sourceUnavailable=truck.selectedLocationSource!==undefined&&truck.selectedLocationSource!=='GPS'&&truck.selectedLocationSource!=='MOBILE';
   const phoneSelected=truck.selectedLocationSource===undefined||truck.selectedLocationSource==='MOBILE';
   const account = useAccount(), current = truck.current;
+  const internalScroll=useRef<ScrollView|null>(null),contentScroll=scrollRef||internalScroll;
+  const fixedActions=persistentActions&&canPublish&&(section==='CAPACITY'||section==='HOME');
   const home=section==='HOME', [advanced,setAdvanced]=useState(false);
   const [showTrips,setShowTrips]=useState(false);
   const all=section==='ALL'||(home&&!canPublish);
@@ -255,8 +256,9 @@ export function CapacityEditor({ scrollRef,refreshPlan,confirmRefresh,reviewEven
   const journey=currentRouteSchedule(completeJourneyTime(departure),completeJourneyTime(arrival),locale);
   const journeySummary=[journey.departure?t('Departs {time} EAT',{time:journey.departure}):'',journey.arrival?t('Arrives {time} EAT',{time:journey.arrival}):''].filter(Boolean).join(' · ');
   const incompleteJourney=Boolean(departure&&!journey.departure||arrival&&!journey.arrival);
+  const saveAction=<Button message={section==='SHARING'?'Save sharing settings':'Save current capacity'} onPress={save} disabled={Boolean(saveCheck)||status!=='OFF_DUTY'&&sourceUnavailable} busy={busy}/>;
   if(saveCheck?.state==='denied')return <View style={{gap:16}}><ErrorText message={t('This vehicle is no longer available in your workspace.')}/><Button secondary message="Refresh" busy={busy} onPress={()=>run(checkSavedCapacity)}/>{showClose&&<Button secondary message="Close" busy={busy} onPress={onCancel}/>}</View>;
-  return <View style={{ gap: 16 }}>
+  const content=<View style={{ gap: 16 }}>
     {!saveCheck&&canPublish&&truck.driverId&&current&&current.status!=='OFF_DUTY'&&(home||section==='CAPACITY'||all)?<TripPlanEditor open={showTrips} currentEndsAt={current.journeyEndAt} showHeading={!onPlanningChange} onOpenChange={open=>{setShowTrips(open);onPlanningChange?.(open);}} onBusy={onBusy} onStart={onSaved} onUpdate={refreshPlan} key={truck.id} vehicle={truck.id}/>:null}
     {!showTrips&&<>
     {sourceUnavailable&&<Copy message="Choose GPS or Phone"/>}
@@ -297,7 +299,7 @@ export function CapacityEditor({ scrollRef,refreshPlan,confirmRefresh,reviewEven
         </>}
         {!truck.canLocate && !truck.location && <Copy message={truck.canSetPhoneLocation?"Set your location using Vehicle location on Home before publishing.":"Choose the vehicle’s location source in Fleet, then refresh before publishing."}/>}
       </>}
-      {saveCheck?<View testID="current-capacity-save-review" onLayout={scrollRef?()=>requestAnimationFrame(()=>scrollRef.current?.scrollToEnd({animated:false})):undefined} style={{gap:8,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10}}>
+      {saveCheck?<View testID="current-capacity-save-review" onLayout={scrollRef||persistentActions?()=>requestAnimationFrame(()=>contentScroll.current?.scrollToEnd({animated:false})):undefined} style={{gap:8,padding:12,borderWidth:1,borderColor:palette.border,borderRadius:10}}>
         {saveCheck.state==='checking'?<LoadingSpinner accessibilityLabel={t('Loading vehicle capacity')}/>:null}
         {saveCheck.state==='unavailable'?<><ErrorText message={t('Could not check the saved capacity. Your draft is still here.')}/><Button secondary message="Refresh" onPress={()=>run(checkSavedCapacity)} busy={busy}/></>:null}
         {saveCheck.state==='review'?<>
@@ -310,9 +312,14 @@ export function CapacityEditor({ scrollRef,refreshPlan,confirmRefresh,reviewEven
           {canResume?<Button secondary message="Continue editing" onPress={()=>setSaveCheck(null)} busy={busy}/>:null}
         </>:null}
       </View>:null}
-      <ErrorText message={error?t(error):''} /><Button message={section==='SHARING'?'Save sharing settings':'Save current capacity'} onPress={save} disabled={Boolean(saveCheck)||status!=='OFF_DUTY'&&sourceUnavailable} busy={busy} />
+      {!fixedActions?<><ErrorText message={error?t(error):''}/>{saveAction}</>:null}
     </> : !canPublish && section!=='LOCATION' ? <><Copy message={"Your fleet owner manages capacity. You can share location and change your duty status."}/><ErrorText message={error?t(error):''} />{truck.current && truck.current.status !== 'OFF_DUTY' ? <Button message="Go Off Duty" busy={busy} onPress={() => duty(false)} /> : truck.dutyConfigured ? <Button message="Mark Available" disabled={sourceUnavailable} busy={busy} onPress={() => duty(true)} /> : <Copy message={"Ask your fleet owner to set up capacity before marking this vehicle Available."}/>}</> : <ErrorText message={error?t(error):''}/>}
     {showClose&&section!=='HOME'&&<Button secondary message="Close" onPress={onCancel} busy={busy} />}
     </>}
   </View>;
+  if(!persistentActions)return content;
+  return <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flexShrink:1,minHeight:0}}>
+    <ScrollView ref={contentScroll} keyboardShouldPersistTaps="handled" style={{flexShrink:1}} contentContainerStyle={{padding:16,paddingBottom:24}}>{content}</ScrollView>
+    {fixedActions&&!showTrips?<View testID="current-capacity-actions" style={{flexShrink:0,gap:8,padding:16,borderTopWidth:1,borderColor:palette.border,backgroundColor:palette.surface}}><ErrorText message={error?t(error):''}/>{saveAction}</View>:null}
+  </KeyboardAvoidingView>;
 }
