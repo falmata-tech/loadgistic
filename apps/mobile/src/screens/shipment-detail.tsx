@@ -65,7 +65,7 @@ function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail;
   if(lock.current)return;
   setShowUpdate(false);setChoice({stage:data.status,value:''});setNote('');setCameraProof(null);clearIssueProof(null);setError('');
  },[data.status,clearIssueProof]);
- useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; generation.current++; setCameraProof(null); }; }, []));
+ useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; generation.current++; setCameraProof(null); }; }, [setCameraProof]));
  useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') {generation.current++;setCameraProof(null);} }); return () => listener.remove(); }, []);
  const visible = (version: number) => active.current && generation.current === version && AppState.currentState === 'active';
  const locationMode = data.mode === 'LOCATION_AND_STATUS';
