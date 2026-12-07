@@ -6,10 +6,36 @@ The narrow native guest Dispatch filter now temporarily hides only its marketing
 introduction while filters are open. Actual 320px Chrome replays preserve more
 than 100px of map context, the same map canvas, full filter controls and Close/
 Apply restoration. The real-handler regression passes before native packaging.
-A fresh native qualification/export and focused Android filter review are next;
-earlier R5 native evidence alone does not qualify this new source condition.
+The R6 qualification on `1ca811f9` now passes all 743 native tests with zero
+skips, types, lint and all 1,079 strict translation checks. The canonical Android
+export binds 291 authored inputs. An actual installed 320dp Android review
+confirms the visible map context, Close/Apply restoration and preserved camera;
+Tracking ID/code remains intact. The original display is restored and the owned
+emulator and Metro are closed. R5 lifecycle, camera, push and keyboard evidence
+is reused only where exact module comparison establishes unchanged inputs.
+These are debug-runtime results, not signed or Play-installed qualification.
 All historical CI failures remain individually tracked in the protected
 `CI_RECONCILIATION.json`; source-only test repairs are not counted as actual passes.
+
+Android 1.3.2/code 15 has a known write-compatibility limitation with the new
+fresh-camera checks: it cannot submit new Loading/Unloading evidence or cargo
+space photos after the backend upgrade. Its older picker cannot start the
+required capture challenge. Keep the camera checks strict; do not bypass them
+for an old client. While Play review is pending, use the qualified web camera
+workflow. Pilot transport operations require Closed 1.4.0/code 16 availability
+and an actual installed 1.4.0 check for participating drivers. Internal access
+does not automatically update Closed testers. This conclusion is source-based;
+a complete installed code-15 requalification has not been performed.
+
+The approved protected Netlify email read reached the provider's intentional
+Secrets Controller boundary: saved secret values cannot be read through its
+UI, CLI or API. No settings changed. The final review must cover an exact
+six-field Gmail transport/sender reset and a known-credential functional rollback;
+this is not a byte-for-byte backup of current Netlify secret values. All three
+held credentials passed TLS SMTP authentication, which does not establish inbox
+delivery. Actual application delivery, sender/reply-to and link checks remain
+post-activation gates. Protected field and rollback details stay in the operator
+receipts; no passwords belong in this document.
 
 A subsequent actual desktop/phone replay found location-permission instructions
 behind the active **Current location** dialog. The local repair keeps translated

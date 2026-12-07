@@ -266,8 +266,10 @@ Also rehearse Tracking with a passed-through stop, two agreements on one vehicle
 On the local native guest Dispatch preview, opening **Vehicle filters** hides
 only the promotional introduction so the map stays visible above the sheet.
 Closing or applying filters restores that introduction. The same map remains
-mounted. Browser qualification passes; installed qualification and publication
-are separate pending release steps.
+mounted. Browser and installed 320dp Android debug-runtime qualification pass
+on the local R6 candidate, including Close/Apply restoration and camera
+preservation. Signed/Play-installed qualification and publication remain separate
+release steps.
 
 Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued
 opaque ID and its code; a public `LGT-…` shipment reference is not that ID and
@@ -290,6 +292,15 @@ is revoked without changing earlier links or shipment history. This is local
 installed-emulator qualification, not a published or Play-installed release
 claim. Use the proposed screenshot manifest for the captured store replacements
 and verify the exact signed release before claiming tester availability.
+
+For the coordinated 1.4.0 release, confirm the installed app version before
+recording photo evidence. Android 1.3.2 cannot complete the new capture-challenge
+workflow after the backend upgrade. During a Play review gap, use the tested web
+camera flow; do not imply that refreshing the old app enables it. Pilot drivers
+must install the available Closed 1.4.0 release before live operations. Internal
+allowlisting does not automatically enroll or update a Closed tester. This
+compatibility finding follows the old client and new server source; it is not a
+claim that every old-client workflow was retested on an installed device.
 
 ### 7. Trust, Support and internal operations
 
