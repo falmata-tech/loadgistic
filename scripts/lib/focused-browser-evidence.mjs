@@ -10,7 +10,7 @@ const cases=new Map([
  ['invalid multi-option deep links stay denied until an explicit filter correction',{file:'capacity-multiple-options.spec.ts',scenario:'INVALID_CAPACITY_FILTER'}]
 ]);
 const stages={
- 'admin-tracking-layout.spec.ts':new Set(['FIXTURE','SIGN_IN','OVERVIEW','MAP','BASEMAP','DETAILS','TIMELINE','LOCALE','PROVIDER','COMPLETE']),
+ 'admin-tracking-layout.spec.ts':new Set(['FIXTURE','FIXTURE_PROJECTION','SIGN_IN','OVERVIEW','MAP','BASEMAP','DETAILS','TIMELINE','LOCALE','PROVIDER','COMPLETE']),
  'driver-portraits.spec.ts':new Set(['READ_RETIRED','READ_REPLACEMENT','VERIFY_REPLACEMENT']),
  'restricted-driver-location-refresh.spec.ts':new Set(['AUTO_FIX_CONFIRMED', 'AWAITING_FIRST_AUTOMATIC_LOCATION', 'BASELINE_READY', 'BEFORE_FIRST_FIX', 'CLEANUP_COMPLETE', 'COMPLETE', 'CONFIGURING_RESTRICTED_DRIVER', 'CREATING_ONE_FUTURE', 'EDITOR_PAUSED', 'EDITOR_RESUMED', 'FIRST_FIX_SAVED', 'FIXTURE_SETUP', 'HIDDEN_PAUSED', 'HOME_LOADED', 'OFF_DUTY_SAVED', 'PLANNED_DIALOG_CLOSED', 'PLANNED_DIALOG_OPEN', 'REMOVING_EXACT_FUTURE', 'VERIFYING_EDITOR_AND_VISIBILITY', 'VERIFYING_OFF_DUTY', 'VERIFYING_READ_ONLY_PLANNED_ROUTE', 'VISIBLE_RESUMED']),
  'fleet-onboarding.spec.ts':new Set(['VERIFY_EMAIL','CREATE_WORKSPACE','ADD_VEHICLE','ASSIGN_AND_PUBLISH','PUBLISH_CAPACITY','COMPLETE',
@@ -44,6 +44,7 @@ function caseObservations(scenario,value){
  if(scenario==='RESTRICTED_PHONE_OBSERVER')return observerObservations(value);
  const row={};if(!value||typeof value!=='object'||Array.isArray(value))return row;
  if(scenario==='ADMIN_TRACKING_LAYOUT'){
+  for(const key of ['fixtureInitiallyNoLocation','fixtureLocationEligible','protectedLocationsUnchanged'])if(Object.hasOwn(value,key)&&typeof value[key]==='boolean')row[key]=value[key];
   for(const key of ['overviewHeight','mapWidth','stageHeight','canvasHeight'])if(Object.hasOwn(value,key)&&Number.isFinite(value[key])&&value[key]>=0&&value[key]<=10000)row[key]=value[key];
   for(const key of ['routeCount','loadedTiles','osmResponses','osmErrors','otherTileResponses'])if(Object.hasOwn(value,key)&&Number.isSafeInteger(value[key])&&value[key]>=0&&value[key]<=1000)row[key]=value[key];
   if(Object.hasOwn(value,'fonts')&&['LOADING','LOADED'].includes(value.fonts))row.fonts=value.fonts;

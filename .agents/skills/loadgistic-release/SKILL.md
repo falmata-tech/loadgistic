@@ -54,6 +54,15 @@ scoped authorization. If build inputs changed, prove their effect before reuse.
 
 Include the complete example refresh, frozen release identity, marked vehicle inventory, ordinary-account exclusion and post-publication readback in each deployment.
 
+For local Android packaging, measure available RAM and CPU before choosing a
+resource profile. Gradle worker limits and CMake/Ninja compiler pools are separate:
+a one-worker Gradle build need not serialize every C++ compilation. On a qualified
+host with spare resources, use a bounded compiler pool and inspect the complete
+native-module task graph before starting. Preserve completed objects when changing
+resource limits; do not change compiler flags, CMake model inputs, source or locks
+as a speed shortcut. A partially populated offline Maven cache is not a qualified
+artifact closure. Resolve actual release artifacts, including lazy tasks, first.
+
 Finish stable checks and immutable packaging before refreshing short-lived
 backup/security prerequisites. Never alter freshness timestamps or suppress
 findings. For database/configuration operations, read the exact approved SQL,

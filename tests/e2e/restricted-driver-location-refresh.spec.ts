@@ -87,7 +87,6 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   const automatic:Response[]=[];
   const record=(response:Response)=>{if(new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST')automatic.push(response);};page.on('response',record);
   const nextAutomatic=()=>page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST',{timeout:10000});
-  const refreshedProjection=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/app/home'&&response.request().headers()['rsc']==='1');
   await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(home).toBeVisible();await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');
   journal('HOME_LOADED');
   journal('AWAITING_FIRST_AUTOMATIC_LOCATION');
@@ -101,9 +100,35 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   journal('AUTO_FIX_CONFIRMED');
   const current=checked(await pair.service.from('capacities').select('location_lat,location_lng,location_precision_km,location_source').eq('id',reportId).single());
   expect(current).toEqual({location_lat:refreshed.latitude,location_lng:refreshed.longitude,location_precision_km:10,location_source:'DEVICE_OBSCURED'});
-  const refreshedPage=await refreshedProjection;expect(refreshedPage.status()).toBe(200);expect(await refreshedPage.finished()).toBeNull();
+  const map=home.locator('.leaflet-container');
+  // A Home RSC response can be a prefetch or remain streamed; its transport
+  // lifetime does not identify the refreshed map. Check the rendered geographic
+  // anchor against the latest saved obscured fix instead (no React internals).
+  await expect(map).toBeVisible();
+  await expect(map.locator('.capacity-location-radius')).toBeVisible();
+  const marker=map.locator('.leaflet-marker-icon.map-point-callout:has(.capacity-setting-truck-marker)');
+  await expect(marker).toHaveAttribute('title','Approximate vehicle location · Driver’s phone');
+  await expect(marker.locator('[data-source="MOBILE"]')).toHaveCount(1);
+  await expect.poll(()=>map.evaluate((element:HTMLElement,point:{lat:number;lng:number})=>{
+    const proxy=element.querySelector<HTMLElement>('.leaflet-proxy');
+    const icon=element.querySelector<HTMLElement>('.leaflet-marker-icon.map-point-callout:has(.capacity-setting-truck-marker)');
+    if(!proxy||!icon||!proxy.style.transform)return false;
+    const camera=new DOMMatrixReadOnly(proxy.style.transform),host=element.getBoundingClientRect(),painted=icon.getBoundingClientRect();
+    // Leaflet's proxy projects the map center at this zoom. Marker margins
+    // encode iconAnchor, so removing them recovers the actual map point.
+    const worldSize=512*camera.a,sine=Math.sin(point.lat*Math.PI/180);
+    const projectedX=worldSize*(point.lng+180)/360;
+    const projectedY=worldSize*(.5-Math.log((1+sine)/(1-sine))/(4*Math.PI));
+    const expectedX=element.clientWidth/2+projectedX-camera.e;
+    const expectedY=element.clientHeight/2+projectedY-camera.f;
+    const actualX=painted.x-Number.parseFloat(icon.style.marginLeft)-host.x;
+    const actualY=painted.y-Number.parseFloat(icon.style.marginTop)-host.y;
+    return [expectedX,expectedY,actualX,actualY].every(Number.isFinite)
+      &&Math.abs(expectedX-actualX)<=2&&Math.abs(expectedY-actualY)<=2;
+  },{lat:refreshed.latitude,lng:refreshed.longitude}),{timeout:10000,message:'The rendered Phone marker uses the latest saved obscured fix'}).toBe(true);
+  await expect(home.locator('.capacity-summary-map-header')).toContainText('Available space: 35%');
   journal('VERIFYING_READ_ONLY_PLANNED_ROUTE');
-  const map=home.locator('.leaflet-container'),mapNode=await map.elementHandle();
+  const mapNode=await map.elementHandle();
   await map.locator('.leaflet-control-zoom-in').click();
   const plannedPath=map.locator(`.leaflet-overlay-pane path[stroke="${capacityRouteStyle('leg',0).color}"][stroke-dasharray]`);
   await expect(plannedPath).toHaveCount(1);

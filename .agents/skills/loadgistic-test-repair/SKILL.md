@@ -24,6 +24,12 @@ another long gate. Preserve denial, private-data, persistence, recovery, scale,
 viewport and touch-target assertions. Own synthetic fixtures and clean exact
 records/uploads in finally; never borrow mutable customer records or sweep data.
 
+Before building a workflow fixture, read its complete authorization and lifecycle
+predicate: actor, assignment, status, source and required events. Do not borrow
+the first seeded record for a stateful layout test. An edited local example may
+satisfy conditions missing from fresh CI. Own the record, assert its denied and
+eligible projections explicitly, and clean only that fixture.
+
 For changed UI, search E2E assertions for retired button text, section roles,
 palette values and height bounds before the first broad browser run. Compare
 each with the reviewed live screen. Launch one browser test first; if Chromium

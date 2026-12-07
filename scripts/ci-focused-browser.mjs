@@ -17,10 +17,10 @@ export const cohort=Object.freeze([
  entry('smoke','public entry makes capacity immediately usable without an account',[phone]),
  entry('restricted-driver-location-refresh','a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',[desktop,phone])
 ]);
-export const selectors=Object.freeze({'all-current':null,'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts'});
+export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts'});
 export function selectedCases(selector){
  if(!Object.hasOwn(selectors,selector))throw Error('SELECTOR_DENIED');
- return cohort.filter(row=>selectors[selector]===null||row.file===selectors[selector]).flatMap(row=>row.projects.map(project=>({file:row.file,title:row.title,project})));
+ return cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector])).flatMap(row=>row.projects.map(project=>({file:row.file,title:row.title,project})));
 }
 export function validateBinding(env,head,dirty){
  return env.GITHUB_REPOSITORY==='falmata-tech/loadgistic'
