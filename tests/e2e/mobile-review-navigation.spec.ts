@@ -3,6 +3,7 @@ import type {Page} from 'playwright-core';
 import {randomUUID} from 'node:crypto';
 import {localAuditService,checked,auditProvider,auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
+import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 
 test.use({trace:'off',screenshot:'off'});
 test('review login keeps one shell across provider Home, Network and public capacity',async({page}:{page:Page},info)=>{
@@ -13,6 +14,9 @@ test('review login keeps one shell across provider Home, Network and public capa
  try{
   vehicle=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Demo',model:'Navigation',plate:`RN-${actor.suffix}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false})).id;
   await auditAssignAndPublishSelfDrivenVehicle(service,actor,vehicle);
+  // This exact disposable actor has a saved signal to review, not a loading-only screenshot.
+  const reportId=await publishProviderCapacity(actor,{vehicleId:vehicle,status:'PARTIAL',availablePercent:66,acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:20,currentRoutePlaces:[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}]});
+  expect(checked(await service.from('capacities').select('id,vehicle_id,available_percent').eq('id',reportId).single())).toMatchObject({id:reportId,vehicle_id:vehicle,available_percent:66});
   checked(await service.auth.admin.updateUserById(actor.id,{password,app_metadata:{loadgistic_review:true}}));
   checked(await service.from('provider_profiles').update({review_workspace:true}).eq('id',actor.provider_profile_id));
   checked(await service.from('app_review_accounts').insert({user_id:actor.id,provider_profile_id:actor.provider_profile_id,expected_role:'DRIVER',tracking_digest:(randomUUID()+randomUUID()).replaceAll('-',''),capacity_digest:(randomUUID()+randomUUID()).replaceAll('-','')}));
@@ -41,6 +45,18 @@ test('review login keeps one shell across provider Home, Network and public capa
   await page.getByRole('tab',{name:'Home',exact:true}).click();
   await expect(page).toHaveURL('http://localhost:8084/account?tab=capacity');
   await expect(page.getByTestId('provider-home-capacity').filter({visible:true})).toBeVisible();
+  const home=page.getByTestId('provider-home-capacity').filter({visible:true});
+  await expect(home.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
+  await expect(home.getByText('Available space: 66%',{exact:true})).toBeVisible();
+  await expect(home.getByText('Loading vehicle capacity',{exact:true})).toHaveCount(0);
+  await expect(home.getByRole('progressbar',{name:'Loading vehicle capacity',exact:true})).toHaveCount(0);
+  const homeMap=home.getByTestId('driver-home-map'),savedMarker=homeMap.locator('[data-marker-id="tracking-reported-truck"]');
+  await expect(homeMap.locator('.maplibregl-canvas')).toBeVisible();
+  // The web map only mounts its marker children after the real SDK load event.
+  await expect(savedMarker).toBeVisible({timeout:30_000});
+  let lastMarker='',stableMarkerReads=0;
+  await expect.poll(async()=>{const box=await savedMarker.boundingBox(),key=JSON.stringify(box);stableMarkerReads=key===lastMarker?stableMarkerReads+1:0;lastMarker=key;return stableMarkerReads;}).toBeGreaterThanOrEqual(3);
+  await expect(home.getByText(/Map tiles (?:could not load|unavailable)/)).toHaveCount(0);
   await page.screenshot({path:info.outputPath('expo-provider-home-phone.png')});
   await page.getByRole('tab',{name:'More',exact:true}).click();
   await page.getByRole('button',{name:'Manage vehicles',exact:true}).click();

@@ -2,6 +2,30 @@
 
 ## December 6 — combined pilot release resumed
 
+The fleet-managed web driver's missing foreground Phone reporter is fixed
+locally using the full view's existing visible/Available/Phone policy. The actual
+before-state failed at the missing automatic request. After the repair, desktop
+and phone journeys pass automatic obscured updates, editor/hidden/Off Duty
+pauses, capacity-edit denial, stable authored capacity/history and future work,
+and updated search geometry. The original full/manual reporting journeys pass
+both sizes too. The 87 focused checks, TypeScript and independent lifecycle
+review pass; native and SQL inputs remain unchanged. This is not yet published.
+
+All 83 failures from the superseded CI baseline now have passing local replays;
+unreproduced original failure causes remain distinguished in the protected case
+index. The additional restricted-driver planned-route repair passes actual desktop
+and phone review, including reserved-space estimates, read-only authority and
+return to the deliberately zoomed map without refitting it. The combined focused
+web checks pass 88 cases. These local results do not replace final exact-head CI.
+
+The matching native R7 repair is source-frozen after 69 focused checks, TypeScript,
+lint and independent review. Restricted drivers can inspect an authorized saved
+planned route without gaining edit/start/delete controls. Its optional metadata
+comes from the existing authorized private Capacity GET; public responses and
+mutation authority remain unchanged. The 29 focused API tests pass. Full R7 native
+gates, canonical export and installed 320dp review remain required before packaging.
+R6 below is historical qualification, not the final Android artifact.
+
 The narrow native guest Dispatch filter now temporarily hides only its marketing
 introduction while filters are open. Actual 320px Chrome replays preserve more
 than 100px of map context, the same map canvas, full filter controls and Close/
@@ -9,7 +33,7 @@ Apply restoration. The real-handler regression passes before native packaging.
 The R6 qualification on `1ca811f9` now passes all 743 native tests with zero
 skips, types, lint and all 1,079 strict translation checks. The canonical Android
 export binds 291 authored inputs. An actual installed 320dp Android review
-confirms the visible map context, Close/Apply restoration and preserved camera;
+confirms the visible map context, Close/Apply restoration and preserved map position;
 Tracking ID/code remains intact. The original display is restored and the owned
 emulator and Metro are closed. R5 lifecycle, camera, push and keyboard evidence
 is reused only where exact module comparison establishes unchanged inputs.

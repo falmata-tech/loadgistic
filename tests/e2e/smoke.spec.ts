@@ -16,14 +16,14 @@ import {randomInt,randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {localSupportLogin} from './provider-support-helper';
-import {localAuditService,checked,auditLogin,auditTrackingOwnerLogin,auditIdentity,acceptAuditContentPolicy,auditProvider,auditFleetProvider,auditDeleteVehicles,auditAssignAndPublishSelfDrivenVehicle} from './audit-helpers';
+import {localAuditService,checked,auditLogin,auditTrackingOwnerLogin,acceptAuditContentPolicy,auditProvider,auditFleetProvider,auditDeleteVehicles,auditAssignAndPublishSelfDrivenVehicle} from './audit-helpers';
 import {addLocalSmokeSponsor,temporarilyHideLocalSponsors} from './sponsor-fixture-helper';
 import {getProviderCapacityWorkspace,addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
-import {getProviderTrackingWorkspace} from '../../src/lib/provider-tracking.js';
 import {removePrivateUpload} from '../../src/lib/private-storage.js';
 import {removeProviderProfileImage} from '../../src/lib/provider-profile.js';
 import {stageTrackingCameraPhoto,trackingCameraLaunchOptions} from './tracking-camera-helper';
+import {createSmokeDrivingFixture} from './smoke-driving-fixture';
 
 // Browser launch options belong to the worker. Camera access is still granted
 // only in the test that captures a shipment photo.
@@ -57,28 +57,6 @@ async function login(page:any,email:string,destination?:string){
   // Fixture aliases can be migrated to the owner's deliverable +addresses.
   // Use the shared local-only identity resolver; OTP has its own visible tests.
   await auditLogin(page,email,destination);
-}
-
-async function fixtureDrivingVehicle(email:string){
-  const service=localAuditService(),actor=await auditIdentity(service,email);
-  const assignment=checked(await service.from('driver_vehicle_assignments').select('vehicle_id').eq('driver_user_id',actor.id).eq('active',true).single());
-  const workspace=await getProviderTrackingWorkspace(actor,{limit:1});
-  expect(workspace.access?.can_manage_tracking).toBe(true);
-  expect(workspace.vehicles.filter((vehicle:{id:string})=>vehicle.id===assignment.vehicle_id)).toHaveLength(1);
-  return {service,actor,actorId:actor.id,vehicleId:assignment.vehicle_id};
-}
-
-async function selectFixtureDrivingVehicle(page:any,email:string){
-  const pair=await fixtureDrivingVehicle(email);
-  const vehicle=page.getByRole('combobox',{name:'Vehicle',exact:true});await expect(vehicle).toBeVisible();
-  await vehicle.selectOption(pair.vehicleId);await expect(vehicle).toHaveValue(pair.vehicleId);
-  return pair;
-}
-
-async function removeSmokeShipment(service:any,id:string){
-  checked(await service.from('access_email_deliveries').delete().eq('entity_id',id));
-  checked(await service.from('audit_logs').delete().eq('entity_id',id));
-  checked(await service.from('provider_shipments').delete().eq('id',id));
 }
 
 async function choosePlace(page:any,label:string,query:string,option:RegExp){
@@ -204,7 +182,7 @@ test('public entry makes capacity immediately usable without an account',async({
     const rowTops=[...new Set(cards.map((card:any)=>Math.round(card.top)))];
     const overlaps=cards.some((card:any,index:number)=>cards.slice(index+1).some((other:any)=>card.left<other.right&&card.right>other.left&&card.top<other.bottom&&card.bottom>other.top));
     const finalCardBottom=Math.max(...cards.map((card:any)=>card.bottom));
-    const result={sectionTop,liveHeight:live.height,programmeHeight:programme.height,venueWidth:venue.width,boardWidth:board.width,boardRight:board.right,boardTop:board.top,boardBottom:board.bottom,sponsorLeft:sponsor.left,sponsorTop:sponsor.top,sponsorBottom:sponsor.bottom,sponsorHeight:sponsor.height,finalCardBottom,rowCount:rowTops.length,overlaps,overflow:getComputedStyle(stage).overflow,experienceBackground:getComputedStyle(experience).backgroundImage,boardBackground:getComputedStyle(section.querySelector('.transport-expo-venue')).backgroundImage,boardTint:getComputedStyle(section.querySelector('.featured-board-surface')).backgroundColor,sponsorTint:getComputedStyle(section.querySelector('.expo-sponsored-rail')).backgroundColor};
+    const result={sectionTop,liveHeight:live.height,programmeHeight:programme.height,programmeVisible:section.querySelector('.expo-programme-strip').checkVisibility(),scheduleHeight:section.querySelector('.expo-schedule-panel').getBoundingClientRect().height,scheduleSummaryHeight:section.querySelector('.expo-schedule-panel>summary').getBoundingClientRect().height,venueWidth:venue.width,boardWidth:board.width,boardRight:board.right,boardTop:board.top,boardBottom:board.bottom,sponsorLeft:sponsor.left,sponsorTop:sponsor.top,sponsorBottom:sponsor.bottom,sponsorHeight:sponsor.height,finalCardBottom,rowCount:rowTops.length,overlaps,overflow:getComputedStyle(stage).overflow,outerOverflow:getComputedStyle(experience).overflowY,experienceBackground:getComputedStyle(experience).backgroundImage,boardBackground:getComputedStyle(section.querySelector('.transport-expo-venue')).backgroundImage,boardTint:getComputedStyle(section.querySelector('.featured-board-surface')).backgroundColor,sponsorTint:getComputedStyle(section.querySelector('.expo-sponsored-rail')).backgroundColor};
     clones.forEach((clone:any)=>clone.remove());
     return result;
   });
@@ -212,19 +190,30 @@ test('public entry makes capacity immediately usable without an account',async({
   expect(billboardLayout.rowCount).toBeGreaterThan(1);
   expect(billboardLayout.overlaps).toBe(false);
   expect(billboardLayout.boardBottom).toBeGreaterThanOrEqual(billboardLayout.finalCardBottom);
-  expect(billboardLayout.overflow).toBe('auto');
   expect(billboardLayout.experienceBackground).toBe('none');
   expect(billboardLayout.boardBackground).toBe('none');
   expect(billboardLayout.boardTint).not.toBe(billboardLayout.sponsorTint);
-  if((page.viewportSize()?.width||0)>760)expect(billboardLayout.sponsorLeft).toBeGreaterThan(billboardLayout.boardRight);
-  else {
-    expect(billboardLayout.sponsorBottom).toBeLessThanOrEqual(billboardLayout.boardTop);
-    // The TikTok LIVE header adds its measured height above the board.
-    expect(billboardLayout.boardTop-billboardLayout.sectionTop).toBeLessThanOrEqual(billboardLayout.sponsorHeight+129+billboardLayout.liveHeight);
+  if((page.viewportSize()?.width||0)>760){
+    expect(billboardLayout.overflow).toBe('auto');
+    expect(billboardLayout.sponsorLeft).toBeGreaterThan(billboardLayout.boardRight);
+  }else {
+    // Phone keeps the board first in one reading scroller, with Sponsors after
+    // the complete board. A second inner scroller would trap this same gesture.
+    expect(billboardLayout.overflow).toBe('visible');
+    expect(billboardLayout.outerOverflow).toBe('auto');
+    expect(billboardLayout.sponsorTop).toBeGreaterThanOrEqual(billboardLayout.boardBottom);
+    expect(billboardLayout.boardTop-billboardLayout.sectionTop).toBeLessThanOrEqual(129+billboardLayout.liveHeight);
     expect(billboardLayout.liveHeight).toBeLessThanOrEqual(48);
-    expect(billboardLayout.programmeHeight).toBe(0);
+    // Closed <details> children retain layout boxes in Chromium; assert they
+    // are not painted and that only the summary occupies the closed control.
+    expect(billboardLayout.programmeVisible).toBe(false);
+    expect(Math.abs(billboardLayout.scheduleHeight-billboardLayout.scheduleSummaryHeight)).toBeLessThanOrEqual(1);
     // Preserve room for the provider board beneath the image, description and touch targets.
     expect(billboardLayout.sponsorHeight).toBeLessThanOrEqual((page.viewportSize()?.height||0)/3);
+    await sponsorPanel.scrollIntoViewIfNeeded();
+    await expect(sponsorPanel).toBeInViewport();
+    await expect(sponsorPanel.getByRole('link',{name:'Call',exact:true}).first()).toBeInViewport();
+    await featuredTrucks.first().scrollIntoViewIfNeeded();
   }
   await featuredTrucks.first().click();
   const providerDialog=page.locator('.expo-provider-dialog');
@@ -448,6 +437,13 @@ test('administrator can review and publish an ordered daily provider-account ros
   const sponsorDialog=page.getByRole('dialog',{name:'Schedule sponsor'});
   await expect(sponsorDialog.getByRole('button',{name:'Save',exact:true})).toBeVisible();
   await sponsorDialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  // Sponsors is a focused workspace. Return through its canonical programme
+  // breadcrumb before choosing the day whose roster this case will publish.
+  const sponsorDate=new URL(page.url()).searchParams.get('date');expect(sponsorDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const programmeBack=page.locator('.featured-admin-page .page-header').getByRole('link',{name:'Featured',exact:true});
+  await expect(programmeBack).toHaveAttribute('href',`/admin/featured?date=${sponsorDate}`);
+  await programmeBack.click();
+  await expect(page.getByRole('heading',{name:'Daily programme',exact:true})).toBeVisible();
   await chooseDate(page,'Feature date',featureDate);
   await page.getByRole('button',{name:'Load day'}).click();
   await expect(page).toHaveURL(new RegExp(`date=${featureDate}`));
@@ -1047,13 +1043,17 @@ test('provider starts Tracking for a registered owner, who shares a per-load sta
 
 });
 
-test('assigned Driver shares only an approximate location during travel',async({page,context}:{page:any;context:any})=>{
+test('assigned Driver shares only an approximate location during travel',async({page,context}:{page:any;context:any},info:any)=>{
   test.setTimeout(120000);
+  const pair=await createSmokeDrivingFixture(info,'Workshop steel inputs');let shipmentId='';let primaryFailure:unknown;
+  try{
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.03,longitude:38.76});
-  await login(page,'driver@loadgistic.local');
+  await login(page,pair.actor.email,'/app/home');
   await page.goto('/app/provider-shipments/new');
-  const pair=await selectFixtureDrivingVehicle(page,'driver@loadgistic.local');
+  await expect(page.getByText('My vehicle',{exact:true})).toBeVisible();
+  await expect(page.getByRole('combobox',{name:'Vehicle',exact:true})).toHaveCount(0);
+  await expect(page.locator('input[type=hidden][name=vehicleId]')).toHaveValue(pair.vehicleId);
   await page.getByLabel('Cargo summary').fill('Workshop steel inputs');
   await choosePlace(page,'Origin','Addis',/Addis Ababa, Ethiopia/i);
   await choosePlace(page,'Passing through city (optional)','Dire',/Dire Dawa, Ethiopia/i);
@@ -1065,8 +1065,7 @@ test('assigned Driver shares only an approximate location during travel',async({
   const started=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/provider-shipments'&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Start Tracking'}).click();
   const startResponse=await started;expect(startResponse.status()).toBe(201);
-  const shipmentId=(await startResponse.json()).id;expect(shipmentId).toMatch(/^[0-9a-f-]{36}$/);
-  try{
+  shipmentId=(await startResponse.json()).id;pair.recordShipment(shipmentId);expect(shipmentId).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.getByText('Tracking started')).toBeVisible();
   await expect(page.getByRole('button',{name:'Tracking agreement',exact:true})).toBeVisible();
   expect(new URL((await page.getByRole('link',{name:'Open Tracking',exact:true}).getAttribute('href'))!,page.url()).pathname.split('/').at(-1)).toBe(shipmentId);
@@ -1095,22 +1094,24 @@ test('assigned Driver shares only an approximate location during travel',async({
   await auditOpenShipmentTask(page,'Status timeline');
   const timeline=page.getByRole('dialog',{name:'Status timeline',exact:true});
   await expect(timeline.getByText('Going to pickup',{exact:true}).first()).toBeVisible();
-  }finally{await removeSmokeShipment(pair.service,shipmentId);}
+  }catch(error){primaryFailure=error;await page.screenshot({path:info.outputPath('driver-failed-before-cleanup.png'),fullPage:true}).catch(()=>{});throw error;}finally{
+   try{await pair.cleanup(page);}catch(cleanupError){if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'SMOKE_DRIVER_AND_CLEANUP_FAILED');throw cleanupError;}
+  }
 });
 
-test('Driver Home stays focused on capacity and keeps Tracking in navigation',async({page,context}:{page:any;context:any})=>{
+test('Driver Home stays focused on capacity and keeps Tracking in navigation',async({page,context}:{page:any;context:any},info:any)=>{
+  const pair=await createSmokeDrivingFixture(info,'Fabricated window frames');let primaryFailure:unknown;
+  try{
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:9.07,longitude:38.76});
   // Shipment creation has its own visible workflow above. This case starts
   // with an assigned shipment and exercises Home/Account/Tracking navigation.
-  const pair=await fixtureDrivingVehicle('driver@loadgistic.local');
   const place=async(name:string)=>checked(await pair.service.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
   const created=await createProviderShipment(pair.actor,{vehicleId:pair.vehicleId,originPlaceRef:await place('addis ababa'),passingPlaceRef:await place('dire dawa'),destinationPlaceRef:await place('bishoftu'),cargoSummary:'Fabricated window frames',customerEmail:`home-${randomUUID()}@example.test`,expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),trackingMode:'STATUS_ONLY'});
-  const shipmentId=created.id;
-  try{
+  const shipmentId=created.id;pair.recordShipment(shipmentId);
   expect(checked(await pair.service.from('provider_shipments').select('assigned_vehicle_id,assigned_driver_user_id,tracking_mode').eq('id',shipmentId).single())).toEqual({assigned_vehicle_id:pair.vehicleId,assigned_driver_user_id:pair.actorId,tracking_mode:'STATUS_ONLY'});
   const trackingCode=created.code;
-  await login(page,'driver@loadgistic.local');
+  await login(page,pair.actor.email,'/app/home');
   await expect(page.getByRole('heading',{name:'Capacity management',exact:true})).toHaveCount(1);
   await expect(page.getByRole('heading',{name:'Capacity',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Truck availability'})).toHaveCount(0);
@@ -1134,7 +1135,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
     ]);
     await expect(page.getByRole('heading',{name:'Account',exact:true})).toBeVisible({timeout:30_000});
     await expect(page.getByRole('form',{name:'Account details'})).toHaveCount(0);
-    await expect(page.getByRole('navigation',{name:'Account sections'}).getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();
+    await expect(page.getByRole('navigation',{name:'Account sections'}).getByRole('link',{name:'Transporter profile',exact:true})).toHaveCount(0);
     await page.getByRole('button',{name:'Edit details',exact:true}).click();
     const accountTask=page.getByRole('dialog',{name:'Account details',exact:true});await expect(accountTask.getByRole('form',{name:'Account details'})).toBeVisible();
     await accountTask.getByRole('button',{name:'Close editor',exact:true}).click();
@@ -1150,7 +1151,9 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
     primaryNavigation.getByRole('link',{name:'Tracking',exact:true}).click()
   ]);
   await expect(page.getByText('Keep brokers and customers informed with private shipment updates.')).toBeVisible();
-  }finally{await removeSmokeShipment(pair.service,shipmentId);}
+  }catch(error){primaryFailure=error;await page.screenshot({path:info.outputPath('driver-failed-before-cleanup.png'),fullPage:true}).catch(()=>{});throw error;}finally{
+   try{await pair.cleanup(page);}catch(cleanupError){if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'SMOKE_DRIVER_HOME_AND_CLEANUP_FAILED');throw cleanupError;}
+  }
 });
 
 test('capacity summary keeps the map visible and Driver refresh persists location',async({page,context}:{page:any;context:any})=>{

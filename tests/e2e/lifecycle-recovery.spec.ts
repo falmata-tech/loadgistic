@@ -63,7 +63,13 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   phase('OWNER_LINK_ISSUE');const ownerSession=await auditTrackingOwnerLogin(page,email,shipment.id);
   const link=await issueTrackingFixtureLink(page,ownerSession.id,true);
   phase('GUEST_LINK_AND_CODE');const shared=await openTrackingFixtureLink(guestPage,link);expect(shared.id).toBe(ownerSession.id);
-  diagnostics.linkAccessVerified=true;await expect(guestPage.getByRole('heading',{name:'Shipment progress',exact:true})).toBeVisible({timeout:30000});
+  diagnostics.linkAccessVerified=true;
+  await auditOpenShipmentTask(guestPage,'Status timeline');
+  const guestTimeline=guestPage.getByRole('dialog',{name:'Status timeline',exact:true});
+  const originalGuestEvent=guestTimeline.locator('li').filter({has:guestPage.getByText('Travelling to pickup',{exact:true})});
+  await expect(originalGuestEvent).toHaveCount(1);
+  await expect(originalGuestEvent.getByText('Going to pickup',{exact:true})).toBeVisible();
+  await guestTimeline.getByRole('button',{name:'Close',exact:true}).click();
   await expect(guestPage.locator('.tracking-reported-area strong')).toHaveText('Around Addis Ababa, Ethiopia');
   const guestMap=guestPage.getByTestId('tracking-map-workspace');
   await expect(guestMap.locator('.tracking-progress-float')).toBeVisible();
@@ -87,7 +93,12 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   await reassign.getByRole('button',{name:'Save reassignment'}).click();await expect(page.getByText('Tracking updated. Earlier events are retained.',{exact:true})).toBeVisible();
   await expect(page.locator('.tracking-reported-area')).toHaveCount(0);await expect(page.locator('.tracking-truck-marker')).toHaveCount(0);
   expect(checked(await service.from('provider_shipments').select('assigned_vehicle_id').eq('id',shipment.id).single()).assigned_vehicle_id).toBe(vehicles[1]);
-  await guestPage.reload();await expect(guestPage.getByRole('heading',{name:'Shipment progress',exact:true})).toBeVisible();await expect(guestPage.locator('.tracking-reported-area')).toHaveCount(0);await expect(guestPage.locator('.tracking-truck-marker')).toHaveCount(0);
+  await guestPage.reload();
+  await auditOpenShipmentTask(guestPage,'Status timeline');
+  await expect(originalGuestEvent).toHaveCount(1);
+  await expect(originalGuestEvent.getByText('Going to pickup',{exact:true})).toBeVisible();
+  await guestTimeline.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(guestPage.locator('.tracking-reported-area')).toHaveCount(0);await expect(guestPage.locator('.tracking-truck-marker')).toHaveCount(0);
   // Correct a synthetic workspace through the Customers permission boundary.
   phase('CUSTOMER_CORRECTION');await page.goto(`/admin/operations/workspaces/${actor.organization_id}?kind=ORGANIZATION`,{waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'Edit account name',exact:true}).click();await page.getByLabel('Account name',{exact:true}).fill(`Corrected audit business ${actor.suffix}`);await page.getByLabel('Reason',{exact:true}).fill('Correct the business display name');
@@ -120,7 +131,58 @@ test('owners and Operations recover Tracking, preserve history and retire trucks
   await expect(page.getByText('Tracking truck or Driver reassigned',{exact:true})).toBeVisible();
   await page.screenshot({path:path.join(snapshots,`${info.project.name}-cancelled-history.png`),fullPage:true,scale:'css'});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  phase('GUEST_REVOCATION');await guestPage.goto(guestUrl);await expect(guestPage.getByRole('heading',{name:'Shipment progress',exact:true})).toHaveCount(0);
+  phase('GUEST_REVOCATION');
+  const guestVisibilityBefore=await guestPage.evaluate(()=>({visibility:document.visibilityState,focused:document.hasFocus()}));
+  // The external viewer returns to their own tab for this final user task.
+  await guestPage.bringToFront();
+  const guestVisibilityAfterAttention=await guestPage.evaluate(()=>({visibility:document.visibilityState,focused:document.hasFocus()}));
+  const deniedGuest=guestPage.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/tracking/sessions/${ownerSession.id}`&&response.request().method()==='GET');
+  await guestPage.goto(guestUrl);expect((await deniedGuest).status()).toBe(401);
+  const endedCopy='Tracking access ended. Open the link and enter its code again.';
+  const ended=guestPage.getByRole('status').filter({hasText:endedCopy});
+  const reenter=guestPage.getByRole('button',{name:'Enter code again',exact:true});
+  const codeEntry=guestPage.getByLabel('Tracking code',{exact:true});
+  const openGuest=guestPage.getByRole('button',{name:'Open tracking',exact:true});
+  let recoveryState='NOT_READY';
+  try{
+    // Normalize only the two supported recoverable states, then exercise the
+    // same code-only reentry and actual denial; a blank/loading state still fails.
+    await expect.poll(async()=>{
+      recoveryState=await ended.isVisible()&&await reenter.isEnabled()?'ENDED':await codeEntry.isVisible()&&await codeEntry.isEnabled()&&await openGuest.isEnabled()?'CODE_ENTRY':'NOT_READY';
+      return recoveryState;
+    }).toMatch(/^(ENDED|CODE_ENTRY)$/);
+    if(recoveryState==='ENDED'){await expect(ended).toContainText(endedCopy);await reenter.click();}
+    await expect(codeEntry).toBeVisible();await expect(codeEntry).toBeEnabled();await expect(openGuest).toBeEnabled();
+    await expect(guestPage.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
+    await expect(guestPage.getByTestId('tracking-map-workspace')).toHaveCount(0);
+    await expect(guestPage.getByRole('button',{name:'Status timeline',exact:true})).toHaveCount(0);
+    await codeEntry.fill(link.code);
+    const retryDenied=guestPage.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname==='/api/tracking/access'&&response.request().method()==='POST');
+    await openGuest.click();expect((await retryDenied).status()).toBe(401);
+    await expect(guestPage.locator('form .form-error[role="alert"]')).toHaveText('This Tracking link or code is unavailable. Check both and try again.');
+    await expect(codeEntry).toHaveValue(link.code);
+    await expect(guestPage.getByTestId('tracking-map-workspace')).toHaveCount(0);
+  }finally{
+    const safeState:Record<string,unknown>={before:guestVisibilityBefore,afterAttention:guestVisibilityAfterAttention,recoveryState,collection:'UNAVAILABLE',screenshot:'UNAVAILABLE'};
+    const diagnosticClass=(error:unknown)=>error instanceof Error&&/^[A-Za-z]{1,40}$/.test(error.name)?error.name:'Error';
+    let diagnosticTimer:ReturnType<typeof setTimeout>|undefined;
+    try{
+      const collect=async()=>({after:await guestPage.evaluate(()=>({visibility:document.visibilityState,focused:document.hasFocus()})),
+        endedVisible:await ended.isVisible(),codeEntryVisible:await codeEntry.isVisible(),
+        checkingAccessVisible:await guestPage.getByText('Checking Tracking access',{exact:true}).isVisible(),
+        trackingIdInputs:await guestPage.getByLabel('Tracking ID',{exact:true}).count(),
+        authorizedMaps:await guestPage.getByTestId('tracking-map-workspace').count(),
+        timelineButtons:await guestPage.getByRole('button',{name:'Status timeline',exact:true}).count()});
+      const state=await Promise.race([collect(),new Promise<never>((_resolve,reject)=>{diagnosticTimer=setTimeout(()=>reject(new Error('DIAGNOSTIC_TIMEOUT')),3000);})]);
+      Object.assign(safeState,state,{collection:'CAPTURED'});
+    }catch(error){safeState.collectionErrorClass=diagnosticClass(error);}
+    finally{clearTimeout(diagnosticTimer);}
+    try{await guestPage.screenshot({path:info.outputPath('guest-revocation-state.png'),mask:[codeEntry],maskColor:'#0b1d3a',timeout:5000});safeState.screenshot='CAPTURED';}
+    catch(error){safeState.screenshotErrorClass=diagnosticClass(error);}
+    // Diagnostics never replace a real workflow assertion or conceal NOT_READY.
+    try{writeFileSync(info.outputPath('guest-revocation-state.json'),JSON.stringify(safeState,null,2)+'\n');}
+    catch(error){console.log('LIFECYCLE_GUEST_DIAGNOSTIC_UNAVAILABLE '+diagnosticClass(error));}
+  }
   expect(checked(await service.from('provider_tracking_recoveries').select('id').eq('shipment_id',shipment.id))).toHaveLength(3);
   phase('COMPLETE');
  }catch(error){const name=error instanceof Error?error.name:'';diagnostics.errorClass=['Error','TimeoutError','AssertionError','TypeError'].includes(name)?name:'OTHER';phase(diagnostics.stage);throw new Error('TRACKING_LIFECYCLE_FAILED '+diagnostics.stage,{cause:error});}

@@ -143,7 +143,10 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await showVehicleDetails(page);
     await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText('No driver assigned');
     await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeEnabled();
-    await page.getByRole('button',{name:'Go live',exact:true}).click();
+    const firstPublication=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${truckId}/publication`&&response.request().method()==='POST');
+    await page.getByRole('button',{name:'Go live',exact:true}).click();expect((await firstPublication).status()).toBe(303);
+    await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
+    expect((await service.from('vehicles').select('publication_status').eq('id',truckId).single()).data?.publication_status).toBe('LIVE');
     await clickFleetLink(page,page.getByRole('region',{name:'Vehicle driver'}).getByRole('link',{name:'Assign driver',exact:true}));
     await expect(page.getByText('Assign a driver to Isuzu Workflow mini. Choose a driver below and save.',{exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Add driver',exact:true}).first().click();
@@ -212,9 +215,12 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     // Reuse the Driver's existing session so revocation must take effect immediately.
     for(const trackingAllowed of [true,false]){
       await permissions(false,trackingAllowed);await driverPage.goto('/app/home');
-      await expect(driverPage.getByText('Fleet-managed capacity',{exact:true})).toBeVisible();
-      await expect(driverPage.getByText('Ask your fleet owner to set up capacity before marking this vehicle Available.')).toBeVisible();
-      await expect(driverPage.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
+      await driverPage.getByRole('button',{name:'Duty status',exact:true}).click();
+      const duty=driverPage.getByRole('dialog',{name:'Duty status',exact:true});
+      await expect(duty.getByText('Fleet-managed capacity',{exact:true})).toBeVisible();
+      await expect(duty.getByText('Ask your fleet owner to set up capacity before marking this vehicle Available.',{exact:true})).toBeVisible();
+      await expect(duty.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
+      await duty.getByRole('button',{name:'Close',exact:true}).click();
       const denied=await driverPage.request.post('/api/capacity',{headers:{Accept:'application/json'},form:{vehicleId:truckId,status:'OFF_DUTY'}});
       expect(denied.status()).toBe(400);expect(await denied.json()).toEqual({error:'You do not have permission to perform that action.'});
       await driverPage.goto('/app/provider-shipments/new');
@@ -334,8 +340,16 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(driverName);
     // Reuse the one document-free Live slot without inventing qualification.
     // Retain the original truck, pair history and capacity records as Draft.
-    await page.goto(truckPath+'?view=details');await page.getByRole('button',{name:'Move to draft',exact:true}).click();
-    await page.goto(secondPath+'?view=details');await page.getByRole('button',{name:'Go live',exact:true}).click();
+    await page.goto(truckPath+'?view=details');
+    const drafted=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${truckId}/publication`&&response.request().method()==='POST');
+    await page.getByRole('button',{name:'Move to draft',exact:true}).click();expect((await drafted).status()).toBe(303);
+    await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeVisible();
+    expect((await service.from('vehicles').select('publication_status').eq('id',truckId).single()).data?.publication_status).toBe('DRAFT');
+    await page.goto(secondPath+'?view=details');
+    const publishedSecond=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${secondId}/publication`&&response.request().method()==='POST');
+    await page.getByRole('button',{name:'Go live',exact:true}).click();expect((await publishedSecond).status()).toBe(303);
+    await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
+    expect((await service.from('vehicles').select('publication_status').eq('id',secondId).single()).data?.publication_status).toBe('LIVE');
     await page.goto(secondPath);
     await page.getByRole('button',{name:'Set capacity',exact:true}).click();
     const ownerCapacity=page.getByRole('dialog',{name:'Current capacity',exact:true});
@@ -351,11 +365,13 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
       navigator.geolocation.getCurrentPosition=(...args)=>{(window as any).locationReads++;return original(...args);};
     });
     await driverPage.goto('/app/home');
-    await expect(driverPage.getByRole('button',{name:'Edit capacity location',exact:true})).toBeEnabled();
+    await expect(driverPage.getByRole('button',{name:'Location',exact:true})).toBeEnabled();
     expect(await driverPage.evaluate(()=>(window as any).locationReads)).toBe(0);
     await driverPage.screenshot({path:info.outputPath('owner-managed-first-location.png'),fullPage:true});
-    await driverPage.getByRole('button',{name:'Edit capacity location',exact:true}).click();
-    const firstLocation=driverPage.getByRole('dialog',{name:'Capacity map location',exact:true});
+    await driverPage.getByRole('button',{name:'Location',exact:true}).click();
+    const firstLocation=driverPage.getByRole('dialog',{name:'Approximate location',exact:true});
+    await firstLocation.getByRole('button',{name:'Edit',exact:true}).click();
+    expect(await driverPage.evaluate(()=>(window as any).locationReads)).toBe(0);
     await expect(firstLocation.getByRole('button',{name:'Use my phone',exact:true})).toHaveAttribute('aria-pressed','true');
     await expect(firstLocation.getByText('Phone location can be shared when this vehicle is Available.',{exact:true})).toBeVisible();
     await firstLocation.getByLabel('Shared location accuracy').selectOption('10');
@@ -375,8 +391,11 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await selectPlace(page,'City 1','Addis Ababa');await selectPlace(page,'City 2','Sebeta');
     await ownerCapacity.getByRole('button',{name:'Save',exact:true}).click();
     await expect(ownerCapacity).toHaveCount(0);
-    await expect(page.getByRole('button',{name:'Current capacity',exact:true})).toBeEnabled();
-   await expect(page.locator('.capacity-summary-map-header')).toContainText('Available space: 100%');
+    const ownerCapacityAction=page.getByRole('button',{name:'Edit current capacity: Available space: 100%',exact:true});
+    await expect(ownerCapacityAction).toBeVisible();await expect(ownerCapacityAction).toBeEnabled();
+    // The compact owner toolbar retains the exact saved value in its action's
+    // accessible name while its secondary strong value is hidden on phones.
+    if(!info.project.name.includes('mobile'))await expect(ownerCapacityAction.getByText('Available space: 100%',{exact:true})).toBeVisible();
     const ownerSignal=await service.from('capacities').select('updated_by,market_status,visibility,location_lat,location_lng').eq('vehicle_id',secondId).order('updated_at',{ascending:false}).limit(1).single();
     expect(ownerSignal.error).toBeNull();expect(ownerSignal.data).toMatchObject({updated_by:owner.data!.id,market_status:'EMPTY',visibility:'PRIVATE',location_lat:firstFix.data!.latitude,location_lng:firstFix.data!.longitude});
     await expect.poll(async()=>{
@@ -398,6 +417,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     }
     await dutyAction.click();
     await offDuty.click();
+    await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Off Duty');
     await dutyAction.click();
     await expect(dutyDialog.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
     await expect(driverPage.getByText('Refresh your vehicle location before marking it Available.')).toBeVisible();

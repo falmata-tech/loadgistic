@@ -1272,6 +1272,38 @@ And another refresh is attempted no more often than every 10 minutes while the d
 And automatic refresh pauses while the tab is hidden or the truck is Off Duty\
 And the manual Refresh truck location action remains available for permission retry or an immediate correction.
 
+### Scenario: fleet-managed Driver foreground location uses the same Phone refresh policy
+
+Given a fleet-managed Driver can update duty and location but cannot publish capacity\
+And the Driver has explicitly selected Phone and saved a fresh approximate location\
+And the fleet owner has made the assigned vehicle Available\
+When the Driver opens Home in a visible browser tab without an active signal task\
+Then the same immediate and ten-minute foreground Phone refresh policy applies\
+And only the assigned vehicle's obscured location changes, preserving the saved capacity facts and current and future route work\
+And no refresh captures while Off Duty, hidden, using GPS, without a selected source, or while a signal is being reviewed, edited or saved\
+And an asynchronous fix cannot start a save after its assignment, source, radius, duty, visibility or editor scope changes\
+And a result from an earlier component lifecycle cannot update a later workspace\
+And an already-issued authorized location write may finish without applying its result to a later workspace\
+And automatic refresh does not replace the Driver's deliberate fresh location step before marking an Off Duty vehicle Available\
+And restricted capacity publication remains denied.
+
+Given the same assigned vehicle has an authorized planned route on the Driver map\
+When the fleet-managed Driver selects its route line\
+Then a focused read-only Planned route dialog shows its ordered stops, provided journey times and estimated reserved space\
+And missing dates or reserved estimates remain explicitly unknown\
+And existing legacy multi-leg commitments remain readable with their map-matching numbered routes instead of silently showing an arbitrary first leg\
+And only Close is available, without planned-route editing, starting, removal or cargo-photo controls\
+And closing the dialog returns to the same mounted map, its chosen zoom and saved route geometry.
+
+Given the same authorized Driver uses native Home without planned-route editing permission\
+When the Driver selects an existing valid planned route, including while Off Duty\
+Then a read-only review shows its estimated reserved space, supplied departure and arrival dates, ordered stops and inquiry status\
+And the displayed route numbers match the geometrically valid routes on the map\
+And missing facts remain unknown rather than inferred from current capacity or preferred coverage\
+And only Close is available without mounting the mutation-authorized trip workspace or editor\
+And a permitted planner with no saved plan retains the existing Add planned route workflow\
+And these additional private read fields do not appear in public Discovery or visitor sample projections.
+
 ### Scenario: provider editor collapses to the published summary
 
 Given a truck has saved capacity facts\

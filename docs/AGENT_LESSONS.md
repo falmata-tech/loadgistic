@@ -246,6 +246,50 @@ Keep each replay's output directory distinct so a passing Playwright run cannot
 erase its earlier failure screenshots. When multiple HTTP assertions share one
 line, split them and use bounded numeric diagnostics; never weaken retired-image
 404 or replacement-image200/privacy requirements to remove a CI failure.
+December7 long-journey maintenance: repairing the first retired selector does
+not qualify the rest of a case. Read its complete remaining task sequence against
+the current role-specific UI before replaying it. In the pilot batch, an early
+Duty task mismatch had concealed later obsolete location and document-history
+controls. Open the focused task or supporting disclosure through its current
+visible action; retain the same saved-record, permission, private-file and
+recovery assertions. A valid correction can repeat a status label in history:
+identify the intended event by its saved note/record context rather than assuming
+one label or accepting an arbitrary first match. Count only complete actual
+journeys, retaining all failed-prefix and cleanup evidence separately.
+
+For translated copy, `Text` returns a text node. An exact text locator can miss
+a visible sentence when its semantic container also contains an action. The
+revoked Tracking screenshot showed the correct ended message and reentry button,
+while the old locator returned false. Scope the unique status container, retain
+the intended message and real action checks, and capture the affected guest tab
+before cleanup. Never add product wrappers or weaken denial checks just to
+satisfy an incidental DOM assumption. Keep cropped analysis evidence separate
+from untouched listing screenshots when a full-frame image is ambiguous.
+
+Navigation can write data: opening an Available driver's Home starts its
+foreground Phone reporter when geolocation is granted. The December7 legacy
+navigation smoke test therefore changed one protected local example's projected
+location even without an explicit Save. Use a disposable owned driver/vehicle for
+these journeys; curated examples with genuine device observations are not safe
+read-only fixtures. Keep an exact before-image and canonical signature recipe,
+including the same fields/hash algorithm/timezone. A mismatch requires cause and
+before-image verification before a compare-and-swap recovery; never re-date a
+real observation or restore a broad database to clean up one test side effect.
+
+December7 local browser qualification: repeated connection loss/loading states
+were traced to Next's explicit `Server is approaching the used memory threshold,
+restarting...` development log, first with a4GB heap and later with6GB after many
+routes compiled. The installed Next15.5.29 development listener explicitly
+restarts above80% of V8's heap limit after a request; process RSS is not that
+heap measurement. Preserve those failures as infrastructure evidence; do not
+increase assertion timeouts, weaken permissions or classify them as production
+crashes. At a completed test-batch boundary, verify the owned PID/cwd/port,
+inspect host headroom, restart only that server with a bounded allowance, await
+HTTP200 and replay the interrupted whole task. The32GB shared Mac used an8GB
+allowance for the next batch; its outcome remains recorded separately. Keep
+other agents' processes and user applications running. A production build and
+actual deployed/runtime checks remain distinct gates from development recovery.
+
 For a browser failure that passes locally, compare the maintained server command
 before another retry: this CI uses development Turbopack, while a dependency
 symlink outside the checkout forced a local Webpack fallback. Reuse identical

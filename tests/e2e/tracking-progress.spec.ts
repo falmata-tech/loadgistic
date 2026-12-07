@@ -47,8 +47,9 @@ test('Tracking shows saved progress, explicit pending choice and problem recover
     for(const locale of ['am','om','en']){
       const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
       const t=(key:string,values:Record<string,string|number>={})=>translateMessage(messages,key,values);
-      const openTask=page.locator('dialog[open]').first();if(await openTask.isVisible())await openTask.locator('header button[aria-label]').last().click();await expect(language).toBeEnabled();await language.selectOption(locale);await auditOpenTrackingProgress(page);
+      const openTask=page.locator('dialog[open]').first();if(await openTask.isVisible())await openTask.locator('header button[aria-label]').last().click();await expect(language).toBeEnabled();await language.selectOption(locale);
       await expect(page.locator('html')).toHaveAttribute('lang',locale);
+      await auditOpenTrackingProgress(page);
       await expect(steps.nth(0)).toContainText(t('Going to pickup'));
       await expect(page.getByRole('heading',{level:1})).toHaveText(referenceHeading);
       await expect(panel.locator('textarea[name=note]')).toHaveValue('Home <b>Account</b>');

@@ -253,6 +253,19 @@ collection, staff see their authorized projection rather than owner controls.
 Native follows these same task groups with a fixed return header; inspect the
 actual installed version before recording a native release claim.
 
+The local candidate also restores foreground Phone reports for fleet-managed
+drivers who cannot edit capacity. Their Available Home view updates only while
+visible with Phone selected and the current assignment intact; opening a signal
+or editor pauses automatic reporting. Updates preserve the fleet owner's space
+estimate and planned work. This web behavior is locally qualified and awaits
+publication; it does not promise browser background location collection.
+
+A fleet-managed driver who cannot edit planned work can still inspect the saved
+planned route from the map. The focused review shows estimated reserved space,
+provided journey dates and ordered stops, with Close as the only action. This
+web repair is locally qualified; its matching native R7 review is awaiting full
+installed qualification. A reserved percentage is an estimate, not loaded cargo.
+
 For the local candidate's browser phone-location task, permission or reporting
 failures show their recovery instruction beside **Retry location** inside
 **Current location**. Show the saved approximate radius and actual reporting
@@ -267,8 +280,8 @@ On the local native guest Dispatch preview, opening **Vehicle filters** hides
 only the promotional introduction so the map stays visible above the sheet.
 Closing or applying filters restores that introduction. The same map remains
 mounted. Browser and installed 320dp Android debug-runtime qualification pass
-on the local R6 candidate, including Close/Apply restoration and camera
-preservation. Signed/Play-installed qualification and publication remain separate
+on the local R6 candidate, including Close/Apply restoration and preservation
+of the map position. Signed/Play-installed qualification and publication remain separate
 release steps.
 
 Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued

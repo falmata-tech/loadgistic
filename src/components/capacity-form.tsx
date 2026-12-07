@@ -13,11 +13,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, Gauge, MapPinned, RefreshCw, Repeat2, Shield, Truck } from 'lucide-react';
 import { vehicleConfigurationImage } from '@/lib/vehicle-configurations';
-import { nextCapacityPrivacyRadius } from '@/lib/location-privacy.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
-import { readDriverLocation, saveDriverLocation, type DriverLocation } from '@/lib/capacity-editor-client';
+import {type DriverLocation} from '@/lib/capacity-editor-client';
+import {useCapacityPhoneLocation} from '@/lib/use-capacity-phone-location';
 import {ownerMapRoutes} from '@/lib/trip-plan';
 import {useTripTimeReached} from '@/lib/use-trip-time-reached';
 import { CapacityLocationMap, type CapacityMapSignal } from './capacity-location-map';
@@ -61,12 +61,8 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const [planning,setPlanning]=React.useState(false);
   const [removedPreferredIds,setRemovedPreferredIds]=React.useState(()=>new Set<string>());
   const [busy,setBusy]=React.useState(false);
-  const [refreshing,setRefreshing]=React.useState(false);
   const [notice,setNotice]=React.useState(null as {text:string;error?:boolean}|null);
   const [localLocation,setLocalLocation]=React.useState(null as {vehicleId:string;value:DriverLocation}|null);
-  const requestActive=React.useRef(false);
-  const activeVehicle=React.useRef(selectedId);activeVehicle.current=selectedId;
-  const lastAutomaticRefresh=React.useRef({vehicleId:'',at:0});
   const phoneSelected=capacityLocationSource(selectedVehicle?.locationSelection)==='MOBILE';
   const unselected=capacityLocationSource(selectedVehicle?.locationSelection)===null;
   const canReadPhone=allowDeviceLocation&&phoneSelected;
@@ -83,6 +79,12 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const hasCoverage=Boolean(current?.availability_geometry==='ROUTE'&&(current.current_route_points?.length||0)>=2||regularSignals.length);
   const onDuty=Boolean(current&&current.status!=='OFF_DUTY');
   const needsRouteReview=useTripTimeReached(onDuty&&expectedDriverId&&current?.availability_geometry==='ROUTE'&&(current.current_route_points?.length??0)>=2?current.journey_end_at:null);
+  const {refreshing,refreshLocation}=useCapacityPhoneLocation({vehicleId:selectedId,driverId:expectedDriverId,
+    source:capacityLocationSource(selectedVehicle?.locationSelection),canLocate:allowDeviceLocation,available:onDuty,
+    paused:Boolean(editSection||reviewSignal||busy||syncing),radius:location?.radius,
+    onManualStart:()=>setNotice(null),
+    onSaved:(value,automatic)=>{setLocalLocation({vehicleId:selectedId,value});if(!automatic)setNotice({text:'Approximate vehicle location saved.'});},
+    onError:text=>setNotice({text,error:true})});
   const openSignal=React.useCallback((signal:DriverSignal)=>{
     if(!controlsReady||refreshing||syncing)return;
     if(driverWorkspace||signal==='PLANNED'){
@@ -93,30 +95,6 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const savedMap=React.useMemo(()=>location||hasCoverage?<CapacityLocationMap controlsAboveMap={driverWorkspace} showTruckLabel={!driverWorkspace} onSelectSignal={driverWorkspace?openSignal:undefined} additionalRoutes={ownerMapRoutes(current)} key={selectedId} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} routePoints={current?.availability_geometry==='ROUTE'?current.current_route_points||[]:[]} regularSignals={regularSignals} availabilityStatus={current?.status}/>:null,[location,fix,hasCoverage,current,regularSignals,selectedId,driverWorkspace,openSignal]);
 
 
-  async function refreshLocation(radius=nextCapacityPrivacyRadius(location?.radius),automatic=false){
-    if(requestActive.current||!canReadPhone||!onDuty)return;
-    requestActive.current=true;setRefreshing(true);if(!automatic)setNotice(null);
-    const target=selectedId;
-    try{
-      const saved=await saveDriverLocation(target,await readDriverLocation(radius));
-      if(activeVehicle.current===target){setLocalLocation({vehicleId:target,value:saved});if(!automatic)setNotice({text:'Approximate vehicle location saved.'});}
-    }catch(reason){if(!automatic&&activeVehicle.current===target)setNotice({text:reason instanceof Error?reason.message:'Vehicle location could not be saved.',error:true});}
-    finally{requestActive.current=false;setRefreshing(false);}
-  }
-  React.useEffect(()=>{
-    if(!canReadPhone||!onDuty||editSection||reviewSignal)return;
-    const refreshWhenDue=()=>{
-      if(document.visibilityState!=='visible'||requestActive.current)return;
-      const last=lastAutomaticRefresh.current;
-      if(last.vehicleId===selectedId&&Date.now()-last.at<600_000)return;
-      lastAutomaticRefresh.current={vehicleId:selectedId,at:Date.now()};
-      void refreshLocation(nextCapacityPrivacyRadius(location?.radius),true);
-    };
-    refreshWhenDue();
-    const interval=window.setInterval(refreshWhenDue,60_000);
-    document.addEventListener('visibilitychange',refreshWhenDue);
-    return()=>{window.clearInterval(interval);document.removeEventListener('visibilitychange',refreshWhenDue);};
-  },[canReadPhone,onDuty,selectedId,editSection,reviewSignal,location?.radius]);
   React.useEffect(()=>{
     if(expectedDriverId)return;
     setReviewSignal((signal:DriverSignal|null)=>signal==='RECURRING'||signal==='PLANNED'?null:signal);

@@ -14,8 +14,9 @@ import {DriverCapacityLocationEditor} from './driver-capacity-location-editor';
 import { StatusPill } from './status-pill';
 import { LocateFixed, Power, PowerOff, Truck } from 'lucide-react';
 import {type DriverLocation} from '@/lib/capacity-editor-client';
+import {useCapacityPhoneLocation} from '@/lib/use-capacity-phone-location';
 import {capacityPositionSourceLabel,locationSourceLabel} from '@/lib/location-source.js';
-import {availableSpacePercent} from '@/lib/capacity-space-estimate.js';
+import {availableSpacePercent,plannedSpaceSummary,routeReportTime} from '@/lib/capacity-space-estimate.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {PublicCapacityMap} from './public-capacity-map';
 import {CapacityLocationMap,type CapacityMapSignal} from './capacity-location-map';
@@ -23,32 +24,42 @@ import {RouteStops} from './route-stops';
 import styles from './driver-capacity-home.module.css';
 
 function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canUploadPhoto,renderedAt}:{vehicles:any[];latestByVehicle:Map<string,any>;preferredCoverage:any[];canUploadPhoto:boolean;renderedAt:number}){
-  const {t}=useTranslation();
+  const {t,locale}=useTranslation();
   const router=useRouter();
   const truck=vehicles[0];
   const [busy,setBusy]=React.useState(false),[editing,setEditing]=React.useState(false);
   const [signal,setSignal]=React.useState(null as CapacityMapSignal|'DUTY'|null);
   const [captured,setCaptured]=React.useState(null as DriverLocation|null);
-  React.useEffect(()=>{setCaptured(null);setSignal(null);setEditing(false);},[truck?.id]);
-  if(!truck)return <section className="restricted-duty-panel"><div className="empty-state"><Truck aria-hidden="true"/><Text message="No vehicle is assigned to your driver account. Ask your fleet owner to assign one."/></div></section>;
-  const latest=latestByVehicle.get(truck.id),available=Boolean(latest&&latest.status!=='OFF_DUTY');
+  React.useEffect(()=>{setCaptured(null);setSignal(null);setEditing(false);},[truck?.id,truck?.assigned_driver?.id]);
+  const latest=truck?latestByVehicle.get(truck.id):undefined,available=Boolean(latest&&latest.status!=='OFF_DUTY');
   const availableSpace=availableSpacePercent(latest?.status,latest?.available_percent,latest?.available_percent_reported_at);
-  const configured=Boolean(truck.duty_configuration_available);
-  const phoneSelected=capacityLocationSource(truck.location_selection)==='MOBILE';
-  const unselected=capacityLocationSource(truck.location_selection)===null;
-  const publishedLocation=(locationSourceLabel(latest?.location_source)&&latest?.location_lat!=null&&latest?.location_lng!=null?{lat:Number(latest.location_lat),lng:Number(latest.location_lng),radius:Number(latest.location_precision_km)||20,area:latest.location_area||'',updatedAt:latest.location_updated_at||''}:null);
-  const fix=selectedCapacityFix({selection:truck.location_selection,published:publishedLocation,publishedSource:latest?.location_source,exampleSource:latest?.example_location_source,simulated:latest?.location_is_demo,phone:truck.driver_location,captured});
+  const configured=Boolean(truck?.duty_configuration_available);
+  const phoneSelected=capacityLocationSource(truck?.location_selection)==='MOBILE';
+  const unselected=capacityLocationSource(truck?.location_selection)===null;
+  const fix=React.useMemo(()=>{
+    const published=(locationSourceLabel(latest?.location_source)&&latest?.location_lat!=null&&latest?.location_lng!=null?{lat:Number(latest.location_lat),lng:Number(latest.location_lng),radius:Number(latest.location_precision_km)||20,area:latest.location_area||'',updatedAt:latest.location_updated_at||''}:null);
+    return selectedCapacityFix({selection:truck?.location_selection,published,publishedSource:latest?.location_source,exampleSource:latest?.example_location_source,simulated:latest?.location_is_demo,phone:truck?.driver_location,captured});
+  },[latest,truck?.location_selection,truck?.driver_location,captured]);
   const {location}=fix;
-  const regular=preferredCoverage.filter(signal=>signal.vehicle_id===truck.id&&signal.driver_user_id===truck.assigned_driver?.id);
+  const {refreshing}=useCapacityPhoneLocation({vehicleId:truck?.id||'',driverId:truck?.assigned_driver?.id||'',
+    source:capacityLocationSource(truck?.location_selection),canLocate:Boolean(truck),available,
+    paused:Boolean(signal||editing||busy),radius:location?.radius,
+    // Do not set captured: it records the driver's deliberate fresh fix for duty.
+    onSaved:()=>router.refresh()});
+  const regular=React.useMemo(()=>preferredCoverage.filter(signal=>signal.vehicle_id===truck?.id&&signal.driver_user_id===truck?.assigned_driver?.id),[preferredCoverage,truck?.id,truck?.assigned_driver?.id]);
   const reportedSource=capacityPositionSourceLabel({source:fix.source,exampleSource:fix.exampleSource,simulated:fix.simulated,latitude:location?.lat,longitude:location?.lng});
   const readyForDuty=available||configured&&(phoneSelected?Boolean(captured):!unselected&&Boolean(location));
   const preferred=regular[0];
   const preferredLabel=preferred?.geometry==='RADIUS'?'Preferred area':'Preferred route';
-  function openSignal(next:CapacityMapSignal|'DUTY'){
-    if(busy||next==='PLANNED')return;
+  const planned=(latest?.planned_legs||[]).map((leg:import('@/lib/trip-plan').TripLeg,index:number)=>({leg,index})).filter(({leg}:{leg:import('@/lib/trip-plan').TripLeg})=>leg.route_points?.length>=2);
+  const openSignal=React.useCallback((next:CapacityMapSignal|'DUTY')=>{
+    if(busy||refreshing||next==='PLANNED'&&!planned.length)return;
     setEditing(false);setSignal(next);
-  }
-  function close(){if(!busy){setEditing(false);setSignal(null);}}
+  },[busy,refreshing,planned.length]);
+  // Signal review is local state; keep its already-framed map mounted and still.
+  const savedMap=React.useMemo(()=>location||regular.length||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap controlsAboveMap showTruckLabel={false} onSelectSignal={openSignal} additionalRoutes={ownerMapRoutes(latest)} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} availabilityStatus={available?latest.status:'OFF_DUTY'} routePoints={available&&latest.availability_geometry==='ROUTE'?latest.current_route_points||[]:[]} regularSignals={regular}/>:<PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/>,[location,regular,available,latest,fix,openSignal]);
+  if(!truck)return <section className="restricted-duty-panel"><div className="empty-state"><Truck aria-hidden="true"/><Text message="No vehicle is assigned to your driver account. Ask your fleet owner to assign one."/></div></section>;
+  function close(){if(!busy&&!refreshing){setEditing(false);setSignal(null);}}
   return <section className={`capacity-console capacity-summary-console restricted-duty-panel ${styles.console}`} data-testid="capacity-summary">
    <section className={`capacity-saved-summary driver-map-summary ${styles.workspace}`} data-testid="restricted-driver-map">
     <header className="capacity-summary-map-header">
@@ -59,15 +70,15 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
       </div>
     </header>
     <Localized as="nav" copy={["aria-label"]} className="capacity-summary-toolrail" aria-label="Vehicle duty and location" tabIndex={0}>
-      <button type="button" disabled={busy} onClick={()=>openSignal('DUTY')} aria-haspopup="dialog">{available?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}<span><Text message="Duty status"/></span></button>
-      <button type="button" disabled={busy} onClick={()=>openSignal('LOCATION')} aria-haspopup="dialog"><LocateFixed aria-hidden="true"/><span><Text message="Location"/></span></button>
+      <button type="button" disabled={busy||refreshing} onClick={()=>openSignal('DUTY')} aria-haspopup="dialog">{available?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}<span><Text message="Duty status"/></span></button>
+      <button type="button" disabled={busy||refreshing} onClick={()=>openSignal('LOCATION')} aria-haspopup="dialog"><LocateFixed aria-hidden="true"/><span><Text message="Location"/></span></button>
     </Localized>
-    <div className="capacity-summary-layout">{location||regular.length||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap controlsAboveMap showTruckLabel={false} onSelectSignal={openSignal} additionalRoutes={ownerMapRoutes(latest)} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} availabilityStatus={available?latest.status:'OFF_DUTY'} routePoints={available&&latest.availability_geometry==='ROUTE'?latest.current_route_points||[]:[]} regularSignals={regular}/>:<PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/>}</div>
+    <div className="capacity-summary-layout">{savedMap}</div>
     {location?<div className={styles.locationLine}><LocateFixed aria-hidden="true"/><span>{location.area} · {reportedSource?<><Text message={reportedSource}/> · </>:null}{location.radius}<Text message=" km"/> · {localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</span></div>:null}
     {signal?<CapacityEditDialog
-      title={signal==='DUTY'?'Duty status':signal==='LOCATION'?'Approximate location':signal==='RECURRING'?preferredLabel:'Current capacity'}
+      title={signal==='DUTY'?'Duty status':signal==='LOCATION'?'Approximate location':signal==='RECURRING'?preferredLabel:signal==='PLANNED'?'Planned route':'Current capacity'}
       truck={`${truck.make} · ${truck.model}`}
-      busy={busy}
+      busy={busy||refreshing}
       onClose={close}
       focusKey={editing?'edit':'review'}
     >
@@ -82,15 +93,28 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
             <p>{reportedSource?t(reportedSource)+' · ':''}<Text message="Within {distance} km" values={{distance:location.radius}}/></p>
             <p className="meta">{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</p>
           </>:<p><Text message="No driver location shared yet"/></p>
+          :signal==='PLANNED'?planned.map(({leg,index}:{leg:import('@/lib/trip-plan').TripLeg;index:number})=>{
+            const departure=routeReportTime(leg.starts,locale),arrival=routeReportTime(leg.ends,locale),estimateUpdated=routeReportTime(leg.space_updated_at,locale);
+            return <article key={leg.route_id||index} className={styles.signalReview}>
+              {(latest.planned_legs.length>1)?<h3><Text message="Planned route"/> {index+1}</h3>:null}
+              <p className={styles.reviewValue}>{plannedSpaceSummary(leg.reserved,t)}</p>
+              {departure?<p className="meta"><Text message="Departs {time} EAT" values={{time:departure}}/></p>:null}
+              {arrival?<p className="meta"><Text message="Arrives {time} EAT" values={{time:arrival}}/></p>:null}
+              {!departure&&!arrival?<p className="meta"><Text message="Dates not provided"/></p>:null}
+              <RouteStops kind="leg" routeIndex={index} compact labels={leg.route_points.map(point=>point.label)}/>
+              <p><Text message={leg.inquiries?'Open to freight inquiries':'Route information only'}/></p>
+              {estimateUpdated?<p className="meta"><Text message="Estimate updated {time} EAT" values={{time:estimateUpdated}}/></p>:null}
+            </article>;
+          })
           :signal==='RECURRING'&&preferred?preferred.geometry==='RADIUS'?<ul>{preferred.area_boundary.map((point:{label:string},index:number)=><li key={index}>{point.label}</li>)}</ul>:<RouteStops kind="regular" compact labels={preferred.route_points.map((point:{label:string})=>point.label)}/>
           :<><p><Text message="Fleet-managed capacity"/></p>{available&&latest.current_route_points?.length>=2?<RouteStops kind="current" compact labels={latest.current_route_points.map((point:{label:string})=>point.label)}/>:null}</>}
         </div>
         <footer className="capacity-signal-dialog-footer">
-          <button type="button" className="button secondary" onClick={close}><Text message="Close"/></button>
+          <button type="button" className="button secondary" disabled={busy||refreshing} onClick={close}><Text message="Close"/></button>
           {signal==='DUTY'?<form action="/api/capacity/duty" method="post">
             <input type="hidden" name="vehicleId" value={truck.id}/>
             {!available?<><input type="hidden" name="onDuty" value="on"/><input type="hidden" name="locationArea" value={captured?.area||''}/><input type="hidden" name="approximateLat" value={captured?.lat??''}/><input type="hidden" name="approximateLng" value={captured?.lng??''}/><input type="hidden" name="locationPrecisionKm" value={captured?captured.radius:''}/><input type="hidden" name="locationSource" value={captured?'DEVICE_OBSCURED':''}/></>:null}
-            <button className="button" disabled={busy||!readyForDuty}><Text message={available?'Off Duty':'Available'}/></button>
+            <button className="button" disabled={busy||refreshing||!readyForDuty}><Text message={available?'Off Duty':'Available'}/></button>
           </form>:signal==='LOCATION'?<button type="button" className="button" onClick={()=>setEditing(true)}><Text message="Edit"/></button>:null}
         </footer>
       </>}

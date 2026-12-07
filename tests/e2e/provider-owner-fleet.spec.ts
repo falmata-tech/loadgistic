@@ -85,9 +85,13 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await documents.locator('input[name="file"]').setInputFiles({name:'synthetic-ownership.png',mimeType:'image/png',buffer:readFileSync('public/icon-192.png')});await documents.getByRole('button',{name:'Submit for review',exact:true}).click({noWaitAfter:true});await expect(page.locator('.alert.success')).toBeVisible();
   const request=checked(await service.from('verification_requests').select('id,storage_path,status').eq('submitted_by',owned.ownerId).eq('subject_id',truckId).eq('document_name',name).single());owned.requestIds.push(request.id);owned.paths.push(request.storage_path.replace('supabase://verification/',''));manifest();expect(request.status).toBe('PENDING');return request;
  }
- async function seeHistory(truckId:string,name:string,status:'PENDING'|'REJECTED'|'APPROVED',note?:string){
+ async function seeHistory(truckId:string,name:string,status:'PENDING'|'REJECTED'|'APPROVED',note?:string,capture?:string){
   const documents=await openDocuments(truckId,false);
-  const row=documents.locator('.request-history-row').filter({has:page.getByText(name,{exact:true})});await expect(row).toHaveCount(1);await expect(row.locator(`.status.${status.toLowerCase()}`)).toBeVisible();if(note)await expect(row.getByText(note,{exact:true})).toBeVisible();return documents;
+  await documents.getByRole('button',{name:'Submitted documents',exact:true}).click();
+  const history=page.getByRole('dialog',{name:'Submitted documents',exact:true});
+  const row=history.locator('.request-history-row').filter({has:page.getByText(name,{exact:true})});await expect(row).toHaveCount(1);await expect(row.locator(`.status.${status.toLowerCase()}`)).toBeVisible();if(note)await expect(row.getByText(note,{exact:true})).toBeVisible();
+  if(capture)await page.screenshot({path:info.outputPath(capture),fullPage:true});
+  await history.getByRole('button',{name:'Close',exact:true}).click();return documents;
  }
  async function seePending(truckId:string,name:string){
   await seeHistory(truckId,name,'PENDING');await page.getByRole('button',{name:'Submit verification',exact:true}).click();const documents=page.getByRole('dialog',{name:'Submit verification',exact:true});await expect(documents.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.',{exact:true})).toBeVisible();await expect(documents.locator('select[name="verificationType"] option[value="VEHICLE_OWNERSHIP"]')).toHaveCount(0);return documents;
@@ -132,8 +136,11 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   for(const locale of ['en','am','om']){
    await page.locator('.language-picker select:visible').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);
    const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
-   await expect(rows.first().getByRole('link',{name:messages['View vehicle']||'View vehicle',exact:true})).toBeVisible();
-   await expectFleetPhoneRows(page,rows);
+   const localizedFleet=page.getByRole('region',{name:messages['Vehicles']||'Vehicles',exact:true});
+   const localizedRows=localizedFleet.locator('article').filter({has:page.locator('a[href^="/app/fleet/"]')});
+   await expect(localizedRows).toHaveCount(2);
+   await expect(localizedRows.first().getByRole('link',{name:messages['View vehicle']||'View vehicle',exact:true})).toBeVisible();
+   await expectFleetPhoneRows(page,localizedRows);
   }
   await page.locator('.language-picker select:visible').selectOption('en');await page.screenshot({path:info.outputPath('provider-two-drafts.png'),fullPage:true});
   const roster=fleet.getByRole('form',{name:'Filter fleet vehicles'});
@@ -169,7 +176,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await checkpoint('TRUST_LOGIN');await localSupportLogin(staff,owned.trustId);
   await checkpoint('REJECT_AND_RESUBMIT');const rejectedName=`Second ownership ${nonce}`,rejectNote='Synthetic proof names another truck. Upload the proof for this truck.';
   const rejected=await submitProof(second,rejectedName);await seePending(second,rejectedName);let row=await openReview(rejectedName);await row.getByRole('button',{name:'Review document',exact:true}).click();await row.getByLabel('Review note',{exact:true}).fill(rejectNote);await row.getByRole('button',{name:'Reject',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();
-  expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',rejected.id).single())).toMatchObject({status:'REJECTED',review_note:rejectNote});await seeHistory(second,rejectedName,'REJECTED',rejectNote);await page.screenshot({path:info.outputPath('provider-document-rejected.png'),fullPage:true});
+  expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',rejected.id).single())).toMatchObject({status:'REJECTED',review_note:rejectNote});await seeHistory(second,rejectedName,'REJECTED',rejectNote,'provider-document-rejected.png');
   const correctedName=`Second ownership corrected ${nonce}`,corrected=await submitProof(second,correctedName);expect(corrected.id).not.toBe(rejected.id);expect(corrected.storage_path).not.toBe(rejected.storage_path);await seePending(second,correctedName);await approveProof(correctedName,'Synthetic replacement source reviewed; exact relationship remains unconfirmed.');await seeHistory(second,correctedName,'APPROVED','Synthetic replacement source reviewed; exact relationship remains unconfirmed.');
   expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',rejected.id).single())).toMatchObject({status:'REJECTED',review_note:rejectNote});expect(checked(await service.from('provider_vehicle_authority_reviews').select('id').eq('source_request_id',corrected.id))).toHaveLength(0);
   await checkpoint('GENERIC_APPROVAL_IS_NOT_RELATIONSHIP');row=await openReview();const bytes=await staff.request.get(`/api/files/verification/${request.id}`);expect(bytes.status()).toBe(200);expect(await bytes.body()).toEqual(readFileSync('public/icon-192.png'));await row.getByRole('button',{name:'Review document',exact:true}).click();await row.getByLabel('Review note',{exact:true}).fill('Synthetic document approval; relationship checked separately');await row.getByRole('button',{name:'Approve',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();await seeHistory(first,`Ownership ${nonce}`,'APPROVED','Synthetic document approval; relationship checked separately');
@@ -215,7 +222,9 @@ test('Transport Provider publishes one unreviewed truck, manages document review
    await checkpoint('EXPO_FLEET');await openNativeManageVehicles(native);await expect(native).toHaveURL('http://localhost:8084/account?tab=vehicles');
    await expect(native.getByRole('button',{name:/Manage vehicle: Isuzu Provider first/})).toBeVisible();
    await expect(native.getByRole('button',{name:/Manage vehicle: Isuzu Provider second/})).toBeVisible();
-   await expect(native.getByText('Live',{exact:true})).toHaveCount(2);
+   const nativeVehicleRows=native.getByRole('button',{name:/^Manage vehicle: Isuzu Provider (first|second) ·/});
+   await expect(nativeVehicleRows).toHaveCount(2);
+   await expect(nativeVehicleRows.getByText('Live',{exact:true})).toHaveCount(2);
    await native.getByRole('button',{name:/Manage vehicle: Isuzu Provider first/}).click();
    await native.getByRole('tab',{name:'Details',exact:true}).click();
    await expect(native.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();

@@ -32,3 +32,11 @@ test('retired provider Services and Regular never reappear or vehicle routes fro
  assert.equal(projected.services,'');assert.equal(projected.regular,null);assert.equal(projected.trucks[0].regular,null);
  for(const hidden of ['RETIRED-','private-route-id','private-driver','private-truck','"lat"','"lng"'])assert.equal(JSON.stringify(projected).includes(hidden),false);
 });
+
+test('private planned-route schedule fields never enter the public provider projection',()=>{
+ const plan={kind:'leg',id:'private-plan',starts:'2031-07-14T01:02:03Z',ends:'2031-07-14T05:06:07Z',reserved:27,inquiries:true,spaceUpdatedAt:'2031-07-13T01:02:03Z',places:[{label:'PRIVATE_ROUTE'}]};
+ const result=nativePublicProvider({...plan,mapRoutes:[plan],trucks:[{...plan,mapRoutes:[plan],capacity:{planned_legs:[plan],mapRoutes:[plan]}}]});
+ assert.equal(result.trucks[0].capacity,null);assert.equal(result.trucks[0].regular,null);
+ const json=JSON.stringify(result);for(const key of ['id','starts','ends','reserved','inquiries','spaceUpdatedAt','places'])assert.equal(Object.hasOwn(result,key),false);
+ for(const forbidden of ['private-plan','PRIVATE_ROUTE','2031-07','spaceUpdatedAt','reserved','inquiries','mapRoutes','planned_legs'])assert.equal(json.includes(forbidden),false);
+});

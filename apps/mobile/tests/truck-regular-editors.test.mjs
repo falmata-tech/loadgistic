@@ -1,5 +1,5 @@
 import {capacityRouteStyle} from '../../../src/lib/capacity-route-style.js';
-import {currentRouteSchedule,routeReportTime} from '../../../src/lib/capacity-space-estimate.js';
+import {currentRouteSchedule,routeReportTime,plannedSpaceSummary} from '../../../src/lib/capacity-space-estimate.js';
 import {capacityTripSummary} from '../../../src/lib/capacity-trip-summary.js';
 import {capacitySetupSteps,nextCapacitySetup} from '../../../src/lib/capacity-setup.js';
 import {capacityMatchMessages} from '../../../src/lib/capacity-offer-decision.js';
@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {coverageGeometry} from '../src/map/coverage-preview.ts';
 import {currentCapacityLocation} from '../src/api/capacity.ts';
 import {ApiError} from '../src/api/response.ts';
 import {workspaceCapabilities} from '../src/navigation/destinations.ts';
@@ -53,7 +54,7 @@ const place=label=>({placeRef:label,label,coordinate:[38.7,9.0]});
 const service=(vehicleId=vehicleA,driverId=driverA)=>({id:vehicleId,vehicleId,driverId,geometry:'ROUTE',route:[place('Adama'),place('Addis Ababa')],center:place('Adama'),boundary:[]});
 const native=Object.fromEntries(['ActivityIndicator','LoadingSpinner','Redirect','Page','Title','Copy','Card','Button','ErrorText','Choices','Cities','PlacePicker','View','Text','Pressable','ScrollView','KeyboardAvoidingView','Modal','SafeAreaView','Switch','Image','Field','WorkspaceSection','WorkspaceAction','WorkspaceTaskHeader','WorkspaceFact','TrackingMap','Map','Camera','AppIcon','AppLink','TruckLocationSource','CargoSpacePhoto'].map(name=>[name,name]));
 const t=(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match));
-const common={TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityMatchMessages,capacityJourneyInput,capacityJourneyTime,capacityJourneyWindow,currentRouteSchedule,JourneyTimeFields:'JourneyTimeFields',capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...native,cargoPhotoCollectionPath,availableSpacePercent,emptyShipmentPreferenceLabel,capacityMapColors,currentCapacityLocation,locationSourceKind,locationSourceLabel,capacityStatusPresentation,WorkspaceTaskPane:({active,children})=>active?{type:'View',props:{children}}:null,workspaceCapabilities,currentDrivingTruck,PublicImage:'PublicImage',useLanguage:()=>({t,locale:'en'}),StyleSheet:{create:value=>value,absoluteFill:{}},emptyPlace:()=>({placeRef:'',label:'',coordinate:null}),CoveragePreview:'CoveragePreview',palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526375',border:'#cbd5e1'},useFocusEffect(){},useForegroundRefresh(){},useTripTimeReached:value=>Boolean(value&&Date.parse(value)<Date.now()),locationAreaLabel:area=>area,capacitySharingLabel:value=>value,capacitySharingMode:value=>value,capacityLoadLabel:value=>value,capacityLoadExplanation:value=>value,Platform:{OS:'android'},AppState:{currentState:'active',addEventListener:()=>({remove(){}})},mapStyle:{}};
+const common={TripPlanEditor:'TripPlanEditor',ProviderCorridors:'ProviderCorridors',PartialLoadWarning:'PartialLoadWarning',capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityMatchMessages,capacityJourneyInput,capacityJourneyTime,capacityJourneyWindow,currentRouteSchedule,JourneyTimeFields:'JourneyTimeFields',capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',...native,coverageGeometry,cargoPhotoCollectionPath,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityMapColors,currentCapacityLocation,locationSourceKind,locationSourceLabel,capacityStatusPresentation,WorkspaceTaskPane:({active,children})=>active?{type:'View',props:{children}}:null,workspaceCapabilities,currentDrivingTruck,PublicImage:'PublicImage',useLanguage:()=>({t,locale:'en'}),StyleSheet:{create:value=>value,absoluteFill:{}},emptyPlace:()=>({placeRef:'',label:'',coordinate:null}),CoveragePreview:'CoveragePreview',palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526375',border:'#cbd5e1'},useFocusEffect(){},useForegroundRefresh(){},useTripTimeReached:value=>Boolean(value&&Date.parse(value)<Date.now()),locationAreaLabel:area=>area,capacitySharingLabel:value=>value,capacitySharingMode:value=>value,capacityLoadLabel:value=>value,capacityLoadExplanation:value=>value,Platform:{OS:'android'},AppState:{currentState:'active',addEventListener:()=>({remove(){}})},mapStyle:{}};
 
 function regular(){
  const view=renderer(),requests=[],paths=[];let data={services:[service(),service(vehicleB,driverB),{...service(),vehicleId:'',driverId:'',id:'legacy'}]},saved=0;
@@ -661,4 +662,50 @@ for(const owner of ['driver','fleet'])test(`${owner} current-capacity modal keep
  let tree=view.render(screen,props);find(tree,'Pressable',node=>node.props.accessibilityLabel===(owner==='driver'?'Current capacity':'Update current capacity')).props.onPress();tree=view.render(screen,props);if(owner==='driver'){find(tree,'Button',node=>node.props.message==='Edit current capacity').props.onPress();tree=view.render(screen,props);}
  const modal=find(tree,'Modal'),scrolls=nodes(modal).filter(node=>node.type==='ScrollView'),footer=find(modal,'View',node=>node.props.testID==='current-capacity-actions');assert.equal(scrolls.length,1);assert.ok(footer);assert.equal(find(scrolls[0],'Button',node=>node.props.message==='Save current capacity'),undefined);assert.equal(nodes(modal).filter(node=>node.type==='Button'&&node.props.message==='Save current capacity').length,1);
  const avoidance=find(modal,'KeyboardAvoidingView');assert.equal(avoidance.props.behavior,'padding','The focused native modal must avoid the IME on Android as well as iOS.');assert.equal(avoidance.props.enabled,true);assert.deepEqual(avoidance.props.style,{flex:1});assert.ok(find(avoidance,'SafeAreaView'),'Measure avoidance from the full modal instead of coordinates inside its offset sheet.');assert.equal(nodes(modal).filter(node=>node.type==='KeyboardAvoidingView').length,1);
+});
+
+const plannedPlaces=(...labels)=>labels.map((label,index)=>({...place(label),coordinate:[38.7+index,9+index]}));
+
+test('restricted Driver Home reviews the saved planned schedule and reservation without mutation controls',()=>{
+ const view=renderer(),calls=[],leg={id:'planned-route',kind:'leg',places:plannedPlaces('Adama','Addis Ababa'),starts:'2026-12-08T06:00:00Z',ends:'2026-12-08T10:00:00Z',reserved:25,inquiries:false,spaceUpdatedAt:'2026-12-07T06:00:00Z'};
+ const truck={id:vehicleA,driverId:driverA,label:'Assigned vehicle',canLocate:true,selectedLocationSource:'MOBILE',location:null,regularServices:[],current:{status:'PARTIAL',availablePercent:35,availabilityGeometry:null,route:[],mapRoutes:[leg]}};
+ const screen=compileDriverHome(view,{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}},request:(...args)=>calls.push(args)}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:false},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:'',shareLocation(){}}),CapacityEditor:'CapacityEditor'});
+ let tree=view.render(screen);const map=find(tree,'TrackingMap');assert.equal(typeof map.props.onPlannedPress,'function');assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Planned route'));
+ map.props.onPlannedPress();tree=view.render(screen);assert.equal(find(tree,'Modal').props.visible,true);
+ assert.ok(find(tree,'Text',node=>node.props.children.includes('About 25% reserved · 75% expected free')));
+ assert.ok(find(tree,'Copy',node=>node.props.children.includes('Adama → Addis Ababa')));
+ for(const [label,value]of [['Departs {time} EAT',leg.starts],['Arrives {time} EAT',leg.ends],['Estimate updated {time} EAT',leg.spaceUpdatedAt]])assert.ok(find(tree,label.startsWith('Estimate')?'Text':'Copy',node=>node.props.children.includes(t(label,{time:routeReportTime(value,'en')}))));
+ assert.ok(find(tree,'Copy',node=>node.props.message==='Route information only'));
+ for(const component of ['TripPlanEditor','CapacityEditor','Field','Cities','CargoSpacePhoto'])assert.equal(find(tree,component),undefined);
+ assert.equal(nodes(find(tree,'Modal')).filter(node=>node.type==='Button').length,0);assert.deepEqual(calls,[]);
+ find(tree,'Pressable',node=>node.props.accessibilityLabel==='Close').props.onPress();tree=view.render(screen);assert.equal(find(tree,'Modal').props.visible,false);assert.deepEqual(find(tree,'TrackingMap').props.additionalRoutes,map.props.additionalRoutes);
+ find(tree,'Pressable',node=>node.props.accessibilityLabel==='Planned route').props.onPress();tree=view.render(screen);assert.equal(find(tree,'Modal').props.visible,true);assert.equal(find(tree,'TripPlanEditor'),undefined);assert.deepEqual(calls,[]);
+});
+
+test('an authorized saved future plan remains read-only Off Duty for restricted and publishing drivers',()=>{
+ for(const canPublish of [false,true]){
+  const view=renderer(),truck={id:vehicleA,driverId:driverA,label:'Assigned vehicle',location:null,regularServices:[],current:{status:'OFF_DUTY',route:[],mapRoutes:[{kind:'leg',places:plannedPlaces('Adama','Addis Ababa'),reserved:25}]}};
+  const screen=compileDriverHome(view,{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:'',shareLocation(){}})});
+  find(view.render(screen),'TrackingMap').props.onPlannedPress();const tree=view.render(screen);assert.equal(find(tree,'Modal').props.visible,true);assert.equal(find(tree,'TripPlanEditor'),undefined);assert.ok(find(tree,'Text',node=>node.props.children.includes('About 25% reserved · 75% expected free')));assert.ok(find(tree,'Copy',node=>node.props.message==='Dates not provided'));
+ }
+});
+
+test('a restricted driver with no valid saved future route gets no planned action',()=>{
+ for(const mapRoutes of [[],[{kind:'leg',places:[place('Adama')]}],[{kind:'leg',places:[place('Adama'),place('Addis Ababa')]}],[{kind:'leg',places:[{...place('Adama'),coordinate:null},place('Addis Ababa')]}]]){
+  const view=renderer(),truck={id:vehicleA,driverId:driverA,label:'Assigned vehicle',location:null,regularServices:[],current:{status:'EMPTY',route:plannedPlaces('Adama','Addis Ababa'),availabilityGeometry:'ROUTE',mapRoutes}};
+  const screen=compileDriverHome(view,{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:false},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:'',shareLocation(){}})});
+  const tree=view.render(screen);assert.equal(find(tree,'TrackingMap').props.onPlannedPress,undefined);assert.equal(find(tree,'Pressable',node=>node.props.accessibilityLabel==='Planned route'),undefined);assert.equal(find(tree,'TripPlanEditor'),undefined);
+ }
+});
+
+test('restricted legacy plans retain their visible map ordinals and unknown metadata stays unknown',()=>{
+ const view=renderer(),truck={id:vehicleA,driverId:driverA,label:'Assigned vehicle',location:null,regularServices:[],current:{status:'EMPTY',route:[],mapRoutes:[{kind:'leg',places:[]},{id:'second',kind:'leg',places:plannedPlaces('Adama','Addis Ababa'),reserved:null,starts:'invalid',ends:'',inquiries:true},{id:'third',kind:'leg',places:plannedPlaces('Holeta','Sebeta'),reserved:100}]}};
+ const screen=compileDriverHome(view,{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:false},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:'',shareLocation(){}})});
+ find(view.render(screen),'TrackingMap').props.onPlannedPress();const tree=view.render(screen),modal=find(tree,'Modal');assert.deepEqual(nodes(modal).filter(node=>node.type==='Text'&&node.props.children[0]==='Planned route').map(node=>node.props.children.at(-1)),[1,2]);assert.ok(find(modal,'Text',node=>node.props.children.includes('Reserved space not reported')));assert.ok(find(modal,'Text',node=>node.props.children.includes('Fully reserved')));assert.ok(find(modal,'Copy',node=>node.props.message==='Open to freight inquiries'));assert.equal(find(modal,'Copy',node=>node.props.message==='Route information only'),undefined);assert.equal(find(modal,'TripPlanEditor'),undefined);
+});
+
+test('a publishing driver keeps the normal planned editor even before a future route is saved',()=>{
+ const view=renderer(),truck={id:vehicleA,driverId:driverA,label:'Assigned vehicle',location:null,regularServices:[],current:{status:'EMPTY',route:[],mapRoutes:[]}};
+ const screen=compileDriverHome(view,{...common,useAccount:()=>({session:{state:'ACTIVE',user:{id:driverA,role:'DRIVER',operatingModel:'COMPANY_DRIVER'}}}),useAccountQuery:()=>({data:{vehicles:[truck],canPublish:true},error:'',reload:async()=>{}}),useCapacityLocation:()=>({busy:false,error:'',shareLocation(){}})});
+ find(view.render(screen),'Pressable',node=>node.props.accessibilityLabel==='Planned route').props.onPress();const tree=view.render(screen);assert.equal(find(tree,'TripPlanEditor').props.vehicle,vehicleA);assert.equal(find(tree,'Copy',node=>node.props.message==='Dates not provided'),undefined);
 });
