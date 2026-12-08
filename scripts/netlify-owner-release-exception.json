@@ -12,5 +12,6 @@
     "scripts/netlify-owner-release-exception.json",
     "specs/features/FEAT-SEC-001.md",
     "tests/netlify-owner-release-exception.test.mjs"
-  ]
+  ],
+  "mainBaseline": "4d68dcdee5e677220c9eda1f996b682af8d0595c"
 }

@@ -17,8 +17,12 @@ Given the owner explicitly accepts remaining browser and aggregate CI for the
 December 8 release `owner-ci-exception-20261208-ae1b2f`\
 When normal sixteen-job main-CI qualification is unavailable before the exact
 11:33 AM UTC expiry on December 8, 2026\
-Then a direct release tag, COMMIT_REF, main and production must identify the
-same commit, differing from qualified AE only in the six closed exception paths\
+Then a direct release tag, COMMIT_REF and production must identify the same
+release commit, differing from qualified AE only in six closed exception paths\
+And main must remain at exact baseline 4d68dcdee5e677220c9eda1f996b682af8d0595c
+or normally merge this release with no file differences from its tree\
+And main is snapshotted and rechecked unchanged, with critical CI vetoes evaluated
+against that actual main SHA; output identifies mainPendingMerge honestly\
 And actual AE validate, native and container jobs and Operations must have
 completed successfully; aggregate pending, cancelled or failed is not green\
 And a known critical failure in current main CI vetoes the exception\

@@ -11,14 +11,16 @@ function fixture(){
  const operations={...run(policy.operationsRun,'Operations proof boundary','.github/workflows/operations-proof.yml',policy.qualifiedRuntimeSource),status:'completed',conclusion:'success'};
  const critical=ownerCriticalJobs.map(name=>({name,status:'completed',conclusion:'success'}));
  const current=[];let currentJobs=[];const calls=[];
- const refs={tag:{object:{type:'commit',sha}},main:{object:{type:'commit',sha}},production:{object:{type:'commit',sha}}};
+ const refs={tag:{object:{type:'commit',sha}},main:{object:{type:'commit',sha:policy.mainBaseline}},production:{object:{type:'commit',sha}}};
  const compare={status:'ahead',ahead_by:1,behind_by:0,merge_base_commit:{sha:policy.qualifiedRuntimeSource},files:ownerExceptionPaths.map(filename=>({filename,status:filename==='scripts/check-netlify-scan-exceptions.mjs'?'modified':'added'}))};
+ const merged={status:'ahead',ahead_by:1,behind_by:0,merge_base_commit:{sha},files:[]};
  const fetchImpl=async(url,options)=>{
   calls.push({url,options});assert.equal(options.method,'GET');assert.equal(options.redirect,'error');assert.equal(options.headers.Authorization,undefined);
   const parsed=new URL(url),p=parsed.pathname;let value;
   if(p.endsWith(`/git/ref/tags/${policy.releaseId}`))value=refs.tag;
   else if(p.endsWith('/git/ref/heads/main'))value=refs.main;
   else if(p.endsWith('/git/ref/heads/production'))value=refs.production;
+  else if(p.includes(`/compare/${sha}...`))value=merged;
   else if(p.includes('/compare/'))value=compare;
   else if(p.endsWith(`/actions/runs/${policy.baselineCiRun}/jobs`))value={total_count:critical.length,jobs:critical};
   else if(p.endsWith(`/actions/runs/${policy.baselineCiRun}`))value=baseline;
@@ -29,13 +31,15 @@ function fixture(){
   else throw Error('UNEXPECTED_TEST_ENDPOINT');
   return {ok:true,status:200,json:async()=>structuredClone(value)};
  };
- return {sha,environment:{NETLIFY:'true',CONTEXT:'production',BRANCH:'production',COMMIT_REF:sha},fetchImpl,now:()=>Date.parse('2026-12-08T04:00:00Z'),manifest:{...policy,allowedPaths:[...ownerExceptionPaths]},baseline,operations,critical,current,refs,compare,calls,
-  setCurrentJobs(value){currentJobs=value;},mainRun:()=>({...run(456,'CI','.github/workflows/ci.yml',sha),head_branch:'main',event:'push'})};
+ return {sha,environment:{NETLIFY:'true',CONTEXT:'production',BRANCH:'production',COMMIT_REF:sha},fetchImpl,now:()=>Date.parse('2026-12-08T04:00:00Z'),manifest:{...policy,allowedPaths:[...ownerExceptionPaths]},baseline,operations,critical,current,refs,compare,merged,calls,
+  setCurrentJobs(value){currentJobs=value;},mainRun:()=>({...run(456,'CI','.github/workflows/ci.yml',refs.main.object.sha),head_branch:'main',event:'push'})};
 }
 test('the exact expiring owner release qualifies without claiming browser or aggregate CI success',async()=>{
  const f=fixture(),result=await verifyOwnerReleaseException(f);
  assert.equal(result.kind,'OWNER_ONE_RELEASE_EXCEPTION');assert.equal(result.sha,sha);assert.equal(result.releaseId,policy.releaseId);
  assert.deepEqual(result.minimumPassedJobs,ownerCriticalJobs);assert.equal(result.currentMainCriticalVetoChecked,true);
+ assert.equal(result.mainSha,policy.mainBaseline);assert.equal(result.mainPendingMerge,true);
+ assert.equal(f.calls.some(call=>call.url.includes('head_sha='+policy.mainBaseline)),true);
  assert.equal('jobs' in result,false);assert.equal('requiredChecksPassed' in result,false);
  assert.equal(f.calls.length,11);assert.equal(f.calls.filter(c=>c.url.includes('/git/ref/')).length,6);
 });
@@ -46,13 +50,32 @@ test('expiry, policy mutation, foreign environments and source mismatch fail clo
   const f=fixture();change(f);await assert.rejects(verifyOwnerReleaseException(f),/^Error: NETLIFY_OWNER_EXCEPTION_[A-Z_]+$/);assert.equal(f.calls.length,0);
  }
 });
-test('tag, main and production must all bind the exact direct commit, including final recheck',async()=>{
- for(const ref of ['tag','main','production'])for(const change of [value=>value.object.sha='b'.repeat(40),value=>value.object.type='tag']){
+test('tag and production bind the exact direct release, while main is rechecked unchanged',async()=>{
+ for(const ref of ['tag','production'])for(const change of [value=>value.object.sha='b'.repeat(40),value=>value.object.type='tag']){
   const f=fixture();change(f.refs[ref]);await assert.rejects(verifyOwnerReleaseException(f),/REF_MISMATCH/);
  }
  const f=fixture(),fetchImpl=f.fetchImpl;let count=0;
  f.fetchImpl=async(url,options)=>{if(url.endsWith('/git/ref/heads/main')&&++count===2)f.refs.main.object.sha='b'.repeat(40);return fetchImpl(url,options);};
  await assert.rejects(verifyOwnerReleaseException(f),/REF_MISMATCH/);
+});
+test('normal later merge is allowed only with the approved release as merge base and no tree differences',async()=>{
+ const f=fixture();f.refs.main.object.sha='d'.repeat(40);const result=await verifyOwnerReleaseException(f);
+ assert.equal(result.mainSha,'d'.repeat(40));assert.equal(result.mainPendingMerge,false);
+ assert.equal(f.calls.some(call=>call.url.includes(`/compare/${sha}...${result.mainSha}`)),true);
+ assert.equal(f.calls.some(call=>call.url.includes('head_sha='+result.mainSha)),true);
+});
+test('unknown, divergent or independently changed main cannot qualify',async()=>{
+ for(const change of [f=>f.merged.merge_base_commit.sha='b'.repeat(40),f=>f.merged.files.push({filename:'src/app/page.tsx'}),
+  f=>f.merged.status='diverged',f=>f.merged.behind_by=1,f=>f.merged.files=null]){
+  const f=fixture();f.refs.main.object.sha='d'.repeat(40);change(f);await assert.rejects(verifyOwnerReleaseException(f),/MAIN_SCOPE_REJECTED/);
+ }
+ const f=fixture();f.refs.main.object.type='tag';await assert.rejects(verifyOwnerReleaseException(f),/REF_MISMATCH/);
+});
+test('main critical veto targets the bound baseline rather than the unmerged release',async()=>{
+ const f=fixture();f.current.push(f.mainRun());f.setCurrentJobs([{name:'container',status:'completed',conclusion:'failure'}]);
+ await assert.rejects(verifyOwnerReleaseException(f),/CURRENT_CRITICAL_FAILURE/);
+ const query=f.calls.find(call=>call.url.includes('/actions/runs?'));
+ assert.equal(new URL(query.url).searchParams.get('head_sha'),policy.mainBaseline);
 });
 test('only the closed six exception files may differ from the qualified runtime',async()=>{
  for(const change of [f=>f.compare.files.push({filename:'src/lib/auth.ts',status:'modified'}),f=>f.compare.files.pop(),
@@ -98,7 +121,7 @@ test('unavailable, malformed and truncated GitHub reads fail without leaking pro
  await assert.rejects(verifyOwnerReleaseException(f),/MAIN_RUNS_REJECTED/);
 });
 test('normal sixteen-job verification remains the first path and does not require an exception tag',async()=>{
- const f=fixture(),run={...f.mainRun(),status:'completed',conclusion:'success'};f.current.push(run);f.setCurrentJobs(requiredDeliveryJobs.map(name=>({name,status:'completed',conclusion:'success'})));
+ const f=fixture();f.refs.main.object.sha=sha;const run={...f.mainRun(),status:'completed',conclusion:'success'};f.current.push(run);f.setCurrentJobs(requiredDeliveryJobs.map(name=>({name,status:'completed',conclusion:'success'})));
  const result=await qualifyNetlifyProductionSource({...f,now:()=>Date.parse('2099-01-01T00:00:00Z')});
  assert.deepEqual(result,{kind:'NORMAL_REQUIRED_CI',sha,jobs:16});assert.equal(f.calls.some(call=>call.url.includes('/git/ref/tags/')),false);
 });

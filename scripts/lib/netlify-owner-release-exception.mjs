@@ -8,6 +8,7 @@ export const ownerReleasePolicy=Object.freeze({
  releaseId:'owner-ci-exception-20261208-ae1b2f',
  ownerApprovalSha256:'a519007014f9bc18809fb33ee02a30619b669fb546ec036b450233ce9ff84481',
  qualifiedRuntimeSource:'ae1b2f0e0975d11552aa23694ca18229f8530889',
+ mainBaseline:'4d68dcdee5e677220c9eda1f996b682af8d0595c',
  expiresAt:'2026-12-08T11:33:46.196859Z',baselineCiRun:47977665536,operationsRun:47977665597
 });
 export const ownerExceptionPaths=Object.freeze([
@@ -41,11 +42,14 @@ export async function verifyOwnerReleaseException({sha,environment={},fetchImpl=
   catch{reject('READ_FAILED');}
   return data;
  }
- async function bindRefs(){
-  for(const ref of [`tags/${ownerReleasePolicy.releaseId}`,'heads/main','heads/production']){
+ async function bindRefs(expectedMain){
+  for(const ref of [`tags/${ownerReleasePolicy.releaseId}`,'heads/production']){
    const result=await read(`/git/ref/${ref}`);
    if(result?.object?.type!=='commit'||result.object.sha!==sha)reject('REF_MISMATCH');
   }
+  const main=await read('/git/ref/heads/main');
+  if(main?.object?.type!=='commit'||!shaPattern.test(main.object.sha)||expectedMain&&main.object.sha!==expectedMain)reject('REF_MISMATCH');
+  return main.object.sha;
  }
  function checkRun(run,{id,name,path,head}){
   if(!run||run.id!==id||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<1||run.name!==name||run.path!==path
@@ -57,7 +61,12 @@ export async function verifyOwnerReleaseException({sha,environment={},fetchImpl=
    ||!Array.isArray(result.jobs)||result.jobs.length!==result.total_count)reject('JOBS_REJECTED');
   return result.jobs;
  }
- await bindRefs();
+ const mainSha=await bindRefs();
+ if(mainSha!==ownerReleasePolicy.mainBaseline){
+  const merged=await read(`/compare/${sha}...${mainSha}`);
+  if(!['ahead','identical'].includes(merged?.status)||!Number.isSafeInteger(merged.ahead_by)||merged.ahead_by<0||merged.behind_by!==0
+   ||merged.merge_base_commit?.sha!==sha||!Array.isArray(merged.files)||merged.files.length!==0)reject('MAIN_SCOPE_REJECTED');
+ }
  const comparison=await read(`/compare/${ownerReleasePolicy.qualifiedRuntimeSource}...${sha}`);
  if(comparison?.status!=='ahead'||!Number.isSafeInteger(comparison.ahead_by)||comparison.ahead_by<1||comparison.behind_by!==0
   ||comparison.merge_base_commit?.sha!==ownerReleasePolicy.qualifiedRuntimeSource||!Array.isArray(comparison.files)
@@ -75,11 +84,11 @@ export async function verifyOwnerReleaseException({sha,environment={},fetchImpl=
  checkRun(operations,{id:ownerReleasePolicy.operationsRun,name:'Operations proof boundary',path:'.github/workflows/operations-proof.yml',head:ownerReleasePolicy.qualifiedRuntimeSource});
  if(operations.status!=='completed'||operations.conclusion!=='success')reject('OPERATIONS_REJECTED');
  // New main CI continues normally. A known critical failure always vetoes.
- const current=await read(`/actions/runs?event=push&head_sha=${sha}&per_page=20`);
+ const current=await read(`/actions/runs?event=push&head_sha=${mainSha}&per_page=20`);
  if(!Number.isSafeInteger(current?.total_count)||current.total_count>20||!Array.isArray(current.workflow_runs)
   ||current.workflow_runs.length!==current.total_count)reject('MAIN_RUNS_REJECTED');
  for(const run of current.workflow_runs.filter(run=>run.name==='CI'&&run.path==='.github/workflows/ci.yml'&&run.head_branch==='main'&&run.event==='push')){
-  checkRun(run,{id:run.id,name:'CI',path:'.github/workflows/ci.yml',head:sha});
+  checkRun(run,{id:run.id,name:'CI',path:'.github/workflows/ci.yml',head:mainSha});
   if(!Number.isSafeInteger(run.id)||run.id<1)reject('RUN_REJECTED');
   const present=await jobs(run.id,{allowEmpty:true});
   for(const name of ownerCriticalJobs){
@@ -87,8 +96,8 @@ export async function verifyOwnerReleaseException({sha,environment={},fetchImpl=
    if(matching.length>1||matching.some(job=>job.status==='completed'&&job.conclusion!=='success'||job.conclusion&&job.conclusion!=='success'))reject('CURRENT_CRITICAL_FAILURE');
   }
  }
- await bindRefs();checkPolicy(manifest,now);
- return {kind:'OWNER_ONE_RELEASE_EXCEPTION',releaseId:ownerReleasePolicy.releaseId,sha,
+ await bindRefs(mainSha);checkPolicy(manifest,now);
+ return {kind:'OWNER_ONE_RELEASE_EXCEPTION',releaseId:ownerReleasePolicy.releaseId,sha,mainSha,mainPendingMerge:mainSha===ownerReleasePolicy.mainBaseline,
   qualifiedRuntimeSource:ownerReleasePolicy.qualifiedRuntimeSource,ownerApprovalSha256:ownerReleasePolicy.ownerApprovalSha256,
   expiresAt:ownerReleasePolicy.expiresAt,baselineCiRun:baseline.id,operationsRun:operations.id,
   minimumPassedJobs:[...ownerCriticalJobs],currentMainCriticalVetoChecked:true,changedPaths:[...ownerExceptionPaths]};

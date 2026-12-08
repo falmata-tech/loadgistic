@@ -48,7 +48,7 @@ async function main(){
   const result=inspectNetlifyScanExceptions({firebaseBytes:readFileSync(path.join(root,scanExceptionPolicy.firebasePath)),environment:process.env});
   if(process.env.NETLIFY==='true'&&process.env.CONTEXT==='production'){
    const qualification=await qualifyNetlifyProductionSource({sha:process.env.COMMIT_REF,environment:process.env});
-   if(qualification.kind==='OWNER_ONE_RELEASE_EXCEPTION')process.stdout.write(`NETLIFY_OWNER_EXCEPTION_VERIFIED release=${qualification.releaseId} sha=${qualification.sha} runtime=${qualification.qualifiedRuntimeSource} expires=${qualification.expiresAt} critical_jobs=${qualification.minimumPassedJobs.length} operations=${qualification.operationsRun}\n`);
+   if(qualification.kind==='OWNER_ONE_RELEASE_EXCEPTION')process.stdout.write(`NETLIFY_OWNER_EXCEPTION_VERIFIED release=${qualification.releaseId} sha=${qualification.sha} runtime=${qualification.qualifiedRuntimeSource} expires=${qualification.expiresAt} critical_jobs=${qualification.minimumPassedJobs.length} operations=${qualification.operationsRun} main_sha=${qualification.mainSha} main_pending_merge=${qualification.mainPendingMerge}\n`);
    else process.stdout.write(`NETLIFY_PRODUCTION_SOURCE_VERIFIED sha=${qualification.sha} jobs=${qualification.jobs}\n`);
   }
   process.stdout.write(`NETLIFY_SCAN_REVIEW_OK client_files=${result.reviewedClientFiles} mailbox_fields=${result.reviewedMailboxFields}\n`);
