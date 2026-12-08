@@ -5,6 +5,7 @@ import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
+import {mapInspectionMetrics} from '../../scripts/lib/map-inspection-metrics.mjs';
 
 test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable',async({page}:{page:any},info:any)=>{
   test.setTimeout(120000);
@@ -110,15 +111,30 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     // SVG rounding may consume a pixel of the 12px model clearance.
     expect(geometry.minimum,'separation along the shared leg, not an unrelated exposed segment').toBeGreaterThanOrEqual(10);
     expect(geometry.target,'both shared strokes need an unobscured test point').toBeTruthy();
+    const cameraSnapshot=()=>page.evaluate(()=>{
+      const proxy=document.querySelector<HTMLElement>('.leaflet-proxy'),route=document.querySelector<SVGPathElement>('.map-current-route'),pane=document.querySelector<HTMLElement>('.leaflet-map-pane'),map=document.querySelector('.public-capacity-map .leaflet-container');
+      if(!proxy||!route||!pane||!map)return null;
+      const matrixOf=(element:Element)=>{const value=getComputedStyle(element).transform;return new DOMMatrixReadOnly(value==='none'?'matrix(1,0,0,1,0,0)':value);};
+      const transform=matrixOf(proxy),position=matrixOf(pane),matrix=route.getScreenCTM();if(!matrix)return null;
+      const point=route.getPointAtLength(route.getTotalLength()*.4).matrixTransform(matrix),box=route.getBoundingClientRect(),mapBox=map.getBoundingClientRect();
+      return {proxy:[transform.a,transform.e,transform.f],anchor:[point.x,point.y],routeBox:[box.x,box.y,box.width,box.height],pane:[position.e,position.f],mapSize:[mapBox.width,mapBox.height]};
+    });
     for(const [selector,key,label] of [['.map-current-route','planned','Current route'],['.map-regular-corridor','preferred','Preferred route']]){
       const cameraBefore=await page.locator('.leaflet-proxy').getAttribute('style');
+      const before=await cameraSnapshot();let opened:Awaited<ReturnType<typeof cameraSnapshot>>=null;
+      try{
       const point=geometry.target[key];
       if(info.project.name.includes('mobile'))await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
       const panel=capacityDetails(page);
       await expect(panel.getByRole('heading',{level:3})).toHaveText(label);
+      opened=await cameraSnapshot();
       await panel.getByRole('button',{name:'Close map signal details'}).click();
       await expect(page.locator('.leaflet-proxy'),'signal inspection must not become a double-tap zoom').toHaveAttribute('style',cameraBefore!);
       await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
+      }finally{
+        const closed=await cameraSnapshot().catch(()=>null);
+        console.log('CI_MAP_INSPECTION_METRICS '+JSON.stringify(mapInspectionMetrics(zoom,key==='planned'?'CURRENT':'PREFERRED',before,opened,closed)));
+      }
     }
     await page.mouse.move(0,0);
     await page.screenshot({path:info.outputPath(`actual-shared-leg-${zoom}.png`),scale:'css'});

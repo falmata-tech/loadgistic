@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {createBrowserFailureArtifact} from '../scripts/ci-browser-shard.mjs';
-import {selectedCases,validateBinding,inspectReport,outputDirectory,generatedConfig,snapshotGeneratedMetadata,restoreGeneratedMetadata,createServerCounters} from '../scripts/ci-focused-browser.mjs';
+import {selectedCases,validateBinding,inspectReport,outputDirectory,generatedConfig,snapshotGeneratedMetadata,restoreGeneratedMetadata,createServerCounters,mapInspectionRecords,fleetPublicationRecords} from '../scripts/ci-focused-browser.mjs';
 const sha='a'.repeat(40),env={GITHUB_REPOSITORY:'falmata-tech/loadgistic',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/diagnose/browser-cases/current',GITHUB_SHA:sha,DIAG_CANDIDATE_SHA:sha};
 function report(){const rows=selectedCases('all-current');return {suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:10,skipped:0,unexpected:0,flaky:0},errors:[]};}
 test('strict current cohort expands lost template parameters to ten cases across six files',()=>{assert.equal(selectedCases('all-current').length,10);assert.equal(new Set(selectedCases('all-current').map(row=>row.file)).size,6);assert.equal(selectedCases('business-policy-phone').length,2);assert.throws(()=>selectedCases('smoke.spec.ts; echo denied'),/SELECTOR_DENIED/);assert.throws(()=>selectedCases('__proto__'),/SELECTOR_DENIED/);});
@@ -37,4 +37,20 @@ test('Expo shard8 selects only the two failed phone cases and leaves the old coh
  const value={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:2,skipped:0,unexpected:0,flaky:0},errors:[]};
  assert.equal(inspectReport(value,'expo-shard8-phone'),null);
  value.suites[0].specs[0].tests[0].projectName='desktop-chromium';assert.equal(inspectReport(value,'expo-shard8-phone'),'CASE_SET_DRIFT');
+});
+test('diagnosis selects only the two exact desktop cases and safely forwards bounded camera metrics',()=>{
+ const rows=selectedCases('map-and-fleet-desktop');assert.equal(rows.length,2);assert.deepEqual(rows.map(row=>row.file),['map-shared-segment.spec.ts','fleet-onboarding.spec.ts']);assert.ok(rows.every(row=>row.project==='desktop-chromium'));assert.equal(selectedCases('all-current').length,10);
+ const config=generatedConfig('/candidate','map-and-fleet-desktop');assert.match(config,/workers:1,retries:0,repeatEach:1/);assert.doesNotMatch(config,/mobile-chromium|expo-shard8/);
+ const exact={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:2,skipped:0,unexpected:0,flaky:0},errors:[]};assert.equal(inspectReport(exact,'map-and-fleet-desktop'),null);exact.stats.skipped=1;assert.equal(inspectReport(exact,'map-and-fleet-desktop'),'ZERO_SKIP_SINGLE_PASS_REQUIRED');
+ const workflow=readFileSync(new URL('../.github/workflows/focused-browser-diagnosis.yml',import.meta.url),'utf8');assert.equal((workflow.match(/if: env.DIAG_CASE == 'expo-shard8-phone'/g)||[]).length,2);
+ const stdout=[{text:'CI_MAP_INSPECTION_METRICS '+JSON.stringify({iteration:0,route:'CURRENT',opened:{proxyScaleRatio:1,routeAnchorDelta:123456,email:'private@example.com'},secret:'DO_NOT_LOG'})+'\nRAW_SECRET https://private.invalid\n'}];
+ const value={suites:[{specs:[{file:rows[0].file,title:rows[0].title,tests:[{projectName:rows[0].project,results:[{stdout}]}]}]}]};
+ const metrics=mapInspectionRecords(value);assert.equal(metrics.length,1);assert.equal(metrics[0].opened.proxyScaleRatio,1);assert.equal(metrics[0].opened.routeAnchorDelta,null);assert.doesNotMatch(JSON.stringify(metrics),/private|secret|SECRET|123456|https/);
+ value.suites[0].specs[0].tests[0].projectName='mobile-chromium';assert.deepEqual(mapInspectionRecords(value),[]);
+});
+test('Fleet forwarding accepts only exact case stdout with fixed bounded publication fields',()=>{
+ const row=selectedCases('map-and-fleet-desktop')[1],stdout=[{text:'CI_FLEET_PUBLICATION_METRICS '+JSON.stringify({phase:'DRAFT_ACK',elapsedMs:1000,responseStatus:303,requestCount:1,publication:'DRAFT',token:'SECRET_TOKEN'})+'\nRAW_SECRET https://private.invalid\n'}];
+ const report={suites:[{specs:[{file:row.file,title:row.title,tests:[{projectName:row.project,results:[{stdout}]}]}]}]};
+ assert.equal(fleetPublicationRecords(report)[0].responseStatus,303);assert.doesNotMatch(JSON.stringify(fleetPublicationRecords(report)),/SECRET|private|https|token/);
+ report.suites[0].specs[0].file='foreign.spec.ts';assert.deepEqual(fleetPublicationRecords(report),[]);
 });

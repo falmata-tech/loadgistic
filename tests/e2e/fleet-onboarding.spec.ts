@@ -83,7 +83,23 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
   const owned={ownerId:'',employeeId:'',providerId:'',vehicleIds:[] as string[]};
   let absence:Record<string,number>|null=null;
   const evidence=()=>{writeFileSync(info.outputPath('fleet-onboarding-owned.json'),JSON.stringify(owned,null,2),{mode:0o600});writeFileSync(info.outputPath('fleet-onboarding-checks.json'),JSON.stringify({target:'loadgistic-local',stage,cleanupStage,complete,cleaned,cleanupFailed,absence},null,2),{mode:0o600});};
-  const checkpoint=(next:string)=>{stage=next;evidence();};evidence();
+  // Diagnostic fields are deliberately enums, bounded durations/counts and booleans only.
+  let phaseStarted=started,diagnosticVehicleId='',publication:'LIVE'|'DRAFT'|'UNAVAILABLE'='UNAVAILABLE';
+  let requestCount=0,responseCount=0,responseStatus:number|null=null,transportFailed=false;
+  let buttonVisible=false,buttonEnabled=false,publicationObserved=false;
+  const metric=(phase:string)=>console.log('CI_FLEET_PUBLICATION_METRICS '+JSON.stringify({phase,
+    elapsedMs:Math.min(600000,Math.max(0,Date.now()-started)),phaseElapsedMs:Math.min(600000,Math.max(0,Date.now()-phaseStarted)),
+    requestCount:Math.min(10,requestCount),responseCount:Math.min(10,responseCount),responseStatus,transportFailed,buttonVisible,buttonEnabled,publication}));
+  const checkpoint=(next:string)=>{stage=next;evidence();metric(next);phaseStarted=Date.now();};evidence();metric('SIGNUP');
+  const publicationRequest=(request:import('playwright-core').Request)=>Boolean(diagnosticVehicleId)&&new URL(request.url()).pathname===`/api/fleet/vehicles/${diagnosticVehicleId}/publication`&&request.method()==='POST';
+  const observedRequest=(request:import('playwright-core').Request)=>{if(publicationRequest(request))requestCount++;};
+  const observedResponse=(response:import('playwright-core').Response)=>{if(publicationRequest(response.request())){responseCount++;responseStatus=response.status();}};
+  const observedFailure=(request:import('playwright-core').Request)=>{if(publicationRequest(request))transportFailed=true;};
+  const snapshotPublication=async()=>{
+    buttonVisible=false;buttonEnabled=false;publication='UNAVAILABLE';
+    try{const button=page.getByRole('button',{name:'Move to draft',exact:true});buttonVisible=await button.isVisible();if(buttonVisible)buttonEnabled=await button.isEnabled({timeout:1000});}catch{}
+    if(diagnosticVehicleId)try{const result=await service.from('vehicles').select('publication_status').eq('id',diagnosticVehicleId).single().abortSignal(AbortSignal.timeout(2000));if(!result.error&&['LIVE','DRAFT'].includes(result.data?.publication_status))publication=result.data!.publication_status as 'LIVE'|'DRAFT';}catch{}
+  };
   registerFleetCleanup(cleanupFleet);
   try{
     // No seeded owner, driver, membership or assignment: both identities use the public flow.
@@ -341,10 +357,17 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     // Reuse the one document-free Live slot without inventing qualification.
     // Retain the original truck, pair history and capacity records as Draft.
     await page.goto(truckPath+'?view=details');
+    diagnosticVehicleId=truckId;publicationObserved=true;
+    page.on('request',observedRequest);page.on('response',observedResponse);page.on('requestfailed',observedFailure);
+    await snapshotPublication();metric('DRAFT_READY');
     const drafted=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${truckId}/publication`&&response.request().method()==='POST');
-    await page.getByRole('button',{name:'Move to draft',exact:true}).click();expect((await drafted).status()).toBe(303);
-    await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeVisible();
+    metric('DRAFT_CLICK_STARTED');
+    await page.getByRole('button',{name:'Move to draft',exact:true}).click();
+    metric('DRAFT_CLICK_RESOLVED');
+    expect((await drafted).status()).toBe(303);metric('DRAFT_ACK');
+    await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeVisible();metric('DRAFT_UI');
     expect((await service.from('vehicles').select('publication_status').eq('id',truckId).single()).data?.publication_status).toBe('DRAFT');
+    publication='DRAFT';metric('DRAFT_DB');
     await page.goto(secondPath+'?view=details');
     const publishedSecond=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${secondId}/publication`&&response.request().method()==='POST');
     await page.getByRole('button',{name:'Go live',exact:true}).click();expect((await publishedSecond).status()).toBe(303);
@@ -460,6 +483,8 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     throw error;
   }
   async function cleanupFleet(){
+    // Read before closing the page, even when its click consumed the test budget.
+    if(publicationObserved){await snapshotPublication();metric('DRAFT_FINALLY');page.off('request',observedRequest);page.off('response',observedResponse);page.off('requestfailed',observedFailure);}
     await driverContext.close().catch(()=>{});
     await page.context().close().catch(()=>{});
     try{

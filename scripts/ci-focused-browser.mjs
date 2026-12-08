@@ -4,6 +4,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createBrowserFailureArtifact} from './ci-browser-shard.mjs';
 import {inspectFixturePreflightResult} from './ci-fixture-preflight.mjs';
+import {parseMapInspectionMetrics} from './lib/map-inspection-metrics.mjs';
+import {parseFleetPublicationMetrics} from './lib/fleet-publication-metrics.mjs';
 
 const desktop='desktop-chromium',phone='mobile-chromium';
 const entry=(file,title,projects)=>({file:`${file}.spec.ts`,title,projects});
@@ -21,10 +23,13 @@ const expoShard8=Object.freeze([
  entry('mobile-personal-identity','Expo personal account edits and separate profile and Driver photos preserve private data through replace and remove',[phone]),
  entry('provider-featured-driving-owner','a driving owner qualifies for Featured and the native public profile keeps driver details private',[phone])
 ]);
-export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone'});
+const mapSharedCamera=Object.freeze([entry('map-shared-segment','JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable',[desktop])]);
+const fleetAssignment=entry('fleet-onboarding','fleet assigns an unverified driver, then email-code login unlocks the same assignment',[desktop]);
+const mapAndFleetDesktop=Object.freeze([...mapSharedCamera,fleetAssignment]);
+export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-desktop':'map-and-fleet-desktop'});
 export function selectedCases(selector){
  if(!Object.hasOwn(selectors,selector))throw Error('SELECTOR_DENIED');
- const rows=selector==='expo-shard8-phone'?expoShard8:cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector]));
+ const rows=selector==='map-and-fleet-desktop'?mapAndFleetDesktop:selector==='expo-shard8-phone'?expoShard8:cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector]));
  return rows.flatMap(row=>row.projects.map(project=>({file:row.file,title:row.title,project})));
 }
 export function validateBinding(env,head,dirty){
@@ -50,6 +55,28 @@ function reportCases(report){
   }
  };
  visit(report?.suites);return rows;
+}
+export function mapInspectionRecords(report){
+ const records=[];
+ try{for(const row of reportCases(report)){
+  if(row.file!==mapSharedCamera[0].file||row.title!==mapSharedCamera[0].title||row.project!==desktop)continue;
+  for(const result of row.test.results||[])for(const item of result.stdout||[])for(const line of typeof item.text==='string'?item.text.split(/\r?\n/):[]){
+   const prefix='CI_MAP_INSPECTION_METRICS ';if(!line.startsWith(prefix)||line.length>2048)continue;
+   try{const value=parseMapInspectionMetrics(JSON.parse(line.slice(prefix.length)));if(value&&records.length<4)records.push(value);}catch{}
+  }
+ }}catch{}
+ return records;
+}
+export function fleetPublicationRecords(report){
+ const records=[];
+ try{for(const row of reportCases(report)){
+  if(row.file!==fleetAssignment.file||row.title!==fleetAssignment.title||row.project!==desktop)continue;
+  for(const result of row.test.results||[])for(const item of result.stdout||[])for(const line of typeof item.text==='string'?item.text.split(/\r?\n/):[]){
+   const prefix='CI_FLEET_PUBLICATION_METRICS ';if(!line.startsWith(prefix)||line.length>2048)continue;
+   try{const value=parseFleetPublicationMetrics(JSON.parse(line.slice(prefix.length)));if(value&&records.length<20)records.push(value);}catch{}
+  }
+ }}catch{}
+ return records;
 }
 export function inspectReport(report,selector,listed=false){
  try{
@@ -177,6 +204,10 @@ export async function main(){
   const preflight=await jsonRun(root,['--config',preflightConfig,'--reporter=json'],env,150000);
   if(inspectFixturePreflightResult(preflight.result,preflight.report)){processEvidence={result:preflight.result,durationMs:preflight.durationMs};throw Error('FIXTURE_PREFLIGHT_FAILED');}
   const run=await jsonRun(root,['--config',config,'--reporter=json','--workers=1','--retries=0'],env);report=run.report;processEvidence={result:run.result,durationMs:run.durationMs};
+  if(selector==='map-and-fleet-desktop'){
+   for(const value of mapInspectionRecords(report))process.stdout.write('CI_MAP_INSPECTION_METRICS '+JSON.stringify(value)+'\n');
+   for(const value of fleetPublicationRecords(report))process.stdout.write('CI_FLEET_PUBLICATION_METRICS '+JSON.stringify(value)+'\n');
+  }
   failure=run.result.status===0&&!run.result.error&&!run.result.signal?inspectReport(report,selector):'PLAYWRIGHT_FAILED';if(failure)throw Error(failure);
   await stopOwnedServer(server);server=null;
   restoreGeneratedMetadata(root,originals);originals=null;
