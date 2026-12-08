@@ -26,4 +26,15 @@ test('server counters accept anchored split colored lines, not request material'
 test('server counters bound unterminated lines and recover on next newline',()=>{const counters=createServerCounters();for(let index=0;index<100;index++)counters.consume('stdout','s'.repeat(1000));counters.consume('stdout','\n ✓ Ready in 1s\n');assert.equal(counters.snapshot().droppedOversizedLineCount,1);assert.equal(counters.snapshot().observedNextReadyCount,1);});
 test('runner stops server before validated restoration and dirty binding check',()=>{const source=readFileSync(new URL('../scripts/ci-focused-browser.mjs',import.meta.url),'utf8');const stop=source.indexOf('await stopOwnedServer(server);server=null;'),restore=source.indexOf('restoreGeneratedMetadata(root,originals);originals=null;'),dirty=source.indexOf('const finalDirty=');assert.ok(stop>0&&stop<restore&&restore<dirty);assert.match(source,/const listed=await jsonRun/);assert.match(source,/const run=await jsonRun/);});
 
-test('remaining cohort reuses six unchanged passing cases and selects only four unresolved cases',()=>{const remaining=selectedCases('admin-and-observer');assert.equal(remaining.length,4);assert.deepEqual([...new Set(remaining.map(row=>row.file))].sort(),['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts']);const workflow=readFileSync(new URL('../.github/workflows/focused-browser-diagnosis.yml',import.meta.url),'utf8');assert.match(workflow,/inputs\.case \|\| 'admin-and-observer'/);});
+test('remaining cohort reuses six unchanged passing cases and selects only four unresolved cases',()=>{const remaining=selectedCases('admin-and-observer');assert.equal(remaining.length,4);assert.deepEqual([...new Set(remaining.map(row=>row.file))].sort(),['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts']);const workflow=readFileSync(new URL('../.github/workflows/focused-browser-diagnosis.yml',import.meta.url),'utf8');assert.match(workflow,/\|\| 'admin-and-observer'/);});
+
+test('Expo shard8 selects only the two failed phone cases and leaves the old cohort unchanged',()=>{
+ const rows=selectedCases('expo-shard8-phone');assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(row=>[row.file,row.project]),[['mobile-personal-identity.spec.ts','mobile-chromium'],['provider-featured-driving-owner.spec.ts','mobile-chromium']]);
+ assert.equal(selectedCases('all-current').length,10);
+ const config=generatedConfig('/candidate','expo-shard8-phone');
+ assert.match(config,/workers:1,retries:0,repeatEach:1/);assert.doesNotMatch(config,/desktop-chromium|smoke\.spec/);
+ const value={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:2,skipped:0,unexpected:0,flaky:0},errors:[]};
+ assert.equal(inspectReport(value,'expo-shard8-phone'),null);
+ value.suites[0].specs[0].tests[0].projectName='desktop-chromium';assert.equal(inspectReport(value,'expo-shard8-phone'),'CASE_SET_DRIFT');
+});

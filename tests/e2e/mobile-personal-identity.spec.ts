@@ -145,7 +145,7 @@ test('Expo personal account edits and separate profile and Driver photos preserv
   const publicPage=await context.newPage();
   try{
    await publicPage.goto(`${preview}/transporter?handle=native-identity-${actor.suffix}`);
-   await expect(publicPage.getByRole('heading',{name:chosenAccountName,exact:true})).toBeVisible({timeout:30_000});
+   await expect(publicPage.getByTestId('public-summary-card').getByRole('heading',{name:chosenAccountName,exact:true})).toBeVisible({timeout:30_000});
    await expect(publicPage.getByRole('button',{name:'Call transporter',exact:true})).toBeVisible();
    const fleetMap=publicPage.getByTestId('profile-fleet-map');
    const card=fleetMap.getByTestId('directory-provider-card');
@@ -157,7 +157,21 @@ test('Expo personal account edits and separate profile and Driver photos preserv
   await page.getByRole('button',{name:'Remove profile image',exact:true}).click();await page.getByRole('button',{name:'Keep photo',exact:true}).click();expect(checked(await db.from('company_pages').select('profile_image_path').eq('provider_profile_id',actor.provider_profile_id).single()).profile_image_path===profileBefore.profile_image_path,'Keep photo must preserve the same private image object').toBe(true);await page.getByRole('button',{name:'Remove profile image',exact:true}).click();await photoPost(page,'Remove photo','/api/mobile/profile/image');await expect(page.getByRole('button',{name:'View profile image',exact:true})).toHaveCount(0);expect(checked(await db.from('driver_portrait_uploads').select('id,state').eq('user_id',actor.id).eq('state','ACTIVE').single())).toEqual(portraitBefore);
   await page.getByRole('button',{name:'Back to account',exact:true}).click();await page.getByRole('button',{name:'Your driver photo',exact:true}).click();await page.getByRole('button',{name:'Remove public photo',exact:true}).click();await page.getByRole('button',{name:'Keep photo',exact:true}).click();expect((await page.request.get(replacementUrl)).status()).toBe(200);await page.getByRole('button',{name:'Remove public photo',exact:true}).click();await page.getByRole('button',{name:'Remove photo',exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('native-confirm-driver-photo-removal-390.png'),scale:'css'});await photoPost(page,'Remove photo');await expect(page.getByText('Public photo removed.',{exact:true})).toBeVisible();expect((await page.request.get(replacementUrl)).status()).toBe(404);expect(checked(await db.from('driver_portrait_uploads').select('id').eq('user_id',actor.id))).toHaveLength(0);
   await page.getByRole('button',{name:'Back to account',exact:true}).click();await page.getByRole('button',{name:'Account details',exact:true}).click();await page.getByRole('button',{name:'Edit account details',exact:true}).click();await page.getByLabel('Public contact phone',{exact:true}).fill('');const cleared=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/account'&&response.request().method()==='POST');await page.getByRole('button',{name:'Save changes',exact:true}).click();const clear=await cleared;expect(clear.ok()).toBe(true);expect(clear.request().postDataJSON().publicCallbackPhone).toBe('');await expect(page.getByText('Account details saved.',{exact:true})).toBeVisible();expect(checked(await db.from('profiles').select('phone').eq('id',actor.id).single()).phone).toBe('+12025550141');
-  await page.goto(`${preview}/transporter?handle=native-identity-${actor.suffix}`);await expect(page.getByRole('heading',{name:chosenAccountName,exact:true})).toBeVisible({timeout:30_000});await page.getByRole('button',{name:'About this transporter',exact:true}).click();const publicAbout=page.getByRole('dialog');await expect(publicAbout.getByText('Account manager · Abdi Ali',{exact:true})).toBeVisible();for(const hidden of ['PrivateFather141','+12025550141','Private historic','private-history141'])expect(await page.content()).not.toContain(hidden);await publicAbout.getByRole('button',{name:'Transporter profile',exact:true}).click();await expect(publicAbout).toHaveCount(0);await expect(page.getByRole('heading',{name:chosenAccountName,exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('native-personal-profile-blank-icons-390.png'),scale:'css'});expect(errors).toEqual([]);
+  await test.step('removed photos and public callback retain the exact public identity',async()=>{
+   await page.goto(`${preview}/transporter?handle=native-identity-${actor.suffix}`);
+   const identity=page.getByTestId('public-summary-card').getByRole('heading',{name:chosenAccountName,exact:true});
+   await expect(identity).toBeVisible({timeout:30_000});
+   await page.getByRole('button',{name:'About this transporter',exact:true}).click();
+   const publicAbout=page.getByRole('dialog');
+   await expect(publicAbout.getByText('Account manager · Abdi Ali',{exact:true})).toBeVisible();
+   for(const hidden of ['PrivateFather141','+12025550141','Private historic','private-history141'])expect(await page.content()).not.toContain(hidden);
+   await publicAbout.getByRole('button',{name:'Transporter profile',exact:true}).click();
+   await expect(publicAbout).toHaveCount(0);
+   await expect(identity).toBeVisible();
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   await page.screenshot({path:info.outputPath('native-personal-profile-blank-icons-390.png'),scale:'css'});
+   expect(errors).toEqual([]);
+  });
  }finally{
   await removeDriverPortrait(driver);await removeProviderProfileImage(actor);
   if(vehicleId){const ids=checked(await db.from('capacities').select('id').eq('vehicle_id',vehicleId));checked(await db.from('audit_logs').delete().in('entity_id',[vehicleId,...ids.map((row:{id:string})=>row.id)]));checked(await db.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await auditDeleteVehicles(db,'id',vehicleId));}

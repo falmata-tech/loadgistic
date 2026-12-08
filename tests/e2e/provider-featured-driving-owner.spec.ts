@@ -53,8 +53,14 @@ test('a driving owner qualifies for Featured and the native public profile keeps
     currentRoutePlaces:[{placeRef:city.id},{placeRef:destination.id}]});
   checkpoint('FEATURED_LINK_SCOPE');
   const featureDate=new Date(Date.UTC(2095,0,1)+randomInt(0,3650)*86400000).toISOString().slice(0,10);
-  const examples=(await listSupabasePublicCapacityCursor()).items;
-  const example=examples.find(row=>projected.some(candidate=>candidate.handle===row.provider_handle&&candidate.eligible));
+  // The unfiltered cursor is one bounded public page, not the eligible roster.
+  // Use the same provider scope as the production Featured map destination.
+  let example:Awaited<ReturnType<typeof listSupabasePublicCapacityCursor>>['items'][number]|undefined;
+  for(const eligible of projected.filter(row=>row.eligible&&row.handle!==candidate.handle)){
+   const scoped=(await listSupabasePublicCapacityCursor({provider:eligible.handle})).items;
+   example=scoped.find(row=>row.provider_handle===eligible.handle);
+   if(example)break;
+  }
   expect(example,'one managed, Featured-eligible example has a published vehicle').toBeTruthy();
   const exampleDriver=checked(await service.from('driver_vehicle_assignments').select('driver_user_id')
     .eq('vehicle_id',example!.vehicle_id).eq('active',true).limit(1).single()).driver_user_id;
@@ -74,7 +80,7 @@ test('a driving owner qualifies for Featured and the native public profile keeps
   const hidden=await getDailyFeaturedProviders(featureDate,{hideExamples:true});
   expect(hidden.providers.map(provider=>provider.handle)).toEqual([candidate.handle]);
   await page.goto(`/transporter?handle=${encodeURIComponent(candidate.handle)}`,{waitUntil:'domcontentloaded'});
-  await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+  await expect(page.getByTestId('public-summary-card').getByRole('heading',{name,exact:true})).toBeVisible();
   const fleetMap=page.getByTestId('profile-fleet-map');
   const publicTruck=fleetMap.getByTestId('directory-provider-card');
   await expect(publicTruck).toContainText('Isuzu Featured owner');
