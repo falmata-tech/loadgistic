@@ -1,0 +1,16 @@
+{
+  "releaseId": "owner-ci-exception-20261208-ae1b2f",
+  "ownerApprovalSha256": "a519007014f9bc18809fb33ee02a30619b669fb546ec036b450233ce9ff84481",
+  "qualifiedRuntimeSource": "ae1b2f0e0975d11552aa23694ca18229f8530889",
+  "expiresAt": "2026-12-08T11:33:46.196859Z",
+  "baselineCiRun": 47977665536,
+  "operationsRun": 47977665597,
+  "allowedPaths": [
+    "docs/operations/OWNER_CI_EXCEPTION_20261208.md",
+    "scripts/check-netlify-scan-exceptions.mjs",
+    "scripts/lib/netlify-owner-release-exception.mjs",
+    "scripts/netlify-owner-release-exception.json",
+    "specs/features/FEAT-SEC-001.md",
+    "tests/netlify-owner-release-exception.test.mjs"
+  ]
+}

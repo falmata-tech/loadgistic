@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {verifyNetlifyProductionSource} from './promote-netlify-production.mjs';
+import {qualifyNetlifyProductionSource} from './lib/netlify-owner-release-exception.mjs';
 
 // Exact reviewed public SDK bytes and mailbox identifiers only. No values or
 // production credentials belong in this policy or its output. BASE-DEP-001 / NR-75.
@@ -47,13 +47,14 @@ async function main(){
   const root=fileURLToPath(new URL('..',import.meta.url));
   const result=inspectNetlifyScanExceptions({firebaseBytes:readFileSync(path.join(root,scanExceptionPolicy.firebasePath)),environment:process.env});
   if(process.env.NETLIFY==='true'&&process.env.CONTEXT==='production'){
-   const qualification=await verifyNetlifyProductionSource({sha:process.env.COMMIT_REF});
-   process.stdout.write(`NETLIFY_PRODUCTION_SOURCE_VERIFIED sha=${qualification.sha} jobs=${qualification.jobs}\n`);
+   const qualification=await qualifyNetlifyProductionSource({sha:process.env.COMMIT_REF,environment:process.env});
+   if(qualification.kind==='OWNER_ONE_RELEASE_EXCEPTION')process.stdout.write(`NETLIFY_OWNER_EXCEPTION_VERIFIED release=${qualification.releaseId} sha=${qualification.sha} runtime=${qualification.qualifiedRuntimeSource} expires=${qualification.expiresAt} critical_jobs=${qualification.minimumPassedJobs.length} operations=${qualification.operationsRun}\n`);
+   else process.stdout.write(`NETLIFY_PRODUCTION_SOURCE_VERIFIED sha=${qualification.sha} jobs=${qualification.jobs}\n`);
   }
   process.stdout.write(`NETLIFY_SCAN_REVIEW_OK client_files=${result.reviewedClientFiles} mailbox_fields=${result.reviewedMailboxFields}\n`);
  }catch(error){
   const code=error?.message,suffix=Number.isInteger(error?.httpStatus)&&error.httpStatus>=100&&error.httpStatus<=599?` http_status=${error.httpStatus}`:'';
-  process.stderr.write(/^NETLIFY_(?:SCAN_POLICY_REJECTED|CLIENT_CONFIG_REVIEW_REQUIRED|MAILBOX_REVIEW_REQUIRED|SCAN_ARGUMENTS_REJECTED|PRODUCTION_SOURCE_REJECTED|DELIVERY_[A-Z_]+)$/.test(code)?`${code}${suffix}\n`:'NETLIFY_SCAN_REVIEW_FAILED\n');
+  process.stderr.write(/^NETLIFY_(?:SCAN_POLICY_REJECTED|CLIENT_CONFIG_REVIEW_REQUIRED|MAILBOX_REVIEW_REQUIRED|SCAN_ARGUMENTS_REJECTED|PRODUCTION_SOURCE_REJECTED|DELIVERY_[A-Z_]+|OWNER_EXCEPTION_[A-Z_]+)$/.test(code)?`${code}${suffix}\n`:'NETLIFY_SCAN_REVIEW_FAILED\n');
   process.exitCode=1;
  }
 }
