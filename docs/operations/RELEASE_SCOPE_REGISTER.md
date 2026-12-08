@@ -29,6 +29,19 @@ traceability and do not describe the current baseline above.
 - Android 1.3.1 (14) was produced locally from `741d02a`. Three web-only test files differ from `82a4a03`. The submitted signed bundle hash is `a42ddbf373652abddb45d997e375a87c74a1ebb5fa9c52c04fb8c0e745ba0f7d`. The December 4 Play Console check showed build 14 in review and build 12 active in Closed Alpha for Ethiopia and the United States. Confirm current availability before directing testers to install it.
 - The marketing handoff and old script removal are separate from the released runtime. [PR #52](https://github.com/falmata-tech/loadgistic/pull/52)
 
+## December 7 — current test-only follow-up
+
+The executable product and reviewed hosted scope are unchanged. One controlled
+`5f5edad` retry produced a different browser failure, so broad retries stopped.
+Both original cases passed the measured `0de07998` diagnostic; their earlier
+causes remain unproven. Current work hardens visible-camera and fleet-publication
+checks, preserves real outcome/privacy assertions, and qualifies both phone and
+desktop variants before final CI. No new Android build or generic owner approval
+is required for unchanged executable inputs. The latest publication instruction
+covers the known release; source/main CI, exact hosted operations, signing and
+actual track availability remain separate gates. Earlier pending-approval text
+below is retained as historical preparation, not a request to ask again.
+
 ## December 7 — bounded CI repair and unsigned package ready
 
 The ten browser cases represented by the eight failures on `4e5801b4` now have

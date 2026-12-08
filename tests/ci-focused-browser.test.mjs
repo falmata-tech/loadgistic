@@ -38,19 +38,25 @@ test('Expo shard8 selects only the two failed phone cases and leaves the old coh
  assert.equal(inspectReport(value,'expo-shard8-phone'),null);
  value.suites[0].specs[0].tests[0].projectName='desktop-chromium';assert.equal(inspectReport(value,'expo-shard8-phone'),'CASE_SET_DRIFT');
 });
-test('diagnosis selects only the two exact desktop cases and safely forwards bounded camera metrics',()=>{
- const rows=selectedCases('map-and-fleet-desktop');assert.equal(rows.length,2);assert.deepEqual(rows.map(row=>row.file),['map-shared-segment.spec.ts','fleet-onboarding.spec.ts']);assert.ok(rows.every(row=>row.project==='desktop-chromium'));assert.equal(selectedCases('all-current').length,10);
- const config=generatedConfig('/candidate','map-and-fleet-desktop');assert.match(config,/workers:1,retries:0,repeatEach:1/);assert.doesNotMatch(config,/mobile-chromium|expo-shard8/);
- const exact={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:2,skipped:0,unexpected:0,flaky:0},errors:[]};assert.equal(inspectReport(exact,'map-and-fleet-desktop'),null);exact.stats.skipped=1;assert.equal(inspectReport(exact,'map-and-fleet-desktop'),'ZERO_SKIP_SINGLE_PASS_REQUIRED');
+test('diagnosis selects exactly four desktop and phone variants and safely forwards bounded camera metrics',()=>{
+ const rows=selectedCases('map-and-fleet-four');assert.equal(rows.length,4);assert.deepEqual(rows.map(row=>[row.file,row.project]),['map-shared-segment.spec.ts','fleet-onboarding.spec.ts'].flatMap(file=>['desktop-chromium','mobile-chromium'].map(project=>[file,project])));assert.equal(selectedCases('all-current').length,10);
+ const config=generatedConfig('/candidate','map-and-fleet-four');assert.match(config,/workers:1,retries:0,repeatEach:1/);assert.match(config,/mobile-chromium/);assert.doesNotMatch(config,/expo-shard8/);
+ const exact={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:4,skipped:0,unexpected:0,flaky:0},errors:[]};assert.equal(inspectReport(exact,'map-and-fleet-four'),null);exact.stats.skipped=1;assert.equal(inspectReport(exact,'map-and-fleet-four'),'ZERO_SKIP_SINGLE_PASS_REQUIRED');
  const workflow=readFileSync(new URL('../.github/workflows/focused-browser-diagnosis.yml',import.meta.url),'utf8');assert.equal((workflow.match(/if: env.DIAG_CASE == 'expo-shard8-phone'/g)||[]).length,2);
  const stdout=[{text:'CI_MAP_INSPECTION_METRICS '+JSON.stringify({iteration:0,route:'CURRENT',opened:{proxyScaleRatio:1,routeAnchorDelta:123456,email:'private@example.com'},secret:'DO_NOT_LOG'})+'\nRAW_SECRET https://private.invalid\n'}];
  const value={suites:[{specs:[{file:rows[0].file,title:rows[0].title,tests:[{projectName:rows[0].project,results:[{stdout}]}]}]}]};
  const metrics=mapInspectionRecords(value);assert.equal(metrics.length,1);assert.equal(metrics[0].opened.proxyScaleRatio,1);assert.equal(metrics[0].opened.routeAnchorDelta,null);assert.doesNotMatch(JSON.stringify(metrics),/private|secret|SECRET|123456|https/);
- value.suites[0].specs[0].tests[0].projectName='mobile-chromium';assert.deepEqual(mapInspectionRecords(value),[]);
+ value.suites[0].specs[0].tests[0].projectName='mobile-chromium';assert.equal(mapInspectionRecords(value)[0].project,'mobile-chromium');
+ value.suites[0].specs[0].tests[0].projectName='webkit';assert.deepEqual(mapInspectionRecords(value),[]);
 });
 test('Fleet forwarding accepts only exact case stdout with fixed bounded publication fields',()=>{
- const row=selectedCases('map-and-fleet-desktop')[1],stdout=[{text:'CI_FLEET_PUBLICATION_METRICS '+JSON.stringify({phase:'DRAFT_ACK',elapsedMs:1000,responseStatus:303,requestCount:1,publication:'DRAFT',token:'SECRET_TOKEN'})+'\nRAW_SECRET https://private.invalid\n'}];
+ const row=selectedCases('map-and-fleet-four').find(row=>row.file==='fleet-onboarding.spec.ts'),stdout=[{text:'CI_FLEET_PUBLICATION_METRICS '+JSON.stringify({phase:'DRAFT_ACK',elapsedMs:1000,responseStatus:303,requestCount:1,publication:'DRAFT',token:'SECRET_TOKEN'})+'\nRAW_SECRET https://private.invalid\n'}];
  const report={suites:[{specs:[{file:row.file,title:row.title,tests:[{projectName:row.project,results:[{stdout}]}]}]}]};
  assert.equal(fleetPublicationRecords(report)[0].responseStatus,303);assert.doesNotMatch(JSON.stringify(fleetPublicationRecords(report)),/SECRET|private|https|token/);
  report.suites[0].specs[0].file='foreign.spec.ts';assert.deepEqual(fleetPublicationRecords(report),[]);
+});
+test('focused metric caps retain both project identities rather than dropping phone records',()=>{
+ const rows=selectedCases('map-and-fleet-four');const report={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,results:[{stdout:Array.from({length:24},()=>({text:row.file==='map-shared-segment.spec.ts'?'CI_MAP_INSPECTION_METRICS '+JSON.stringify({iteration:0,route:'CURRENT'}):'CI_FLEET_PUBLICATION_METRICS '+JSON.stringify({phase:'DRAFT_READY'} )}))}]}]}))}]};
+ const camera=mapInspectionRecords(report),fleet=fleetPublicationRecords(report);assert.equal(camera.length,8);assert.equal(fleet.length,40);
+ for(const project of ['desktop-chromium','mobile-chromium']){assert.equal(camera.filter(row=>row.project===project).length,4);assert.equal(fleet.filter(row=>row.project===project).length,20);}
 });

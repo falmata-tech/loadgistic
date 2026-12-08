@@ -76,8 +76,11 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
   const driverPage=await driverContext.newPage();
   driverPage.setDefaultNavigationTimeout(45_000);
   // Keep the onboarding gate independent of public tile-provider availability.
-  // Actual tile delivery is checked separately; this fixture exercises map rendering.
-  await driverContext.route('https://tile.openstreetmap.org/**',async(route:any)=>route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef3f1"/></svg>'}));
+  // Actual tile delivery is checked by business-recovery.spec.ts's visitor
+  // Discover/Dispatch case. Both onboarding actors use the same inert basemap.
+  const inertTile=(route:import('playwright-core').Route)=>route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef3f1"/></svg>'});
+  await driverContext.route('https://tile.openstreetmap.org/**',inertTile);
+  await page.context().route('https://tile.openstreetmap.org/**',inertTile);
   let providerId='',stage='SIGNUP',cleanupStage='NOT_STARTED',complete=false,cleaned=false,cleanupFailed=false;
   let primaryFailure:unknown=null;
   const owned={ownerId:'',employeeId:'',providerId:'',vehicleIds:[] as string[]};
@@ -357,20 +360,27 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     // Reuse the one document-free Live slot without inventing qualification.
     // Retain the original truck, pair history and capacity records as Draft.
     await page.goto(truckPath+'?view=details');
+    await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeEnabled();
     diagnosticVehicleId=truckId;publicationObserved=true;
     page.on('request',observedRequest);page.on('response',observedResponse);page.on('requestfailed',observedFailure);
     await snapshotPublication();metric('DRAFT_READY');
-    const drafted=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${truckId}/publication`&&response.request().method()==='POST');
+    const drafted=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${truckId}/publication`&&response.request().method()==='POST',{timeout:45_000});
     metric('DRAFT_CLICK_STARTED');
-    await page.getByRole('button',{name:'Move to draft',exact:true}).click();
-    metric('DRAFT_CLICK_RESOLVED');
-    expect((await drafted).status()).toBe(303);metric('DRAFT_ACK');
+    const [draftResponse]=await Promise.all([drafted,(async()=>{
+      await page.getByRole('button',{name:'Move to draft',exact:true}).click({timeout:45_000});
+      metric('DRAFT_CLICK_RESOLVED');
+    })()]);
+    expect(draftResponse.status()).toBe(303);metric('DRAFT_ACK');
     await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeVisible();metric('DRAFT_UI');
     expect((await service.from('vehicles').select('publication_status').eq('id',truckId).single()).data?.publication_status).toBe('DRAFT');
     publication='DRAFT';metric('DRAFT_DB');
     await page.goto(secondPath+'?view=details');
-    const publishedSecond=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${secondId}/publication`&&response.request().method()==='POST');
-    await page.getByRole('button',{name:'Go live',exact:true}).click();expect((await publishedSecond).status()).toBe(303);
+    await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Go live',exact:true})).toBeEnabled();
+    const publishedSecond=page.waitForResponse((response:import('playwright-core').Response)=>new URL(response.url()).pathname===`/api/fleet/vehicles/${secondId}/publication`&&response.request().method()==='POST',{timeout:45_000});
+    const [secondPublicationResponse]=await Promise.all([publishedSecond,page.getByRole('button',{name:'Go live',exact:true}).click({timeout:45_000})]);
+    expect(secondPublicationResponse.status()).toBe(303);
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
     expect((await service.from('vehicles').select('publication_status').eq('id',secondId).single()).data?.publication_status).toBe('LIVE');
     await page.goto(secondPath);

@@ -1,5 +1,30 @@
 # Current work and release status
 
+## December 7 — measured browser failures and focused harness repair
+
+The owner has explicitly requested publication of the reviewed web, Internal and
+Closed cohort. Required CI still applies. The `5f5edad` run passed all non-browser
+jobs and seven browser groups. Its first attempt failed one desktop map-proxy
+style assertion; the one controlled failed-job retry passed that case but timed
+out in the fleet onboarding workflow at its combined publication click/response.
+Do not repeat that job again or describe either cause as proven.
+
+The isolated `0de07998` diagnostic (run 47974134921) passed both original cases
+without retries. All four signal inspections showed no visible camera movement;
+fleet onboarding finished in 160 seconds with one publication POST, a 303 response
+and saved Draft state. Earlier failures remain unreproduced. The test-only repair
+uses visible map geometry rather than a cached animation translation, makes
+publication readiness and waits explicit, and isolates the owner and driver from
+external tile delivery. Separate real-tile coverage remains. Safe outcome metrics
+are retained for future failures without recording identities or coordinates.
+
+Qualify the changed cases on desktop and phone before one frozen full release
+run. Keep the existing Android bytes: these test/tool/documentation changes do
+not change application, SQL, dependency locks or native inputs. Signing, hosted
+writes, merge/main CI and actual web/Play publication remain outstanding. Reuse
+the completed preparation; refresh short-lived backup/CAS checks only when their
+execution gates are ready. Keep the owner's local 3100 session and data intact.
+
 ## December 7 — bounded CI repair and unsigned package ready
 
 The ten browser cases represented by the eight failures on `4e5801b4` now have

@@ -8,7 +8,7 @@ on:
         description: Fixed current-failure cohort (never a release gate)
         type: choice
         default: admin-and-observer
-        options: [admin-and-observer, all-current, business-policy-phone, cluster-phone, portrait-desktop, admin-record, public-entry-phone, restricted-observer, expo-shard8-phone, map-and-fleet-desktop]
+        options: [admin-and-observer, all-current, business-policy-phone, cluster-phone, portrait-desktop, admin-record, public-entry-phone, restricted-observer, expo-shard8-phone, map-and-fleet-four]
       candidate_sha:
         description: Exact 40-character commit selected on this diagnostic branch
         required: true
@@ -27,7 +27,7 @@ jobs:
       CI: true
       SESSION_SECRET: ci-only-session-secret-not-for-production-123456
       TRACKING_CODE_SECRET: ci-only-tracking-code-secret-not-for-production-123456
-      DIAG_CASE: ${{ inputs.case || (startsWith(github.ref, 'refs/heads/diagnose/browser-cases/map-shared-camera-') && 'map-and-fleet-desktop') || (startsWith(github.ref, 'refs/heads/diagnose/browser-cases/expo-shard8-') && 'expo-shard8-phone') || 'admin-and-observer' }}
+      DIAG_CASE: ${{ inputs.case || (startsWith(github.ref, 'refs/heads/diagnose/browser-cases/map-shared-camera-') && 'map-and-fleet-four') || (startsWith(github.ref, 'refs/heads/diagnose/browser-cases/expo-shard8-') && 'expo-shard8-phone') || 'admin-and-observer' }}
       DIAG_CANDIDATE_SHA: ${{ inputs.candidate_sha || github.sha }}
     steps:
       - uses: actions/checkout@v6
@@ -44,7 +44,7 @@ jobs:
         run: node scripts/ci-reserve-local-ports.mjs
       - run: npm ci
       - name: Check new diagnostic contracts
-        run: node --test tests/ci-focused-browser.test.mjs
+        run: node --test tests/ci-focused-browser.test.mjs tests/map-inspection-metrics.test.mjs tests/fleet-publication-metrics.test.mjs tests/inspection-failure-artifact.test.mjs
       - uses: supabase/setup-cli@v2
         with:
           version: 2.111.0

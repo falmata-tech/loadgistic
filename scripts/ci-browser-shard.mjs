@@ -6,6 +6,8 @@ import axe from 'axe-core';
 import {safeBrowserCaseMetadata,safeBrowserProcessHealth} from './lib/browser-case-metadata.mjs';
 import {parseWorkflowEvidence} from './lib/browser-workflow-evidence.mjs';
 import {focusedCase,parseFocusedBrowserEvidence} from './lib/focused-browser-evidence.mjs';
+import {parseMapInspectionMetrics} from './lib/map-inspection-metrics.mjs';
+import {parseFleetPublicationMetrics} from './lib/fleet-publication-metrics.mjs';
 
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
 const manifest=JSON.parse(readFileSync(path.join(root,'tests/e2e/ci-allowed-skips.json'),'utf8'));
@@ -256,6 +258,22 @@ function workflowEvidence(result,file,title,project){
  return null;
 }
 
+export function caseInspectionMetrics(result,file,title,project){
+ if(!projects.has(project))return {};
+ const map=file==='map-shared-segment.spec.ts'&&title==='JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable';
+ const fleet=file==='fleet-onboarding.spec.ts'&&title==='fleet assigns an unverified driver, then email-code login unlocks the same assignment';
+ if(!map&&!fleet)return {};
+ const prefix=map?'CI_MAP_INSPECTION_METRICS ':'CI_FLEET_PUBLICATION_METRICS ',parse=map?parseMapInspectionMetrics:parseFleetPublicationMetrics,rows=[];
+ for(const item of Array.isArray(result?.stdout)?result.stdout.slice(0,64):[]){
+  if(typeof item?.text!=='string'||item.text.length>8192)continue;
+  for(const line of item.text.split(/\r?\n/).slice(0,16)){
+   if(!line.startsWith(prefix)||line.length>2048)continue;
+   try{const value=parse(JSON.parse(line.slice(prefix.length)));if(value&&(!value.project||value.project===project)&&rows.length<(map?4:20))rows.push({...value,project});}catch{}
+  }
+ }
+ return rows.length?{[map?'mapInspection':'fleetPublication']:rows}:{};
+}
+
 export function failedBrowserCaseDiagnostics(report){
  const diagnostics=[];
  for(const test of cases(report)){
@@ -271,6 +289,7 @@ export function failedBrowserCaseDiagnostics(report){
   const portrait=portraitReplacementFailure(result,file,test.title);
   const operationsProof=operationsProofFailure(result,file,test.title);
   const evidence=workflowEvidence(result,file,test.title,test.project);
+  const inspection=caseInspectionMetrics(result,file,test.title,test.project);
   const focused=[];
   const identity=focusedCase(test.title);
   if(identity?.file===file)for(const output of Array.isArray(result?.stdout)?result.stdout.slice(0,64):[]){
@@ -286,7 +305,7 @@ export function failedBrowserCaseDiagnostics(report){
   diagnostics.push({...metadata,file,project:projects.has(test.project)?test.project:'unknown',
    category:test.status==='flaky'?'FLAKY':result?resultCategories.get(result.status)||'UNKNOWN_RESULT':'RESULT_UNAVAILABLE',
    line:evidence?.line??focused[0]?.line??operationsProof?.failureLine??failureLine(result,file),declarationLine:sourceLine(test.declarationLine),...(focused.length?{focused}:{}),...(layout.length?{layout}:{}),...(a11y?{a11y}:{}),
-   ...(authenticatedA11y?{authenticatedA11y}:{}),...(workflow?{workflow}:{}),...(portrait?{portrait}:{}),...(operationsProof?{operationsProof}:{}),...(evidence?{workflowEvidence:evidence}:{})});
+   ...(authenticatedA11y?{authenticatedA11y}:{}),...(workflow?{workflow}:{}),...(portrait?{portrait}:{}),...(operationsProof?{operationsProof}:{}),...(evidence?{workflowEvidence:evidence}:{}),...inspection});
   if(diagnostics.length===20)break;
  }
  return diagnostics;

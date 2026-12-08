@@ -4,6 +4,18 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 7 — stop alternating whole-job retries
+
+The final `5f5edad` run and its single controlled failed-job retry failed different
+cases. Stop there: isolate the complete two-case batch, measure the actual
+outcomes, and preserve unreproduced causes as unknown. Diagnostic 47974134921
+passed both original cases without retries. Improve the harness's observable
+viewport/readiness contracts and typed failure evidence, qualify affected desktop
+and phone cases, then run one frozen final source. A focused pass cannot replace
+`release-ready`, and test-only changes do not require rebuilding identical Android
+bytes. Never report a successful isolated replay as proof that the original
+product or infrastructure caused—or fixed—the failure.
+
 ## December 7 — bounded failure diagnosis
 
 The pilot candidate `4e5801b4` completed CI with 712 browser passes, 98 reviewed

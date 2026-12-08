@@ -5,7 +5,7 @@ import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
-import {mapInspectionMetrics} from '../../scripts/lib/map-inspection-metrics.mjs';
+import {mapInspectionMetrics,mapInspectionStable} from '../../scripts/lib/map-inspection-metrics.mjs';
 
 test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable',async({page}:{page:any},info:any)=>{
   test.setTimeout(120000);
@@ -116,20 +116,20 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
       if(!proxy||!route||!pane||!map)return null;
       const matrixOf=(element:Element)=>{const value=getComputedStyle(element).transform;return new DOMMatrixReadOnly(value==='none'?'matrix(1,0,0,1,0,0)':value);};
       const transform=matrixOf(proxy),position=matrixOf(pane),matrix=route.getScreenCTM();if(!matrix)return null;
-      const point=route.getPointAtLength(route.getTotalLength()*.4).matrixTransform(matrix),box=route.getBoundingClientRect(),mapBox=map.getBoundingClientRect();
-      return {proxy:[transform.a,transform.e,transform.f],anchor:[point.x,point.y],routeBox:[box.x,box.y,box.width,box.height],pane:[position.e,position.f],mapSize:[mapBox.width,mapBox.height]};
+      const point=route.getPointAtLength(route.getTotalLength()*.4).matrixTransform(matrix),end=route.getPointAtLength(route.getTotalLength()*.8).matrixTransform(matrix),box=route.getBoundingClientRect(),mapBox=map.getBoundingClientRect();
+      return {proxy:[transform.a,transform.e,transform.f],anchor:[point.x,point.y],endAnchor:[end.x,end.y],routeBox:[box.x,box.y,box.width,box.height],pane:[position.e,position.f],mapSize:[mapBox.width,mapBox.height]};
     });
     for(const [selector,key,label] of [['.map-current-route','planned','Current route'],['.map-regular-corridor','preferred','Preferred route']]){
-      const cameraBefore=await page.locator('.leaflet-proxy').getAttribute('style');
-      const before=await cameraSnapshot();let opened:Awaited<ReturnType<typeof cameraSnapshot>>=null;
+      const before=await cameraSnapshot().catch(()=>null);let opened:Awaited<ReturnType<typeof cameraSnapshot>>=null;
       try{
+      expect(mapInspectionStable(before,before),'finite visible map geometry is required before signal inspection').toBe(true);
       const point=geometry.target[key];
       if(info.project.name.includes('mobile'))await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
       const panel=capacityDetails(page);
       await expect(panel.getByRole('heading',{level:3})).toHaveText(label);
       opened=await cameraSnapshot();
       await panel.getByRole('button',{name:'Close map signal details'}).click();
-      await expect(page.locator('.leaflet-proxy'),'signal inspection must not become a double-tap zoom').toHaveAttribute('style',cameraBefore!);
+      await expect.poll(async()=>mapInspectionStable(before,await cameraSnapshot()),{message:'signal inspection preserves visible map geometry and must not become a double-tap zoom'}).toBe(true);
       await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
       }finally{
         const closed=await cameraSnapshot().catch(()=>null);
