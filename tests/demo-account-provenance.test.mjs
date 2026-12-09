@@ -1,4 +1,5 @@
 import * as vehicleNumbers from '../src/lib/vehicle-number.js';
+import {directoryContactLinks} from '../src/lib/directory-contact.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,10 +15,11 @@ import {localizedSavedUpdate,localizedUpdateLabel} from '../src/lib/i18n/update-
 const t=(message,values={})=>message.replace(/\{([^}]+)\}/g,(_,key)=>String(values[key]??''));
 const dependencies={
  '@/lib/vehicle-number.js':vehicleNumbers,
+ '@/lib/directory-contact.js':{directoryContactLinks},
  './profile-origin-navigation':{ProfileOriginLink:({href,children})=>jsxRuntime.jsx('a',{href,children})},
  '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'./capacity-coverage-indicators':{CapacityCoverageIndicators:()=>null},
  'react/jsx-runtime':jsxRuntime,'next/link':{__esModule:true,default:'a'},
- 'lucide-react':{ArrowUpRight:()=>null,FileText:()=>null,Phone:()=>null},
+ 'lucide-react':{ArrowUpRight:()=>null,ClipboardCheck:()=>null,FileText:()=>null,Phone:()=>null,Truck:()=>null},
  './localization':{Text:({message,values})=>t(message,values),useTranslation:()=>({t})},
  '@/lib/capacity-sharing':{capacitySharingLabel:()=>''},'@/lib/i18n/update-label.js':{localizedUpdateLabel,localizedSavedUpdate},'@/lib/capacity-offer-decision.js':{capacityMatchMessages},
  '@/lib/capacity-load-preferences':{capacityLoadPreference},'@/lib/capacity-space-estimate.js':capacitySpace,
@@ -49,7 +51,7 @@ test('web details label example vehicles and suppress their contact actions',()=
  assert.doesNotMatch(disclosed,/Example vehicle/);
  assert.doesNotMatch(disclosed,/tel:/);
  for(const account_is_demo of [false,undefined,null,'true',1]){
-  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
+  const normal=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{privateProfile:true,truck:{...base,...contacts,account_is_demo,location_is_demo:true,user_metadata:{is_demo:true}}}));
   assert.doesNotMatch(normal,/Example vehicle/);
   assert.match(normal,/href="tel:\+12025550100"/);
   assert.match(normal,/Call driver/);
@@ -59,6 +61,8 @@ test('web details label example vehicles and suppress their contact actions',()=
  assert.match(fallback,/href="tel:\+12025550101"/);
  assert.match(fallback,/Call transporter/);
  assert.doesNotMatch(fallback,/Call driver/);
+ const publicContact=renderToStaticMarkup(jsxRuntime.jsx(exported.MapTruckIdentity,{truck:{...base,...contacts}}));
+ assert.doesNotMatch(publicContact,/12025550100|Call driver/);
 });
 
 test('identity details point to the provider and keep route estimates and proof in the route inspector',()=>{

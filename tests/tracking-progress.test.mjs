@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {trackingProgress} from '../src/lib/tracking-progress.js';
+import {trackingIssueRecovery,trackingProgress} from '../src/lib/tracking-progress.js';
 
 test('saved progression distinguishes current, completed, next, and remaining',()=>{
   const state=s=>trackingProgress(s,'LOADING',['CREATED','TO_PICKUP','LOADING'],['IN_TRANSIT','ISSUE']);
@@ -23,4 +23,14 @@ test('customer timelines explain progress without inviting the reader to change 
  assert.equal(trackingProgress('LOADING','CREATED',['CREATED'],['TO_PICKUP','LOADING'],false),'Upcoming');
  assert.equal(trackingProgress('LOADING','ISSUE',['LOADING','ISSUE'],['LOADING'],false),'Previously recorded');
  assert.equal(trackingProgress('UNLOADING','ISSUE',['ISSUE'],['UNLOADING'],false),'Remaining');
+});
+
+test('problem recovery follows the latest saved step and only suggests an available forward step',()=>{
+ const available=['TO_PICKUP','LOADING','IN_TRANSIT','UNLOADING'];
+ assert.deepEqual(trackingIssueRecovery(['CREATED','TO_PICKUP','LOADING','ISSUE'],available),{last:'LOADING',recommended:'IN_TRANSIT'});
+ assert.deepEqual(trackingIssueRecovery(['LOADING','IN_TRANSIT','ISSUE','LOADING','ISSUE'],available),{last:'LOADING',recommended:'IN_TRANSIT'});
+ assert.deepEqual(trackingIssueRecovery(['LOADING','ISSUE'],['TO_PICKUP','LOADING','UNLOADING']),{last:'LOADING',recommended:'LOADING'});
+ assert.deepEqual(trackingIssueRecovery(['CREATED','ISSUE'],available),{last:'CREATED',recommended:'TO_PICKUP'});
+ assert.deepEqual(trackingIssueRecovery(['IN_TRANSIT','ISSUE'],[]),{last:'IN_TRANSIT',recommended:null});
+ assert.deepEqual(trackingIssueRecovery(['ISSUE'],available),{last:null,recommended:null});
 });

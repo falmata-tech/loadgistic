@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {expect as baseExpect,test} from './browser-test';
-import {expectBalancedProviderHomeTabs,expectFleetPhoneRows} from './provider-home-tabs-helper';
+import {openNativeManageVehicles,expectFleetPhoneRows} from './provider-home-tabs-helper';
 import {createAuditUser,choosePersonalUsername,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
@@ -85,9 +85,13 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await documents.locator('input[name="file"]').setInputFiles({name:'synthetic-ownership.png',mimeType:'image/png',buffer:readFileSync('public/icon-192.png')});await documents.getByRole('button',{name:'Submit for review',exact:true}).click({noWaitAfter:true});await expect(page.locator('.alert.success')).toBeVisible();
   const request=checked(await service.from('verification_requests').select('id,storage_path,status').eq('submitted_by',owned.ownerId).eq('subject_id',truckId).eq('document_name',name).single());owned.requestIds.push(request.id);owned.paths.push(request.storage_path.replace('supabase://verification/',''));manifest();expect(request.status).toBe('PENDING');return request;
  }
- async function seeHistory(truckId:string,name:string,status:'PENDING'|'REJECTED'|'APPROVED',note?:string){
+ async function seeHistory(truckId:string,name:string,status:'PENDING'|'REJECTED'|'APPROVED',note?:string,capture?:string){
   const documents=await openDocuments(truckId,false);
-  const row=documents.locator('.request-history-row').filter({has:page.getByText(name,{exact:true})});await expect(row).toHaveCount(1);await expect(row.locator(`.status.${status.toLowerCase()}`)).toBeVisible();if(note)await expect(row.getByText(note,{exact:true})).toBeVisible();return documents;
+  await documents.getByRole('button',{name:'Submitted documents',exact:true}).click();
+  const history=page.getByRole('dialog',{name:'Submitted documents',exact:true});
+  const row=history.locator('.request-history-row').filter({has:page.getByText(name,{exact:true})});await expect(row).toHaveCount(1);await expect(row.locator(`.status.${status.toLowerCase()}`)).toBeVisible();if(note)await expect(row.getByText(note,{exact:true})).toBeVisible();
+  if(capture)await page.screenshot({path:info.outputPath(capture),fullPage:true});
+  await history.getByRole('button',{name:'Close',exact:true}).click();return documents;
  }
  async function seePending(truckId:string,name:string){
   await seeHistory(truckId,name,'PENDING');await page.getByRole('button',{name:'Submit verification',exact:true}).click();const documents=page.getByRole('dialog',{name:'Submit verification',exact:true});await expect(documents.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.',{exact:true})).toBeVisible();await expect(documents.locator('select[name="verificationType"] option[value="VEHICLE_OWNERSHIP"]')).toHaveCount(0);return documents;
@@ -115,15 +119,38 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   const setup=page.getByTestId('provider-details-form');await expect(setup).toBeVisible();owned.ownerId=checked(await service.from('profiles').select('id').eq('email',email).single()).id;manifest();await expect(setup.getByRole('radio')).toHaveCount(0);await setup.getByLabel('Account name',{exact:true}).fill('Provider fleet test');await setup.getByLabel('Transporter profile username',{exact:true}).fill(`provider-owner-${nonce}`);await setup.getByLabel('First name',{exact:true}).fill('Provider');await setup.getByLabel('Last / father name',{exact:true}).fill('Private family');await setup.getByLabel('Account phone',{exact:true}).fill('+251900000011');
   await checkpoint('SIGNUP_DRIVING');
   const driving=setup.getByRole('checkbox',{name:/^I drive a vehicle/});await setup.locator('label.rich-toggle').click();await expect(driving).toBeChecked();
-  await checkpoint('SIGNUP_SUBMIT');await setup.getByRole('button',{name:'Create transporter workspace',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'My capacity',exact:true})).toHaveAttribute('aria-current','page');
-  await expectBalancedProviderHomeTabs(page,page.getByRole('navigation',{name:'Home views'}),'link',['My capacity','Manage vehicles','Discover Transporters']);
+  await checkpoint('SIGNUP_SUBMIT');await setup.getByRole('button',{name:'Create transporter workspace',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','capacity');
+  await expect(page.getByRole('navigation',{name:'Home views'})).toHaveCount(0);
   await checkpoint('SIGNUP_HOME');
   owned.providerId=checked(await service.from('provider_profiles').select('id').eq('user_id',owned.ownerId).single()).id;manifest();
   await expect(page.locator('.driver-map-summary')).toBeVisible();await expect(page.getByText('Choose the vehicle you drive under Manage vehicles.',{exact:true})).toBeVisible();
   await checkpoint('TWO_DRAFTS');const first=await addTruck('OWNED','Provider first'),second=await addTruck('FINANCED','Provider second');
   const noImplicitAssignment=checked(await service.from('driver_vehicle_assignments').select('id').in('vehicle_id',owned.truckIds).eq('active',true));expect(noImplicitAssignment).toHaveLength(0);
-  await page.goto('/app/fleet',{waitUntil:'domcontentloaded'});const fleet=page.getByRole('region',{name:'Vehicles',exact:true});await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);await expect(fleet).toContainText('Provider first');await expect(fleet).toContainText('Provider second');await expect(fleet.getByText('Draft',{exact:true})).toHaveCount(2);for(const locale of ['en','am','om']){await page.locator('.language-picker select:visible').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));const rows=page.locator('article').filter({has:page.locator('a[href^="/app/fleet/"]')});await expect(rows.first().getByRole('link',{name:messages['View vehicle']||'View vehicle',exact:true})).toBeVisible();await expectFleetPhoneRows(page,rows);}await page.locator('.language-picker select:visible').selectOption('en');await page.screenshot({path:info.outputPath('provider-two-drafts.png'),fullPage:true});
-  await checkpoint('SELF_ASSIGNMENT');await assign(owned.ownerId,first);await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(page.getByTestId('capacity-summary')).toBeVisible();await expect(page.locator('.capacity-truck-bar')).toContainText('Provider first');await expect(page.locator('.capacity-truck-bar')).not.toContainText('Provider second');
+  await page.goto('/app/fleet',{waitUntil:'domcontentloaded'});
+  const fleet=page.getByRole('region',{name:'Vehicles',exact:true});
+  const rows=fleet.locator('article').filter({has:page.locator('a[href^="/app/fleet/"]')});
+  await expect(rows).toHaveCount(2);await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);
+  await expect(fleet).toContainText('Provider first');await expect(fleet).toContainText('Provider second');
+  // Count the publication badges, not the filter's separate Draft option.
+  await expect(rows.locator('span.status').filter({hasText:/^Draft$/})).toHaveCount(2);
+  for(const locale of ['en','am','om']){
+   await page.locator('.language-picker select:visible').selectOption(locale);await expect(page.locator('html')).toHaveAttribute('lang',locale);
+   const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
+   const localizedFleet=page.getByRole('region',{name:messages['Vehicles']||'Vehicles',exact:true});
+   const localizedRows=localizedFleet.locator('article').filter({has:page.locator('a[href^="/app/fleet/"]')});
+   await expect(localizedRows).toHaveCount(2);
+   await expect(localizedRows.first().getByRole('link',{name:messages['View vehicle']||'View vehicle',exact:true})).toBeVisible();
+   await expectFleetPhoneRows(page,localizedRows);
+  }
+  await page.locator('.language-picker select:visible').selectOption('en');await page.screenshot({path:info.outputPath('provider-two-drafts.png'),fullPage:true});
+  const roster=fleet.getByRole('form',{name:'Filter fleet vehicles'});
+  await roster.getByRole('searchbox',{name:'Search vehicles'}).fill('Isuzu provider second');
+  await roster.getByRole('combobox',{name:'Publication status'}).selectOption('DRAFT');
+  await roster.getByRole('button',{name:'Filter',exact:true}).click();
+  await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(1);
+  await expect(fleet).toContainText('Isuzu Provider second');await expect(fleet).not.toContainText('Isuzu Provider first');
+  await roster.getByRole('link',{name:'Clear filters',exact:true}).click();await expect(fleet.getByRole('link',{name:'View vehicle',exact:true})).toHaveCount(2);
+  await checkpoint('SELF_ASSIGNMENT');await assign(owned.ownerId,first);await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(page.getByTestId('capacity-summary')).toBeVisible();await expect(page.getByText('Provider first',{exact:true})).toHaveCount(0);await expect(page.getByText('Provider second',{exact:true})).toHaveCount(0);
   await checkpoint('EMPLOYEE');await page.goto('/app/fleet/drivers/new',{waitUntil:'domcontentloaded'});await page.getByLabel('Driver name',{exact:true}).fill(`Employee ${nonce}`);await page.getByLabel('Email',{exact:true}).fill(employeeEmail);await page.getByLabel('Contact phone',{exact:true}).fill('+251900000022');await page.getByRole('button',{name:'Add driver',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   owned.employeeId=checked(await service.from('profiles').select('id').eq('email',employeeEmail).single()).id;manifest();
   expect(checked(await service.auth.admin.getUserById(owned.employeeId)).user.email_confirmed_at).toBeFalsy();await assign(owned.employeeId,second);
@@ -149,7 +176,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await checkpoint('TRUST_LOGIN');await localSupportLogin(staff,owned.trustId);
   await checkpoint('REJECT_AND_RESUBMIT');const rejectedName=`Second ownership ${nonce}`,rejectNote='Synthetic proof names another truck. Upload the proof for this truck.';
   const rejected=await submitProof(second,rejectedName);await seePending(second,rejectedName);let row=await openReview(rejectedName);await row.getByRole('button',{name:'Review document',exact:true}).click();await row.getByLabel('Review note',{exact:true}).fill(rejectNote);await row.getByRole('button',{name:'Reject',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();
-  expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',rejected.id).single())).toMatchObject({status:'REJECTED',review_note:rejectNote});await seeHistory(second,rejectedName,'REJECTED',rejectNote);await page.screenshot({path:info.outputPath('provider-document-rejected.png'),fullPage:true});
+  expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',rejected.id).single())).toMatchObject({status:'REJECTED',review_note:rejectNote});await seeHistory(second,rejectedName,'REJECTED',rejectNote,'provider-document-rejected.png');
   const correctedName=`Second ownership corrected ${nonce}`,corrected=await submitProof(second,correctedName);expect(corrected.id).not.toBe(rejected.id);expect(corrected.storage_path).not.toBe(rejected.storage_path);await seePending(second,correctedName);await approveProof(correctedName,'Synthetic replacement source reviewed; exact relationship remains unconfirmed.');await seeHistory(second,correctedName,'APPROVED','Synthetic replacement source reviewed; exact relationship remains unconfirmed.');
   expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',rejected.id).single())).toMatchObject({status:'REJECTED',review_note:rejectNote});expect(checked(await service.from('provider_vehicle_authority_reviews').select('id').eq('source_request_id',corrected.id))).toHaveLength(0);
   await checkpoint('GENERIC_APPROVAL_IS_NOT_RELATIONSHIP');row=await openReview();const bytes=await staff.request.get(`/api/files/verification/${request.id}`);expect(bytes.status()).toBe(200);expect(await bytes.body()).toEqual(readFileSync('public/icon-192.png'));await row.getByRole('button',{name:'Review document',exact:true}).click();await row.getByLabel('Review note',{exact:true}).fill('Synthetic document approval; relationship checked separately');await row.getByRole('button',{name:'Approve',exact:true}).click();await expect(staff.locator('.alert.success')).toBeVisible();await seeHistory(first,`Ownership ${nonce}`,'APPROVED','Synthetic document approval; relationship checked separately');
@@ -167,7 +194,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await approveProof(replacementName,'Synthetic replacement proof reviewed; new exact relationship needs confirmation.');await seeHistory(first,replacementName,'APPROVED','Synthetic replacement proof reviewed; new exact relationship needs confirmation.');await confirmRelationship(replacementName);
   owned.authorityIds=checked(await service.from('provider_vehicle_authority_reviews').select('id').in('source_request_id',owned.requestIds)).map((item:{id:string})=>item.id);manifest();expect(owned.authorityIds).toHaveLength(2);await openOwnTruck(first);await expect(page.getByText('Ownership verified',{exact:true}).first()).toBeVisible();await seeHistory(first,`Ownership ${nonce}`,'APPROVED','Synthetic document approval; relationship checked separately');
   const retained=await page.request.get(`/api/files/verification/${request.id}`);expect(retained.status()).toBe(200);expect(await retained.body()).toEqual(readFileSync('public/icon-192.png'));await page.screenshot({path:info.outputPath('provider-document-replacement-approved.png'),fullPage:true});
-  await checkpoint('HOME_AND_WORKSPACE');await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(page.locator('.capacity-truck-bar')).toContainText('Provider first');await page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'Discover Transporters',exact:true}).click();await expect(page).toHaveURL(/\/app\/home\/market$/);await expect(page.getByTestId('transporter-directory')).toBeVisible();await page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'My capacity',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.locator('.capacity-truck-bar')).toContainText('Provider first');await page.screenshot({path:info.outputPath('provider-driving-home.png'),fullPage:true});
+  await checkpoint('HOME_AND_WORKSPACE');await page.goto('/app/home',{waitUntil:'domcontentloaded'});await expect(page.getByTestId('capacity-summary')).toBeVisible();await page.goto('/app/home/market');await expect(page.getByTestId('transporter-directory')).toBeVisible();await page.getByRole('navigation',{name:'Home views'}).getByRole('link',{name:'My capacity',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.getByTestId('capacity-summary')).toBeVisible();await page.screenshot({path:info.outputPath('provider-driving-home.png'),fullPage:true});
   if(info.project.name==='mobile-chromium'){
    await checkpoint('EXPO_OWNER_LOGIN');nativeContext=await browser.newContext({baseURL:'http://localhost:8084',viewport:{width:390,height:844},isMobile:true,hasTouch:true,permissions:['geolocation'],geolocation:{latitude:9.03,longitude:38.76},extraHTTPHeaders:{'x-forwarded-for':'127.0.0.245'}});boundActions(nativeContext);const native=await nativeContext.newPage();
    const nativePageErrors:Array<{abort:boolean}>=[];
@@ -187,15 +214,17 @@ test('Transport Provider publishes one unreviewed truck, manages document review
      fatalOverlayVisible:await native.getByText('Uncaught Error',{exact:true}).isVisible().catch(()=>false)});evidence();
    }
    async function expectNativeHome(){
-    await expect(native).toHaveURL('http://localhost:8084/account?tab=capacity');await expect(native.getByRole('tab',{name:'My capacity',exact:true})).toHaveAttribute('aria-selected','true');await expect(native.getByTestId('driver-home-map').filter({visible:true})).toHaveCount(1);
-    await expect(native.getByText('Isuzu Provider first',{exact:true}).filter({visible:true})).toHaveCount(1);
+    await expect(native).toHaveURL('http://localhost:8084/account?tab=capacity');await expect(native.getByTestId('provider-home-capacity').filter({visible:true})).toBeVisible();await expect(native.getByTestId('driver-home-map').filter({visible:true})).toHaveCount(1);
+    await expect(native.getByRole('button',{name:'Current capacity',exact:true}).filter({visible:true})).toBeVisible();
     const current=checked(await service.from('driver_vehicle_assignments').select('vehicle_id').eq('driver_user_id',owned.ownerId).eq('active',true)) as Array<{vehicle_id:string}>;expect(current).toEqual([{vehicle_id:first}]);
    }
    await native.goto('/account');await native.getByLabel('Email',{exact:true}).fill(email);const requested=Date.now();await native.getByRole('button',{name:'Send code',exact:true}).click();await expect(native.getByLabel('Sign-in code',{exact:true})).toBeVisible();await native.getByLabel('Sign-in code',{exact:true}).fill(await localMailpitNumericCode(email,requested,['Your Loadgistic sign-in code','Your Loadgistic signup code']));await native.getByRole('button',{name:'Sign in',exact:true}).last().click();await expectNativeHome();await captureNative('INITIAL_DRIVING_HOME');
-   await checkpoint('EXPO_FLEET');await native.getByRole('tab',{name:'Manage vehicles',exact:true}).click();await expect(native).toHaveURL('http://localhost:8084/account?tab=vehicles');
+   await checkpoint('EXPO_FLEET');await openNativeManageVehicles(native);await expect(native).toHaveURL('http://localhost:8084/account?tab=vehicles');
    await expect(native.getByRole('button',{name:/Manage vehicle: Isuzu Provider first/})).toBeVisible();
    await expect(native.getByRole('button',{name:/Manage vehicle: Isuzu Provider second/})).toBeVisible();
-   await expect(native.getByText('Live',{exact:true})).toHaveCount(2);
+   const nativeVehicleRows=native.getByRole('button',{name:/^Manage vehicle: Isuzu Provider (first|second) ·/});
+   await expect(nativeVehicleRows).toHaveCount(2);
+   await expect(nativeVehicleRows.getByText('Live',{exact:true})).toHaveCount(2);
    await native.getByRole('button',{name:/Manage vehicle: Isuzu Provider first/}).click();
    await native.getByRole('tab',{name:'Details',exact:true}).click();
    await expect(native.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
@@ -206,13 +235,13 @@ test('Transport Provider publishes one unreviewed truck, manages document review
    await expect(native.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
    await expect(native.getByText('Vehicle authority not verified',{exact:true}).filter({visible:true})).toHaveCount(1);
    await native.getByRole('button',{name:'Back to vehicles',exact:true}).click();
-   await native.getByRole('button',{name:'Add vehicle',exact:true}).click();await native.getByRole('button',{name:'I rent it or have permission to use it',exact:true}).click();await native.getByLabel('Make',{exact:true}).fill('Isuzu');await native.getByLabel('Model',{exact:true}).fill('Provider mobile');await native.getByLabel('Plate',{exact:true}).fill(`LOCAL-${nonce}-3`);await native.getByRole('button',{name:'Choose vehicle type',exact:true}).click();await native.getByRole('button',{name:'Mini box vehicle',exact:true}).last().click();
+   await native.getByRole('button',{name:'Add vehicle',exact:true}).click();await native.getByRole('button',{name:'I rent it or have permission to use it',exact:true}).click();await native.getByLabel('Make',{exact:true}).fill('Isuzu');await native.getByLabel('Model',{exact:true}).fill('Provider mobile');await native.getByLabel('Plate',{exact:true}).fill(`LOCAL-${nonce}-3`);await native.getByRole('button',{name:'Choose vehicle type',exact:true}).click();await native.getByRole('button',{name:'Mini Box Truck',exact:true}).last().click();
    const created=native.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet'&&response.request().method()==='POST');await native.getByRole('button',{name:'Add vehicle',exact:true}).click();const response=await created;expect(response.status()).toBe(200);const third=(await response.json()).id;expect(third).toMatch(uuid);owned.truckIds.push(third);manifest();expect(checked(await service.from('vehicles').select('publication_status,use_basis').eq('id',third).single())).toMatchObject({publication_status:'DRAFT',use_basis:'PERMISSION'});expect(checked(await service.from('driver_vehicle_assignments').select('id').eq('vehicle_id',third).eq('active',true))).toHaveLength(0);
    await native.getByRole('button',{name:/Manage vehicle: Isuzu Provider mobile/}).click();await native.getByRole('tab',{name:'Details',exact:true}).click();
    await expect(native.getByRole('button',{name:'Go live',exact:true})).toBeEnabled();await native.screenshot({path:info.outputPath('provider-expo-fleet.png')});
-   await checkpoint('EXPO_RETURN_HOME');await native.getByRole('tab',{name:'My capacity',exact:true}).click();await captureNative('BEFORE_RETURN_HOME_ASSERTIONS');
+   await checkpoint('EXPO_RETURN_HOME');await native.getByRole('tab',{name:'Home',exact:true}).click();await captureNative('BEFORE_RETURN_HOME_ASSERTIONS');
    try{await expectNativeHome();}catch(error){await captureNative('RETURN_HOME_FAILURE');throw error;}await captureNative('AFTER_RETURN_HOME_ASSERTIONS');
-   await checkpoint('EXPO_SWITCH_AREAS');await native.getByRole('tab',{name:'Discover Transporters',exact:true}).click();await expect(native).toHaveURL('http://localhost:8084/account?tab=market');await expect(native.getByTestId('transporter-directory')).toBeVisible();await native.getByRole('tab',{name:'My capacity',exact:true}).click();await expectNativeHome();const drivingHomeUrl=native.url();await native.getByRole('tab',{name:'Home',exact:true}).click();await expect(native).toHaveURL(drivingHomeUrl);await expectNativeHome();await captureNative('RETURN_WORKSPACE');await native.screenshot({path:info.outputPath('provider-expo-driving-home.png')});
+   await checkpoint('EXPO_SWITCH_AREAS');await native.goto('/account?tab=market');await expect(native).toHaveURL('http://localhost:8084/account?tab=market');await expect(native.getByTestId('transporter-directory')).toBeVisible();await native.getByRole('tab',{name:'Home',exact:true}).click();await expectNativeHome();const drivingHomeUrl=native.url();await native.getByRole('tab',{name:'Home',exact:true}).click();await expect(native).toHaveURL(drivingHomeUrl);await expectNativeHome();await captureNative('RETURN_WORKSPACE');await native.screenshot({path:info.outputPath('provider-expo-driving-home.png')});
   }
   complete=true;await checkpoint('COMPLETE');
  }catch(error){primaryFailure=error;primaryStage=stage;throw error;}finally{

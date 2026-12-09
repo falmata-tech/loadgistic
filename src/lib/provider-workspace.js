@@ -18,12 +18,12 @@ export function providerWorkspaceCapabilities(user) {
 export function providerHomeTabs({drivesTruck,canManageFleet}) {
   return [
     ...(drivesTruck ? [{id:'capacity',label:'My capacity'}] : []),
-    ...(canManageFleet ? [{id:'vehicles',label:'Manage vehicles'}] : []),
-    {id:'market',label:'Discover Transporters'}
+    ...(canManageFleet ? [{id:'vehicles',label:'Manage vehicles'}] : [])
   ];
 }
 
 export function providerHomeTab(capabilities,requested) {
-  const tabs=providerHomeTabs(capabilities);
-  return tabs.find(tab=>tab.id===requested)?.id||(capabilities.drivesTruck?'capacity':capabilities.canManageFleet?'vehicles':'market');
+  if(requested==='market')return requested;
+  const views=providerHomeTabs(capabilities);
+  return views.find(tab=>tab.id===requested)?.id||views[0]?.id||'network';
 }

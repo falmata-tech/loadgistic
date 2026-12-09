@@ -38,7 +38,7 @@ function PlaceSequenceEditor({items,setItems,name,refName,min,label}:{items:Edit
   </div>;
 }
 
-export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,current,location,allowDeviceLocation,locationSetup,reviewEvent,onPlanningChange,onBusyChange,onSaved,onCancel}:{section:'CAPACITY'|'SHARING';vehicleId:string;hasAssignedDriver:boolean;current?:CapacitySnapshot|null;location:DriverLocation|null;allowDeviceLocation:boolean;locationSetup?:string;reviewEvent?:string;onPlanningChange?:(open:boolean)=>void;onBusyChange:(busy:boolean)=>void;onSaved:()=>void;onCancel:()=>void}){
+export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,current,location,allowDeviceLocation,locationSetup,reviewEvent,onPlanningChange,onBusyChange,onSaved,onCancel,onRecheck}:{section:'CAPACITY'|'SHARING';vehicleId:string;hasAssignedDriver:boolean;current?:CapacitySnapshot|null;location:DriverLocation|null;allowDeviceLocation:boolean;locationSetup?:string;reviewEvent?:string;onPlanningChange?:(open:boolean)=>void;onBusyChange:(busy:boolean)=>void;onSaved:()=>void;onCancel:()=>void;onRecheck?:()=>void}){
   const {t}=useTranslation();
   const [status,setStatus]=React.useState(current?.status||'EMPTY');
   const [openedReview]=React.useState(reviewEvent),[openedReport]=React.useState(current?.id??null);
@@ -52,6 +52,7 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
   const [radius,setRadius]=React.useState(nextCapacityPrivacyRadius(location?.radius));
   const [busy,setBusy]=React.useState(false);
   const [error,setError]=React.useState('');
+  const [needsReview,setNeedsReview]=React.useState(false);
   const submitting=React.useRef(false);
   const onDuty=status!=='OFF_DUTY';
   const needsCoverage=current?.availability_geometry!=='ROUTE'||current.status==='OFF_DUTY'
@@ -75,11 +76,11 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
     finally{submitting.current=false;setBusy(false);onBusyChange(false);}
   }
   async function save(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault();if(submitting.current||invalidCoverage)return;
+    event.preventDefault();if(submitting.current||invalidCoverage||needsReview)return;
     const form=event.currentTarget;
     submitting.current=true;setBusy(true);onBusyChange(true);setError('');
     try{await submitCapacityForm(form);onSaved();}
-    catch(reason){setError(reason instanceof Error?reason.message:'Changes could not be saved. Please try again.');}
+    catch(reason){if(reason instanceof Error&&'capacityRecovery' in reason){if(reason.capacityRecovery==='DENIED'){(onRecheck||onCancel)();return;}if(reason.capacityRecovery==='CHECK')setNeedsReview(true);}setError(reason instanceof Error?reason.message:'Changes could not be saved. Please try again.');}
     finally{submitting.current=false;setBusy(false);onBusyChange(false);}
   }
   return <><form action="/api/capacity" method="post" onSubmit={save} className="capacity-signal-form" data-testid="capacity-form">
@@ -129,8 +130,8 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
         {waitingForDriverLocation?<p className="alert warning"><Text message={locationSetup||"Waiting for the assigned driver’s first Phone report"}/></p>:null}
         {needsLocation?<section className="capacity-signal-group"><h3><MapPin aria-hidden="true"/><Text message="Vehicle location"/></h3><p className="meta"><Text message="A Driver location is needed to publish this vehicle."/></p><label htmlFor="new-location-radius"><Text message="Approximate location radius"/><select id="new-location-radius" value={radius} onChange={event=>{setRadius(Number(event.target.value));setCaptured(null);}}>{capacityPrivacyRadii('BOTH').map(value=><option key={value} value={value}>{value}<Text message=" km"/></option>)}</select></label><button type="button" className="button secondary" onClick={capture}><RefreshCw aria-hidden="true"/>{captured?<Text message="Refresh location"/>:<Text message="Use my location"/>}</button>{captured?<p role="status" className="meta"><Text message="Location ready · within "/>{captured.radius}<Text message=" km"/></p>:null}</section>:null}
       </fieldset>
-      {error?<p className="alert error" role="alert"><FeedbackText message={error} fallback="Changes could not be saved. Please try again."/></p>:null}
     </div>
-    <footer className="capacity-signal-dialog-footer"><button type="button" className="button secondary" disabled={busy} onClick={onCancel}><Text message="Cancel"/></button><button className="button" disabled={busy||waitingForDriverLocation||(onDuty&&!hasAssignedDriver)||Boolean(invalidCoverage)||(needsLocation&&!draftLocation)}><Save aria-hidden="true"/>{busy?<Text message="Saving…"/>:<Text message="Save"/>}</button></footer>
-  </form>{section==='CAPACITY'&&hasAssignedDriver&&current&&current.status!=='OFF_DUTY'?<TripPlanEditor key={vehicleId} vehicle={vehicleId} onStart={onSaved} onOpenChange={onPlanningChange}/>:null}</>;
+    {error?<p className="alert error capacity-save-feedback" role="alert"><FeedbackText message={error} fallback="Changes could not be saved. Please try again."/></p>:null}
+    <footer className={'capacity-signal-dialog-footer'+(needsReview?' capacity-recovery-footer':'')}><button type="button" className="button secondary" disabled={busy} onClick={onCancel}><Text message="Cancel"/></button>{needsReview?<button type="button" className="button" disabled={busy} onClick={onRecheck||onCancel}><RefreshCw aria-hidden="true"/><Text message="Refresh"/></button>:null}<button className="button" disabled={busy||needsReview||waitingForDriverLocation||(onDuty&&!hasAssignedDriver)||Boolean(invalidCoverage)||(needsLocation&&!draftLocation)}><Save aria-hidden="true"/>{busy?<Text message="Saving…"/>:<Text message="Save"/>}</button></footer>
+  </form>{!needsReview&&section==='CAPACITY'&&hasAssignedDriver&&current&&current.status!=='OFF_DUTY'?<TripPlanEditor key={vehicleId} vehicle={vehicleId} currentEndsAt={current.journey_end_at} onStart={onSaved} onOpenChange={onPlanningChange}/>:null}</>;
 }

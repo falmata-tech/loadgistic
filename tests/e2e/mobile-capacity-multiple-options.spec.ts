@@ -1,10 +1,15 @@
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
+import {calendarDay,todayDate} from '../../src/lib/date-calendar';
+import {capacityJourneyTime} from '../../src/lib/capacity-journey.js';
+import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import sharp from 'sharp';
+import {writeFileSync} from 'node:fs';
 
 const csv='Cargo van,Mini Box Truck';
-const selectedConfigurationLabels=['Cargo van','Mini box vehicle'];
+const expoPreview='http://localhost:8084';
+const selectedConfigurationLabels=['Cargo van','Mini Box Truck'];
 async function configs(page:Page,info?:{outputPath:(name:string)=>string}){
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
  await expect.poll(()=>page.locator('[role="checkbox"] img[src*="/vehicle-configurations/"]').evaluateAll((images,count)=>images.length===count&&images.every(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0),VEHICLE_CONFIGURATIONS.length),{timeout:30_000}).toBe(true);
@@ -22,6 +27,7 @@ async function configs(page:Page,info?:{outputPath:(name:string)=>string}){
  }
  await expect(page.getByRole('button',{name:'Close',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Close',exact:true}).click();await expect(page.getByRole('button',{name:'2 vehicle types',exact:true})).toBeVisible();
+ await expect(page.getByTestId('selected-vehicle-type-names')).toHaveText(selectedConfigurationLabels.join(' · '));
 }
 async function checkControls(page:Page){
  for(const label of ['Close filters','Reset vehicle filters','Show vehicles']){
@@ -43,7 +49,7 @@ async function mapPainted(page:Page){
 
 test('Expo cargo van selection loads its photo and matching public vehicles',async({page},info)=>{
  test.setTimeout(90_000);
- await page.goto('http://localhost:8084/?view=private');
+ await page.goto(expoPreview+'/?view=private');
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'All vehicle types',exact:true}).click();
  const car=page.getByRole('checkbox',{name:'Cargo van',exact:true});
@@ -71,7 +77,7 @@ test('Expo cargo van selection loads its photo and matching public vehicles',asy
 test('Expo multi-option controls keep drafts and submit canonical groups plus document filters on narrow phones',async({page},info)=>{
  test.setTimeout(120_000);const requests:URL[]=[];
  page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?view=private&q=Preserved%20people%20draft');
+ await page.setViewportSize({width:390,height:844});await page.goto(expoPreview+'/?view=private&q=Preserved%20people%20draft');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();await configs(page,info);
  await page.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
@@ -86,7 +92,8 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
   await page.screenshot({path:info.outputPath(`native-multiple-filter-draft-${width}.png`),scale:'css'});
   await page.getByRole('button',{name:'Vehicle',exact:true}).scrollIntoViewIfNeeded();
   await page.screenshot({path:info.outputPath(`native-multiple-filter-top-${width}.png`),scale:'css'});
-  const summary=page.getByRole('button',{name:'2 vehicle types',exact:true});await summary.scrollIntoViewIfNeeded();await expect(summary.locator('..').locator('img')).toHaveCount(2);
+  const summary=page.getByRole('button',{name:'2 vehicle types',exact:true});await summary.scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('selected-vehicle-type-names')).toHaveText(selectedConfigurationLabels.join(' · '));
   await page.screenshot({path:info.outputPath(`native-multiple-configurations-selected-${width}.png`),scale:'css'});
  }
  const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&!url.searchParams.has('loadType')&&Object.entries(expected).every(([key,value])=>url.searchParams.get(key)===value&&url.searchParams.getAll(key).length===1);});
@@ -100,9 +107,9 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
 });
 
 test('Expo route and nearby filters use the same ranges and defaults as web',async({page,context},info)=>{
- test.setTimeout(120_000);await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:8084'});await context.setGeolocation({latitude:9.03,longitude:38.74});
+ test.setTimeout(120_000);await context.grantPermissions(['geolocation'],{origin:expoPreview});await context.setGeolocation({latitude:9.03,longitude:38.74});
  const requests:URL[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/public/capacity')requests.push(url);});
- await page.setViewportSize({width:390,height:844});await page.goto('http://127.0.0.1:8084/?view=private');
+ await page.setViewportSize({width:390,height:844});await page.goto(expoPreview+'/?view=private');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await mapPainted(page);
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await page.getByRole('button',{name:'Vehicle location',exact:true}).click();
@@ -135,9 +142,131 @@ test('Expo route and nearby filters use the same ranges and defaults as web',asy
 
 test('Expo private Capacity requires an account instead of an email code',async({page})=>{
  await page.setViewportSize({width:390,height:844});
- await page.goto('http://127.0.0.1:8084/capacity?view=private');
+ await page.goto(expoPreview+'/capacity?view=private');
  await expect(page.getByLabel('Email verification code')).toHaveCount(0);
  const denied=await page.request.get('/api/mobile/visitor/capacity/signals');
  expect(denied.status()).toBe(410);
  expect(await denied.json()).toMatchObject({error:{code:'ACCOUNT_REQUIRED'}});
+});
+
+test('Expo filter layouts preserve the map and fit full journey controls at 320 pixels',async({page},info)=>{
+ test.setTimeout(120_000);
+ await page.setViewportSize({width:320,height:640});
+ await page.goto(expoPreview+'/?view=directory');
+ const directory=page.getByTestId('transporter-directory');
+ await expect(directory.locator('[data-marker-id]').first()).toBeVisible({timeout:45_000});
+ await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+ const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});
+ await search.fill('blueline');
+ await expect(directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true})).toBeVisible();
+ const searchElement=await search.elementHandle();
+ const directoryMap=directory.locator('.maplibregl-canvas'),originalMapBox=await directoryMap.boundingBox();
+ await directory.getByRole('button',{name:'Filters',exact:true}).click();
+ const directoryPanel=page.getByTestId('directory-filters');
+ await expect(directoryPanel.getByRole('heading',{name:'Filters',exact:true})).toBeVisible();
+ const mapBox=await directoryMap.boundingBox(),directoryBox=await directoryPanel.boundingBox();
+ expect(mapBox).toEqual(originalMapBox);
+ expect(directoryBox!.y-mapBox!.y).toBeGreaterThanOrEqual(28);
+ expect(await searchElement!.evaluate(input=>input.isConnected&&input.getBoundingClientRect().height>0)).toBe(true);
+ await expect(page.getByTestId('directory-filter-backdrop')).toHaveCSS('background-color','rgba(11, 29, 58, 0.12)');
+ await expect(directoryPanel.getByRole('button',{name:/^Show results/})).toBeInViewport();
+ await page.screenshot({path:info.outputPath('discover-filters-map-context-320.png'),scale:'css',animations:'disabled'});
+ await directoryPanel.getByRole('button',{name:'Close',exact:true}).click();
+ await expect(directory.getByRole('button',{name:'Filters',exact:true})).toBeFocused();
+ await expect(search).toHaveValue('blueline');
+
+ await page.goto(expoPreview+'/?view=private');
+ const dispatch=page.getByTestId('capacity-map-workspace');
+ const dispatchCanvas=dispatch.locator('.maplibregl-canvas');
+ await expect(dispatchCanvas).toBeVisible({timeout:45_000});await mapPainted(page);
+ const originalDispatchMap=await dispatchCanvas.boundingBox(),originalDispatchCanvas=await dispatchCanvas.elementHandle();
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
+ const panel=page.getByTestId('dispatch-filter-dialog');
+ await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
+ // Modal's fade must finish before judging map context or pointer stacking.
+ await expect.poll(()=>panel.evaluate(element=>{
+  for(let current:Element|null=element;current;current=current.parentElement){
+   if(Number(getComputedStyle(current).opacity)!==1)return false;
+   if(current.getAnimations().some(animation=>animation.playState==='running'||animation.pending))return false;
+  }
+  return true;
+ })).toBe(true);
+ const panelBox=await panel.boundingBox(),dispatchMap=await dispatchCanvas.boundingBox();
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toHaveCount(0);
+ expect(await originalDispatchCanvas!.evaluate(element=>element.isConnected)).toBe(true);
+ const geometry=await panel.evaluate(element=>{
+  const ancestors=[];
+  for(let current:Element|null=element;current;current=current.parentElement){
+   const style=getComputedStyle(current),box=current.getBoundingClientRect();
+   ancestors.push({tag:current.tagName,role:current.getAttribute('role'),testId:current.getAttribute('data-testid'),
+    x:box.x,y:box.y,width:box.width,height:box.height,opacity:style.opacity,zIndex:style.zIndex,position:style.position});
+  }
+  return {ancestors};
+ });
+ const pointer=[];
+ for(const [name,target] of [['heading',panel.getByRole('heading',{name:'Vehicle filters',exact:true})],['submit',panel.getByRole('button',{name:'Show vehicles',exact:true})]] as const){
+  const box=await target.boundingBox();expect(box).not.toBeNull();
+  const owned=await panel.evaluate((element,point)=>element.contains(document.elementFromPoint(point.x,point.y)),{x:box!.x+box!.width/2,y:box!.y+box!.height/2});
+  pointer.push({name,box,owned});
+ }
+ writeFileSync(info.outputPath('dispatch-filter-geometry.json'),JSON.stringify({viewport:page.viewportSize(),originalMap:originalDispatchMap,map:dispatchMap,panel:panelBox,...geometry,pointer},null,2));
+ await page.screenshot({path:info.outputPath('dispatch-filters-settled-before-geometry-320.png'),scale:'css',animations:'disabled'});
+ expect(panelBox!.y-dispatchMap!.y).toBeGreaterThanOrEqual(28);
+ await expect(page.getByTestId('dispatch-filter-backdrop')).toHaveCSS('background-color','rgba(11, 29, 58, 0.12)');
+ await checkControls(page);
+ await page.screenshot({path:info.outputPath('dispatch-filters-map-context-320.png'),scale:'css'});
+ await panel.getByRole('button',{name:'Close filters',exact:true}).click();
+ await expect(panel).toHaveCount(0);
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ expect(await originalDispatchCanvas!.evaluate(element=>element.isConnected)).toBe(true);
+ await expect.poll(()=>dispatchCanvas.boundingBox()).toEqual(originalDispatchMap);
+ await dispatchCanvas.click({trial:true});
+ await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
+ await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
+ await panel.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
+ const zone='Africa/Addis_Ababa',day=todayDate(new Date(),zone);
+ const {label:dateLabel,ethiopian}=calendarDay(day,'en',{timeZone:zone});
+ const calendarLabel=ethiopian?`${dateLabel}, Ethiopian calendar: ${ethiopian.label}`:dateLabel;
+ for(const [bound,clockLabel,hour,minute,period] of [['Depart after','Departure (EAT)','9','10','AM'],['Arrive by','Arrival (EAT)','4','40','PM']] as const){
+  await panel.getByRole('button',{name:bound+': Choose date',exact:true}).click();
+  const calendar=page.getByTestId('journey-calendar');
+  if(period==='AM')await calendar.getByRole('button',{name:'Month',exact:true}).click();
+  const dayButton=calendar.getByRole('button',{name:calendarLabel,exact:true});
+  await expect(dayButton).toBeVisible();
+  if(period==='AM'){
+   const cell=await dayButton.boundingBox();expect(cell!.width).toBeGreaterThanOrEqual(43.95);expect(cell!.height).toBeGreaterThanOrEqual(44);
+   await page.screenshot({path:info.outputPath('dispatch-journey-calendar-320.png'),scale:'css',animations:'disabled'});
+  }
+  await dayButton.click();
+  await expect(panel.getByRole('button',{name:bound+': '+dateLabel,exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:clockLabel+': Choose time',exact:true}).click();
+  const clock=page.getByTestId('journey-clock');
+  for(const [label,value] of [['Hour',hour],['Minute',minute]]){
+   const input=clock.getByRole('textbox',{name:label,exact:true});
+   await input.click();await expect(input).toBeFocused();
+   await input.press('ControlOrMeta+a');await input.pressSequentially(value);
+   await expect(input).toHaveValue(value);
+  }
+  await clock.getByRole('radio',{name:period,exact:true}).click();
+  for(const action of [period,'Apply']){
+   const target=clock.getByRole(action===period?'radio':'button',{name:action,exact:true});
+   const targetBox=await target.boundingBox();expect(targetBox!.width).toBeGreaterThanOrEqual(44);expect(targetBox!.height).toBeGreaterThanOrEqual(44);
+   await expect(target).toBeInViewport();
+  }
+  if(period==='PM')await page.screenshot({path:info.outputPath('dispatch-journey-clock-320.png'),scale:'css',animations:'disabled'});
+  const apply=clock.getByRole('button',{name:'Apply',exact:true});
+  await expect(apply).toBeEnabled();await apply.click();
+  await expect(panel.getByRole('button',{name:clockLabel+`: ${hour}:${minute} ${period}`,exact:true})).toBeVisible();
+ }
+ await checkControls(page);
+ await page.screenshot({path:info.outputPath('dispatch-journey-bounds-320.png'),scale:'css'});
+ const applied=page.waitForResponse(response=>{
+  const url=new URL(response.url());
+  return url.pathname==='/api/public/capacity'&&url.searchParams.get('departAfter')===capacityJourneyTime(day+'T09:10')&&url.searchParams.get('arriveBy')===capacityJourneyTime(day+'T16:40');
+ });
+ await panel.getByRole('button',{name:'Show vehicles',exact:true}).click();
+ expect((await applied).ok()).toBe(true);
+ await expect(panel).toHaveCount(0);
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
 });

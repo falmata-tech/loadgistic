@@ -20,10 +20,14 @@ export function createTrackingSessionController(port:Port){
   reading=task;try{return await task;}finally{if(reading===task)reading=null;}
  }
  return{snapshot,clear,read,matchesLink:(link:unknown)=>valid()&&openedLink===trackingLinkToken(link,port.development===true),
-  async open(link:unknown,code:unknown){
+  async recordReopen(sessionId:string,openId:string){
+   if(!token||!snapshot().session||sessionId!==id)return;
+   await port.request('/api/tracking/activity',{body:{action:'GUEST_OPEN',sessionId,openId},trackingGrant:token});
+  },
+  async open(link:unknown,code:unknown,openId?:string){
    const linkToken=trackingLinkToken(link,port.development===true),secret=trackingAccessCode(code);if(!linkToken||!secret)throw Error('Enter the Tracking link and its separate 8-character code.');
    await clear('');const version=++epoch,started=port.now();
-   const access=trackingData(await port.request('/api/tracking/access',{body:{linkToken,code:secret}}),trackingSessionAccessSchema);
+   const access=trackingData(await port.request('/api/tracking/access',{body:{linkToken,code:secret,...(openId?{openId}:{})}}),trackingSessionAccessSchema);
    const view=guestTrackingView(access.session),end=Math.min(Date.parse(access.expiresAt),started+trackingAccessLifetimeMs);
    if(!/^[A-Za-z0-9._-]{1,4096}$/.test(access.grant)||!Number.isFinite(end)||end<=port.now())throw Error('Tracking access expired. Check your device time and try again.');
    if(version!==epoch||!foreground)return;

@@ -4,6 +4,29 @@ const cross=(a,b)=>a.x*b.y-a.y*b.x;
 const difference=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
 const dot=(a,b)=>a.x*b.x+a.y*b.y;
 
+/** Pick the one nearest visible line in screen pixels. Equal or practically
+ * indistinguishable candidates stay available through their labeled controls.
+ * @param {PixelPoint} point
+ * @param {{points:PixelPoint[],closed?:boolean}[]} paths
+ * @param {number} radius
+ */
+export function nearestSignalPathIndex(point,paths,radius=22){
+  let nearest=-1,first=Infinity,second=Infinity;
+  paths.forEach(({points,closed},index)=>{
+    if(points.length<2)return;
+    let distance=Infinity;
+    for(let end=1;end<points.length+(closed?1:0);end++){
+      const start=points[end-1],segment=difference(points[end%points.length],start),target=difference(point,start);
+      const lengthSquared=dot(segment,segment);
+      const along=lengthSquared?Math.max(0,Math.min(1,dot(target,segment)/lengthSquared)):0;
+      distance=Math.min(distance,Math.hypot(target.x-segment.x*along,target.y-segment.y*along));
+    }
+    if(distance<first){second=first;first=distance;nearest=index;}
+    else second=Math.min(second,distance);
+  });
+  return first<=radius&&second-first>0.5?nearest:-1;
+}
+
 /** Keep ordinary 6px lanes near their source at world zoom. Bound joins separately.
  * @param {number} zoom
  * @param {number} tileSize Native MapLibre uses 512; Leaflet uses 256.
@@ -42,7 +65,7 @@ export function signalLaneDisplay(mapZoom,offset,closed=false,tileSize=512){
 }
 
 /** Choose a bounded lane against parallel portions of already-rendered signals. */
-function clearLane(a,b,normal,preferred,references){
+function clearLane(a,b,normal,preferred,references,minimum,maximum){
   const delta=difference(b,a),length=Math.hypot(delta.x,delta.y);
   const unit={x:delta.x/length,y:delta.y/length};
   const ranges=[];
@@ -60,7 +83,11 @@ function clearLane(a,b,normal,preferred,references){
   if(!ranges.length)return preferred;
   const clearance=lane=>Math.min(...ranges.map(({min,max})=>lane<min?min-lane:lane>max?lane-max:0));
   if(clearance(preferred)>=12-1e-6)return preferred;
-  const candidates=[...new Set([preferred,-preferred,6,-6,12,-12,18,-18,24,-24])].sort((a,b)=>Math.abs(a)-Math.abs(b)||Math.abs(a-preferred)-Math.abs(b-preferred));
+  // Score positions we can actually render. At a fitted zoom two outer lanes
+  // can leave the center open even when the full spacing is infeasible.
+  const candidates=[...new Set([preferred,-preferred,0,6,-6,12,-12,18,-18,24,-24]
+    .map(lane=>Math.max(minimum,Math.min(maximum,lane))))]
+    .sort((a,b)=>Math.abs(a)-Math.abs(b)||Math.abs(a-preferred)-Math.abs(b-preferred));
   return candidates.find(lane=>clearance(lane)>=12-1e-6)??candidates.reduce((best,lane)=>clearance(lane)>clearance(best)?lane:best,preferred);
 }
 
@@ -90,15 +117,15 @@ export function offsetSignalPath(points,offset,closed=false,references=[],maximu
   const area=ring?source.reduce((sum,p,i)=>sum+cross(p,source[(i+1)%source.length]),0):0;
   const perimeter=ring?source.reduce((sum,p,i)=>{const q=source[(i+1)%source.length];return sum+Math.hypot(p.x-q.x,p.y-q.y);},0):0;
   // Reduce the inward lane for tiny areas instead of inverting their boundary.
-  const preferred=ring&&offset<0?-Math.min(-offset,Math.abs(area)/(4*perimeter||1)):offset;
+  const minimum=ring?-Math.min(maximum,Math.abs(area)/(4*perimeter||1)):-maximum;
+  const preferred=Math.max(minimum,Math.min(maximum,offset));
   const first=source[0],last=source.at(-1);
   const direction=ring?(area>=0?-1:1):(first.x<last.x||(first.x===last.x&&first.y<=last.y)?1:-1);
   const segments=source.slice(0,ring?source.length:-1).map((a,index)=>{
     const b=source[(index+1)%source.length],delta=difference(b,a),length=Math.hypot(delta.x,delta.y);
     const unit={x:delta.x/length,y:delta.y/length};
     const normal={x:-unit.y*direction,y:unit.x*direction};
-    const desired=references.length?clearLane(a,b,normal,preferred,references):preferred;
-    const lane=Math.max(-maximum,Math.min(maximum,desired));
+    const lane=references.length?clearLane(a,b,normal,preferred,references,minimum,maximum):preferred;
     const shift=p=>({x:p.x+normal.x*lane,y:p.y+normal.y*lane});
     return{start:shift(a),end:shift(b),unit,lane};
   });

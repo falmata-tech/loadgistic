@@ -17,7 +17,7 @@ begin
   insert into auth.users(id,email,email_confirmed_at,last_sign_in_at,raw_user_meta_data) values(uid,'synthetic-business-'||uid||'@example.test',now(),now(),'{}');
  end loop;
  insert into auth.users(id,email,raw_user_meta_data) values(unverified_id,'synthetic-business-'||unverified_id||'@example.test','{}');
- update public.profiles set active=true,role='TRANSPORTER' where id=owner_id;
+ update public.profiles set active=true,role='TRANSPORTER',first_name='Synthetic' where id=owner_id;
  update public.profiles set active=true,role='DRIVER' where id in(staff_id,foreign_id);
  update public.profiles set active=true,role='ADMIN' where id=platform_id;
  before_profile:=(select to_jsonb(p) from public.profiles p where id=owner_id);
@@ -25,6 +25,16 @@ begin
  workspace:=(result->>'id')::uuid;
  perform pg_temp.assert_business(result->>'actorRole'='CUSTOMER' and result->>'membershipRole'='OWNER','CREATION_CONTEXT_WRONG');
  perform pg_temp.assert_business((select to_jsonb(p) from public.profiles p where id=owner_id)=before_profile,'PROVIDER_IDENTITY_CHANGED');
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=owner_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(owner_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  perform pg_temp.assert_business(public.business_workspace_permission(owner_id,workspace,'CAPACITY') and public.business_workspace_permission(owner_id,workspace,'OWNER'),'OWNER_ACCESS_MISSING');
  perform pg_temp.assert_business(not public.business_workspace_permission(foreign_id,workspace,'ACCESS'),'FOREIGN_BUSINESS_VISIBLE');
  other_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name',search_token||' Second','handle','test-ent-'||substr(foreign_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;

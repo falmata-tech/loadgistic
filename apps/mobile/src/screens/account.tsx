@@ -6,7 +6,6 @@ import {DriverHome} from './driver-home';
 import {hasPersonalTrackingAccount,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome} from '../navigation/destinations';
 import {providerHomeTab,providerHomeTabs} from '../../../../src/lib/provider-workspace.js';
 import {PublicCapacityHome} from './capacity';
-import {WorkspaceTabs} from '../components/workspace-task';
 import {ActionLink} from '../components/action-link';
 import {useLanguage} from '../localization/provider';
 import { AppLink } from '../components/app-link';
@@ -30,13 +29,14 @@ function loginContinuation(session:AccountSession,from:unknown,continuation?:unk
  if(target)return target;
  if((from==='workspaces'||from==='business-setup')&&(session.state!=='JOIN_FLEET'||session.user.businessWorkspaceEligible))return from==='business-setup'?'/workspaces?start=business':'/workspaces';
  if(session.state!=='ACTIVE')return '';
+ if(from==='partner-invite')return '/partner-invite';
  if(from==='support')return '/support';
  if(from==='capacity'&&session.user.role==='CUSTOMER'&&session.user.selectedBusinessWorkspace?.permissions.capacity)return '/?view=private';
  if(from==='tracking'&&(session.user.selectedBusinessWorkspace?.permissions.tracking||hasPersonalTrackingAccount(session)))return '/business-tracking';
  return '';
 }
 function completedSignInDestination(session:AccountSession,mode:'LOGIN'|'SIGNUP',audience:'BUSINESS'|'PROVIDER',from:unknown,continuation:unknown){
- const target=loginContinuation(session,from,continuation);
+ const target=mode==='SIGNUP'&&audience==='PROVIDER'&&from==='capacity'?'':loginContinuation(session,from,continuation);
  if(target)return target;
  if(from==='app-link'&&customerAppLinkTask(continuation)&&(session.state==='JOIN_FLEET'||session.state==='ACTIVE'))return customerAppLinkHref('/account',continuation);
  const businessSetup=mode==='SIGNUP'?audience==='BUSINESS':from==='capacity';
@@ -70,11 +70,13 @@ function ProviderHomeScreen({requested,capabilities,market}:{requested?:string;c
  const view=providerHomeTab(capabilities,requested);
  const [visited,setVisited]=useState<string[]>(()=>[view]);
  if(!visited.includes(view))setVisited([...visited,view]);
- const changeView=(next:string)=>{if(next!==view&&tabs.some(tab=>tab.id===next))router.setParams({tab:next});};
- return <View style={{flex:1,backgroundColor:'#fff'}}>
-  <WorkspaceTabs balanced value={view} items={tabs.map(tab=>({id:tab.id,message:tab.label}))} onChange={changeView}/>
-  {tabs.map(tab=>visited.includes(tab.id)?<HomePane key={tab.id} active={view===tab.id}>
-   {tab.id==='capacity'?<DriverHome active={view===tab.id}/>:tab.id==='vehicles'?<FleetScreen embeddedHome/>:<PublicCapacityHome key={JSON.stringify(market)} {...market} active={view===tab.id}/>}
+ if(view==='network')return <Redirect href="/network"/>;
+ const homeViews=[...tabs.map(tab=>tab.id),'market'];
+ const back=view==='market'?tabs[0]:undefined;
+ return <View testID={`provider-home-${view}`} style={{flex:1,backgroundColor:'#fff'}}>
+  {back?<View style={{alignItems:'flex-start',paddingHorizontal:10,paddingVertical:6}}><Button secondary message={back.id==='capacity'?'My capacity':'Manage vehicles'} onPress={()=>router.setParams({tab:back.id})}/></View>:null}
+  {homeViews.map(id=>visited.includes(id)?<HomePane key={id} active={view===id}>
+   {id==='capacity'?<DriverHome active={view===id}/>:id==='vehicles'?<FleetScreen embeddedHome active={view===id}/>:<PublicCapacityHome key={JSON.stringify(market)} {...market} active={view===id}/>}
   </HomePane>:null)}
  </View>;
 }
@@ -88,13 +90,29 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
   const {setup,from,continue:continuation}=useLocalSearchParams<{setup?:string;from?:string;continue?:string}>();
   const [audience,setAudience]=useState<'PROVIDER'|'BUSINESS'>(setup==='business'||from==='workspaces'?'BUSINESS':'PROVIDER');
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [handoff, setHandoff] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const submit = async () => { if (busy) return; setBusy(true); setError(''); try { if (!handoff){setHandoff(await account.requestCode(email.trim()));} else {const next=await account.verifyCode(handoff, code.trim());if(!next)throw new Error('Sign-in changed. Please try again.');const target=completedSignInDestination(next,mode,audience,from,continuation);if(target!==path)router.replace(target);} } catch (error) { setError(message(error)); } finally { setBusy(false); } };
+  const lock=useRef(false);
+  const attempt = async (run:()=>Promise<void>) => {
+   if(lock.current)return;
+   lock.current=true;
+   setBusy(true);
+   setError('');
+   try{await run();}catch(error){setError(message(error));}
+   finally{lock.current=false;setBusy(false);}
+  };
+  const submit = () => attempt(async()=>{
+   if(!handoff){setHandoff(await account.requestCode(email.trim()));return;}
+   const next=await account.verifyCode(handoff,code.trim());
+   if(!next)throw new Error('Sign-in changed. Please try again.');
+   const target=completedSignInDestination(next,mode,audience,from,continuation);
+   if(target!==path)router.replace(target);
+  });
   const accountError=mode==='SIGNUP'&&account.restoreRequiresSignIn&&!account.cleanupRequired?'':account.error;
   return <Page><Title message={mode==='LOGIN'?'Sign in':'Create an account'}/><Copy message={mode==='SIGNUP'
     ?(from==='workspaces'?'Verify your email to view your invitations.':'Choose your account type, then verify your email.')
     :from==='workspaces'?'Sign in to view your invitations.':from==='capacity'?'Sign in to see vehicles your transport partners share with you.':'Enter your email to sign in securely.'}/>
     <ErrorText message={error || accountError} />
     {account.cleanupRequired && <Button secondary message="Retry sign-out" onPress={() => { void account.signOut(); }} />}
+    {account.restoreRetryable&&!account.cleanupRequired&&!handoff&&<Button secondary message="Try saved sign-in again" busy={account.busy||busy} onPress={()=>void attempt(async()=>{await account.reload();})}/>}
     {mode==='SIGNUP'&&!handoff?<View accessibilityRole="radiogroup" style={{gap:8}}>{([
       ['BUSINESS','Plan freight with your transporters','Shipper / broker workspace','location'],
       ['PROVIDER','Manage vehicles and share capacity','Transport Provider workspace','truck']

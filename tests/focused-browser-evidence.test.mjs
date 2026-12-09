@@ -90,3 +90,40 @@ test('failed Capacity artifacts retain sanitized observations only for the match
  result.stdout[0].text='CI_BROWSER_FOCUSED_EVIDENCE '+JSON.stringify(value);
  report.suites[0].specs[0].title='PRIVATE';assert.equal(failedBrowserCaseDiagnostics(report)[0].focused,undefined);
 });
+
+
+const diagnosticCases=[
+ {title:'a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',file:'restricted-driver-location-refresh.spec.ts',stage:'HOME_LOADED',scenario:'RESTRICTED_PHONE_OBSERVER',observations:{choiceReads:2,locationWrites:1,capacityWrites:0,dutyWrites:0,homeReads:3,locationStatus:200,lastEndpoint:'LOCATION',lastResponseMs:590}},
+ {title:'Operations keeps the selected shipment map while details and proof history open as focused tasks',file:'admin-tracking-layout.spec.ts',stage:'BASEMAP',scenario:'ADMIN_TRACKING_LAYOUT',observations:{overviewHeight:190,mapWidth:392,stageHeight:340,canvasHeight:340,routeCount:1,loadedTiles:0,osmResponses:2,osmErrors:2,otherTileResponses:0,fonts:'LOADED'}},
+ {title:"independent Driver controls their public portrait while Featured keeps the provider's separate identity",file:'driver-portraits.spec.ts',stage:'READ_REPLACEMENT',scenario:'PORTRAIT_REPLACEMENT',observations:{retiredStatus:404,readMs:1500}},
+];
+test('diagnostic checkpoints retain only source-bound statuses counts geometry and duration',()=>{
+ for(const item of diagnosticCases){
+  const value=focusedBrowserEvidence({...item,project:'mobile-chromium',elapsedMs:2000,error:{name:'TimeoutError',message:'PRIVATE@example.test',stack:`Error
+    at /repo/tests/e2e/${item.file}:25:1`},observations:{...item.observations,rawURL:'https://PRIVATE.example',body:'PRIVATE',token:'PRIVATE'}});
+  assert.equal(value.scenario,item.scenario);assert.equal(value.stage,item.stage);assert.equal(value.line,25);
+  for(const [key,expected]of Object.entries(item.observations))assert.equal(value[key],expected);
+  assert.doesNotMatch(JSON.stringify(value),/PRIVATE|@|https|body|token|stack/);
+  assert.deepEqual(parseFocusedBrowserEvidence({...value,body:'PRIVATE',url:'PRIVATE'}),value);
+  assert.equal(parseFocusedBrowserEvidence({...value,stage:'PRIVATE'}),null);
+  assert.equal(focusedBrowserEvidence({...item,title:'PRIVATE',project:'mobile-chromium'}),null);
+ }
+});
+test('new checkpoint measurements reject inherited unbounded and coerced private values',()=>{
+ for(const item of diagnosticCases){
+  const base=focusedBrowserEvidence({...item,project:'desktop-chromium',observations:{}});
+  assert.deepEqual(focusedBrowserEvidence({...item,project:'desktop-chromium',observations:Object.create(item.observations)}),base);
+  for(const key of Object.keys(item.observations))for(const invalid of [-1,Infinity,NaN,'PRIVATE',{},[],undefined,10000000]){
+   const value=focusedBrowserEvidence({...item,project:'desktop-chromium',observations:{[key]:invalid}});
+   assert.equal(Object.hasOwn(value,key),false,`${item.scenario} ${key}`);
+  }
+ }
+});
+test('new checkpoints remain available through the ordinary failed-case artifact parser',()=>{
+ for(const item of diagnosticCases){
+  const value=focusedBrowserEvidence({...item,project:'desktop-chromium',elapsedMs:2000});
+  const result={status:'failed',stdout:[{text:'CI_BROWSER_FOCUSED_EVIDENCE '+JSON.stringify(value)}]};
+  const report={suites:[{specs:[{file:item.file,title:item.title,line:7,tests:[{projectName:'desktop-chromium',status:'unexpected',results:[result]}]}]}]};
+  assert.deepEqual(failedBrowserCaseDiagnostics(report)[0].focused,[value]);
+ }
+});

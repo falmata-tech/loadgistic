@@ -83,6 +83,16 @@ begin
  insert into auth.users(id,email,email_confirmed_at) values(buyer,'directory-basic-'||buyer||'@example.invalid',now());
  update public.profiles set active=true,role='SHIPPER' where id=buyer;
  buyer_workspace:=(public.business_workspace_create(buyer,jsonb_build_object('name','Directory test enterprise','handle','directory-basic-'||buyer,'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(buyer,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',buyer_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||buyer_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(buyer_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  select revision into strict member_revision from public.business_workspace_members where user_id=buyer and workspace_id=buyer_workspace;
  provider_connection:=(public.workspace_request_account_connection(buyer,buyer_workspace,member_revision,'PROVIDER_PROFILE',profile_id)->>'id')::uuid;
  perform public.decide_account_connection(owner_id,provider_connection,'ACCEPT');

@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+const actorId='10000000-0000-4000-8000-000000000001',workspaceId='20000000-0000-4000-8000-000000000002',shipmentId='30000000-0000-4000-8000-000000000003';
+const endpoint=`/api/business-workspaces/${workspaceId}/tracking/${shipmentId}/actions`;
+const reply=(status,data)=>({response:{ok:status>=200&&status<300,status},data});
+const saved=(extra={})=>({id:shipmentId,workspaceId,isOwner:true,canApprove:false,canReview:true,status:'COMPLETED',review:null,...extra});
+const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
+const find=(tree,type,predicate=()=>true)=>nodes(tree).find(value=>value.type===type&&predicate(value));
+const labelled=(tree,type,label)=>find(tree,type,value=>nodes(value).some(child=>child.type==='Text'&&child.props.message===label));
+const settle=async()=>{for(let n=0;n<20;n++)await Promise.resolve();};
+function runtime(overrides={}){
+ let states=[],refs=[],effects=[],si=0,ri=0,ei=0,key='',props={actorId,endpoint,canApprove:false,canReview:true,review:null,...overrides},refreshes=0;
+ const calls=[],port={request:async()=>reply(200,{ok:true})},react={useState(value){const i=si++;if(!(i in states))states[i]=value;return[states[i],value=>states[i]=value];},useRef(value){return refs[ri++]??={current:value};},useEffect(fn,deps){const i=ei++,old=effects[i];if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){old?.cleanup?.();effects[i]={deps,fn};}}};
+ const node=(type,props,key)=>({type,props:props||{},key}),router={refresh(){refreshes++;}};
+ const code=ts.transpileModule(readFileSync('src/components/business-tracking-owner-actions.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,exports={};
+ const ports={react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{default:'Link'},'next/navigation':{useRouter:()=>router},'./localization':{Text:'Text',FeedbackText:'FeedbackText',useTranslation:()=>({t:value=>value})},'./workspace-task-dialog':{WorkspaceTaskDialog:'Task'},'@/lib/browser-request':{browserRequest:async(url,options={})=>{calls.push({url,options});return port.request(url,options);}}};new Function('require','exports',code)(name=>{assert.ok(name in ports,name);return ports[name];},exports);
+ function render(update={}){props={...props,...update};const owner=exports.BusinessTrackingOwnerActions(props);if(key&&key!==owner.key){for(const effect of effects)effect.cleanup?.();states=[];refs=[];effects=[];}key=owner.key;si=ri=ei=0;const tree=owner.type(owner.props);for(const effect of effects)if(effect.fn){const fn=effect.fn;delete effect.fn;effect.cleanup=fn();}return tree;}
+ return{render,calls,port,refreshes:()=>refreshes,unmount(){for(const effect of effects)effect.cleanup?.();}};
+}
+function draft(app){let tree=app.render();find(tree,'select').props.onChange({target:{value:'4'}});find(tree,'textarea').props.onChange({target:{value:'Specific handover feedback'}});find(tree,'input',value=>value.props.type==='checkbox').props.onChange({target:{checked:true}});return app.render();}
+const send=tree=>find(tree,'form').props.onSubmit({preventDefault(){}});
+for(const status of [408,409,503])test(`review ${status} holds draft until explicit scoped read and deliberate resume`,async()=>{
+ const app=runtime();try{app.port.request=async(_url,options)=>options.method?reply(status,{}):reply(200,saved());send(draft(app));await settle();let tree=app.render();assert.equal(labelled(tree,'button','Publish review').props.disabled,true);assert.equal(find(tree,'textarea').props.value,'Specific handover feedback');assert.equal(find(tree,'form').props['aria-busy'],false);send(tree);assert.equal(app.calls.filter(call=>call.options.method).length,1);labelled(tree,'button','Check saved Tracking').props.onClick();await settle();tree=app.render();assert.equal(labelled(tree,'button','Publish review').props.disabled,true);assert.ok(labelled(tree,'button','Resume draft'));assert.equal(find(tree,'textarea').props.value,'Specific handover feedback');assert.equal(find(tree,'select').props.value,4);labelled(tree,'button','Resume draft').props.onClick();tree=app.render();assert.equal(labelled(tree,'button','Publish review').props.disabled,false);assert.equal(app.calls.filter(call=>call.options.method).length,1);assert.equal(app.calls.at(-1).url,endpoint.slice(0,-8));}finally{app.unmount();}
+});
+test('malformed success and failed/foreign saved reads cannot acknowledge or unlock a review',async()=>{
+ const app=runtime();try{app.port.request=async(_url,options)=>options.method?reply(200,{}):reply(200,saved({workspaceId:actorId}));send(draft(app));await settle();let tree=app.render();assert.equal(nodes(tree).some(value=>value.props.children==='Your review is published.'),false);labelled(tree,'button','Check saved Tracking').props.onClick();await settle();tree=app.render();assert.equal(labelled(tree,'button','Resume draft'),undefined);assert.equal(labelled(tree,'button','Publish review').props.disabled,true);assert.equal(find(tree,'textarea').props.value,'Specific handover feedback');}finally{app.unmount();}
+});
+for(const status of [401,403,404,410])test(`owner write ${status} clears private draft/actions rather than keeping stale permissions`,async()=>{
+ const app=runtime();try{app.port.request=async()=>reply(status,{});send(draft(app));await settle();const tree=app.render();assert.equal(find(tree,'textarea'),undefined);assert.equal(find(tree,'Task'),undefined);assert.equal(labelled(tree,'button','Approve unloading'),undefined);assert.equal(app.refreshes(),1);}finally{app.unmount();}
+});
+test('successful shared-view read with lost ownership clears held private actions',async()=>{
+ const app=runtime();try{app.port.request=async(_url,options)=>options.method?reply(503,{}):reply(200,saved({isOwner:false}));send(draft(app));await settle();labelled(app.render(),'button','Check saved Tracking').props.onClick();await settle();assert.equal(find(app.render(),'textarea'),undefined);assert.equal(find(app.render(),'Task'),undefined);}finally{app.unmount();}
+});
+test('normal validation keeps a correctable draft, while exact acknowledgement reads back saved review once',async()=>{
+ const app=runtime();try{app.port.request=async()=>reply(400,{error:{message:'Please try again.'}});send(draft(app));await settle();let tree=app.render();assert.equal(labelled(tree,'button','Publish review').props.disabled,false);assert.equal(find(tree,'textarea').props.value,'Specific handover feedback');app.port.request=async(_url,options)=>options.method?reply(200,{ok:true}):reply(200,saved({canReview:false,review:{rating:4,note:'Specific handover feedback'}}));send(tree);send(tree);await settle();tree=app.render();assert.equal(app.calls.filter(call=>call.options.method).length,2);assert.ok(find(tree,'Task',value=>value.props.title==='Your review'));assert.equal(find(tree,'form'),undefined);assert.equal(app.refreshes(),1);}finally{app.unmount();}
+});
+test('uncertain committed state displays current saved review without claiming acknowledgement from matching fields',async()=>{
+ const app=runtime();try{app.port.request=async(_url,options)=>options.method?Promise.reject(Error('REQUEST_TIMEOUT')):reply(200,saved({canReview:false,review:{rating:4,note:'Specific handover feedback'}}));send(draft(app));await settle();labelled(app.render(),'button','Check saved Tracking').props.onClick();await settle();const tree=app.render();assert.ok(find(tree,'Task',value=>value.props.title==='Your review'));assert.equal(nodes(tree).some(value=>value.props.children==='Your review is published.'),false);assert.equal(app.calls.filter(call=>call.options.method).length,1);}finally{app.unmount();}
+});
+test('late replies cannot restore another actor/record and pending task exits stay visibly busy',async()=>{
+ const app=runtime();let resolve;try{app.port.request=()=>new Promise(done=>resolve=done);send(draft(app));let tree=app.render();assert.equal(find(tree,'form').props['aria-busy'],true);assert.equal(labelled(tree,'button','Publish review').props.disabled,true);tree=app.render({actorId:'40000000-0000-4000-8000-000000000004'});assert.equal(find(tree,'textarea').props.value,'');resolve(reply(200,{ok:true}));await settle();tree=app.render();assert.equal(find(tree,'textarea').props.value,'');assert.equal(app.refreshes(),0);assert.equal(app.calls.length,1);}finally{app.unmount();}
+});
+test('acknowledged save with failed read cannot repeat the write before saved-state recovery',async()=>{
+ const app=runtime({canApprove:true,canReview:false});try{app.port.request=async(_url,options)=>options.method?reply(200,{ok:true}):reply(503,{});labelled(app.render(),'button','Approve unloading').props.onClick();await settle();let tree=app.render();assert.equal(labelled(tree,'button','Approve unloading').props.disabled,true);assert.ok(labelled(tree,'button','Reload saved change'));app.port.request=async()=>reply(200,saved());labelled(tree,'button','Reload saved change').props.onClick();await settle();tree=app.render();assert.equal(labelled(tree,'button','Approve unloading'),undefined);assert.ok(find(tree,'Task',value=>value.props.title==='Review the provider'));assert.equal(app.calls.filter(call=>call.options.method).length,1);}finally{app.unmount();}
+});

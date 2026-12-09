@@ -2,8 +2,8 @@
 id: FEAT-DAT-001
 title: Supply-first local development dataset
 related_ids: [BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-SHP-001, FEAT-CAP-001, FEAT-VER-001, FEAT-BIL-001, FEAT-ADM-001, FEAT-REV-001]
-problem: Public capacity discovery needs enough realistic provider and truck variation to test cursor loading, clustering, provider pages, and responsive layouts without retaining obsolete demand fixtures.
-behavior: Every explicitly reset non-Production Supabase project receives a deterministic supply-only market centered on city and town freight. The 143 active fleet-capacity records include94 cargo vans, conventional pickups, stake-body pickups and mini trucks, plus twelve courier cars with a mix of local and regional plans. Eighteen light trucks, nine medium trucks, two heavy rigid trucks, two heavy rigid-with-trailer trucks, and six interchangeable tractors with two examples of each attached-trailer configuration form smaller comparison cohorts. Each tractor registers a compatible trailer set while its current record shows only the attached trailer. Each truck's approximate location and current capacity geometry remain close to the same provider regular-service geometry so one selected-truck map tells a geographically coherent story. Truck placement follows weighted Ethiopian market areas and real nearby localities rather than equal regional quotas, identical fleet patterns, repeated center coordinates, or diagonal coordinate offsets. Open capacity is larger than each explicitly configured email recipient’s demo set; a Private signal contributes nothing to anonymous discovery, while an Open signal may also have a private-network grant. The deterministic portrait policy assigns24 distinct reviewed portraits to fictional Drivers and leaves119 neutral profile icons. Tractor conversions reuse only trucks assigned to those icon-fallback Drivers, so no additional Driver or vehicle is manufactured to satisfy artwork coverage. Credential-free fixtures never contain personal tester emails; an explicit local-only configurator grants a bounded smaller set to operator-provided test emails after import, without the retired privileged Loadgistic audience. Each provider retains one regular Service area or Capacity route; the managed fixture contains no legacy demand, future-trip, Business-account, or relationship records and is imported without SQLite. A separately guarded additive Production-pilot import may materialize the same clearly synthetic supply data only after an exact project confirmation, collision preflight, logical backup, and rollback rehearsal; it never invokes the destructive local reset path or installs a reusable demo password.
+problem: Discovery and private Dispatch need coherent operator-owned transport providers, vehicles and role workflows for realistic development and review without exposing private capacity or retaining obsolete demand fixtures.
+behavior: The supported local setup composes the deterministic supply import with the guarded freight-catalog replacement and example-network refresh. Managed vehicles use cargo vans, pickups and supported cargo-space truck configurations, with no courier cars, container carriers or vehicle transporters. A working report has a current route and at most one future planned route. Future percentages describe reserved space and cargo-space photos belong only to the current route. Provider preferred routes or areas independently govern public vehicle pins. Discover shows basic transporter information; signed-out Dispatch uses only approved examples, while signed-in Dispatch requires private grants. Local brokerage and enterprise workspaces have realistic connections, shipments and permission scenarios. Refreshing updates only exact trusted operator-managed identities, preserves real-device timestamps, proof and history, and is repeatable by generation. Production provisioning remains an additive, separately approved operation with exact scope, backup and recovery evidence; it never uses the destructive local reset or a reusable public demo password.
 contracts: [DevelopmentDatabaseSeed, PublicCapacityCohort, LegacyDemandPurge, RetiredDemandBoundary]
 observability: [database_reset_summary, public_capacity_cursor_count, seed_integrity_failure, retired_demand_request]
 rollout: Destructive fixture reset remains deterministic and local-only. The separately named Production-pilot importer is additive, project-bound, credential-free, and reversible by its exact deterministic namespace. Production rollout requires a fresh logical backup and checksum; rollback deletes only namespaced pilot identities and exact pilot rows while retaining shared place-catalog and plan configuration.
@@ -11,7 +11,17 @@ rollout: Destructive fixture reset remains deterministic and local-only. The sep
 
 # Supply-first local development dataset
 
-## November20 courier fixtures
+## Current composed fixtures — December 6
+
+The supported `supabase:local:configure` and development preflight apply the
+current freight catalog and guarded network generation after the base import.
+These rules supersede the historical courier-car, public-capacity and email-
+recipient scenarios below. Do not use the old base snapshot alone to judge the
+current marketplace. Preserve those earlier scenarios as migration history.
+See [the current refresh procedure](../../docs/operations/EXAMPLE_NETWORK_REFRESH.md)
+and [the release scope](../../docs/operations/RELEASE_SCOPE_REGISTER.md).
+
+## November20 courier fixtures — historical
 
 Given a clean local import uses the deterministic fixture
 When it applies the vehicle catalogue

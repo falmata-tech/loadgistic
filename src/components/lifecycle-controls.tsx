@@ -6,10 +6,11 @@ import {EthiopiaPlaceInput} from './ethiopia-place-input';
 import {WorkspaceTaskDialog} from './workspace-task-dialog';
 import {ArrowLeftRight, Pencil, XCircle} from 'lucide-react';
 import trackingStyles from './tracking-record.module.css';
-export function VehicleLifecycleControl({id,retired=false}:{id:string;retired?:boolean}){
+export function VehicleLifecycleControl({id,retired=false,returnTo}:{id:string;retired?:boolean;returnTo?:string}){
  const action=retired?'RESTORE':'RETIRE';const label=retired?'Restore vehicle':'Retire vehicle';
  return <WorkspaceTaskDialog title={label} triggerLabel={label} variant={retired?'default':'danger'}><form className="stack" action={`/api/fleet/vehicles/${id}/lifecycle`} method="post">
   <input type="hidden" name="action" value={action}/>
+  {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
   <p>{retired?<Text message="Restored vehicles return to Draft. Assign a driver, then choose Go live."/>:<Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/>}</p>
   <label><Text message="Reason"/><textarea name="reason" minLength={5} maxLength={500} required/></label>
   <label className="checkbox-control"><input type="checkbox" name="confirm" value={action} required/><Text message="I confirm this vehicle should be "/>{retired?<Text message="restored"/>:<Text message="retired"/>}.</label>

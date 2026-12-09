@@ -55,6 +55,16 @@ begin
     values(broker_id,'eligibility-broker-'||broker_id||'@example.invalid',now(),'{}');
   update public.profiles set role='SHIPPER',active=true where id=broker_id;
   broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Eligibility broker','handle','eligibility-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(broker_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',broker_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||broker_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
   connection_id:=(public.request_account_connection(broker_id,'ORGANIZATION',org_id)->>'id')::uuid;
   perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
   perform public.grant_account_capacity_access(owner_id,connection_id,truck_id);

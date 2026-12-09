@@ -1,8 +1,9 @@
 'use client';
 
 import {profileVehicleNumber} from '@/lib/vehicle-number.js';
+import {directoryContactLinks} from '@/lib/directory-contact.js';
 import {ProfileOriginLink} from './profile-origin-navigation';
-import {ArrowUpRight,FileText,Phone} from 'lucide-react';
+import {ArrowUpRight,ClipboardCheck,FileText,LockKeyhole,Phone,Truck} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {TruckDocumentSummary} from './truck-document-summary';
 import type {VerificationBadge} from './verification-badges';
@@ -15,7 +16,7 @@ export type TruckDetails = {
   id?:string;vehicle_id?:string;platform_number?:string;
   provider_name: string; provider_handle: string; account_is_demo?:boolean;
   vehicle_make?: string; vehicle_model?: string; cargo_configuration?: string;
-  status: string; sharing_mode?: string; assigned_driver_first_name?: string; assigned_driver_phone?: string | null;
+  status: string; sharing_mode?: string; exclusive_to_workspace?: boolean; assigned_driver_first_name?: string; assigned_driver_phone?: string | null;
   accepts_full_load?: boolean | number; accepts_partial_load?: boolean | number;
   accepts_multi_pick?:boolean; accepts_multi_drop?:boolean; geographic_match_sources?:string[]; partial_load_owners?:string;
   available_percent?: number | null; available_percent_reported_at?: string | null;
@@ -30,12 +31,13 @@ export type TruckDetails = {
   authority?:TruckAuthority|null;
 };
 
-export function MapTruckIdentity({truck,onProfile=false,privateProfile=false,examplesDisclosed=false,openDocuments,documentsDialog=false}:{truck:TruckDetails;onProfile?:boolean;privateProfile?:boolean;examplesDisclosed?:boolean;openDocuments?:()=>void;documentsDialog?:boolean}){
+export function MapTruckIdentity({truck,onProfile=false,privateProfile=false,examplesDisclosed=false,previewDispatchHref,startTrackingHref,openDocuments,documentsDialog=false}:{truck:TruckDetails;onProfile?:boolean;privateProfile?:boolean;examplesDisclosed?:boolean;previewDispatchHref?:string;startTrackingHref?:string;openDocuments?:()=>void;documentsDialog?:boolean}){
   const {t}=useTranslation();
   const number=profileVehicleNumber(truck.platform_number);
   const example=truck.account_is_demo===true;
   const vehicleQuery=new URLSearchParams(number?{vehicle:number}:{truck:truck.id||''});
-  const phone=example?null:truck.assigned_driver_phone||truck.contact_phone;
+  const driverPhone=privateProfile&&!example?directoryContactLinks({phone:truck.assigned_driver_phone}).phoneHref:null;
+  const phone=driverPhone||(!example?directoryContactLinks({phone:truck.contact_phone}).phoneHref:null);
   const driver=truck.assigned_driver_first_name;
   const driverIsProvider=driver?.trim().toLocaleLowerCase()===truck.provider_name.trim().toLocaleLowerCase();
   const portrait=driver&&truck.assigned_driver_portrait_url?<PublicIdentityImage path={truck.assigned_driver_portrait_url} kind="person" label={driver} size="small" className={styles.identityPortrait}/>:null;
@@ -47,10 +49,13 @@ export function MapTruckIdentity({truck,onProfile=false,privateProfile=false,exa
         <span className={styles.identityPerson}>{driverIsProvider?portrait:null}<span>{truck.provider_name} · @{truck.provider_handle}</span></span>
         {driver&&!driverIsProvider?<small className={styles.identityPerson}>{portrait}<span><Text message={truck.driver_kind_label||'Driver'}/> · {driver}</span></small>:null}
         {example&&!examplesDisclosed?<small><Text message="Example vehicle"/></small>:null}
+        {privateProfile&&truck.exclusive_to_workspace===true?<span className={styles.exclusiveBadge}><LockKeyhole size={13} aria-hidden="true"/><Text message="Exclusive to your workspace"/></span>:null}
       </div>
     </div>
-    {!onProfile||phone||openDocuments?<div className={styles.identityActions}>
-      {phone?<a className="button secondary small" href={'tel:'+phone}><Phone size={15} aria-hidden="true"/><Text message={truck.assigned_driver_phone?'Call driver':'Call transporter'}/></a>:null}
+    {!onProfile||phone||privateProfile||openDocuments?<div className={styles.identityActions}>
+      {example&&previewDispatchHref?<a className="button small" href={previewDispatchHref}><Truck size={15} aria-hidden="true"/><Text message="Dispatch Vehicle"/></a>:null}
+      {phone?<a className="button secondary small" href={phone}><Phone size={15} aria-hidden="true"/><Text message={driverPhone?'Call driver':'Call transporter'}/></a>:privateProfile?<button type="button" disabled className="button secondary small" title={t('Phone not published')} aria-description={t('Phone not published')}><Phone size={15} aria-hidden="true"/><Text message="Call transporter"/></button>:null}
+      {startTrackingHref?<a className="button small" href={startTrackingHref}><ClipboardCheck size={15} aria-hidden="true"/><Text message="Start Tracking"/></a>:null}
       {!onProfile?<ProfileOriginLink origin="capacity" recordId={truck.id} vehicleId={truck.vehicle_id} className="button secondary small" href={'/@'+encodeURIComponent(truck.provider_handle)+(privateProfile?'?'+vehicleQuery+'#vehicle':'')}><ArrowUpRight size={15} aria-hidden="true"/><Text message={privateProfile?'Vehicle capacity profile':'Transporter profile'}/></ProfileOriginLink>:null}
       {openDocuments?<button className="button secondary small" type="button" aria-haspopup={documentsDialog?'dialog':undefined} onClick={openDocuments}><FileText size={15} aria-hidden="true"/><Text message="Documents"/></button>:null}
     </div>:null}

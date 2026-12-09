@@ -12,6 +12,7 @@ type PlaceResult={
   country_name:string;
   country_code:string;
   place_type:string;
+  place_context?:string;
   lat:number;
   lng:number;
 };
@@ -20,6 +21,7 @@ type Props=React.InputHTMLAttributes<HTMLInputElement>&{
   id:string;
   placeRefName?:string;
   defaultPlaceRef?:string;
+  scope?:'city';
   onPlaceSelect?:(place:PlaceResult)=>void;
 };
 
@@ -30,12 +32,14 @@ function cachePlaces(query:string,results:PlaceResult[]){
   placeCache.set(query,results);
 }
 
-export function EthiopiaPlaceInput({id,onChange,onBlur,onKeyDown,value,defaultValue,placeRefName,defaultPlaceRef='',onPlaceSelect,...props}:Props) {
+export function EthiopiaPlaceInput({id,onChange,onBlur,onKeyDown,value,defaultValue,placeRefName,defaultPlaceRef='',scope,onPlaceSelect,...props}:Props) {
   const {t}=useTranslation();
   const [text,setText]=React.useState(String(value ?? defaultValue ?? ''));
   const [results,setResults]=React.useState([] as PlaceResult[]);
   const [open,setOpen]=React.useState(false);
   const [loading,setLoading]=React.useState(false);
+  const [failed,setFailed]=React.useState(false);
+  const [retry,setRetry]=React.useState(0);
   const [dirty,setDirty]=React.useState(false);
   const [placeRef,setPlaceRef]=React.useState(defaultPlaceRef);
   const [activeIndex,setActiveIndex]=React.useState(-1);
@@ -47,28 +51,31 @@ export function EthiopiaPlaceInput({id,onChange,onBlur,onKeyDown,value,defaultVa
 
   React.useEffect(()=>{
     const query=text.trim();
+    setFailed(false);
     if(!dirty||query.length<2){setResults([]);setLoading(false);return;}
-    const cacheKey=query.toLocaleLowerCase();
+    const cacheKey=(scope||'all')+':'+query.toLocaleLowerCase();
     const cached=placeCache.get(cacheKey);
     if(cached){setResults(cached);setLoading(false);return;}
     const controller=new AbortController();
     const timer=window.setTimeout(async()=>{
       setLoading(true);
       try{
-        const response=await fetch(`/api/places?q=${encodeURIComponent(query)}`,{signal:controller.signal});
-        const body=response.ok?await response.json():{results:[]};
+        const response=await fetch(`/api/places?q=${encodeURIComponent(query)}${scope==='city'?'&scope=city':''}`,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
+        if(!response.ok)throw Error('PLACE_SEARCH_UNAVAILABLE');
+        const body=await response.json();
+        if(!Array.isArray(body.results)||body.results.some((place:PlaceResult)=>!place||typeof place.id!=='string'||!place.id.trim()||typeof place.display_name!=='string'||!place.display_name.trim()||!Number.isFinite(place.lat)||!Number.isFinite(place.lng)))throw Error('PLACE_SEARCH_UNAVAILABLE');
         if(controller.signal.aborted)return;
         const nextResults=body.results||[];
         cachePlaces(cacheKey,nextResults);
         setResults(nextResults);
       }catch(error){
-        if((error as Error).name!=='AbortError')setResults([]);
+        if(!controller.signal.aborted){setResults([]);setFailed(true);}
       }finally{
         if(!controller.signal.aborted)setLoading(false);
       }
     },220);
     return()=>{window.clearTimeout(timer);controller.abort();};
-  },[dirty,text]);
+  },[dirty,text,retry,scope]);
 
   React.useEffect(()=>{
     if(open&&activeIndex>=0)optionRefs.current[activeIndex]?.scrollIntoView({block:'nearest'});
@@ -78,6 +85,7 @@ export function EthiopiaPlaceInput({id,onChange,onBlur,onKeyDown,value,defaultVa
     setText(event.target.value);
     setPlaceRef('');
     setResults([]);
+    setFailed(false);
     setActiveIndex(-1);
     setDirty(true);
     setOpen(true);
@@ -107,7 +115,7 @@ export function EthiopiaPlaceInput({id,onChange,onBlur,onKeyDown,value,defaultVa
     }else if(event.key==='Enter'&&open&&results.length){
       event.preventDefault();
       choose(results[activeIndex]||results[0]);
-    }else if(event.key==='Escape'&&open&&(results.length>0||loading)){
+    }else if(event.key==='Escape'&&open&&(results.length>0||loading||failed)){
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
@@ -124,9 +132,10 @@ export function EthiopiaPlaceInput({id,onChange,onBlur,onKeyDown,value,defaultVa
     {placeRefName?<input type="hidden" name={placeRefName} value={placeRef}/>:null}
     <input {...props} placeholder={props.placeholder?t(props.placeholder):undefined} aria-label={props['aria-label']?t(props['aria-label']):undefined} id={id} value={text} onChange={update} onKeyDown={keyDown} onFocus={()=>setOpen(true)} onBlur={onBlur} autoComplete="off" role="combobox" aria-autocomplete="list" aria-expanded={open&&Boolean(results.length)} aria-controls={`${id}-results`} aria-activedescendant={open&&activeIndex>=0&&results[activeIndex]?`${id}-option-${activeIndex}`:undefined}/>
     {loading?<LoadingIndicator className="place-loading" label="Searching places"/>:null}
+    {open&&failed?<div className="place-results" role="alert"><span>{t('The connection took too long. Try again.')}</span><button type="button" className="button secondary small" onPointerDown={event=>event.preventDefault()} onClick={()=>setRetry((value:number)=>value+1)}>{t('Try again')}</button></div>:null}
     {open&&results.length?<div className="place-results" id={`${id}-results`} role="listbox">
       {results.map((place:PlaceResult,index:number)=><button type="button" role="option" id={`${id}-option-${index}`} aria-selected={index===activeIndex} tabIndex={-1} ref={node=>{optionRefs.current[index]=node;}} className="place-result" key={place.id} onPointerDown={event=>event.preventDefault()} onClick={()=>choose(place)}>
-        <MapPin aria-hidden="true"/><span><strong>{place.display_name}</strong><small>{place.place_type}</small></span>
+        <MapPin aria-hidden="true"/><span><strong>{place.display_name}</strong><small>{place.place_context||place.place_type}</small></span>
       </button>)}
     </div>:null}
   </div>;

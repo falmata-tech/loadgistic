@@ -83,7 +83,7 @@ export function initialPrivateCapacityFilters(raw:Record<string,unknown>,busines
   if(nearRadius){if(!['5','10','20','50','100'].includes(nearRadius))throw Error('INVALID_CAPACITY_FILTER');filters.nearRadiusKm=nearRadius;}
  }
  if(business){
-  const photo=privatePhotoFilterValues({photoPresent:read('photoPresent'),photoMaxAgeHours:read('photoMaxAgeHours')});
+  const photo=privatePhotoFilterValues({routeScope:filters.routeScope,photoPresent:read('photoPresent'),photoMaxAgeHours:read('photoMaxAgeHours')});
   if(photo.photoPresent)filters.photoPresent=photo.photoPresent;
   if(photo.photoMaxAgeHours)filters.photoMaxAgeHours=photo.photoMaxAgeHours;
  }

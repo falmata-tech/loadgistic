@@ -12,6 +12,7 @@ import {PageHeader} from '@/components/page-header';
 import {Flash} from '@/components/flash';
 import {CapacityForm} from '@/components/capacity-form';
 import {canManageProviderVehicles} from '@/lib/fleet.js';
+import {fleetRosterFilters,fleetRosterParams} from '@/lib/fleet-roster.js';
 import {VehicleLifecycleControl} from '@/components/lifecycle-controls';
 import {getVerificationCenter} from '@/lib/verification.js';
 import {SubjectDocuments} from '@/components/subject-documents';
@@ -36,32 +37,43 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
  const current:any=workspace.capacities.find((item:any)=>item.vehicle_id===id);
  const option={id:String(vehicle.id),label:String(vehicle.label),make:String(vehicle.make||''),model:String(vehicle.model||''),cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''),plate:String(vehicle.plate||''),platformNumber:String(vehicle.platform_number||''),driver:vehicle.assigned_driver||null,driverLocation:vehicle.driver_location||null,locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true,current:current?JSON.parse(JSON.stringify(current)):null};
  const selfAssigned=vehicle.assigned_driver?.id===user.id;
- const path='/app/fleet/'+id;
+ const roster=fleetRosterFilters({query:query.vehicleQuery,publication:query.publication,space:query.space});
+ const context=fleetRosterParams(roster,query.truckPage,{layout:query.layout,selected:query.mapVehicle});
+ const fleetPath='/app/home/vehicles'+(context.size?'?'+context:'');
+ const vehicleHref=(target:string)=>{
+  const params=new URLSearchParams(context);
+  if(target!=='signals')params.set('view',target);
+  return `/app/fleet/${id}${params.size?'?'+params:''}`;
+ };
+ const driverParams=new URLSearchParams(context);
+ driverParams.set('view','drivers');
+ driverParams.set('vehicle',id);
+ if(vehicle.assigned_driver?.id)driverParams.set('driver',vehicle.assigned_driver.id);
  return <div className={'page fleet-truck-detail-page '+styles.page}>
-  <Link className={styles.back} href="/app/home/vehicles"><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>
+  <Link className={styles.back} href={fleetPath}><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>
   <div className={styles.truckHeading}><Image src={vehicleConfigurationImage(vehicle.cargo_configuration||vehicle.category)} alt="" width={104} height={78}/><PageHeader title={vehicle.make+' '+vehicle.model} subtitle={<>{vehicle.plate||vehicle.platform_number} · <Text message={vehicle.cargo_configuration||vehicle.category}/></>}/><span className={'status '+(vehicle.publication_status==='LIVE'?'verified':'expired')}><Text message={vehicle.publication_status==='LIVE'?'Live':'Draft'}/></span></div>
   <Flash error={query.error} success={query.success}/>
-  <Localized as="nav" copy={['aria-label']} className={styles.tabs} aria-label="Vehicle">
-   <Link href={path} aria-current={view==='signals'?'page':undefined}><Gauge aria-hidden="true"/><Text message="Capacity signals"/></Link>
-   <Link href={path+'?view=details'} aria-current={view==='details'?'page':undefined}><Truck aria-hidden="true"/><Text message="Vehicle details"/></Link>
-   <Link href={path+'?view=documents'} aria-current={view==='documents'?'page':undefined}><FileCheck2 aria-hidden="true"/><Text message="Documents"/></Link>
-   <Link href={path+'?view=location'} aria-current={view==='location'?'page':undefined}><MapPin aria-hidden="true"/><Text message="Location source"/></Link>
+  <Localized as="nav" copy={['aria-label']} className={`${styles.tabs} ${styles.detailTabs}`} aria-label="Vehicle">
+   <Link href={vehicleHref('signals')} aria-current={view==='signals'?'page':undefined}><Gauge aria-hidden="true"/><Text message="Capacity signals"/></Link>
+   <Link href={vehicleHref('details')} aria-current={view==='details'?'page':undefined}><Truck aria-hidden="true"/><Text message="Vehicle details"/></Link>
+   <Link href={vehicleHref('documents')} aria-current={view==='documents'?'page':undefined}><FileCheck2 aria-hidden="true"/><Text message="Documents"/></Link>
+   <Link href={vehicleHref('location')} aria-current={view==='location'?'page':undefined}><MapPin aria-hidden="true"/><Text message="Location source"/></Link>
   </Localized>
   {view==='signals'?<>
    {publication?<ProviderPublicationNotice publication={publication}/>:null}
-   <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={path} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
+   <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={vehicleHref('signals')} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
   </>:null}
   {view==='details'?<>
-   <section className={styles.surface}><div className={styles.sectionHeading}><h2><Text message="Vehicle details"/></h2><TruckDetailsEditor vehicle={vehicle}/></div>
+   <section className={styles.surface}><div className={styles.sectionHeading}><h2><Text message="Vehicle details"/></h2><TruckDetailsEditor vehicle={vehicle} returnTo={vehicleHref('details')}/></div>
     <dl className={styles.detailFacts}><div><dt><Text message="Vehicle number"/></dt><dd>{vehicle.platform_number}</dd></div><div><dt><Text message="Plate number"/></dt><dd>{vehicle.plate||'—'}</dd></div><div><dt><Text message="Cargo configuration"/></dt><dd><Text message={vehicle.cargo_configuration||vehicle.category}/></dd></div><div><dt><Text message="How do you use this vehicle?"/></dt><dd><Text message={vehicle.use_basis==='OWNED'?'I own this vehicle':vehicle.use_basis==='FINANCED'?'I am buying this vehicle through financing':vehicle.use_basis==='PERMISSION'?'I rent it or have permission to use it':'Not set'}/></dd></div></dl>
-    <Localized as="section" copy={['aria-label']} aria-label="Vehicle driver" className={styles.driverStrip}><UserRound aria-hidden="true"/><span>{vehicle.assigned_driver?.name||<Text message="No driver assigned"/>}</span><Link href={'/app/home/vehicles?view=drivers&vehicle='+id+(vehicle.assigned_driver?.id?'&driver='+vehicle.assigned_driver.id:'')}>{vehicle.assigned_driver?<Text message="Manage driver"/>:<Text message="Assign driver"/>}</Link></Localized>
+    <Localized as="section" copy={['aria-label']} aria-label="Vehicle driver" className={styles.driverStrip}><UserRound aria-hidden="true"/><span>{vehicle.assigned_driver?.name||<Text message="No driver assigned"/>}</span><Link href={'/app/home/vehicles?'+driverParams}>{vehicle.assigned_driver?<Text message="Manage driver"/>:<Text message="Assign driver"/>}</Link></Localized>
     <TruckAuthorityBadges authority={vehicle.authority}/>
-    {vehicle.trailer_interchangeable?<div className={styles.sectionHeading}><div><h3><Text message="Attached trailer"/></h3><p className="meta"><Text message={vehicle.cargo_configuration}/></p></div><WorkspaceTaskDialog title="Attached trailer" triggerLabel="Update trailer"><form className="stack" action={'/api/fleet/vehicles/'+id+'/trailer'} method="post"><label htmlFor="attached-trailer"><Text message="Currently attached trailer"/><select id="attached-trailer" name="cargoConfiguration" defaultValue={vehicle.cargo_configuration}>{(vehicle.supported_trailer_configurations||[]).map((configuration:string)=><option key={configuration} value={configuration}>{configuration.replace('Tractor + ','')}</option>)}</select></label><button className="button success"><RefreshCw aria-hidden="true"/><Text message="Update trailer"/></button></form></WorkspaceTaskDialog></div>:null}
+    {vehicle.trailer_interchangeable?<div className={styles.sectionHeading}><div><h3><Text message="Attached trailer"/></h3><p className="meta"><Text message={vehicle.cargo_configuration}/></p></div><WorkspaceTaskDialog title="Attached trailer" triggerLabel="Update trailer"><form className="stack" action={'/api/fleet/vehicles/'+id+'/trailer'} method="post"><input type="hidden" name="returnTo" value={vehicleHref('details')}/><label htmlFor="attached-trailer"><Text message="Currently attached trailer"/><select id="attached-trailer" name="cargoConfiguration" defaultValue={vehicle.cargo_configuration}>{(vehicle.supported_trailer_configurations||[]).map((configuration:string)=><option key={configuration} value={configuration}><Text message={configuration}/></option>)}</select></label><button className="button success"><RefreshCw aria-hidden="true"/><Text message="Update trailer"/></button></form></WorkspaceTaskDialog></div>:null}
    </section>
-   {publication?<TruckPublicationControl vehicleId={id} state={vehicle.publication_status} publication={publication} returnTo={path+'?view=details'}/>:null}
-   <section className={styles.lifecycle}><div><h3><Text message="Retire vehicle"/></h3><p><Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/></p></div><VehicleLifecycleControl id={id}/></section>
+   {publication?<TruckPublicationControl vehicleId={id} state={vehicle.publication_status} publication={publication} returnTo={vehicleHref('details')}/>:null}
+   <section className={styles.lifecycle}><div><h3><Text message="Retire vehicle"/></h3><p><Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/></p></div><VehicleLifecycleControl id={id} returnTo={vehicleHref('details')}/></section>
   </>:null}
-  {view==='documents'&&verification?<section className={styles.surface} id="truck-documents"><SubjectDocuments center={verification} kind="VEHICLE" id={id} returnTo={path+'?view=documents'} readOnly/></section>:null}
+  {view==='documents'&&verification?<section className={styles.surface} id="truck-documents"><SubjectDocuments accountId={user.id} center={verification} kind="VEHICLE" id={id} returnTo={vehicleHref('documents')} readOnly/></section>:null}
   {view==='location'?<section className={styles.surface}><TruckLocationSource vehicleId={id}/></section>:null}
  </div>;
 }

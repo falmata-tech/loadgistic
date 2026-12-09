@@ -10,17 +10,18 @@ import {Button,Card,Copy,ErrorText,LoadingSpinner,palette} from './ui';
 import {AppIcon} from './app-icon';
 import {ApiError} from '../api/response';
 
-type Photo={id:string;vehicleId:string;receivedAt:string;contentPath:string};
-type BusinessPhotoState={photo:Photo|null;request:{id:string;status:string;requestedAt:string}|null};
+type Photo={id:string;vehicleId:string;receivedAt:string;contentPath:string;captureVerification?:'NEAR_REPORTED_LOCATION'|'CAMERA_ONLY'|null};
+type BusinessPhotoState={currentRoute?:{id:string}|null;photo:Photo|null;request:{id:string;status:string;requestedAt:string}|null};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=false,showHeading=true,additionalActions}:{workspaceId:string;vehicleId:string;routeId?:string;compact?:boolean;showHeading?:boolean;additionalActions?:ReactNode}){
+export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=false,additionalActions}:{workspaceId:string;vehicleId:string;routeId:string;compact?:boolean;additionalActions?:ReactNode}){
  const {t,locale}=useLanguage(),account=useAccount();
- const collection=`/api/business-workspaces/${workspaceId}/capacity/photos?vehicleId=${vehicleId}${routeId?'&routeId='+encodeURIComponent(routeId):''}`;
+ const collection=`/api/business-workspaces/${workspaceId}/capacity/photos?vehicleId=${vehicleId}&routeId=${encodeURIComponent(routeId)}`;
  const query=useAccountQuery<BusinessPhotoState>(collection);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[localPending,setLocalPending]=useState(false);
  const key=useRef<string|null>(null),requested=useRef<{id:string;requestedAt:string}|null>(null),lock=useRef(false);
- const photo=query.data?.photo||null;
+ const canUseRoute=Boolean(query.data&&(query.data.currentRoute===undefined||query.data.currentRoute?.id===routeId));
+ const photo=canUseRoute?query.data?.photo||null:null;
  const pending=localPending||query.data?.request?.status==='PENDING';
 
  useEffect(()=>{
@@ -31,7 +32,7 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=f
  },[localPending,photo?.receivedAt,query.data?.request?.id,query.data?.request?.status]);
 
  async function requestPhoto(){
-  if(lock.current||pending||!query.data)return;
+  if(lock.current||pending||!canUseRoute)return;
   lock.current=true;setBusy(true);setError('');
   if(!key.current)key.current=randomUUID();
   try{
@@ -49,18 +50,21 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId,compact=f
  }
 
  const received=photo?.receivedAt?routeReportTime(photo.receivedAt,locale)+' EAT':'';
- const photoStatus=photo?t('Photo received {date}',{date:received}):query.data?t('No photo yet'):'';
+ const photoStatus=photo?t('Photo received {date}',{date:received}):canUseRoute?t('No photo yet'):'';
+ const verification=photo?.captureVerification==='NEAR_REPORTED_LOCATION'?t('Near reported location'):photo?.captureVerification==='CAMERA_ONLY'?t('Location not checked'):'';
  const contents=<View testID="business-cargo-space-photo" style={compact?styles.compact:styles.standard}>
-  {showHeading&&<View style={styles.heading}><AppIcon name="camera" size={compact?16:18} color={palette.blue}/><Text accessibilityRole="header" style={[styles.title,compact&&styles.compactTitle]}>{t(routeId?'Route photo':'General vehicle photo')}</Text></View>}
+  <View style={styles.heading}><AppIcon name="camera" size={compact?16:18} color={palette.blue}/><Text accessibilityRole="header" style={[styles.title,compact&&styles.compactTitle]}>{t('Current trip photo')}</Text></View>
   {query.loading&&<LoadingSpinner accessibilityLabel={t('Loading photo')}/>}
   <ErrorText message={query.error?t(query.error):''}/>
   {!!photoStatus&&(compact?<Text style={styles.metadata}>{photoStatus}</Text>:<Copy>{photoStatus}</Copy>)}
-  {query.data&&pending&&<Text accessibilityLiveRegion="polite" style={styles.pending}>{t('Photo requested')}</Text>}
-  {Boolean(additionalActions||query.error||photo||query.data)&&<View style={compact?styles.actionRow:styles.standard}>
+  {!!verification&&<Text style={styles.metadata}>{t('Taken in app')} · {verification}</Text>}
+  {canUseRoute&&pending&&<Text accessibilityLiveRegion="polite" style={styles.pending}>{t('Photo requested')}</Text>}
+  {query.data&&!canUseRoute&&<Copy message="No current route reported."/>}
+  {Boolean(additionalActions||query.error||photo||canUseRoute)&&<View style={compact?styles.actionRow:styles.standard}>
    {additionalActions}
-   {(!!query.error||Boolean(query.data&&pending))&&<Button secondary compact={compact} message="Refresh" disabled={query.refreshing} onPress={()=>{void query.reload();}}/>}
+   {(!!query.error||canUseRoute&&pending)&&<Button secondary compact={compact} message="Refresh" disabled={query.refreshing} onPress={()=>{void query.reload();}}/>}
    {photo&&<View style={compact&&styles.photoAction}><PrivateFile compact={compact} label={t('Open photo')} title={t('Cargo space photo')} imageLabel={t('Cargo space photo')} closeLabel={t('Close photo')} load={readPhoto}/></View>}
-   {query.data&&!pending&&<Button secondary compact={compact} message={photo?'Request new photo':'Request photo'} busy={busy} disabled={query.refreshing} onPress={()=>{void requestPhoto();}}/>}
+   {canUseRoute&&!pending&&<Button secondary compact={compact} message={photo?'Request new photo':'Request photo'} busy={busy} disabled={query.refreshing} onPress={()=>{void requestPhoto();}}/>}
   </View>}
   <ErrorText message={error?t(error):''}/>
  </View>;

@@ -114,7 +114,7 @@ test('public Tracking retires email lookup and opens only one saved link with it
   assert.match(auth,/getTrackingEmailSession\([^)]*\)[^{]*\{\s*return null;/);
   assert.match(auth,/setTrackingEmailSession\([^{]+\{\s*throw new Error\('TRACKING_LINK_REQUIRED'\)/);
   assert.match(publicForm,/\/api\/tracking\/access/);
-  assert.match(publicForm,/JSON\.stringify\(\{linkToken:token,code:secret\}\)/);
+  assert.match(publicForm,/JSON\.stringify\(\{linkToken:token,code:secret,openId:opening\.current\.openId\}\)/);
   assert.match(publicForm,/message="Tracking code"/);
   assert.doesNotMatch(publicForm,/type="email"|message="Email"|6-digit email code|one-time-code|\/api\/tracking\/(?:otp|unlock)/);
   assert.match(publicTrackingPage,/trackingLinkToken\.safeParse\(id\)/);

@@ -22,7 +22,7 @@ export function capacityTripSummary({current,number,points,starts,ends,space,loc
  let estimate=t(current?'Available space not reported':'Reserved space not reported');
  if(known){
   estimate=current?t('Available space: {percent}%',{percent:space})
-   :t('About {reserved}% reserved · {free}% available',{reserved:space,free:100-space});
+   :t('About {reserved}% reserved · {free}% expected free',{reserved:space,free:100-space});
  }
  return {title:current?t('Current route'):t('Scheduled trip {number}',{number}),endpoints,when,space:estimate};
 }

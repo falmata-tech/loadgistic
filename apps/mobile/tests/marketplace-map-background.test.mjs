@@ -56,7 +56,7 @@ const style=node=>{
 const language={useLanguage:()=>({t:message=>message})};
 const ui=Object.fromEntries(['Page','Title','Copy','Card','Button','ErrorText','Field','LoadingSpinner'].map(name=>[name,name]));
 ui.palette={blue:'#155eef',blueSoft:'#eaf1ff',success:'#155eef',successSoft:'#eaf1ff',muted:'#526375',borderSoft:'#e5eaf1',canvas:'#f3f5f7'};
-const native=Object.fromEntries(['ActivityIndicator','View','Text','ScrollView','Pressable','TextInput','Image'].map(name=>[name,name]));
+const native=Object.fromEntries(['ActivityIndicator','View','Text','ScrollView','Pressable','TextInput','Image','KeyboardAvoidingView'].map(name=>[name,name]));
 native.StyleSheet={create:value=>value,absoluteFill:{position:'absolute',top:0,left:0,right:0,bottom:0}};
 const settle=async()=>{for(let index=0;index<5;index++)await Promise.resolve();};
 
@@ -67,14 +67,15 @@ function trackingEntry(token){
  const port={now:()=>1800000000000,changed(){},request:async(path,options)=>{requests.push({path,options});if(failure)throw Object.assign(Error('Synthetic denied'),{status:401});return path==='/api/tracking/access'&&options?.body?{ok:true,data:{session:trackingView(),grant:'private.grant',expiresAt:new Date(1800000300000).toISOString()}}:{ok:true,data:trackingView()};}};
  const controller=createTrackingSessionController(port);
  const screen=render.compile('../src/screens/visitor-tracking.tsx',{
-  'react-native':native,'expo-router':{useLocalSearchParams:()=>({linkToken:token})},'../session/tracking-session-provider':{useTrackingSession:()=>({controller,snapshot:controller.snapshot()})},'../localization/provider':language,
+  'react-native':native,'expo-router':{useLocalSearchParams:()=>({linkToken:token}),useIsFocused:()=>true},'expo-crypto':{randomUUID:()=>shipmentId},'../session/tracking-session-provider':{useTrackingSession:()=>({controller,snapshot:controller.snapshot()})},'../localization/provider':language,
+  'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../components/workspace-task':{WorkspaceTaskHeader:'WorkspaceTaskHeader'},
   '../components/ui':ui,'../api/tracking':{statusLabel:value=>value},'../components/tracking-workspace':{TrackingWorkspace:'TrackingWorkspace'},'../components/tracking-map':{TrackingMap:'TrackingMap'},
   '../components/map-platform':{Map:'Map',Camera:'Camera'},'../components/map-style':{mapStyle:{}},'../../../../src/lib/tracking-refresh-policy.js':refreshPolicy
  });
  return{controller,requests,port,queries:()=>requests.filter(request=>request.path.startsWith('/api/tracking/sessions/')).length,fail:()=>{failure=true;},recover:()=>{failure=false;},render:()=>render.render(screen.default)};
 }
 
-test('public Track offers Tracking ID and code over an empty basemap',()=>{
+test('public Track offers a tracking ID and code over an empty basemap',()=>{
  const entry=trackingEntry(),tree=entry.render(),map=find(tree,item=>item.type==='Map');
  assert.ok(map,'entry must display the basemap before authorization');assert.equal(map.props.attribution,true);
  const mapHost=nodes(tree).find(({node})=>node===map).ancestors.at(-1);
@@ -87,22 +88,23 @@ test('public Track offers Tracking ID and code over an empty basemap',()=>{
  assert.equal(nodes(map).filter(({node})=>node.type==='Marker'||node.type==='GeoJSONSource').length,0);
  assert.equal(entry.queries(),0);assert.equal(entry.requests.length,0);
  const scroll=find(tree,item=>item.type==='ScrollView');assert.equal(scroll.props.keyboardShouldPersistTaps,'handled');
- assert.equal(scroll.props.pointerEvents,'box-none');assert.equal(style(scroll).flexGrow,0);
+ const keyboard=find(tree,item=>item.type==='KeyboardAvoidingView');assert.equal(keyboard.props.pointerEvents,'box-none');assert.equal(style(scroll).flexGrow,0);
 });
 
 test('both credentials and retry remain usable over the empty map without an email or private list request',async()=>{
  const entry=trackingEntry(linkToken);let tree=entry.render();
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking ID'),undefined);
+ assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking link'),undefined);
  find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code').props.onChangeText('ABCD-EF23');entry.fail();
  tree=entry.render();find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.onPress();await settle();
- assert.deepEqual(entry.requests[0],{path:'/api/tracking/access',options:{body:{linkToken,code:'ABCDEF23'}}});
+ assert.deepEqual(entry.requests[0],{path:'/api/tracking/access',options:{body:{linkToken,code:'ABCDEF23',openId:shipmentId}}});
  tree=entry.render();assert.ok(find(tree,item=>item.type==='Map'));assert.ok(find(tree,item=>item.type==='ErrorText'&&item.props.message==='This Tracking link or code is unavailable. Check both and try again.'));assert.equal(entry.queries(),0);
  assert.equal(find(tree,item=>item.type==='Field'&&item.props.message==='Tracking code').props.value,'ABCD-EF23');
  assert.equal(find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.busy,false);
  entry.recover();find(tree,item=>item.type==='Button'&&item.props.message==='Open tracking').props.onPress();await settle();tree=entry.render();
  assert.ok(find(tree,item=>item.type==='TrackingWorkspace'));assert.equal(find(tree,item=>item.type==='Map'),undefined);
  assert.equal(entry.queries(),0,'unlock returns one authorized session rather than mounting an email shipment list');
- assert.equal(entry.requests.length,2);assert.ok(entry.requests.every(request=>request.path==='/api/tracking/access'));
+ assert.equal(entry.requests.length,2);assert.deepEqual(entry.requests[1],entry.requests[0]);
 });
 
 test('checking an exact-session resume and background pause retain the neutral map without private markers',async()=>{
@@ -130,6 +132,7 @@ function capacityScreen(){
   '../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},
   '../api/public-capacity':{loadCapacity:async()=>{},loadSharedCapacity:async()=>{}},'../../../../src/lib/transporter-search.js':transporterSearch,
   '../map/capacity-refresh':capacityRefresh,
+  '../components/business-documents':{BusinessDocuments:'BusinessDocuments'},
   '../components/business-partners':{BusinessPartners:'BusinessPartners'},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../navigation/network-return':{},'../navigation/destinations':navigation,
   '../api/business-workspaces':{loadBusinessCapacity:()=>{throw Error('business-only loader used by public Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/ui':ui
@@ -142,7 +145,7 @@ test('Capacity keeps the map full height with search and vehicle filters after t
  const tabs=nodes(tree).filter(({node})=>node.props.accessibilityRole==='tab');
  const intro=tabs[0].ancestors.at(-2);
  const introductionText=nodes(intro).filter(({node,ancestors})=>node.type==='Text'&&!ancestors.some(parent=>parent.props.accessibilityRole==='tab'));
- assert.deepEqual(introductionText.map(({node})=>node.props.children),[],'visitor tabs use the space above the map');
+ assert.deepEqual(introductionText.map(({node})=>node.props.children),[capacityIntroduction.privatePreviewTitle,capacityIntroduction.privatePreviewDescription]);
  assert.equal(tabs.length,2);
  for(const {node} of tabs)assert.ok(style(node).minHeight>=44,'map choices keep a useful touch target');
  const workspace=find(tree,item=>item.props.testID==='capacity-map-workspace');

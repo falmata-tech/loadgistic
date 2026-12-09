@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {chatReadInput,chatConversationId,chatReadState,chatAlertSnapshot,chatAlertChanges,chatAlertHref,mergeChatReadState,visibleChatSequence} from '../src/lib/chat-read-policy.js';
-import {createChatAlertTracker,chatAlertCopy} from '../src/lib/chat-alert-delivery.js';
+import {createChatAlertTracker,chatAlertCopy,chatAlertPresenceSequence} from '../src/lib/chat-alert-delivery.js';
 const id='11111111-1111-4111-8111-111111111111';
 const item={kind:'SUPPORT',id,status:'OPEN',side:'CUSTOMER',queued:false,assigned:false,assignedName:null,assignmentVersion:0,teamJoined:false,unreadCount:0,incomingSequence:0,endedAt:null,chatEnabled:true,updatedAt:'2026-10-07T20:00:00Z'};
 const feed=(patch={})=>({unreadCount:patch.unreadCount||0,waitingCount:0,items:[{...item,...patch}]});
@@ -41,6 +41,13 @@ test('waiting, ended and resolved work has its own notification without restorin
  assert.deepEqual(chatAlertChanges(feed(),feed({status:'CLOSED',teamJoined:true})).map(e=>e.event),['RESOLVED']);
  assert.equal(chatAlertHref({...item,side:'TEAM',queued:true}),'/support?view=WAITING');
  assert.equal(chatAlertHref({...item,kind:'SUPPORT',side:'CUSTOMER'}),`/app/support?conversation=${id}`);
+});
+
+test('the currently visible Support conversation can replace its own closure alert',()=>{
+ assert.equal(chatAlertPresenceSequence({item,event:'RESOLVED'}),0);
+ assert.equal(chatAlertPresenceSequence({item:{...item,kind:'BROKERAGE'},event:'RESOLVED'}),null);
+ assert.equal(chatAlertPresenceSequence({item,event:'ASSIGNED'}),null);
+ assert.equal(chatAlertPresenceSequence({item:{...item,incomingSequence:7},event:'MESSAGE'}),7);
 });
 test('only visible messages in an active focused chat can advance a read cursor',()=>{
  const input={active:true,focused:true,offset:100,height:200,messages:[{sequence:1,top:0,height:50},{sequence:2,top:150,height:50},{sequence:3,top:350,height:50}]};

@@ -8,11 +8,14 @@ export function networkTrackingOrigin(values){
   if(!uuid.test(typeof values.connection==='string'?values.connection:'')||['report','vehicle','vehicleId','route'].some(key=>values[key]!==undefined))return {kind:'invalid'};
   return {kind:'partner',workspace,connection:values.connection};
  }
- if(![values.vehicleId,values.route].every(id=>typeof id==='string'&&uuid.test(id)))return {kind:'invalid'};
+ if(typeof values.vehicleId!=='string'||!uuid.test(values.vehicleId))return {kind:'invalid'};
+ if(values.route!==undefined&&(typeof values.route!=='string'||!uuid.test(values.route)))return {kind:'invalid'};
  const vehicle=profileVehicleNumber(values.vehicle);
- if(vehicle&&values.report===undefined)return {kind:'route',workspace,vehicle,vehicleId:values.vehicleId,route:values.route};
- if(values.vehicle===undefined&&typeof values.report==='string'&&uuid.test(values.report))return {kind:'route',workspace,report:values.report,vehicleId:values.vehicleId,route:values.route};
- return {kind:'invalid'};
+ const exactVehicle=vehicle&&values.report===undefined?{vehicle}:
+  values.vehicle===undefined&&typeof values.report==='string'&&uuid.test(values.report)?{report:values.report}:null;
+ if(!exactVehicle)return {kind:'invalid'};
+ const target={workspace,...exactVehicle,vehicleId:values.vehicleId};
+ return values.route===undefined?{kind:'vehicle',...target}:{kind:'route',...target,route:values.route};
 }
 export function networkTrackingHref(native,fields){
  const origin=networkTrackingOrigin(fields);
@@ -42,9 +45,16 @@ export function resolveNetworkTracking(origin,workspace,payload){
  }
  if(!workspace.permissions.capacity)return null;
  const vehicle=payload?.items?.find(row=>row.vehicle_id===origin.vehicleId&&(origin.vehicle?profileVehicleNumber(row.platform_number)===origin.vehicle:row.id===origin.report));
- if(!vehicle||vehicle.current_signal_geometry_visible===false)return null;
+ const number=profileVehicleNumber(vehicle?.platform_number);
+ if(!vehicle||!number)return null;
+ if(origin.kind==='vehicle')return {label:number,query:number,stops:[],trip:{vehicleId:origin.vehicleId,vehicleNumber:number,extraStops:false}};
+ if(vehicle.current_signal_geometry_visible===false)return null;
  const points=vehicle.current_route_id===origin.route?vehicle.current_route_points:vehicle.planned_legs?.find(leg=>leg.route_id===origin.route)?.route_points;
- const number=profileVehicleNumber(vehicle.platform_number),stops=Array.isArray(points)?points.map(point=>point?.label):[];
- if(!number||stops.length<2||stops.some(label=>typeof label!=='string'||!label.trim()))return null;
- return {label:number,query:number,stops};
+ const stops=Array.isArray(points)?points.map(point=>point?.label):[];
+ if(stops.length<2||stops.some(label=>typeof label!=='string'||!label.trim()))return null;
+ const places=points.map(({label,place_ref})=>({label,placeRef:typeof place_ref==='string'&&place_ref.length<=150?place_ref.trim():''}));
+ return {label:number,query:number,stops,trip:{
+  vehicleId:origin.vehicleId,vehicleNumber:number,pickup:places[0],delivery:places.at(-1),
+  passing:places.length===3?places[1]:undefined,extraStops:places.length>3
+ }};
 }

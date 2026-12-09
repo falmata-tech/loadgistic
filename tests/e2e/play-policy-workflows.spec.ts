@@ -3,11 +3,12 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import sharp from 'sharp';
 import type {Page} from 'playwright-core';
-import {createAuditUser,localAuditService,checked,auditProvider,auditDeleteVehicles} from './audit-helpers';
-import {updateFleetDriverAccess} from '../../src/lib/fleet.js';
+import {createAuditUser,localAuditService,checked,auditProvider,auditDeleteVehicles,auditAssignAndPublishSelfDrivenVehicle,auditTrackingOwnerLogin} from './audit-helpers';
+import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {localSupportLogin} from './provider-support-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {openNativeTrackingLink} from './native-tracking-fixtures';
+import {createRegisteredTrackingShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 
 // Local synthetic identities only. Never record credentials, sessions or inboxes.
 test.use({trace:'off',screenshot:'off'});
@@ -138,8 +139,8 @@ test('Play public reporting reaches moderation, hide and restore are effective, 
  }finally{await adminContext?.close();await remove(service,subject);await remove(service,staff);}
 });
 
-test('Play native reviewer uses normal login and accepted terms; private guest scopes revoke and ordinary accounts are denied',async({page}:{page:Page})=>{
- test.setTimeout(180000);const service=localAuditService(),actor=await auditProvider(service,'play-review',{contentPolicyAccepted:false}),ordinary=await auditProvider(service,'play-normal');const password=randomUUID()+randomUUID();const trackingDigest=(randomUUID()+randomUUID()).replaceAll('-',''),capacityDigest=(randomUUID()+randomUUID()).replaceAll('-','');
+test('Play native reviewer uses normal login and accepted terms; private guest scopes revoke and ordinary accounts are denied',async({page,browser},info)=>{
+ test.setTimeout(180000);const service=localAuditService(),actor=await auditProvider(service,'play-review',{contentPolicyAccepted:false}),ordinary=await auditProvider(service,'play-normal');const password=randomUUID()+randomUUID();const trackingDigest=(randomUUID()+randomUUID()).replaceAll('-',''),capacityDigest=(randomUUID()+randomUUID()).replaceAll('-','');let ownerContext:Awaited<ReturnType<typeof browser.newContext>>|undefined;
  try{
   checked(await service.auth.admin.updateUserById(actor.id,{password,app_metadata:{loadgistic_review:true}}));
   checked(await service.from('provider_profiles').update({review_workspace:true}).eq('id',actor.provider_profile_id));
@@ -175,9 +176,20 @@ test('Play native reviewer uses normal login and accepted terms; private guest s
   const login=await page.request.post('/api/mobile/review-access',{data:{email:actor.email,password}});expect(login.status()).toBe(200);const session=await login.json();
   const headers={authorization:'Bearer '+session.accessToken};
   const detail=await page.request.post('/api/tracking/sessions/from-shipment',{headers,data:{shipmentId:shipment}});
-  expect(detail.status()).toBe(200);const sessionId=(await detail.json()).data.id;
+  expect(detail.status()).toBe(200);const reviewSession=(await detail.json()).data;
+  expect(reviewSession.capabilities.canIssueLink).toBe(false);
+  expect((await page.request.post('/api/tracking/sessions/'+reviewSession.id+'/links',{headers,data:{expiresInDays:1,allowLocation:false}})).status()).toBe(403);
+  // Customer links are issued by the registered shipment owner. A review
+  // workspace cannot send its shipment to an ordinary external owner, so keep
+  // that restriction and use this case's separate normal provider fixture.
+  const normalVehicle=(await createProviderVehicle(ordinary,{useBasis:'OWNED',make:'Review',model:'Customer link fixture',plate:'GUEST-'+ordinary.suffix,cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false})).id;
+  await auditAssignAndPublishSelfDrivenVehicle(service,ordinary,normalVehicle);
+  const ownerEmail=`play-guest-owner-${ordinary.suffix}@example.test`;
+  const normalShipment=(await createRegisteredTrackingShipment(ordinary,{vehicleId:normalVehicle,originPlaceRef:points[0].place_ref,passingPlaceRef:points[1].place_ref,destinationPlaceRef:points[2].place_ref,cargoSummary:'Synthetic reviewer shipment',expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),customerEmail:ownerEmail,trackingMode:'STATUS_ONLY'})).id;
+  ownerContext=await browser.newContext({baseURL:info.project.use.baseURL});const ownerPage=await ownerContext.newPage();
+  const ownerSession=await auditTrackingOwnerLogin(ownerPage,ownerEmail,normalShipment),sessionId=ownerSession.id;
   const linksPath='/api/tracking/sessions/'+sessionId+'/links';
-  const issued=await page.request.post(linksPath,{headers,data:{expiresInDays:1,allowLocation:false}});
+  const issued=await ownerPage.request.post(linksPath,{data:{expiresInDays:1,allowLocation:false}});
   expect(issued.status()).toBe(201);const {url,code,id}= (await issued.json()).data.link;
   const shared=await openNativeTrackingLink(page,{url,code});
   expect(shared.id).toBe(sessionId);
@@ -185,7 +197,7 @@ test('Play native reviewer uses normal login and accepted terms; private guest s
   await expect(page.getByText('Synthetic reviewer shipment',{exact:true})).toBeVisible({timeout:20000});
   await expect(page.getByRole('button',{name:'Close Tracking',exact:true})).toBeVisible();
   await page.screenshot({path:'.local/play-policy-native-review-tracking.png'});
-  expect((await page.request.delete(linksPath+'?linkId='+id,{headers})).status()).toBe(200);
+  expect((await ownerPage.request.delete(linksPath+'?linkId='+id)).status()).toBe(200);
   const deniedRefresh=page.waitForResponse((response:any)=>response.request().method()==='GET'&&new URL(response.url()).pathname==='/api/tracking/sessions/'+sessionId);
   await page.getByRole('button',{name:'Refresh updates',exact:true}).click();
   expect((await deniedRefresh).status()).toBe(401);
@@ -198,7 +210,7 @@ test('Play native reviewer uses normal login and accepted terms; private guest s
   checked(await service.from('app_review_accounts').update({enabled:false}).eq('user_id',actor.id));
   expect((await page.request.post('/api/mobile/review-access/visitor',{headers:{authorization:'Bearer '+session.accessToken},data:{scope:'tracking'}})).status()).toBe(403);
   expect((await page.request.get('/api/mobile/session',{headers:{authorization:'Bearer '+session.accessToken}})).status()).toBe(403);
- }finally{if(!page.isClosed())await page.goto('about:blank',{waitUntil:'commit',timeout:5000}).catch(()=>undefined);await remove(service,actor);await remove(service,ordinary);}
+ }finally{if(!page.isClosed())await page.goto('about:blank',{waitUntil:'commit',timeout:5000}).catch(()=>undefined);await ownerContext?.close();await remove(service,actor);await remove(service,ordinary);await cleanupTrackingOwnerFixtures();}
 });
 
 test('Play normal mobile signup requires account-bound consent and explicitly publishes one of two Draft vehicles',async({page}:{page:any})=>{

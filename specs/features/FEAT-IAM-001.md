@@ -497,11 +497,16 @@ And the response gives a generic restart message without exposing identity or up
 ### Scenario: callback and one-time-code failure stays generic
 
 Given an OAuth callback is denied, expired, malformed, replayed, missing its signed flow intent, conflicts with a returned PKCE flow identifier, or resolves to an identity eligible for neither a role workspace nor provider setup\
-Or an email code is invalid, expired, malformed, or rate limited\
+Or an email code is invalid, expired or malformed\
 When authentication completes or verification is attempted\
 Then no workspace session remains\
 And the OAuth flow intent and any stale signup handoff are cleared\
 And the visitor receives a generic retry message that does not disclose account existence, suspension, provider configuration, token details, or upstream error text.
+
+When the browser code verifier is rate limited or temporarily unavailable, keep
+the current code step and any approved return intent. Explain whether to wait
+or retry. Try the alternate verifier only on a confirmed code mismatch. The
+feedback never includes the underlying provider response.
 
 ### Scenario: callback origins are deployment-owned
 
@@ -660,6 +665,18 @@ Then no account or public contact changes\
 And the response is generic and contains no upstream database errors\
 And the enhanced form keeps rejected input available for correction\
 And browser roles cannot execute the managed command or mutate profiles directly.
+
+Given a web member sends account details and the response cannot be confirmed\
+When the member checks the saved details\
+Then the app reads only the currently authenticated member's saved account and checks its identity against the open editor\
+And an exact persisted match confirms the save without another write\
+And a confirmed different value lets the member resume the retained draft\
+And a failed read keeps the draft available without enabling an automatic retry\
+And changing sign-in identity prevents the stale edit from changing the newly signed-in account.
+
+On narrow web layouts, each available Account section is visible in the tab
+grid. While a details request is pending, its dialog keeps the current draft
+visible and locks the fields, Close and Cancel until the request resolves.
 
 ### Scenario: fleet contact editing preserves account phone ownership
 
@@ -834,6 +851,14 @@ A broker or enterprise chooses its workspace’s unique @username during workspa
 Transporters, fleet drivers and platform staff choose their username when entering those roles. An independent provider can also use their username as their published transporter identity. Publishing remains subject to the existing profile and directory rules. Employee identities remain private. Existing memberships, assignments and tracking history retain their original user IDs.
 
 ### URL identity and record scope — December 3
+
+Given an authorized local fixture account signs in from a fixed Tracking or Support entry\
+When the development-only password form is enabled and sign-in succeeds\
+Then the account follows the same destination and role rules as email verification.
+
+Given a person opens a workspace or accepts a workspace invitation\
+When the API does not confirm the requested workspace selection\
+Then the chooser stays available and asks them to refresh before following the destination.
 
 Given an account, vehicle or private operational record is linked\
 When a user opens its canonical or supported legacy URL\

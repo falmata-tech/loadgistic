@@ -2,6 +2,11 @@ import { useEffect,useState } from 'react';
 import { AccessibilityInfo,Animated,View } from 'react-native';
 import {useLanguage} from '../localization/provider';
 import {palette} from './ui';
+
+export function MapLoadingBar({label}:{label:string}) {
+ return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,backgroundColor:palette.surface}}><LoadingBar label={label}/></View>;
+}
+
 export function LoadingBar({label}:{label:string}) {
  const {t}=useLanguage();
  const [progress]=useState(()=>new Animated.Value(0));

@@ -15,6 +15,23 @@ export const continuityTermsView=z.object({
  proposed:continuityTerm.nullable(),accepted:continuityTerm.nullable(),canPropose:z.boolean(),canDecide:z.boolean()
 }).strict();
 export const trackingSessionId=z.string().uuid();
+export const trackingActivityScopeSchema=z.union([
+ z.object({sessionId:trackingSessionId}).strict(),z.object({shipmentId:trackingSessionId}).strict()
+]);
+export const trackingActivityCommandSchema=z.union([
+ z.object({action:z.literal('OPEN'),sessionId:trackingSessionId,openId:trackingSessionId}).strict(),
+ z.object({action:z.literal('OPEN'),shipmentId:trackingSessionId,openId:trackingSessionId}).strict(),
+ z.object({action:z.literal('SHARE'),sessionId:trackingSessionId,linkId:trackingSessionId,openId:trackingSessionId}).strict(),
+ z.object({action:z.literal('GUEST_OPEN'),sessionId:trackingSessionId,openId:trackingSessionId}).strict()
+]);
+const trackingActivityEvent=z.object({
+ id:trackingSessionId,kind:z.enum(['LINK_CREATED','LINK_SHARED','GUEST_OPENED','OWNER_OPENED','PROVIDER_OPENED','DRIVER_OPENED']),
+ occurredAt:z.string().datetime({offset:true}),linkId:trackingSessionId.nullable()
+}).strict().refine(event=>Boolean(event.linkId)===['LINK_CREATED','LINK_SHARED','GUEST_OPENED'].includes(event.kind));
+export const trackingActivityViewSchema=z.object({events:z.array(trackingActivityEvent).max(100),nextCursor:trackingSessionId.nullable()}).strict()
+ .refine(page=>page.nextCursor===null||page.events.length===100&&page.nextCursor===page.events.at(-1)?.id);
+export type TrackingActivityScope=z.infer<typeof trackingActivityScopeSchema>;
+export type TrackingActivityView=z.infer<typeof trackingActivityViewSchema>;
 export const trackingLinkToken=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const trackingLinkCode=z.string().trim().toUpperCase().transform(value=>value.replace(/-/g,''))
  .pipe(z.string().regex(/^[0-9A-HJKMNP-TV-Z]{8}$/));
@@ -28,8 +45,8 @@ export const trackingSessionView=z.object({
  partialLoadOwners:partialLoadOwnersSchema.nullish(),
  id:trackingSessionId,reference:z.string(),brokerReference:brokerReference.optional(),requestExpired:z.boolean().optional(),state:z.enum(['PENDING_PROVIDER','CONNECTED','CANCELLED']),revision:z.number().int().nonnegative(),
  workspaceId:trackingSessionId.nullable(),shipmentId:trackingSessionId.nullable(),route:z.array(trackingRoutePoint).min(2).max(3),cargoSummary:z.string(),pickupDate:date,deliveryDate:date,
- capabilities:z.object({canIssueLink:z.boolean(),canRevokeLink:z.boolean(),canAcceptProvider:z.boolean(),canApprove:z.boolean().optional(),canReadProof:z.boolean().optional(),canReview:z.boolean().optional(),canManageTeam:z.boolean().optional()}).strict(),links:z.array(trackingSessionLink).max(100),
- tracking:z.object({shipmentId:trackingSessionId,code:z.string(),status:z.string(),updatedAt:z.string(),trackingMode:z.enum(['STATUS_ONLY','LOCATION_AND_STATUS']),location:location.nullable(),events:z.array(z.object({id:trackingSessionId,status:z.string(),note:z.string(),createdAt:z.string(),hasProof:z.boolean().optional()}).strict()).max(1000),review:z.object({rating:z.number().int().min(1).max(5),note:z.string(),createdAt:z.string().optional()}).strict().nullable().optional()}).strict().nullable()
+ capabilities:z.object({canIssueLink:z.boolean(),canRevokeLink:z.boolean(),canAcceptProvider:z.boolean(),canApprove:z.boolean().optional(),canReadProof:z.boolean().optional(),canReview:z.boolean().optional(),canManageTeam:z.boolean().optional(),canManageRequest:z.boolean().optional()}).strict(),links:z.array(trackingSessionLink).max(100),
+ tracking:z.object({shipmentId:trackingSessionId,code:z.string(),status:z.string(),updatedAt:z.string(),trackingMode:z.enum(['STATUS_ONLY','LOCATION_AND_STATUS']),location:location.nullable(),events:z.array(z.object({id:trackingSessionId,status:z.string(),note:z.string(),createdAt:z.string(),hasProof:z.boolean().optional(),proofCaptureVerification:z.literal('CAMERA_ONLY').optional()}).strict()).max(1000),review:z.object({rating:z.number().int().min(1).max(5),note:z.string(),createdAt:z.string().optional()}).strict().nullable().optional()}).strict().nullable()
 }).strict();
 export type TrackingSessionView=z.infer<typeof trackingSessionView>;
 export type TrackingSessionLink=z.infer<typeof trackingSessionLink>;

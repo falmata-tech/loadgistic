@@ -5,7 +5,7 @@ import {capacityMapColors} from '@/lib/capacity-status-presentation';
 
 import {Text,useTranslation} from '@/components/localization';
 import React from 'react';
-import {Circle,MapContainer,Polyline,Tooltip,ZoomControl,useMap} from 'react-leaflet';
+import {Circle,MapContainer,Polyline,Tooltip,useMap} from 'react-leaflet';
 import L from 'leaflet';
 import { BaseMapTiles } from '@/components/base-map-tiles';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
@@ -14,6 +14,7 @@ import {locationSourceLabel,locationSourceColor,locationSourceSvg} from '@/lib/l
 import sourceStyles from './location-source-badge.module.css';
 import {MapPointMarker,MapCalloutMarker} from './map-marker-callout-leaflet';
 import markerStyles from './tracking-location-map.module.css';
+import {MapZoomControls} from './map-zoom-controls';
 
 // Only known artwork and normalized published provenance enter this markup.
 export function trackingMarkerContent(configuration:string|undefined,source:unknown,t:(value:string)=>string=value=>value){
@@ -50,7 +51,7 @@ export default function TrackingLocationMapLeaflet({route,location,locationLabel
   </Tooltip>:null;
   return <div className="tracking-location-map"><MapContainer center={positions[0]} zoom={7} minZoom={2} maxZoom={13} scrollWheelZoom={false} attributionControl zoomControl={false}>
     <BaseMapTiles/>
-    <ZoomControl position="bottomright"/>
+    <MapZoomControls position="bottomright"/>
     <FitShipment route={route} location={location}/>
     <Polyline positions={positions} pathOptions={{className:'tracking-planned-route',color:'#155eef',weight:4,dashArray:'9 8'}} interactive={false}/>
     {route.map((point,index)=><MapPointMarker key={`${point.placeRef}-${index}`} position={positions[index]} radius={8} className="tracking-city-marker" label={point.label} fill={index===route.length-1?'#f2b01e':'#155eef'} spread={[0,1]}><Tooltip direction="bottom" permanent><span className="tracking-city-label">{index+1}. {point.label}</span></Tooltip></MapPointMarker>)}

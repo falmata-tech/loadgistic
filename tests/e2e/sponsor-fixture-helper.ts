@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {localAuditService,checked,auditIdentity} from './audit-helpers';
 import {regionalExpoGroupForDate} from '../../src/lib/provider-regions.js';
 
-export async function addLocalSmokeSponsor({position=1,name='Local smoke sponsor'}:{position?:number;name?:string}={}){
+export async function addLocalSmokeSponsor({position=1,name='Local smoke sponsor',phone}:{position?:number;name?:string;phone?:string}={}){
   const service=localAuditService();
   const admin=await auditIdentity(service,'admin@loadgistic.local');
   const id=randomUUID(),placementId=randomUUID();
@@ -16,7 +16,7 @@ export async function addLocalSmokeSponsor({position=1,name='Local smoke sponsor
     if(failed)throw new Error('LOCAL_SPONSOR_CLEANUP_FAILED');
   };
   try{
-    checked(await service.from('sponsors').insert({id,sponsor_kind:'ADVERTISER',business_name:name,description:'Isolated sponsor for browser workflow checks.',website_url:'https://example.com',active:true,created_by:admin.id,updated_by:admin.id}));
+    checked(await service.from('sponsors').insert({id,sponsor_kind:'ADVERTISER',business_name:name,description:'Isolated sponsor for browser workflow checks.',website_url:'https://example.com',...(phone?{phone}:{}),active:true,created_by:admin.id,updated_by:admin.id}));
     checked(await service.from('sponsor_placements').insert({id:placementId,sponsor_id:id,expo_group_key:group.key,starts_on:date,ends_on:date,position,active:true,created_by:admin.id,updated_by:admin.id}));
     return cleanup;
   }catch(error){await cleanup();throw error;}

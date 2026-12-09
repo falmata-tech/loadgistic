@@ -33,6 +33,26 @@ test('managed signup has two canonical models and accepts the former owner-opera
   assert.match(page,/ProviderSignupDetailsForm/);assert.match(detailsForm,/provider-details-form/i);
 });
 
+test('public signup cannot provision a fleet organization before review',async()=>{
+  const {normalizePublicProviderSignupInput,FLEET_REVIEW_REQUIRED}=await import('../src/lib/provider-signup.js');
+  const publicInput={firstName:'Aster',lastName:'Bekele',phone:'+251911000000'};
+  for(const details of [
+    {applicationType:'TRANSPORT_COMPANY',accountName:'Aster Transport',handle:'aster-transport',businessName:'Aster Transport'},
+    {applicationType:'TRANSPORT_COMPANY',businessName:'Aster Transport'},
+    {applicationType:'TRANSPORT_PROVIDER',businessName:'Aster Transport',drivesTruck:false}
+  ])assert.deepEqual(normalizePublicProviderSignupInput({...publicInput,...details}),{ok:false,error:FLEET_REVIEW_REQUIRED});
+  for(const details of [
+    {applicationType:'TRANSPORT_PROVIDER',accountName:'Aster Transport',handle:'aster-transport',drivesTruck:true},
+    {applicationType:'TRANSPORT_PROVIDER',accountName:'Aster Transport',handle:'aster-transport',drivesTruck:false},
+    {applicationType:'OWNER_OPERATOR'},
+    {applicationType:'SELF_MANAGED_DRIVER'}
+  ])assert.equal(normalizePublicProviderSignupInput({...publicInput,...details}).input?.applicationType,'SELF_MANAGED_DRIVER');
+  for(const entry of [route,fs.readFileSync('src/app/api/mobile/onboarding/route.ts','utf8')]){
+    assert.match(entry,/normalizePublicProviderSignupInput\(/);
+    assert.ok(entry.indexOf('normalizePublicProviderSignupInput(')<entry.indexOf('await prepareManagedProviderSignup('));
+  }
+});
+
 test('signup handoff is signed, short lived, and keeps the account email private',async()=>{
   const previous=process.env.SESSION_SECRET;
   process.env.SESSION_SECRET='provider-signup-test-secret-longer-than-32-characters';

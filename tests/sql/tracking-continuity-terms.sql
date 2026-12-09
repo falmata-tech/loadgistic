@@ -41,6 +41,16 @@ begin
  perform accept_content_policy(employee,'2026-10-09');
  perform update_fleet_driver_access(driver,jsonb_build_object('driver_user_id',employee,'vehicle_id',vehicle,'can_manage_tracking',true,'can_manage_capacity',false));
  workspace:=(business_workspace_create(buyer,jsonb_build_object('name','Test shipment owner','handle','terms-'||left(buyer::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(buyer,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  select version into workspace_version from business_workspaces where id=workspace;
  result:=business_workspace_command(buyer,workspace,jsonb_build_object('action','INVITE','expectedVersion',workspace_version,'email',guest_actor||'@example.invalid','role','STAFF','capacity',false,'tracking',true));
  perform business_workspace_accept_invitation(guest_actor,(result->>'invitationId')::uuid);

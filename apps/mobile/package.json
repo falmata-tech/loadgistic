@@ -52,7 +52,7 @@
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
     "build:android:test": "npx eas-cli@24.10.0 build --platform android --profile preview",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test": "node --experimental-strip-types --test --test-concurrency=2 tests/*.test.mjs",
     "lint": "expo lint",
     "audit:translations": "node --experimental-strip-types scripts/audit-translations.mjs",
     "postinstall": "node scripts/fix-query-decoder.cjs && node scripts/fix-maplibre-raster-abort.cjs && node scripts/fix-maplibre-android-viewport.cjs"

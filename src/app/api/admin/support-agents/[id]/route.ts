@@ -4,12 +4,14 @@ import { updateSupportAgent } from '@/lib/support.js';
 import {retiredBrokerageResponse} from '@/lib/retired-brokerage';
 import { errorMessage } from '@/lib/errors';
 import { checked, redirectWith, text } from '@/lib/redirects';
+import {teamMembersPath} from '@/lib/team-navigation.js';
 
 export async function POST(request:NextRequest,{params}:{params:Promise<{id:string}>}) {
   const user=await getCurrentUser({allowLimited:true});
   if(!user)return NextResponse.redirect(new URL('/login',request.url),303);
   const {id}=await params;
   const form=await request.formData();
+  const path=teamMembersPath(text(form,'agentPage'));
   try {
     if(checked(form,'canManageBrokerage'))return retiredBrokerageResponse();
     await updateSupportAgent(user,id,{
@@ -23,8 +25,8 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{id:stri
       canManageBrokerage:false,
       canManageFeatured:checked(form,'canManageFeatured')
     });
-    return redirectWith(request,'/admin/support?tab=team','success','Support agent updated.');
+    return redirectWith(request,path,'success','Support agent updated.');
   } catch(error) {
-    return redirectWith(request,'/admin/support?tab=team','error',errorMessage(error));
+    return redirectWith(request,path,'error',errorMessage(error));
   }
 }

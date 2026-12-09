@@ -1,15 +1,30 @@
 const id='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const accountPath=new RegExp(`^/admin/operations/users/(?:${id}|@[a-z0-9][a-z0-9_-]{1,63})$`,'i');
+export const adminAccountTasks=['overview','fleet','tracking','documents','support','businesses'];
+export function adminAccountTask(value){return adminAccountTasks.includes(value)?value:'overview';}
+export const adminAccountPageKeys=['businessPage','truckPage','trackingPage','documentPage','supportPage','devicePage'];
+export const adminAccountPagePattern=/^(?:[1-9]\d{0,4}|100000)$/;
 /** Presentation return only. The destination independently repeats Customers authority. */
 export function adminAccountReturnPath(value){
- if(typeof value!=='string'||!value.startsWith('/')||value.startsWith('//')||value.includes('\\'))return null;
+ if(typeof value!=='string'||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020\u007f]/.test(value))return null;
  try{
   const url=new URL(value,'https://account.invalid');
   if(url.origin!=='https://account.invalid'||!accountPath.test(url.pathname)||url.hash)return null;
-  for(const key of url.searchParams.keys())if(key!=='provider'||url.searchParams.getAll(key).length!==1)return null;
-  const provider=url.searchParams.get('provider');
-  if(provider&&!new RegExp(`^(ORGANIZATION|PROVIDER_PROFILE):${id}$`,'i').test(provider))return null;
-  return url.pathname+(provider?'?'+new URLSearchParams({provider}).toString():'');
+  const params=new URLSearchParams();
+  for(const [key,current] of url.searchParams){
+   if(url.searchParams.getAll(key).length!==1)return null;
+   if(key==='provider'){
+    if(!current)continue;
+    if(!new RegExp(`^(ORGANIZATION|PROVIDER_PROFILE):${id}$`,'i').test(current))return null;
+   }else if(key==='task'){
+    if(!adminAccountTasks.includes(current)||current==='overview')return null;
+   }else if(key==='returnTo'){
+    const parent=new URL(current,'https://account.invalid');
+    if(parent.pathname!=='/admin/operations'||!adminOperationListReturnPath(current,'USERS'))return null;
+   }else if(!adminAccountPageKeys.includes(key)||!adminAccountPagePattern.test(current))return null;
+   params.set(key,current);
+  }
+  return url.pathname+(params.size?'?'+params:'');
  }catch{return null;}
 }
 
@@ -28,7 +43,8 @@ export function adminOperationReturnPath(value){
     if(key==='view'&&!['USERS','WORKSPACES','TRUCKS','DRIVERS','TRACKING','CAPACITY','ROUTES'].includes(current))return null;
     else if(key==='page'&&!/^[1-9][0-9]{0,5}$/.test(current))return null;
     else if(key==='q'&&current.length>120)return null;
-    else if(!['view','page','q'].includes(key))return null;
+    else if(key==='panel'&&(current!=='appeals'||url.searchParams.get('view')!=='TRACKING'))return null;
+    else if(!['view','page','q','panel'].includes(key))return null;
     params.set(key,current);
    }
    return url.pathname+(params.size?'?'+params:'');
@@ -39,6 +55,7 @@ export function adminOperationReturnPath(value){
   for(const [key,current] of url.searchParams){
    if(url.searchParams.getAll(key).length!==1)return null;
    if(key==='kind'&&['ORGANIZATION','PROVIDER_PROFILE','CAPACITY_ROUTE','REGULAR_ROUTE'].includes(current))params.set(key,current);
+   else if(key==='documentPage'&&['workspaces','trucks'].includes(match[1].toLowerCase())&&adminAccountPagePattern.test(current))params.set(key,current);
    else if(key==='returnTo'){
     const context=adminAccountReturnPath(current)||adminOperationListReturnPath(current,match[1].toUpperCase());
     if(!context)return null;

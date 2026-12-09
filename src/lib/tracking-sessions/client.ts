@@ -17,8 +17,9 @@ export function trackingAccessCode(value:unknown):string|null{
 }
 
 export const trackingAccessLifetimeMs=5*60*1000;
+export const trackingBrowserGrantHeader='x-loadgistic-tracking-browser-grant';
 
 export function guestTrackingSession(session:TrackingSessionView,sessionId?:string):TrackingSessionView{
- if(sessionId&&session.id!==sessionId||session.workspaceId!==null||session.continuityTerms!==undefined||session.links.length||Object.values(session.capabilities).some(Boolean)||session.state==='PENDING_PROVIDER'&&(session.tracking!==null||session.shipmentId!==null)||session.tracking?.events.some(event=>event.hasProof===true)||session.tracking?.review||session.tracking!==null&&session.tracking.shipmentId!==session.shipmentId)throw Error('This Tracking access is unavailable. Open the link and enter its code again.');
+ if(sessionId&&session.id!==sessionId||session.workspaceId!==null||session.continuityTerms!==undefined||session.links.length||Object.values(session.capabilities).some(Boolean)||session.state==='PENDING_PROVIDER'&&(session.tracking!==null||session.shipmentId!==null)||session.tracking?.events.some(event=>event.hasProof===true||event.proofCaptureVerification!==undefined)||session.tracking?.review||session.tracking!==null&&session.tracking.shipmentId!==session.shipmentId)throw Error('This Tracking access is unavailable. Open the link and enter its code again.');
  return session;
 }

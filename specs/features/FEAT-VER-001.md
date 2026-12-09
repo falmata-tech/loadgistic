@@ -1,15 +1,52 @@
 ---
 id: FEAT-VER-001
-title: Entity and truck verification
+title: Business, provider and vehicle verification
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-PRV-001, FEAT-CAP-001, FEAT-ENT-001]
 problem: Public capacity seekers need visible, evidence-based trust signals for providers, Drivers, and truck authority without treating account access or a badge as a guarantee.
-behavior: Authorized providers submit private verification documents for their organization, personal provider, Driver, truck, or existing Driver-truck pairing. Administrators and assigned Trust staff review requests and expiry. Exact provider ownership, operating-licence holder and drive/manage permission require separate deliberate confirmation against an approved applicable source. Public truck and provider badges expose only current reviewed facts, with concise guidance to confirm details directly. One unreviewed Live truck remains allowed under FEAT-FLT-001; more than one requires its exact qualifying review.
+behavior: Brokerage and enterprise shipper workspaces require current approved owner ID, business licence and location evidence for network activation; transporter reviews remain optional with the existing additional-Live-vehicle authority safeguard. Authorized providers submit private verification documents for their organization, personal provider, Driver, truck, or existing Driver-truck pairing. Administrators and assigned Trust staff review requests and expiry. Exact provider ownership, operating-licence holder and drive/manage permission require separate deliberate confirmation against an approved applicable source. Public truck and provider badges expose only current reviewed facts, with concise guidance to confirm details directly. One unreviewed Live truck remains allowed under FEAT-FLT-001; more than one requires its exact qualifying review.
 contracts: [VerificationSubject, VerificationTypePolicy, VerificationSubmission, VerificationReview, VerificationExpiry, DriverTruckAuthorization, VerificationBadgeSummary, VerificationBadgeMeaning, VerificationRiskNotice, VerificationFileAuthorization]
 observability: [verification_submitted_audit, verification_reviewed_audit, verification_denied_outcome]
 rollout: Document names remain extensible; use private Supabase Storage plus actor-scoped PostgreSQL commands in every runtime, seed only explicit demo approvals, and roll back by hiding badges and disabling submissions without deleting review history; never fall back to SQLite.
 ---
 
 # Verification
+
+## Private document delivery
+
+Web and native document reads authorize the exact actor and request before
+Storage and again after its bytes return. A revoked subject/role grant or a
+replaced file reference, MIME type or display name suppresses the previous
+bytes. A transient authorization read failure fails closed. Historical Billing
+receipt reads use the same delivery check without restoring Billing writes.
+
+Native expiry input and staff authority confirmation require a real Gregorian
+calendar day through the existing shared date validator. Nonexistent dates fail
+as invalid input before a document/authority write; leap days remain valid in
+leap years. Existing future-expiry and permission requirements remain separate.
+
+## Focused verification tasks
+
+Given an authorized provider opens Verification, Badge status is the first
+view, with links for Submit verification and Request history. Each view
+displays its own task. Moving between the views retains the badge and request
+page context where available.
+
+Given an existing link opens submission for a vehicle, show its authorized
+document choices directly. A missing or unauthorized vehicle cannot open a
+submission for a different record. Return to the scoped submission after save
+or failure and surface the result there. History shows saved requests and
+their existing authorized document links. Submission, review, and file
+authorization retain their current server controls.
+
+Given a staged verification document, changing its subject, document type,
+or related vehicle clears the file, name, and expiry together. A definitive
+document validation error keeps the draft assigned to the same target. A lost
+permission clears the draft and reloads the available choices. If the upload
+result is unknown, the user can check authorized Request history before
+resuming the draft. The app sends no automatic retry. The web form surfaces
+feedback next to its action. An acknowledged upload keeps the canonical
+submission view and selected vehicle in the address while the available
+document choices refresh.
 
 ## Approval labels
 
@@ -36,7 +73,12 @@ document number, reviewer identity, note, file reference or download action\
 And generic document review remains distinct from exact vehicle authority and
 does not grant publication, contact or private-Capacity access.
 
-## Optional shipper/broker document review
+## Historical optional shipper/broker document review
+
+The December6 required-business decision below supersedes this section's
+optional activation and unverified-Capacity acceptance scenarios. Retain its
+private upload, review, history and file-authorization contracts. Transporter
+optional review and separate additional-vehicle authority remain unchanged.
 
 FEAT-ENT-001 adds the BUSINESS_WORKSPACE subject, separately from providers,
 people and vehicles. Shipper/broker workspace owners may optionally submit
@@ -45,9 +87,12 @@ private upload validation, quarantine/scan behavior,
 PENDING/MORE_INFO/REJECTED/APPROVED states, audit and current Trust permission
 are reused; no vehicle authority or publishing gate is introduced. Documents
 are optional for signup, workspace access, team management, provider-directory
-visibility, recipient search and Capacity sharing. Each current approved
-document may add its own safe badge. Missing, incomplete, pending, rejected,
-stale or expired documents never prevent discovery or sharing. Fees are arranged
+visibility and recipient search. The later private-network eligibility contract
+in FEAT-CON-001 requires a current reviewed freight-broker licence before a
+broker activates its network; enterprise identity and address badges remain
+optional. Each current approved document may add its own safe badge. Missing,
+incomplete, pending, rejected, stale or expired optional documents do not prevent
+an otherwise eligible account from discovery or sharing. Fees are arranged
 offline; Loadgistic stores no payment details or payment status, and review
 approval remains an explicit staff action.
 
@@ -62,13 +107,30 @@ Only the current owner can submit/read their business proofs; a manager National
 ID remains readable only to that manager while they are the current owner, or to
 currently authorized Trust staff. Teammates/providers receive metadata only.
 
+The business Account and Dispatch licence activation forms follow the same
+evidence contract on web and mobile. Changing the document category clears its
+staged file, name and expiry. A definitive validation rejection preserves the
+same-target draft. A lost response, server failure, malformed acknowledgement or
+concurrent-submission conflict blocks another upload until the owner refreshes
+the authorized document list. A current request appears in Request history
+without claiming that matching metadata proves the uncertain upload. If its
+category remains eligible, the owner can deliberately resume the retained draft
+after reviewing that history. An ineligible category stays excluded, and a failed
+read cannot unlock another write. Exact workspace ownership and private file
+permissions remain server enforced.
+
+Trust document and rating decisions show the request context and full-width
+note above their deliberate decision actions. Sponsor scheduling keeps both
+date controls readable inside its focused dialog. Narrow layouts stack these
+controls without changing their command or keyboard order.
+
 Given the exact owner submits a valid business document\
 When Trust requests more information and the owner submits replacement proof\
 Then the replacement is Pending and independently reviewable in the existing queue\
 And the original private source/history is retained\
 And approval affects only that exact current business fact, never a vehicle.
 
-Given an active shipper/broker workspace has no documents or incomplete, pending, rejected, stale or expired documents\
+Given an active enterprise workspace has no documents or incomplete, pending, rejected, stale or expired optional documents\
 When an authorized Transport Provider searches the directory or business recipients, or submits a Capacity share to its ID\
 Then the workspace remains discoverable and can be added as a recipient\
 And only the allowed team Capacity projection is returned.
@@ -462,3 +524,25 @@ The selected-truck document scenario opens the owner-approved truck info modal
 before inspecting the distinct Driver and truck badge groups. The Driver name
 is read from that modal's current identity row; private file links remain absent.
 `tests/e2e/driver-document-clarity.spec.ts` preserves the original assertions.
+
+## Business network activation — December 6 policy
+
+Brokerage and enterprise shipper workspaces require current approved business
+owner National ID, business license and business address evidence before the
+existing network/dispatch activation boundary opens. Each record must match the
+current workspace and its existing evidence fingerprint, and must not be expired.
+The ID subject is the active OWNER selected by the current owner-selection
+function; its legacy "manager" field does not mean an arbitrary staff manager.
+Ownership transfer or an owner-name change invalidates the former ID context.
+Business name/location changes invalidate their affected evidence contexts.
+
+Signup, public browsing, existing agreed Tracking and Support remain accessible
+under their existing permissions. Transporter identity, business license and
+address verification remain optional. The existing proof-of-authority safeguard
+for additional Live vehicles is unchanged. Private ID files and owner family
+names do not become public directory data.
+
+Migration 344 changes only the existing activation predicate. The rolled-back
+`tests/sql/business-network-verification-required.sql` covers both workspace
+kinds, partial and stale evidence, owner transfer, privacy, Tracking/Support
+continuity and the unchanged provider vehicle-authority boundary.

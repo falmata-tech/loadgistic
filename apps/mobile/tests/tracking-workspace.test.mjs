@@ -20,7 +20,7 @@ function workspace(status='CREATED',presentation,location=null,canViewLocation=t
  dependencies['../../../../src/lib/demo-tracking-identity.js']={isDemoTrackingShipment:()=>false};
  dependencies['./tracking-demo-label']={TrackingDemoLabel:'TrackingDemoLabel'};
  const exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports);
- const props={code:'Synthetic',status,route:[],location,truck:{platformNumber:'LG-1',make:'Truck',model:'Test',configuration:'Pickup truck',providerName:'Synthetic provider',providerHandle:'synthetic',driverName:'First',driverPhone:'',contactPhone:''},presentation,canViewLocation,children:node('Card',{children:node('Title',{message:'Tracking update'})})};
+ const props={code:'Synthetic',status,route:[],location,truck:{platformNumber:'LG-1',make:'Truck',model:'Test',configuration:'Pickup truck',providerName:'Synthetic provider',providerHandle:'synthetic',driverName:'First',driverPhone:'',contactPhone:''},presentation,canViewLocation,providerControls:node('Button',{message:'Tracking update'}),children:node('Card',{children:node('Title',{message:'Shipment details'})})};
  return{render(){cursor=0;return exports.TrackingWorkspace(props);},blur(){blur();},background(){background('background');}};
 }
 function find(tree,predicate){if(!tree||typeof tree!=='object')return null;if(predicate(tree))return tree;const children=tree.props?.children;for(const child of Array.isArray(children)?children:[children]){const result=find(child,predicate);if(result)return result;}return null;}
@@ -47,17 +47,15 @@ test('Problem does not claim that one of several allowed resume states is mandat
  const provider=workspace('ISSUE','provider').render();
  assert.ok(find(provider,item=>item.type==='Text'&&Array.isArray(item.props.children)&&item.props.children.join('')==='Next · Choose an available step.'));
 });
-test('provider detail keeps one current/next strip and its update below the map instead of a scrolling map overlay',()=>{
+test('provider detail keeps one current/next strip and its update above the scroll',()=>{
  const tree=workspace('LOADING','provider').render();
  assert.equal(button(tree,'Open shipment progress'),null);
  const scroll=find(tree,item=>item.type==='ScrollView'&&find(item,child=>child.type==='TrackingMap'));
  assert.ok(scroll);
- const items=scroll.props.children;
- const flattened=Array.isArray(items)?items:[items];
- const mapIndex=flattened.findIndex(item=>item?.type==='TrackingMap');
- const updateIndex=flattened.findIndex(item=>find(item,child=>child.type==='Title'&&child.props.message==='Tracking update'));
- assert.ok(mapIndex>=0&&updateIndex>mapIndex);
- assert.equal(flattened.filter(item=>find(item,child=>child.type==='Text'&&Array.isArray(child.props.children)&&child.props.children[0]==='Current')).length,1);
+ const update=child=>child.type==='Button'&&child.props.message==='Tracking update';
+ assert.ok(find(tree.props.children[0],update));
+ assert.equal(find(scroll,update),null);
+ assert.equal(scroll.props.children.filter(item=>find(item,child=>child.type==='Text'&&Array.isArray(child.props.children)&&child.props.children[0]==='Current')).length,1);
 });
 
 test('retired Tracking points do not appear as current radius/time or map locations',()=>{

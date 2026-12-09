@@ -23,9 +23,28 @@ For a candidate that changes Expo, run its own `typecheck`, `lint`, tests, stric
 translation audit and Android export before the first CI push; root `quality`
 does not cover the native job. Use explicit synthetic fixture inputs matching
 fresh CI when testing demo-world database scenarios.
+Before the first full release CI, run the production web build locally with
+the existing metadata-restoring wrapper and a separate ignored output folder.
+Check that output path is ignored before building; prefer the task's `.local`
+directory and keep generated output out of the owned source manifest.
+Development rendering and TypeScript do not exercise Webpack CSS compilation
+or production page generation. The early source check also compiles every CSS
+Module with the installed Next pipeline; keep its invalid-selector regression.
 Do not restart completed preparation or infer green status from partial jobs.
 Use BASE-DEP-001 for required gates. Use the test-repair procedure only when an
 actual failing/stale test requires it, not as a fresh whole-repository audit.
+
+For offline Android packaging, materialize the actual external artifacts for
+production/shared compile and runtime configurations, including dependencies
+created lazily by release tasks. Qualify the actual bundle task graph with a dry
+run. A successful dependency-name report alone does not prove that release AARs,
+JARs or build-tool artifacts are available. Preserve failed attempts and use an
+explicit bounded recovery after the missing dependency closure is qualified.
+
+Before asking the owner to copy public signing metadata, inspect the existing
+read-only signing setup and prior owned signed artifacts. Distinguish the current
+held upload certificate from direct Play Console observation; do not retrieve
+private key material when the public certificate suffices.
 
 Keep artifact creation source and current tested source separate. Reuse exact
 approved Android bytes and frozen web packages only after reviewed executable-
@@ -34,6 +53,15 @@ only because tests/docs changed, or export/use a signing key without its actual
 scoped authorization. If build inputs changed, prove their effect before reuse.
 
 Include the complete example refresh, frozen release identity, marked vehicle inventory, ordinary-account exclusion and post-publication readback in each deployment.
+
+For local Android packaging, measure available RAM and CPU before choosing a
+resource profile. Gradle worker limits and CMake/Ninja compiler pools are separate:
+a one-worker Gradle build need not serialize every C++ compilation. On a qualified
+host with spare resources, use a bounded compiler pool and inspect the complete
+native-module task graph before starting. Preserve completed objects when changing
+resource limits; do not change compiler flags, CMake model inputs, source or locks
+as a speed shortcut. A partially populated offline Maven cache is not a qualified
+artifact closure. Resolve actual release artifacts, including lazy tasks, first.
 
 Finish stable checks and immutable packaging before refreshing short-lived
 backup/security prerequisites. Never alter freshness timestamps or suppress

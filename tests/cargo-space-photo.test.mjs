@@ -8,6 +8,7 @@ const actor='e1111111-1111-4111-8111-111111111111';
 const vehicle='e2222222-2222-4222-8222-222222222222';
 const workspace='e3333333-3333-4333-8333-333333333333';
 const photo='e4444444-4444-4444-8444-444444444444';
+const captureId='e5555555-5555-4555-8555-555555555555';
 const path=`supabase://capacity-photo/capacity/2026-10-26/${photo}.jpg`;
 const receivedAt='2026-10-26T12:30:00.000Z';
 
@@ -38,33 +39,93 @@ test('Denied driver assignment stops before image decoding or Storage write',asy
  const calls=[];
  const service=cargoPhotoService({client:{rpc:async name=>{calls.push(name);return {data:null,error:null};}},
   prepare:async()=>{throw new Error('MUST_NOT_DECODE');},store:async()=>{throw new Error('MUST_NOT_STORE');}});
- await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,source:'CAMERA'},new File(['x'],'x.jpg',{type:'image/jpeg'})),
+ await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,captureId},new File(['x'],'x.jpg',{type:'image/jpeg'})),
   error=>error instanceof CargoPhotoError&&error.code==='CARGO_PHOTO_FORBIDDEN');
  assert.deepEqual(calls,['cargo_photo_driver_assignment']);
 });
 
-test('Driver upload saves sanitized bytes and exposes only receipt metadata',async()=>{
+test('Camera challenge and upload save sanitized bytes and expose only the verification outcome',async()=>{
  const calls=[],normalized=new File(['sanitized'],'cargo-space.jpg',{type:'image/jpeg'});
  const service=cargoPhotoService({client:{rpc:async(name,args)=>{calls.push([name,args]);return {error:null,data:
-  name==='cargo_photo_driver_assignment'?photo:name==='cargo_photo_reserve'?photo:
-  name==='cargo_photo_activate'?{id:photo,vehicleId:vehicle,receivedAt,cameraCapturedAt:null,source:'UPLOAD',storagePath:path}:
+  name==='cargo_photo_begin_capture'?captureId:name==='cargo_photo_driver_assignment'?photo:name==='cargo_photo_reserve_capture'?photo:
+  name==='cargo_photo_activate'?{id:photo,vehicleId:vehicle,receivedAt,cameraCapturedAt:null,source:'CAMERA',captureVerification:'NEAR_REPORTED_LOCATION',storagePath:path,lat:9.03234,lng:38.74123}:
   name==='cargo_photo_cleanup_candidates'?[]:null};}},
   prepare:async()=>normalized,reference:()=>path,store:async(file,purpose,options)=>{
    assert.equal(file,normalized);assert.equal(purpose,'capacity');assert.equal(options.reference,path);
   }});
- const result=await service.upload(actor,{vehicleId:vehicle,source:'UPLOAD'},normalized);
- assert.deepEqual(result,{id:photo,vehicleId:vehicle,receivedAt,cameraCapturedAt:null,source:'UPLOAD'});
+ const attempt=await service.beginCapture(actor,{vehicleId:vehicle});
+ assert.deepEqual(attempt,{captureId});
+ const location={lat:9.03234,lng:38.74123,accuracyMeters:25,observedAt:receivedAt};
+ const result=await service.upload(actor,{vehicleId:vehicle,captureId,location},normalized);
+ assert.deepEqual(result,{id:photo,vehicleId:vehicle,receivedAt,cameraCapturedAt:null,source:'CAMERA',captureVerification:'NEAR_REPORTED_LOCATION'});
  assert.ok(!JSON.stringify(result).includes('supabase://'));
- assert.equal(calls[1][0],'cargo_photo_reserve');assert.equal(calls[1][1].target_byte_size,normalized.size);
+ assert.equal(calls[2][0],'cargo_photo_reserve_capture');
+ assert.deepEqual(calls[2][1],{actor_user_id:actor,target_vehicle_id:vehicle,target_route_id:null,target_capture_id:captureId,
+  target_storage_path:path,target_byte_size:normalized.size,target_capture_location:location});
+ assert.deepEqual(calls[3][1],{actor_user_id:actor,target_photo_id:photo});
+});
+
+test('Gallery claims and malformed camera readings cannot reach the request or storage ports',async()=>{
+ const service=cargoPhotoService({client:{rpc:async()=>{throw new Error('UNEXPECTED_RPC');}},
+  prepare:async()=>{throw new Error('UNEXPECTED_DECODER');},store:async()=>{throw new Error('UNEXPECTED_STORAGE');}});
+ await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,source:'UPLOAD'},null),/CARGO_PHOTO_CAPTURE_REQUIRED/);
+ await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,captureId,source:'UPLOAD'},null),/CARGO_PHOTO_CAPTURE_REQUIRED/);
+ await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,captureId,location:{lat:91,lng:38,accuracyMeters:5,observedAt:receivedAt}},null),/CARGO_PHOTO_INVALID/);
+ await assert.rejects(()=>service.beginCapture(actor,{vehicleId:vehicle,actorId:workspace}),/CARGO_PHOTO_INVALID/);
+});
+
+test('provider and business photo replies release no bytes if the authorized Storage object changes during the read',async()=>{
+ for(const getFile of ['businessFile','providerFile']){
+  for(const nextPath of [null,path.replace(/\.jpg$/,'-retired.jpg')]){
+   let lookup=0,reads=0;
+   const service=cargoPhotoService({client:{rpc:async()=>({error:null,data:++lookup===1?{storagePath:path,receivedAt}:
+    nextPath?{storagePath:nextPath,receivedAt}:null})},read:async reference=>{reads++;assert.equal(reference,path);return Buffer.from('synthetic stream');}});
+   await assert.rejects(()=>getFile==='businessFile'?service.businessFile(actor,workspace,photo):service.providerFile(actor,photo),
+    error=>error instanceof CargoPhotoError&&error.code==='CARGO_PHOTO_NOT_FOUND');
+   assert.equal(lookup,2);assert.equal(reads,1);
+  }
+ }
+});
+
+test('Outside-area, expired or stale-route captures never reach storage or claim fulfillment',async()=>{
+ for(const code of ['CARGO_PHOTO_OUTSIDE_LOCATION','CARGO_PHOTO_CAPTURE_EXPIRED','CARGO_PHOTO_ROUTE_CHANGED']){
+  const normalized=new File(['sanitized'],'cargo-space.jpg',{type:'image/jpeg'});
+  const service=cargoPhotoService({client:{rpc:async name=>name==='cargo_photo_driver_assignment'?{data:photo,error:null}:{data:null,error:{message:code}}},
+   prepare:async()=>normalized,reference:()=>path,store:async()=>{throw new Error('UNEXPECTED_STORAGE');}});
+  await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,captureId},normalized),error=>error.code===code);
+ }
+});
+
+test('photo metadata exposes only the resolved current route and omits camera coordinates and legacy plans',async()=>{
+ const course={id:captureId,label:'Addis Ababa → Adama',starts:receivedAt};
+ let currentRoute=course;
+ const service=cargoPhotoService({client:{rpc:async()=>({error:null,data:{
+  currentRoute:currentRoute?{...currentRoute,photo_lat:9.051}:null,
+  routes:[{id:vehicle,label:'Upcoming route',current:false}],
+  photo:{id:photo,vehicleId:vehicle,receivedAt,source:'CAMERA',captureVerification:'CAMERA_ONLY',storagePath:path},
+  request:{id:actor,status:'PENDING',requestedAt:receivedAt},
+  requests:[{id:actor,workspaceId:workspace,requestedAt:receivedAt,private:'hidden'}],
+ }})}});
+ const provider=await service.providerState(actor,vehicle);
+ const business=await service.businessState(actor,workspace,vehicle,captureId);
+ assert.deepEqual(provider.currentRoute,course);
+ assert.deepEqual(provider.routes,[{...course,current:true,pending:true}]);
+ assert.deepEqual(provider.requests,[{id:actor,workspaceId:workspace,requestedAt:receivedAt}]);
+ assert.deepEqual(business.currentRoute,course);
+ assert.equal(business.photo.contentPath,`/api/business-workspaces/${workspace}/capacity/photos/${photo}`);
+ for(const result of [provider,business])assert.doesNotMatch(JSON.stringify(result),/photo_lat|Upcoming route|supabase:\/\//);
+ currentRoute=null;
+ assert.deepEqual(await service.providerState(actor,vehicle),{currentRoute:null,photo:null,routes:[],requests:[]});
+ assert.deepEqual(await service.businessState(actor,workspace,vehicle),{currentRoute:null,photo:null,request:null});
 });
 
 test('Assignment loss after reservation leaves no active photo and cleans only pending bytes',async()=>{
  const removed=[];
  const service=cargoPhotoService({client:{rpc:async name=>({error:name==='cargo_photo_activate'?{message:'CARGO_PHOTO_FORBIDDEN'}:null,
-  data:name==='cargo_photo_driver_assignment'?photo:name==='cargo_photo_reserve'?photo:
+  data:name==='cargo_photo_driver_assignment'?photo:name==='cargo_photo_reserve_capture'?photo:
    name==='cargo_photo_discard_pending'?path:null})},prepare:async()=>new File(['sanitized'],'cargo-space.jpg',{type:'image/jpeg'}),
   reference:()=>path,store:async()=>{},remove:async value=>removed.push(value)});
- await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,source:'CAMERA',cameraCapturedAt:'2026-10-26T12:00:00Z'},
+ await assert.rejects(()=>service.upload(actor,{vehicleId:vehicle,captureId},
   new File(['x'],'x.jpg',{type:'image/jpeg'})),/CARGO_PHOTO_FORBIDDEN/);
  assert.deepEqual(removed,[path]);
 });
@@ -120,12 +181,12 @@ test('Successful upload and removal do not await photo-object cleanup',async()=>
  const service=cargoPhotoService({client:{rpc:async name=>{
   calls.push(name);
   if(name==='cargo_photo_cleanup_candidates')throw new Error('Slow cleanup must be separate');
-  return {error:null,data:name==='cargo_photo_driver_assignment'?photo:name==='cargo_photo_reserve'?photo:
-   name==='cargo_photo_activate'?{id:photo,vehicleId:vehicle,receivedAt,source:'UPLOAD'}:
+  return {error:null,data:name==='cargo_photo_driver_assignment'?photo:name==='cargo_photo_reserve_capture'?photo:
+   name==='cargo_photo_activate'?{id:photo,vehicleId:vehicle,receivedAt,source:'CAMERA',captureVerification:'CAMERA_ONLY'}:
    name==='cargo_photo_mark_delete'?{id:photo,vehicleId:vehicle}:null};
  }},prepare:async()=>new File(['sanitized'],'cargo-space.jpg',{type:'image/jpeg'}),
  reference:()=>path,store:async()=>{}});
- assert.equal((await service.upload(actor,{vehicleId:vehicle,source:'UPLOAD'},new File(['x'],'x.jpg',{type:'image/jpeg'}))).id,photo);
+ assert.equal((await service.upload(actor,{vehicleId:vehicle,captureId},new File(['x'],'x.jpg',{type:'image/jpeg'}))).id,photo);
  assert.deepEqual(await service.remove(actor,photo),{id:photo,vehicleId:vehicle,removed:true});
  assert.ok(!calls.includes('cargo_photo_cleanup_candidates'));
 });

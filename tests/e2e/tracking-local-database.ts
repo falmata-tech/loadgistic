@@ -49,6 +49,7 @@ export function cleanupBroker(workspaceId:string,ownerId:string,handle:string,se
    else raise exception 'TRACKING_LINK_SESSION_SCOPE_CHANGED';end if;
    delete from public.audit_logs where entity_id=s.id;
   end if;
+  delete from public.verification_requests where subject_type='BUSINESS_WORKSPACE' and subject_id='${workspaceId}' and submitted_by='${ownerId}';
   delete from public.business_workspace_selections where workspace_id='${workspaceId}';
   delete from public.business_workspace_audit where workspace_id='${workspaceId}';
   delete from public.business_workspace_members where workspace_id='${workspaceId}';

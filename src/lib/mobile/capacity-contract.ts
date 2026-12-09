@@ -46,6 +46,23 @@ const object = (value: unknown): Record<string, unknown> => value && typeof valu
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
 const points = (value: unknown) => list(value).map(mobileCatalogPlace);
+// Read-only facts from an already authorized plan. Retain valid offset and
+// microsecond timestamps, while rejecting JavaScript's invalid-day rollover.
+const planTime = (value: unknown): string | null => {
+  if (typeof value !== 'string' || value.length > 40) return null;
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, date, hour, minute, second = '0', offset] = match;
+  const day = new Date(`${date}T00:00:00Z`), instant = new Date(value);
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== date || date.startsWith('0000') ||
+      Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59 ||
+      !Number.isFinite(instant.getTime()) || instant.getUTCFullYear() < 1 || instant.getUTCFullYear() > 9999) return null;
+  if (offset !== 'Z') {
+    const hours = Number(offset.slice(1, 3)), minutes = Number(offset.slice(4));
+    if (hours > 14 || minutes > 59 || hours === 14 && minutes !== 0) return null;
+  }
+  return value;
+};
 const approximateLocation = (value: Record<string, unknown>, legacy = false) => {
   const lat = Number(legacy ? value.location_lat : value.lat), lng = Number(legacy ? value.location_lng : value.lng);
   const radius = Number(legacy ? value.location_precision_km : value.radius);
@@ -91,7 +108,18 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
           acceptedLoads: capacityLoadPreference(current.status, current.accepts_full_load, current.accepts_partial_load),
           availabilityGeometry: current.availability_geometry === 'ROUTE' ? 'ROUTE' : null,
           journeyStartAt:text(current.journey_start_at),journeyEndAt:text(current.journey_end_at),
-          mapRoutes:[...list(current.planned_legs).map(object).map(leg=>({kind:'leg',places:points(leg.route_points)})),...list(current.fleet_corridors).map(object).map(r=>({kind:'preferred',places:points(r.route_points)}))],
+          mapRoutes:[
+            ...list(current.planned_legs).map(object).map(leg=>({
+              id:text(leg.route_id)||undefined,kind:'leg',geometry:'ROUTE',places:points(leg.route_points),
+              starts:planTime(leg.starts),ends:planTime(leg.ends),
+              reserved:typeof leg.reserved==='number'&&Number.isInteger(leg.reserved)&&leg.reserved>=0&&leg.reserved<=100?leg.reserved:null,
+              inquiries:leg.inquiries===true,spaceUpdatedAt:planTime(leg.space_updated_at),
+            })),
+            ...list(current.fleet_corridors).map(object).map(corridor=>{
+              const geometry=corridor.geometry==='RADIUS'?'RADIUS':'ROUTE';
+              return {id:text(corridor.id)||text(corridor.route_id)||undefined,kind:'preferred',geometry,places:points(geometry==='RADIUS'?corridor.area_boundary:corridor.route_points)};
+            }),
+          ],
           route: points(current.current_route_points), areaCenter: mobileCatalogPlace({place_ref:current.capacity_area_center_place_ref,label:current.capacity_area_center_label,lat:current.capacity_area_center_lat,lng:current.capacity_area_center_lng}),
           boundary: points(current.capacity_area_boundary), acceptsMultiPick: Boolean(current.accepts_multi_pick), acceptsMultiDrop: Boolean(current.accepts_multi_drop),
         } : null,

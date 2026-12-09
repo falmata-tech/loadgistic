@@ -1,23 +1,33 @@
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
 import { useRef,useState,type ReactNode } from 'react';
 import {useLanguage} from '../localization/provider';
-import { Modal,Pressable,ScrollView,Text,View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable,ScrollView,StyleSheet,Text,View } from 'react-native';
 import { capacityFilterValues,capacityFilterValue,type TruckFilters } from '../api/discovery';
 import { captureNearbyLocation } from '../location/capture';
-import { Button,Copy,ErrorText,palette,Title } from './ui';
+import { Button,Copy,ErrorText,palette } from './ui';
 import { AppIcon,type IconName } from './app-icon';
 import { PlacePicker } from './place-picker';
 import {JourneyTimeFields} from './journey-time-fields';
 import {capacityJourneyInput,capacityJourneyWindow} from '../../../../src/lib/capacity-journey.js';
+import {privatePhotoFilterAvailable} from '../../../../src/lib/business-capacity/photo-filter.js';
 import type { Configuration } from './configuration-picker';
 import { MultipleConfigurationPicker } from './multiple-configuration-picker';
 import {DispatchProviderFilter} from './dispatch-provider-filter';
+import {MapFilterSheet} from './map-filter-sheet';
 import {CAPACITY_FILTER_DEFAULT_SECTIONS,CAPACITY_FILTER_PRESENTATION as filterPresentation,routeStatusChoices,initialCapacityQueryShape,capacityQueryForShape,type CapacityQueryShape} from '../../../../src/lib/capacity-filter-presentation';
 function Options({label,value,choices,onChange,multiple}:{label:string;value:string;choices:readonly (readonly [string,string])[];onChange:(value:string)=>void;multiple?:'status'|'stopOption'|'freshness'|'locationSource'}) {
  const {t}=useLanguage();
  const selected=multiple?capacityFilterValues(multiple,value):value?[value]:[];
- return <View style={{gap:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(label)}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{choices.map(([id,title])=>{const checked=id?selected.includes(id):selected.length===0;const status=multiple==='status'&&(id==='EMPTY'||id==='PARTIAL'||id==='FULL')?capacityStatusPresentation[id]:null;return <Pressable key={id} accessibilityRole={multiple?'checkbox':'radio'} accessibilityLabel={t(title)} accessibilityState={{checked}} aria-checked={checked} onPress={()=>onChange(multiple?(id?capacityFilterValue(multiple,checked?selected.filter(item=>item!==id):[...selected,id]):''):id)} style={{minHeight:46,borderRadius:12,padding:12,borderWidth:1,borderColor:checked?palette.blue:palette.border,backgroundColor:status?.soft ?? (checked?'#eaf1ff':'#fff')}}><Text style={{color:status?.text ?? palette.ink}}>{t(title)}</Text></Pressable>;})}</View></View>;
+ return <View style={{gap:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(label)}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{choices.map(([id,title])=>{
+  const checked=id?selected.includes(id):selected.length===0;
+  const status=multiple==='status'&&(id==='EMPTY'||id==='PARTIAL'||id==='FULL')?capacityStatusPresentation[id]:null;
+  return <Pressable key={id} accessibilityRole={multiple?'checkbox':'radio'} accessibilityLabel={t(title)} accessibilityState={{checked}} aria-checked={checked}
+   onPress={()=>onChange(multiple?(id?capacityFilterValue(multiple,checked?selected.filter(item=>item!==id):[...selected,id]):''):id)}
+   style={{minHeight:46,maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:6,borderRadius:12,padding:12,borderWidth:1,borderColor:checked?palette.blue:palette.border,backgroundColor:status?.soft??(checked?palette.blueSoft:palette.surface)}}>
+   {multiple&&<View aria-hidden style={{width:18,height:18,borderWidth:1,borderRadius:4,borderColor:checked?palette.blue:palette.controlBorder,backgroundColor:checked?palette.blue:palette.surface,alignItems:'center',justifyContent:'center'}}>{checked&&<AppIcon name="check" size={13} color={palette.surface}/>}</View>}
+   <Text style={{flexShrink:1,color:status?.text??palette.ink}}>{t(title)}</Text>
+  </Pressable>;
+ })}</View></View>;
 }
 function Documents({label,value,onChange,options}:{label:string;value:string;onChange:(value:string)=>void;options:readonly (readonly [string,string])[]}) {
  const {t}=useLanguage();
@@ -32,9 +42,12 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
  const [queryShape,setQueryShape]=useState<CapacityQueryShape>(()=>initialCapacityQueryShape(initial));
  const set=(key:keyof TruckFilters,value:string)=>setDraft(d=>({...d,[key]:value}));
  const preferred=draft.routeScope==='PREFERRED';
+ const showPhoto=privateBusiness&&privatePhotoFilterAvailable(draft.routeScope);
  function changeRouteScope(scope:string){
   if(scope===draft.routeScope)return;
-  if(scope!=='PREFERRED'&&!preferred){setDraft(previous=>({...previous,routeScope:scope,status:''}));return;}
+  if(scope!=='PREFERRED'&&!preferred){
+   setDraft(previous=>({...previous,routeScope:scope,status:'',...(!privatePhotoFilterAvailable(scope)?{photoPresent:'',photoMaxAgeHours:''}:{})}));return;
+  }
   setQueryShape('ROUTE');
   setDraft(previous=>({
    ...capacityQueryForShape(capacityQueryForShape(previous,'AREA'),'ROUTE'),
@@ -46,14 +59,15 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
  const nearby=async()=>{const id=++epoch.current;setBusy(true);setError('');try{const fix=await captureNearbyLocation(5);if(id===epoch.current)setDraft(d=>({...d,truckCityPlaceRef:'',truckCityLabel:'',truckLocationRadiusKm:'',nearLat:String(fix.approximateLat),nearLng:String(fix.approximateLng),nearRadiusKm:d.nearRadiusKm||String(filterPresentation.nearbyDistance.defaultKm)}));}catch(e){if(id===epoch.current)setError(e instanceof Error?e.message:'Could not find your location.');}finally{if(id===epoch.current)setBusy(false);}};
  const group=(key:keyof typeof openGroups,icon:IconName,children:ReactNode)=>{
   const definition=filterPresentation.groups[key],expanded=openGroups[key];
-  return <View key={key} testID={`capacity-filter-${key}`} style={{borderWidth:1,borderColor:palette.border,borderRadius:13,backgroundColor:'#fff',overflow:'hidden'}}>
-   <Pressable accessibilityRole="button" accessibilityLabel={t(definition.label)} aria-expanded={expanded} onPress={()=>setOpenGroups(value=>({...value,[key]:!value[key]}))} style={{minHeight:52,paddingHorizontal:14,flexDirection:'row',alignItems:'center',gap:10,backgroundColor:expanded?palette.blueSoft:'#fff'}}>
-    <AppIcon name={icon} size={20} color={palette.blue}/><Text style={{flex:1,color:palette.ink,fontSize:16,fontWeight:'800'}}>{t(definition.label)}</Text><AppIcon name={expanded?'chevronUp':'chevronDown'} size={18} color={palette.muted}/>
+  return <View key={key} testID={`capacity-filter-${key}`} style={styles.group}>
+   <Pressable accessibilityRole="button" accessibilityLabel={t(definition.label)} accessibilityState={{expanded}} aria-expanded={expanded} onPress={()=>setOpenGroups(value=>({...value,[key]:!value[key]}))} style={[styles.groupTrigger,expanded&&styles.groupExpanded]}>
+    <AppIcon name={icon} size={18} color={palette.blue}/><Text style={styles.groupLabel}>{t(definition.label)}</Text><AppIcon name={expanded?'chevronUp':'chevronDown'} size={17} color={palette.bluePressed}/>
    </Pressable>
-   {expanded?<View style={{padding:14,gap:16,borderTopWidth:1,borderColor:palette.borderSoft}}>{children}</View>:null}
+   {expanded?<View style={styles.groupBody}>{children}</View>:null}
   </View>;
  };
- return <Modal transparent animationType="slide" onRequestClose={cancel}><View style={{flex:1,backgroundColor:'rgba(11,29,58,.32)',padding:12}}><SafeAreaView style={{flex:1}}><View style={{flex:1,position:'relative',backgroundColor:'#fff',borderRadius:14,borderWidth:1,borderColor:palette.border,overflow:'hidden'}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:16,paddingVertical:12,borderBottomWidth:1,borderColor:palette.border}}><Title message={"Vehicle filters"}/><Pressable accessibilityRole="button" accessibilityLabel={t('Close filters')} onPress={cancel} style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}}><AppIcon name="close" color={palette.ink}/></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:14,gap:10}}>
+ return <MapFilterSheet title="Vehicle filters" closeLabel="Close filters" onClose={cancel} testID="dispatch-filter-dialog" backdropTestID="dispatch-filter-backdrop">
+ <ScrollView style={styles.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
  {onClearProfile&&<View style={{gap:8}}><Copy message="Showing selected profile vehicles"/><Button secondary message="Show all transporters" onPress={()=>{onClearProfile();onClose();}}/></View>}
  {!onClearProfile&&providerScope&&group('providers','users',<DispatchProviderFilter {...providerScope} value={draft.providers||''} onChange={value=>set('providers',value)}/>)}
  {group('vehicle','truck',<>
@@ -72,7 +86,26 @@ export function DiscoveryFilters({initial,configurations,onApply,onClose,onClear
     onDeparture={value=>set('departAfter',value)} onArrival={value=>set('arriveBy',value)} disabled={busy}/>:null}
   </>}
  </>)}
- {group('more','filters',<>{!preferred?<><Options multiple="freshness" label={filterPresentation.freshness.label} value={draft.freshness||''} choices={[["",filterPresentation.freshness.anyLabel] as const,...filterPresentation.freshness.options]} onChange={value=>set('freshness',value)}/>{privateBusiness?<Options label={filterPresentation.privatePhoto.label} value={draft.photoMaxAgeHours||draft.photoPresent==='true'&&'present'||''} choices={filterPresentation.privatePhoto.options} onChange={value=>setDraft(d=>({...d,photoPresent:value?'true':'',photoMaxAgeHours:value&&value!=='present'?value:''}))}/>:null}<Options multiple="stopOption" label={filterPresentation.stops.label} value={draft.stopOption||''} choices={[["",filterPresentation.stops.anyLabel] as const,...filterPresentation.stops.options]} onChange={value=>set('stopOption',value)}/></>:null}<View style={{gap:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(filterPresentation.documents.title)}</Text><Copy message={"Only current, approved documents. Every selected document must match."}/></View>{filterPresentation.documents.groups.map(documentGroup=><Documents key={documentGroup.key} label={documentGroup.label} value={draft[documentGroup.key]||''} onChange={value=>set(documentGroup.key,value)} options={documentGroup.options}/>)}</>)}
- <ErrorText message={error} /></ScrollView><View style={{flexDirection:'row',gap:10,padding:12,borderTopWidth:1,borderColor:palette.border,backgroundColor:'#fff'}}><Pressable accessibilityRole="button" accessibilityLabel={t('Reset vehicle filters')} disabled={busy} onPress={()=>{epoch.current++;setBusy(false);setError('');setDraft({});setQueryShape('ROUTE');}} style={{minHeight:48,minWidth:94,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,paddingHorizontal:12,borderWidth:1,borderColor:palette.border,borderRadius:10,opacity:busy ? 0.55 : 1}}><AppIcon name="close" size={18} color={palette.blue}/><Text style={{color:palette.blue,fontWeight:'700'}}>{t('Clear')}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Show vehicles')} disabled={busy} onPress={()=>{epoch.current++;const {departAfter,arriveBy,...filters}=capacityQueryForShape(draft,queryShape);try{const window=capacityJourneyWindow(departAfter,arriveBy);
-  onApply({...filters,...(preferred?{geometry:queryShape==='AREA'?'RADIUS':'ROUTE'}:{}),...(window.start?{departAfter:window.start}:{}),...(window.end?{arriveBy:window.end}:{})});}catch(reason){setError(reason instanceof Error&&reason.message==='INVALID_CAPACITY_JOURNEY_RANGE'?'Journey arrival must be at or after departure.':'Enter a valid journey date and time.');}}} style={{flex:1,minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,paddingHorizontal:12,borderRadius:10,backgroundColor:palette.blue,opacity:busy ? 0.55 : 1}}><AppIcon name="map" size={18} color="#fff"/><Text style={{color:'#fff',fontWeight:'800'}}>{t('Show vehicles')}</Text></Pressable></View></View></SafeAreaView></View></Modal>;
+ {group('more','filters',<>{!preferred?<><Options multiple="freshness" label={filterPresentation.freshness.label} value={draft.freshness||''} choices={[["",filterPresentation.freshness.anyLabel] as const,...filterPresentation.freshness.options]} onChange={value=>set('freshness',value)}/>{showPhoto?<Options label={filterPresentation.privatePhoto.label} value={draft.photoMaxAgeHours||draft.photoPresent==='true'&&'present'||''} choices={filterPresentation.privatePhoto.options} onChange={value=>setDraft(d=>({...d,photoPresent:value?'true':'',photoMaxAgeHours:value&&value!=='present'?value:''}))}/>:null}<Options multiple="stopOption" label={filterPresentation.stops.label} value={draft.stopOption||''} choices={[["",filterPresentation.stops.anyLabel] as const,...filterPresentation.stops.options]} onChange={value=>set('stopOption',value)}/></>:null}<View style={{gap:8}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(filterPresentation.documents.title)}</Text><Copy message={"Only current, approved documents. Every selected document must match."}/></View>{filterPresentation.documents.groups.map(documentGroup=><Documents key={documentGroup.key} label={documentGroup.label} value={draft[documentGroup.key]||''} onChange={value=>set(documentGroup.key,value)} options={documentGroup.options}/>)}</>)}
+ </ScrollView>
+ {error?<View style={styles.error}><ErrorText message={error}/></View>:null}
+ <View style={styles.footer}>
+ <Pressable accessibilityRole="button" accessibilityLabel={t('Reset vehicle filters')} disabled={busy} onPress={()=>{epoch.current++;setBusy(false);setError('');setDraft({});setQueryShape('ROUTE');}} style={[styles.footerButton,styles.clear,busy&&styles.disabled]}><Text style={styles.clearLabel}>{t('Clear')}</Text></Pressable>
+ <Pressable accessibilityRole="button" accessibilityLabel={t('Show vehicles')} disabled={busy} onPress={()=>{epoch.current++;const {departAfter,arriveBy,photoPresent,photoMaxAgeHours,...filters}=capacityQueryForShape(draft,queryShape);try{const window=capacityJourneyWindow(departAfter,arriveBy);
+  onApply({...filters,...(showPhoto?{...(photoPresent?{photoPresent}:{}),...(photoMaxAgeHours?{photoMaxAgeHours}:{})}:{}),...(preferred?{geometry:queryShape==='AREA'?'RADIUS':'ROUTE'}:{}),...(window.start?{departAfter:window.start}:{}),...(window.end?{arriveBy:window.end}:{})});}catch(reason){setError(reason instanceof Error&&reason.message==='INVALID_CAPACITY_JOURNEY_RANGE'?'Journey arrival must be at or after departure.':'Enter a valid journey date and time.');}}} style={[styles.footerButton,styles.apply,busy&&styles.disabled]}><AppIcon name="map" size={17} color={palette.surface}/><Text style={styles.applyLabel}>{t('Show vehicles')}</Text></Pressable>
+ </View></MapFilterSheet>;
 }
+
+const styles=StyleSheet.create({
+ scroll:{flex:1,backgroundColor:palette.canvas},content:{padding:12,gap:9},
+ group:{borderWidth:1,borderColor:palette.border,borderRadius:10,backgroundColor:palette.surface,overflow:'hidden'},
+ groupTrigger:{minHeight:48,paddingHorizontal:11,paddingVertical:5,flexDirection:'row',alignItems:'center',gap:8},
+ groupExpanded:{backgroundColor:palette.blueSoft},
+ groupLabel:{flex:1,color:palette.ink,fontSize:15,lineHeight:20,fontWeight:'700'},
+ groupBody:{padding:11,gap:14,borderTopWidth:1,borderColor:palette.borderSoft},
+ error:{paddingHorizontal:12,paddingTop:7},
+ footer:{flexDirection:'row',gap:8,padding:10,borderTopWidth:1,borderColor:palette.border,backgroundColor:palette.surface},
+ footerButton:{minHeight:46,paddingHorizontal:12,paddingVertical:5,borderRadius:8,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7},
+ clear:{minWidth:82,borderWidth:1,borderColor:palette.border},clearLabel:{color:palette.bluePressed,fontWeight:'700',flexShrink:1},
+ apply:{flex:1,backgroundColor:palette.blue},applyLabel:{color:palette.surface,fontWeight:'800',flexShrink:1},disabled:{opacity:.55},
+});

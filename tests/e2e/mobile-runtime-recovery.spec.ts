@@ -3,6 +3,7 @@ import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {localAuditService,checked,auditProvider,auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
+import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 
 import {issueNativeTrackingLink,openNativeTrackingLink,registerNativeTrackingCleanup,cleanupNativeTrackingFixtures} from './native-tracking-fixtures';
 const preview='http://localhost:8084';
@@ -126,10 +127,12 @@ test('mobile link and code open one load, survive recoverable reads and clear on
 test('mobile private preview shows examples, sign-in and account creation alongside the public directory',async({page}:{page:Page})=>{
  await page.goto(preview+'/?view=private');
  await expect(page).toHaveURL(/view=private/);await expect(page.getByRole('tab',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('aria-selected','true');
- await expect(page.getByText('See how your private network can work. Explore sample vehicle updates, then create an account to connect with transporters and plan freight with your partners.',{exact:true})).toHaveCount(0);
- await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:capacityIntroduction.privatePreviewTitle,exact:true})).toBeVisible();
+ await expect(page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);
  await expect(page.getByTestId('capacity-map-workspace').locator('[data-marker-id]').first()).toBeVisible({timeout:30000});
  await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/account\?from=capacity/);await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Sign up',exact:true})).toHaveAttribute('href','/signup?from=capacity&setup=business');
  await page.getByRole('tab',{name:'Transport Network',exact:true}).click();
  await expect(page).toHaveURL(/localhost:8084\/$/);
  await expect(page.getByRole('tab',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-selected','true');

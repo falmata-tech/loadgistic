@@ -35,8 +35,28 @@ begin
 
  review_business:=(public.business_workspace_create(review_owner,jsonb_build_object('name',token||' sample',
   'handle','playbiz-'||substr(review_owner::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=review_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(review_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',review_business,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||review_business||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(review_business)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  real_business:=(public.business_workspace_create(real_owner,jsonb_build_object('name',token||' ordinary',
   'handle','realbiz-'||substr(real_owner::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=real_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(real_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',real_business,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||real_business||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(real_business)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  update public.app_review_accounts set capacity_digest=review_capacity_digest,
   tracking_digest=review_tracking_digest where user_id=review_owner;
  perform pg_temp.assert_review_business((select review_workspace from public.business_workspaces where id=review_business)

@@ -11,6 +11,45 @@ rollout: Verify exact targets and approved encrypted backups; repair the provide
 
 # Security operations
 
+## Scenario: a single expiring owner CI exception preserves release safeguards
+
+Given the owner explicitly accepts remaining browser and aggregate CI for the
+December 8 release `owner-ci-exception-20261208-ae1b2f`\
+When normal sixteen-job main-CI qualification is unavailable before the exact
+11:33 AM UTC expiry on December 8, 2026\
+Then a direct release tag, COMMIT_REF and production must identify the same
+release commit, differing from qualified AE only in six closed exception paths\
+And main must remain at exact baseline 4d68dcdee5e677220c9eda1f996b682af8d0595c
+or normally merge this release with no file differences from its tree\
+And main is snapshotted and rechecked unchanged, with critical CI vetoes evaluated
+against that actual main SHA; output identifies mainPendingMerge honestly\
+And actual AE validate, native and container jobs and Operations must have
+completed successfully; aggregate pending, cancelled or failed is not green\
+And a known critical failure in current main CI vetoes the exception\
+And expiry, unknown paths, changed authority or unavailable evidence fail closed\
+And output identifies the owner exception instead of claiming sixteen jobs passed\
+And normal CI, mailbox review, secret scanning and function-ZIP inspection remain
+unchanged; no protection setting or future release is excepted.
+
+Tests: `tests/netlify-owner-release-exception.test.mjs` and
+`tests/netlify-delivery.test.mjs`. The protected owner request is the authority;
+the public tag is an execution binding, not a cryptographic owner signature.
+
+## Scenario: a private file cannot outlive its read permission
+
+Given an application server authorizes a private Verification document,
+retained receipt, Support attachment or owner profile image\
+When Storage returns its bytes\
+Then the original actor and exact record are authorized again before delivery\
+And a lost permission, reassignment, replaced reference/MIME/name or failed
+authorization read suppresses those bytes\
+And existing Tracking and cargo evidence delivery retain equivalent rechecks\
+And no browser Storage grants or file URLs are introduced by this check.
+
+Controlled in-flight race cases and route/adapter coverage are in
+`tests/authorized-private-file.test.mjs`. PostgreSQL remains authoritative for
+subject, staff assignment and current workspace permissions.
+
 ## Scenario: first-party functions cannot defer search-path warnings to production
 
 Given a migrated local or rehearsed database contains first-party public functions\

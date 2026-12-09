@@ -3,8 +3,11 @@ import {readFileSync,readdirSync,mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import axe from 'axe-core';
+import {safeBrowserCaseMetadata,safeBrowserProcessHealth} from './lib/browser-case-metadata.mjs';
 import {parseWorkflowEvidence} from './lib/browser-workflow-evidence.mjs';
 import {focusedCase,parseFocusedBrowserEvidence} from './lib/focused-browser-evidence.mjs';
+import {parseMapInspectionMetrics} from './lib/map-inspection-metrics.mjs';
+import {parseFleetPublicationMetrics} from './lib/fleet-publication-metrics.mjs';
 
 const root=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
 const manifest=JSON.parse(readFileSync(path.join(root,'tests/e2e/ci-allowed-skips.json'),'utf8'));
@@ -57,13 +60,14 @@ function failedWorkflowStage(result,file,title){
 
 function cases(report){
  const rows=[];
- function visit(suite){
+ function visit(suite,parents=[]){
+  const titles=typeof suite.title==='string'&&!suite.title.endsWith('.spec.ts')?[...parents,suite.title].filter(Boolean):parents;
   for(const spec of suite.specs||[]){
    const file=spec.file||suite.file;
    for(const test of spec.tests||[])rows.push({file:typeof file==='string'?path.basename(file):'',title:spec.title,project:test.projectName,status:test.status,
-    sourceFile:file,declarationLine:spec.line,results:test.results});
+    sourceFile:file,declarationLine:spec.line,results:test.results,caseId:spec.id,titlePath:[...titles,spec.title]});
   }
-  for(const child of suite.suites||[])visit(child);
+  for(const child of suite.suites||[])visit(child,titles);
  }
  for(const suite of report?.suites||[])visit(suite);
  return rows;
@@ -254,6 +258,22 @@ function workflowEvidence(result,file,title,project){
  return null;
 }
 
+export function caseInspectionMetrics(result,file,title,project){
+ if(!projects.has(project))return {};
+ const map=file==='map-shared-segment.spec.ts'&&title==='JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable';
+ const fleet=file==='fleet-onboarding.spec.ts'&&title==='fleet assigns an unverified driver, then email-code login unlocks the same assignment';
+ if(!map&&!fleet)return {};
+ const prefix=map?'CI_MAP_INSPECTION_METRICS ':'CI_FLEET_PUBLICATION_METRICS ',parse=map?parseMapInspectionMetrics:parseFleetPublicationMetrics,rows=[];
+ for(const item of Array.isArray(result?.stdout)?result.stdout.slice(0,64):[]){
+  if(typeof item?.text!=='string'||item.text.length>8192)continue;
+  for(const line of item.text.split(/\r?\n/).slice(0,16)){
+   if(!line.startsWith(prefix)||line.length>2048)continue;
+   try{const value=parse(JSON.parse(line.slice(prefix.length)));if(value&&(!value.project||value.project===project)&&rows.length<(map?4:20))rows.push({...value,project});}catch{}
+  }
+ }
+ return rows.length?{[map?'mapInspection':'fleetPublication']:rows}:{};
+}
+
 export function failedBrowserCaseDiagnostics(report){
  const diagnostics=[];
  for(const test of cases(report)){
@@ -269,6 +289,7 @@ export function failedBrowserCaseDiagnostics(report){
   const portrait=portraitReplacementFailure(result,file,test.title);
   const operationsProof=operationsProofFailure(result,file,test.title);
   const evidence=workflowEvidence(result,file,test.title,test.project);
+  const inspection=caseInspectionMetrics(result,file,test.title,test.project);
   const focused=[];
   const identity=focusedCase(test.title);
   if(identity?.file===file)for(const output of Array.isArray(result?.stdout)?result.stdout.slice(0,64):[]){
@@ -279,21 +300,25 @@ export function failedBrowserCaseDiagnostics(report){
     if(value?.project===test.project&&value?.file===file&&value?.scenario===identity.scenario&&focused.length<2)focused.push(value);
    }
   }
-  diagnostics.push({file,project:projects.has(test.project)?test.project:'unknown',
+  let metadata={};
+  try{metadata=safeBrowserCaseMetadata(test,result,readFileSync(path.join(root,'tests/e2e',file),'utf8'));}catch{/* Optional metadata must never hide the existing typed failure. */}
+  diagnostics.push({...metadata,file,project:projects.has(test.project)?test.project:'unknown',
    category:test.status==='flaky'?'FLAKY':result?resultCategories.get(result.status)||'UNKNOWN_RESULT':'RESULT_UNAVAILABLE',
    line:evidence?.line??focused[0]?.line??operationsProof?.failureLine??failureLine(result,file),declarationLine:sourceLine(test.declarationLine),...(focused.length?{focused}:{}),...(layout.length?{layout}:{}),...(a11y?{a11y}:{}),
-   ...(authenticatedA11y?{authenticatedA11y}:{}),...(workflow?{workflow}:{}),...(portrait?{portrait}:{}),...(operationsProof?{operationsProof}:{}),...(evidence?{workflowEvidence:evidence}:{})});
+   ...(authenticatedA11y?{authenticatedA11y}:{}),...(workflow?{workflow}:{}),...(portrait?{portrait}:{}),...(operationsProof?{operationsProof}:{}),...(evidence?{workflowEvidence:evidence}:{}),...inspection});
   if(diagnostics.length===20)break;
  }
  return diagnostics;
 }
 
-export function reportBrowserShardFailure(failure,shard,report,write=message=>process.stderr.write(message)){
+export function reportBrowserShardFailure(failure,shard,report,write=message=>process.stderr.write(message),processEvidence=null){
  const summary=browserShardFailureSummary(failure,shard,report);
  write(`${summary}\n::error::${summary}\n`);
- for(const {file,project,category,line,declarationLine,layout,a11y,authenticatedA11y,workflow,portrait,operationsProof,workflowEvidence} of failedBrowserCaseDiagnostics(report)){
+ if(processEvidence)write(`::error::CI_BROWSER_PROCESS ${JSON.stringify(safeBrowserProcessHealth(processEvidence.result,processEvidence.durationMs))}\n`);
+ for(const {file,project,category,line,declarationLine,layout,a11y,authenticatedA11y,workflow,portrait,operationsProof,workflowEvidence,caseId,titlePath,durationMs,retry,assertion} of failedBrowserCaseDiagnostics(report)){
   const location=`file=tests/e2e/${file}${line===null?'':`,line=${line}`}`;
   write(`::error ${location}::CI_BROWSER_CASE file=${file} line=${line??'unknown'} project=${project} category=${category} declaration_line=${declarationLine??'unknown'}\n`);
+  if(caseId||titlePath||durationMs!==undefined||retry!==undefined||assertion)write(`::error ${location}::CI_BROWSER_METADATA ${JSON.stringify({caseId,titlePath,durationMs,retry,assertion})}\n`);
   if(layout)write(`::error ${location}::CI_BROWSER_LAYOUT file=${file} project=${project} measurements=${JSON.stringify(layout)}\n`);
   if(a11y)write(`::error ${location}::CI_BROWSER_A11Y route=${a11y.route} rules=${a11y.rules.join(',')||'unknown'}\n`);
   if(authenticatedA11y)write(`::error ${location}::CI_BROWSER_AUTH_A11Y role=${authenticatedA11y.role} route=${authenticatedA11y.route} stage=${authenticatedA11y.stage} error=${authenticatedA11y.errorType} duration_ms=${authenticatedA11y.durationMs??'unknown'} step_ms=${authenticatedA11y.stepDurationMs??'unknown'} rules=${authenticatedA11y.rules.join(',')||'unknown'}\n`);
@@ -304,14 +329,14 @@ export function reportBrowserShardFailure(failure,shard,report,write=message=>pr
  }
 }
 
-export function createBrowserFailureArtifact(failure,shard,report){
- return {summary:browserShardFailureSummary(failure,shard,report),cases:failedBrowserCaseDiagnostics(report)};
+export function createBrowserFailureArtifact(failure,shard,report,processEvidence=null){
+ return {summary:browserShardFailureSummary(failure,shard,report),cases:failedBrowserCaseDiagnostics(report),...(processEvidence?{process:safeBrowserProcessHealth(processEvidence.result,processEvidence.durationMs)}:{})};
 }
-export function persistBrowserFailureArtifact(failure,shard,report,directory=path.join(root,'.local/ci-browser-diagnostics')){
+export function persistBrowserFailureArtifact(failure,shard,report,directory=path.join(root,'.local/ci-browser-diagnostics'),processEvidence=null){
  if(!Number.isInteger(shard)||shard<1||shard>8)return false;
  try{
   mkdirSync(directory,{recursive:true,mode:0o700});
-  writeFileSync(path.join(directory,`shard-${shard}.json`),JSON.stringify(createBrowserFailureArtifact(failure,shard,report),null,2)+'\n',{flag:'wx',mode:0o600});
+  writeFileSync(path.join(directory,`shard-${shard}.json`),JSON.stringify(createBrowserFailureArtifact(failure,shard,report,processEvidence),null,2)+'\n',{flag:'wx',mode:0o600});
   return true;
  }catch{return false;}
 }
@@ -339,12 +364,13 @@ function runJson(args){
  const cli=path.join(root,'node_modules/playwright/cli.js');
  // Reports may contain request and assertion context. Keep both streams in
  // memory and print only bounded status/count and validated source locations.
+ const started=Date.now();
  const result=spawnSync(process.execPath,[cli,'test',...args,'--reporter=json'],{
   cwd:root,env:process.env,encoding:'utf8',stdio:['ignore','pipe','pipe'],maxBuffer:64*1024*1024
  });
  let report=null;
  try{report=JSON.parse(result.stdout||'');}catch{/* sanitized failure below */}
- return {result,report};
+ return {result,report,evidence:{result,durationMs:Date.now()-started}};
 }
 
 function main(){
@@ -352,12 +378,12 @@ function main(){
  if(!Number.isInteger(shard)||shard<1||shard>8)throw Error('CI_BROWSER_SHARD_NUMBER_REQUIRED');
  const args=[`--shard=${shard}/8`,'--grep-invert=@featured-prepare','--retries=0','--workers=1'];
  const listed=runJson([...args,'--list']);
- if(listed.result.status!==0||!listed.report){reportBrowserShardFailure('TEST_LIST_UNAVAILABLE',shard,null);process.exitCode=1;return;}
+ if(listed.result.status!==0||!listed.report){reportBrowserShardFailure('TEST_LIST_UNAVAILABLE',shard,null,undefined,listed.evidence);process.exitCode=1;return;}
  const executed=runJson(args);
  const failure=inspectBrowserShard(listed.result,listed.report,executed.result,executed.report);
  if(failure){
-  if(!persistBrowserFailureArtifact(failure,shard,executed.report))process.stderr.write('CI_BROWSER_DIAGNOSTIC_NOT_SAVED\n');
-  reportBrowserShardFailure(failure,shard,executed.report);
+  if(!persistBrowserFailureArtifact(failure,shard,executed.report,undefined,executed.evidence))process.stderr.write('CI_BROWSER_DIAGNOSTIC_NOT_SAVED\n');
+  reportBrowserShardFailure(failure,shard,executed.report,undefined,executed.evidence);
   process.exitCode=1;
   return;
  }

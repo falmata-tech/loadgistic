@@ -11,7 +11,46 @@ rollout: Apply the additive journey migration after testing publication and sear
 
 # Example capacity and private vehicle publication
 
+## Driver reporting home
+
+Saved available space and the last capacity update sit in a compact strip
+above the map. Vehicle identity stays in the editor and vehicle workspace.
+Drivers can open current capacity, planned routes, preferred coverage, location,
+and sharing from the signal controls. The first view shows saved information.
+An explicit Edit action opens the editor if the driver has permission. The
+matching map route and location marker open the same review. Assigned drivers
+with fleet-managed capacity can review and change duty status, and see the
+fleet’s capacity signal where available. Compact layouts keep the controls clear
+of the map and restore focus when the dialog closes.
+
+Use **Preferred route** for an ordered corridor and **Preferred area** for a
+saved area across driver, transporter, buyer and platform workspaces. Use
+**Preferred coverage** when a filter or map group includes both. Action labels
+can reflect the role’s permissions while retaining those data names.
+
+## Compact guest filter task
+
+Given a visitor explores the example Dispatch map in the native app or Expo view\
+When they open Vehicle filters on a narrow screen\
+Then the promotional heading and supporting copy temporarily give way to the
+filter task, keeping the mode tabs and real map context visible above the sheet\
+And the existing map remains mounted with its camera, selection and data intact\
+And closing restores the introduction and original map layout without reloading
+map data; applying changed filters restores the introduction and performs the
+normal filtered read\
+And the fixed filter actions remain reachable at 320 pixels without weakening
+location, grant or example-only boundaries.
+
 ## Search in Dispatch Vehicles
+
+On a shared vehicle, an authorized shipment owner can call its driver when
+the workspace projection includes a callback, or call the transporter when
+only its number is available. **Start Tracking** on the vehicle opens a form for
+that vehicle. The same action in a current or planned trip also carries the
+selected trip. The destination checks current access before loading either.
+Discovery uses only published contact channels and opens the guarded vehicle
+profile for an ordinary vehicle. Visitors and signed-in Discovery previews use
+the Dispatch entry appropriate to their account.
 
 The active business workspace can limit results to any subset of its eligible
 transport providers. Filtering applies within the private grant set and before
@@ -28,28 +67,35 @@ direction of travel. The preferred result carries no current trip estimate,
 live location or shipment proof. A private connection remains required to read
 actual vehicle dispatch details.
 
-## Multiple routes per truck
+Fleet-wide and selected-vehicle fleet coverage uses preferred routes. The
+vehicle and driver pair can have its own preferred route or area. Driver Home
+shows the effective inherited routes alongside its paired coverage. A driver
+can open the matching reader by tapping the map. Editing paired coverage
+still requires the existing account and assignment authority.
 
-A vehicle can have one current route and up to two upcoming planned routes.
+## Current route and upcoming plan
+
+A vehicle can have one current route and one upcoming planned route.
 Starting a route moves it to current and opens a planned slot. Removing a
 planned route also opens its slot. Passing an estimated departure or arrival
-time leaves the driver's plan intact. Older assignments with more than two
-saved routes retain their reservations and photos. The driver can edit or
-reduce that list, and can add another route when fewer than two remain.
+time leaves the driver's plan intact. If an older assignment has multiple saved
+upcoming trips, the first upcoming trip is shown to partners. The managing
+provider can still see the existing plans and resolve them in the route editor.
 
 Given a driver or fleet owner with existing capacity publishing authority,
 when they add a planned route, they select two to five different cities in
-travel order. They can add unrelated routes, a route in reverse, or routes
-with intermediate cities. A complete time window is optional. Dated routes
-may overlap and may be entered in any order. Arrival must follow departure on each dated route. Undated routes can match a corridor search. A dated search tests
-the dates and direction of the same route.
+travel order. Their one upcoming plan can reverse the current route, continue
+from it, or go elsewhere. A complete time window is optional. Arrival must
+follow departure on a dated route. Undated routes can match a corridor search.
+A dated search tests the dates and direction of the same route.
 
-Each planned route has an optional transporter estimate of reserved space and
-its own freight inquiry preference. A blank estimate stays unknown. An explicit
-start with confirmed free space moves one route to current, preserving its ID
-and associated photos. A clock, inquiry or tracking event cannot start a trip. A broker selects the route
-to see its stops, dates and inquiry status. Current free space and tracking
-warnings remain on the vehicle. Display offsets distinguish coincident lines
+The planned route has an optional estimate of reserved space and a freight
+inquiry preference. A blank estimate stays unknown. An explicit start with a
+fresh actual space estimate moves the route to current and preserves its ID.
+A broker can see the plan's stops, dates and inquiry status. Capacity photo
+capture, viewing and requests apply to the current route. Historical photo
+records are retained. Current free space and tracking warnings remain on the
+vehicle. Display offsets distinguish coincident lines
 and preserve the source geometry and the provider's location privacy radius.
 Off Duty clears additional plans. Reassignment scopes reads and writes to the
 new vehicle–driver pairing. Concurrent changes require the editor to reload.
@@ -1226,6 +1272,38 @@ And another refresh is attempted no more often than every 10 minutes while the d
 And automatic refresh pauses while the tab is hidden or the truck is Off Duty\
 And the manual Refresh truck location action remains available for permission retry or an immediate correction.
 
+### Scenario: fleet-managed Driver foreground location uses the same Phone refresh policy
+
+Given a fleet-managed Driver can update duty and location but cannot publish capacity\
+And the Driver has explicitly selected Phone and saved a fresh approximate location\
+And the fleet owner has made the assigned vehicle Available\
+When the Driver opens Home in a visible browser tab without an active signal task\
+Then the same immediate and ten-minute foreground Phone refresh policy applies\
+And only the assigned vehicle's obscured location changes, preserving the saved capacity facts and current and future route work\
+And no refresh captures while Off Duty, hidden, using GPS, without a selected source, or while a signal is being reviewed, edited or saved\
+And an asynchronous fix cannot start a save after its assignment, source, radius, duty, visibility or editor scope changes\
+And a result from an earlier component lifecycle cannot update a later workspace\
+And an already-issued authorized location write may finish without applying its result to a later workspace\
+And automatic refresh does not replace the Driver's deliberate fresh location step before marking an Off Duty vehicle Available\
+And restricted capacity publication remains denied.
+
+Given the same assigned vehicle has an authorized planned route on the Driver map\
+When the fleet-managed Driver selects its route line\
+Then a focused read-only Planned route dialog shows its ordered stops, provided journey times and estimated reserved space\
+And missing dates or reserved estimates remain explicitly unknown\
+And existing legacy multi-leg commitments remain readable with their map-matching numbered routes instead of silently showing an arbitrary first leg\
+And only Close is available, without planned-route editing, starting, removal or cargo-photo controls\
+And closing the dialog returns to the same mounted map, its chosen zoom and saved route geometry.
+
+Given the same authorized Driver uses native Home without planned-route editing permission\
+When the Driver selects an existing valid planned route, including while Off Duty\
+Then a read-only review shows its estimated reserved space, supplied departure and arrival dates, ordered stops and inquiry status\
+And the displayed route numbers match the geometrically valid routes on the map\
+And missing facts remain unknown rather than inferred from current capacity or preferred coverage\
+And only Close is available without mounting the mutation-authorized trip workspace or editor\
+And a permitted planner with no saved plan retains the existing Add planned route workflow\
+And these additional private read fields do not appear in public Discovery or visitor sample projections.
+
 ### Scenario: provider editor collapses to the published summary
 
 Given a truck has saved capacity facts\
@@ -1539,8 +1617,26 @@ Given a driver or fleet owner can publish capacity for the selected vehicle\
 When they open its capacity editor\
 Then the current estimate and its cities are labeled Current capacity and Current route\
 And on mobile, the current journey's optional date and time fields open on demand and summarize saved times in Ethiopia time when closed\
-And Manage planned routes opens the upcoming trips with their recorded dates\
+And Manage planned routes opens the one saved upcoming route with its scheduled times and estimated reserved space\
+And a dated planned departure must be at or after the current expected arrival, with no maximum gap\
+And when the current expected arrival passes, Review route timing opens a focused panel with Continue current route and the saved plan when present\
+And continuing opens the current capacity editor to revise arrival while retaining the route identity when its cities stay the same\
+And an arrival that overlaps the saved planned route requires the provider to revise that plan first\
+And starting the planned route requires an explicit estimate of the space available now before the planned route becomes current\
+And opening the prompt, continuing the route, and reaching a planned departure time leave active shipment Tracking unchanged\
 And returning from the web planning panel restores focus to the relevant current-route heading or opening action.
+
+### Scenario: A fleet owner inspects dispatch signals without leaving the fleet map
+
+Given the fleet owner has filtered their List or Map roster\
+When they select a map marker or choose a positioned vehicle from Vehicles\
+Then the same map fits the selected vehicle and its current route after the compact inspector opens\
+And allowed Call driver, Manage vehicle and Start Tracking actions stay in the vehicle header\
+And Call driver is available when a different assigned driver has a phone number\
+And only the selected current location, current route, planned route or preferred coverage opens in the detail area\
+And a tap on a distinct route line selects the nearest visible lane, while labeled controls open the same signal when lines are too close\
+And multiple preferred routes open a chooser with their own stops, while the trip photo remains under its exact current route\
+And closing the vehicle returns to its filtered fleet map.
 
 ### Scenario: Mobile checks the saved report after a connection interruption
 
@@ -1552,6 +1648,30 @@ And Save stays blocked until the transporter has reviewed the published report\
 And an unchanged revision permits continuing the draft using the same revision guard\
 And a changed revision requires reopening the current report, including when the published values match the draft\
 And an unavailable report offers Refresh while leaving the draft in place.
+
+### Scenario: Web reviews current capacity after an uncertain publish
+
+Given a transporter opens the current capacity editor with an exact report revision\
+When its save response is lost, times out, returns HTTP408 or5xx, has an invalid success acknowledgement, or rejects the opened revision\
+Then Save stays blocked and the editor retains its draft and report guard\
+And explicit Refresh closes the editor and refreshes the authorized vehicle workspace without announcing a saved change\
+And signal actions remain blocked until the refreshed workspace finishes loading\
+And reopening Current capacity shows the current saved report before another edit\
+And no write is retried automatically\
+And a normal400 validation rejection keeps the correctable draft editable\
+And a definitive401,403,404 or410 mutation denial closes the stale editor and refreshes its authority\
+And preferred-coverage submission retains its separate contract.
+
+### Scenario: Planned-route recovery cannot retain revoked or reassigned details
+
+Given the transporter has opened a planned-route read, edit or start task\
+When a fresh read returns401,403,404,410, or409 for a changed vehicle-driver assignment\
+Then the old plan, cities, dates, estimate and start task are cleared and the parent workspace refreshes\
+And a definitive mutation authority denial clears the same retained details\
+And an unknown408,5xx or lost mutation response holds another write until an authorized readback\
+And temporary read failures preserve the same-scope draft and provide a read retry\
+And an authorized200 with no future legs clears the prior plan and offers Add planned route\
+And a refreshed selected vehicle or assigned driver remounts its editor instead of reusing the prior pair's state.
 
 ### Scenario: public vehicle details preserve contact and review tasks on native
 
@@ -1637,10 +1757,16 @@ Preferred route, or Preferred area. The reason follows the existing matching
 and audience rules. Extra pickup and drop preferences communicate willingness.
 The percentage is a rough estimate for the broker to confirm with the provider.
 
-Given an authorized broker workspace member, saving a lane stores the person's
-applied filters. Opening it runs a fresh search in the original market view.
-Lane data grants no access to a vehicle or private partner. Removal of workspace
-access ends lane reads and writes.
+Given an authorized broker workspace member, saving a lane stores their reusable
+Dispatch filters. These include route or area, vehicle location by city, transport
+providers, configuration, availability and space, stops, source, freshness,
+document status, and proof presence or relative proof age. Opening it runs a
+fresh Dispatch search in the saved workspace. Old records reopen with their
+original criteria, ignoring default distances attached to unselected places.
+Journey dates and times, live device coordinates, and individual vehicle IDs
+expire with the current search. The shared API rejects unsupported keys and
+non-string values. Lane data grants no access to a vehicle or private partner.
+Removal of workspace access ends lane reads and writes.
 
 On both clients vehicle setup names the next required action using current
 assignment, publish authority, selected source, and location state. An independent

@@ -137,3 +137,18 @@ test('Escape reaches the enclosing dialog when an empty, saved or no-match field
  const event=empty.key('Escape');assert.equal(event.defaultPrevented,false);assert.equal(event.propagationStopped,false);
  assert.equal(empty.input().props.value,'No matching city');assert.equal(empty.hidden().props.value,'');empty.close();
 });
+
+test('a failed place lookup stays retryable and never poisons the query cache',async()=>{
+ let attempts=0;
+ const h=harness({fetchImpl:async()=>++attempts===1?{ok:false}:{ok:true,json:async()=>({results:places})}});
+ try{
+  h.type('Retry lookup');await h.advance();
+  assert.ok(nodes(h.root()).some(node=>node.props?.role==='alert'));
+  assert.equal(h.hidden().props.value,'');
+  const retry=nodes(h.root()).find(node=>node.type==='button'&&node.props.className==='button secondary small');
+  assert.ok(retry);retry.props.onClick();h.render();await h.advance();
+  assert.equal(attempts,2);assert.equal(h.options().length,2);
+  h.options()[0].props.onClick();h.render();
+  assert.equal(h.hidden().props.value,places[0].id);
+ }finally{h.close();}
+});

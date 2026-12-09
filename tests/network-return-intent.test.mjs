@@ -12,6 +12,10 @@ test('private handoffs retain one checked vehicle or a member action within the 
  assert.equal(networkReturnIntent('/@old?truck='+id),'/@old?truck='+id);
  const find=networkPartnersIntent('private','find','@dawit'),vehicle='/@mixed-case?vehicle=LG-VEH-A101';
  assert.equal(find,'/?view=private&partners=find&partnerQuery=%40dawit');
+ assert.equal(intent.networkProviderIntent('DAWIT'),find);
+ assert.equal(intent.networkProviderIntent('dawit',id),'/?view=private&partners=find&workspace='+id+'&partnerQuery=%40dawit');
+ assert.equal(intent.networkProviderIntent(null),'/?view=private&partners=find');
+ assert.equal(intent.networkProviderIntent('/admin'),'');
  for(const target of [find,vehicle])assert.equal(networkReturnIntent(new URL(networkLoginHref(target),'https://loadgistic.com').searchParams.get('continue')),target);
  assert.equal(networkPostLoginTarget({active:true,role:'CUSTOMER'},'shared-capacity',vehicle),vehicle);
  assert.equal(networkPostLoginTarget({active:true,role:'TRANSPORTER',business_workspace_eligible:true},'shared-capacity',find),'/app/network?q=%40dawit');
@@ -28,15 +32,15 @@ test('the authenticated outer layout receives only signed-in Network requests; g
   ['/app/network?q=Dawit','GET',{id:'signed-in'},null],
   ['/app/network?q=Dawit','POST',null,null],['/app/network/history?q=Dawit','GET',null,null]]){
   function cookieJar(){const values=[];return {getAll:()=>values,set:(...args)=>values.push(typeof args[0]==='object'?args[0]:{name:args[0],value:args[1],...args[2]})};}
-  class NextResponse extends Response{cookies=cookieJar();static next(){return new NextResponse();}static rewrite(url){return new NextResponse(null,{headers:{'x-middleware-rewrite':String(url)}});}}
+  class NextResponse extends Response{cookies=cookieJar();static next(){return new NextResponse();}static redirect(url){return new NextResponse(null,{status:307,headers:{location:String(url)}});}}
   const modules={'next/server.js':{NextResponse},'./config':{getSupabasePublicConfig:()=>({url:'https://fixture.invalid',publishableKey:'test'})},
     '../network-return-intent.js':intent,'@supabase/ssr':{createServerClient:(_url,_key,config)=>({auth:{getUser:async()=>{
       config.cookies.setAll([{name:'renewal',value:'checked',options:{httpOnly:true,path:'/'}}]);return {data:{user}};
     }}})}};
   const api={};new Function('require','exports',compiled)(name=>{assert.ok(name in modules);return modules[name];},api);
   const response=await api.refreshSupabaseSession({nextUrl:new URL(pathname,'https://loadgistic.com'),method,cookies:cookieJar()});
-  assert.equal(response.status,200);
-  assert.equal(response.headers.get('x-middleware-rewrite'),continued?'https://loadgistic.com'+continued:null);
+  assert.equal(response.status,continued?307:200);
+  assert.equal(response.headers.get('location'),continued?'https://loadgistic.com'+networkLoginHref(continued):null);
   assert.deepEqual(response.cookies.getAll(),[{name:'renewal',value:'checked',httpOnly:true,path:'/'}]);
  }
 });
@@ -47,6 +51,17 @@ test('free-form redirects, ambiguous vehicle selectors and embedded credentials 
   '/?view=private&partners=find&url=https://evil.invalid','/?view=private&partners=connections&partnerQuery=ab','/?view=private&partners=find#unexpected']){
   assert.equal(networkReturnIntent(target),'',target);
  }
+});
+
+test('a public transporter can be carried through business signup without changing signup for example or provider accounts',()=>{
+ const href=new URL(intent.networkPartnerSignupHref('Fleet-Name'),'https://loadgistic.com');
+ const target=href.searchParams.get('continue');
+ assert.equal(target,'/?view=private&partners=find&partnerQuery=%40fleet-name');
+ assert.equal(intent.networkAuthContinuation('BUSINESS',href.searchParams.get('from'),target),target);
+ assert.equal(intent.networkAuthContinuation('PROVIDER','shared-capacity',target),'');
+ assert.equal(intent.networkAuthContinuation('BUSINESS','shared-capacity','/@fleet-name?vehicle=LG-VEH-A1'),'');
+ assert.equal(intent.networkAuthContinuation('BUSINESS','shared-capacity','https://elsewhere.test'),'');
+ assert.equal(intent.networkPartnerSignupHref(null),'/signup?audience=BUSINESS');
 });
 
 test('the public alias fallback retains the sample flag and a single canonical vehicle selector',async()=>{

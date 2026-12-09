@@ -10,6 +10,7 @@ import {nativePushDestination} from '../../../../src/lib/native-push-destination
 import {nativePushRefresh} from './native-push-refresh';
 import {nativePushPresentation} from './native-push-presentation';
 import type {NativePushInput,NativePushControls,NativePushStatus} from './native-push-types';
+import type {DevicePushToken} from 'expo-notifications';
 const deviceKey='loadgistic.native.push.device.v1',enabledKey='loadgistic.native.push.enabled.v1',pendingKey='loadgistic.native.push.revocations.v1';
 type Device={installationId:string;secret:string};
 let writes=Promise.resolve();
@@ -41,15 +42,19 @@ async function clearPending(){await serial(async()=>{
  await Storage.deleteItemAsync(pendingKey);
 });}
 async function tokenWithin<T>(operation:Promise<T>):Promise<T>{let timer:ReturnType<typeof setTimeout>|undefined;try{return await Promise.race([operation,new Promise<T>((_resolve,reject)=>{timer=setTimeout(()=>reject(Error('PUSH_TOKEN_TIMEOUT')),15000);})]);}finally{clearTimeout(timer);}}
+function deviceTokenKey(token:DevicePushToken){return token.type+':'+(typeof token.data==='string'?token.data:JSON.stringify(token.data));}
 export function useNativePush(input:NativePushInput):NativePushControls{
  const latest=useRef(input),epoch=useRef(0),lock=useRef(false),again=useRef(false),pendingTap=useRef<unknown>(null),opening=useRef(false),handled=useRef(new Set<string>()),previousScopes=useRef({member:'',guest:''});
+ const mounted=useRef(true),attemptRevision=useRef(0),legacyGuestCleanup=useRef(true),lastDeviceToken=useRef<DevicePushToken|null>(null),pendingDeviceToken=useRef<DevicePushToken|null>(null),expoToken=useRef<{key:string;token:string}|null>(null);
  const [status,setStatus]=useState<NativePushStatus>('OFF'),[optedIn,setOptedIn]=useState(false),[error,setError]=useState(''),[tapRevision,setTapRevision]=useState(0);
  useLayoutEffect(()=>{latest.current=input;},[input]);
  const scope=input.session?.user.id||'';
  const register=useCallback(async function registerNow(ask:boolean):Promise<void>{
-  if(lock.current){again.current=true;return;}lock.current=true;const version=epoch.current;
+  if(!mounted.current)return;
+  if(lock.current){again.current=true;return;}lock.current=true;const version=epoch.current,attempt=++attemptRevision.current,member=latest.current.session;let attemptedTokenKey='';
+  const currentAttempt=()=>mounted.current&&version===epoch.current&&attempt===attemptRevision.current&&latest.current.session?.user.id===member?.user.id&&latest.current.session?.accessToken===member?.accessToken;
   try{
-   await clearPending();const sdk=await notifications();setError('');
+   await clearPending();const sdk=await notifications();if(!currentAttempt())return;setError('');
    if(ask&&sdk)await Storage.setItemAsync(enabledKey,'true');
    const enabledPreference=await Storage.getItemAsync(enabledKey)==='true';setOptedIn(enabledPreference);
    if(!sdk){setStatus('UNAVAILABLE');return;}
@@ -57,24 +62,48 @@ export function useNativePush(input:NativePushInput):NativePushControls{
    const current=latest.current;if(current.busy||!current.guestReady)return;
    const scopes={member:current.session?.user.id||'',guest:''};
    if(!scopes.member||previousScopes.current.member&&previousScopes.current.member!==scopes.member)await removeNativePushScope('MEMBER');
-   if(!scopes.guest||previousScopes.current.guest&&previousScopes.current.guest!==scopes.guest)await removeNativePushScope('GUEST');
+   // Retire an old guest binding once, retaining durable failed revocations.
+   // A MEMBER renewal must not repeatedly remove an already absent scope.
+   if(legacyGuestCleanup.current||previousScopes.current.guest&&previousScopes.current.guest!==scopes.guest){await removeNativePushScope('GUEST');legacyGuestCleanup.current=false;}
    previousScopes.current=scopes;
    if(!current.session){setStatus('OFF');return;}
    setStatus('BUSY');await sdk.setNotificationChannelAsync('loadgistic-updates',{name:'Loadgistic updates',importance:sdk.AndroidImportance.HIGH,lockscreenVisibility:sdk.AndroidNotificationVisibility.PRIVATE});
    let permission=await sdk.getPermissionsAsync();if(ask&&permission.status!=='granted'&&permission.canAskAgain)permission=await sdk.requestPermissionsAsync();
    if(permission.status!=='granted'){await removeNativePushScope('ALL');if(version===epoch.current)setStatus('DENIED');return;}
+   if(!currentAttempt())return;
    const projectId=Constants.expoConfig?.extra?.eas?.projectId;
    if(projectId!=='a2d7e0a9-2fe4-4188-804e-40d8c3486ac7')throw Error('Could not confirm phone alerts.');
-   const value=await device(),token=(await tokenWithin(sdk.getExpoPushTokenAsync({projectId}))).data;
-   if(version!==epoch.current)return;
+   const value=await device();
+   if(!currentAttempt())return;
+   const token=await tokenWithin((async()=>{
+    // Android emits a token event even for getDevicePushTokenAsync. Consume
+    // the supplied event token and pass it through to Expo instead of fetching
+    // it recursively from inside that same listener.
+    const fetched=pendingDeviceToken.current||await sdk.getDevicePushTokenAsync();
+    if(!currentAttempt())throw Error('PUSH_REGISTRATION_CHANGED');
+    const native=pendingDeviceToken.current||fetched;
+    attemptedTokenKey=deviceTokenKey(native);lastDeviceToken.current=native;
+    if(pendingDeviceToken.current&&deviceTokenKey(pendingDeviceToken.current)===attemptedTokenKey)pendingDeviceToken.current=null;
+    if(expoToken.current?.key===attemptedTokenKey)return expoToken.current.token;
+    const next=(await sdk.getExpoPushTokenAsync({projectId,devicePushToken:native})).data;
+    if(!currentAttempt())throw Error('PUSH_REGISTRATION_CHANGED');
+    expoToken.current={key:attemptedTokenKey,token:next};return next;
+   })());
+   if(!currentAttempt())return;
+   if(pendingDeviceToken.current&&deviceTokenKey(pendingDeviceToken.current)!==attemptedTokenKey)return;
    const body={action:'REGISTER',...value,token,locale:current.locale,capacityReview:true};
    const enabled=(value:unknown)=>Boolean(value&&typeof value==='object'&&(value as {ok?:unknown;deliveryEnabled?:unknown}).ok===true&&(value as {deliveryEnabled?:unknown}).deliveryEnabled===true);
    let deliveryReady=true;
    if(current.session)deliveryReady=enabled(await current.request('/api/mobile/notifications/devices',body))&&deliveryReady;
-   if(version!==epoch.current)return;
-   if(version===epoch.current){setStatus(deliveryReady?'ON':'UNAVAILABLE');if(!deliveryReady)setError('Phone delivery is being set up. In-app updates still work.');}
-  }catch{if(version===epoch.current){setStatus('UNAVAILABLE');setError('Phone alerts could not connect. In-app updates still work.');}}
-  finally{lock.current=false;if(again.current){again.current=false;void registerNow(false);}}
+   if(!currentAttempt())return;
+   setStatus(deliveryReady?'ON':'UNAVAILABLE');if(!deliveryReady)setError('Phone delivery is being set up. In-app updates still work.');
+  }catch{if(currentAttempt()){setStatus('UNAVAILABLE');setError('Phone alerts could not connect. In-app updates still work.');}}
+  finally{
+   if(attemptRevision.current===attempt)attemptRevision.current++;
+   lock.current=false;
+   const rotated=!!attemptedTokenKey&&!!pendingDeviceToken.current&&deviceTokenKey(pendingDeviceToken.current)!==attemptedTokenKey;
+   if(mounted.current&&(again.current||rotated)){again.current=false;void registerNow(false);}
+  }
  },[]);
  useEffect(()=>{
   const advance=()=>{epoch.current++;};advance();const version=epoch.current;
@@ -84,7 +113,7 @@ export function useNativePush(input:NativePushInput):NativePushControls{
   return()=>{advance();subscription.remove();};
  },[scope,input.busy,input.guestReady,input.locale,input.session?.accessToken,register]);
  useEffect(()=>{
-  let disposed=false;const subscriptions:{remove:()=>void}[]=[];
+  mounted.current=true;let disposed=false;const subscriptions:{remove:()=>void}[]=[];
   void notifications().then(sdk=>{if(!sdk||disposed)return;
    sdk.setNotificationHandler({handleNotification:async()=>nativePushPresentation(AppState.currentState)});
    const receive=(value:unknown)=>{pendingTap.current=value;setTapRevision(revision=>revision+1);};
@@ -94,9 +123,14 @@ export function useNativePush(input:NativePushInput):NativePushControls{
    };
    readLastTap();
    subscriptions.push(AppState.addEventListener('change',state=>{if(state==='active')readLastTap();}));
-   subscriptions.push(sdk.addNotificationResponseReceivedListener(response=>receive(response.notification.request.content.data)),sdk.addNotificationReceivedListener(()=>nativePushRefresh()),sdk.addPushTokenListener(()=>{void register(false);}));
+   subscriptions.push(sdk.addNotificationResponseReceivedListener(response=>receive(response.notification.request.content.data)),sdk.addNotificationReceivedListener(()=>nativePushRefresh()),sdk.addPushTokenListener(token=>{
+    if(disposed||lastDeviceToken.current&&deviceTokenKey(lastDeviceToken.current)===deviceTokenKey(token))return;
+    lastDeviceToken.current=token;pendingDeviceToken.current=token;
+    // The active flight will pick up only the newest real rotation afterward.
+    if(!lock.current)void register(false);
+   }));
   }).catch(()=>setStatus('UNAVAILABLE'));
-  return()=>{disposed=true;for(const subscription of subscriptions)subscription.remove();};
+  return()=>{mounted.current=false;disposed=true;for(const subscription of subscriptions)subscription.remove();};
  },[register]);
  useEffect(()=>{
   if(opening.current||!pendingTap.current||input.busy||!input.guestReady)return;

@@ -6,10 +6,13 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useAccount } from '../session/provider';
+import {ApiError} from '../api/response';
 import { useAccountQuery } from '../hooks/account-query';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSpinner } from '../components/ui';
 import { Choices } from '../components/choices';
+import { DocumentUploadView } from '../components/document-upload-view';
 import { FilePicker, PrivateFile, uploadBody, useFileSelection } from '../components/private-file';
+import {SubmittedDocuments} from '../components/submitted-documents';
 const labels: Record<string, string> = { IDENTITY: 'National ID', BUSINESS_LICENSE: 'Business license', BUSINESS_ADDRESS: 'Business address', DRIVER_IDENTITY: 'Driver license', VEHICLE_OWNERSHIP: 'Vehicle ownership', VEHICLE_OPERATING_LICENSE:'Vehicle operating licence', VEHICLE_AUTHORIZATION: 'Permission to use vehicle', VEHICLE_AUTHORITY: 'Ownership or permission to use', TRUCK_AUTHORIZATION: 'Permission to use vehicle' };
 type Subject = { id: string; kind: string; name: string; allowedTypes: string[]; pending: number; vehicles: { id: string; label: string }[]; badges: { type: string; verified: boolean; expired: boolean; expiresOn: string | null; vehicleLabel: string }[] };
 type Request = { id: string; subjectId: string; subjectKind: string; name: string; type: string; status: string; submittedAt: string; expiresOn: string | null; note: string };
@@ -20,29 +23,80 @@ export default function Documents({embedded=false,scope}:{embedded?:boolean;scop
  const subjects=documentSubjects(query.data?.subjects||[],scope);
  if (account.busy) return <Page embedded={embedded}><LoadingSpinner /></Page>;
  if (!account.session) return <Redirect href="/account" />;
+ const actorId=account.session.user.id;
  return <Page embedded={embedded}>{!embedded&&<Title message={"Your documents"}/>}<Copy message={"Submit documents for review. Each review belongs to the workspace, driver or vehicle shown below."}/><ErrorText message={query.error} /><Button secondary message="Refresh documents" busy={query.loading} onPress={() => { void query.reload(); }} />
-  {subjects.map(subject => <Card key={subject.kind + subject.id}><Title>{scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?account.session!.user.name:subject.name}</Title><Copy>{t(scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?'Driver':subject.kind === 'ORGANIZATION' ? 'Workspace' : subject.kind === 'VEHICLE' ? 'Vehicle' : subject.kind === 'DRIVER' ? 'Driver' : 'Transporter')}</Copy>
+  {subjects.map(subject => <Card key={`${actorId}:${subject.kind}:${subject.id}`}><Title>{scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?account.session!.user.name:subject.name}</Title><Copy>{t(scope?.kind==='ACCOUNT'&&scope.includeDriver&&subject.kind==='PROVIDER_PROFILE'&&account.session!.user.role==='DRIVER'?'Driver':subject.kind === 'ORGANIZATION' ? 'Workspace' : subject.kind === 'VEHICLE' ? 'Vehicle' : subject.kind === 'DRIVER' ? 'Driver' : 'Transporter')}</Copy>
+   {subject.kind!=='VEHICLE'&&<Copy message="Profile verification is optional. Reviewed documents help partners assess your profile."/>}
    {subject.badges.map((badge, index) => <Copy key={badge.type + index}>{t(labels[badge.type] || badge.type)}{badge.vehicleLabel ? ` · ${badge.vehicleLabel}` : ''}: {t(badge.verified ? 'Loadgistic reviewed' : badge.expired ? 'Expired' : 'Not reviewed')}{badge.expiresOn ? ' · '+t('Expires {date}.',{date:formatWeekdayDate(badge.expiresOn,locale)}) : ''}</Copy>)}
-   {query.data?.requests.filter(item => item.subjectId === subject.id && item.subjectKind === subject.kind).map(item => <View key={item.id} style={{ gap: 6, paddingVertical: 12 }}><Copy>{item.name || t(labels[item.type])} · {t(item.status === 'PENDING' ? 'Awaiting review' : item.status === 'APPROVED' ? 'Reviewed' : 'Not approved')}</Copy>{!!item.note && <Copy>{item.note}</Copy>}<PrivateFile label={`Open ${item.name || t(labels[item.type])}`} load={() => account.request(`/api/mobile/verification/${item.id}`)} /></View>)}
-   {!!subject.allowedTypes.length && <Submit key={subject.allowedTypes.join(',')} subject={subject} reload={query.reload} />}
+   <Submit subject={subject} reload={query.reloadConfirmed} />
+   <SubmittedDocuments subject={subject.name}>{query.data?.requests.filter(item => item.subjectId === subject.id && item.subjectKind === subject.kind).map(item => <View key={item.id} style={{ gap: 6, paddingVertical: 12 }}><Copy>{item.name || t(labels[item.type])} · {t(item.status === 'PENDING' ? 'Awaiting review' : item.status === 'APPROVED' ? 'Reviewed' : 'Not approved')}</Copy>{!!item.note && <Copy>{item.note}</Copy>}<PrivateFile label={t('Open {name}',{name:item.name||t(labels[item.type]||item.type)})} load={() => account.request(`/api/mobile/verification/${item.id}`)} /></View>)}{!query.data?.requests.some(item=>item.subjectId===subject.id&&item.subjectKind===subject.kind)&&<Copy message="No submitted documents"/>}</SubmittedDocuments>
   </Card>)}{query.data && !subjects.length && <Copy message={"No document profiles are available for this account yet."}/>}
  </Page>;
 }
-function Submit({ subject, reload }: { subject: Subject; reload: () => Promise<void> }) {
+function Submit({ subject, reload }: { subject: Subject; reload: () => Promise<boolean> }) {
  const {t}=useLanguage();
  const account = useAccount(), selection = useFileSelection();
  const [open, setOpen] = useState(false), [type, setType] = useState(''), [name, setName] = useState(''), [vehicle, setVehicle] = useState(''), [expiry, setExpiry] = useState('');
- const [minimumDate]=useState(()=>shiftDate(todayDate(new Date(),'Africa/Addis_Ababa'),1));
- const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''); const lock = useRef(false);
+ const minimumDate=shiftDate(todayDate(new Date(),'Africa/Addis_Ababa'),1);
+ const [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''),[readback,setReadback]=useState<''|'SAVED'|'UNKNOWN'>('');
+ const lock = useRef(false);
+ const requiresVehicle=type==='VEHICLE_AUTHORIZATION'||type==='VEHICLE_OPERATING_LICENSE';
+ const relatedVehicle=requiresVehicle?(subject.kind==='VEHICLE'?subject.id:subject.vehicles.find(item=>item.id===vehicle)?.id||''):'';
+ const canSubmit=Boolean(selection.file)&&subject.allowedTypes.includes(type)&&(!requiresVehicle||Boolean(expiry&&relatedVehicle));
+ async function checkSubmission(result:'SAVED'|'UNKNOWN'){
+  if(await reload()){
+   if(result==='SAVED'){resetDraft();setMessage('Document submitted for review.');}
+   else{
+    // A fresh list does not identify which submission created a record. Keep
+    // the draft and return to that list for the member to check before retrying.
+    setOpen(false);setReadback('');setError(t('Could not confirm submission. Check your documents before sending it again.'));
+   }
+  }else setError(result==='SAVED'?'Your change was saved. Reload to see the latest details.':'Could not confirm submission. Refresh documents before trying again.');
+ }
  async function submit() {
-  if (!selection.file || !type || ['VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE'].includes(type)&&(!expiry||subject.kind!=='VEHICLE'&&!vehicle) || lock.current) return; lock.current = true; setBusy(true); setError(''); setMessage('');
-  try { await account.request('/api/mobile/verification', uploadBody({ subjectId: subject.id, subjectType: subject.kind, verificationType: type, documentName: name.trim() || labels[type], relatedVehicleId: ['VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE'].includes(type) ? subject.kind === 'VEHICLE' ? subject.id : vehicle : '', expiresOn: ['VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE'].includes(type) ? expiry.trim() : '' }, selection.file));
-   selection.setFile(null); setOpen(false); setMessage('Document submitted for review.'); await reload();
-  } catch (error) { setError(`${error instanceof Error ? error.message : 'Could not confirm submission.'} Refresh documents before trying again.`); }
+  if(lock.current||!readback&&!canSubmit)return;
+  lock.current=true;setBusy(true);setError('');setMessage('');
+  try {
+   if(readback){await checkSubmission(readback);return;}
+   const result=await account.request('/api/mobile/verification', uploadBody({ subjectId: subject.id, subjectType: subject.kind, verificationType: type, documentName: name.trim() || labels[type], relatedVehicleId:relatedVehicle, expiresOn:requiresVehicle?expiry.trim():'' }, selection.file!)) as {ok?:boolean};
+   if(result?.ok!==true)throw Error();
+   setReadback('SAVED');await checkSubmission('SAVED');
+  } catch (problem) {
+   if(!(problem instanceof ApiError)||[0,408,409].includes(problem.status)||problem.status>=500){
+    setReadback('UNKNOWN');setError('Could not confirm submission. Refresh documents before trying again.');
+   }else setError(problem.message);
+  }
   finally { lock.current = false; setBusy(false); }
  }
- return <><ErrorText message={error} />{!!message && <Copy>{t(message)}</Copy>}{!open ? <Button message="Submit a document" onPress={() => setOpen(true)} /> : <><Copy message={"Document type"}/><Choices value={type} options={subject.allowedTypes.map(id => ({ id, label: t(labels[id] || id) }))} onChange={setType} disabled={busy} /><Field message="Document name (optional)" value={name} onChangeText={setName} maxLength={150} editable={!busy} />
-  {['VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE'].includes(type) && <>{subject.kind !== 'VEHICLE' && <><Copy message={type==='VEHICLE_OPERATING_LICENSE'?'Vehicle covered by this licence':'Vehicle covered by this permission'}/><Choices value={vehicle} options={subject.vehicles.map(item => ({ id: item.id, label: item.label }))} onChange={setVehicle} disabled={busy} /></>}<DatePicker message={type==='VEHICLE_OPERATING_LICENSE'?'Licence expires':'Permission expires'} value={expiry} onChange={setExpiry} min={minimumDate} timeZone="Africa/Addis_Ababa" required disabled={busy} /></>}
-  <FilePicker file={selection.file} onChange={selection.setFile} disabled={busy} /><Button message="Send for review" busy={busy} disabled={!type || !selection.file || ['VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE'].includes(type) && (!expiry || subject.kind !== 'VEHICLE' && !vehicle)} onPress={() => { void submit(); }} /><Button secondary message="Cancel submission" disabled={busy} onPress={() => { setOpen(false); selection.setFile(null); }} />
- </>}</>;
+ function clearAttachment() {
+  setError('');
+  setName('');
+  setExpiry('');
+  selection.setFile(null);
+ }
+ function changeType(next:string){
+  if(lock.current||next===type)return;
+  setType(next);
+  setVehicle('');
+  clearAttachment();
+ }
+ function changeVehicle(next:string){
+  if(lock.current||next===vehicle)return;
+  setVehicle(next);
+  clearAttachment();
+ }
+ function resetDraft() {
+  setOpen(false);
+  setType('');
+  setVehicle('');
+  setReadback('');
+  clearAttachment();
+ }
+ function close() {if(lock.current)return;if(readback)setOpen(false);else resetDraft();}
+ if(!open)return <><ErrorText message={error}/>{!!message&&<Copy>{t(message)}</Copy>}{(subject.allowedTypes.length>0||!!readback)&&<Button message="Submit a document" onPress={()=>setOpen(true)}/>}</>;
+ return <DocumentUploadView title="Submit a document" subject={subject.name} cancel="Cancel submission" busy={busy} onClose={close}>
+  <ErrorText message={error}/>{readback?<Button secondary message="Refresh documents" busy={busy} onPress={()=>void submit()}/>:<><Copy message="Document type"/><Choices value={type} options={subject.allowedTypes.map(id => ({ id, label: t(labels[id] || id) }))} onChange={changeType} disabled={busy} /><Field message="Document name (optional)" value={name} onChangeText={setName} maxLength={150} editable={!busy} />
+  {requiresVehicle&&<>{subject.kind !== 'VEHICLE' && <><Copy message={type==='VEHICLE_OPERATING_LICENSE'?'Vehicle covered by this licence':'Vehicle covered by this permission'}/><Choices value={relatedVehicle} options={subject.vehicles.map(item => ({ id: item.id, label: item.label }))} onChange={changeVehicle} disabled={busy} /></>}<DatePicker message={type==='VEHICLE_OPERATING_LICENSE'?'Licence expires':'Permission expires'} value={expiry} onChange={setExpiry} min={minimumDate} timeZone="Africa/Addis_Ababa" required disabled={busy} /></>}
+  <FilePicker key={`${type}:${relatedVehicle}`} file={selection.file} onChange={selection.setFile} disabled={busy} /><Button message="Send for review" busy={busy} disabled={!canSubmit} onPress={() => { void submit(); }} /></>}
+ </DocumentUploadView>;
 }

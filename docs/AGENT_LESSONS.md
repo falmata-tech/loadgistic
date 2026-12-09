@@ -8,6 +8,115 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 7 fixture cleanup: a retryable Auth SDK error concealed PostgreSQL
+`23503` on `driver_permissions.updated_by`. Read the actual remaining identities,
+foreign keys and provider error before retrying. Delete an exactly owned
+dependent driver before its fleet owner through normal Auth cleanup; preserve
+the committed file/database phase. Journal an Auth-only resume and verify each
+absence, the complete owned scope and protected records afterward. Compile
+recovery preflight reads against the installed normalized membership schema;
+the removed `profiles.organization_id` field is not a valid ownership check.
+
+December 7 installed background review: sampling more frequently did not recover
+an early fix because every HTTP200, including `recorded:false/THROTTLED`, consumed
+another full cooldown. Network/server latency also made request-start time an
+unsafe anchor for the next accepted upload. Anchor successful cooldowns after
+the acknowledgement and leave only an authoritative throttle eligible for the
+next normal OS sample; unknown failures retain bounded backoff. Read the installed
+SQL definitions before assuming an old global or stationary-fix rule still exists.
+Test the actual task callback with nonzero latency, not only its pure due helper.
+Never change sensor timestamps, shorten the server interval or count a 200 as a
+stored location to qualify a run. Installed acceptance still needs two genuine
+post-Home events and normal revocation/stop on the repaired source.
+
+December 7 installed push review found a self-triggering registration loop.
+The pinned Android SDK emits onNewToken even when fetching its existing token;
+calling getExpoPushTokenAsync without the supplied native token from that
+listener fetched again. REGISTER and unnecessary GUEST removal repeated until
+the existing limits rejected requests. Consume and deduplicate the provided
+token, serialize real rotations, and fence late actor/timeout results. Retain
+pending revocation and one-time legacy cleanup. Model the installed SDK event
+behavior in actual-hook tests; a no-op token-listener mock misses the failure.
+Verify normal opt-in and quiet idle traffic on Android before claiming delivery.
+Do not raise limits, attribute a generic catch to Google services without
+evidence, or keep a background acceptance run on known-broken source.
+
+December 7 native footer review: a visible fixed Save and a smaller browser
+viewport did not prove keyboard clearance. Android's Modal kept its full height
+despite the existing adjustResize configuration, covering Save with the IME.
+Measure keyboard avoidance from the full modal root on Android and iOS, covering
+its SafeAreaView, header, fields and footer. A nested avoiding view uses parent-
+relative layout coordinates and misses the sheet's screen offset; turning its
+behavior on is insufficient. Use one wrapper, then check settled input, footer
+and keyboard bounds on the installed app.
+An attempted tap at the old Save position can enter a keyboard character; verify
+which control received it and the saved report before calling it a validation
+failure. Keep the same draft, handler and single action; do not add another Save
+or infer native behavior from the web adapter, which ignores this property.
+
+December 7 installed shipment review found two gaps that source-only route and
+status checks missed. The provider's open record did not read the owner's later
+approval, and compact map padding exceeded the map's height. Exercise both sides
+of a saved interaction without manually refreshing the receiving screen. Reuse
+the existing bounded foreground read lifecycle, pause it during edits/camera or
+related writes, and stop on completion, blur or background. Read refreshes must
+not submit Tracking or location updates. Fit map bounds after the first measured
+layout and keep padding inside that viewport, including a short phone map;
+routine unchanged data must preserve the user's camera. The provider refresh
+and Tracking camera tests retain these failures separately from actual Android
+confirmation, which remains required for native geometry and lifecycle changes.
+
+December 7 production compiler gap: Turbopack rendered a global-only selector
+inside a CSS Module that Webpack's pure mode correctly rejected. Keep relational
+global rules in the global stylesheet, preserving their selector and behavior.
+The early source check now runs the installed Next CSS Module compiler across
+all modules; invalid/global-only fixtures prove it rejects this regression.
+Run the full local production build before the release matrix as well: types
+and development journeys do not establish production compilation or generation.
+
+December 7 fresh-stack preflight: the operational Tracking verifier still sent
+Loading/Unloading without capture challenges after migration330. The isolated
+setup caught this before the full PR matrix. Include every setup-invoked
+verifier in a changed-contract audit. Obtain separate normal challenges, retain
+no-capture/no-file/replay denials and private projections, and distinguish
+synthetic protocol images from actual device-camera evidence. A five-case
+regression executes the verifier helper without importing its operational work.
+
+December 7 native action review: About's signup link navigated correctly but
+rendered white text over a transparent background at41px tall. The pinned Expo
+Router `Link asChild` lost its child Pressable's style callback. Pass resolved
+styles through that Slot, preserve pressed feedback separately, and check the
+actual painted action and touch target. The About renderer regression and
+four-language browser journey now cover the destination, blue/white paint,
+48px target, last fact and action inside the viewport, and real signup. Wait
+for animated content to enter and settle before accepting a screenshot.
+
+December 7 release-test reconciliation: business activation changed while some
+positive invitation, private-photo and new Tracking-selection fixtures still
+created unnamed, unverified owners. Review the fixture's intended action before
+approving evidence: new network/SEARCH/SELECT positives need the current owner
+and all three normal document reviews; existing Tracking/read/link and required-
+document negatives stay unverified. Remove only owned evidence during cleanup.
+Wait for streamed task triggers before clicking; a one-shot visibility check
+must not silently skip opening a still-closed form. Keep these harness failures
+separate from product failures and preserve the original permission assertions.
+Trace guest, shipment-owner and provider renderers independently before moving
+selectors: a provider's focused Details task does not imply the guest has that
+task. Closed retained dialogs still exist in the DOM; scope the active task and
+assert visibility/focus rather than deleting checks or counting hidden copies.
+The December7 Current location replay found a real error behind the active
+dialog. Keep recovery guidance with its Retry action; finding the same text in
+a dimmed parent does not make that guidance usable.
+
+December 6 repeated-review lesson: fixes to a generic workflow did not always
+reach its separate business-account renderer or Auth/private-file adapter.
+Before closing a repair, follow callers and sibling implementations across web,
+Expo and API. Prove the saved/rejected outcome and recovery, not just a heading
+or screenshot. Keep product defects separate from stale harnesses and stopped
+services. Follow [workflow verification](operations/WORKFLOW_VERIFICATION.md)
+for outcome evidence, independent review and pilot-blocking severity. The
+engineering skill now follows the current one-future-route decision.
+
 Map marker review (November 23): a selected vehicle and its hover card can
 pass while ordinary vehicle markers deform. Open a fresh public map at desktop
 and phone widths for changes that touch map code or styles, including wording
@@ -137,6 +246,50 @@ Keep each replay's output directory distinct so a passing Playwright run cannot
 erase its earlier failure screenshots. When multiple HTTP assertions share one
 line, split them and use bounded numeric diagnostics; never weaken retired-image
 404 or replacement-image200/privacy requirements to remove a CI failure.
+December7 long-journey maintenance: repairing the first retired selector does
+not qualify the rest of a case. Read its complete remaining task sequence against
+the current role-specific UI before replaying it. In the pilot batch, an early
+Duty task mismatch had concealed later obsolete location and document-history
+controls. Open the focused task or supporting disclosure through its current
+visible action; retain the same saved-record, permission, private-file and
+recovery assertions. A valid correction can repeat a status label in history:
+identify the intended event by its saved note/record context rather than assuming
+one label or accepting an arbitrary first match. Count only complete actual
+journeys, retaining all failed-prefix and cleanup evidence separately.
+
+For translated copy, `Text` returns a text node. An exact text locator can miss
+a visible sentence when its semantic container also contains an action. The
+revoked Tracking screenshot showed the correct ended message and reentry button,
+while the old locator returned false. Scope the unique status container, retain
+the intended message and real action checks, and capture the affected guest tab
+before cleanup. Never add product wrappers or weaken denial checks just to
+satisfy an incidental DOM assumption. Keep cropped analysis evidence separate
+from untouched listing screenshots when a full-frame image is ambiguous.
+
+Navigation can write data: opening an Available driver's Home starts its
+foreground Phone reporter when geolocation is granted. The December7 legacy
+navigation smoke test therefore changed one protected local example's projected
+location even without an explicit Save. Use a disposable owned driver/vehicle for
+these journeys; curated examples with genuine device observations are not safe
+read-only fixtures. Keep an exact before-image and canonical signature recipe,
+including the same fields/hash algorithm/timezone. A mismatch requires cause and
+before-image verification before a compare-and-swap recovery; never re-date a
+real observation or restore a broad database to clean up one test side effect.
+
+December7 local browser qualification: repeated connection loss/loading states
+were traced to Next's explicit `Server is approaching the used memory threshold,
+restarting...` development log, first with a4GB heap and later with6GB after many
+routes compiled. The installed Next15.5.29 development listener explicitly
+restarts above80% of V8's heap limit after a request; process RSS is not that
+heap measurement. Preserve those failures as infrastructure evidence; do not
+increase assertion timeouts, weaken permissions or classify them as production
+crashes. At a completed test-batch boundary, verify the owned PID/cwd/port,
+inspect host headroom, restart only that server with a bounded allowance, await
+HTTP200 and replay the interrupted whole task. The32GB shared Mac used an8GB
+allowance for the next batch; its outcome remains recorded separately. Keep
+other agents' processes and user applications running. A production build and
+actual deployed/runtime checks remain distinct gates from development recovery.
+
 For a browser failure that passes locally, compare the maintained server command
 before another retry: this CI uses development Turbopack, while a dependency
 symlink outside the checkout forced a local Webpack fallback. Reuse identical

@@ -1,6 +1,7 @@
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import sharp from 'sharp';
+import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 
 const preview='http://localhost:8084';
 test.use({trace:'off',screenshot:'off'});
@@ -21,10 +22,15 @@ test('Expo Capacity keeps full map and search controls without retired transport
   await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeVisible({timeout:30000});
   await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30000});
   const map=await paintedMap(page),chat=page.getByRole('link',{name:'Need help with transport?',exact:true});
-  const [frame,tabs,attribution,signup]=await Promise.all([map.boundingBox(),page.getByRole('tab',{name:'Transport Network',exact:true}).boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox(),page.getByRole('link',{name:'Build your own network',exact:true}).boundingBox()]);
-  expect(frame&&tabs&&attribution&&signup).toBeTruthy();
-  expect(frame!.y+frame!.height).toBeLessThanOrEqual(signup!.y);
-  expect(signup!.y+signup!.height).toBeLessThanOrEqual(tabs!.y);
+  const intro=page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true});
+  await expect(page.getByRole('heading',{name:capacityIntroduction.privatePreviewTitle,exact:true})).toBeInViewport();
+  const bottomTabs=page.getByRole('tablist').filter({has:page.getByRole('tab',{name:'Transport Network',exact:true})});
+  const [frame,tabs,attribution,description]=await Promise.all([map.boundingBox(),bottomTabs.boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox(),intro.boundingBox()]);
+  expect(frame&&tabs&&attribution&&description).toBeTruthy();
+  expect(description!.y+description!.height).toBeLessThanOrEqual(frame!.y);
+  expect(Math.abs(frame!.y+frame!.height-tabs!.y)).toBeLessThan(8);
+  expect(attribution!.y+attribution!.height).toBeLessThanOrEqual(tabs!.y);
+  await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);
   const search=page.getByRole('button',{name:'Search transporters',exact:true});
   const filters=page.getByRole('button',{name:'Vehicle filters',exact:true});
   const [searchBox,filterBox]=await Promise.all([search.boundingBox(),filters.boundingBox()]);

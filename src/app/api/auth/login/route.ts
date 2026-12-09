@@ -4,7 +4,7 @@ import { redirectWith, text } from '@/lib/redirects';
 import { checkRateLimit, requestKey } from '@/lib/rate-limit';
 import { createSupabaseRouteClient } from '@/lib/supabase/route';
 import { getManagedCurrentUser } from '@/lib/identity/supabase';
-import { localFixturePasswordLoginEnabled, managedWorkspaceDestination } from '@/lib/auth-flow.js';
+import { localFixturePasswordLoginEnabled, managedAccountLoginDestination } from '@/lib/auth-flow.js';
 
 export const runtime = 'nodejs';
 
@@ -28,6 +28,7 @@ export async function POST(request: NextRequest) {
     response.headers.set('Location','/login?error=The+email+or+password+is+incorrect.');
     return response;
   }
-  response.headers.set('Location',networkPostLoginTarget(projection,text(form,'from'),text(form,'continue'))||managedWorkspaceDestination(projection.role,projection.selected_business_workspace));
+  const entry=text(form,'from');
+  response.headers.set('Location',networkPostLoginTarget(projection,entry,text(form,'continue'))||managedAccountLoginDestination(projection.role,projection.selected_business_workspace,entry));
   return response;
 }

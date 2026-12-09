@@ -19,8 +19,8 @@ export async function getProviderRegularCapacity(user,/** @type {RegularCapacity
   return {preferredCoverage:workspace.preferredCoverage.filter(signal=>signal.vehicle_id===scope.vehicleId&&signal.driver_user_id===scope.expectedDriverId).slice(0,1)};
 }
 
-export async function publishProviderCapacity(user,input,photo=/** @type {any} */(null)){
-  return publishSupabaseProviderCapacity(user,input,photo);
+export async function publishProviderCapacity(user,input){
+  return publishSupabaseProviderCapacity(user,input);
 }
 
 export async function refreshProviderCapacityLocation(user,input){

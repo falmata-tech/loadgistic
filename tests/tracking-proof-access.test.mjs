@@ -15,7 +15,7 @@ test('proof migration adds only its scoped getter and safe recipient projection'
   assert.doesNotMatch(sql,/grant execute[^;]+to (anon|authenticated)/);
 });
 
-test('proof UI uses record-scoped links and file route reauthorizes before Storage read',()=>{
+test('proof UI uses record-scoped links and file route authorizes before and after Storage',()=>{
   const endpoint=read('src/app/api/provider-shipments/[id]/proofs/[eventId]/route.ts');
   assert.match(endpoint,/getProviderTrackingGrant\(id\)/);
   assert.match(endpoint,/readProviderTrackingProof\(user,id,eventId,grant\?\.recipientDigest\|\|null\)/);
@@ -34,4 +34,24 @@ test('proof UI uses record-scoped links and file route reauthorizes before Stora
   assert.doesNotMatch(read('src/app/track/[id]/page.tsx'),/TrackingProofLink|event.has_proof/);
   assert.match(read('src/lib/auth.ts'),/getProviderTrackingGrant\([^)]*\)[^{]*\{\s*return null;/);
   assert.doesNotMatch(read('src/components/tracking-proof-link.tsx'),/storage_path|supabase:\/\//);
+});
+
+test('shared provider proof reader withholds a file after reassignment or replacement during Storage',async()=>{
+ const source=read('src/lib/provider-tracking/supabase.js');
+ const definition=source.slice(source.indexOf('export async function readSupabaseProviderTrackingProof'),source.indexOf('export async function addSupabaseProviderTrackingRecipient'));
+ const saved={storage_path:'supabase://shipment-proof/test.png',mime_type:'image/png',original_name:'test.png'};
+ const args={actor_user_id:'assigned-provider',target_shipment_id:'shipment',target_event_id:'event',requested_recipient_digest:null};
+ for(const current of [saved,null,{...saved,storage_path:'supabase://shipment-proof/replaced.png'}]){
+  let checked=0;
+  const calls=[],bytes=Buffer.from('Fixture private proof');
+  const readProof=new Function('createSupabaseAdminClient','readPrivateUpload','trackingError',
+   definition.replace('export async function','async function')+'\nreturn readSupabaseProviderTrackingProof;')(
+   ()=>({rpc:async(name,input)=>{calls.push([name,input]);return {data:checked++===0?saved:current,error:null};}}),
+   async path=>{calls.push(['storage',path]);return bytes;},
+   error=>new Error(error)
+  );
+  const result=await readProof({id:'assigned-provider'},'shipment','event');
+  assert.deepEqual(calls,[['provider_tracking_proof_file',args],['storage',saved.storage_path],['provider_tracking_proof_file',args]]);
+  assert.deepEqual(result,current===saved?{bytes,mimeType:'image/png',originalName:'test.png'}:null);
+ }
 });

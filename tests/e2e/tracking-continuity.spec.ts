@@ -1,11 +1,12 @@
 import {randomUUID} from 'node:crypto';
 import type {Page, Response as BrowserResponse} from 'playwright-core';
 import {test,expect} from './browser-test';
-import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditLogin,auditProof,auditProvider,checked,localAuditService} from './audit-helpers';
+import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditLogin,auditOpenRecordTask,auditProof,auditProvider,checked,localAuditService} from './audit-helpers';
 import {registeredTrackingOwner,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink} from './tracking-session-fixtures';
 import {cleanupBroker} from './tracking-local-database';
 import {attachFixtureGps,beginFixtureTransit,elapseFixtureWindow,removeFixtureGps,requireContinuityBrowser} from './tracking-continuity-fixture';
 import {formatWeekdayDate} from '../../src/lib/date-calendar.js';
+import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {chooseDate} from './date-picker-helper';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 
@@ -25,11 +26,13 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
  const settings={baseURL,viewport:page.viewportSize()!,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch)};
  const providerContext=await browser.newContext(settings),guestContext=await browser.newContext(settings);
  const driver=await providerContext.newPage(),guest=await guestContext.newPage();
- let ownerId='',workspaceId='',vehicleId='',sessionId='',shipmentId='',proofPath='',hardwareReady=false;
+ let ownerId='',workspaceId='',vehicleId='',sessionId='',shipmentId='',proofPath='',supportId='',hardwareReady=false;
  let provider:Awaited<ReturnType<typeof auditProvider>>|undefined;
  try{
   const owner=await registeredTrackingOwner(service,handle+'@example.test');ownerId=owner.id;
   workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:'Tracking link '+nonce,handle,kind:'SHIPPER'}})).id;
+  checked(await service.from('profiles').update({first_name:'Continuity test owner'}).eq('id',ownerId));
+  await approveLocalBusinessDocuments(service,ownerId,workspaceId);
   provider=await auditProvider(service,'continuity');
   vehicleId=(await createProviderVehicle(provider,{useBasis:'OWNED',make:'Test',model:'Cargo van',plate:'GPS-'+nonce,cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false})).id;
   checked(await service.from('company_pages').update({published:true}).eq('provider_profile_id',provider.provider_profile_id));
@@ -88,8 +91,9 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   expect(acceptance.request().postDataJSON()).toMatchObject({sessionId,trackingMode:'LOCATION_AND_STATUS',termsRevision:1});
   shipmentId=(await acceptance.json()).data.shipmentId;
   await driver.getByRole('link',{name:'Open Tracking',exact:true}).click();
-  await driver.getByRole('button',{name:'Agreement and sharing',exact:true}).click();
-  const driverAgreement=driver.locator('section').filter({has:driver.getByRole('heading',{name:'Tracking agreement',exact:true})}).last();
+  await auditOpenRecordTask(driver,'Shipment details');
+  await driver.getByRole('button',{name:'Tracking agreement',exact:true}).click();
+  const driverAgreement=driver.getByRole('dialog',{name:'Tracking agreement',exact:true});
   await expect(driverAgreement).toContainText('Agreed GPS reporting terms');
   await expect(driverAgreement).toContainText('Synthetic broker load '+nonce);
   await expect(driverAgreement.locator('dt').filter({hasText:/^Delivery$/})).toBeVisible();
@@ -106,7 +110,9 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
 
   await page.bringToFront();
   await page.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
-  const ownerAgreement=page.locator('section').filter({has:page.getByRole('heading',{name:'Tracking agreement',exact:true})}).last();
+  await auditOpenRecordTask(page,'Shipment details');
+  await auditOpenRecordTask(page,'Tracking agreement');
+  const ownerAgreement=page.getByRole('dialog',{name:'Tracking agreement',exact:true});
   await expect(ownerAgreement).toContainText('45 minutes without a GPS update',{timeout:30_000});
   await expect(ownerAgreement).toContainText('Call at the delivery gate');
   const countersigning=requestReply(page,'ACCEPT_TERMS');
@@ -123,7 +129,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   await page.goto('/app/tracking/'+sessionId,{waitUntil:'domcontentloaded'});
   const gps=page.locator('aside').filter({has:page.getByText('GPS reporting',{exact:true})});
   await expect(gps).toContainText('No GPS report is available yet.',{timeout:30_000});
-  await expect(gps.getByRole('link',{name:'Contact Support',exact:true})).toHaveAttribute('href','/app/support?new=1&category=LOAD_TRACKING');
+  await expect(gps.getByRole('link',{name:'Contact Support',exact:true})).toHaveAttribute('href',`/app/support?new=1&category=LOAD_TRACKING&trackingSession=${sessionId}`);
   await expect(gps).not.toContainText('Support case reference');
   const caseId=elapseFixtureWindow(sessionId,ownerId,provider.id,vehicleId,proofPath);
   for(const participant of [page,driver]){
@@ -141,7 +147,15 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
     await support.click();
     await supportOpened;
     await expect(page.locator('code').filter({hasText:caseId})).toBeVisible();
-    await expect(page.locator('#support-message')).toHaveValue('Tracking interruption '+caseId+'\n');
+    await expect(page.locator('input[name=trackingCase]')).toHaveValue(caseId);
+    await expect(page.locator('#support-message')).toHaveValue('');
+    const message='Please check reporting for this shipment.';
+    await page.locator('#support-message').fill(message);
+    await page.getByRole('button',{name:'Send to support',exact:true}).click();
+    await page.waitForURL(url=>url.pathname==='/app/support'&&url.searchParams.has('conversation'));
+    supportId=new URL(page.url()).searchParams.get('conversation')||'';
+    await expect(page.locator('.support-tracking-context')).toContainText(caseId);
+    await expect(page.getByText(message,{exact:true})).toBeVisible();
    }
   }
   await guest.bringToFront();
@@ -151,6 +165,10 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   await expect(guest.getByText('Call at the delivery gate',{exact:true})).toHaveCount(0);
  }finally{
   await Promise.allSettled([providerContext.close(),guestContext.close()]);
+  if(supportId){
+   checked(await service.from('audit_logs').delete().eq('entity_id',supportId));
+   checked(await service.from('support_conversations').delete().eq('id',supportId).eq('customer_user_id',ownerId));
+  }
   if(proofPath)checked(await service.storage.from('shipment-proof').remove([proofPath.slice('supabase://shipment-proof/'.length)]));
   if(workspaceId)cleanupBroker(workspaceId,ownerId,handle,sessionId,provider?.id||'',vehicleId);
   if(hardwareReady&&provider)removeFixtureGps(provider.id,vehicleId,gate);

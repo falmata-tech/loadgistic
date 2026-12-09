@@ -48,6 +48,16 @@ begin
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone,about,services)
  values(org,true,region,'+251900000140',true,about_marker,marker) returning id into page_id;
  broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Regular route broker','handle','regular-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_actor;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(broker_actor,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',broker_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||broker_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  insert into drivers(organization_id,user_id,name,active) values(org,driver_a,'Synthetic Regular Driver A',true),(org,driver_b,'Synthetic Regular Driver B',true);
  truck_a:=(create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Regular A','plate','RA-'||left(org::text,8),'cargo_configuration','Cargo van','use_basis','OWNED'))->>'id')::uuid;
  truck_b:=(create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Regular B','plate','RB-'||left(org::text,8),'cargo_configuration','Pickup truck','use_basis','PERMISSION'))->>'id')::uuid;

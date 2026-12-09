@@ -15,14 +15,18 @@ import {blockChatReading} from '../session/chat-visibility';
 import {BackgroundNoticeLayout} from './background-notice-layout';
 import {ChooseUsername} from './choose-username';
 import {navigationHeaderEdges} from '../location/background-notice';
+import {readPartnerInvite} from '../navigation/partner-invite-storage';
 
 export function NavigationShell({children}:PropsWithChildren){
  const account=useAccount(),language=useLanguage(),{t}=language,path=usePathname();
- const {view}=useGlobalSearchParams<{view?:string}>();
+ const {view,origin,tab}=useGlobalSearchParams<{view?:string;origin?:string;tab?:string}>();
  const signInHref=path==='/'&&view==='private'?'/account?from=capacity':'/account';
  const updates=useChatUpdates();
  const noticeAbove=useContext(BackgroundNoticeLayout);
  const [menuState,setMenuState]=useState<{kind:'all'|'language';actorId:string|null}|null>(null),[keyboard,setKeyboard]=useState(false),[signingOut,setSigningOut]=useState(false),[error,setError]=useState('');
+ const [invitePending,setInvitePending]=useState(false);
+ const inviteActor=account.session?.user.id;
+ useEffect(()=>{let active=true;if(inviteActor&&path!=='/partner-invite')void readPartnerInvite().then(token=>{if(active)setInvitePending(!!token);});return()=>{active=false;};},[inviteActor,path]);
  const menu=menuState?.actorId===(account.session?.user.id||null)?menuState?.kind:null;
  const setMenu=(kind:'all'|'language'|null)=>setMenuState(kind?{kind,actorId:account.session?.user.id||null}:null);
  const overlay=useRef({});useEffect(()=>{const source=overlay.current;blockChatReading(source,menu!==null);return()=>blockChatReading(source,false);},[menu]);
@@ -36,25 +40,37 @@ export function NavigationShell({children}:PropsWithChildren){
  const workItems=privateDestinations.filter(item=>!['Support','Account'].includes(item.label)&&!bottomPaths.has(item.href));
  const publicItems=publicDestinations.filter(item=>!providerMember&&(!bottomPaths.has(item.href)));
  const utilityItems=privateDestinations.filter(item=>['Support','Account'].includes(item.label)&&!bottomPaths.has(item.href));
+ const selectedDestination=path==='/account'&&tab==='vehicles'&&workItems.some(item=>item.href==='/account?tab=vehicles')?'/account?tab=vehicles':active;
+ const moreSelected=!bottomPaths.has(selectedDestination)&&[...workItems,...publicItems,...utilityItems,aboutDestination].some(item=>item.href===selectedDestination);
  const primary=destinations.some(item=>item.href===path);
+ const contextualBack=path==='/transporter'&&['directory','capacity','tracking'].includes(origin||'');
  useEffect(()=>{const show=Keyboard.addListener('keyboardDidShow',()=>setKeyboard(true)),hide=Keyboard.addListener('keyboardDidHide',()=>setKeyboard(false));return()=>{show.remove();hide.remove();};},[]);
  function open(kind:'all'|'language'){Keyboard.dismiss();setError('');setMenu(kind);}
- function navigate(href:string){if(href==='#menu'){open('all');return;}setMenu(null);Keyboard.dismiss();const target=navigationTarget(path,href,account.session);if(target)router.navigate(target as Href);}
+ function navigate(href:string){
+  if(href==='#menu'){open('all');return;}
+  setMenu(null);Keyboard.dismiss();
+  const target=navigationTarget(path,href,account.session,tab);
+  if(!target)return;
+  const homeView=/^\/account\?tab=(capacity|vehicles)$/.exec(target)?.[1];
+  if(path==='/account'&&homeView)router.setParams({tab:homeView});
+  else router.navigate(target as Href);
+ }
  async function signOut(){if(signingOut)return;setSigningOut(true);setError('');try{await account.signOut();setMenu(null);router.replace('/');}catch{setError(t('Sign-out could not finish. Please try again.'));}finally{setSigningOut(false);}}
  if(account.session?.user.usernameChosen===false&&account.session.state==='ACTIVE'&&['TRANSPORTER','DRIVER'].includes(account.session.user.role)&&!['/account','/signup','/workspaces','/about','/featured','/transporter','/privacy','/delete-account','/visitor-tracking','/visitor-shipment','/link-unavailable'].includes(path)){
   return <SafeAreaView style={styles.root}><StatusBar style="dark"/><ChooseUsername key={account.session.user.id} actorId={account.session.user.id}/></SafeAreaView>;
  }
  return <View style={styles.root}><StatusBar style="dark"/>
   <SafeAreaView edges={navigationHeaderEdges(noticeAbove)} style={styles.headerSafe}><View style={styles.header}>
-   {!primary&&<IconButton icon="back" label={t('Back')} onPress={()=>router.canGoBack()?router.back():navigate(homeHref)} />}
-   <Pressable accessibilityRole="button" accessibilityLabel={t(providerMember?'Home':'Capacity')} onPress={()=>navigate(homeHref)} style={styles.brand}><Image source={require('../../assets/loadgistic-wordmark-on-white.png')} style={styles.wordmarkLogo as ImageStyle}/></Pressable>
+   {!primary&&!contextualBack&&<IconButton icon="back" label={t('Back')} onPress={()=>router.canGoBack()?router.back():navigate(homeHref)} />}
+   <Pressable accessibilityRole="button" accessibilityLabel={t('Loadgistic home')} onPress={()=>navigate(homeHref)} style={styles.brand}><Image source={require('../../assets/loadgistic-wordmark-on-white.png')} style={styles.wordmarkLogo as ImageStyle}/></Pressable>
    {member&&<ChatUpdatesButton/>}
    <IconButton icon="language" label={t('Language')} onPress={()=>open('language')}/>
    {signedIn?<IconButton icon="user" label={t('Account')} onPress={()=>navigate(accountHref)}/>:<Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={()=>navigate(signInHref)} style={({pressed})=>[styles.signIn,pressed&&styles.pressed]}><Text style={styles.signInText}>{t('Sign in')}</Text></Pressable>}
   </View></SafeAreaView>
+  {!!inviteActor&&invitePending&&path!=='/partner-invite'&&<View style={{paddingHorizontal:10,paddingBottom:4}}><Button secondary message="Resume partner invitation" onPress={()=>router.push('/partner-invite' as Href)}/></View>}
   <View style={styles.content}>{children}</View>
   {!keyboard&&<SafeAreaView edges={['bottom','left','right']} style={styles.bottomSafe}><View style={styles.tabs} accessibilityRole="tablist">{destinations.map(item=>{
-   const selected=active===item.href;
+   const selected=selectedDestination===item.href||(item.href==='#menu'&&moreSelected);
    return <Pressable key={item.href} accessibilityRole="tab" accessibilityLabel={t(item.label)} aria-selected={selected} accessibilityState={{selected}} onPress={()=>navigate(item.href)}
     style={({pressed})=>[styles.tab,pressed&&styles.pressed,selected&&styles.selectedTab]}>
     <AppIcon name={item.icon} size={21} color={selected?palette.blue:palette.muted}/><Text style={[styles.tabText,selected&&styles.selectedTabText]}>{t(item.label)}</Text>
@@ -66,7 +82,7 @@ export function NavigationShell({children}:PropsWithChildren){
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.menuContent}>
      {menu==='all'?<>
       {!member&&<MenuItem item={{href:'/account',label:account.session?'Finish account setup':'Sign in',icon:'user'}} active={path==='/account'} onPress={()=>navigate('/account')}/>}
-      {workItems.map(item=><MenuItem key={item.href} item={item} active={path===item.href} onPress={()=>navigate(item.href)}/>)}
+      {workItems.map(item=><MenuItem key={item.href} item={item} active={selectedDestination===item.href} onPress={()=>navigate(item.href)}/>)}
       {workItems.length?<View style={styles.divider} accessible={false}/>:null}
       {publicItems.map(item=><MenuItem key={item.href} item={item} active={path===item.href} onPress={()=>navigate(item.href)}/>)}
       {utilityItems.length?<View style={styles.divider} accessible={false}/>:null}

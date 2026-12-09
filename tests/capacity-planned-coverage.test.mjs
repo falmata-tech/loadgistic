@@ -1,12 +1,12 @@
 import * as locationSource from '../src/lib/location-source.js';
 import {capacityLeafletPaint} from '../src/lib/capacity-route-style.js';
-import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
+import {capacityCoverageLabel,preferredCoverageGroupLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {capacityMapColors,capacityStatusPresentation} from '../src/lib/capacity-status-presentation.js';
+import {capacityLocationRadiusPaint,capacityMapColors,capacityMarkerLabel,capacityStatusPresentation} from '../src/lib/capacity-status-presentation.js';
 import * as setup from '../src/lib/capacity-setup.js';
 import * as selection from '../src/lib/capacity-location-selection.js';
 import * as sharing from '../src/lib/capacity-sharing.js';
@@ -18,17 +18,19 @@ const point=(lat,lng,label)=>({lat,lng,label});
 const route=[point(9,38,'A'),point(10,39,'B')];
 const preferred={id:'preferred',vehicle_id:'vehicle',driver_user_id:'driver',geometry:'ROUTE',route_points:[point(11,40,'C'),point(12,41,'D')],area_boundary:[]};
 function load(file,extra={}){
- const node=(type,props)=>({type,props:props||{}}),react={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:initial=>({current:initial}),useMemo:fn=>fn(),useEffect(){},useTransition:()=>[false,()=>{}]};
+ const node=(type,props)=>({type,props:props||{}}),react={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useRef:initial=>({current:initial}),useMemo:fn=>fn(),useCallback:fn=>fn,useEffect(){},useTransition:()=>[false,()=>{}]};
  const icons=new Proxy({},{get:(_value,key)=>key});
- const ports={'./route-stops':{RouteStops:'RouteStops'},'./date-picker':{DateTimePicker:'DateTimePicker'},'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
+ const ports={'./route-stops':{RouteStops:'RouteStops'},'./trip-plan':{TripPlanEditor:'TripPlanEditor'},'./date-picker':{DateTimePicker:'DateTimePicker'},'@/lib/trip-plan':{ownerMapRoutes:()=>[]},'@/lib/use-trip-time-reached':{useTripTimeReached:()=>false},'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},
   './capacity-route-key':{CapacityRouteKey:'CapacityRouteKey'},'@/lib/capacity-route-style.js':{capacityLeafletPaint},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker'},'react-leaflet':{Circle:'Circle',CircleMarker:'CircleMarker',MapContainer:'MapContainer',Tooltip:'Tooltip',useMap:()=>({})},leaflet:{__esModule:true,default:{}},
   'next/image':{__esModule:true,default:'Image'},'next/link':{__esModule:true,default:'Link'},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':icons,
   '@/components/localization':{Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',useTranslation:()=>({t:message=>message})},
-  '@/components/base-map-tiles':{BaseMapTiles:'Tiles'},'@/lib/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors},'@/components/offset-signal-polyline':{OffsetSignalPolyline:'OffsetPolyline'},
+  '@/components/disclosure-summary':{DisclosureSummary:'DisclosureSummary'},
+  './driver-capacity-home.module.css':{default:{console:'driverConsole',workspace:'driverWorkspace',capacityValue:'driverCapacityValue'}},
+  '@/components/base-map-tiles':{BaseMapTiles:'Tiles'},'@/lib/capacity-status-presentation':{capacityLocationRadiusPaint,capacityStatusPresentation,capacityMapColors,capacityMarkerLabel},'@/components/offset-signal-polyline':{OffsetSignalPolyline:'OffsetPolyline',useSelectableCircle:events=>({eventHandlers:events})},
   '@/lib/capacity-location-selection.js':selection,'@/lib/capacity-sharing':sharing,'@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle.jpg'},'@/lib/location-privacy.js':{nextCapacityPrivacyRadius:()=>5},
   '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'@/lib/i18n/update-label.js':{localizedSavedUpdate},'./capacity-coverage-indicators':{CapacityCoverageIndicators:'CoverageIndicators'},
   '@/lib/capacity-setup.js':setup,'@/lib/capacity-space-estimate.js':capacitySpace,'@/lib/capacity-load-preferences':loadPreferences,
-  '@/lib/ui':{relativeTime:()=>''},'@/lib/capacity-editor-client':{},'@/lib/location-source.js':locationSource,
+  '@/lib/ui':{relativeTime:()=>''},'@/lib/capacity-editor-client':{},'@/lib/use-capacity-phone-location':{useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}})},'@/lib/location-source.js':locationSource,
   './capacity-location-map':{CapacityLocationMap:'CoverageMap'},'./capacity-form':{CapacityForm:'Form'},'./cargo-space-photo-panel':{ProviderCargoSpacePhoto:'PhotoPanel'},'./public-capacity-map':{PublicCapacityMap:'PublicMap'},'./status-pill':{StatusPill:'StatusPill'},'./capacity-market-planning':{CapacityMarketPlanning:'Planning'},'./capacity-edit-dialog':{CapacityEditDialog:'Dialog'},'./capacity-signal-editor':{CapacitySignalEditor:'SignalEditor'},'./driver-capacity-location-editor':{DriverCapacityLocationEditor:'LocationEditor'},...extra};
  const code=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in ports,'Unexpected dependency '+name);return ports[name];},exports);return exports;
@@ -45,12 +47,22 @@ test('saved Planned/Preferred coverage renders without inventing a reported vehi
 });
 test('reported location keeps its separate uncertainty circle alongside Planned and Preferred coverage',()=>{
  const render=load('src/components/capacity-location-map-leaflet.tsx').CapacityLocationMapLeaflet;
- const all=nodes(render({center:point(8,37,'Reported'),radiusKm:5,routePoints:route,regularSignals:[preferred]}));
- assert.equal(all.filter(node=>node.type==='Circle').length,1);
- assert.deepEqual(all.find(node=>node.type==='Circle').props.center,[8,37]);
+ const selections=[];
+ const all=nodes(render({center:point(8,37,'Reported'),radiusKm:5,routePoints:route,regularSignals:[preferred],onSelectSignal:value=>selections.push(value)}));
+ const radius=all.find(node=>typeof node.type==='function'&&node.type.name==='VehicleLocationRadius');
+ assert.ok(radius);
+ const circle=radius.type(radius.props);
+ assert.equal(circle.type,'Circle');
+ assert.deepEqual(circle.props.center,[8,37]);
  assert.deepEqual(all.find(node=>node.type==='MapPointMarker').props.position,[8,37]);
- assert.equal(all.find(node=>node.type==='Circle').props.radius,5000);
+ assert.equal(circle.props.radius,5000);
+ assert.deepEqual(circle.props.pathOptions,{className:'capacity-location-radius',...capacityLocationRadiusPaint});
+ circle.props.eventHandlers.click();assert.deepEqual(selections,['LOCATION']);
  assert.equal(all.filter(node=>node.type==='OffsetPolyline').length,2);
+ const full=nodes(render({center:point(8,37,'Reported'),radiusKm:5,availabilityStatus:'FULL'}));
+ assert.equal(full.find(node=>node.type==='MapPointMarker').props.halo,capacityStatusPresentation.FULL.color);
+ assert.ok(full.some(node=>node.props.className==='truck full-truck'));
+ assert.ok(full.some(node=>node.props.message==='Full'));
 });
 test('provider Home keeps saved coverage visible before a reported location exists',()=>{
  const render=load('src/components/capacity-form.tsx').CapacityForm;
@@ -88,6 +100,9 @@ test('capacity display uses a percentage when the space is known and load prefer
 });
 
 test('coverage labels require saved route stops or area boundaries in the correct scope',()=>{
+ assert.equal(preferredCoverageGroupLabel(true,true),'Preferred coverage');
+ assert.equal(preferredCoverageGroupLabel(false,true),'Preferred area');
+ assert.equal(preferredCoverageGroupLabel(true,false),'Preferred routes');
  assert.equal(capacityCoverageLabel('current','ROUTE',route),'Current route');
  assert.equal(capacityCoverageLabel('planned','ROUTE',route),'Planned route');
  assert.equal(capacityCoverageLabel('preferred','ROUTE',route),'Preferred route');

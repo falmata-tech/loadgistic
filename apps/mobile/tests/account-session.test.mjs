@@ -98,7 +98,29 @@ test('a stale saved sign-in is distinct from other restore failures and clears a
  const unavailable=setup({request:async()=>{throw new ApiError(503,'SERVICE_UNAVAILABLE','Could not reconnect.');}});
  await unavailable.controller.refresh();
  assert.equal(unavailable.controller.snapshot().restoreRequiresSignIn,false);
+ assert.equal(unavailable.controller.snapshot().restoreRetryable,true);
+ assert.equal(h.controller.snapshot().restoreRetryable,false);
  assert.equal(unavailable.controller.snapshot().error,'Could not reconnect.');
+});
+test('retryable restore can recover a temporarily locked token or fail closed on real denial',async()=>{
+ let locked=true,denied=false;
+ const h=setup({request:async()=>{if(denied)throw new ApiError(401,'SIGN_IN_REQUIRED','Please sign in again.');return identity(2);}});
+ const read=h.port.read;h.port.read=async()=>{if(locked)throw Error('Secure storage temporarily locked');return read();};
+ assert.equal(await h.controller.refresh(),null);
+ assert.equal(h.controller.snapshot().restoreRetryable,true);
+ assert.equal(h.stored(),'refresh-1');assert.equal(h.controller.snapshot().session,null);
+ locked=false;assert.ok(await h.controller.refresh());
+ assert.equal(h.controller.snapshot().restoreRetryable,false);
+ denied=true;assert.equal(await h.controller.refresh(),null);
+ assert.equal(h.controller.snapshot().restoreRetryable,false);assert.equal(h.stored(),null);
+});
+test('a successful empty storage read dismisses an earlier restore retry',async()=>{
+ let locked=true;
+ const h=setup({read:async()=>{if(locked)throw Error('Secure storage temporarily locked');return null;}});
+ await h.controller.refresh();assert.equal(h.controller.snapshot().restoreRetryable,true);
+ locked=false;await h.controller.refresh();
+ assert.equal(h.controller.snapshot().restoreRetryable,false);assert.equal(h.controller.snapshot().session,null);
+ assert.equal(h.calls.length,0);
 });
 test('an invalid refresh response or failed secure save cannot preserve a prior actor',async()=>{
  for(const failure of ['invalid','storage']){

@@ -90,3 +90,24 @@ export function capacityFilterRecord(record,options){
  }
  return capacityFilterParams(params,options);
 }
+
+export function capacityCompatibilityParams(input){
+ const params=new URLSearchParams({view:'private'});
+ const ambiguousPartner=['partners','partnerQuery','workspace'].some(key=>Array.isArray(input[key])&&input[key].length>1);
+ for(const [key,value] of Object.entries(input)){
+  if(key==='view'||key==='loadType'||value===undefined)continue;
+  if(key==='providers'||Object.hasOwn(CAPACITY_FILTER_CHOICES,key)){
+   const requested=Array.isArray(value)?value.join(','):value;
+   try{
+    const canonical=key==='providers'?capacityProviderHandles(requested).join(','):capacityFilterValue(key,requested);
+    if(canonical)params.set(key,canonical);
+   }catch{params.set(key,requested);}
+   continue;
+  }
+  // Partner navigation reads its intent before the Dispatch filter validator.
+  // An ambiguous binding must reach that validator without a usable intent.
+  if(key==='partners'&&ambiguousPartner)params.append(key,'');
+  for(const item of Array.isArray(value)?value:[value])params.append(key,item);
+ }
+ return params;
+}

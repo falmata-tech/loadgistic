@@ -64,7 +64,7 @@ test('admin grants Featured alone; staff sign in, publish and lose access when r
   // The public Featured page shows today, while this isolated test uses a future day.
   await expect(staff.locator('.featured-broadcast-admin-state')).toContainText('TikTok LIVE broadcast is on now');
   await post(staff,()=>staff.getByRole('button',{name:'End TikTok Live',exact:true}).click(),'/api/admin/featured');await expect(staff.getByText('TikTok Live marked ended.',{exact:true})).toBeVisible();expect((await getDailyFeaturedProviders(date)).tiktok_broadcast_status).toBe('ENDED');await expect(staff.locator('.featured-broadcast-admin-state')).toHaveText('Ended');
-  stage='SPONSOR';await staff.getByRole('button',{name:'Schedule sponsor',exact:true}).click();await staff.getByLabel('Sponsor type',{exact:true}).selectOption('ADVERTISER');await staff.getByLabel('Business name',{exact:true}).fill(`Featured sponsor ${suffix}`);await staff.getByLabel('Short description',{exact:true}).fill('Synthetic sponsor for local workflow verification.');await staff.getByLabel('Website (optional)',{exact:true}).fill('https://example.test');
+  stage='SPONSOR';await staff.getByRole('link',{name:'Sponsors',exact:true}).click();await staff.getByRole('button',{name:'Schedule sponsor',exact:true}).click();await staff.getByLabel('Sponsor type',{exact:true}).selectOption('ADVERTISER');await staff.getByLabel('Business name',{exact:true}).fill(`Featured sponsor ${suffix}`);await staff.getByLabel('Short description',{exact:true}).fill('Synthetic sponsor for local workflow verification.');await staff.getByLabel('Website (optional)',{exact:true}).fill('https://example.test');
   await post(staff,()=>staff.locator('.featured-sponsor-form button[name=command][value=SAVE_SPONSOR]').click(),'/api/admin/featured');await expect(staff.getByText('Sponsored placement saved.',{exact:true})).toBeVisible();await expect(staff.getByText(`Featured sponsor ${suffix}`,{exact:true})).toBeVisible();
   await post(staff,()=>staff.getByRole('button',{name:'Disable',exact:true}).click(),'/api/admin/featured');await expect(staff.getByText('Sponsored placement disabled.',{exact:true})).toBeVisible();
   expect(checked(await service.from('platform_controls').select('access_mode').eq('singleton',true).single()).access_mode).toBe(prior.access_mode);
@@ -81,9 +81,19 @@ test('admin grants Featured alone; staff sign in, publish and lose access when r
   expect((await staff.request.get('/api/brokerage/updates?queue=MINE&view=ALL')).status()).toBe(410);
   await expect(siteNav.locator('a[href="/admin/featured"]')).toHaveAttribute('aria-current','page');
   if((staff.viewportSize()?.width??1000)<=760){
-   await staff.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'More'}).click();
+   const mobileNav=staff.getByRole('navigation',{name:'Mobile navigation'});
+   // Shared phone navigation keeps the three highest-priority responsibilities
+   // in the primary bar; More contains only destinations outside that bar.
+   for(const [name,href] of [['Support','/support'],['Accounts','/admin/operations'],['Reviews','/admin/reviews']]){
+    await expect(mobileNav.getByRole('link',{name,exact:true})).toHaveAttribute('href',href);
+    await expect(mobileNav.locator(`a[href="${href}"]`)).toHaveCount(1);
+   }
+   await expect(mobileNav.locator('a[href="/admin/featured"]')).toHaveCount(0);
+   await mobileNav.getByRole('button',{name:'More',exact:true}).click();
    const more=staff.getByRole('dialog',{name:'More navigation'});
-   for(const href of ['/admin/featured','/admin/operations','/admin/reviews'])await expect(more.locator(`a[href="${href}"]`)).toBeVisible();
+   await expect(more.getByRole('link',{name:'Featured settings',exact:true})).toHaveAttribute('href','/admin/featured');
+   await expect(more.locator('a[href="/admin/featured"]')).toHaveCount(1);
+   for(const href of ['/support','/admin/operations','/admin/reviews'])await expect(more.locator(`a[href="${href}"]`)).toHaveCount(0);
    await more.getByRole('button',{name:'Close menu'}).click();
   }
   await staff.screenshot({path:info.outputPath('combined-responsibilities.png'),fullPage:true});

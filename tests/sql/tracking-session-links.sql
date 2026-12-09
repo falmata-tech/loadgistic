@@ -69,6 +69,16 @@ begin
  vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"Session truck","plate":"SESSION-229","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
  workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=customer;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(customer,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  foreign_workspace:=(business_workspace_create(outsider,jsonb_build_object('name','Synthetic foreign broker','handle','session229-'||left(outsider::text,12),'kind','BROKER'))->>'id')::uuid;
  select w.version into version from business_workspaces w where id=workspace;
  result:=business_workspace_command(customer,workspace,jsonb_build_object('action','INVITE','expectedVersion',version,'email','session229-'||staff||'@example.invalid','role','STAFF','capacity',false,'tracking',true));

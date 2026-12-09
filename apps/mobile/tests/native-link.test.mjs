@@ -3,10 +3,21 @@ import assert from 'node:assert/strict';
 import queryString from 'query-string';
 import { normalizeNativeLink as normalize } from '../src/navigation/native-link.ts';
 import { customerAppLinkDestination,customerAppLinkHref,customerFleetSelection } from '../src/navigation/customer-app-link.ts';
+import {networkPartnerSignupHref,networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
 
 const linkId='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
 const otherId='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
 const taskOf=path=>new URL(path,'https://loadgistic.com').searchParams.get('continue');
+
+test('a public transporter signup link preserves the business task when Android opens it',()=>{
+ const url='https://loadgistic.com'+networkPartnerSignupHref('fleet-name');
+ const signup=new URL(normalize(url),'https://loadgistic.com');
+ assert.equal(signup.pathname,'/signup');
+ assert.equal(signup.searchParams.get('setup'),'business');
+ assert.equal(signup.searchParams.get('from'),'capacity');
+ assert.equal(signup.searchParams.get('continue'),networkPartnersIntent('private','find','@fleet-name'));
+ assert.equal(normalize(url.replace('audience=BUSINESS','audience=PROVIDER')),'/link-unavailable');
+});
 
 test('known public and protected destinations preserve identifiers without granting sessions', () => {
   const id='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
@@ -71,7 +82,7 @@ test('malformed, ambiguous, foreign and credential-bearing links recover without
 });
 test('a shared private capacity search opens the same route, space and proof filters through Android links',()=>{
  const query=new URLSearchParams({view:'private',workspace:'5dc21cbb-f11b-4b35-b867-492a9a93110d',originPlaceRef:'osm:node/123',originRadiusKm:'50',
-  destination:'Destination city',vehicleCategory:'Mini Box Truck',status:'PARTIAL,FULL',routeScope:'PLANNED',minAvailablePercent:'25',
+  destination:'Destination city',vehicleCategory:'Mini Box Truck',status:'PARTIAL,FULL',routeScope:'CURRENT',minAvailablePercent:'25',
   directionMode:'EITHER',departAfter:'2026-12-03T09:30',arriveBy:'2026-12-04T18:30',locationSource:'MOBILE',stopOption:'MULTI_DROP',
   ownerDocs:'BUSINESS_LICENSE',driverDocs:'DRIVER_IDENTITY',truckDocs:'VEHICLE_OWNERSHIP',photoPresent:'true',photoMaxAgeHours:'24',freshness:'FRESH'});
  for(const root of ['/','https://loadgistic.com/','loadgistic:///']){
@@ -173,9 +184,13 @@ test('installation links route canonical and historical provider handles and sel
  }
 });
 
-test('private network links retain their partner panel and keep legacy networks scoped to the active role',()=>{
+test('partner links retain the dedicated workspace and its authorized task selectors',()=>{
+ const workspace='7c2cc023-fec4-418b-a594-9537ccffc34f';
  const routes=[['/?view=private&partners=connections','/?view=private&partners=connections'],
   ['/?view=private&partners=find&partnerQuery=%40road-fleet','/?view=private&partners=find&partnerQuery=%40road-fleet'],
+  [`/app/network?partners=find&partnerQuery=%40road-fleet&workspace=${workspace}`,`/network?partners=find&workspace=${workspace}&partnerQuery=%40road-fleet`],
+  [`/app/network?view=vehicles&vehicle=${workspace}`,`/network?view=vehicles&vehicle=${workspace}`],
+  ['/app/network?start=broker','/network?partners=find'],
   ['/app/network?q=road','/network?q=road'],['/directory?q=road','/directory?q=road'],['/network','/network']];
  for(const [input,expected] of routes)assert.equal(normalize(input),expected);
  for(const input of ['/?partners=connections','/?view=directory&partners=find','/?view=private&partners=staff',
@@ -186,7 +201,7 @@ test('private network links retain their partner panel and keep legacy networks 
 test('business Tracking links pass bounded selectors only to the authorized Tracking workspace',()=>{
  const id='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
  for(const q of ['workspace='+id+'&connection='+id,'workspace='+id+'&vehicleId='+id+'&route='+id+'&report='+id,
-   'workspace='+id+'&vehicleId='+id+'&route='+id+'&vehicle=LG-TRK-A']){
+   'workspace='+id+'&vehicleId='+id+'&route='+id+'&vehicle=LG-TRK-A','workspace='+id+'&vehicleId='+id+'&vehicle=LG-TRK-A']){
   const destination='/business-tracking?'+q.replace('LG-TRK-A','LG-VEH-A');
   assert.equal(normalize('/app/business/tracking?'+q),customerAppLinkHref('/account',destination));
   assert.equal(normalize('/business-tracking?'+q),destination);
@@ -202,8 +217,11 @@ test('customer HTTPS routes reach their exact native task and preserve validated
   [`/app/business/tracking/${linkId.toUpperCase()}?page=3&workspace=${otherId}`,`/business-shipment?page=3&workspace=${otherId}&id=${linkId}`],
   ['/app/provider-shipments','/shipments'],[`/app/provider-shipments/${linkId}`,`/shipment-detail?id=${linkId}`],
   ['/app/business/account','/business-account'],['/app/support','/support'],
+  [`/app/business/account?workspace=${linkId}&view=documents`,`/business-account?workspace=${linkId}&view=documents`],
   [`/app/support?conversation=${linkId}`,`/support-chat?id=${linkId}`],
   ['/app/support?new=1&category=GPS_SETUP','/support?category=GPS_SETUP'],['/app/verification','/documents'],
+  [`/app/support?new=1&category=LOAD_TRACKING&trackingSession=${linkId.toUpperCase()}`,`/support?category=LOAD_TRACKING&trackingSession=${linkId}`],
+  [`/app/support?new=1&category=LOAD_TRACKING&trackingShipment=${otherId}`,`/support?category=LOAD_TRACKING&trackingShipment=${otherId}`],
   ['/app/fleet','/fleet'],['/app/home/vehicles','/fleet'],
   [`/app/fleet/${linkId}?view=documents`,`/fleet?view=documents&id=${linkId}`],
  ];
@@ -227,11 +245,27 @@ test('customer links reject unrelated descendants and arbitrary continuations be
   `/app/provider-shipments/${'z'.repeat(8)}${linkId.slice(8)}`,`/app/provider-shipments/${linkId}?code=private`,
   `/app/provider-shipments/${linkId}%2Fextra`,`/app/fleet/${linkId}?view=edit`,`/app/support?conversation=${linkId}&before=${otherId}`,
   '/app/support?new=1&category=ACCOUNT','/app/verification?redirect=/admin',
+  '/app/business/account?view=admin','/app/business/account?view=documents&view=documents','/app/business/account?view=documents&workspace=invalid',
+  `/app/support?new=1&category=LOAD_TRACKING&trackingSession=${linkId}&trackingShipment=${otherId}`,
+  `/app/support?new=1&category=LOAD_TRACKING&trackingSession=${linkId}&code=private`,
+  `/app/support?new=1&category=LOAD_TRACKING&trackingShipment=${otherId}&trackingCase=${linkId}`,
  ])assert.equal(normalize('https://loadgistic.com'+path),'/link-unavailable',path);
  for(const target of ['/admin','/staff','https://external.example','//external.example',`/shipment-detail?id=${linkId}&role=ADMIN`,
   `/business-tracking?connection=${linkId}`,`/fleet?id=${linkId}&view=admin`, '/shipment-detail?id=bad']){
   for(const entry of ['/account','/workspaces'])assert.equal(normalize(entry+'?'+new URLSearchParams({from:'app-link',continue:target})),'/link-unavailable',target);
  }
+});
+
+test('business document links preserve the exact owner workspace and reject non-owner tasks',()=>{
+ const workspace={id:linkId,permissions:{capacity:false,tracking:true,owner:true}},other={id:otherId,permissions:{capacity:false,tracking:true,owner:true}};
+ const task=`/business-account?workspace=${linkId}&view=documents`;
+ const session={state:'ACTIVE',user:{role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace,businessWorkspaces:[workspace,other]}};
+ assert.equal(normalize(task),customerAppLinkHref('/account',task));
+ assert.equal(customerAppLinkDestination(session,task),task);
+ assert.equal(customerAppLinkDestination({...session,user:{...session.user,selectedBusinessWorkspace:other}},task),customerAppLinkHref('/workspaces',task));
+ const member={...workspace,permissions:{...workspace.permissions,owner:false}};
+ assert.equal(customerAppLinkDestination({...session,user:{...session.user,selectedBusinessWorkspace:member,businessWorkspaces:[member]}},task),'/link-unavailable');
+ for(const path of ['/business-account?view=admin',`/business-account?view=documents&workspace=${linkId}&redirect=/admin`])assert.equal(normalize(path),'/link-unavailable');
 });
 
 test('post-login route is authorized by the selected audience and business workspace',()=>{

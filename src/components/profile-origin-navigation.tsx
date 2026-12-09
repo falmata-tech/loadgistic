@@ -57,7 +57,7 @@ function profileReturnOrigin():Origin|null{
 export function ProfileReturnLink({fallback}:{fallback:string}){
  const [origin,setOrigin]:[Origin|null,(value:Origin|null)=>void]=React.useState(null);
  React.useLayoutEffect(()=>setOrigin(profileReturnOrigin()),[]);
- return <a href={fallback} onClick={event=>{
+ return <a className="button secondary small" href={fallback} onClick={event=>{
   if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!(origin||profileReturnOrigin()))return;
   event.preventDefault();
   // The profile's embedded fleet map may have pushed vehicle selections in

@@ -5,6 +5,7 @@ import {LanguagePicker} from './localization';
 import {Logo} from './logo';
 import {ChatAlerts} from './chat-alerts';
 import {StaffAccount} from './staff-account';
+import {PartnerInviteResume} from './partner-invite-resume';
 import {accountHref,type SiteNavigationUser} from './site-navigation';
 
 export function SiteTopbar({user,documentNavigation=false,signInFromCapacity=false}:{user:SiteNavigationUser|null;documentNavigation?:boolean;signInFromCapacity?:boolean}){
@@ -16,5 +17,5 @@ export function SiteTopbar({user,documentNavigation=false,signInFromCapacity=fal
    {user?<StaffAccount name={user.accountName||user.name} username={user.username} exampleAccount={user.exampleAccount} href={accountHref(user)} ariaLabel="Account" documentNavigation={documentNavigation}/>
     :<Localized as={documentNavigation?'a':'link'} copy={["aria-label","title"]} className="button secondary public-login-action" href={signInFromCapacity?'/login?from=shared-capacity':'/login'} aria-label="Sign in" title="Sign in"><UserRound aria-hidden="true"/><span><Text message="Sign in"/></span></Localized>}
   </div>
- </div></header>;
+ </div>{user&&!['ADMIN','SUPPORT'].includes(user.role)&&<PartnerInviteResume/>}</header>;
 }

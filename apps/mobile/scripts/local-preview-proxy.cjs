@@ -8,7 +8,7 @@ const allowedPath = (value,method) => {
  try {
   const pathname=decodeURIComponent(value.split('?')[0]);
   if (pathname.includes('\\') || pathname.split('/').some(part=>part==='.'||part==='..')) return false;
-  return /^\/(?:api\/(?:mobile|public)\/|vehicle-configurations\/|marketing\/)/.test(pathname)||businessApiPathAllowed(value)||cargoPhotoApiPathAllowed(value,method)||trackingSessionApiPathAllowed(value);
+  return /^\/(?:api\/(?:mobile|public)\/|vehicle-configurations\/|marketing\/)/.test(pathname)||businessApiPathAllowed(value)||cargoPhotoApiPathAllowed(value,method)||trackingSessionApiPathAllowed(value,method)&&Boolean(method);
  } catch { return false; }
 };
 function previewBackendPort(env=process.env){
@@ -29,8 +29,8 @@ function localPreviewProxy(middleware) {
     .on('error',()=>{response.statusCode=500;response.end();}).pipe(response);
    return;
   }
+  if(trackingSessionApiPathAllowed(request.url)&&!trackingSessionApiPathAllowed(request.url,request.method)){response.writeHead(400);response.end();return;}
   if (!allowedPath(request.url || '',request.method)) return middleware(request,response,next);
-  if((request.url||'').startsWith('/api/tracking/')&&!trackingSessionApiPathAllowed(request.url,request.method)){response.writeHead(400);response.end();return;}
   const host=(request.headers.host||'').split(':')[0];
   if (!['localhost','127.0.0.1'].includes(host)) {response.writeHead(403);response.end();return;}
   const headers={...request.headers,host:`127.0.0.1:${backendPort}`};

@@ -6,7 +6,7 @@ import {providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
 import {workspaceUsername} from '@/lib/account-username.js';
 import type {SiteNavigationUser} from './site-navigation';
 
-export async function PublicHeader({user:providedUser,documentNavigation=false,signInFromCapacity=false}:{user?:Awaited<ReturnType<typeof getCurrentUser>>;documentNavigation?:boolean;signInFromCapacity?:boolean}={}) {
+export async function PublicHeader({user:providedUser,documentNavigation=false,signInFromCapacity=false,androidTesting=false}:{user?:Awaited<ReturnType<typeof getCurrentUser>>;documentNavigation?:boolean;signInFromCapacity?:boolean;androidTesting?:boolean}={}) {
   const user = providedUser===undefined?await getCurrentUser():providedUser;
   const capabilities=user?providerWorkspaceCapabilities(user):null;
   const navUser:SiteNavigationUser|null=user?{
@@ -21,7 +21,7 @@ export async function PublicHeader({user:providedUser,documentNavigation=false,s
   return (
     <>
       <SiteTopbar user={navUser} documentNavigation={documentNavigation} signInFromCapacity={signInFromCapacity}/>
-      <PublicMobileNav user={navUser} documentNavigation={documentNavigation}/>
+      <PublicMobileNav user={navUser} documentNavigation={documentNavigation} androidTesting={androidTesting}/>
     </>
   );
 }

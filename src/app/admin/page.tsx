@@ -14,7 +14,7 @@ const records=[
   {view:'DRIVERS',label:'Drivers',count:'drivers',detail:'Fleet driver access and assignments',Icon:UserRoundCog},
   {view:'TRACKING',label:'Tracking',count:'tracking',detail:'Shipments and progress updates',Icon:ClipboardCheck},
   {view:'CAPACITY',label:'Capacity',count:'board_capacity',detail:'Current Empty and Partial signals',Icon:Gauge},
-  {view:'ROUTES',label:'Preferred route',count:'routes',detail:'Preferred routes and service areas',Icon:Route},
+  {view:'ROUTES',label:'Preferred route',count:'routes',detail:'Preferred coverage',Icon:Route},
 ] as const;
 
 const workAreas=[

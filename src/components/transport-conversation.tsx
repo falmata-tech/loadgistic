@@ -1,4 +1,5 @@
 "use client";
+import {DisclosureSummary} from '@/components/disclosure-summary';
 import React from 'react';
 import {Send,MessageCircle,RefreshCw,Phone} from 'lucide-react';
 import {DisplayDate} from './display-date';
@@ -94,6 +95,6 @@ export function TransportConversation({endpoint,staff=false,canReopen=false,acti
   {sendError?<p className="form-error" role="alert">{t(sendError)}</p>:null}
   {canMessage?<form className="transport-chat-composer" onSubmit={send}><label><Text message="Message"/><textarea value={draft} onChange={event=>setDraft(event.target.value)} maxLength={2000} rows={2} placeholder={t(staff?"Write a reply…":"Your goods, pickup time, or a question…")} required disabled={sending||ending}/></label><button className="button" disabled={sending||ending||!draft.trim()}><Send aria-hidden="true"/><Text message={sending?'Sending…':'Send message'}/></button></form>:onNewRequest?<button className="button secondary" onClick={onNewRequest}><Text message="Start a new chat"/></button>:null}
   {canMessage&&!staff?<div className="transport-chat-ending">{confirmEnd?<section aria-label={t('End this chat?')} className="transport-chat-end-confirm"><strong><Text message="End this chat?"/></strong><p><Text message="Messages will stop, but our team can still call you about this request."/></p><div><button type="button" className="button secondary" disabled={ending} onClick={()=>{setConfirmEnd(false);setEndError('');}}><Text message="Keep chatting"/></button><button type="button" className="button" disabled={ending||sending} onClick={endChat}><Text message={ending?'Ending chat…':'End chat'}/></button></div>{endError?<p role="alert" className="form-error">{t(endError)}</p>:null}</section>:<button type="button" className="text-button" disabled={sending} onClick={()=>setConfirmEnd(true)}><Text message="End chat"/></button>}</div>:null}
-  {staff&&snapshot.staffDetails?<details className="transport-chat-follow-up" open={!canMessage}><summary><Text message="Request follow-up"/></summary><TransportRequestFollowUp canReopen={canReopen} request={{id:snapshot.request.id,status:snapshot.request.status,version:snapshot.staffDetails.version,follow_up_note:snapshot.staffDetails.followUpNote}}/></details>:null}
+  {staff&&snapshot.staffDetails?<details className="transport-chat-follow-up" open={!canMessage}><DisclosureSummary><Text message="Request follow-up"/></DisclosureSummary><TransportRequestFollowUp canReopen={canReopen} request={{id:snapshot.request.id,status:snapshot.request.status,version:snapshot.staffDetails.version,follow_up_note:snapshot.staffDetails.followUpNote}}/></details>:null}
  </section></ChatReadReceipts>;
 }

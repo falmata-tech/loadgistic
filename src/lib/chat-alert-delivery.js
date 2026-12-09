@@ -17,6 +17,13 @@ export function chatAlertCopy(change){
  if(event==='ASSIGNED')return item.side==='TEAM'?'A chat was assigned to you':'A team member is assigned';
  if(event==='JOINED')return 'A team member joined your chat';
  if(event==='ENDED')return 'Chat ended · follow-up is still available';
- if(event==='RESOLVED')return 'Your request was resolved';
+ if(event==='RESOLVED')return item.kind==='SUPPORT'?'Conversation closed':'Your request was resolved';
  return 'New unread message';
+}
+
+/** The open thread already shows its status and any messages in view. */
+export function chatAlertPresenceSequence(change){
+ if(change.event==='MESSAGE')return change.item.incomingSequence;
+ if(change.event==='RESOLVED'&&change.item.kind==='SUPPORT')return 0;
+ return null;
 }

@@ -1,5 +1,16 @@
 // Fixed app copy only. Record names, descriptions and messages are never keys.
 export const workflowRows: readonly (readonly string[])[] = [
+  ["Back to Tracking", "ወደ ክትትል ተመለስ", "Gara hordoffiitti deebiʼi"],
+  ["Back to shipment", "ወደ ጭነቱ ተመለስ", "Gara feʼumsaatti deebiʼi"],
+  ["Check saved shipments", "የተቀመጡ ጭነቶችን ይመልከቱ", "Feʼumsa kuufame ilaalaa"],
+  ["This shipment has no available sharing controls.", "ለዚህ ጭነት የማጋራት ቅንብሮች የሉም።", "Feʼumsa kanaaf qindaaʼinoonni qooddannaa hin jiran."],
+  ["The request could not be confirmed. Try again.", "ጥያቄውን ማረጋገጥ አልተቻለም። እንደገና ይሞክሩ።", "Gaafficha mirkaneessuun hin dandaʼamne. Irra deebiʼaa yaalaa."],
+  ["No reported vehicle locations.", "የተዘገበ የተሽከርካሪ ቦታ የለም።", "Bakki konkolaataa gabaafame hin jiru."],
+  ["Vehicles without a reported location are available in List.", "ቦታቸው ያልተዘገበ ተሽከርካሪዎችን በዝርዝር ውስጥ ያገኛሉ።", "Konkolaattota bakki isaanii hin gabaafamne tarree keessatti argattu."],
+  ["Manage vehicle", "ተሽከርካሪን ያስተዳድሩ", "Konkolaataa bulchaa"],
+  ["Hide filters", "ማጣሪያዎቹን ደብቅ", "Calaltuu dhoksi"],
+  ["No current route reported.", "የአሁኑ ጉዞ መስመር አልተዘገበም።", "Daandiin imala ammaa hin gabaafamne."],
+  ["This account cannot create partner invitations.", "ይህ መለያ የአጋር ግብዣ መፍጠር አይችልም።", "Herregni kun affeerraa michootaa uumuu hin dandaʼu."],
   ["This vehicle uses an older sharing setting. In Capacity, choose Private Network before sharing with an account.", "ይህ መኪና የቀድሞ የማጋራት ቅንብር ይጠቀማል። ለመለያ ከማጋራትዎ በፊት በጭነት ቦታ ማስተዳደሪያ ውስጥ «የግል አጋሮች»ን ይምረጡ።", "Konkolaataan kun qindaaʼina qooddannaa durii fayyadama. Herrega waliin qooduu dura bakka Iddoo feʼumsaa keessatti «Michoota dhuunfaa» filadhaa."],
   ["Could not open Terms. Please try again.", "ውሎችን መክፈት አልተቻለም። እንደገና ይሞክሩ።", "Ulaagaalee banuun hin dandaʼamne. Irra deebiʼaa yaalaa."],
   ["Checking saved email access", "የተቀመጠ የኢሜይል መዳረሻ እየተፈተሸ ነው", "Seensi iimeelii kuufame ilaalamaa jira"],
@@ -56,6 +67,10 @@ export const workflowRows: readonly (readonly string[])[] = [
     "Update capacity",
     "የጭነት ቦታ ያዘምኑ",
     "Iddoo feʼumsaa haaromsi"],
+  [
+    "Update duty status",
+    "የሥራ ሁኔታዎን ያዘምኑ",
+    "Haala hojii haaromsi"],
   [
     "A review applies to the named document, not a service guarantee.",
     "ግምገማው ለተጠቀሰው ሰነድ ብቻ ነው፤ የአገልግሎት ዋስትና አይደለም።",
@@ -1006,5 +1021,10 @@ export const workflowRows: readonly (readonly string[])[] = [
  ["TikTok LIVE broadcast planned · {time} EAT", "የTikTok LIVE ስርጭት ታቅዷል · {time} EAT", "Tamsaasi LIVE TikTok karoorfameera · {time} EAT"],
  ["TikTok LIVE broadcast ended today", "የዛሬው የTikTok LIVE ስርጭት አብቅቷል", "Tamsaasi LIVE TikTok harʼaa xumurameera"],
  ["Watch live on TikTok", "በTikTok LIVE ላይ ይመልከቱ", "TikTok LIVE irratti ilaali"],
- ["View on TikTok", "በTikTok ይመልከቱ", "TikTok irratti ilaali"]
+ ["View on TikTok", "በTikTok ይመልከቱ", "TikTok irratti ilaali"],
+ ["Fresh photo required", "አዲስ ፎቶ ያስፈልጋል", "Suuraan haaraan barbaachisa"],
+ ["Selected proof photo", "የተመረጠ የማስረጃ ፎቶ", "Suuraa ragaa filatame"],
+ ["Shipment photo proof", "የጭነት ፎቶ ማስረጃ", "Ragaa suuraa feʼumsaa"],
+ ["The assigned driver takes the photo and saves the step.", "የተመደበው ሹፌር ፎቶውን አንስቶ ደረጃውን ይመዘግባል።", "Konkolaachisaan ramadame suuraa kaasa, tarkaanfiis galmeessa."],
+ ["Take a fresh photo to record loading or unloading.", "ጭነት ሲጫን ወይም ሲወርድ ለመመዝገብ አዲስ ፎቶ ያንሱ።", "Feʼuu ykn buusuu galmeessuuf suuraa haaraa kaasi."]
 ];

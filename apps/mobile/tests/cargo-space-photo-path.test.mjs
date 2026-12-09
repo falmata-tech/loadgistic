@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cargoPhotoApiPathAllowed,cargoPhotoCollectionPath,cargoPhotoReadPath,cargoPhotoRemovePath,cargoPhotoUploadCommand} from '../src/api/cargo-space-photo-path.ts';
+import {cargoPhotoApiPathAllowed,cargoPhotoCaptureId,cargoPhotoCapturePath,cargoPhotoCaptureScope,cargoPhotoCollectionPath,cargoPhotoReadPath,cargoPhotoRemovePath,cargoPhotoUploadCommand} from '../src/api/cargo-space-photo-path.ts';
 
 const vehicle='aa3b1729-2761-4ff8-9988-2bb7a46741e1';
 const photo='1c3a2187-8a94-4ed4-b13c-a41eb4b9be9b';
@@ -14,10 +14,15 @@ test('only the scoped cargo-photo collection and private base64 read are allowed
  assert.throws(()=>cargoPhotoReadPath('/api/other/private-file'),/Invalid photo/);
 });
 
-test('gallery photos never claim an unverified camera timestamp',()=>{
- const capturedAt='2026-10-26T12:15:00.000Z';
- assert.deepEqual(cargoPhotoUploadCommand(vehicle,'CAMERA',capturedAt),{vehicleId:vehicle,source:'CAMERA',cameraCapturedAt:capturedAt});
- assert.deepEqual(cargoPhotoUploadCommand(vehicle,'UPLOAD',capturedAt),{vehicleId:vehicle,source:'UPLOAD'});
+test('only the exact authenticated POST can start a capacity camera capture',()=>{
+ assert.equal(cargoPhotoApiPathAllowed(cargoPhotoCapturePath,'POST'),true);
+ for(const method of ['GET','DELETE','PUT',undefined])assert.equal(cargoPhotoApiPathAllowed(cargoPhotoCapturePath,method),false);
+ for(const suffix of ['?vehicleId='+vehicle,'/','#fragment'])assert.equal(cargoPhotoApiPathAllowed(cargoPhotoCapturePath+suffix,'POST'),false);
+ assert.equal(cargoPhotoCaptureId({captureId:photo}),photo);
+ assert.throws(()=>cargoPhotoCaptureId({captureId:'gallery'}),/Could not start the camera/);
+ const location={lat:9,lng:38,accuracyMeters:12,observedAt:'2026-12-05T14:02:00.000Z'};
+ assert.deepEqual(cargoPhotoUploadCommand(vehicle,photo,undefined,location),{vehicleId:vehicle,captureId:photo,location});
+ assert.deepEqual(cargoPhotoUploadCommand(vehicle,photo),{vehicleId:vehicle,captureId:photo});
 });
 
 test('native removal accepts only the exact authenticated provider photo path',()=>{
@@ -32,12 +37,13 @@ test('native removal accepts only the exact authenticated provider photo path',(
  }
 });
 
-test('route photos accept one route and one vehicle, and retain that route during camera or gallery upload',()=>{
+test('route photos carry the selected route through capture and upload',()=>{
  const scoped=cargoPhotoCollectionPath(vehicle,photo);
  assert.equal(cargoPhotoApiPathAllowed(scoped,'GET'),true);
  assert.equal(cargoPhotoApiPathAllowed(scoped+'&routeId='+photo,'GET'),false);
  assert.equal(cargoPhotoApiPathAllowed(scoped+'&workspace=other','GET'),false);
  assert.equal(cargoPhotoApiPathAllowed(scoped.replace(photo,'invalid'),'GET'),false);
- assert.throws(()=>cargoPhotoUploadCommand(vehicle,'UPLOAD',undefined,'not-a-route'),/Invalid route/);
- assert.deepEqual(cargoPhotoUploadCommand(vehicle,'UPLOAD',undefined,photo),{vehicleId:vehicle,source:'UPLOAD',routeId:photo});
+ assert.throws(()=>cargoPhotoUploadCommand(vehicle,photo,'not-a-route'),/Invalid route/);
+ assert.deepEqual(cargoPhotoCaptureScope(vehicle,photo),{vehicleId:vehicle,routeId:photo});
+ assert.deepEqual(cargoPhotoUploadCommand(vehicle,photo,photo),{vehicleId:vehicle,captureId:photo,routeId:photo});
 });

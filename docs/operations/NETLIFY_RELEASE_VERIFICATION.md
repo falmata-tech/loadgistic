@@ -4,7 +4,24 @@ BASE-DEP-001 / FEAT-SEC-001 / NR-08 / NR-10 / NR-11 / NR-69.
 Scope: Loadgistic only. This runbook grants no production authority; follow
 [PRODUCTION_AUTHORITY.md](../PRODUCTION_AUTHORITY.md).
 
-## Current checkpoint — November 13 UTC
+## December 7 — combined pilot preparation, publication held
+
+Read-only provider inspection confirms published production deploy
+`6b142bb6c0cf9b59044efc67`, source `4d68dcdee5e677220c9eda1f996b682af8d0595c`,
+is locked and automatic publishing is locked. The successful PR56 preview at
+`0a649d3` is a separate build. Preserve the production hold during qualification.
+After exact owner approval and all source, CI, artifact, Supabase/data and mail
+cutover checks, manually publish only the reviewed production deployment and
+read back the live source. An automatic-publishing unlock is a separate control
+change; do not silently include it in release preparation. Netlify documents
+[locked deploys](https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/#locked-deploys)
+and [manual publishing while locked](https://docs.netlify.com/build/data-and-storage/netlify-database/backup-and-recovery/#when-auto-publishing-is-locked).
+Loadgistic's Supabase migration and data cutover retain their separate operator
+gates. Current private receipts are in
+`.local/release-20261206/provider-current-readonly-summary.json`; no provider
+configuration or publication changed during this inspection.
+
+## Historical checkpoint — November 13 UTC
 
 [PR37's final publication record](https://github.com/falmata-tech/loadgistic/pull/37)
 is the verified delivery baseline. Its qualified PR and separate merged

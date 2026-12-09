@@ -1,3 +1,4 @@
+import {auditOpenShipmentTask} from './audit-helpers';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {test,expect as baseExpect} from './browser-test';
 import type {Page,Locator} from 'playwright-core';
@@ -10,7 +11,9 @@ import {createAuditUser,auditFleetProvider,auditFleetDriver,auditDeleteVehicles,
 import {localSupportLogin} from './provider-support-helper';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity,refreshProviderCapacityLocation} from '../../src/lib/provider-capacity.js';
-import {readProviderTrackingProof, updateProviderShipmentStatus} from '../../src/lib/provider-tracking.js';
+import {beginTrackingProofCapture, readProviderTrackingProof, updateProviderShipmentStatus} from '../../src/lib/provider-tracking.js';
+import {prepareCameraPhoto} from '../../src/lib/cargo-space-photo/image.js';
+import {storePrivateUpload} from '../../src/lib/private-storage.js';
 import {emailDeliveryStatus} from '../../src/lib/email-provider.js';
 import {localFleetPublication} from './provider-publication-helper';
 
@@ -19,14 +22,15 @@ test.use({trace:'off',video:'off',screenshot:'off',actionTimeout:15000,navigatio
 type Owner=Awaited<ReturnType<typeof auditFleetProvider>>;
 type Pair={vehicleId:string;driver:Awaited<ReturnType<typeof auditFleetDriver>>};
 type Decision='APPROVED'|'RELEASED'|'DISMISSED';
-const proofBytes=readFileSync('public/icon-192.png');
+const proofSource=readFileSync('public/icon-192.png');
+const syntheticCameraProof=()=>prepareCameraPhoto(new File([proofSource],'synthetic-proof.png',{type:'image/png'}),'shipment-proof.jpg');
 
 // UUID-only ownership survives an interrupted local runner. It contains no
 // addresses, recipient digests, OTPs, credentials, messages or private paths.
 function fixture(db:SupabaseClient,info:TestInfo){
  let owner:Owner|undefined,publication:ReturnType<typeof localFleetPublication>|undefined;const identities:string[]=[],vehicles:string[]=[],shipments:string[]=[],routes:string[]=[],proofs:{shipmentId:string;objectName:string}[]=[],logouts:Array<()=>Promise<unknown>>=[];
  const manifest=info.outputPath('synthetic-ownership.json');mkdirSync(path.dirname(manifest),{recursive:true});
- function remember(){writeFileSync(manifest,JSON.stringify({organizationId:owner?.organization_id||null,identities,vehicles,shipments,routes,proofObjects:proofs.map(item=>({shipmentId:item.shipmentId,objectId:item.objectName.split('/').at(-1)?.replace('.png','')})),complete:false},null,2)+'\n',{mode:0o600});}
+ function remember(){writeFileSync(manifest,JSON.stringify({organizationId:owner?.organization_id||null,identities,vehicles,shipments,routes,proofObjects:proofs.map(item=>({shipmentId:item.shipmentId,objectId:item.objectName.split('/').at(-1)?.replace('.jpg','')})),complete:false},null,2)+'\n',{mode:0o600});}
  async function preflight(){
   // The external Playwright worker leaves NODE_ENV unset. Evaluate its loaded
   // local-mail configuration in test mode; do not change either runtime's env.
@@ -46,15 +50,18 @@ function fixture(db:SupabaseClient,info:TestInfo){
   const driver=await auditFleetDriver(db,owner,truck.id);identities.push(driver.id);remember();await publication?.publish(truck.id);return {vehicleId:truck.id,driver};
  }
  async function login(page:Page,id:string){logouts.push(await localSupportLogin(page,id));}
- async function proof(shipmentId:string){
-  const objectName=`tracking-proof/${shipmentId}/${randomUUID()}.png`;
-  checked(await db.storage.from('shipment-proof').upload(objectName,proofBytes,{contentType:'image/png'}));
-  proofs.push({shipmentId,objectName});remember();return {path:`supabase://shipment-proof/${objectName}`,originalName:'synthetic-proof.png',mimeType:'image/png'};
+ async function proof(driver:Pair['driver'],shipmentId:string,status:'LOADING'|'UNLOADING'){
+  const {captureId}=await beginTrackingProofCapture(driver.id,shipmentId,status);
+  const stored=await storePrivateUpload(await syntheticCameraProof(),'tracking-proof');
+  if(!stored)throw Error('SYNTHETIC_PROOF_UPLOAD_MISSING');
+  const objectName=stored.path.slice('supabase://shipment-proof/'.length);
+  proofs.push({shipmentId,objectName});remember();
+  return {...stored,captureId};
  }
  async function cleanup(){
   for(const logout of logouts)await logout();
   // Delete only objects whose exact upload was acknowledged in this fixture.
-  for(const proof of proofs){expect(shipments).toContain(proof.shipmentId);expect(proof.objectName).toMatch(new RegExp(`^tracking-proof/${proof.shipmentId}/[a-f0-9-]{36}\\.png$`));checked(await db.storage.from('shipment-proof').remove([proof.objectName]));const remaining:{name:string}[]=checked(await db.storage.from('shipment-proof').list(`tracking-proof/${proof.shipmentId}`));expect(remaining.some(item=>item.name===proof.objectName.split('/').at(-1))).toBe(false);}
+  for(const proof of proofs){expect(shipments).toContain(proof.shipmentId);expect(proof.objectName).toMatch(/^tracking-proof\/\d{4}-\d{2}-\d{2}\/[a-f0-9-]{36}\.jpg$/i);checked(await db.storage.from('shipment-proof').remove([proof.objectName]));const remaining=await db.storage.from('shipment-proof').download(proof.objectName);expect(remaining.data).toBeNull();expect(remaining.error).not.toBeNull();}
   if(shipments.length){
    checked(await db.from('provider_tracking_appeals').delete().in('shipment_id',shipments));
    checked(await db.from('provider_tracking_recoveries').delete().in('shipment_id',shipments));
@@ -158,7 +165,7 @@ test('Operations saves Driver permissions, Off Duty and regular-route removal wi
   await permissionForm.getByRole('checkbox',{name:'Capacity updates',exact:true}).uncheck();await permissionForm.getByRole('checkbox',{name:'Tracking updates',exact:true}).uncheck();expect((await posted(page,permissionForm,`/api/admin/records/driver_permissions/${a.driver.id}`,'Save permissions')).searchParams.get('success')).toBe('Platform record updated.');await expect(page.getByText('Platform record updated.',{exact:true})).toBeVisible();
   expect(checked(await db.from('driver_permissions').select('can_manage_capacity,can_manage_tracking,updated_by').eq('user_id',a.driver.id).single())).toEqual({can_manage_capacity:false,can_manage_tracking:false,updated_by:operator});expect(checked(await db.from('vehicles').select('*').eq('id',a.vehicleId).single())).toEqual(vehicleA);
   await page.getByRole('button',{name:'Edit permissions',exact:true}).click();await permissionForm.getByRole('checkbox',{name:'Capacity updates',exact:true}).check();await permissionForm.getByRole('checkbox',{name:'Tracking updates',exact:true}).check();await posted(page,permissionForm,`/api/admin/records/driver_permissions/${a.driver.id}`,'Save permissions');await expect(page.getByText('Platform record updated.',{exact:true})).toBeVisible();expect(await auditCount(db,operator,a.driver.id,'DRIVER_PERMISSIONS_UPDATED')).toBe(2);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.locator('.admin-operation-actions').screenshot({path:info.outputPath('saved-driver-permissions.png')});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.locator('.admin-operation-record-card').screenshot({path:info.outputPath('saved-driver-permissions.png')});
   diag.phase('CAPACITY_OFF_DUTY');await page.goto(`/admin/operations/capacity/${capacityA.id}`);const offDuty=page.locator(`form[action="/api/admin/records/capacity/${capacityA.id}"]`);await expect(offDuty).toHaveCount(0);await page.getByRole('button',{name:'Set Off Duty',exact:true}).click();await expect(offDuty).toBeVisible();await posted(page,offDuty,`/api/admin/records/capacity/${capacityA.id}`,'Set Off Duty');await expect(page.getByText('Platform record updated.',{exact:true})).toBeVisible();
   expect(checked(await db.from('capacities').select('status,market_status,available_percent,visibility').eq('id',capacityA.id).single())).toEqual({status:'OFF_DUTY',market_status:'OFF_DUTY',available_percent:0,visibility:'PRIVATE'});await expect(page.getByRole('button',{name:'Set Off Duty',exact:true})).toHaveCount(0);expect(await auditCount(db,operator,capacityA.id,'ADMIN_RECORD_MODERATED')).toBe(1);
   diag.phase('ROUTE_REMOVAL');await page.goto(`/admin/operations/routes/${routeA.id}?kind=PROFILE_ROUTE`);const remove=page.locator(`form[action="/api/admin/records/profile_route/${routeA.id}"]`);await expect(remove).toHaveCount(0);await page.getByRole('button',{name:'Remove preferred route',exact:true}).click();await expect(remove).toBeVisible();await posted(page,remove,`/api/admin/records/profile_route/${routeA.id}`,'Remove preferred route');await expect(page.getByText('Platform record updated.',{exact:true})).toBeVisible();await expect(page).toHaveURL(/\/admin\/operations\?view=ROUTES&success=/);expect(checked(await db.from('profile_routes').select('id').eq('id',routeA.id))).toEqual([]);expect(await auditCount(db,operator,routeA.id,'ADMIN_RECORD_MODERATED')).toBe(1);
@@ -173,14 +180,19 @@ test('Operations saves Driver permissions, Off Duty and regular-route removal wi
 
 test('Operations investigates all three Driver appeal decisions while retaining proofs, history and current authority',async({page},info)=>{
  test.setTimeout(240000);const db=localAuditService(),data=fixture(db,info),diag=diagnostics(info),errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
+ const proofBytes=Buffer.from(await (await syntheticCameraProof()).arrayBuffer());
  try{
   await data.preflight();await observeProofBlobs(page);const owner=await data.makeOwner(),operator=await data.staff(true),fallback=await data.staff(true),cities=await places(db),cases:{shipmentId:string;appealId:string;pair:Pair;decision:Decision;events:unknown[];proofEvents:{id:string;status:string;proof_storage_path:string}[]}[]=[];
   for(const decision of ['APPROVED','RELEASED','DISMISSED'] as const){
    diag.phase('PREPARE_'+decision);const pair=await data.pair(decision);
    const shipment=await createProviderShipment(owner,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId:pair.vehicleId,originPlaceRef:cities.origin.id,destinationPlaceRef:cities.destination.id,passingPlaceRef:cities.passing.id,cargoSummary:'Synthetic Operations handover '+decision,customerEmail:`operations-owner-${randomUUID()}@example.test`,trackingMode:'LOCATION_AND_STATUS'});data.shipments.push(shipment.id);data.remember();
    const location={locationArea:'Around synthetic Addis Ababa',approximateLat:'9.03',approximateLng:'38.74',locationPrecisionKm:'10',locationSource:'DEVICE_OBSCURED'};
-   await updateProviderShipmentStatus(pair.driver,shipment.id,'LOADING','Synthetic loading proof',await data.proof(shipment.id));await updateProviderShipmentStatus(pair.driver,shipment.id,'IN_TRANSIT','Synthetic trip',null,location);await updateProviderShipmentStatus(pair.driver,shipment.id,'UNLOADING','Synthetic unloading proof',await data.proof(shipment.id));
-   diag.phase('DRIVER_APPEAL_'+decision);await data.login(page,pair.driver.id);await page.goto(`/app/provider-shipments/${shipment.id}`);await auditOpenTrackingProgress(page);const appealForm=page.locator(`form[action="/api/provider-shipments/${shipment.id}/appeal"]`);await expect(appealForm).toBeVisible();await appealForm.getByRole('textbox',{name:'Explain the approval problem',exact:true}).fill('Synthetic driver awaiting the customer unloading decision.');await posted(page,appealForm,`/api/provider-shipments/${shipment.id}/appeal`,'Ask the team to review');await expect(page.getByText('Your appeal is saved. The team can review this shipment and its proof.',{exact:true})).toBeVisible();
+   const loading=await data.proof(pair.driver,shipment.id,'LOADING');
+   await updateProviderShipmentStatus(pair.driver,shipment.id,'LOADING','Synthetic loading proof',loading,null,loading.captureId);
+   await updateProviderShipmentStatus(pair.driver,shipment.id,'IN_TRANSIT','Synthetic trip',null,location);
+   const unloading=await data.proof(pair.driver,shipment.id,'UNLOADING');
+   await updateProviderShipmentStatus(pair.driver,shipment.id,'UNLOADING','Synthetic unloading proof',unloading,null,unloading.captureId);
+   diag.phase('DRIVER_APPEAL_'+decision);await data.login(page,pair.driver.id);await page.goto(`/app/provider-shipments/${shipment.id}`);await auditOpenShipmentTask(page,'Ask the team to review');const appealForm=page.locator(`form[action="/api/provider-shipments/${shipment.id}/appeal"]`);await expect(appealForm).toBeVisible();await appealForm.getByRole('textbox',{name:'Explain the approval problem',exact:true}).fill('Synthetic driver awaiting the customer unloading decision.');await posted(page,appealForm,`/api/provider-shipments/${shipment.id}/appeal`,'Ask the team to review');await expect(page.getByText('Your appeal is saved. The team can review this shipment and its proof.',{exact:true})).toBeVisible();
    const appeal=checked(await db.from('provider_tracking_appeals').select('id,status,driver_user_id').eq('shipment_id',shipment.id).single());expect(appeal).toMatchObject({status:'OPEN',driver_user_id:pair.driver.id});expect(await auditCount(db,pair.driver.id,shipment.id,'TRACKING_APPEAL_OPENED')).toBe(1);
    const proofEvents=checked(await db.from('provider_shipment_events').select('id,status,proof_storage_path').eq('shipment_id',shipment.id).not('proof_storage_path','is',null).order('id'));expect(proofEvents).toHaveLength(2);
    cases.push({shipmentId:shipment.id,appealId:appeal.id,pair,decision,events:checked(await db.from('provider_shipment_events').select('*').eq('shipment_id',shipment.id).order('id')),proofEvents});
@@ -189,10 +201,10 @@ test('Operations investigates all three Driver appeal decisions while retaining 
   for(const [index,item] of cases.entries()){
    const untouched=cases.filter(other=>other!==item),before=await Promise.all(untouched.map(async other=>({shipment:checked(await db.from('provider_shipments').select('*').eq('id',other.shipmentId).single()),appeal:checked(await db.from('provider_tracking_appeals').select('*').eq('id',other.appealId).single())})));
    diag.phase('STAFF_'+item.decision);await data.login(page,operator);await page.goto(`/admin/operations/tracking/${item.shipmentId}`);let form=page.locator(`form[action="/api/admin/tracking-appeals/${item.appealId}"]`);await expect(form).toHaveCount(0);await expect(page.getByRole('button',{name:'Review appeal',exact:true})).toBeVisible();
-   diag.phase('PROOF_LOOKUP_'+item.decision);const loadingProof=item.proofEvents.find(event=>event.status==='LOADING');expect(loadingProof).toBeTruthy();const endpoint=`/api/provider-shipments/${item.shipmentId}/proofs/${loadingProof!.id}`;const proofResponse=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint);const timeline=page.locator('.admin-operation-timeline li').filter({has:page.getByText('Loading',{exact:true})});await timeline.getByRole('button',{name:'Open proof',exact:true}).click();const opened=await proofResponse;diag.proofStatus(opened.status());diag.phase('PROOF_RESPONSE_'+item.decision);expect(opened.status()).toBe(200);
+   await auditOpenShipmentTask(page,'Status timeline');diag.phase('PROOF_LOOKUP_'+item.decision);const loadingProof=item.proofEvents.find(event=>event.status==='LOADING');expect(loadingProof).toBeTruthy();const endpoint=`/api/provider-shipments/${item.shipmentId}/proofs/${loadingProof!.id}`;const proofResponse=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint);const timeline=page.locator('.admin-operation-timeline li').filter({has:page.getByText('Loading',{exact:true})});await timeline.getByRole('button',{name:'Open proof',exact:true}).click();const opened=await proofResponse;diag.proofStatus(opened.status());diag.phase('PROOF_RESPONSE_'+item.decision);expect(opened.status()).toBe(200);
    // React development effects can cancel the first response after its headers.
    // Verify the actual painted blob and an authorized served payload instead.
-   const proofBytesMatch=(await paintedProofBytes(page)).equals(proofBytes);diag.proofBytesMatch(proofBytesMatch);diag.phase('PROOF_BYTES_'+item.decision);expect(proofBytesMatch).toBe(true);const served=await page.request.get(endpoint);expect(served.status()).toBe(200);expect(Buffer.from(await served.body()).equals(proofBytes)).toBe(true);await page.getByRole('button',{name:'Close proof',exact:true}).click();await page.getByRole('button',{name:'Review appeal',exact:true}).click();await expect(form).toBeVisible();
+   const proofBytesMatch=(await paintedProofBytes(page)).equals(proofBytes);diag.proofBytesMatch(proofBytesMatch);diag.phase('PROOF_BYTES_'+item.decision);expect(proofBytesMatch).toBe(true);const served=await page.request.get(endpoint);expect(served.status()).toBe(200);expect(Buffer.from(await served.body()).equals(proofBytes)).toBe(true);await page.getByRole('button',{name:'Close proof',exact:true}).click();await page.getByRole('dialog',{name:'Status timeline',exact:true}).getByRole('button',{name:'Overview',exact:true}).click();await page.getByRole('button',{name:'Review appeal',exact:true}).click();await expect(form).toBeVisible();
    diag.phase('STAFF_FORM_'+item.decision);
    await form.getByLabel('Investigation note',{exact:true}).fill('Synthetic investigation confirmed proof and customer contact.');await form.getByRole('combobox',{name:'Decision',exact:true}).selectOption(item.decision);
    let resolvingActor=operator;
@@ -208,7 +220,7 @@ test('Operations investigates all three Driver appeal decisions while retaining 
    expect(checked(await db.from('provider_shipment_events').select('id,status,proof_storage_path').eq('shipment_id',item.shipmentId).not('proof_storage_path','is',null).order('id'))).toEqual(item.proofEvents);const currentEvents=checked(await db.from('provider_shipment_events').select('*').eq('shipment_id',item.shipmentId).order('id'));for(const event of item.events)expect(currentEvents).toContainEqual(event);
    expect(checked(await db.from('email_deliveries').select('id').eq('shipment_id',item.shipmentId).eq('delivery_kind','COMPLETION'))).toHaveLength(item.decision==='APPROVED'?1:0);
    diag.phase('REPLAY_'+item.decision);const replay=await page.request.post(`/api/admin/tracking-appeals/${item.appealId}`,{form:{decision:item.decision,note:'A terminal decision cannot be saved twice.'},maxRedirects:0});expect(replay.status()).toBe(303);expect(new URL(replay.headers().location,'http://127.0.0.1:3100').searchParams.get('error')).toBe('This appeal has already been resolved. Refresh its history.');expect(await auditCount(db,resolvingActor,item.shipmentId,'TRACKING_APPEAL_RESOLVED')).toBe(1);
-   await page.goto(`/admin/operations/tracking/${item.shipmentId}`);const appealSection=page.locator('section.card').filter({has:page.getByRole('heading',{name:'Unloading appeals',exact:true})});await expect(appealSection).toContainText('Synthetic investigation confirmed proof and customer contact.');await expect(appealSection.getByRole('button',{name:'Save decision',exact:true})).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await appealSection.screenshot({path:info.outputPath('saved-appeal-'+item.decision.toLowerCase()+'.png')});
+   await page.goto(`/admin/operations/tracking/${item.shipmentId}`);await auditOpenShipmentTask(page,'Unloading appeals');const appealSection=page.getByRole('dialog',{name:'Unloading appeals',exact:true}).locator('section.card');await expect(appealSection).toContainText('Synthetic investigation confirmed proof and customer contact.');await expect(appealSection.getByRole('button',{name:'Save decision',exact:true})).toHaveCount(0);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await appealSection.screenshot({path:info.outputPath('saved-appeal-'+item.decision.toLowerCase()+'.png')});
    for(const [otherIndex,other] of untouched.entries()){expect(checked(await db.from('provider_shipments').select('*').eq('id',other.shipmentId).single())).toEqual(before[otherIndex].shipment);expect(checked(await db.from('provider_tracking_appeals').select('*').eq('id',other.appealId).single())).toEqual(before[otherIndex].appeal);}
   }
   expect(errors).toEqual([]);diag.phase('COMPLETE');
@@ -219,6 +231,7 @@ test('Operations investigates all three Driver appeal decisions while retaining 
 // and browser decoding. Every retained value is a count, boolean or static MIME.
 test('Operations single-proof boundary preserves acknowledged bytes',async({page},info)=>{
  test.setTimeout(120000);const db=localAuditService(),data=fixture(db,info),diag=diagnostics(info);
+ const proofBytes=Buffer.from(await (await syntheticCameraProof()).arrayBuffer());
  const report:Record<string,string|number|boolean>={stage:'SETUP',sourceLength:proofBytes.length,sourceIsBuffer:Buffer.isBuffer(proofBytes)};
  const file=info.outputPath('proof-boundary.json');mkdirSync(path.dirname(file),{recursive:true});
  const save=()=>{diag.phase(report.stage as string);writeFileSync(file,JSON.stringify(report,null,2)+'\n');};
@@ -226,9 +239,9 @@ test('Operations single-proof boundary preserves acknowledged bytes',async({page
  try{
   await data.preflight();await observeProofBlobs(page);const owner=await data.makeOwner(),pair=await data.pair('Proof'),operator=await data.staff(true),cities=await places(db);
   const shipment=await createProviderShipment(owner,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId:pair.vehicleId,originPlaceRef:cities.origin.id,destinationPlaceRef:cities.destination.id,passingPlaceRef:cities.passing.id,cargoSummary:'Synthetic single proof boundary',customerEmail:`operations-proof-${randomUUID()}@example.test`,trackingMode:'STATUS_ONLY'});data.shipments.push(shipment.id);data.remember();
-  const proof=await data.proof(shipment.id),objectName=proof.path.slice('supabase://shipment-proof/'.length);report.uploadAcknowledged=true;
+  const proof=await data.proof(pair.driver,shipment.id,'LOADING'),objectName=proof.path.slice('supabase://shipment-proof/'.length);report.uploadAcknowledged=true;
   const stored=checked(await db.storage.from('shipment-proof').download(objectName));const storedBytes=Buffer.from(await stored.arrayBuffer());report.storageLength=storedBytes.length;report.storageBytesMatch=storedBytes.equals(proofBytes);report.stage='STORAGE';save();
-  await updateProviderShipmentStatus(pair.driver,shipment.id,'LOADING','Synthetic single proof',proof);
+  await updateProviderShipmentStatus(pair.driver,shipment.id,'LOADING','Synthetic single proof',proof,null,proof.captureId);
   const event=checked(await db.from('provider_shipment_events').select('id,proof_storage_path,proof_mime_type').eq('shipment_id',shipment.id).eq('status','LOADING').single());report.pathOwnershipMatches=event.proof_storage_path===proof.path;report.recordMime=mime(event.proof_mime_type);report.stage='STORED_EVENT';save();
   const adapter=await readProviderTrackingProof({id:operator,role:'SUPPORT'},shipment.id,event.id);report.adapterPresent=Boolean(adapter);report.adapterLength=adapter?.bytes?.length||0;report.adapterBytesMatch=Boolean(adapter&&Buffer.from(adapter.bytes).equals(proofBytes));report.adapterMime=mime(adapter?.mimeType);report.stage='ADAPTER';save();
   report.stage='SIGN_IN';save();await data.login(page,operator);await page.goto(`/admin/operations/tracking/${shipment.id}`);const endpoint=`/api/provider-shipments/${shipment.id}/proofs/${event.id}`;
@@ -237,9 +250,10 @@ test('Operations single-proof boundary preserves acknowledged bytes',async({page
   const failures=(request:import('playwright-core').Request)=>{if(new URL(request.url()).pathname===endpoint&&/abort|cancel/i.test(request.failure()?.errorText||''))abortedRequests++;};page.on('response',responses);page.on('requestfailed',failures);
   report.stage='OPEN_PROOF';save();
   const responsePromise=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint);
+  await auditOpenShipmentTask(page,'Status timeline');
   await page.locator('.admin-operation-timeline').getByRole('button',{name:'Open proof',exact:true}).click();
   const response=await responsePromise;report.browserStatus=response.status();report.browserMime=mime(response.headers()['content-type']);report.stage='BROWSER_BODY';save();
-  const body=await response.body();report.browserLength=body.length;report.browserBytesMatch=Buffer.from(body).equals(proofBytes);report.stage='BROWSER';save();
+  const body=await response.body().catch(()=>null);report.browserLength=body?.length??0;report.browserBytesMatch=Boolean(body&&Buffer.from(body).equals(proofBytes));report.stage='BROWSER';save();
   const painted=await paintedProofBytes(page);report.paintedLength=painted.length;report.paintedBytesMatch=painted.equals(proofBytes);await Promise.allSettled(bodyReads);page.off('response',responses);page.off('requestfailed',failures);report.browserResponses=browserResponses;report.abortedRequests=abortedRequests;report.matchingResponseBodies=matchingBodies;report.emptyResponseBodies=emptyBodies;report.unavailableResponseBodies=unavailableBodies;report.stage='PAINTED';save();
   report.stage='API_READ';save();const api=await page.request.get(endpoint),apiBytes=await api.body();report.apiStatus=api.status();report.apiMime=mime(api.headers()['content-type']);report.apiLength=apiBytes.length;report.apiBytesMatch=Buffer.from(apiBytes).equals(proofBytes);report.stage='API';save();
   report.stage='ASSERT';save();

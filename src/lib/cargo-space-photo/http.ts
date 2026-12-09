@@ -6,6 +6,15 @@ export {businessJson};
 const uploadInputCodes=new Set(['PHOTO_IMAGE_INVALID','PHOTO_REQUIRED','FILE_TOO_LARGE','INVALID_UPLOAD','MULTIPART_REQUIRED']);
 export function photoFailure(error:unknown):Response{
  if(error instanceof CargoPhotoError){
+  const cameraProblem=error.code==='CARGO_PHOTO_CAPTURE_REQUIRED'
+   ?{status:409,message:'Take a new photo with the camera in Loadgistic.'}
+   :error.code==='CARGO_PHOTO_CAPTURE_EXPIRED'
+   ?{status:409,message:'This camera capture expired. Take a new photo.'}
+   :error.code==='CARGO_PHOTO_ROUTE_CHANGED'
+   ?{status:409,message:'The current route changed. Refresh the vehicle and try again.'}
+   :error.code==='CARGO_PHOTO_OUTSIDE_LOCATION'
+   ?{status:422,message:'The camera is outside the reported area. Check the vehicle location and take a new photo.'}:null;
+  if(cameraProblem)return businessJson({error:{code:error.code,message:cameraProblem.message}},cameraProblem.status);
   const status=error.code==='CARGO_PHOTO_INVALID'||error.code==='PHOTO_IMAGE_INVALID'||error.code==='PHOTO_REQUIRED'||error.code==='INVALID_UPLOAD'||error.code==='MULTIPART_REQUIRED'?400:
    error.code==='FILE_TOO_LARGE'?413:error.code==='CARGO_PHOTO_RATE_LIMITED'?429:
    error.code==='CARGO_PHOTO_FORBIDDEN'?403:error.code==='CARGO_PHOTO_NOT_FOUND'?404:503;

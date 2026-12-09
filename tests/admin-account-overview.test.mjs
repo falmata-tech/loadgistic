@@ -102,9 +102,10 @@ test('document, support and device pages are bounded and show accurate totals',a
  const view=await h.read({documentPage:2,supportPage:2,devicePage:2});for(const section of['documents','support','devices']){assert.equal(view[section].total,8);assert.equal(view[section].page,2);assert.equal(view[section].pageCount,2);assert.equal(view[section].items.length,3);}
 });
 test('child record returns retain only one validated account context',()=>{
- const account=`/admin/operations/users/${userId}?provider=ORGANIZATION:${orgId}`,child=`/admin/operations/trucks/${truckId}?${new URLSearchParams({returnTo:account})}`;
+ const account=`/admin/operations/users/${userId}?provider=ORGANIZATION:${orgId}&businessPage=2&truckPage=3&trackingPage=4&documentPage=5&supportPage=6&devicePage=100000`,child=`/admin/operations/trucks/${truckId}?${new URLSearchParams({returnTo:account})}`;
  assert.equal(adminOperationReturnPath(child),child.replace('ORGANIZATION%3A','ORGANIZATION%253A'));
  for(const path of[`/admin/operations-evil/${truckId}`,`/admin/operations/trucks/${truckId}?returnTo=https://evil.invalid`,`/admin/operations/trucks/${truckId}?returnTo=/admin/operations/trucks/${otherTruck}`,`/admin/operations/trucks/${truckId}?other=x`])assert.equal(adminOperationReturnPath(path),null);
+ for(const query of['truckPage=0','trackingPage=100001','documentPage=2.5','supportPage=02','truckPage=2&truckPage=3','devicePage=','page=2','returnTo=%2Fadmin%2Foperations','truckPage=2#other'])assert.equal(adminAccountReturnPath(`/admin/operations/users/${userId}?${query}`),null);
 });
 
 test('record actions retain only their own bounded searched inventory',()=>{
@@ -112,6 +113,10 @@ test('record actions retain only their own bounded searched inventory',()=>{
  const child=`/admin/operations/trucks/${truckId}?${new URLSearchParams({returnTo:list})}`;
  assert.equal(adminOperationListReturnPath(list,'TRUCKS'),list);
  assert.equal(adminOperationReturnPath(child),child);
+ assert.equal(adminOperationReturnPath(child+'&documentPage=2'),child+'&documentPage=2');
+ assert.equal(adminOperationReturnPath(child+'&documentPage=0'),null);
+ assert.equal(adminOperationReturnPath(child+'&documentPage=2&documentPage=3'),null);
+ assert.equal(adminOperationReturnPath(`/admin/operations/drivers/${truckId}?documentPage=2`),null);
  for(const bad of[
   '/admin/operations?view=USERS&q=Audit&page=2',
   '/admin/operations?view=TRUCKS&page=0',

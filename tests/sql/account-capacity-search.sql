@@ -26,7 +26,27 @@ begin
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  recipient_workspace:=(public.business_workspace_create(recipient_owner,jsonb_build_object('name','Synthetic search recipient','handle','search-recipient-'||substr(recipient_owner::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=recipient_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(recipient_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',recipient_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||recipient_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(recipient_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  foreign_workspace:=(public.business_workspace_create(foreign_owner,jsonb_build_object('name','Synthetic foreign recipient','handle','search-foreign-'||substr(foreign_owner::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(foreign_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',foreign_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||foreign_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(foreign_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  result:=public.request_account_connection(recipient_owner,'PROVIDER_PROFILE',source_profile);
  connection_id:=(result->>'id')::uuid;
  perform public.decide_account_connection(source_owner,connection_id,'ACCEPT');

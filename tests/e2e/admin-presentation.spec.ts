@@ -61,6 +61,20 @@ test('admin operations sections stay visible and usable on phone widths',async({
   const screenshot=info.outputPath(`admin-sections-${width}.png`);await page.screenshot({path:screenshot,fullPage:false});chmodSync(screenshot,0o600);
   await navigation.getByRole('link',{name:'Preferred route',exact:true}).click();await expect(page).toHaveURL(/\/admin\/operations\?view=ROUTES$/);await expect(navigation.getByRole('link',{name:'Preferred route',exact:true})).toHaveClass(/active/);
  }
+ for(const locale of ['am','om','so']){
+  await page.context().addCookies([{name:'loadgistic_language',value:locale,url:new URL(page.url()).origin}]);
+  await page.goto('/admin/operations?view=DRIVERS&q=missing-audit-placeholder');
+  await expect(page.locator('html')).toHaveAttribute('lang',locale);
+  const tabs=page.locator('.admin-view-tabs');
+  await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(page.locator('.admin-record-section .empty-state')).toBeVisible();
+  expect(await tabs.locator('a').evaluateAll(links=>links.every(link=>{
+   const label=link.querySelector('span');if(!label)return false;
+   const bounds=link.getBoundingClientRect(),textBounds=label.getBoundingClientRect();
+   return textBounds.left>=bounds.left&&textBounds.right<=bounds.right&&label.scrollWidth<=label.clientWidth;
+  }))).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
 });
 
 test('admin team controls and review queues retain their bounded forms and navigation',async({page},info)=>{
@@ -99,11 +113,18 @@ test('staff Featured and sponsor controls remain usable while platform brokerage
   await page.setViewportSize({width,height:900});await page.goto('/admin/featured');
   await expect(page.getByRole('heading',{name:'Daily Featured on TikTok LIVE',exact:true})).toBeVisible();await expect(page.locator('.featured-upcoming-days > a')).toHaveCount(7);
   await expect(page.getByRole('button',{name:'Prepare upcoming days',exact:true})).toBeVisible();
-  await page.locator('.featured-operation-overview details > summary').click();
+  const explanation=page.locator('.featured-operation-overview details > summary');
+  await expect(explanation).toHaveClass(/app-disclosure-summary/);
+  await expect(explanation.locator('svg.app-disclosure-chevron[aria-hidden="true"]')).toBeVisible();
+  await explanation.press('Enter');
   await expect(page.getByText(/A new round starts after every eligible account has had a turn/)).toBeVisible();await expect(page.getByText(/Manual drafts stay private until published/)).toBeVisible();
-  await page.locator('.featured-operation-overview details > summary').click();
+  await explanation.click();
+  await expect(page.getByText(/Manual drafts stay private until published/)).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await capture(page,info,`admin-featured-${width}.png`);
+  await expect(page.getByRole('button',{name:'Schedule sponsor',exact:true})).toHaveCount(0);
+  await page.getByRole('link',{name:'Sponsors',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Daily programme',exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();const sponsor=page.locator('.featured-sponsor-form');
   await sponsor.getByLabel('Sponsor type',{exact:true}).selectOption('ADVERTISER');
   await expect(sponsor.getByLabel('Business name',{exact:true})).toBeVisible();await expect(sponsor.getByLabel('Short description',{exact:true})).toBeVisible();
@@ -113,7 +134,7 @@ test('staff Featured and sponsor controls remain usable while platform brokerage
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await capture(page,info,`admin-sponsor-${width}.png`);
   await page.goto('/admin/support/transport-requests?queue=ALL&view=ALL');
-  await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   await expect(page.locator('.transport-request-card')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await capture(page,info,`admin-retired-brokerage-${width}.png`);
@@ -127,6 +148,13 @@ test('administrator Overview final copy and settled phone Featured capture',asyn
  const overview=page.locator('.admin-overview-page');await expect(overview.getByText('People and provider accounts',{exact:true})).toBeVisible();
  await expect(overview.getByText('Registered vehicles',{exact:true})).toBeVisible();await expect(overview.getByText('Shipments and progress updates',{exact:true})).toBeVisible();
  await capture(page,info,'admin-overview-1440-final.png');
+ await page.setViewportSize({width:320,height:800});
+ const support=overview.locator('.admin-support-entry');
+ const description=await support.getByText('Conversations and assignments',{exact:true}).boundingBox();
+ const inbox=await support.getByRole('link',{name:'Open inbox',exact:true}).boundingBox();
+ expect(description).not.toBeNull();expect(inbox).not.toBeNull();
+ expect(description!.y+description!.height).toBeLessThan(inbox!.y);
+ await page.setViewportSize({width:1440,height:900});
  await overview.getByRole('link',{name:/^Needs attention/}).click();
  await expect(page.getByRole('heading',{name:'Needs attention',exact:true})).toBeVisible({timeout:30000});
  await capture(page,info,'admin-needs-attention-1440.png');

@@ -14,8 +14,10 @@ import {TrackingShipmentLinks} from './tracking-session-manager';
 type Vehicle={id:string;platform_number:string;make:string;model:string;cargo_configuration?:string;category?:string};
 type Created={id:string;code:string};
 
-export function ProviderShipmentForm({vehicles,lockVehicleSelection=false}:{vehicles:Vehicle[];lockVehicleSelection?:boolean}){
+export function ProviderShipmentForm({vehicles,lockVehicleSelection=false,initialVehicleId='',returnTo=''}:{vehicles:Vehicle[];lockVehicleSelection?:boolean;initialVehicleId?:string;returnTo?:string}){
   const {t}=useTranslation();const pending=React.useRef(false);
+  const initialVehicle=vehicles.find(vehicle=>vehicle.id===initialVehicleId);
+  const lockedVehicle=initialVehicle||vehicles[0];
   const [uncertain,setUncertain]=React.useState(false);
   const [created,setCreated]=React.useState(null as Created|null);
   const [error,setError]=React.useState('');
@@ -34,7 +36,8 @@ export function ProviderShipmentForm({vehicles,lockVehicleSelection=false}:{vehi
 
   if(created)return <section className="tracking-code-reveal" aria-live="polite">
     <div className="tracking-code-reveal-heading"><span><Check aria-hidden="true"/></span><div><p className="eyebrow"><Text message="Tracking started"/></p><h1>{created.code}</h1></div></div>
-    <TrackingShipmentLinks shipmentId={created.id}/>
+    <TrackingShipmentLinks shipmentId={created.id} providerOnly/>
+    {returnTo?<Link className="button secondary" href={returnTo}><Text message="Manage vehicles"/></Link>:null}
     <Link className="button" href={`/app/provider-shipments/${created.id}`}><Text message="Open Tracking"/></Link>
   </section>;
 
@@ -42,7 +45,7 @@ export function ProviderShipmentForm({vehicles,lockVehicleSelection=false}:{vehi
     {error?<div className="flash error" role="alert">{t(error)}</div>:null}
     {uncertain?<Link className="button secondary" href="/app/provider-shipments"><Text message="Check my Tracking list"/></Link>:null}
     <section><div className="section-heading-icon"><Truck aria-hidden="true"/><div><h2><Text message="Vehicle and tracking"/></h2><p className="meta"><Text message="Start Tracking once you and your customer have agreed the work."/></p></div></div><div className="form-grid">
-      {lockVehicleSelection?<div className="form-group full"><span className="field-label"><Text message="My vehicle"/></span><strong>{vehicles[0]?.make} {vehicles[0]?.model} · {vehicles[0]?.platform_number}</strong><input type="hidden" name="vehicleId" value={vehicles[0]?.id||''}/></div>:<div className="form-group full"><label htmlFor="provider-shipment-vehicle"><Truck aria-hidden="true"/><Text message="Vehicle"/></label><select id="provider-shipment-vehicle" name="vehicleId" required defaultValue=""><option value="" disabled><Text message="Choose a vehicle"/></option>{vehicles.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.platform_number} · {vehicle.make} {vehicle.model} · {vehicle.cargo_configuration||vehicle.category}</option>)}</select></div>}
+      {lockVehicleSelection?<div className="form-group full"><span className="field-label"><Text message="My vehicle"/></span><strong>{lockedVehicle?.make} {lockedVehicle?.model} · {lockedVehicle?.platform_number}</strong><input type="hidden" name="vehicleId" value={lockedVehicle?.id||''}/></div>:<div className="form-group full"><label htmlFor="provider-shipment-vehicle"><Truck aria-hidden="true"/><Text message="Vehicle"/></label><select id="provider-shipment-vehicle" name="vehicleId" required defaultValue={initialVehicle?.id||''}><option value="" disabled><Text message="Choose a vehicle"/></option>{vehicles.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.platform_number} · {vehicle.make} {vehicle.model} · {vehicle.cargo_configuration||vehicle.category}</option>)}</select></div>}
       <div className="form-group full"><label htmlFor="cargo-summary"><PackageCheck aria-hidden="true"/><Text message="Cargo summary"/></label><Localized as="input" copy={["placeholder"]} id="cargo-summary" name="cargoSummary" minLength={3} maxLength={500} required placeholder="Coffee bags · partial space"/></div>
     </div></section>
     <section><div className="section-heading-icon"><Route aria-hidden="true"/><div><h2><Text message="Route"/></h2><p className="meta"><Text message="Choose recognizable Ethiopian places. Exact loading details are coordinated offline."/></p></div></div><div className="form-grid">

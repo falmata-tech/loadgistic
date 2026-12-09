@@ -10,3 +10,7 @@ export function createHandoverAlertTracker():{reset():void;next(snapshot:Handove
 export function providerUpdateAction(item:HandoverAlert):string;
 export function isTrackingApproval(item:HandoverAlert):boolean;
 export function visibilityReminder(item:HandoverAlert):boolean;
+export type ShipmentApprovalRefresh={actorId:string;shipmentId:string;approvedAt:string};
+export const SHIPMENT_APPROVAL_REFRESH_EVENT:string;
+export function shipmentApprovalRefreshMatches(value:unknown,actorId:string,shipmentId:string):boolean;
+export function createShipmentApprovalPublisher(actorId:string,emit:(value:ShipmentApprovalRefresh)=>void):(snapshot:HandoverAlertSnapshot)=>void;

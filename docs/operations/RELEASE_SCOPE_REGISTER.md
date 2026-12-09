@@ -16,13 +16,624 @@ Keep this record current for the active release. Use the available conversation,
 
 ## Current release baseline
 
+- Web and main are `4d68dcdee5e677220c9eda1f996b682af8d0595c`. The published Netlify deploy is `6b142bb6c0cf9b59044efc67`, and the hosted schema ledger is at 327. Keep this published deploy locked until the reviewed production release is explicitly approved and published.
+- Android 1.3.2 (version code 15) is the current Internal and Closed testing baseline. The prepared 1.4.0/code 16 cohort is not yet published; its source, artifact, installed and Play gates are tracked below.
+- About's duplicate install buttons were removed in the local `f4e9b63` cohort. Existing desktop navigation and phone More installation actions remain; this is not a newly required About redesign or proof of production publication.
+
+### Historical baseline before the current publication
+
+These earlier source, artifact and availability observations are retained for
+traceability and do not describe the current baseline above.
+
 - Web and main are `82a4a03`. The [main CI](https://github.com/falmata-tech/loadgistic/actions/runs/47399942801) passed all 16 jobs. The published web ID is `6b1310b21d3c3f42996a7fcd`. The hosted ledger is at 312. This release applied migrations 311 and 312 and refreshed the reviewed example scope.
 - Android 1.3.1 (14) was produced locally from `741d02a`. Three web-only test files differ from `82a4a03`. The submitted signed bundle hash is `a42ddbf373652abddb45d997e375a87c74a1ebb5fa9c52c04fb8c0e745ba0f7d`. The December 4 Play Console check showed build 14 in review and build 12 active in Closed Alpha for Ethiopia and the United States. Confirm current availability before directing testers to install it.
 - The marketing handoff and old script removal are separate from the released runtime. [PR #52](https://github.com/falmata-tech/loadgistic/pull/52)
 
+## December 7 — current test-only follow-up
+
+The executable product and reviewed hosted scope are unchanged. One controlled
+`5f5edad` retry produced a different browser failure, so broad retries stopped.
+Both original cases passed the measured `0de07998` diagnostic; their earlier
+causes remain unproven. Current work hardens visible-camera and fleet-publication
+checks, preserves real outcome/privacy assertions, and qualifies both phone and
+desktop variants before final CI. No new Android build or generic owner approval
+is required for unchanged executable inputs. The latest publication instruction
+covers the known release; source/main CI, exact hosted operations, signing and
+actual track availability remain separate gates. Earlier pending-approval text
+below is retained as historical preparation, not a request to ask again.
+
+## December 7 — bounded CI repair and unsigned package ready
+
+The ten browser cases represented by the eight failures on `4e5801b4` now have
+passing focused CI evidence: six on `a3877f25` and the remaining four on
+`41904acd` (runs 47894506842 and 47898713495). The final four also pass locally
+on desktop and phone. Corrections own complete synthetic fixtures and check the
+rendered saved location rather than an unrelated streamed-response lifetime.
+No application, API, SQL or native input changed in this diagnostic cohort.
+The complete local quality gate passes 2,205 tests with no failures or skips,
+TypeScript, source/spec checks and the pinned workflow linter. The restricted
+first socket attempt is retained separately; the qualified run includes actual
+local mail, relay and GPS loopback access. Full final-candidate CI remains a
+separate required gate; focused diagnosis cannot authorize publication.
+
+Android 1.4.0/code 16 is built unsigned from `4e5801b4`: 93,212,166 bytes,
+SHA-256 `8cec8b4a51b99ef345406be3a048c19c2cc4d6b3b8fd7f7f5b3a0c271aad537e`.
+Inspection verifies four ABIs, canonical HTTPS, the standalone manifest and
+permissions, 341 matched runtime sources and all 43 generated route targets.
+The generated wrapper differs only by its isolated absolute source prefix.
+All 291 authored inputs, mapped sources and four dependency locks still match
+`41904acd`; test/tool/documentation changes reuse these exact artifact bytes.
+The resource-only continuation preserved completed objects and source; it is
+not a new signing, installed-device result or Play qualification.
+
+No production database/configuration writes, merge, signing, upload or publication
+follow from these checks. Web remains `4d68dcde`, and Internal/Closed remain
+1.3.2/code 15. Exact owner review, required source CI, bounded hosted changes,
+signing and actual Play-installed/readback checks are still outstanding.
+
+## December 6 — combined pilot release resumed
+
+The fleet-managed web driver's missing foreground Phone reporter is fixed
+locally using the full view's existing visible/Available/Phone policy. The actual
+before-state failed at the missing automatic request. After the repair, desktop
+and phone journeys pass automatic obscured updates, editor/hidden/Off Duty
+pauses, capacity-edit denial, stable authored capacity/history and future work,
+and updated search geometry. The original full/manual reporting journeys pass
+both sizes too. The 87 focused checks, TypeScript and independent lifecycle
+review pass; native and SQL inputs remain unchanged. This is not yet published.
+
+All 83 failures from the superseded CI baseline now have passing local replays;
+unreproduced original failure causes remain distinguished in the protected case
+index. The additional restricted-driver planned-route repair passes actual desktop
+and phone review, including reserved-space estimates, read-only authority and
+return to the deliberately zoomed map without refitting it. The combined focused
+web checks pass 88 cases. These local results do not replace final exact-head CI.
+
+The matching native R7 repair is qualified on `a6f69996`: all 748 native tests,
+TypeScript, lint and 1,080 strict translation checks pass. Its canonical Android
+export binds 291 authored inputs and 341 matched runtime sources. Restricted
+drivers can inspect an authorized saved planned route without edit/start/delete
+controls; 29 focused API tests pass for its allowlisted private read metadata.
+Actual Expo and installed 320dp Android checks confirm the saved estimate/dates,
+read-only access, unchanged custom map position on return, and the permitted
+planner's existing Add planned route workflow. Both original phone signatures
+remain exact, all ten temporary entity groups read back zero, and the owned
+emulator/Metro are closed with display settings restored. These are debug-runtime
+checks; unsigned packaging, exact-head CI and Play-installed acceptance remain
+separate. R6 below is historical qualification, not the final Android artifact.
+
+The fresh local example generation at December 7, 5:04 PM UTC covers all 143
+managed vehicles with one future route each. Applying the same generation twice
+preserves report IDs, plans, history, photos and both genuine phone observations.
+Read-only Play inspection confirms code 16 is unused, the existing twelve-person
+list is selected on both tracks, and Closed still targets Ethiopia and the United
+States. Play reports four people actually opted into Closed; twelve allowlisted
+addresses do not establish twelve enrolled testers. Production native push is
+already configured true; actual deployed-worker delivery still needs verification.
+
+The narrow native guest Dispatch filter now temporarily hides only its marketing
+introduction while filters are open. Actual 320px Chrome replays preserve more
+than 100px of map context, the same map canvas, full filter controls and Close/
+Apply restoration. The real-handler regression passes before native packaging.
+The R6 qualification on `1ca811f9` now passes all 743 native tests with zero
+skips, types, lint and all 1,079 strict translation checks. The canonical Android
+export binds 291 authored inputs. An actual installed 320dp Android review
+confirms the visible map context, Close/Apply restoration and preserved map position;
+Tracking ID/code remains intact. The original display is restored and the owned
+emulator and Metro are closed. R5 lifecycle, camera, push and keyboard evidence
+is reused only where exact module comparison establishes unchanged inputs.
+These are debug-runtime results, not signed or Play-installed qualification.
+All historical CI failures remain individually tracked in the protected
+`CI_RECONCILIATION.json`; source-only test repairs are not counted as actual passes.
+
+Android 1.3.2/code 15 has a known write-compatibility limitation with the new
+fresh-camera checks: it cannot submit new Loading/Unloading evidence or cargo
+space photos after the backend upgrade. Its older picker cannot start the
+required capture challenge. Keep the camera checks strict; do not bypass them
+for an old client. While Play review is pending, use the qualified web camera
+workflow. Pilot transport operations require Closed 1.4.0/code 16 availability
+and an actual installed 1.4.0 check for participating drivers. Internal access
+does not automatically update Closed testers. This conclusion is source-based;
+a complete installed code-15 requalification has not been performed.
+
+The approved protected Netlify email read reached the provider's intentional
+Secrets Controller boundary: saved secret values cannot be read through its
+UI, CLI or API. No settings changed. The final review must cover an exact
+six-field Gmail transport/sender reset and a known-credential functional rollback;
+this is not a byte-for-byte backup of current Netlify secret values. All three
+held credentials passed TLS SMTP authentication, which does not establish inbox
+delivery. Actual application delivery, sender/reply-to and link checks remain
+post-activation gates. Protected field and rollback details stay in the operator
+receipts; no passwords belong in this document.
+
+A subsequent actual desktop/phone replay found location-permission instructions
+behind the active **Current location** dialog. The local repair keeps translated
+recovery guidance beside **Retry location** and separates location failures from
+status/proof validation. The complete two browser journeys now pass, including
+permission retry, obscured saved coordinates, server cooldown, foreground-only
+updates and guest privacy; 320px Oromo and desktop captures were reviewed.
+Fourteen focused unit checks and TypeScript pass. This web-only repair requires
+a fresh local production web build; it does not change native authored inputs,
+API permissions or SQL. The other baseline CI findings remain in reconciliation.
+No publication or final release qualification follows from these focused results.
+
+Latest owner steering restores the agreed **Tracking ID** and **Tracking code**
+manual entry. An opened shared link remains code-only. Tracking ID is the
+privately issued opaque ID, not a public `LGT-…` shipment reference, and the ID
+alone does not grant access. The correction is pinned in `9206255ec83f3d5dc476de8648933a4cd297689f`.
+Six actual Chrome journeys, 31 focused root checks and full native qualification
+(742 tests, zero skips, types, lint and 1,079 translations) pass. Installed
+Android checks confirm English/Oromo Tracking ID/code and opened-link code-only
+entry, with the original keyboard-avoidance layout, single footer, Go action,
+quiet fresh-entry state and security boundaries. The owned emulator is closed.
+The R5 qualification and cleanup receipts are in
+`.local/release-prep-20261206/mobile/tracking-id-final-r5/` and
+`.local/release-prep-20261206/mobile/dev16-r5-closeout.json`.
+Prior `7b2ebbc5`/R4 results remain historical and do not establish final release
+CI or signed/Play-byte qualification.
+
+The superseded `7b2ebbc5` CI completed with 83 browser failures across eight
+shards (635 passed, 98 project skips, zero flaky) and one failed Featured team
+job. Operational proof, validation, container and mobile boundary jobs pass.
+Confirmed obsolete task/navigation selectors and proof fixtures are being
+repaired in one coordinated batch and replayed locally at the relevant desktop
+and phone sizes. Preserve all actual authorization, persistence, privacy and
+recovery assertions. Unreproduced or unclassified failures remain open; final
+packaging and another full CI await resolution of the known findings.
+
+The earlier guest-entry repair is pinned locally in
+`40979fce4dbb5d91f95f29adf1de9e5f9d956d97`. Opening a fresh valid Tracking link displayed an incorrect access-ended
+notice; the keyboard also covered **Open tracking**. The
+visitor entry now measures keyboard avoidance locally and keeps one action
+footer outside the scroller, with Go submitting the code. That checkpoint labeled
+the input **Tracking link**: paste the copied link and enter its Tracking code. Existing
+raw 43-character access tokens remain supported; the public `LGT-…` reference
+is an identifier, not an access grant. Six focused web Chrome cases pass across
+desktop and narrow/short phone sizes, including invalid access, retained drafts,
+Somali text and the owner/provider/guest handoff. Native gates on that source pass
+742 tests, types, lint and 1,079 translation keys; the canonical Android export
+binds 291 authored inputs and digest
+`ea73a3f7d3ce21904d40911882caf5ec1d18a11365204ed4bbb945ccaa8516d4`.
+Actual Expo guest qualification passes at 320×450: one 50px Open action remains
+above navigation, only the body scrolls, and the map accepts a real pointer
+gesture without overflow. An invalid code returns401 and retains the draft;
+correcting it and pressing Enter returns200 for the exact shipment, with exactly
+two POSTs and normal Close behavior. The initial incorrect canvas-locator
+diagnostic is retained. Installed Android on `40979fce` now separately passes:
+the fresh link has no false ended-access notice; Open and the code remain clear
+above the settled keyboard; invalid tap returns401 and preserves the draft;
+corrected standard keyboard Go gives one200 for exact three-city completed shipment
+`LGT-CA66A99D`. Oromo no-link fields and both footer actions fit above the IME:
+Open occupies y=710–841 and Sign in y=873–1005, above the keyboard at y=1048.
+The provided-link Open action also ends at y=966, above that IME. The primary
+agent inspected English and Oromo empty-field images and the unfocused final
+listing capture. Normal guest Close returns200; the original1080×2400/420 display
+is restored, owned AVD/Metro/Expo processes exit0, and ADB has no remaining
+device. The sealed receipt is
+`.local/release-prep-20261206/mobile/dev16-r4-guest-device-qualification.json`
+(SHA256 `c50962062e11f0e9c25d774b6180ee03477512087d0a7aa35182bac5ff705e16`),
+with `dev16-r4-guest-closeout.json` binding the cleanup and screenshot manifest.
+Installed runtime is `40979fce` on the unchanged `f4e9b63` debug carrier; actual
+signed/Play-byte qualification remains separate.
+
+The test-only descendant `c5d55205564b6f0ae68ac07f1d37393cae15fa99` reconciles one
+stale GPS harness expectation without changing application or native inputs.
+The final full local root recheck passes 2,145 tests with zero failures or skips,
+TypeScript, 971 source files/41 production CSS modules, 45 feature specs/42
+bases-links and 142 workflow scripts/actionlint. Four explicit local Mailpit
+integration cases pass. The fresh Next production build exits 0, compiling
+in 36.1 seconds, completing 189/189 static pages and build traces, and restoring
+generated TypeScript metadata. Its ignored output uses local configuration and
+is explicitly not deployable. Final exact-head remote CI, unsigned packaging,
+signing, store and live publication remain pending. Evidence is
+`.local/release-20261206/guest-entry/root-quality-qualification.json`,
+`production-build-qualification.json` in the same guest-entry directory, and
+`.local/release-prep-20261206/mobile/guest-entry-final-r4/qualification.json`.
+Older checkpoints below retain their scoped history; nothing is published by
+this local qualification.
+
+The mobile current-capacity editor now keeps its single Save action outside the
+scrolling fields for Driver Home and fleet vehicle editing. Existing route,
+space-confirmation, permission, busy and uncertain-save checks remain in place;
+the planned-route subtask hides this action. Actual Expo driver and fleet checks
+on `6c7187a3` pass at 320×720 and 320×450: one 50px Save stays outside the form scroller,
+planned-task return preserves the draft, cancel returns to the published value,
+and an uncertain save requires saved-state review without resending. Each
+disposable fixture was removed with exact-scope readback. The installed Android
+check on `433f0aba` found Save covered by the keyboard despite adjustResize.
+The corrected local candidate, `051ce659`, places one keyboard-avoidance container
+at the full-modal root around the safe area, header, form and footer in each
+caller; the inner editor uses a plain View. The 64 focused editor checks pass.
+Installed Android checks on `051ce659` now pass for both callers. Save ends at
+screen y=1593 for the driver and y=1592 for the fleet editor, above the keyboard's
+y=1634 top edge. Headers and inputs remain visible, and longer Oromo labels fit.
+The earlier constrained browser viewport was not used as native keyboard proof.
+
+- Driver: invalid zero-percent Partial input is rejected. A valid 66% draft
+  survives a real local Next service outage; explicit saved-state readback and
+  **Continue editing** retain 66% without refilling or automatic resubmission.
+  The final explicit Save creates one report: scoped report counts are
+  5 → 5 → 6. Provider and broker both read 66%; the future reservation stays 55%.
+- Fleet: invalid zero-percent Partial input is rejected; valid 63% saves once.
+  Provider and broker both read 63%, with the future reservation still 25%.
+  Fleet Map → Manage → Android Back preserves the selected vehicle.
+- The primary agent visually inspected both keyboard screenshots. Background
+  tracking, push, signed release packaging and full release CI remain pending. This is local
+  installed-runtime evidence, not web publication or Play availability evidence.
+
+Receipts: `.local/release-20261206/native-capacity-footer.json` and
+`.local/release-20261206/footer/QUALIFICATION.json` retain the earlier source and
+Expo checks. Final installed Android evidence is in
+`.local/release-prep-20261206/mobile/dev16-051ce-keyboard-evidence.json` and
+`.local/release-prep-20261206/mobile/dev16-installed-acceptance.json`, with each
+scenario's runtime identity. The corresponding
+`dev16-051ce-current-readback.log` and `dev16-051ce-fleet-readback.log` record the
+provider/broker and report-count readbacks.
+
+Two additional findings from the installed Android review are in the local
+candidate, pinned locally in `433f0aba`: provider shipment foreground revalidation after owner
+approval, guarded around editing, pending actions and terminal lifecycle state;
+and compact map fit padding bounded by the measured viewport, with an initial
+layout-ready fit. Six refresh and twenty camera checks pass, including idle
+completion, appeal-draft retention and three new viewport cases. Installed Android
+compact-map fitting and actual pan → Refresh preservation pass. The subsequent
+`3344680d` installed check also passes automatic owner-approval refresh, as
+recorded below; it remains part of the repaired-runtime R3 qualification scope.
+The commit includes the earlier
+`6c7187a3` footer as an ancestor; its additional fixes were not part of that
+earlier footer-only source identity. None of these changes has been published.
+
+The subsequent push check found a real registration loop: the installed Android
+SDK emits a token event when fetching its existing token, and our listener
+reacquired that token. Alternating REGISTER and unnecessary GUEST removals hit
+the unchanged rate limits. The source repair consumes the supplied native token,
+deduplicates events and coalesces real rotations while preserving actor/session,
+opt-in and durable cleanup checks. Nineteen focused native checks (15 new) and ten
+server siblings pass, along with native types and focused lint. The old-runtime
+background watch was aborted before any post-Home samples qualified; normal
+sign-out left zero active phone/push bindings and Tracking leases. Final installed
+registration/idle traffic, background intervals and tray/tap checks must use the
+repaired source. No server, SQL, limit or provider configuration was changed.
+
+The registration repair is committed locally as `168cfb48`; the subsequent stable
+shipment-focus dependency correction is `3344680d`. On that source checkpoint,
+727/727 native tests pass with zero skips, along with TypeScript, lint and
+1,079/1,079 explicit translation keys. The canonical Android JavaScript export
+and its source binding also pass. This is a new automated/export checkpoint,
+separate from the earlier 696-test About checkpoint and the scenario-specific
+installed-runtime receipts above. It does not qualify installed registration,
+idle traffic, background location intervals, tray delivery or notification taps,
+nor a signed store bundle or Play availability. Those gates remained open at
+this automated checkpoint; subsequent scoped installed results follow below.
+Current automated evidence is
+`.local/release-prep-20261206/mobile/fixed-native-final-r2/qualification.json`,
+whose state is `GATES_AND_CANONICAL_JS_EXPORT_PASS_NOT_DEVICE_OR_PLAY_QUALIFIED`.
+
+The actual `3344680d` R2 check subsequently confirms registration ON and a
+90-second quiet-idle interval without the old registration loop. With Android
+Home entered at10:50, the first background LOCATION is recorded at10:58:52.823900.
+At11:08:51 the next authorization receipt arrives about1.46 seconds before the
+event cooldown, and the unchanged server correctly returns HTTP200 with
+`{recorded:false,reason:THROTTLED}`. The client incorrectly consumes another
+600-second interval despite no recorded location. Therefore the first location
+and registration results pass, but repeated background cadence does not.
+The second genuine post-Home LOCATION is recorded at11:20:52. The measured gap
+is1,319.962622 seconds (about22 minutes), confirming the known cadence defect
+rather than a passing10-minute interval. The narrow client task repair is now
+frozen and uncommitted: ten actual-task tests plus25 siblings pass (35 total),
+with types, lint and spec checks. No SQL, API or configured timer is changed.
+Fresh full native gates/export and new installed R3 qualification remain pending.
+
+Other actual `3344680d` results pass independently: the owner's unloading
+approval automatically changes the open provider record to Completed without
+manual Refresh; scoped readback shows zero active Tracking leases and the native
+tracking service stops. One controlled exact-token push is accepted and delivered
+by Expo, appears in the actual OS tray, and opens the correct Completed shipment
+when tapped. This does not prove default outbox-worker delivery: its PENDING row
+was left untouched. The primary agent visually reviewed the photos, Completed
+map and tray. Keep these positive results separate from the failed cadence
+interval, and retain earlier aborted-watch and keyboard/map receipts with their
+own runtime IDs. Complete repaired-runtime acceptance, final exact-head CI,
+signed packaging and Play publication remain open.
+
+The repaired `9bf66456a01cb5adb3735cdb851604c34ea51b97` checkpoint now passes737
+native tests, types, lint,1,079 translation keys and the canonical Android
+JavaScript export. Its genuine Android Home transition is
+`2026-12-07T11:38:31.990715+00:00`; accepted events follow at
+`11:49:58.764576+00:00` and `12:01:58.716194+00:00`, a measured719.951618-second
+interval (about12 minutes). The early11:47 throttle is successfully retried on
+the next normal11:49 sample. This qualifies the repaired background task for
+the observed emulator run; it is not an exact10-minute scheduling guarantee.
+The unchanged `3344680d` camera, automatic Completed and OS tray/tap evidence is
+reused through exact input comparison. See
+`.local/release-prep-20261206/mobile/cadence-final-r3/qualification.json`,
+`.local/release-prep-20261206/mobile/dev16-background-r3-progress.json` and
+`.local/release-prep-20261206/mobile/dev16-9bf-device-qualification.json`.
+
+Temporary SQL/file cleanup completed. Auth cleanup then required a child-first,
+Auth-only recovery after the existing `driver_permissions.updated_by` foreign
+key returned23503; this was fixture cleanup, not a product or schema repair.
+Final readback confirms all11 exact entity counts zero, both protected phone
+signatures unchanged, and30 curated public providers with zero owned technical
+handles. Evidence is `dev16-r3-auth-only-recovery.private.json` and
+`dev16-r3-public-cleanup-readback.json` in that receipt directory.
+
+Four actual Android9:16 screenshots are captured as proposed store replacements,
+with raw1080×1920 images recorded in
+`.local/release-prep-20261206/mobile/play16-proposed-screenshot-manifest.json`.
+The final unfocused04 image has SHA256
+`3e69d6a171d7c6f466200e7a92ab221c6ca49d84c2afb6010966263fa71d9d7c`.
+These are captured proposals, not uploaded/approved Play listing changes.
+The temporary
+guest Tracking link for existing example shipment `LGT-CA66A99D` is issued through
+the normal owner action with no location and a one-day expiry; history and prior
+links remain intact. After capture, the normal owner action revokes the exact
+temporary link with200, logout returns200, and subsequent guest access returns401.
+The cleanup journal is `REVOKED_VERIFIED`; earlier links and shipment history are
+preserved. Final exact-head
+CI, unsigned package, signing, Internal/Closed Play and live publication remain
+open. The currently published Netlify deploy `6b142bb6c0cf9b59044efc67` at
+`4d68dcd` stays locked: publish only the reviewed production deploy after approval,
+without silently unlocking automatic publication. Follow the
+[Netlify release procedure](NETLIFY_RELEASE_VERIFICATION.md).
+
+The provider lists a December7,1:57:34 AM UTC PHYSICAL backup; this is a listed
+backup, not a performed restore or logical export. Three SMTP Keychain item
+names await owner text following macOS Accessibility denial. This does not prove
+that the credentials are missing; no credential replacement is implied.
+
+The managed local generation `local-20261207T102033589Z` refreshes all 143 existing
+example vehicles: 143 current fresh reports, one future route each, 141 synthetic
+locations and two preserved genuine phone locations. Independent repeated-run
+readback keeps report history/plan identities unchanged, preserves both genuine
+phone states and all three disposable native-test vehicle states, and finds no
+missing location provenance. Hosted examples remain a separate approved cutover.
+Receipts: `.local/release-20261206/examples-final/RESULT.json` and
+`.local/release-20261206/api/PUSH_REGISTRATION_RESULT.json`.
+
+The owner explicitly resumed emulator qualification, local Android packaging,
+Internal and Closed Alpha publication and web deployment after About and Android
+beta copy polish. This supersedes the earlier publication/build/push/CI holds for
+this combined cohort. Preserve exact target/source, CI, backup/recovery,
+security, signing and readback gates; no unrelated credential or provider change.
+
+- Latest remote main and production refs: `4d68dcdee5e677220c9eda1f996b682af8d0595c`
+  (PR53). The hosted ledger is327. Current Console inspection confirms Android
+  1.3.2/code15 available on both Internal and Closed Alpha, approved12-person
+  Closed list preserved and Ethiopia/United States unchanged. These supersede
+  the older baseline statements above.
+- Prepare the full qualified local cohort from `feat/pilot-launch-20261206`,
+  including migrations328–344, the workflow/layout/recovery/verification work,
+  shared About copy, browser access from the beta page and the already approved
+  email sender repair. Existing feature-branch history must be reconciled by
+  source contracts; old squashed commits are not blindly replayed.
+- Next Android selection:1.4.0/code16. Reconcile all affected tests and clean
+  fixture/SQL gates before the release CI and signed packaging. Run new native
+  permission/camera/location/push/App Links checks in the qualified emulator;
+  do not reuse installed15 evidence as16 acceptance.
+- Prepare compatible web/API and Android artifacts together. Stage Android
+  drafts, publish its compatible backend before testers receive16, then verify
+  the actual Play-installed bytes and Closed review/availability separately.
+- Replace affected shared listing images from the qualified installed candidate.
+  Preserve both tester lists, Closed enrollment and ET/US. Internal opt-in links
+  stay private. A roster count is not continuous opted-in participation.
+- Simulator retirement beyond GPS/phone and the special example-only marketing
+  staff role remain deferred by the owner's earlier decisions.
+
+Current preparation evidence is `.local/release-20261206/`. No new source has
+been published merely by updating this record.
+
+December 7 copy refinement stays in this cohort. Discovery explains how shared
+vehicle signals help select a vehicle for each load and serve customers. About
+uses the existing three audience tabs for the complete business, independent
+provider and fleet workflows, including privacy, current/future estimates,
+Tracking, team work and the different verification requirements. Its duplicate
+install row is removed. Signed-out phone navigation now exposes the existing
+More menu so Google Play remains reachable there. All three translated catalogs
+are updated. Focused copy/navigation checks passed29/29. Actual final web review passed8/8
+at desktop and320px; Expo reviewed all four languages and three audiences,
+including the final fact and signup action. That review repaired a native-only
+About action whose Link wrapper dropped its pressed-style callback; the actual
+action now retains its blue background, white text,48px minimum and correct
+signup destination. At that About-copy checkpoint, native gates passed696/696 tests, types, lint and
+1,079/1,079 translation keys. The canonical Android export and source-map audit
+are recorded; installed-build acceptance and complete release gates remain
+required. This copy refinement does not change the deferred scope above.
+
 ## Next combined batch
 
+### December 6 task layout extension
+
+Latest owner instruction applies the focused Tracking organization to other
+mixed-job, long-scroll pages. Review all route/screen implementations and reuse
+unchanged evidence where valid; fix confirmed clutter in admin account and
+Tracking records, public provider profiles, document history/submission,
+business Team management and native fleet editing. Preserve APIs, permissions,
+pagination/return context, source/map selection, drafts and uncertain-write
+checkpoints. Do not hide urgent approval, activation or incident decisions.
+Record actual changed browser/Expo outcomes separately from source inventory.
+This extends the held local candidate; no release build or production operation
+is authorized by the layout request.
+
+The [task-layout review](TASK_LAYOUT_REVIEW_2026-12-06.md) records85web/39mobile
+source entries separately from actual changed workflows. Final web 12/12,
+profile/admin/language 6/6 and settled-locale 2/2 passed; exact temporary fixtures
+are absent. The managed 143 refresh passed twice, preserving both real-phone
+observations. The full owner/staff web/Expo parity journey passed with exact cleanup. Final
+gates passed: 2,126 web/shared and 694 mobile tests, zero skips; web/mobile types,
+native lint and 1,079/1,079 translations. The source receipt covers 2,727 inputs
+and was checked unchanged after qualification. Installed Android and all
+publication remain held.
+
+
+
+### December 6 Tracking task layout and pilot confidence
+
+The owner rejected the long shipment-detail scroll. The held candidate now
+keeps reference/cargo, current/next action and a bounded map on the overview.
+Details, progress/proof, agreements, owner customer links and provider completion
+records use focused tasks with visible return paths. Unloading proof and owner
+approval remain together. Web owner/shared and provider screens and native owner/
+provider siblings retain their authorization and existing capabilities. Pending
+exits and unknown saves preserve state. A video-discovered stale provider
+Unloading projection now refreshes on an exact authorized hint/focus/manual read,
+without retrying writes or replacing active drafts.
+
+The [pilot review](PILOT_LAUNCH_REVIEW_2026-12-06.md) recommends a supported first
+brokerage and small driver cohort after the coordinated release gates. Actual
+local desktop/320px owner and full proof→approval→email→review recordings passed;
+provider role/camera recovery journeys passed. Final native/integrated checks
+are recorded in `.local/launch-pilot-confidence-20261206/`; installed Android
+remains a separate gate. Examples are refreshed and phone observations preserved.
+No new schema or product-policy change is introduced by this layout work.
+Existing production, commit/push/merge, remote CI, release-build and Play holds
+remain. Historical live/public evidence does not qualify this local candidate.
+
+
+### December 6 business verification decision
+
+The owner requires current approved business-owner National ID, business licence
+and business location proof for brokerage and enterprise SHIPPER workspaces.
+Transporter identity/business/location evidence remains optional and encouraged.
+The owner explicitly retained the separate additional-Live-vehicle authority
+safeguard. Migration 344 changes only the existing network activation predicate;
+web/native checklist, account recovery, managed examples, test fixtures and
+operator preparation are reconciled with that rule. Existing agreed Tracking,
+Support, relationship history and authorized security revocations remain
+available. [Local qualification](BUSINESS_VERIFICATION_POLICY_2026-12-06.md) passed: 2,067
+web/shared and 686 native tests without skips, types/lint/translations, 42 SQL
+rollback suites, actual web/Expo policy and recovery tasks, and fresh populated
+map readback. Receipts are under `.local/business-verification-policy-20261206/`.
+All 143 examples and both phone observations are preserved; disposable scopes
+are cleaned. Installed Android remains a separate held gate. Earlier licence-only broker
+and automatically active enterprise expectations are superseded. The existing
+production, push/merge, remote CI, release-build and Play holds remain in force.
+
+### December 6 additional first-customer pass
+
+The [additional review](FIRST_CUSTOMER_RECHECK_2026-12-06.md) repairs current and
+planned capacity recovery, strict acknowledgement checks, confirmed parent
+readback, same-assignment draft retention, compact search accessibility,
+business identity in licence forms and native Fleet Map return selection.
+No migration or product-policy change. Actual new-customer, driver/fleet,
+delivery and local backend continuity journeys passed. Final gates passed
+2,059 web/shared and 674 native tests without skips, types, native lint and
+translations. The 143 managed examples were refreshed/read back and actual phone
+observations preserved. Exact fixture teardown and final fresh projections
+passed. Installed Android acceptance and all existing release holds remain.
+
+### December 6 second whole platform review
+
+The additional [review](WHOLE_APP_RECHECK_2026-12-06_R2.md) repairs sibling business
+document forms, workspace creation, native Support/sharing recovery, pending
+task exits, Updates, temporary Auth errors, private file delivery, calendar
+validation, GPS setup, staff dialog composition, planned-route Tracking context
+and shared-shipment Back navigation. It adds no migration or product redesign.
+Local qualification is complete: 2,042 web/shared and 649 native tests passed
+without skips, types/lint/translations passed, affected actual web/Expo journeys
+and final fresh visual checks passed, and all 143 managed examples were read
+back with one future plan while preserving phone observations. Installed Android
+acceptance remains separate. The existing production,
+push/merge, build and Play hold continues. Use the
+[workflow verification procedure](WORKFLOW_VERIFICATION.md) to distinguish route
+coverage, saved outcomes, actual visual review and installed-device acceptance.
+
+### December 6 Tracking ownership follow-up
+
+Owner correction: only the shipment owner shares customer Tracking links;
+transporters and assigned drivers view the activity instead of sharing a second
+link with an owner already attached. Preserve unclaimed-shipment Add partner,
+provider agreement controls, and pending request/vehicle selection. The local
+candidate adds migration 340 and read-only, per-shipment access history for
+customer links and opposite-side account openings, with server timestamps,
+retry idempotency, 90-day cursor history and no link secrets or guessed customer
+identity. Proof delivery also rechecks permission after reading Storage. Web
+and mobile must qualify together; no hosted mutation or build is authorized by
+this local follow-up. See FEAT-TRK-001's December 6 section and the new focused
+Tracking test receipts for actual verification status.
+
+The local 340 transaction and post-apply SQL replay passed owner and entitled
+administrator issuance, provider/driver restrictions, removed issuer denial,
+expired or revoked access, exact same-vehicle shipment separation, explicit
+open idempotency through legacy shipment binding and provider acceptance, polling
+exclusion and cursor paging past 100 events. The manager keeps every active link
+within its saved-link limit, including an older link surrounded by 101 newer revoked
+links. The test also revokes that active link and verifies guest denial. Existing
+session links, single-partner and continuity terms SQL suites passed against the
+installed local migration. A separate synthetic fleet verified distinct fleet
+owner and assigned company driver openings, plus read and write denial after
+the driver lost Tracking permission. The 36 focused HTTP, service and refresh
+tests passed, including strict legacy projection compatibility. Local Supabase
+advisors reported existing findings outside the new schema and affected RPCs.
+The manually installed development SQL is verified separately from the local
+migration ledger, which still ends at 333. See
+[Tracking access SQL](../../tests/sql/tracking-access-activity.sql) and
+[NR-90](../SECURITY_REGRESSION_REGISTER.md#nr-90--shipment-operation-allowed-customer-link-issuance).
+
+### December 6 API and database recheck
+
+The owner's additional screen-by-screen repeat pass inventories 85 Next page
+entries, 39 Expo screens and 251 API route files. Its source inventory, settled
+browser journeys, synthetic write/recovery scenarios and device limitations are
+tracked separately in `.local/whole-app-recheck-20261206`. It restores the
+existing read-only **Shippers & brokers** directory for providers, including
+unassigned fleet drivers, without allowing provider-initiated connection
+requests. Discovery aliases retain their directory intent and repeated Dispatch
+filters survive compatibility navigation. Shipment-to-Tracking retries validate
+the exact shipment/workspace instead of becoming permanently disabled after an
+uncertain response. Bounded editors keep their Close and Cancel controls
+reachable; business personal edits preserve save progress and focus return.
+
+The pass also repairs verification drafts crossing document subjects and
+translated compact navigation. These are local candidate changes. No deployed
+web version, signed Android artifact or Play availability is implied by a
+source audit or a browser screenshot. Production and packaging remain held.
+
+The subsequent local screens and API review includes migrations 341 through 343.
+Normal capacity reports no longer accept an old photo attachment. The current
+trip camera workflow still saves its own authorized image and history stays in
+place. Verified personal shipment owners can register for eligible alerts on
+their own Support conversations. Existing membership, session, staff and
+recipient restrictions still apply. No push was sent.
+
+Mobile Auth now distinguishes temporary failures from revoked access. The app
+can retry its saved sign-in after a temporary failure without authorizing an
+expired actor. If upstream Auth rotated credentials while account validation
+was temporarily unavailable, the next retry can recover the active token pair.
+The hosted services, app bundle and Play tracks are untouched by this local pass.
+
+Manage partners now requests eight connections at a time, showing pending and
+accepted relationships before past requests. Authorized vehicle sharing and
+Tracking handoffs can reach accepted relationships beyond the old 100-record
+ceiling. The private pages resolve the current workspace and membership
+revision. Existing unpaginated clients and public Discovery keep their existing
+responses. A rollback-protected development fixture verified 221 relationships,
+117 accepted partners and exact workspace isolation against migration 343.
+
+
 The owner requested one batch and a hands-on visual review of the affected workflows. Reconcile the final decisions, fix issues found in web and Android, and verify the API and database outcomes before packaging. Bind hosted and Play approval to the exact candidate after these checks.
+
+Local Tracking qualification receipts: full web/shared quality passed 1,994 tests
+with local Mailpit and protocol loopback enabled, plus 17 final UI/lifecycle
+checks after the duplicate sibling-key repair; full mobile passed 629 tests.
+Web/mobile TypeScript, focused native ESLint and workflow validation passed.
+The owner/provider/guest browser journey passed at desktop and 320 px, including
+current external-party/load-owner wording. Expo passed the same actual role
+journey and Amharic 320 px layout. Installed Android API 35 passed actual OTP sign-in, exact assigned-shipment
+entry, Activity, physical Back, and one additional driver opening after a real
+Home-to-foreground return. The final browser replay passed loading/unloading
+camera proof, private image decode, owner approval, completion email, review
+persistence and duplicate-review denial. Pending request refreshes and customer
+link dialog return retain exactly one vehicle-request panel. Evidence is in
+`.local/tracking-link-activity/{MOBILE.md,SCREEN-AUDIT.md}`. The owned emulator,
+Metro and browser workers are closed; the normal local web/database stay ready.
+
+The latest local example refresh is `local-20261206T214813016Z`: two applications
+of the same generation passed. Readback confirms
+143 fresh reports and locations, exactly one upcoming route for each managed
+vehicle, 141 freshly simulated locations, no missing source provenance, and zero
+excess plans. Existing actual phone observations and saved histories remain
+intact. No artificial historical customer-opening records were seeded.
 
 The next local Android candidate is 1.3.2 (15). The earlier code 14 bundle is
 already in Closed Alpha review. Keep the existing Closed enrollment in place
@@ -37,7 +648,8 @@ or platform staff login. The alias list and exact relationship snapshot are in
 the protected local production roster. The app work resumed after the roster
 handoff.
 
-Local schema 327 contains migrations 313–327. The December 4 refresh recorded
+The December 4 local schema rehearsal contained migrations 313–328, including
+shipment-linked Support. Later local rehearsals are recorded below. That refresh recorded
 143 managed vehicle reports and verified the populated brokerage and enterprise
 scenarios. Directory, example visibility, saved-lane and Tracking continuity
 SQL passed against that local schema in rollback-only tests. Hosted refresh
@@ -55,6 +667,13 @@ selections and revoked eligibility. The same directory query fell from 9.4 to
 an isolated Featured programme in roughly two seconds per request, then scheduled
 and disabled its sponsor. The full Admin and Staff permission scenario passed
 in the same browser. These are local timings.
+
+The December 5 launch recheck rolled back a 5,000-vehicle synthetic market
+after the database scale gates passed. The unfiltered first Capacity page took
+about 1.0 second and the route match about 2.0 seconds. Expanding one synthetic
+fleet with 5,015 vehicles took about 3.4 seconds and returned 1.1 MB. This is a
+single-query local measurement. Record a separate representative fleet detail
+and concurrency check before depending on that workflow at higher traffic.
 
 The Dispatch review reproduced a mobile capacity save whose response arrived
 after the client had stopped waiting. The editor now keeps the draft and reads
@@ -76,6 +695,14 @@ candidate verification before the Play release.
 
 | Decision | State and acceptance evidence to carry forward |
 | --- | --- |
+| Repeat full-screen and localization audit | Recheck every web and Expo screen entry and its interactions, fixing confirmed defects while retaining current role and privacy rules. Include missing/failed-page recovery, More-menu focus and translated accessible names, bounded lifecycle and Support return paths, native focused-task Back, saved-selection acknowledgements, localized feedback and narrow translated layouts. Source census and actual browser/device evidence are recorded separately in `.local/screen-recheck-3`. Keep this work local until the remaining qualification and owner release gates pass. |
+| Camera-only Capacity photos | Apply migration 329 before the web and Android clients. The assignment- and route-scoped camera attempt expires after five minutes. The buyer sees the derived proximity result when the fresh reading matches the driver's reported area. Keep historical and synthetic photos readable without a new verification badge. Exercise a matching capture, an outside-area rejection with the request still pending, a camera-only result, and grant revocation. Recheck camera and foreground location on the installed signed Play build. |
+| December 5 pilot workflow corrections | Include Dispatch-to-Tracking city and exact vehicle handoff with retry, clear pending and completed states, driver recovery after a delay, direct business-licence submission with consistent review and expiry status, preview-only actions on example providers, and Support cases linked to an authorized shipment with a saved resolution. Returning to completed guest Tracking rechecks revocation. Support preserves transporter, captured owner, and selected business workspace authority through case creation. Apply migration 328 before these clients. Recheck the brokerage, fleet, driver, recipient, and Support journeys on the exact hosted web and signed Android candidate. |
+| December 5 camera proof | Capacity photos and Tracking loading and unloading use a fresh camera session. Capacity compares eligible photos with the shared approximate vehicle area. Shipment milestones require the assigned driver's capture and work on status-only agreements. Historical proof retains its receipt and permissions. Verify camera permission and retry, cross-route and cross-shipment isolation, and compatibility with the signed Android candidate against migrations 329 and 330 before release. See [workflow edge cases](WORKFLOW_EDGE_CASES.md). |
+| December 5 map consistency and handoff review | Discover and Dispatch share the blue loading indicator on web and mobile. Discover preserves the same public results after a recoverable read failure and offers Retry. Both maps and public Tracking share accessible zoom controls on web. Discovery filters keep a draft until applied, and the mobile Dispatch summary names its selected configurations. See the [workflow edge case register](WORKFLOW_EDGE_CASES.md). |
+| December 5 guest Dispatch and map filters | The signed-out Dispatch heading explains the example network and points to the existing Sign in action. Remove the signup footer from that preview and keep signed-in return navigation. Give Discover a visible example-visibility control. Keep results behind the filter dialog and retain search, filters, and selection on dismissal. Use a light backdrop on both maps and keep departure and arrival dates and 12-hour clocks readable on phone and desktop. Verify these interactions against refreshed examples before packaging. |
+| December 5 network and vehicle actions | **Add to Network** belongs to the provider card or full profile. **Dispatch Vehicle** belongs to a selected vehicle or an eligible route. Guests start at sign-in, and a signed-in user's workspace checks the requested provider, vehicle access and role permissions. An example action opens the user's own workspace without carrying a sample account or vehicle into the operation. This replaces the earlier shared connection label for both levels. |
+| December 5 partner, Featured, Tracking and Support follow-through | Include the selected transporter through business signup, explicit two-way partner links with existing Network permissions, and Featured example map links scoped to matching vehicles. Provider Tracking history can page and find older shipments by reference. A refreshed manager clears revoked one-time link credentials. Support retains the exact authorized Tracking interruption and shows the closure in the open chat. Migrations 331–333 passed local rollback rehearsals and were applied locally. Recheck invite entry and sharing in the Play-installed candidate and the GPS interruption handoff in its continuity environment. |
 | Negotiated Tracking continuity | Integrated into the local combined batch from [the original feature branch](https://github.com/falmata-tech/loadgistic/tree/feat/tracking-continuity). Migrations 305–309 were skipped in the live release. The rebased change uses 318–322, passed rollback rehearsals against schema 312 and was then applied to the local development stack. Keep the scheduler/proposal flag off until reviewed. Active tracker assignment protections and scoped location behavior take effect with the schema. Qualify per-agreement consent, missed reporting, multiple shipments, staff review and recovery on the exact candidate. |
 | Specific response to suspected freight fraud | [Tracking continuity's spec](../../specs/features/FEAT-TRK-001.md) records authority referral and voluntary sightings as an open workflow with case-based authorization, limited disclosure and a private review trail. Lost connectivity alone does not establish fraud. |
 | Web links into Android | Candidate source covers business and provider Tracking lists and details, business Account, support and fleet detail. Focused manifest, email-code return, workspace, role and Back tests passed. Verify cold and warm links in the installed signed candidate and preserve web-only operator destinations. |
@@ -85,10 +712,41 @@ candidate verification before the Play release.
 | Discover Transporters | Replaces the previous tab label. Grow the selected operator marker, provide a clear close action, and reveal smaller owned-vehicle markers. Use one connection action and a short explanation when a visitor tries private dispatch signals. Show preferred coverage without exposing current location or trips. |
 | Discover inclusion and public Dispatch separation | Eligible operating transporters get one canonical listing without turning on public capacity or publishing a full profile. Keep account restrictions, private reviewer scope, chosen contact disclosure and ordinary listing safeguards. The signed-out Dispatch preview accepts only verified example capacity. Ordinary capacity and live shipment signals use private grants and signed-in workspaces. |
 | Dispatch Vehicles | Replaces the previous dispatch tab label. Compare current, upcoming, and preferred coverage independently. Test direction, reverse matching, intermediate stops, radius coverage and a selected subset of connected providers. Remove Full from the dispatch filter picker while preserving existing saved values and vehicle states. |
+| Saved lanes | Preserve reusable Dispatch criteria, including available space, vehicle city, verification, and photo age, across web and app. Reopen in the owning workspace and run a fresh search. Dates, device coordinates and selected vehicle IDs remain part of the current search. Migration 337 extends the existing workspace-authorized allowlist. The shared API rejects unknown fields and non-string filter values. |
 | First-use examples | Offer a separate public-data example preview to signed-in businesses and transport providers. Keep new real networks empty and preserve normal invitations and grants. Verify that opening a preview creates no relationship, shipment, or private request. Use existing connected local example roles for rehearsal. |
 | Owner-managed example cohort and visibility | Added after the discovery and dispatch work. Inventory the exact marked production and local accounts and their provider, vehicle, business, staff and private reviewer roles. Reconcile ownership and authored data before changing credentials or publication. Give owner-operated identities distinct aliases under the approved mailbox and require normal proof of mailbox access. Keep privileged review and automated fixture identities bounded to their purpose. Make trusted example provenance available to the app and fixtures. Test the user preference to hide examples across discovery, dispatch, partner lists and other relevant surfaces, including existing example relationships. Preserve real records, grants and historical Tracking. Keep audit and delivery receipts separate from user-visible example data. |
 | Featured and entry navigation | Restore the desktop sponsor section and test active, missing, and disabled schedules with permitted Admin and Staff. Show Install to desktop on desktop and the official Play closed-test badge where there is room. Use the transporter wording for drivers joining through web sign-in. |
-| Android Internal and Closed tracks | Qualify one locally signed bundle, verify both allowlists against the approved 12-person roster, distribute Internal privately and reuse the approved artifact for Closed Alpha in Ethiopia and the United States. Preserve continuous Closed enrollment. Compare every Play screenshot with the candidate and verify both tester-facing listings. Visitor web badge uses Closed opt-in. The Install page also links to the canonical listing for enrolled testers. A signed-out check returned 404 for both variants of the listing URL. See [the Play release procedure](GOOGLE_PLAY_SETUP.md#internal-and-closed-release-workflow). |
+| Android Internal and Closed tracks | Qualify one locally signed bundle, verify both allowlists against the approved 12-person roster, distribute Internal privately and reuse the approved artifact for Closed Alpha in Ethiopia and the United States. Preserve continuous Closed enrollment. Compare every Play screenshot with the candidate and verify both tester-facing listings. Share the opt-in link with approved testers. See [the Play release procedure](GOOGLE_PLAY_SETUP.md#internal-and-closed-release-workflow). |
+| Public Android testing requests | **Get it on Google Play** opens the Android beta invitation form in the Loadgistic web shell. Explain the initial goal of up to 100 testers and how selected applicants receive their invitations. Retain the equally sized desktop install control. Deliver valid submissions to the developer inbox and add approved testers through Play Console. Verify a hosted request against the configured delivery provider when releasing this batch. |
+| Driver reporting workspace visual pass | Keep the reported space and freshness in a compact strip above the map. Use the editor and vehicle workspace for vehicle details. Give publishing drivers current capacity and fleet-managed drivers duty status within the signal controls. Check shared map colors, route line patterns, location, preferred coverage and photo reachability, dialog focus, saved readback, and narrow phone layout on populated web and mobile driver workspaces. Installed Android device behavior remains a release verification step. |
+| Driver signal review and mobile navigation | The driver layout gives signal actions equal weight and opens saved details before Edit. Map controls open the matching signal review. Explain private visibility with **Who can see it?** and offer management where the role can manage connections. Keep role-specific global destinations in the bottom bar and More. Keep legitimate workspace tabs, including **Discover Transporters** and **Dispatch Vehicles** for brokers, within the workspace. Provider Network remains the place for existing broker/shipper connections and invitations. |
+| Fleet management and signup | **Manage vehicles** stays the fleet owner's workspace for the roster, assignment and vehicle records. Check fleet search across pages, Live/Draft and Reported space only, preserved return filters, a 320px tab bar and the exact vehicle in Start Tracking. Fleet organization provisioning through the legacy public signup command is denied on both clients. Standard transporter signup and the first unreviewed vehicle remain available. The existing reviewed authority gate controls additional Live vehicles. A self-serve company application and approval flow is separate work. |
+| Focused records across web and mobile | Business Tracking separates the collection, selected shipment, create form and shared shipments. Progress, link management and review open from the selected shipment. Guest Tracking has a separate status timeline. Apply the same focused-task rule to provider Tracking, verification, fleet sharing, Support, workspace creation, and Admin Operations, GPS, Featured and privacy. The source review covers all web and Expo entries. Check nested dialog Escape and focus return, and separate narrow Tracking map labels without moving their route anchors. Keep browser evidence separate from installed Android checks and qualify the exact release candidate. |
+| Standalone Manage partners | Use the existing Network route as the relationship workspace for eligible businesses and transport providers. Business users find new providers in Discover Transporters. Preserve the connection request for a specific provider, accepted connections, invitations, provider vehicle sharing, role restrictions and old links. Shared vehicles opens Dispatch Vehicles filtered to the selected provider, with a clear return to Manage partners. |
+| Interaction and structured-data audit | Qualify city catalog selection and failure/retry on both clients, canonical office city persistence, reusable saved-lane filters and exact workspace application, and journey-time validation. Recheck the full action through authorization, save, readback, recovery and the next actor. The follow-up source audit includes all web and Expo entries and their shared interaction components. Include committed workspace-edit recovery, permission changes in Connections and Tracking Team access, provider upload confirmation, Add driver/vehicle draft retention and operator queue return context. Keep browser-tested cases separate from source coverage and installed Android Back/lifecycle checks. Include local migration rehearsals 336 and 337. Production migration and installed candidate acceptance remain release gates. |
+| Signed-in vehicle actions | In a shared vehicle's private detail, show Call and Start Tracking to authorized planners. A whole-vehicle action opens a draft for the verified physical vehicle with blank shipment cities. A current or planned trip action carries its exact route. Discovery uses the public contact and rechecks access before private actions. Retain Dispatch Vehicle for signed-out visitors. |
+| Exclusive vehicle sharing | Apply migrations 334 and 335 before clients. A transporter can limit an exact vehicle to one accepted business connection. Only the permitted recipient workspace sees the badge. Verify competing shares, older clients, permission changes, cleanup of a paused share, no badge in public Discovery or the example Dispatch map, and existing Tracking after revocation. |
+| Driver location paint | Use the Dispatch Vehicles blue outline and translucent fill on the driver's saved approximate location circle. Keep the source, age and radius visible. Verify web and Expo from the recorded position and a public preview. Native Android System UI stalled before current code loaded in the local AVD. Recheck the installed candidate. |
+| Transporter discovery detail and return | Place base city, reviewed documents and available history directly beneath transporter identity. Keep a labeled return action above the detail content. Verify vehicle-to-fleet and transporter-to-results returns at populated desktop and phone sizes, with selection and filters preserved. |
+| Gmail sender cutover | On December 6, the owner approved the standalone Supabase Auth SMTP change to `loadgistic.support@gmail.com` and held the live web release for further UI and experience checks. The exact Auth settings were saved and independently read back. The owner-controlled demo inbox received the test sign-in code from the new address. [Draft PR 55](https://github.com/falmata-tech/loadgistic/pull/55) at `a5e0769` passed exact-source CI. The Netlify transactional and form sender still requires a qualified web deployment on explicit release resumption. Verify application delivery separately after that change. |
+
+An earlier December 6 local rehearsal refreshed and read back all 143 managed example
+vehicles. Each then had two future trips; that route count is superseded by the
+later one-upcoming-route decision and refresh recorded above. Desktop and
+320-pixel browser checks exercised a real private share, its exclusive badge,
+and turning the badge off while keeping the grant. The rollback SQL exercised
+competing recipients, old clients, inactive eligibility, reassignment and
+revocation. Expo browser checks covered the private vehicle profile, the
+driver's blue area circle and the assignment return. The managed Android
+emulator stalled at System UI before the current bundle loaded.
+
+The local December 5 map review exercised guest and signed-in handoffs, exact
+current and planned Tracking route identifiers, example preference isolation,
+and filter apply and dismissal in desktop and phone Chromium and Expo. The
+Android development client preserved Discover results after Back and exercised
+the Dispatch weekday calendar, 12-hour clock, and system Back. MapLibre logged
+a view-resolution error during development startup, and the map and dialogs
+remained usable. Recheck startup in the signed Android candidate.
 
 ## Decisions excluded from the next batch
 
@@ -96,5 +754,38 @@ candidate verification before the Play release.
 - The example-only marketing staff role is deferred. The marketing agent can use the existing isolated local fixtures and scoped operator procedures.
 - The interactive mockup was withdrawn. The actual app received the scoped changes to discovery, private dispatch, and responsive panels.
 - Broker capacity reservation requests were superseded by transporter-maintained estimates. Keep current space, dated future reservations, preferred corridors, and agreed Tracking separate.
-- The duplicate broker Network nav item was superseded by Manage partners within Dispatch Vehicles. Provider Network remains its own workflow.
+- The earlier step that moved Manage partners into Dispatch Vehicles was superseded by the standalone partner workspace.
 - The existing place catalog was kept after the GeoNames comparison. New accepted location reports can resolve a nearby name from the already shared point. Historical generic labels can remain until a newer accepted report.
+
+## December 6 fleet-map and map-selection follow-up
+
+- Vehicles retains List as default and adds the owner's same-roster Map, with
+  same-map selection, explicit management, and exact-vehicle Tracking handoff.
+- Route and preferred-area display lanes must remain distinguishable and easily
+  selected on desktop and phone; approximate-location circles must not steal
+  route taps. Coordinate data, source consent and privacy radii remain intact.
+- Driver Home opens Current, Upcoming, Preferred and Vehicle Location from its
+  visible map signals. Inherited fleet coverage is route-based. Preferred route
+  or area saved for the vehicle and driver remains independently readable, with
+  editing governed by its existing authority. This uses the existing database
+  schema through migration 339.
+- Latest owner decision permits one current and one future planned route only.
+  Future percentages represent reserved space, never cargo loaded. Continue or
+  Start next remains explicit, with current-space confirmation and no automatic
+  shipment completion. Cargo-space proof belongs only to the current route.
+- Managed examples refresh locally with this contract. Ordinary legacy plans
+  retain their review/removal path and historical files remain stored.
+- Preparation and local verification only: production remains on hold.
+
+December 6 local verification completed for this follow-up: 1,978 web/shared
+tests passed with local Mailpit and protocol loopback enabled; source, specs,
+workflow validation and web TypeScript passed. The final mobile suite covers
+622 cases, with mobile TypeScript and focused lint recorded separately. Actual
+desktop/phone/Expo map taps and Android driver/fleet navigation are documented
+in `.local/screen-recheck-3`. The final managed refresh is
+`local-20261206T195237624Z`: 143 fresh reports, one upcoming route each, 141
+refreshed simulated locations and two preserved actual phone observations.
+That map-only pass needed no new migration and used schema 339. The subsequent
+Tracking ownership follow-up above installs migration 340 locally. The standard
+Vehicles chooser avoids dependence on Android's painted-marker accessibility
+tree. Production, signed builds and store publication remain held.

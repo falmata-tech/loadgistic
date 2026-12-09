@@ -25,7 +25,7 @@ test('Account shows saved facts, explicit editing, isolated tasks and reversible
    receipt.widths.push(width);
   }
   receipt.stage='NAVIGATION';await page.evaluate(()=>{(window as unknown as {savedShell:Element|null}).savedShell=document.querySelector('.unified-app-frame');});
-  await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'Network',exact:true}).click();await expect(page).toHaveURL(/\/app\/network/);await expect(page.locator('.unified-app-frame')).toBeVisible({timeout:30000});receipt.shellPreserved=await page.evaluate(()=>(window as unknown as {savedShell:Element|null}).savedShell===document.querySelector('.unified-app-frame'));expect(receipt.shellPreserved).toBe(true);
+  await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'Manage partners',exact:true}).click();await expect(page).toHaveURL(/\/app\/network/);await expect(page.locator('.unified-app-frame')).toBeVisible({timeout:30000});receipt.shellPreserved=await page.evaluate(()=>(window as unknown as {savedShell:Element|null}).savedShell===document.querySelector('.unified-app-frame'));expect(receipt.shellPreserved).toBe(true);
   receipt.stage='NETWORK_READ';const views=page.getByRole('tablist',{name:'Network views'});
   await expect(views.getByRole('tab',{name:'Find transporters'})).toHaveCount(0);
   await expect(views.getByRole('tab',{name:'Connections'})).toHaveAttribute('aria-selected','true');

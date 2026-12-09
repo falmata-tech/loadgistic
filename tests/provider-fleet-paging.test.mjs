@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {getSupabaseFleetDriverPage} from '../src/lib/fleet/supabase.js';
+import {fleetRosterFilters,fleetRosterParams,fleetVehicleMatches} from '../src/lib/fleet-roster.js';
+import {fleetReturnPath} from '../src/lib/fleet-navigation.js';
+import {paginateResults} from '../src/lib/pagination.js';
 
 async function withResponses(responses,run){
  const oldFetch=globalThis.fetch,oldUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,oldKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -58,4 +61,36 @@ test('a fleet outage is never disguised as an empty or recovered page',async()=>
  await withResponses([{status:503,body:{code:'PGRST000',message:'synthetic backend unavailable'}}],async calls=>{
   await assert.rejects(()=>getSupabaseFleetDriverPage({id:'owner'},{page:12}),/SUPABASE_FLEET_DRIVER_PAGE_FAILED/);assert.equal(calls.length,1);
  });
+});
+
+test('an owned vehicle on a later fleet page matches the same roster filters on web and mobile',()=>{
+ const ordinary=Array.from({length:15},(_,index)=>({number:`LG-VEH-${index}`,make:'Hino',model:'500',driver:'Aster',publication:'LIVE'}));
+ const target={number:'LG-VEH-Z15',plate:'AA-101',make:'Isuzu',model:'FTR',driver:'Saron',publication:'DRAFT'};
+ for(const query of ['lg-veh-z15','isuzu FTR','  saron  ftr  ','AA-101']){
+  const filters=fleetRosterFilters({query,publication:'DRAFT'});
+  assert.deepEqual(paginateResults([...ordinary,target].filter(vehicle=>fleetVehicleMatches(vehicle,filters)),{pageSize:10}).items,[target]);
+ }
+ assert.equal(fleetVehicleMatches(target,fleetRosterFilters({publication:'LIVE'})),false);
+ assert.deepEqual(fleetRosterFilters({query:['FTR'],publication:'FULL',space:'FALSE'}),{query:'',publication:'',space:''});
+});
+
+test('reported space includes saved Empty and Partial reports and excludes other vehicles',()=>{
+ const filters=fleetRosterFilters({space:'REPORTED'});
+ for(const capacityStatus of ['EMPTY','PARTIAL'])assert.equal(fleetVehicleMatches({capacityStatus},filters),true);
+ for(const capacityStatus of ['FULL','OFF_DUTY',null,undefined])assert.equal(fleetVehicleMatches({capacityStatus},filters),false);
+});
+
+test('a one-letter model suffix must match a whole token and not a letter inside another field',()=>{
+ const filters=fleetRosterFilters({query:'Isuzu Assignment B'});
+ assert.equal(fleetVehicleMatches({make:'Isuzu',model:'Assignment B'},filters),true);
+ assert.equal(fleetVehicleMatches({make:'Isuzu',model:'Assignment A',plate:'AABBCC'},filters),false);
+});
+
+test('fleet breadcrumbs carry bounded roster filters and page context',()=>{
+ const filters=fleetRosterFilters({query:'  Isuzu   Saron  ',publication:'LIVE',space:'REPORTED'});
+ const params=fleetRosterParams(filters,2);
+ assert.equal(String(params),'truckPage=2&vehicleQuery=Isuzu+Saron&publication=LIVE&space=REPORTED');
+ assert.equal(fleetReturnPath(`/app/home/vehicles?${params}&unknown=1`),`/app/home/vehicles?${params}`);
+ assert.equal(fleetReturnPath('/app/fleet?truckPage=-2&publication=FULL'),'/app/fleet');
+ assert.equal(fleetReturnPath('//external.example/fleet'),'/app/fleet');
 });

@@ -20,11 +20,14 @@ test('ranked profile results, company map scope and detailed modal filters work 
  const card=panel.locator('[data-result-kind="COMPANY"]').filter({hasText:company.title}).first();await card.getByRole('link',{name:'Show vehicles on map',exact:true}).click();
  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('provider')===company.handle);await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill(company.title);
  await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();await page.screenshot({path:info.outputPath('company-results.png'),scale:'css'});
+ const resultsBeforeFilters=await panel.locator('.capacity-result-card h3').allTextContents();
  await page.locator('.capacity-map-controls .capacity-filter-trigger').click();const dialog=page.getByRole('dialog',{name:'Vehicle filters',exact:true});await expect(dialog).toBeVisible();
+ await expect(page.locator('.leaflet-container')).toBeVisible();
+ expect(await panel.locator('.capacity-result-card h3').allTextContents()).toEqual(resultsBeforeFilters);
  await expect(dialog.getByRole('group',{name:'Vehicle availability',exact:true})).toBeVisible();await expect(dialog.getByRole('group',{name:'Vehicle type',exact:true})).toBeVisible();await expect(dialog.locator('[name="officeCity"]')).toHaveCount(0);
  await expect(dialog.locator('[name="resultKind"]')).toHaveCount(0);await dialog.locator('[data-filter-section="more"] summary').click();await dialog.getByLabel('Business License',{exact:true}).check();
  await dialog.getByLabel('Permission to use vehicle',{exact:true}).check();await page.screenshot({path:info.outputPath('document-filters.png'),scale:'css'});
- const backdrop=await dialog.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor);expect(backdrop).toBe('rgba(11, 29, 58, 0.24)');
+ const backdrop=await dialog.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor);expect(backdrop).toBe('rgba(11, 29, 58, 0.14)');
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();await expect(dialog).not.toBeVisible();
  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('ownerDocs')==='BUSINESS_LICENSE'&&url.searchParams.get('truckDocs')==='VEHICLE_AUTHORIZATION');
  const mapFilters=new URL(page.url()).searchParams;mapFilters.delete('view');mapFilters.set('routeScope','CURRENT');

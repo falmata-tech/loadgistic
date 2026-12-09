@@ -26,31 +26,37 @@ export function locationRing(item:CapacitySignal):LngLat[] {
  return close(points);
 }
 type CapacityPath={key:string;kind:'location'|'current'|'leg'|'regular';routeIndex?:number;points:LngLat[]};
-export function signalPaths(item:CapacitySignal,zoom:number):CapacityPath[] {
+type SignalLane={kind:'current'|'leg'|'regular';routeIndex?:number;points:LngLat[];closed?:boolean};
+export function displaySignalLanes<Lane extends SignalLane>(lanes:Lane[],zoom:number):Lane[] {
  // Pixel separation at world zoom can shift a signal hundreds of kilometres.
  // Keep ordinary lane spacing where feasible; cap actual corners under 1km.
  const laneZoom=signalLaneZoom(zoom),limit=signalLaneLimit(laneZoom);
+ const references:ReturnType<typeof project>[][]=[];
+ return lanes.map(lane=>{
+  const {kind,routeIndex=0,points,closed=false}=lane;
+  const offset=kind==='current'?-6:kind==='leg'&&routeIndex%2?-18:closed?12:6;
+  const pixels=offsetSignalPath(points.map(point=>project(point,laneZoom)),offset,closed,references,limit);
+  references.push(pixels);
+  return {...lane,points:pixels.map(point=>unproject(point,laneZoom))};
+ });
+}
+export function signalPaths(item:CapacitySignal,zoom:number):CapacityPath[] {
  const paths:CapacityPath[]=[],ring=locationRing(item);
  if(ring.length)paths.push({key:'location',kind:'location',points:ring});
- let reference:{x:number;y:number}[]=[];
+ const lanes:(SignalLane&{key:string})[]=[];
  if(item.currentVisible&&item.geometry==='ROUTE'&&item.currentPoints.length>=2){
   const points=coordinates(item.currentPoints);
-  reference=offsetSignalPath(points.map(p=>project(p,laneZoom)),-6,false,[],limit);
-  paths.push({key:'current:'+(item.currentRouteId||JSON.stringify(points)),kind:'current',points:reference.map(p=>unproject(p,laneZoom))});
+  lanes.push({key:'current:'+(item.currentRouteId||JSON.stringify(points)),kind:'current',points});
  }
- const references=reference.length?[reference]:[];
  for(const [routeIndex,leg] of (item.plannedLegs||[]).entries()){
   if(!item.currentVisible||leg.points.length<2)continue;
-  const pixels=offsetSignalPath(coordinates(leg.points).map(p=>project(p,laneZoom)),routeIndex%2?-18:6,false,references,limit);
-  references.push(pixels);
-  paths.push({key:'leg:'+(leg.routeId||JSON.stringify([leg.starts,leg.ends,coordinates(leg.points)])),kind:'leg',routeIndex,points:pixels.map(p=>unproject(p,laneZoom))});
+  const points=coordinates(leg.points);
+  lanes.push({key:'leg:'+(leg.routeId||JSON.stringify([leg.starts,leg.ends,points])),kind:'leg',routeIndex,points});
  }
  for(const [routeIndex,regular] of item.regular.entries()){const closed=regular.geometry==='RADIUS',points=coordinates(regular.points);if(points.length<(closed?3:2))continue;
-  const pixels=offsetSignalPath((closed?close(points):points).map(p=>project(p,laneZoom)),closed?12:6,closed,references,limit);
-  references.push(pixels);
-  paths.push({key:'regular:'+regular.geometry+':'+JSON.stringify(points),kind:'regular',routeIndex,points:pixels.map(p=>unproject(p,laneZoom))});
+  lanes.push({key:'regular:'+regular.geometry+':'+JSON.stringify(points),kind:'regular',routeIndex,points:closed?close(points):points,closed});
  }
- return paths;
+ return [...paths,...displaySignalLanes(lanes,zoom)];
 }
 export function plannedRouteBadge(points:LngLat[],index:number,zoom:number):LngLat|null {
  const point=routeBadgePoint(points.map(p=>{const {x,y}=project(p,zoom);return [x,y];}),index);

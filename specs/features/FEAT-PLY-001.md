@@ -120,6 +120,12 @@ revalidate collection without transferring consent or leases to another account.
 
 ## AC2 — Real account/data deletion
 
+Given a visitor opens the web deletion request on a phone or desktop\
+When they prepare to verify their email\
+Then the permanent consequence and verification action are visible first, with the full deletion scope and review policy available in an accessible disclosure\
+And a verification error uses the selected interface language and retains the entered email\
+And an expired receipt or a missing saved request returns them to email verification without reusing an old code.
+
 Given a person requests deletion from Account or the public deletion web page
 When their existing email is verified without creating an account
 Then a durable, idempotent deletion request is visible to authorized administrators
@@ -230,7 +236,8 @@ new Android signing approval before claiming reviewer business coverage.
 Given the preceding workflows are tested
 Then app and public policy explain actual data, optional permissions, responsible
 contact, deletion/retention, providers and authorized location sharing consistently
-And fixed UI text is covered in English, Amharic and Afaan Oromo
+And the shared location policy explains that new vehicle reports use a phone or GPS device, dated manual reports can remain in history, and the public dispatch preview shows example vehicles
+And fixed UI text is covered in English, Amharic, Afaan Oromo and Somali
 And app-content/Data Safety answers derive from inspected runtime/provider behavior
 And store artwork uses the existing approved identity and real app screenshots
 And feature artwork prioritizes a striking freight visual with only the brand

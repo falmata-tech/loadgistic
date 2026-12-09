@@ -1,4 +1,4 @@
-import {ClipboardCheck, Headphones, Home, Info, MapPinned, Network, Route, Sparkles, UserRound, Users} from 'lucide-react';
+import {ClipboardCheck, Headphones, Home, Info, MapPinned, Network, Route, Sparkles, Truck, UserRound, Users} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 
 export type SiteNavigationUser={
@@ -31,12 +31,14 @@ export function memberDestinations(user:SiteNavigationUser|null):SiteDestination
   {key:'account',href:accountHref(user),label:'Account',icon:UserRound}
  ];
  if(user.role==='CUSTOMER')return [
+  {key:'directory',href:'/app/network',label:'Manage partners',icon:Network},
   ...(user.trackingAllowed?[{key:'my-tracking',href:'/app/business/tracking',label:'Tracking',icon:ClipboardCheck}]:[]),
   {key:'account',href:accountHref(user),label:'Account',icon:UserRound}
  ];
  if(['DRIVER','TRANSPORTER'].includes(user.role))return [
   {key:'my-work',href:'/app/home',label:'Home',icon:Home},
-  {key:'directory',href:'/app/network',label:'Network',icon:Network},
+  ...(user.drivesTruck&&user.canManageFleet?[{key:'my-vehicles',href:'/app/home/vehicles',label:'Manage vehicles',icon:Truck}]:[]),
+  {key:'directory',href:'/app/network',label:'Manage partners',icon:Network},
   {key:'my-tracking',href:'/app/provider-shipments',label:'Tracking',icon:ClipboardCheck},
   {key:'support',href:'/app/support',label:'Support',icon:Headphones},
   {key:'account',href:accountHref(user),label:'Account',icon:UserRound}
@@ -59,13 +61,18 @@ export function memberDestinations(user:SiteNavigationUser|null):SiteDestination
 export function phonePrimaryDestinations(user:SiteNavigationUser|null):SiteDestination[]{
  if(!user)return visitorDestinations;
  const items=memberDestinations(user);
- if(personalCustomer(user))return [publicDestinations[0],...items];
+ if(personalCustomer(user))return [publicDestinations[0],items[0]];
  if(['DRIVER','TRANSPORTER'].includes(user.role))return [items.find(item=>item.key==='my-work'),items.find(item=>item.key==='directory'),items.find(item=>item.key==='my-tracking')].filter(Boolean) as SiteDestination[];
- if(user.role==='CUSTOMER')return [publicDestinations[0],items.find(item=>item.key==='my-tracking')].filter(Boolean) as SiteDestination[];
+ if(user.role==='CUSTOMER')return [publicDestinations[0],items.find(item=>item.key==='directory'),items.find(item=>item.key==='my-tracking')].filter(Boolean) as SiteDestination[];
+ if(user.role==='ADMIN'||user.role==='SUPPORT'){
+  const priority=user.role==='ADMIN'?['admin','accounts','reviews']:['support','accounts','reviews','featured-admin'];
+  return priority.flatMap(key=>items.filter(item=>item.key===key)).slice(0,3);
+ }
  return [publicDestinations[0],publicDestinations[1],items[0]].filter(Boolean) as SiteDestination[];
 }
 export function activeSiteDestination(path:string,user:SiteNavigationUser|null){
  const destinations=[...visitorDestinations,...memberDestinations(user)];
+ if((path==='/app/home/vehicles'||path.startsWith('/app/home/vehicles/')||path==='/app/fleet'||path.startsWith('/app/fleet/'))&&destinations.some(item=>item.key==='my-vehicles'))return 'my-vehicles';
  if(['DRIVER','TRANSPORTER'].includes(user?.role||'')&&(path==='/app/home'||path.startsWith('/app/home/')||path==='/app/fleet'||path.startsWith('/app/fleet/')))return 'my-work';
  if(path==='/')return 'capacity';
  if(path==='/shared-capacity'||path==='/app/shared-capacity')return 'capacity';

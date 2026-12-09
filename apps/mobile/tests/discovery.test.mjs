@@ -200,11 +200,13 @@ test('opening a private map link preserves the same route, estimate, permissions
  assert.equal(reads.length,2);
  for(const [index,{pathname,searchParams:p}]of reads.entries()){
   assert.equal(pathname,'/api/business-workspaces/synthetic-workspace/capacity');
-  for(const field of ['routeScope','minAvailablePercent','ownerDocs','driverDocs','truckDocs','directionMode','vehicleCategory','locationSource','stopOption','freshness','photoPresent','photoMaxAgeHours','origin','destinationPlaceRef'])assert.equal(p.get(field),raw[field],field);
+  for(const field of ['routeScope','minAvailablePercent','ownerDocs','driverDocs','truckDocs','directionMode','vehicleCategory','locationSource','stopOption','freshness','origin','destinationPlaceRef'])assert.equal(p.get(field),raw[field],field);
   assert.equal(p.get('departAfter'),'2026-12-05T06:30:00.000Z');assert.equal(p.get('arriveBy'),'2026-12-06T16:00:00.000Z');assert.equal(p.get('status'),'FULL,PARTIAL');
-  assert.equal(p.get('cursor'),index?'next':null);for(const key of ['loadType','actorId','destination','view'])assert.equal(p.has(key),false);
+  assert.equal(p.get('cursor'),index?'next':null);for(const key of ['loadType','actorId','destination','view','photoPresent','photoMaxAgeHours'])assert.equal(p.has(key),false);
  }
  const preview=initialPrivateCapacityFilters(raw,false);assert.equal(preview.photoPresent,undefined);assert.equal(preview.photoMaxAgeHours,undefined);
+ const current=initialPrivateCapacityFilters({...raw,routeScope:'CURRENT'},true);
+ assert.equal(current.photoPresent,'true');assert.equal(current.photoMaxAgeHours,'24');
  const numbered=initialPrivateCapacityFilters({vehicle:'lg-trk-f0102',origin:'Origin',destination:'Destination',destinationPlaceRef:'dest'},true);
  assert.equal(discoveryParams('',numbered).get('vehicle'),'LG-VEH-F0102');assert.equal(filterCount(numbered),3);
  assert.equal(peopleSearchFilters(numbered).vehicle,undefined);assert.equal(profileTruckFilters(numbered,{handle:'selected'}).vehicle,undefined);

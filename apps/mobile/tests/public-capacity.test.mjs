@@ -6,6 +6,12 @@ test('only available assigned trucks enter the projection; private contacts stay
  const page = parseCapacityPage({ items: [row('a', { contact_email: 'private@example.test' }), row('b', { status: 'FULL' }), row('c', { assigned_driver_first_name: '' })], hasMore: false });
  assert.equal(page.items.length, 1); assert.equal('contact_email' in page.items[0], false);
 });
+test('exclusive sharing uses only the literal private workspace flag',()=>{
+ const raw=exclusive_to_workspace=>({items:[row('vehicle',{exclusive_to_workspace,account_is_demo:true})],hasMore:false});
+ assert.equal(parseCapacityPage(raw(true)).items[0].exclusiveToWorkspace,undefined);
+ assert.equal(parseCapacityPage(raw(true),true).items[0].exclusiveToWorkspace,true);
+ for(const value of [undefined,false,'true',1])assert.equal(parseCapacityPage(raw(value),true).items[0].exclusiveToWorkspace,undefined);
+});
 test('vehicle details keep only explicit public callback phones and safe document metadata',()=>{
  const privateFields={assigned_driver_last_name:'Private surname',assigned_driver_user_id:'private-driver-id',provider_organization_id:'private-owner-id',owner_surname:'Private owner',contact_email:'private@example.test',email:'private-account@example.test',device_id:'private-device',installation_id:'private-installation',proof_storage_path:'supabase://verification/private-proof',document_number:'private-document',storage_path:'private-storage'};
  const badge={type:'DRIVER_IDENTITY',verified:true,expired:false,reviewedAt:'2026-10-22T12:30:00.000Z',expiresOn:'2027-10-22',...privateFields};

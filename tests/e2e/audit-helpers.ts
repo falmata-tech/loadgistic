@@ -133,14 +133,32 @@ export async function auditFleetDriver(service:any,owner:any,vehicleId:string){
  return {id,role:'DRIVER',driver_kind:'COMPANY',organization_id:owner.organization_id};
 }
 
-// Tracking opens its floating progress panel deliberately, keeping map space free.
+async function shipmentTaskLabel(page:any,message:string){
+ const language=await page.locator('.language-picker select').first().inputValue().catch(()=> 'en');
+ if(!['am','om','so'].includes(language))return message;
+ const catalog=JSON.parse(readFileSync('src/lib/i18n/messages/'+language+'.json','utf8'));return catalog[message]||message;
+}
+// Wait for the streamed task trigger before opening the current record task.
+// A one-shot visibility read can otherwise return before its markup arrives,
+// leaving callers trying to edit the still-closed, mounted dialog contents.
+export async function auditOpenShipmentTask(page:any,title:string,triggerTitle=title){
+ const label=await shipmentTaskLabel(page,title),dialog=page.getByRole('dialog',{name:label,exact:true});
+ if(await dialog.isVisible())return;
+ const trigger=page.getByRole('button',{name:await shipmentTaskLabel(page,triggerTitle),exact:true}).and(page.locator('[aria-haspopup="dialog"]'));
+ await expect(trigger).toBeVisible();
+ await trigger.click();await expect(dialog).toBeVisible();
+}
+export const auditOpenRecordTask=auditOpenShipmentTask;
+
 export async function auditOpenTrackingProgress(page:any){
  const controls=page.locator('.tracking-control-panel');
+ const task=page.getByRole('button',{name:await shipmentTaskLabel(page,'Tracking update'),exact:true});
+ await expect(controls.filter({visible:true}).or(task.filter({visible:true})).first()).toBeVisible();
+ if(!(await controls.isVisible()))await auditOpenShipmentTask(page,'Tracking update');
  await expect(controls).toBeVisible();
  await expect(page.getByTestId('tracking-map-workspace').locator('.tracking-progress-toggle')).toHaveCount(0);
  const toggle=controls.locator('button[aria-controls^="shipment-update-form-"]');
- await expect(toggle).toBeVisible();
- if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+ if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
  await expect(controls.locator('form.tracking-action-form')).toBeVisible();
 }
 

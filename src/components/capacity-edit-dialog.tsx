@@ -5,7 +5,7 @@ import {Localized,Text} from '@/components/localization';
 import React from 'react';
 import { X } from 'lucide-react';
 
-export function CapacityEditDialog({title,truck,busy,onClose,children}:{title:string;truck:string;busy:boolean;onClose:()=>void;children:React.ReactNode}){
+export function CapacityEditDialog({title,truck,busy,onClose,children,focusKey}:{title:string;truck:string;busy:boolean;onClose:()=>void;children:React.ReactNode;focusKey?:string}){
   const dialogRef=React.useRef(null as HTMLDialogElement|null);
   const titleId=React.useId();
   React.useEffect(()=>{
@@ -20,7 +20,11 @@ export function CapacityEditDialog({title,truck,busy,onClose,children}:{title:st
       if(trigger?.isConnected)trigger.focus({preventScroll:true});
     };
   },[]);
-  return <dialog ref={dialogRef} className="capacity-signal-dialog" aria-labelledby={titleId} aria-busy={busy} onCancel={event=>{event.preventDefault();if(!busy)onClose();}}>
+  React.useEffect(()=>{if(focusKey)dialogRef.current?.querySelector('h2')?.focus();},[focusKey]);
+  return <dialog ref={dialogRef} className="capacity-signal-dialog" aria-labelledby={titleId} aria-busy={busy} onCancel={event=>{
+    if(event.target!==event.currentTarget)return;
+    event.preventDefault();event.stopPropagation();if(!busy)onClose();
+  }}>
     <header className="capacity-signal-dialog-header"><div><h2 id={titleId} tabIndex={-1}><Text message={title}/></h2><p>{truck}</p></div><Localized as="button" copy={["aria-label"]} type="button" className="icon-button" aria-label="Close editor" disabled={busy} onClick={onClose}><X aria-hidden="true"/></Localized></header>
     {children}
   </dialog>;

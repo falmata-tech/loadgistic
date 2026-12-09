@@ -1,4 +1,5 @@
-import {networkReturnIntent,networkWorkspaceHref} from '../../../../src/lib/network-return-intent.js';
+import {networkAuthContinuation,networkPartnersIntent,networkReturnIntent,networkWorkspaceHref} from '../../../../src/lib/network-return-intent.js';
+import {partnerInviteFromFragment,partnerInvitePath} from '../../../../src/lib/partner-invite.js';
 import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {initialPrivateCapacityFilters,privateCapacityLinkFields} from '../api/discovery.ts';
 import {customerAppLinkHref,customerAppLinkTask,customerLinkUuid} from './customer-app-link.ts';
@@ -25,6 +26,9 @@ function customerWebsiteLink(route:string,params:URLSearchParams){
   if(!params.size)return customerAppLinkHref('/account','/support');
   if(params.size===1&&params.has('conversation'))return customerAppLinkHref('/account','/support-chat?'+new URLSearchParams({id:params.get('conversation')!}));
   if(params.size===2&&params.get('new')==='1'&&params.get('category')==='GPS_SETUP')return customerAppLinkHref('/account','/support?category=GPS_SETUP');
+  if(params.getAll('new').length===1&&params.get('new')==='1'&&params.get('category')==='LOAD_TRACKING'){
+   params.delete('new');return customerAppLinkHref('/account','/support?'+params);
+  }
   return unavailable;
  }
  const alias=workspaceAliases.get(route);
@@ -47,7 +51,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     if(/%(?:2f|5c|25)/i.test(inputPath)||/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(inputPath))return unavailable;
     const relative = path.startsWith('/') && !path.startsWith('//');
     const url = new URL(path, 'https://loadgistic.com');
-    if (url.username || url.password || url.hash && url.hash!=='#vehicle') return unavailable;
+    if (url.username || url.password) return unavailable;
     if (development && url.protocol === 'exp+loadgistic:' && url.hostname === 'expo-development-client') {
       if (url.hash || url.port || (url.pathname && url.pathname !== '/') || [...url.searchParams.keys()].join() !== 'url') return unavailable;
       const metro = new URL(url.searchParams.get('url') || '');
@@ -61,6 +65,12 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     else if (url.protocol === 'https:' && ['loadgistic.com', 'www.loadgistic.com'].includes(url.hostname) && !url.port) route = url.pathname;
     else return unavailable;
     route = route.replace(/\/$/, '') || '/';
+    if(route===partnerInvitePath){
+     const token=partnerInviteFromFragment(url.hash);
+     if(url.search)return unavailable;
+     return token?`${partnerInvitePath}?invite=${token}`:url.hash?unavailable:partnerInvitePath;
+    }
+    if(url.hash&&url.hash!=='#vehicle')return unavailable;
     // Only the link token is carried by a Tracking URL. The separate code is
     // entered in the screen; a link never grants access by itself.
     const trackingLink=route.match(/^\/track\/([A-Za-z0-9_-]{43})$/);
@@ -86,9 +96,22 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       route='/';params.set('view','private');
     }else if(route==='/app/network'||route==='/network'||route==='/directory'){
       // The active workspace decides whether this opens business partners or provider sharing.
-      if(entries.length){
-        if(entries.length!==1||entries[0][0]!=='q'||entries[0][1].length>120)return unavailable;
+      if(entries.length===1&&entries[0][0]==='q'&&entries[0][1].length<=120){
         params.set('q',entries[0][1]);
+      }else if(route!=='/directory'&&entries.length===1&&url.searchParams.get('start')==='broker'){
+        params.set('partners','find');
+      }else if(entries.length&&route!=='/directory'){
+        if(entries.every(([key])=>['partners','partnerQuery','workspace'].includes(key))){
+          const target=networkPartnersIntent('private',url.searchParams.get('partners')||'connections',url.searchParams.get('partnerQuery'),url.searchParams.get('workspace'));
+          if(!target)return unavailable;
+          for(const [key,value] of new URLSearchParams(target.slice(2)))if(key!=='view')params.set(key,value);
+        }else if(entries.every(([key])=>['view','vehicle'].includes(key))&&url.searchParams.get('view')==='vehicles'){
+          const vehicle=url.searchParams.get('vehicle');
+          if(vehicle&&!uuid.test(vehicle)&&!profileVehicleNumber(vehicle))return unavailable;
+          params.set('view','vehicles');if(vehicle)params.set('vehicle',profileVehicleNumber(vehicle)||vehicle.toLowerCase());
+        }else return unavailable;
+      }else if(entries.length){
+        return unavailable;
       }
       if(route==='/app/network')route='/network';
     }else if(route==='/login'){
@@ -97,7 +120,7 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       if(entries.length){
         if(new Set(entries.map(([key])=>key)).size!==entries.length||entries.some(([key])=>key!=='from'&&key!=='continue'))return unavailable;
         if(from==='shared-capacity')params.set('from','capacity');
-        else if(from&&['workspaces','tracking','support'].includes(from))params.set('from',from);
+        else if(from&&['workspaces','tracking','support','partner-invite'].includes(from))params.set('from',from);
         else return unavailable;
         if(url.searchParams.has('continue')){
           if(from!=='shared-capacity'||!target)return unavailable;
@@ -106,10 +129,14 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       }
     }else if(route==='/signup'){
       if(entries.length){
-        if(entries.length!==1||entries[0][0]!=='audience')return unavailable;
-        if(entries[0][1]==='BUSINESS')params.set('setup','business');
-        else if(entries[0][1]==='PROVIDER')params.set('setup','provider');
-        else return unavailable;
+        const keys=entries.map(([key])=>key),audience=url.searchParams.get('audience');
+        if(new Set(keys).size!==keys.length||keys.some(key=>!['audience','from','continue'].includes(key))||!['BUSINESS','PROVIDER'].includes(audience||''))return unavailable;
+        params.set('setup',audience==='BUSINESS'?'business':'provider');
+        if(keys.length>1){
+          const target=networkAuthContinuation(audience,url.searchParams.get('from'),url.searchParams.get('continue'));
+          if(!target)return unavailable;
+          params.set('from','capacity');params.set('continue',target);
+        }
       }
     }else if(route==='/workspaces'&&entries.length){
       const keys=entries.map(([key])=>key),start=url.searchParams.get('start');
@@ -140,12 +167,14 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       if(entries.length){
         const fields=entries.map(([key])=>key);
         const keys=fields.slice().sort().join(',');
-        if(keys!=='connection,workspace'&&keys!=='report,route,vehicleId,workspace'&&keys!=='route,vehicle,vehicleId,workspace')return unavailable;
+        if(!['connection,workspace','report,route,vehicleId,workspace','route,vehicle,vehicleId,workspace','report,vehicleId,workspace','vehicle,vehicleId,workspace'].includes(keys))return unavailable;
         for(const [key,value] of entries){
           if(key==='vehicle'){const number=profileVehicleNumber(value);if(!number)return unavailable;params.set(key,number);}
           else{if(!uuid.test(value))return unavailable;params.set(key,value.toLowerCase());}
         }
       }
+    } else if(route==='/business-account'){
+      return customerAppLinkHref('/account',route+(entries.length?'?'+url.searchParams:''));
     } else if(route==='/fleet'&&entries.length){
       return customerAppLinkTask(route+'?'+url.searchParams)||unavailable;
     } else if (recordRoutes.has(route)) {

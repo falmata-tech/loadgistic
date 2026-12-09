@@ -1,9 +1,11 @@
+import {writeFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 import {capacityMapColors} from '../../src/lib/capacity-status-presentation.js';
 import {capacityDetails,closeCapacityFilters} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity} from '../../src/lib/provider-capacity.js';
+import {mapInspectionMetrics,mapInspectionStable} from '../../scripts/lib/map-inspection-metrics.mjs';
 
 test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes separately tappable',async({page}:{page:any},info:any)=>{
   test.setTimeout(120000);
@@ -109,15 +111,30 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
     // SVG rounding may consume a pixel of the 12px model clearance.
     expect(geometry.minimum,'separation along the shared leg, not an unrelated exposed segment').toBeGreaterThanOrEqual(10);
     expect(geometry.target,'both shared strokes need an unobscured test point').toBeTruthy();
+    const cameraSnapshot=()=>page.evaluate(()=>{
+      const proxy=document.querySelector<HTMLElement>('.leaflet-proxy'),route=document.querySelector<SVGPathElement>('.map-current-route'),pane=document.querySelector<HTMLElement>('.leaflet-map-pane'),map=document.querySelector('.public-capacity-map .leaflet-container');
+      if(!proxy||!route||!pane||!map)return null;
+      const matrixOf=(element:Element)=>{const value=getComputedStyle(element).transform;return new DOMMatrixReadOnly(value==='none'?'matrix(1,0,0,1,0,0)':value);};
+      const transform=matrixOf(proxy),position=matrixOf(pane),matrix=route.getScreenCTM();if(!matrix)return null;
+      const point=route.getPointAtLength(route.getTotalLength()*.4).matrixTransform(matrix),end=route.getPointAtLength(route.getTotalLength()*.8).matrixTransform(matrix),box=route.getBoundingClientRect(),mapBox=map.getBoundingClientRect();
+      return {proxy:[transform.a,transform.e,transform.f],anchor:[point.x,point.y],endAnchor:[end.x,end.y],routeBox:[box.x,box.y,box.width,box.height],pane:[position.e,position.f],mapSize:[mapBox.width,mapBox.height]};
+    });
     for(const [selector,key,label] of [['.map-current-route','planned','Current route'],['.map-regular-corridor','preferred','Preferred route']]){
-      const cameraBefore=await page.locator('.leaflet-proxy').getAttribute('style');
+      const before=await cameraSnapshot().catch(()=>null);let opened:Awaited<ReturnType<typeof cameraSnapshot>>=null;
+      try{
+      expect(mapInspectionStable(before,before),'finite visible map geometry is required before signal inspection').toBe(true);
       const point=geometry.target[key];
       if(info.project.name.includes('mobile'))await page.touchscreen.tap(point.x,point.y);else await page.mouse.click(point.x,point.y);
       const panel=capacityDetails(page);
       await expect(panel.getByRole('heading',{level:3})).toHaveText(label);
+      opened=await cameraSnapshot();
       await panel.getByRole('button',{name:'Close map signal details'}).click();
-      await expect(page.locator('.leaflet-proxy'),'signal inspection must not become a double-tap zoom').toHaveAttribute('style',cameraBefore!);
+      await expect.poll(async()=>mapInspectionStable(before,await cameraSnapshot()),{message:'signal inspection preserves visible map geometry and must not become a double-tap zoom'}).toBe(true);
       await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
+      }finally{
+        const closed=await cameraSnapshot().catch(()=>null);
+        console.log('CI_MAP_INSPECTION_METRICS '+JSON.stringify(mapInspectionMetrics(zoom,key==='planned'?'CURRENT':'PREFERRED',before,opened,closed)));
+      }
     }
     await page.mouse.move(0,0);
     await page.screenshot({path:info.outputPath(`actual-shared-leg-${zoom}.png`),scale:'css'});
@@ -125,19 +142,53 @@ test('JAC X200 shared Dire Dawa–Shinile leg keeps Capacity and corridor routes
   // Consume inspection gestures only; ordinary background double-tap remains usable.
   const background=await page.evaluate(()=>{
     const box=document.querySelector('.public-capacity-map .leaflet-container')!.getBoundingClientRect();
+    // Signals deliberately accept taps up to 22px outside the visible stroke.
+    // A bare Leaflet DOM target can therefore still be a route inspection.
+    // Sample every <=4 screen pixels and keep 32px clearance, including rounding.
+    const signalPoints=Array.from(document.querySelectorAll<SVGPathElement>('.map-interactive-signal')).flatMap(path=>{
+      const matrix=path.getScreenCTM();if(!matrix)return[];
+      const length=path.getTotalLength(),steps=Math.max(1,Math.ceil(length*Math.hypot(matrix.a,matrix.b)/4));
+      return Array.from({length:steps+1},(_,index)=>{
+        const point=path.getPointAtLength(length*index/steps).matrixTransform(matrix);return{x:point.x,y:point.y};
+      });
+    });
+    if(!signalPoints.length)return null;
     for(const fx of [.2,.4,.6,.8])for(const fy of [.3,.5,.7,.8]){
       const point={x:Math.round(box.left+box.width*fx),y:Math.round(box.top+box.height*fy)};
       const target=document.elementFromPoint(point.x,point.y);
-      if(target?.closest('.leaflet-container')&&!target.closest('.leaflet-interactive,.leaflet-control,.leaflet-marker-icon,.map-info-bubble'))return point;
+      const clearance=signalPoints.reduce((nearest,signal)=>Math.min(nearest,Math.hypot(signal.x-point.x,signal.y-point.y)),Infinity);
+      if(clearance>=32&&target?.closest('.leaflet-container')&&!target.closest('.leaflet-interactive,.leaflet-control,.leaflet-marker-icon,.map-info-bubble'))return{...point,signalClearancePx:clearance};
     }
     return null;
   });
-  expect(background,'a real unobscured background zoom target').toBeTruthy();
+  expect(background,'a real unobscured background zoom target outside signal touch buffers').toBeTruthy();
   const zoomScale=()=>page.locator('.leaflet-proxy').evaluate((element:HTMLElement)=>Number(element.style.transform.match(/scale\(([\d.]+)\)/)?.[1]));
   const beforeBackground=await zoomScale();expect(beforeBackground).toBeGreaterThan(0);expect(beforeBackground).toBeLessThan(16384);
+  // Keep the ordinary gestures unchanged while retaining enough event evidence
+  // to distinguish a real background interception from touch timing in CI.
+  await page.evaluate(()=>{
+    const events:any[]=[];(window as any).__backgroundTouchDiagnostic=events;
+    for(const type of ['pointerdown','pointerup','touchstart','touchend','click','dblclick']){
+      for(const capture of [true,false])window.addEventListener(type,event=>{
+        if(events.length>=40)return;
+        const target=event.target instanceof Element?event.target:null;
+        if(!target?.closest('.public-capacity-map'))return;
+        const pointer=event as PointerEvent,mouse=event as MouseEvent;
+        events.push({type,capture,at:performance.now(),detail:mouse.detail,pointerType:pointer.pointerType,
+          defaultPrevented:event.defaultPrevented,trusted:event.isTrusted,target:target.tagName,
+          targetClass:target.getAttribute('class'),onSignal:Boolean(target.closest('.map-interactive-signal')),
+          onMap:Boolean(target.closest('.leaflet-container'))});
+      },{capture,passive:true});
+    }
+  });
   if(info.project.name.includes('mobile')){await page.touchscreen.tap(background!.x,background!.y);await page.touchscreen.tap(background!.x,background!.y);}
   else await page.mouse.dblclick(background!.x,background!.y);
-  await expect.poll(zoomScale).toBe(beforeBackground*2);
+  try{await expect(capacityDetails(page),'real background taps do not open a signal task').toHaveCount(0);await expect.poll(zoomScale).toBe(beforeBackground*2);}finally{
+    const events=await page.evaluate(()=>(window as any).__backgroundTouchDiagnostic||[]);
+    const diagnostic=info.outputPath('background-touch-diagnostic.json');
+    writeFileSync(diagnostic,JSON.stringify({background,beforeBackground,afterBackground:await zoomScale(),events},null,2)+'\n');
+    await info.attach('background-touch-diagnostic',{path:diagnostic,contentType:'application/json'});
+  }
   }finally{
     const routes=checked(await service.from('profile_routes').select('id').eq('provider_profile_id',actor.provider_profile_id));
     const capacities=vehicleId?checked(await service.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];

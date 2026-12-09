@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {canEditAccountDetails} from '../src/lib/account-details.js';
+import {historicalPublicFirstName} from '../src/lib/personal-identity.js';
 
 function load(path,ports){const exports={};const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{if(!(name in ports))throw Error(`UNEXPECTED_IMPORT:${name}`);return ports[name];},exports);return exports;}
 class NextResponse extends Response {static json(value,init){return Response.json(value,init);}static redirect(url,status){return new Response(null,{status,headers:{Location:String(url)}});}}
@@ -27,7 +29,9 @@ test('private own image preview authenticates the subject, permits limited owner
 });
 test('native account form preserves untouched hidden callback but keeps explicit empty intent and rejects duplicate markers',async()=>{
   const writes=[],actor={id:'owner',publicCallbackPhone:''};
-  const route=load('src/app/api/account/details/route.ts',{...common,'@/lib/auth':{getCurrentUser:async()=>actor},'@/lib/identity/account-details':{updateOwnAccountDetails:async(user,input)=>writes.push(input)}});
+  const route=load('src/app/api/account/details/route.ts',{...common,'@/lib/auth':{getCurrentUser:async()=>actor},
+    '@/lib/account-details.js':{canEditAccountDetails},'@/lib/personal-identity.js':{historicalPublicFirstName},
+    '@/lib/identity/account-details':{updateOwnAccountDetails:async(user,input)=>writes.push(input)}});
   const request=(fields,duplicate=false)=>{const form=new FormData();for(const [key,value]of Object.entries(fields))form.append(key,value);if(duplicate)form.append('publicCallbackChanged','1');return new Request('http://localhost/api/account/details',{method:'POST',body:form});};
   const input={firstName:'Aster',lastName:'',phone:'',publicCallbackPhone:''};
   assert.equal((await route.POST(request({...input,publicCallbackChanged:'0'}))).status,303);assert.equal('publicCallbackPhone'in writes[0],false);assert.equal('publicCallbackChanged'in writes[0],false);

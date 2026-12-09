@@ -6,65 +6,101 @@ import { AppLink } from '../components/app-link';
 import { foregroundTrackingDue } from '../location/tracking-area';
 import { FilePicker, PrivateFile, uploadBody, useFileSelection } from '../components/private-file';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, Text, View } from 'react-native';
-import { Redirect, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { AppState, Modal, Pressable, Text, View } from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { trackingLocationResult } from '../../../../src/lib/tracking-location-controls.js';
-import { TRACKING_JOURNEY } from '../../../../src/lib/tracking-progress.js';
+import { TRACKING_JOURNEY, trackingIssueRecovery } from '../../../../src/lib/tracking-progress.js';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
+import {useForegroundRefresh} from '../hooks/foreground-refresh';
+import {TRACKING_SESSION_REFRESH_INTERVAL_MS,trackingShipmentActiveStatus} from '../../../../src/lib/tracking-refresh-policy.js';
 import { currentTrackingLocation, statusLabel, type TrackingDetail } from '../api/tracking';
+import { ApiError } from '../api/response';
 import { captureCapacityLocation } from '../location/capture';
 import { privacyRadii } from '../location/privacy';
-import {PartialLoadWarning} from '../components/partial-load-warning';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
 import { Choices } from '../components/choices';
 import {TrackingWorkspace} from '../components/tracking-workspace';
 import {TrackingPartnerForm} from '../components/tracking-partner-form';
 import {TrackingShipmentLinks} from '../components/tracking-session-manager';
+import {TrackingActivityButton} from '../components/tracking-activity';
+import {useTrackingActivityOpen} from '../hooks/tracking-activity-open';
 import {TrackingDemoLabel} from '../components/tracking-demo-label';
 import {demoTrackingLabel,isDemoTrackingShipment} from '../../../../src/lib/demo-tracking-identity.js';
+import {ShipmentProofCamera,type ShipmentPhotoProof} from '../components/shipment-proof-camera';
+import {WorkspaceAction,WorkspaceFact,WorkspaceTaskHeader,WorkspaceTaskPane} from '../components/workspace-task';
+import {TrackingDetailTask} from '../components/tracking-detail-task';
+type ShipmentPanel='OVERVIEW'|'DETAILS'|'LOCATION'|'OWNER'|'AGREEMENT'|'HISTORY'|'COMPLETION';
 export default function ShipmentDetail() {
  const params = useLocalSearchParams<{ id?: string }>(), id = typeof params.id === 'string' ? params.id : '';
  const account = useAccount(), query = useAccountQuery<TrackingDetail>(`/api/mobile/shipments/${encodeURIComponent(id)}`);
  if (account.busy) return <Page><LoadingSpinner /></Page>;
  if (!account.session) return <Redirect href="/account" />;
- return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} data={query.data} reload={query.reload}/><ErrorText message={query.error}/></View>:<Page><ErrorText message={query.error}/>{!query.error&&<LoadingSpinner accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
+ return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} data={query.data} reload={query.reload} refresh={query.refresh}/><ErrorText message={query.error}/></View>:<Page><ErrorText message={query.error}/>{!query.error&&<LoadingSpinner accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
 }
-function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload: () => Promise<void> }) {
+function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail; reload: () => Promise<void>;refresh:()=>Promise<void> }) {
  const data={...receivedData,location:currentTrackingLocation(receivedData.location)};
  const {t,locale}=useLanguage();
- const proof = useFileSelection();
- const account = useAccount(), [selected, setSelected] = useState(''), [note, setNote] = useState(''),[appealReason,setAppealReason]=useState('');
+ const issueProof = useFileSelection(),[cameraProof,setCameraProof]=useState<ShipmentPhotoProof|null>(null);
+ const account = useAccount(), [choice, setChoice] = useState({stage:data.status,value:''}), [note, setNote] = useState(''),[appealReason,setAppealReason]=useState('');
+ const activityRecordError=useTrackingActivityOpen({shipmentId:data.id,ready:true});
+ if(choice.stage!==data.status){setChoice({stage:data.status,value:''});setNote('');setCameraProof(null);issueProof.setFile(null);}
+ const selected=choice.stage===data.status?choice.value:'';
+ const setSelected=(value:string)=>{setChoice({stage:data.status,value});setCameraProof(null);issueProof.setFile(null);setError('');};
+ const cameraStatus=selected==='LOADING'||selected==='UNLOADING'?selected:null;
+ const lock = useRef(false);
  const [showUpdate,setShowUpdate]=useState(false);
+ const [panel,setPanel]=useState<ShipmentPanel>('OVERVIEW'),[relatedBusy,setRelatedBusy]=useState(false),relatedLock=useRef(false);
+ const relatedChanged=useCallback((value:boolean)=>{relatedLock.current=value;setRelatedBusy(value);},[]);
+ const openTask=(value:ShipmentPanel)=>{if(!lock.current&&!relatedLock.current)setPanel(value);};
+ const editingUpdate=showUpdate&&data.nextStatuses.length>0;
  const [radius, setRadius] = useState(String(Math.min(10,data.location?.radius || 10))), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [feedbackAt, setFeedbackAt] = useState('STATUS');
- const lock = useRef(false), active = useRef(false), generation = useRef(0), lastAttempt = useRef(0), autoUpdate = useRef<() => void>(() => undefined);
- useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; generation.current++; }; }, []));
- useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') generation.current++; }); return () => listener.remove(); }, []);
+ // Read owner decisions while this record is visible; never interrupt a draft,
+ // camera task or related write. This does not send a status/location update.
+ useForegroundRefresh(refresh,trackingShipmentActiveStatus(data.status)&&!showUpdate&&!busy&&!relatedBusy,TRACKING_SESSION_REFRESH_INTERVAL_MS);
+ const active = useRef(false), generation = useRef(0), lastAttempt = useRef(0), autoUpdate = useRef<() => void>(() => undefined);
+ const clearIssueProof=issueProof.setFile;
+ const closeUpdate=useCallback(()=>{
+  if(lock.current)return;
+  setShowUpdate(false);setChoice({stage:data.status,value:''});setNote('');setCameraProof(null);clearIssueProof(null);setError('');
+ },[data.status,clearIssueProof]);
+ useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; generation.current++; setCameraProof(null); }; }, [setCameraProof]));
+ useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') {generation.current++;setCameraProof(null);} }); return () => listener.remove(); }, []);
  const visible = (version: number) => active.current && generation.current === version && AppState.currentState === 'active';
  const locationMode = data.mode === 'LOCATION_AND_STATUS';
  const usesGps = locationMode && (data.locationSource || data.location?.source) === 'GPS';
  const usesPhone = locationMode && !usesGps;
  const travelStep = locationMode && ['TO_PICKUP', 'IN_TRANSIT'].includes(selected);
  const needsLocation = usesPhone && travelStep;
- const validChoice = data.nextStatuses.includes(selected);
+ const assignedDriverSteps=['LOADING','UNLOADING',...(locationMode?['TO_PICKUP','IN_TRANSIT']:[])];
+ const selectable=data.nextStatuses.filter(status=>data.canLocate||!assignedDriverSteps.includes(status));
+ const validChoice=selectable.includes(selected);
+ const recovery=data.status==='ISSUE'?trackingIssueRecovery(data.events.map(event=>event.status),selectable):null;
  async function save(action: 'STATUS' | 'LOCATION') {
   if (lock.current || (action === 'LOCATION' && (!usesPhone || !data.canLocate)) ||
       (action === 'STATUS' && travelStep && !data.canLocate)) return;
   setFeedbackAt(action);
   if (action === 'STATUS' && (!validChoice || selected === 'ISSUE' && !note.trim())) { setError('Choose an available step. Add a note when reporting an issue.'); return; }
-  if(action==='STATUS'&&['LOADING','UNLOADING'].includes(selected)&&!proof.file){setError(t('Attach photo proof when recording loading or unloading.'));return;}
+  if(action==='STATUS'&&cameraStatus&&!cameraProof){setError(t('Take a fresh photo to record loading or unloading.'));return;}
   lock.current = true; setFeedbackAt(action); setBusy(true); setError(''); setMessage(''); const version = generation.current;
   try {
    const location = action === 'LOCATION' || action === 'STATUS' && needsLocation ? await captureCapacityLocation(Number(radius)) : undefined;
    // Never submit a late GPS fix after leaving the screen or locking the phone.
    if (!visible(version)) return;
-   const body = action === 'STATUS' ? { action, nextStatus: selected, note, ...(location ? { location } : {}) } : { action, location };
-   const result = await account.request(`/api/mobile/shipments/${data.id}`, action === 'STATUS' && proof.file && ['LOADING', 'UNLOADING', 'ISSUE'].includes(selected) ? uploadBody(body, proof.file) : body) as { recorded?: boolean; reason?: string };
+   const body = action === 'STATUS' ? { action, nextStatus: selected, note, ...(location ? { location } : {}), ...(cameraStatus&&cameraProof?{proofCaptureId:cameraProof.id}:{}) } : { action, location };
+   const file=action==='STATUS'?(cameraStatus?cameraProof?.file:selected==='ISSUE'?issueProof.file:null):null;
+   const result = await account.request(`/api/mobile/shipments/${data.id}`, file ? uploadBody(body,file) : body) as { recorded?: boolean; reason?: string };
    if (!visible(version)) return;
    setMessage(action === 'LOCATION' ? trackingLocationResult(result) === 'waiting' ? 'Your recent location is still current. You can update it again shortly.' : 'Approximate location saved.' : 'Status saved.');
-   if (action === 'STATUS') { setSelected(''); setNote(''); proof.setFile(null); setShowUpdate(false); }
+   if (action === 'STATUS') { setSelected(''); setNote(''); setShowUpdate(false); }
    await reload();
-  } catch (error) { if (visible(version)) setError(`${error instanceof Error ? error.message : 'Could not confirm the update.'} Refresh the shipment to check its saved state before trying again.`); }
+  } catch (error) {
+   if(!visible(version))return;
+   if(cameraStatus&&error instanceof ApiError&&['TRACKING_PROOF_CAPTURE_REQUIRED','TRACKING_PROOF_CAPTURE_EXPIRED','TRACKING_PROOF_CAPTURE_CHANGED'].includes(error.code)){
+    setCameraProof(null);setError(t(error.message));
+   }else setError(`${error instanceof Error ? error.message : 'Could not confirm the update.'} Refresh the shipment to check its saved state before trying again.`);
+  }
   finally { lock.current = false; setBusy(false); }
  }
  useEffect(() => { autoUpdate.current = () => {
@@ -79,35 +115,66 @@ function Shipment({ data:receivedData, reload }: { data: TrackingDetail; reload:
  }, []));
  async function appeal(){if(lock.current)return;lock.current=true;setBusy(true);setFeedbackAt('APPEAL');setError('');setMessage('');try{await account.request(`/api/mobile/shipments/${data.id}/appeal`,{reason:appealReason});await reload();setAppealReason('');setMessage('Your appeal is saved. The team can review this shipment and its proof.');}catch(error){setError(error instanceof Error?error.message:'Could not confirm the appeal. Refresh before trying again.');}finally{lock.current=false;setBusy(false);}}
  const feedback = <><ErrorText message={error} />{!!message && <Copy>{t(message)}</Copy>}</>;
- return <TrackingWorkspace presentation="provider" shipmentId={data.id} code={data.code} status={data.status} route={data.route} location={data.location} truck={data.publicTruck}><Button secondary message="Refresh shipment" onPress={()=>void reload()} busy={busy}/>
-  {data.status==='UNLOADING'&&<Card><Title message="Waiting for shipment owner approval"/>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="approval"/>}<Copy message="The shipment owner can approve unloading from their tracking page. If approval is delayed or disputed, ask our team to review."/>{data.canLocate&&!data.appeals?.some(item=>item.status==='OPEN')&&<><Field message="Explain the approval problem" value={appealReason} onChangeText={setAppealReason} multiline maxLength={1000} editable={!busy}/><Button message="Ask the team to review" busy={busy} disabled={appealReason.trim().length<5} onPress={()=>void appeal()}/></>}{data.appeals?.map(item=><View key={item.id}><Copy>{item.reason} · {t(item.status)}</Copy>{!!item.resolutionNote&&<Copy>{item.resolutionNote}</Copy>}</View>)}{feedbackAt==='APPEAL'&&feedback}</Card>}
-  {data.nextStatuses.length>0&&!showUpdate&&<Button secondary message="Tracking update" onPress={()=>setShowUpdate(true)}/>}
-  {feedbackAt==='STATUS'&&!showUpdate&&!!message&&<Copy>{t(message)}</Copy>}
-  {showUpdate&&data.nextStatuses.length>0&&<Card><Title message={"Tracking update"}/>
+ const updateTask=editingUpdate&&<Modal visible animationType="slide" onRequestClose={closeUpdate}><SafeAreaView accessibilityViewIsModal style={{flex:1,backgroundColor:palette.canvas}}><Page><WorkspaceTaskHeader title={t(validChoice?statusLabel(selected):'Tracking update')} subtitle={data.code} backMessage={validChoice?'Tracking update':'Overview'} disabled={busy} onBack={()=>{if(lock.current)return;if(validChoice)setSelected('');else closeUpdate();}}/><Card>
    {data.route.length>2&&<Copy message="Loading and unloading proof apply to the whole shipment."/>}
-   {TRACKING_JOURNEY.filter(status=>data.nextStatuses.includes(status)).map(status => {
-    return <Pressable key={status} accessibilityRole="radio" accessibilityLabel={t(statusLabel(status))} accessibilityState={{ checked: selected === status, disabled: busy }} disabled={busy} onPress={() => { setSelected(status); proof.setFile(null); setError(''); }} style={{ padding: 14, minHeight: 60, borderWidth: 1, borderRadius: 12, borderColor: selected === status ? palette.blue : palette.border, backgroundColor: selected === status ? '#eaf1ff' : '#fff' }}><Text style={{ color: palette.ink, fontSize: 16, fontWeight: '600' }}>{selected === status ? '● ' : ''}{t(statusLabel(status))}</Text></Pressable>;
+   {!data.canLocate&&data.nextStatuses.some(status=>status==='LOADING'||status==='UNLOADING')&&<Copy message="The assigned driver takes the photo and saves the step."/>}
+   {!validChoice&&TRACKING_JOURNEY.filter(status=>data.nextStatuses.includes(status)).map(status => {
+    const hint=!selectable.includes(status)?'Assigned Driver only':recovery?.last===status?'Last confirmed':recovery?.recommended===status?'Next':null;
+    const label=t(statusLabel(status)),disabled=busy||!selectable.includes(status);
+    return <Pressable key={status} accessibilityRole="radio" accessibilityLabel={hint?`${label}. ${t(hint)}`:label} accessibilityState={{ checked: selected === status, disabled }} disabled={disabled} onPress={() => setSelected(status)} style={{ padding: 14, minHeight: 60, gap:4, borderWidth: 1, borderRadius: 12, borderColor: selected === status ? palette.blue : palette.border, backgroundColor: selected === status ? '#eaf1ff' : '#fff' }}><Text style={{ color: palette.ink, fontSize: 16, fontWeight: '600' }}>{selected === status ? '● ' : ''}{label}</Text>{hint&&<Copy>{t(hint)}</Copy>}</Pressable>;
    })}
-   {data.nextStatuses.includes('ISSUE') && <Button secondary message="Report an issue" busy={busy} onPress={() => { setSelected('ISSUE'); proof.setFile(null); }} />}
-   {validChoice && <><Copy>{t('Selected: {status}',{status:t(statusLabel(selected))})}</Copy><Field label={t(selected === 'ISSUE' ? 'What happened? (required)' : 'Update note (optional)')} value={note} onChangeText={setNote} maxLength={1000} multiline editable={!busy} />
+   {!validChoice&&data.nextStatuses.includes('ISSUE') && <Button secondary message="Report an issue" busy={busy} onPress={() => setSelected('ISSUE')} />}
+   {validChoice && <><Field label={t(selected === 'ISSUE' ? 'What happened? (required)' : 'Update note (optional)')} value={note} onChangeText={setNote} maxLength={1000} multiline editable={!busy} />
     {travelStep && !usesPhone && !data.canLocate && <Copy message="Assigned Driver only"/>}
     {needsLocation && <Copy>{t(data.canLocate ? 'Saving this travel step also shares your approximate phone location.' : 'The assigned driver must save this travel step from their phone.')}</Copy>}
-    {['LOADING', 'UNLOADING', 'ISSUE'].includes(selected) && <>{selected==='ISSUE'?<Copy message="Photo proof (optional)"/>:<Copy message="Photo proof required"/>}<FilePicker imagesOnly file={proof.file} onChange={proof.setFile} disabled={busy} /></>}
-    <Button label={t('Save: {status}',{status:t(statusLabel(selected))})} busy={busy} disabled={travelStep && !data.canLocate} onPress={() => { void save('STATUS'); }} /></>}
+    {cameraStatus&&<><Copy message={cameraProof?'Photo ready':'Fresh photo required'}/><ShipmentProofCamera key={cameraStatus} shipmentId={data.id} status={cameraStatus} proof={cameraProof} onChange={setCameraProof} disabled={busy}/></>}
+    {selected==='ISSUE'&&<><Copy message="Photo proof (optional)"/><FilePicker imagesOnly file={issueProof.file} onChange={issueProof.setFile} disabled={busy}/></>}
+    <Button label={t('Save: {status}',{status:t(statusLabel(selected))})} busy={busy} disabled={travelStep&&!data.canLocate||Boolean(cameraStatus&&!cameraProof)} onPress={() => { void save('STATUS'); }} /></>}
    {feedbackAt === 'STATUS' && feedback}
-   <Button secondary message="Close" onPress={()=>{setShowUpdate(false);setSelected('');setNote('');proof.setFile(null);setError('');}}/>
-  </Card>}
-  {locationMode && <Card><Title message={"Approximate location"}/>{usesGps&&<Copy message="This shipment uses the vehicle’s GPS device for location."/>}<Copy>{data.location ? `${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}` : t('No location shared yet.')}</Copy>
-   {usesPhone && data.canLocate && data.nextStatuses.length > 0 && <><Copy message={"Location privacy"}/><Choices value={radius} options={privacyRadii.filter(value=>value<=10).map(value => ({ id: String(value), label: `${value} km radius` }))} onChange={setRadius} disabled={busy} /><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={() => { void save('LOCATION'); }} /></>}
-   {feedbackAt === 'LOCATION' && feedback}
-  </Card>}
-  <PartialLoadWarning value={data.partialLoadOwners}/>
-  <Card><Title message="Shipment details"/><Copy>{data.cargo}</Copy>{!!data.pickupDate&&<Copy>{t('Pickup: {date}',{date:formatWeekdayDate(data.pickupDate,locale)})}</Copy>}{!!data.deliveryDate&&<Copy>{t('Delivery: {date}',{date:formatWeekdayDate(data.deliveryDate,locale)})}</Copy>}</Card>
-  {data.canAddPartner?<TrackingPartnerForm shipmentId={data.id} reload={reload}/>:<Card><Title message="Shipment owner"/><Copy message="The shipment owner manages who can follow this shipment."/>
-   {data.recipients.filter(person=>person.owner).map(person=><View key={person.id}><Copy>{person.email}</Copy></View>)}
-   {data.deliveries.some(item=>item.status!=='SENT')&&<Copy message="The shipment owner's email is still awaiting delivery."/>}
-  </Card>}
-  {data.canRecover && <AppLink href={{ pathname: '/shipment-manage', params: { id: data.id } }} style={{ paddingVertical: 14, color: palette.blue }} message="Manage shipment"/>}
-  <TrackingShipmentLinks shipmentId={data.id}/><Card><Title message={"Update history"}/>{data.events.map(event => <View key={event.id} style={{ gap: 4, paddingVertical: 8 }}><Copy>{t(statusLabel(event.status))} · {formatDeviceDate(event.createdAt,locale)}</Copy>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="event"/>}{!!event.note && <Copy>{event.note}</Copy>}{event.hasProof && <PrivateFile label={t(isDemoTrackingShipment(data.id)?demoTrackingLabel('proof'):'View photo proof')} load={() => account.request(`/api/mobile/shipments/${data.id}/proof/${event.id}`)} />}</View>)}</Card>
- </TrackingWorkspace>;
+  </Card></Page></SafeAreaView></Modal>;
+ const blocked=busy||relatedBusy;
+ const leave=()=>{if(lock.current||relatedLock.current)return;if(router.canGoBack())router.back();else router.replace('/shipments');};
+ const overview=()=>openTask('OVERVIEW');
+ const completion=data.status==='UNLOADING'||['COMPLETED','CANCELLED'].includes(data.status)||Boolean(data.appeals?.length)||data.deliveries.some(item=>item.status!=='SENT');
+ const controls=<View style={{gap:10}}>
+  <WorkspaceTaskHeader title={data.code} backMessage="Tracking" disabled={blocked} onBack={leave}/>
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{data.nextStatuses.length>0&&<Button compact message="Tracking update" busy={busy} onPress={()=>{if(lock.current)return;setError('');setMessage('');setFeedbackAt('STATUS');setShowUpdate(true);}}/>}<Button compact secondary message="Refresh shipment" onPress={()=>void reload()} busy={busy}/></View>
+  {feedbackAt==='STATUS'&&!!message&&<Copy>{t(message)}</Copy>}
+ </View>;
+ const actions=<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button compact secondary message="Shipment details" disabled={blocked} onPress={()=>openTask('DETAILS')}/><Button compact secondary message="Shipment progress" disabled={blocked} onPress={()=>openTask('HISTORY')}/>{completion&&<Button compact secondary message="Completion record" disabled={blocked} onPress={()=>openTask('COMPLETION')}/>}</View>;
+ return <View style={{flex:1}}>
+  <WorkspaceTaskPane active={panel==='OVERVIEW'} fill><TrackingWorkspace presentation="provider" shipmentId={data.id} code={data.code} showReference={false} cargo={data.cargo} status={data.status} route={data.route} location={data.location} truck={data.publicTruck} recoveryNext={recovery?.recommended||undefined} providerControls={controls} overviewActions={actions}>
+   {data.status==='UNLOADING'&&data.canLocate&&!data.appeals?.some(item=>item.status==='OPEN')&&<Button compact secondary message="Ask the team to review" onPress={()=>openTask('COMPLETION')}/>}
+  </TrackingWorkspace></WorkspaceTaskPane>
+  <TrackingDetailTask active={panel==='DETAILS'} title="Shipment details" reference={data.code} disabled={blocked} onBack={overview}>
+   <WorkspaceFact message="Cargo" value={data.cargo}/>{!!data.pickupDate&&<WorkspaceFact message="Pickup" value={formatWeekdayDate(data.pickupDate,locale)}/ >}{!!data.deliveryDate&&<WorkspaceFact message="Delivery" value={formatWeekdayDate(data.deliveryDate,locale)}/ >}
+   {data.route.map((point,index)=><WorkspaceFact key={point.label+index} message={index===0?'Pickup city':index===data.route.length-1?'Delivery city':'Passing through city'} value={point.label}/>)}
+   {locationMode&&<WorkspaceAction message="Approximate location" icon="pin" onPress={()=>openTask('LOCATION')}/>}
+   <WorkspaceAction message="Shipment owner" icon="user" onPress={()=>openTask('OWNER')}/>
+   <WorkspaceAction message="Tracking agreement" icon="document" onPress={()=>openTask('AGREEMENT')}/>
+   <TrackingActivityButton target={{shipmentId:data.id}} reference={data.code} recordError={activityRecordError}/>
+   <AppLink message="Ask Support about this shipment" href={{pathname:'/support',params:{category:'LOAD_TRACKING',trackingShipment:data.id}}}/>
+   {data.canRecover&&<AppLink href={{pathname:'/shipment-manage',params:{id:data.id}}} style={{paddingVertical:14,color:palette.blue}} message="Manage shipment"/>}
+  </TrackingDetailTask>
+  <TrackingDetailTask active={panel==='LOCATION'} title="Approximate location" reference={data.code} backMessage="Shipment details" disabled={blocked} onBack={()=>openTask('DETAILS')}>
+   {usesGps&&<Copy message="This shipment uses the vehicle’s GPS device for location."/>}<Copy>{data.location?`${locationAreaLabel(data.location.area,t)} · ${t('{radius} km radius',{radius:data.location.radius})}\n${t('Location updated {date}',{date:formatDeviceDate(data.location.updatedAt,locale)})}`:t('No location shared yet.')}</Copy>
+   {usesPhone&&data.canLocate&&data.nextStatuses.length>0&&<><Copy message="Location privacy"/><Choices compact value={radius} options={privacyRadii.filter(value=>value<=10).map(value=>({id:String(value),label:`${value} km radius`}))} onChange={setRadius} disabled={busy}/><Copy message="The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment."/><Button message="Share current location" busy={busy} onPress={()=>void save('LOCATION')}/></>}
+   {feedbackAt==='LOCATION'&&feedback}
+  </TrackingDetailTask>
+  <TrackingDetailTask active={panel==='OWNER'} title="Shipment owner" reference={data.code} backMessage="Shipment details" disabled={blocked} onBack={()=>openTask('DETAILS')}>
+   {data.canAddPartner?<TrackingPartnerForm shipmentId={data.id} reload={reload} onBusyChange={relatedChanged}/>:<><Copy message="The shipment owner manages who can follow this shipment."/>{data.recipients.filter(person=>person.owner).map(person=><Copy key={person.id}>{person.email}</Copy>)}{data.deliveries.some(item=>item.status!=='SENT')&&<Copy message="The shipment owner's email is still awaiting delivery."/>}</>}
+  </TrackingDetailTask>
+  <TrackingDetailTask active={panel==='AGREEMENT'} title="Tracking agreement" reference={data.code} backMessage="Shipment details" disabled={blocked} onBack={()=>openTask('DETAILS')}><TrackingShipmentLinks shipmentId={data.id} agreementOnly autoOpen={panel==='AGREEMENT'} onBusyChange={relatedChanged}/></TrackingDetailTask>
+  <TrackingDetailTask active={panel==='HISTORY'} title="Shipment progress" reference={data.code} disabled={blocked} onBack={overview}>
+   {data.events.map(event=><View key={event.id} style={{gap:5,paddingVertical:10,borderBottomWidth:1,borderColor:palette.borderSoft}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text><Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="event"/>}{!!event.note&&<Copy>{event.note}</Copy>}{event.hasProof&&<>{event.proofCaptureVerification==='CAMERA_ONLY'&&<Copy message="Taken in app"/>}<PrivateFile label={t(isDemoTrackingShipment(data.id)?demoTrackingLabel('proof'):'View photo proof')} load={()=>account.request(`/api/mobile/shipments/${data.id}/proof/${event.id}`)}/></>}</View>)}
+  </TrackingDetailTask>
+  <TrackingDetailTask active={panel==='COMPLETION'} title="Completion record" reference={data.code} disabled={blocked} onBack={overview}>
+   {data.status==='UNLOADING'&&<><Title message="Waiting for shipment owner approval"/>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="approval"/>}<Copy message="The shipment owner can approve unloading from their tracking page. If approval is delayed or disputed, ask our team to review."/>{data.canLocate&&!data.appeals?.some(item=>item.status==='OPEN')&&<><Field message="Explain the approval problem" value={appealReason} onChangeText={setAppealReason} multiline maxLength={1000} editable={!busy}/><Button message="Ask the team to review" busy={busy} disabled={appealReason.trim().length<5} onPress={()=>void appeal()}/></>}</>}
+   {data.appeals?.map(item=><View key={item.id} style={{gap:6}}><Copy>{item.reason} · {t(item.status)}</Copy>{!!item.resolutionNote&&<Copy>{item.resolutionNote}</Copy>}</View>)}
+   {data.deliveries.length>0&&<WorkspaceFact message="Email updates" value={t(data.deliveries.some(item=>item.status==='FAILED')?'Delivery failed':data.deliveries.some(item=>item.status!=='SENT')?'Pending':'Sent')}/>}
+   {feedbackAt==='APPEAL'&&feedback}
+   <AppLink message="Ask Support about this shipment" href={{pathname:'/support',params:{category:'LOAD_TRACKING',trackingShipment:data.id}}}/>
+  </TrackingDetailTask>
+  {updateTask}
+ </View>;
 }

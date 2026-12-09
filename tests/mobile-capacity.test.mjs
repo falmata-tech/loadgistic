@@ -57,6 +57,25 @@ test('native workspace never exposes proof paths or grants owner device-location
  const json = JSON.stringify(ownDriver); for (const key of ['secret-path', 'location_lat', 'location_lng', '"lat"', '"lng"']) assert.equal(json.includes(key), false);
  assert.equal(projectMobileCapacity({ ...data, access: { can_manage_capacity: false } }, 'driver', 'DRIVER').canPublish, false);
 });
+
+test('native capacity retains inherited preferred route identity and the paired preferred area separately',()=>{
+ const stops=[{place_ref:'origin',label:'Origin',lat:9,lng:38},{place_ref:'destination',label:'Destination',lat:8,lng:39}];
+ const boundary=[...stops,{place_ref:'third',label:'Third',lat:10,lng:40}];
+ const truck=projectMobileCapacity({vehicles:[{id,assigned_driver:{id:'driver'}}],preferredCoverage:[
+  {id:'area-id',vehicle_id:id,driver_user_id:'driver',geometry:'RADIUS',area_boundary:boundary,storage_path:'private-file'},
+  {id:'other-area',vehicle_id:id,driver_user_id:'former-driver',geometry:'RADIUS',area_boundary:boundary},
+ ],capacities:[{vehicle_id:id,
+  planned_legs:[{route_id:'planned-id',route_points:stops}],fleet_corridors:[
+   {id:'legacy-route',route_points:stops,storage_path:'private-file'},
+  ]}]},'driver','DRIVER').vehicles[0];
+ const details=truck.current.mapRoutes;
+ assert.deepEqual(details.map(({id,kind,geometry,places})=>[id,kind,geometry,places.map(place=>place.placeRef)]),[
+  ['planned-id','leg','ROUTE',['origin','destination']],
+  ['legacy-route','preferred','ROUTE',['origin','destination']],
+ ]);
+ assert.deepEqual(truck.regularServices.map(item=>[item.id,item.geometry,item.boundary[2].coordinate]),[['area-id','RADIUS',[40,10]]]);
+ assert.ok(!JSON.stringify(truck).includes('private-'));
+});
 test('only the assigned driver receives the saved Phone report radius',()=>{
  const vehicle={id,assigned_driver:{id:'driver'},location_selection:{source:'MOBILE',precisionKm:3}};
  const radiusFor=(viewer,role)=>projectMobileCapacity({vehicles:[vehicle]},viewer,role).vehicles[0].selectedLocationPrecisionKm;
@@ -118,4 +137,49 @@ test('truck regular editor data stays with the selected current-driver pair',()=
  const projected=projectMobileCapacity({vehicles:[{id,assigned_driver:{id:drivers[0],name:'First'}},{id:second,assigned_driver:{id:drivers[1],name:'Second'}}],preferredCoverage:[signal('legacy'),signal('first',id,drivers[0]),signal('stale',id,drivers[1]),signal('second',second,drivers[1])]},'owner','TRANSPORTER');
  assert.equal(projected.vehicles[0].driverId,drivers[0]);assert.deepEqual(projected.vehicles[0].regularServices.map(item=>item.id),['first']);
  assert.deepEqual(projected.vehicles[1].regularServices.map(item=>item.id),['second']);
+});
+
+test('private restricted Driver workspace projects only planned-leg schedule and reserved-space facts',()=>{
+ const starts='2026-12-09T10:30:00.123456+03:00',ends='2026-12-09T14:30:00+03:00',spaceUpdatedAt='2026-12-07T10:01:00Z';
+ const stops=[{place_ref:'origin',label:'Origin',lat:9,lng:38},{place_ref:'destination',label:'Destination',lat:8,lng:39}];
+ const data={access:{can_manage_capacity:false},vehicles:[{id,assigned_driver:{id:'driver'}}],capacities:[{vehicle_id:id,status:'PARTIAL',planned_legs:[
+  {route_id:'first',route_points:stops,starts,ends,reserved:25,inquiries:true,space_updated_at:spaceUpdatedAt,customer_id:'PRIVATE_CUSTOMER',cargo:'PRIVATE_CARGO',secret:'PRIVATE_SECRET'},
+  {route_id:'legacy-second',route_points:stops,starts:ends,ends:'2026-12-10T14:30:00Z',reserved:100,inquiries:false},
+ ],fleet_corridors:[{id:'preferred',route_points:stops,starts,ends,reserved:25,inquiries:true,space_updated_at:spaceUpdatedAt}]}]};
+ const projected=projectMobileCapacity(data,'driver','DRIVER');assert.equal(projected.canPublish,false);
+ const routes=projected.vehicles[0].current.mapRoutes;
+ assert.deepEqual(routes[0],{id:'first',kind:'leg',geometry:'ROUTE',places:stops.map(mobileCatalogPlace),starts,ends,reserved:25,inquiries:true,spaceUpdatedAt});
+ assert.equal(routes[1].id,'legacy-second');assert.equal(routes[1].reserved,100);assert.equal(routes[1].inquiries,false);assert.equal(routes[1].spaceUpdatedAt,null);
+ assert.deepEqual(routes[2],{id:'preferred',kind:'preferred',geometry:'ROUTE',places:stops.map(mobileCatalogPlace)});
+ const serialized=JSON.stringify(projected);for(const secret of ['PRIVATE_','customer_id','cargo','space_updated_at'])assert.equal(serialized.includes(secret),false);
+});
+
+test('private planned-leg scalar projection rejects coercion, impossible dates and unknown metadata',()=>{
+ const current=leg=>projectMobileCapacity({vehicles:[{id}],capacities:[{vehicle_id:id,planned_legs:[leg]}]},'driver','DRIVER').vehicles[0].current.mapRoutes[0];
+ for(const value of [undefined,null,'','infinity','2026-02-30T10:00:00Z','2026-13-01T10:00:00Z','2026-12-07','2026-12-07T24:00:00Z','2026-12-07T12:00:60Z','2026-12-07T10:00:00+15:00','2026-12-07T10:00:00','0000-01-01T00:00:00Z',NaN,Infinity,{},[]]){
+  const route=current({starts:value,ends:value,space_updated_at:value});assert.equal(route.starts,null,String(value));assert.equal(route.ends,null,String(value));assert.equal(route.spaceUpdatedAt,null,String(value));
+ }
+ for(const value of ['2024-02-29T10:00:00Z','2026-12-07T10:00:00.123456+03:00','2026-12-07T10:00:00-04:30']){
+  const route=current({starts:value,ends:value,space_updated_at:value});assert.equal(route.starts,value);assert.equal(route.ends,value);assert.equal(route.spaceUpdatedAt,value);
+ }
+ for(const reserved of [undefined,null,'25',NaN,Infinity,-1,101,25.5,{},[]])assert.equal(current({reserved}).reserved,null);
+ for(const reserved of [0,25,100])assert.equal(current({reserved}).reserved,reserved);
+ for(const inquiries of [undefined,null,'true','false',1,{},[]])assert.equal(current({inquiries}).inquiries,false);
+ assert.equal(current({inquiries:true}).inquiries,true);assert.equal(current({inquiries:false}).inquiries,false);
+});
+
+test('serialized additive private route metadata is accepted by the existing response reader without changing legacy geometry',async()=>{
+ const responseSource=readFileSync('apps/mobile/src/api/response.ts','utf8').replaceAll('export ','');
+ const {readApiResponse}=new Function(ts.transpile(responseSource)+';return {readApiResponse};')();
+ const data=projectMobileCapacity({access:{can_manage_capacity:false},vehicles:[{id}],capacities:[{vehicle_id:id,planned_legs:[{route_id:'plan',starts:'2026-12-09T10:00:00Z',ends:'2026-12-09T14:00:00Z',reserved:25,inquiries:false,route_points:[{place_ref:'a',label:'A',lat:9,lng:38},{place_ref:'b',label:'B',lat:8,lng:39}]}]}]},'driver','DRIVER');
+ const decoded=await readApiResponse(Response.json(data));
+ assert.equal(decoded.canPublish,false);const route=decoded.vehicles[0].current.mapRoutes[0];
+ assert.deepEqual({kind:route.kind,places:route.places},{kind:'leg',places:[mobileCatalogPlace({place_ref:'a',label:'A',lat:9,lng:38}),mobileCatalogPlace({place_ref:'b',label:'B',lat:8,lng:39})]});
+ assert.equal(route.reserved,25);assert.equal(route.starts,'2026-12-09T10:00:00Z');
+});
+
+test('read-only planned-leg facts cannot be round-tripped into a location command',()=>{
+ const command={action:'LOCATION',vehicleId:id,approximateLat:9,approximateLng:38,locationPrecisionKm:20};
+ assert.equal(capacityCommand.safeParse(command).success,true);
+ for(const field of [{starts:'2026-12-09T10:00:00Z'},{ends:'2026-12-09T14:00:00Z'},{reserved:25},{inquiries:true},{spaceUpdatedAt:'2026-12-07T10:00:00Z'},{mapRoutes:[{kind:'leg',reserved:25}]}])assert.equal(capacityCommand.safeParse({...command,...field}).success,false);
 });

@@ -9,7 +9,7 @@ const localization={Text:'Text',useTranslation:()=>({t:(message,values={})=>mess
 const vehicleConfigurationImage=()=>'/vehicle-configurations/mini-box-truck.jpg';
 const sharedImports={...jsx,'@/components/display-date':{DisplayDate:'DisplayDate'},'@/components/localization':localization,'@/lib/vehicle-configurations':{vehicleConfigurationImage},'@/lib/location-source.js':source};
 const {trackingMarkerContent,default:TrackingLocationMapLeaflet}=load('src/components/tracking-location-map-leaflet.tsx',{
- ...sharedImports,react:{},leaflet:{},'react-leaflet':{Circle:'Circle',Tooltip:'Tooltip'},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker',MapCalloutMarker:'MapCalloutMarker'},'@/components/base-map-tiles':{},
+ ...sharedImports,react:{},leaflet:{},'react-leaflet':{Circle:'Circle',Tooltip:'Tooltip'},'./map-marker-callout-leaflet':{MapPointMarker:'MapPointMarker',MapCalloutMarker:'MapCalloutMarker'},'@/components/base-map-tiles':{},'./map-zoom-controls':{MapZoomControls:'MapZoomControls'},
  '@/lib/capacity-status-presentation':{capacityMapColors},'./location-source-badge.module.css':{__esModule:true,default:styles},'./tracking-location-map.module.css':{__esModule:true,default:markerStyles}
 });
 const {TrackingLocationMap}=load('src/components/tracking-location-map.tsx',{

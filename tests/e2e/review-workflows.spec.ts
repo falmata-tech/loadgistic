@@ -1,11 +1,14 @@
+import {auditOpenRecordTask} from './audit-helpers';
 import {createRegisteredTrackingShipment as createProviderShipment,cleanupTrackingOwnerFixtures} from './tracking-session-fixtures';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {chooseDate} from './date-picker-helper';
 import {test,expect} from './browser-test';
 import {randomUUID} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
-import {localAuditService,auditProvider,auditFleetProvider,auditLogin,auditProof,auditTrackingOwnerLogin,checked} from './audit-helpers';
-import {updateProviderShipmentStatus} from '../../src/lib/provider-tracking.js';
+import {localAuditService,auditProvider,auditFleetProvider,auditLogin,auditTrackingOwnerLogin,checked} from './audit-helpers';
+import {beginTrackingProofCapture,updateProviderShipmentStatus} from '../../src/lib/provider-tracking.js';
+import {prepareCameraPhoto} from '../../src/lib/cargo-space-photo/image.js';
+import {storePrivateUpload} from '../../src/lib/private-storage.js';
 import {updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {localSupportLogin} from './provider-support-helper';
 import type {Page,BrowserContext} from 'playwright-core';
@@ -22,11 +25,10 @@ async function cleanProvider(service:any,actor:any,extraIds:string[]=[],proofs:A
     const owned=checked(await service.from('provider_shipments').select('id').eq(scope,scopeId).in('id',[...new Set(proofs.map(file=>file.shipmentId))]));
     const ownedIds=new Set(owned.map((shipment:{id:string})=>shipment.id)),paths=new Set<string>();
     for(const file of proofs){
-      const prefix=`supabase://shipment-proof/tracking-proof/${file.shipmentId}/`;
-      if(!ownedIds.has(file.shipmentId)||!extraIds.includes(file.shipmentId)||!file.path.startsWith(prefix)||!/^[0-9a-f-]{36}\.png$/.test(file.path.slice(prefix.length)))throw Error('REVIEW_PROOF_CLEANUP_SCOPE_INVALID');
+      if(!ownedIds.has(file.shipmentId)||!extraIds.includes(file.shipmentId)||!/^supabase:\/\/shipment-proof\/tracking-proof\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.jpg$/.test(file.path))throw Error('REVIEW_PROOF_CLEANUP_SCOPE_INVALID');
       paths.add(file.path.slice('supabase://shipment-proof/'.length));
     }
-    // Only acknowledged auditProof paths in this run's manifest are removed.
+    // Only acknowledged fresh uploads in this run's owned-shipment manifest are removed.
     // Older unidentified test objects are neither discovered nor deleted.
     checked(await service.storage.from('shipment-proof').remove([...paths]));
   }
@@ -83,6 +85,23 @@ test('document reviews persist notes and context; each truck excludes its pendin
   try{
     for(const model of ['Approved first','Needs approval'])vehicles.push(checked(await service.rpc('create_provider_vehicle',{actor_user_id:actor.id,command:{use_basis:'OWNED',make:'Audit',model,plate:`TEST-${randomUUID().slice(0,8)}`,cargo_configuration:'Mini Box Truck'}})).id);
     await auditLogin(page,actor.email,'/app/home/vehicles');admin=await adminBrowser(browser,page,info);guest=await browser.newContext({baseURL:info.project.use.baseURL});
+    await page.goto('/app/verification');
+    const verificationNavigation=page.getByRole('navigation',{name:'Verification',exact:true});
+    const upload=page.locator('form[action="/api/verifications"]');
+    await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toBeVisible();
+    await expect(upload).toHaveCount(0);
+    await verificationNavigation.getByRole('link',{name:'Submit verification',exact:true}).click();
+    await expect(page).toHaveURL(/view=submit/, {timeout:30000});
+    await expect(upload).toBeVisible({timeout:30000});
+    await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'Request history',exact:true})).toHaveCount(0);
+    await verificationNavigation.getByRole('link',{name:'Request history',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Request history',exact:true})).toBeVisible();
+    await expect(upload).toHaveCount(0);
+    await page.goto(`/app/verification?truck=${randomUUID()}`);
+    await expect(page.getByRole('alert').getByText('Vehicle unavailable',{exact:true})).toBeVisible();
+    await expect(upload).toHaveCount(0);
+    await expect(verificationNavigation.getByRole('link',{name:'Badge status',exact:true})).toBeVisible();
     for(let index=0;index<2;index++){
       if(index===0){
         let releaseScripts=()=>{};
@@ -102,12 +121,18 @@ test('document reviews persist notes and context; each truck excludes its pendin
       await chooseDate(page,'Permission expires',new Date(Date.now()+60*86400000).toISOString().slice(0,10));
       await page.getByLabel('Document name',{exact:true}).fill(`${marker}-${index}`);
       await page.getByLabel('Verification document',{exact:true}).setInputFiles({name:'synthetic-authorization.png',mimeType:'image/png',buffer:bytes});
-      await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.getByText('Verification submitted for review.',{exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Document submitted for review.'})).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('view')).toBe('submit');
+      expect(new URL(page.url()).searchParams.get('truck')).toBe(vehicles[index]);
+      await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toHaveCount(0);
       const stored=checked(await service.from('verification_requests').select('id,status').eq('submitted_by',actor.id).eq('related_vehicle_id',vehicles[index]).single());
       await deniedReview(page,`/api/admin/verifications/${stored.id}`,{status:'APPROVED'});
       expect(checked(await service.from('verification_requests').select('status').eq('id',stored.id).single()).status).toBe('PENDING');
       await page.reload();
       await expect(page.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.')).toBeVisible();
+      await verificationNavigation.getByRole('link',{name:'Request history',exact:true}).click();
+      await expect(page.getByText(`${marker}-${index}`,{exact:true})).toBeVisible();
+      await expect(upload).toHaveCount(0);
       await page.goto(`/app/verification?truck=${vehicles[index]}`);
       await expect(page.getByLabel('Verification type',{exact:true})).toBeEnabled();
       await expect(page.getByLabel('Verification type',{exact:true}).locator('option[value=VEHICLE_AUTHORIZATION]')).toHaveCount(0);
@@ -168,11 +193,20 @@ test('rating decisions preserve publication rules, require authority and retain 
       const ownerEmail=`rating-${randomUUID()}@example.test`;
       const shipment=await createProviderShipment(actor,{expectedDeliveryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),vehicleId:vehicle.id,originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:checked(await service.from('place_catalog').select('id').eq('normalized_name','dire dawa').limit(1).single()).id,cargoSummary:`Synthetic review ${actor.suffix}`,customerEmail:ownerEmail,trackingMode:'STATUS_ONLY'});ids.push(shipment.id);
       if(resolution==='REMOVED')removedShipmentCode=shipment.code;
-      const proof=await auditProof(service,shipment.id);
-      proofs.push({shipmentId:shipment.id,path:proof.path});
-      await updateProviderShipmentStatus(actor,shipment.id,'LOADING','Synthetic loading',proof);
+      const proofFor=async(status:'LOADING'|'UNLOADING')=>{
+        const {captureId}=await beginTrackingProofCapture(actor.id,shipment.id,status);
+        const photo=await prepareCameraPhoto(new File([readFileSync('public/icon-192.png')],'synthetic-proof.png',{type:'image/png'}),'shipment-proof.jpg');
+        const stored=await storePrivateUpload(photo,'tracking-proof');
+        if(!stored)throw Error('SYNTHETIC_FRESH_PROOF_UPLOAD_MISSING');
+        proofs.push({shipmentId:shipment.id,path:stored.path});
+        return {stored,captureId};
+      };
+      const loading=await proofFor('LOADING');
+      await updateProviderShipmentStatus(actor,shipment.id,'LOADING','Synthetic loading',loading.stored,null,loading.captureId);
       await updateProviderShipmentStatus(actor,shipment.id,'IN_TRANSIT','Synthetic transit');
-      await updateProviderShipmentStatus(actor,shipment.id,'UNLOADING','Synthetic unloading',proof);
+      const unloading=await proofFor('UNLOADING');
+      expect(unloading.captureId).not.toBe(loading.captureId);
+      await updateProviderShipmentStatus(actor,shipment.id,'UNLOADING','Synthetic unloading',unloading.stored,null,unloading.captureId);
       const ownerContext=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),extraHTTPHeaders:{'x-forwarded-for':'127.0.0.247'}});
       try{const owner=await ownerContext.newPage();const ownerSession=await auditTrackingOwnerLogin(owner,ownerEmail,shipment.id);const approval=owner.waitForResponse((response:any)=>response.request().method()==='POST'&&new URL(response.url()).pathname===`/api/tracking/sessions/${ownerSession.id}/approve`);await owner.getByRole('button',{name:'Approve unloading',exact:true}).click();const approved=await approval;expect(approved.status()).toBe(200);await approved.finished();}finally{await ownerContext.close();}
       const reviewId=randomUUID();ids.push(reviewId);checked(await service.from('provider_reviews').insert({id:reviewId,shipment_id:shipment.id,provider_profile_id:actor.provider_profile_id,rating:2,note:'Synthetic review evidence',status:'PUBLISHED',dispute_status:'PENDING',dispute_reason:'Please inspect this synthetic review.'}));
@@ -220,11 +254,14 @@ test('independent content holds survive rating decisions and revoked Trust canno
     for(const privateValue of [...reviewIds,noteA,noteB,controlNote])expect(JSON.stringify(data)).not.toContain(privateValue);
     operation='PUBLIC_PAGE_NAVIGATION';const document=await page.goto(`/providers/${handle}`,{waitUntil:'domcontentloaded'});expect(document?.status()).toBe(200);
     operation='PUBLIC_VISIBLE_RATING';
-    await expect(page.getByRole('heading',{name:'Verified shipment reviews',exact:true})).toBeVisible();
-    const summary=page.locator('.provider-profile-rating');
+    await auditOpenRecordTask(page,'About this transporter','About');
+    const about=page.getByRole('dialog',{name:'About this transporter',exact:true});
+    await expect(about.getByRole('heading',{name:'Verified shipment reviews',exact:true})).toBeVisible();
+    const summary=about.locator('.provider-profile-rating');
     await expect(summary.locator('strong')).toHaveText(`${average} / 5`);
     await expect(summary.locator('p')).toHaveText(`Based on the latest ${count} verified shipment ratings.`);
     for(const note of [noteA,noteB,controlNote])await expect(page.getByText(note,{exact:true})).toHaveCount(0);
+    await about.getByRole('button',{name:'Close',exact:true}).click();
   }
   async function contentForm(control:Page,id:string){
     operation='CONTENT_QUEUE_NAVIGATION';await control.goto('/admin/reviews/content?page=999999',{waitUntil:'domcontentloaded'});await expect(control.getByRole('heading',{name:'Content reports',exact:true})).toBeVisible();

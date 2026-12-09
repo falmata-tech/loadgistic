@@ -1,3 +1,5 @@
+import {focusedBrowserEvidence} from '../../scripts/lib/focused-browser-evidence.mjs';
+import {auditOpenRecordTask} from './audit-helpers';
 import {capacityIdentity} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
@@ -6,7 +8,7 @@ import {test,expect} from './browser-test';
 import nextEnv from '@next/env';
 import {createClient} from '@supabase/supabase-js';
 import {randomUUID} from 'node:crypto';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import type {Response as BrowserResponse} from 'playwright-core';
 import sharp from 'sharp';
@@ -59,7 +61,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     const email=`portrait-${role.toLowerCase()}-${suffix}@loadgistic.local`;
     const result=checked(await createAuditUser(service,{email,password:'Loadgistic123!',email_confirm:true}));
     const id=result.user.id;ids.push(id);
-    checked(await service.from('profiles').update({active:true,role,full_name:role==='DRIVER'?`${name} PrivateSurname`:name,phone:'+251900000021'}).eq('id',id));return {id,email};
+    checked(await service.from('profiles').update({active:true,role,first_name:role==='DRIVER'?name:'Portrait',last_name:role==='DRIVER'?'PrivateSurname':`Owner ${suffix}`,full_name:role==='DRIVER'?`${name} PrivateSurname`:name,phone:'+251900000021'}).eq('id',id));return {id,email};
   }
   try{
     const driver=await identity('DRIVER',driverName);actorId=driver.id;
@@ -195,8 +197,11 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     if(kind==='company'){
       await expect(providerIdentity.locator('img')).toHaveAttribute('alt',`Portrait Fleet ${suffix} transporter profile`);
       await expect.poll(()=>providerIdentity.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
-      await expect(publicPage.getByRole('heading',{name:'About this transporter',exact:true})).toBeVisible();
-      await expect(publicPage.getByText('Road freight across regional routes.',{exact:true})).toBeVisible();
+      await auditOpenRecordTask(publicPage,'About this transporter','About');
+      const about=publicPage.getByRole('dialog',{name:'About this transporter',exact:true});
+      await expect(about.getByRole('heading',{name:'About this transporter',exact:true})).toBeVisible();
+      await expect(about.getByText('Road freight across regional routes.',{exact:true})).toBeVisible();
+      await about.getByRole('button',{name:'Close',exact:true}).click();
       await expect(publicPage.locator('#provider-contacts').getByRole('link',{name:/Email/})).toHaveAttribute('href',`mailto:portrait-office-${suffix}@example.invalid`);
     }else{
       await expect(providerIdentity.locator('img')).toHaveCount(0);
@@ -214,7 +219,23 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     const networkPage=await networkContext.newPage();
     viewer=await privateCapacityViewer(networkPage,vehicleId);
     await networkPage.goto(`/?view=private&truck=${sample.id}`);
-    await capacityIdentity(networkPage).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+    try{
+      await capacityIdentity(networkPage).getByRole('link',{name:'Vehicle capacity profile',exact:true}).click();
+    }catch(error){
+      // The ordinary failure screenshot belongs to `page`, whereas this task
+      // runs in a separate broker context. Preserve its own bounded diagnostic
+      // before finally removes the exact synthetic network and session.
+      try{
+        const current=await networkPage.request.get(`/api/business-workspaces/${viewer.workspaceId}/capacity`);
+        writeFileSync(info.outputPath('private-profile-failure.json'),JSON.stringify({
+          path:new URL(networkPage.url()).pathname,capacityStatus:current.status(),
+          identityCount:await capacityIdentity(networkPage).count(),
+          identityLinks:await capacityIdentity(networkPage).getByRole('link').allTextContents()
+        },null,2),{mode:0o600});
+        await networkPage.screenshot({path:info.outputPath('private-profile-failure.png'),fullPage:true});
+      }catch{/* Preserve the original failure if diagnostics cannot finish. */}
+      throw error;
+    }
     await expect(capacityIdentity(networkPage.locator('#vehicle')).locator('[data-identity-kind="person"] img')).toHaveAttribute('src',firstUrl);
     expect(await networkPage.content()).not.toContain('PrivateSurname');
     await publicPage.goto('/featured');await expect(tile).toBeVisible();
@@ -230,12 +251,19 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     await card.getByRole('button',{name:'Replace Driver photo',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'Public Driver photo updated.'})).toBeVisible();await openPortrait(page);
     const nextUrl=await photo.getAttribute('src');expect(nextUrl).not.toBe(firstUrl);
-    const oldStatus=(await visitor.request.get(firstUrl)).status();
-    const newStatus=(await visitor.request.get(nextUrl)).status();
-    await test.step(`portrait: replacement HTTP old=${oldStatus} new=${newStatus}`,async()=>{
-      expect(oldStatus,'The retired portrait must stop being publicly accessible').toBe(404);
-      expect(newStatus,'The replacement portrait must be publicly accessible').toBe(200);
-    });
+    const replacementStarted=Date.now();let replacementStage='READ_RETIRED';const replacementObserved:any={};
+    try{
+      const oldStatus=(await visitor.request.get(firstUrl)).status();replacementObserved.retiredStatus=oldStatus;
+      replacementStage='READ_REPLACEMENT';const newStatus=(await visitor.request.get(nextUrl)).status();replacementObserved.replacementStatus=newStatus;
+      replacementStage='VERIFY_REPLACEMENT';await test.step(`portrait: replacement HTTP old=${oldStatus} new=${newStatus}`,async()=>{
+        expect(oldStatus,'The retired portrait must stop being publicly accessible').toBe(404);
+        expect(newStatus,'The replacement portrait must be publicly accessible').toBe(200);
+      });
+    }catch(error){
+      replacementObserved.readMs=Date.now()-replacementStarted;
+      const evidence=focusedBrowserEvidence({title:info.title,project:info.project.name,stage:replacementStage,error,elapsedMs:replacementObserved.readMs,observations:replacementObserved});
+      if(evidence)console.log('CI_BROWSER_FOCUSED_EVIDENCE '+JSON.stringify(evidence));throw error;
+    }
     checked(await service.from('profiles').update({active:false}).eq('id',actorId));
     expect((await visitor.request.get(nextUrl)).status()).toBe(404);expect((await post(page,{command:'REMOVE'})).status).toBe(401);
     checked(await service.from('profiles').update({active:true}).eq('id',actorId));

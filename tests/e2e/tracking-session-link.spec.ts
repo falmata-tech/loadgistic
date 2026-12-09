@@ -3,10 +3,12 @@ import {localDatabase,cleanupBroker} from './tracking-local-database';
 import {test,expect} from './browser-test';
 import type {Response as PlaywrightResponse} from 'playwright-core';
 import {auditDeleteVehicles,auditLogin,auditOpenTrackingProgress,auditProvider,checked,localAuditService} from './audit-helpers';
-import {registeredTrackingOwner,cleanupTrackingOwnerFixtures,openTrackingFixtureLink} from './tracking-session-fixtures';
+import {registeredTrackingOwner,cleanupTrackingOwnerFixtures,issueTrackingFixtureLink,openTrackingFixtureLink,trackingFixtureLoopback} from './tracking-session-fixtures';
+import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {chooseDate} from './date-picker-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {getProviderTrackingWorkspace} from '../../src/lib/provider-tracking.js';
+import {TRACKING_SESSION_REFRESH_INTERVAL_MS} from '../../src/lib/tracking-refresh-policy.js';
 
 test.use({actionTimeout:15_000,trace:'off',screenshot:'off'});
 
@@ -43,6 +45,10 @@ test('broker creates a pending load and shares link/code before a provider conne
   mark('OWNER_SETUP');
   const owner=await registeredTrackingOwner(service,`tracking-link-${nonce}@example.test`);ownerId=owner.id;
   workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'SHIPPER'}})).id;
+  // Only this new-dispatch journey needs activation; the link-only cases below
+  // intentionally retain an unverified business for Tracking continuity.
+  checked(await service.from('profiles').update({first_name:'Tracking test owner'}).eq('id',ownerId));
+  await approveLocalBusinessDocuments(service,ownerId,workspaceId);
   mark('PROVIDER_SETUP');provider=await auditProvider(service,'tracking-link');
   const vehicle=await createProviderVehicle(provider,{useBasis:'OWNED',make:'Toyota',model:'Link journey',plate:`LINK-${nonce}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false});vehicleId=vehicle.id;
   expect(vehicle).toMatchObject({active:true,publication_status:'DRAFT'});
@@ -59,7 +65,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   if(info.project.use.isMobile){
    await page.getByRole('button',{name:'More',exact:true}).click();
    const menu=page.getByRole('dialog',{name:'More navigation'});
-   await expect(menu.getByRole('link',{name:'Get it on Google Play',exact:true})).toHaveAttribute('href','https://play.google.com/apps/testing/com.loadgistic.app');
+   await expect(menu.getByRole('link',{name:'Get it on Google Play',exact:true})).toHaveAttribute('href','/install?view=android-testing');
    await expect(menu.getByRole('link',{name:'Install to desktop',exact:true})).toHaveCount(0);
    await menu.getByRole('button',{name:'Close menu',exact:true}).click();
   }
@@ -78,29 +84,57 @@ test('broker creates a pending load and shares link/code before a provider conne
   expect(pending.state).toBe('PENDING_PROVIDER');expect(pending.shipmentId).toBeNull();expect(pending.tracking).toBeNull();expect(pending.route).toHaveLength(2);expect(pending.brokerReference).toBe(jobReference);
   await expect(page.getByText('Waiting for a Transport Provider to connect. No vehicle location is shared yet.',{exact:true})).toBeVisible({timeout:25000});
   const searchReference=page.getByRole('searchbox',{name:'Search by your shipment reference'});
+  const backToSessions=page.getByRole('button',{name:'Back',exact:true});
+  await expect(searchReference).toHaveCount(0);
+  await backToSessions.click();
   await searchReference.fill(jobReference);
   const found=page.waitForResponse((r:PlaywrightResponse)=>new URL(r.url()).pathname==='/api/tracking/sessions/search');
   await searchReference.press('Enter');
   const results=await found;
   expect(results.status()).toBe(200);
-  expect((await results.json()).data.sessions.map((row:{id:string})=>row.id)).toEqual([sessionId]);
   const trackingResult=page.getByRole('button',{name:new RegExp(jobReference)});
+  await expect(page.getByTestId('tracking-list-view').locator('[data-tracking-session]')).toHaveCount(1);
+  await expect(trackingResult).toHaveAttribute('data-tracking-session',sessionId);
   await trackingResult.click();
-  const backToSessions=page.getByRole('button',{name:'Back',exact:true});
   await expect(backToSessions).toBeFocused();
   await expect(backToSessions).toBeInViewport();
+  await expect(trackingResult).toHaveCount(0);
   await backToSessions.click();
   await expect(trackingResult).toBeFocused();
-  await expect(trackingResult).toHaveAttribute('aria-expanded','false');
   await expect(searchReference).toHaveValue(jobReference);
   await trackingResult.click();
-  mark('BROKER_ISSUE_LINK');const issued=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}/links`&&response.request().method()==='POST',{timeout:25000});
-  await page.getByRole('checkbox',{name:'Include approximate location when the provider has enabled it.',exact:true}).check();
-  await page.getByRole('button',{name:'Create Tracking link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;
-  await expect(page.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);await expect(page.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
-  await expect(page.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
-  await page.getByLabel('Vehicle number, driver or provider').fill(truckNumber);
-  const picker=page.locator('section').filter({has:page.getByRole('heading',{name:'Request a vehicle',exact:true})}).last();
+  const requestHeading=page.getByRole('heading',{name:'Request a vehicle',exact:true});
+  const refreshTracking=page.getByRole('button',{name:'Refresh Tracking',exact:true});
+  await expect(requestHeading).toHaveCount(1);
+  for(let attempt=0;attempt<2;attempt++){
+   const [response]=await Promise.all([
+    page.waitForResponse(reply=>{
+     const url=new URL(reply.url());
+     return url.pathname===`/api/tracking/sessions/${sessionId}`&&url.searchParams.get('view')==='manager';
+    }),
+    refreshTracking.click()
+   ]);
+   expect(response.status()).toBe(200);
+   await expect(refreshTracking).toBeEnabled();
+   await expect(requestHeading).toHaveCount(1);
+  }
+  mark('BROKER_ISSUE_LINK');await page.getByRole('button',{name:'Customer links',exact:true}).click();
+  const links=page.getByRole('dialog',{name:'Customer links',exact:true});
+  const issued=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}/links`&&response.request().method()==='POST',{timeout:25000});
+  await links.getByRole('checkbox',{name:'Include approximate location when the provider has enabled it.',exact:true}).check();
+  await links.getByRole('button',{name:'Create customer link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;
+  await expect(links.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);await expect(links.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
+  await expect(links.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
+  // Issuing the link is followed by its authoritative saved-state read.
+  // Escape is intentionally guarded until that read has settled.
+  await expect(links.getByRole('button',{name:'Close',exact:true})).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(links).toHaveCount(0);
+  await expect(requestHeading).toHaveCount(1);
+  const picker=requestHeading.locator('..');
+  const query=picker.getByLabel('Vehicle number, driver or provider',{exact:true});
+  await expect(query).toBeEnabled();
+  await query.fill(truckNumber);
   mark('BROKER_SEARCH_TRUCK');
   const lookup=page.waitForResponse((response:PlaywrightResponse)=>{
    const request=response.request();
@@ -119,7 +153,9 @@ test('broker creates a pending load and shares link/code before a provider conne
   expect((await lookup).status()).toBe(200);
   await requestVehicle();
   const options={baseURL:info.project.use.baseURL,viewport:page.viewportSize()!,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch)};
-  mark('GUEST_PENDING_OPEN');guestContext=await browser.newContext(options);const guest=await guestContext.newPage(),shared=await openTrackingFixtureLink(guest,link,info.project.use.isMobile?'id':'link');
+  mark('GUEST_PENDING_OPEN');guestContext=await browser.newContext(options);const guest=await guestContext.newPage();
+  await guest.clock.install();
+  const shared=await openTrackingFixtureLink(guest,link,info.project.use.isMobile?'id':'link');
   expect(shared.id).toBe(sessionId);expect(shared.state).toBe('PENDING_PROVIDER');expect(shared.brokerReference).toBeUndefined();expect(shared.tracking).toBeNull();await expect(guest.locator('.tracking-truck-marker')).toHaveCount(0);
   mark('PROVIDER_SIGN_IN');providerContext=await browser.newContext({...options,geolocation:{latitude:9.031234,longitude:38.741234,accuracy:3}});
   await providerContext.grantPermissions(['geolocation'],{origin:new URL(info.project.use.baseURL!).origin});
@@ -161,18 +197,21 @@ test('broker creates a pending load and shares link/code before a provider conne
   mark('GUEST_CONNECTED_REFRESH');await guest.bringToFront();const refresh=guest.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}`);
   await guest.getByRole('button',{name:'Refresh updates',exact:true}).click();expect((await refresh).status()).toBe(200);
   await expect(guest.getByText('Waiting for a Transport Provider to connect. No vehicle location is shared yet.',{exact:true})).toHaveCount(0);
-  await expect(guest.getByRole('heading',{name:'Shipment progress',exact:true})).toBeVisible();
+  await expect(guest.getByRole('button',{name:'Shipment progress',exact:true})).toBeVisible();
+  await expect(guest.getByRole('dialog',{name:'Status timeline',exact:true})).toHaveCount(0);
   await expect(guest.getByRole('button',{name:'Approve unloading',exact:true})).toHaveCount(0);await expect(guest.getByRole('button',{name:'Open proof',exact:true})).toHaveCount(0);
   mark('GUEST_RELOAD');await guest.reload();await expect(guest.getByRole('button',{name:'Close Tracking',exact:true})).toBeVisible();
   await driver.bringToFront();
   const openTracking=driver.getByRole('link',{name:'Open Tracking',exact:true});
   await expect(openTracking).toHaveAttribute('href',`/app/provider-shipments/${shipmentId}`);
   await openTracking.click({timeout:25000});
-  await expect(driver.getByRole('heading',{name:`Synthetic broker load ${nonce}`,exact:true})).toBeVisible({timeout:30000});
-  await expect(driver.locator('.tracking-control-panel')).toBeVisible();
+  const openedShipment=checked(await service.from('provider_shipments').select('code,cargo_summary').eq('id',shipmentId).single());
+  await expect(driver.getByRole('heading',{name:openedShipment.code,exact:true})).toBeVisible({timeout:30000});
+  await expect(driver.locator('.page-header')).toContainText(`Synthetic broker load ${nonce}`);
   await expect(driver.getByRole('button',{name:'Add partner',exact:true})).toHaveCount(0);
   mark('PROVIDER_STATUS');
   await auditOpenTrackingProgress(driver);
+  await expect(driver.locator('.tracking-control-panel')).toBeVisible();
   await driver.locator('input[name=nextStatus][value=TO_PICKUP]').check();
   const statusPost=driver.waitForResponse((r:PlaywrightResponse)=>r.request().method()==='POST'&&new URL(r.url()).pathname===`/api/provider-shipments/${shipmentId}/status`,{timeout:45000});
   await driver.getByRole('button',{name:'Save Going to pickup',exact:true}).click();
@@ -184,14 +223,18 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(driver.locator('.alert.success')).toBeVisible({timeout:20000});
   expect(checked(await service.from('provider_shipments').select('operational_status').eq('id',shipmentId).single()).operational_status).toBe('TO_PICKUP');
   mark('VIEWER_STATUS');
-  await guest.bringToFront();
   const isSessionRefresh=(response:PlaywrightResponse)=>response.request().method()==='GET'&&new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}`;
   const guestStatus=guest.waitForResponse(isSessionRefresh);
-  await guest.getByRole('button',{name:'Refresh updates',exact:true}).click();
+  await guest.bringToFront();await guest.clock.fastForward(TRACKING_SESSION_REFRESH_INTERVAL_MS);
   const viewerUpdate=await guestStatus;expect(viewerUpdate.status()).toBe(200);
   expect((await viewerUpdate.json()).data.tracking).toMatchObject({status:'TO_PICKUP',events:expect.arrayContaining([expect.objectContaining({status:'TO_PICKUP'})])});
-  const guestTimeline=guest.locator('section').filter({has:guest.getByRole('heading',{name:'Shipment progress',exact:true})}).last();
+  const guestTimelineButton=guest.getByRole('button',{name:'Status timeline',exact:true});
+  await guestTimelineButton.click();
+  const guestTimeline=guest.getByRole('dialog',{name:'Status timeline',exact:true});
   await expect(guestTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible({timeout:15000});
+  await guest.keyboard.press('Escape');
+  await expect(guestTimeline).toHaveCount(0);
+  await expect(guestTimelineButton).toBeFocused();
   await page.bringToFront();
   const details=page.locator('section[aria-busy]').filter({has:page.getByRole('heading',{name:pending.reference,exact:true})});
   const map=details.getByTestId('tracking-map-workspace');
@@ -200,11 +243,101 @@ test('broker creates a pending load and shares link/code before a provider conne
   await details.getByRole('button',{name:'Refresh Tracking',exact:true}).click();
   const brokerUpdate=await brokerStatus;expect(brokerUpdate.status()).toBe(200);
   expect((await brokerUpdate.json()).data.tracking).toMatchObject({status:'TO_PICKUP',events:expect.arrayContaining([expect.objectContaining({status:'TO_PICKUP'})])});
-  const brokerTimeline=details.locator('section').filter({has:page.getByRole('heading',{name:'Shipment progress',exact:true})});
+  await details.getByRole('button',{name:'Shipment progress',exact:true}).click();
+  const brokerTimeline=page.getByRole('dialog',{name:'Shipment progress',exact:true});
   await expect(brokerTimeline.locator('strong').filter({hasText:/^Going to pickup$/})).toBeVisible({timeout:15000});
+  await expect(brokerTimeline.getByRole('button',{name:'Close',exact:true})).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(brokerTimeline).toHaveCount(0);
   await map.screenshot({path:info.outputPath('broker-connected-map.png')});
+  await backToSessions.click();
+  await expect(trackingResult.locator('.status')).toHaveText('Going to pickup');
   mark('WORKFLOW_COMPLETE');
  }catch(error){console.log('CI_TRACKING_LINK_FAILURE '+JSON.stringify({stage:lastStage,elapsedMs:Date.now()-began}));throw error;}
+});
+
+test('revoking a Tracking link from another tab clears the original share controls',async({page})=>{
+ test.setTimeout(90000);
+ const service=localAuditService(),suffix=randomUUID().slice(0,8),handle=`tracking-link-${suffix}`;
+ localDatabase();
+ const owner=await registeredTrackingOwner(service,`tracking-revoke-${suffix}@example.test`);
+ let workspaceId='',sessionId='';
+ try{
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'SHIPPER'}})).id;
+  const places=checked(await service.from('place_catalog').select('id').in('normalized_name',['addis ababa','adama']).order('id').limit(2));
+  const session=checked(await service.rpc('create_tracking_session',{actor_user_id:owner.id,command:{
+   workspaceId,route:places.map((place:{id:string})=>({placeRef:place.id})),cargoDescription:`Synthetic broker load ${suffix}`,
+   deliveryDate:new Date(Date.now()+86400000*2).toISOString().slice(0,10),
+  }}));
+  sessionId=session.id;
+  await auditLogin(page,owner.email,'/app/business/tracking');
+  await page.getByRole('button',{name:new RegExp(session.reference)}).click();
+  await page.getByRole('button',{name:'Customer links',exact:true}).click();
+  const links=page.getByRole('dialog',{name:'Customer links',exact:true});
+  const issued=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}/links`&&response.request().method()==='POST');
+  await links.getByRole('button',{name:'Create customer link',exact:true}).click();
+  const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);
+  const link=(await issuedResponse.json()).data.link;
+  const secret=links.getByRole('heading',{name:'Save this link and code',exact:true});
+  await expect(secret).toBeVisible();
+  const secondTab=await page.context().newPage();
+  try{
+   const revoked=await secondTab.request.delete(`/api/tracking/sessions/${sessionId}/links?linkId=${link.id}`,{
+    headers:{origin:new URL(page.url()).origin},
+   });
+   expect(revoked.status()).toBe(200);
+  }finally{await secondTab.close();}
+  await page.bringToFront();
+  await expect(secret).toHaveCount(0,{timeout:TRACKING_SESSION_REFRESH_INTERVAL_MS+5000});
+  await expect(links.getByText(/^Revoked:/)).toBeVisible();
+ }finally{
+  if(workspaceId)cleanupBroker(workspaceId,owner.id,handle,sessionId,'','');
+  await cleanupTrackingOwnerFixtures();
+ }
+});
+
+test('a previous recipient tab cannot read or close a newer Tracking link for the same shipment',async({page,browser},info)=>{
+ test.setTimeout(90000);
+ const service=localAuditService(),suffix=randomUUID().slice(0,8),handle=`tracking-link-${suffix}`;
+ localDatabase();
+ const owner=await registeredTrackingOwner(service,`tracking-recipient-tabs-${suffix}@example.test`);
+ const guests=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),isMobile:info.project.use.isMobile,hasTouch:info.project.use.hasTouch,extraHTTPHeaders:{'x-forwarded-for':trackingFixtureLoopback(suffix)}});
+ let workspaceId='',sessionId='';
+ try{
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'SHIPPER'}})).id;
+  const places=checked(await service.from('place_catalog').select('id').in('normalized_name',['addis ababa','adama']).order('id').limit(2));
+  const session=checked(await service.rpc('create_tracking_session',{actor_user_id:owner.id,command:{
+   workspaceId,route:places.map((place:{id:string})=>({placeRef:place.id})),cargoDescription:`Synthetic broker load ${suffix}`,
+   deliveryDate:new Date(Date.now()+86400000*2).toISOString().slice(0,10),
+  }}));
+  sessionId=session.id;
+  await auditLogin(page,owner.email,'/app/business/tracking');
+  const original=await issueTrackingFixtureLink(page,sessionId),replacement=await issueTrackingFixtureLink(page,sessionId,true);
+  const viewer=await guests.newPage(),originalCopy=await guests.newPage(),replacementTab=await guests.newPage();
+  await openTrackingFixtureLink(viewer,original);
+  await originalCopy.bringToFront();
+  await originalCopy.goto(new URL(original.url).pathname);
+  await expect(originalCopy.getByRole('heading',{name:session.reference})).toBeVisible({timeout:25000});
+  await openTrackingFixtureLink(replacementTab,replacement);
+  // Dispatch against the old tab without bringing it to the foreground first.
+  const oldClose=originalCopy.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/access'&&response.request().method()==='DELETE',{timeout:25000});
+  await originalCopy.getByRole('button',{name:'Close Tracking',exact:true}).evaluate(button=>(button as HTMLButtonElement).click());
+  const closed=await oldClose;
+  expect(closed.status()).toBe(200);
+  expect(await closed.headerValue('set-cookie')).toBeNull();
+  await viewer.bringToFront();
+  const refresh=viewer.getByRole('button',{name:'Refresh updates',exact:true});
+  if(await refresh.isVisible())await refresh.evaluate(button=>(button as HTMLButtonElement).click());
+  await expect(viewer.locator('main').getByRole('status')).toContainText('Tracking access ended. Open the link and enter its code again.',{timeout:25000});
+  await expect(viewer.getByRole('heading',{name:session.reference})).toHaveCount(0);
+  await replacementTab.bringToFront();
+  await replacementTab.reload();
+  await expect(replacementTab.getByRole('heading',{name:session.reference})).toBeVisible({timeout:20000});
+ }finally{
+  await guests.close();
+  if(workspaceId)cleanupBroker(workspaceId,owner.id,handle,sessionId,'','');
+  await cleanupTrackingOwnerFixtures();
+ }
 });
 
 test.afterEach(async()=>{const cleanup=cleanupOwned;cleanupOwned=undefined;await cleanup?.();});

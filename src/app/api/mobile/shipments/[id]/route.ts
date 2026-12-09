@@ -7,6 +7,7 @@ import { mobileActor, mobileBody, mobileFailure, mobileJson, MobileError } from 
 import { trackingCommand, trackingDetail } from '@/lib/mobile/tracking-contract';
 import { nativeTrackingLocation, trackingFailure } from '@/lib/mobile/tracking-server';
 import { trackingNextStatuses } from '@/lib/tracking-progress.js';
+import { prepareTrackingProof } from '@/lib/provider-tracking/proof-photo';
 import { getProviderShipment, updateProviderShipmentStatus, updateProviderShipmentLocation } from '@/lib/provider-tracking.js';
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ id: string }> };
@@ -34,9 +35,13 @@ export async function POST(request: Request, context: Context) {
           const current = await getProviderShipment(user, id);
           if (!current) throw new MobileError(404, 'NOT_FOUND', 'This shipment is not available.');
           if (!trackingNextStatuses(current.operational_status).includes(input.nextStatus)) throw new MobileError(409, 'CHANGED', 'Refresh the shipment before saving this step.');
-          try { proof = await storePrivateUpload(upload.file, 'tracking-proof'); } catch (error) { fileFailure(error); }
         }
-        await commitPrivateUpload(proof, () => updateProviderShipmentStatus(user, id, input.nextStatus, input.note, proof, nativeTrackingLocation(input.location)), removePrivateUpload);
+        const captureId=input.proofCaptureId??null;
+        const file=await prepareTrackingProof(upload?.file??null,input.nextStatus,captureId);
+        if(file){
+          try { proof = await storePrivateUpload(file, 'tracking-proof'); } catch (error) { fileFailure(error); }
+        }
+        await commitPrivateUpload(proof, () => updateProviderShipmentStatus(user, id, input.nextStatus, input.note, proof, nativeTrackingLocation(input.location), captureId), removePrivateUpload);
       }
       else if (input.action === 'LOCATION') return mobileJson(await updateProviderShipmentLocation(user, id, nativeTrackingLocation(input.location)));
     } catch (error) { trackingFailure(error); }

@@ -1,20 +1,20 @@
 import {z} from 'zod';
 import {createSupabaseAdminClient} from './supabase-adapter.js';
 import {directoryIdentity,directorySearch} from './business-directory/domain.js';
+import {accountKind,accountConnectionAccount as baseAccount,accountConnectionSchema as connection,accountConnectionPageSchema,
+ type AccountConnection,type AccountConnectionPage} from './account-connection-contract';
+export {accountKind} from './account-connection-contract';
+export type {AccountConnection,AccountConnectionPage} from './account-connection-contract';
 
 export class AccountDirectoryError extends Error {constructor(public code:string){super(code);}}
-export const accountKind=z.enum(['ORGANIZATION','PROVIDER_PROFILE','BUSINESS','DRIVER']);
-const baseAccount=z.object({kind:accountKind,id:z.string().uuid(),name:z.string().min(1).max(140),handle:z.string().nullable(),managerName:z.string().nullable(),city:z.string().nullable()}).strict();
 export const accountStatus=z.enum(['TRANSPORT_PROVIDER','FLEET_PROVIDER','OWNER_OPERATED','LICENSED_OPERATOR','SELF_MANAGED','ACCOUNT_MANAGED','FLEET_DRIVER']);
 const account=baseAccount.extend({statusBadge:accountStatus.nullable(),networkSize:z.number().int().nonnegative().nullable(),connectionStatus:z.enum(['PENDING','ACCEPTED']).nullable(),connectionDirection:z.enum(['INCOMING','OUTGOING']).nullable()}).strict();
-const connection=z.object({id:z.string().uuid(),status:z.enum(['PENDING','ACCEPTED','DECLINED','CANCELLED','REVOKED']),direction:z.enum(['INCOMING','OUTGOING']),canManage:z.boolean(),account:z.union([baseAccount,z.object({kind:z.literal('UNAVAILABLE'),id:z.null(),name:z.literal('Unavailable account'),handle:z.null(),managerName:z.null(),city:z.null()}).strict()]),createdAt:z.string(),updatedAt:z.string()}).strict();
-const vehicleGrant=z.object({id:z.string().uuid(),vehicleId:z.string().uuid(),connectionId:z.string().uuid(),revision:z.number().int().positive(),created:z.boolean()}).strict();
+const vehicleGrant=z.object({id:z.string().uuid(),vehicleId:z.string().uuid(),connectionId:z.string().uuid(),revision:z.number().int().positive(),created:z.boolean(),exclusive:z.boolean().optional()}).strict();
 const vehicleRevocation=z.object({id:z.string().uuid(),revision:z.number().int().positive(),revoked:z.literal(true)}).strict();
 export type DirectoryAccount=z.infer<typeof account>;
-export type AccountConnection=z.infer<typeof connection>;
 export type AccountDirectoryPage={items:DirectoryAccount[];total:number;page:number;pageSize:number;pageCount:number};
 type RpcClient={rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}>};
-const dbErrors=['DIRECTORY_FORBIDDEN','DIRECTORY_WORKSPACE_REQUIRED','DIRECTORY_INVALID_INPUT','DIRECTORY_INVALID_TARGET','DIRECTORY_NOT_FOUND','DIRECTORY_REVISION_CONFLICT','NETWORK_FORBIDDEN','NETWORK_INVALID_INPUT','NETWORK_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY'];
+const dbErrors=['DIRECTORY_FORBIDDEN','DIRECTORY_WORKSPACE_REQUIRED','DIRECTORY_INVALID_INPUT','DIRECTORY_INVALID_TARGET','DIRECTORY_NOT_FOUND','DIRECTORY_REVISION_CONFLICT','NETWORK_FORBIDDEN','NETWORK_INVALID_INPUT','NETWORK_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY','CAPACITY_EXCLUSIVE_CONFLICT'];
 async function rpc(client:RpcClient,name:string,args:Record<string,unknown>){
  const {data,error}=await client.rpc(name,args);
  if(error)throw new AccountDirectoryError(dbErrors.find(code=>error.message.includes(code))||'DIRECTORY_UNAVAILABLE');
@@ -35,12 +35,26 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
   if(!http)return rpc(client,name,args);
   return rpc(client,'workspace_'+name,{...args,requested_workspace_id:http.scope?.id??null,required_membership_revision:http.scope?.membershipRevision??null});
  }
+ async function connectionPage(actorId:string,page=1,acceptedOnly=false):Promise<AccountConnectionPage>{
+  directoryIdentity(actorId);
+  if(!Number.isSafeInteger(page)||page<1||page>10000)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+  const raw=await rpc(client,'workspace_account_connection_page',{
+   actor_user_id:actorId,requested_workspace_id:http?.scope?.id??null,
+   required_membership_revision:http?.scope?.membershipRevision??null,requested_page:page,accepted_only:acceptedOnly
+  });
+  const parsed=accountConnectionPageSchema.safeParse(raw);
+  if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
+  const value=parsed.data,size=acceptedOnly?100:8;
+  if(value.pageSize!==size||value.page!==Math.min(page,value.pageCount))throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
+  return value;
+ }
  return {
   async search(actorId:string,q='',page=1):Promise<AccountDirectoryPage>{
    directoryIdentity(actorId);const input=directorySearch(q,String(page)),pageSize=8;
+   const searchText=input.query.replace(/^@(?=[a-z0-9][a-z0-9_-]{1,63}$)/i,'');
    const pageAccount=baseAccount.extend({connectionStatus:z.enum(['PENDING','ACCEPTED']).nullable(),connectionDirection:z.enum(['INCOMING','OUTGOING']).nullable()}).strict();
    const schema=z.array(z.object({payload:pageAccount,total_count:z.union([z.number().int().nonnegative(),z.string().regex(/^\d+$/)])}).strict()).max(pageSize);
-   const load=async(offset:number)=>{const parsed=schema.safeParse(await partnerRpc('account_directory_page',{actor_user_id:actorId,search_text:input.query,requested_offset:offset,requested_limit:pageSize}));if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;};
+   const load=async(offset:number)=>{const parsed=schema.safeParse(await partnerRpc('account_directory_page',{actor_user_id:actorId,search_text:searchText,requested_offset:offset,requested_limit:pageSize}));if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;};
    let actualPage=input.page,rows=await load((actualPage-1)*pageSize);
    if(actualPage>1&&!rows.length){actualPage=1;rows=await load(0);}
    const total=Number(rows[0]?.total_count||0);
@@ -77,6 +91,17 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
    directoryIdentity(actorId);const parsed=z.array(z.object({payload:connection}).strict()).max(100).safeParse(await partnerRpc('account_connection_list',{actor_user_id:actorId}));
    if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data.map(row=>row.payload);
   },
+  connectionPage,
+  async acceptedConnections(actorId:string):Promise<AccountConnection[]>{
+   let selected=await connectionPage(actorId,1,true);
+   const accepted=new Map(selected.items.map(item=>[item.id,item]));
+   for(let next=2;next<=selected.pageCount;next++){
+    selected=await connectionPage(actorId,next,true);
+    for(const item of selected.items)accepted.set(item.id,item);
+    if(selected.page!==next)break;
+   }
+   return [...accepted.values()];
+  },
   async connectedTransporterHandles(actorId:string):Promise<string[]>{
    directoryIdentity(actorId);
    if(!http?.scope)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
@@ -100,11 +125,16 @@ export function accountDirectoryPort(client:RpcClient=createSupabaseAdminClient(
    const parsed=z.object({id:z.string().uuid(),status:z.enum(['ACCEPTED','DECLINED','CANCELLED','REVOKED'])}).strict().safeParse(await partnerRpc('decide_account_connection',{actor_user_id:actorId,target_connection_id:selectedId.data,decision:selectedDecision.data}));
    if(!parsed.success)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');return parsed.data;
   },
-  async grantVehicle(actorId:string,connectionId:unknown,vehicleId:unknown){
+  async grantVehicle(actorId:string,connectionId:unknown,vehicleId:unknown,exclusive?:unknown,revision?:unknown){
    directoryIdentity(actorId);const relation=z.string().uuid().safeParse(connectionId),vehicle=z.string().uuid().safeParse(vehicleId);
-   if(!relation.success||!vehicle.success)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-   const parsed=vehicleGrant.safeParse(await rpc(client,'grant_account_capacity_access',{actor_user_id:actorId,target_connection_id:relation.data,target_vehicle_id:vehicle.data}));
-   if(!parsed.success||parsed.data.connectionId!==relation.data||parsed.data.vehicleId!==vehicle.data)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
+   const requested=z.boolean().optional().safeParse(exclusive),version=z.number().int().positive().max(2147483647).optional().safeParse(revision);
+   if(!relation.success||!vehicle.success||!requested.success||!version.success||version.data!==undefined&&requested.data===undefined)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+   const parsed=vehicleGrant.safeParse(await rpc(client,'grant_account_capacity_access',{
+    actor_user_id:actorId,target_connection_id:relation.data,target_vehicle_id:vehicle.data,
+    ...(requested.data===undefined?{}:{requested_exclusive:requested.data,expected_revision:version.data??null})
+   }));
+   if(!parsed.success||parsed.data.connectionId!==relation.data||parsed.data.vehicleId!==vehicle.data
+    ||requested.data!==undefined&&parsed.data.exclusive!==requested.data)throw new AccountDirectoryError('DIRECTORY_UNAVAILABLE');
    return parsed.data;
   },
   async revokeVehicle(actorId:string,grantId:unknown,revision:unknown){

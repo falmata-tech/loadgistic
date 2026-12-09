@@ -24,6 +24,14 @@ overseas positions must never inherit the nearest Ethiopian town. Place/route
 selection retains the actual catalog; global navigation is not a claim that a
 worldwide place catalog or reverse-geocoding integration is installed.
 
+### Scenario: search for a place by a published local spelling
+
+Given a catalog place has a local spelling in its alternate names+When a user types that spelling into a web or Android route place picker+Then both pickers return the same catalog place ID and coordinates+And an exact alias ranks ahead of broader script-only matches+And searches by canonical name retain their existing ranking.
+
+Deploying alias search requires the corresponding aliases in the hosted catalog.
+Fill verified blank aliases by catalog ID and source, preserving the existing
+place ID, canonical name and coordinates.
+
 ### Scenario: a shared Capacity pin has a readable area and radius
 
 Given a visitor or authorized partner opens Current Location on a Capacity map\

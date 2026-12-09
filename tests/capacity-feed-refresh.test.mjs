@@ -5,7 +5,9 @@ import ts from 'typescript';
 import {matchesProfileVehicle,profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import * as mapLoading from '../src/lib/capacity-map-loading.js';
 import {initialCapacityQueryShape} from '../src/lib/capacity-filter-presentation.ts';
-import {capacityRefreshResult,currentCapacitySelection} from '../apps/mobile/src/map/capacity-refresh.ts';
+import {privatePhotoFilterAvailable} from '../src/lib/business-capacity/photo-filter.js';
+import {fleetMapRefreshResult,projectFleetMap} from '../src/lib/fleet-map.js';
+import {capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult} from '../apps/mobile/src/map/capacity-refresh.ts';
 import {parseSession} from '../apps/mobile/src/session/contract.ts';
 
 const settle=async()=>{for(let index=0;index<20;index++)await Promise.resolve();};
@@ -53,15 +55,50 @@ function transport(){
  })};
 }
 
+test('private fleet polling keeps a malformed read retryable and clears the selected fleet on auth failure',async()=>{
+ for(const denial of [{status:401,data:{error:'Please sign in.'}},{status:200,data:{actorId:'different-owner',items:[]}}]){
+  const runtime=hooks(),time=clock(),http=transport(),eventTarget={addEventListener(){},removeEventListener(){}};
+  const actual=componentPrefix('src/components/fleet-dispatch-map.tsx','FleetDispatchMap',source=>source.startsWith('const visible'),
+   '{items,selectedId,chooser,setChooser,error,denied,refresh}',{React:runtime.react,useTranslation:()=>({locale:'en'}),document:{visibilityState:'visible',...eventTarget},window:eventTarget,
+     setTimeout:time.setTimeout,clearTimeout:time.clearTimeout,fleetMapRefreshResult,browserRequest:async(url,options)=>{
+      const response=await http.fetch(url,options);return {response,data:await response.json()};
+     }});
+  const [item]=projectFleetMap({vehicles:[{id:'vehicle-1',make:'Isuzu',assigned_driver:{id:'driver-1',name:'Driver'}}]});
+  const props={actorId:'owner',initial:[item],initialSelected:item.id};
+  const render=()=>runtime.render(actual,props);
+  try{
+   let view=render();view.setChooser(true);view.refresh.current();
+   http.requests[0].reply({actorId:'owner',items:[null]});await settle();view=render();
+   assert.deepEqual(view.items,[item]);assert.equal(view.selectedId,item.id);assert.equal(view.chooser,true);
+   assert.equal(view.error,true);assert.equal(view.denied,false);
+   view.refresh.current();http.requests[1].reply(denial.data,denial.status);await settle();view=render();
+   assert.deepEqual(view.items,[]);assert.equal(view.selectedId,'');assert.equal(view.chooser,false);
+   assert.equal(view.error,true);assert.equal(view.denied,true);
+  }finally{runtime.close();}
+ }
+});
+
 function web({apiPath='/api/public/capacity',initialItems=[row('old')],loadError='',query={},profileMap=false,preview=false,profileDeparture=null}={}){
  const runtime=hooks(),time=clock(),http=transport(),listeners=new Set(),blocked=[];
  const document={visibilityState:'visible',addEventListener:(name,fn)=>{assert.equal(name,'visibilitychange');listeners.add(fn);},removeEventListener:(_name,fn)=>listeners.delete(fn)};
  const Component=componentPrefix('src/components/public-capacity-feed.tsx','CapacityFeedState',source=>source.startsWith('function useMyLocation'),
-  '{items,selectedId,loading,error,loadWindow,explore,selectTruck}',
-  {matchesProfileVehicle,profileVehicleNumber,React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
+  '{items,selectedId,loading,error,loadWindow,explore,selectTruck,routeScope,photoFilter,photoFilterAvailable,changeRouteScope}',
+  {matchesProfileVehicle,profileVehicleNumber,React:runtime.react,useTranslation:()=>({t:message=>message}),window:{...time,addEventListener(){},removeEventListener(){}},document,fetch:http.fetch,...mapLoading,useBlockedProviders:()=>({blocked}),filterPresentation:{nearbyDistance:{defaultKm:50}},initialCapacityQueryShape,privatePhotoFilterAvailable,returnedFromProfile:origin=>origin==='capacity'?profileDeparture:null,requestAnimationFrame:fn=>fn()});
  let props={apiPath,profileMap,preview,initial:{items:initialItems,loadError},query,search:{searchTerm:'',submittedSearch:null,drawerOpen:false,setDrawerOpen(){},pause(){}},onReset(){}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},visibility(value){document.visibilityState=value;for(const listener of listeners)listener();},close:()=>runtime.close()};
 }
+
+test('switching the web capacity filter to upcoming clears the current trip photo and keeps it cleared on return',()=>{
+ const h=web({query:{routeScope:'CURRENT',photoPresent:'true',photoMaxAgeHours:'24'}});
+ try{
+  let state=h.render();
+  assert.equal(state.photoFilterAvailable,true);assert.equal(state.photoFilter,'24');
+  state.changeRouteScope('PLANNED');state=h.render();
+  assert.equal(state.routeScope,'PLANNED');assert.equal(state.photoFilterAvailable,false);assert.equal(state.photoFilter,'');
+  state.changeRouteScope('CURRENT');state=h.render();
+  assert.equal(state.photoFilterAvailable,true);assert.equal(state.photoFilter,'');
+ }finally{h.close();}
+});
 
 test('web polls every15s without aborting long cursor loads and preserves filters/viewport',async()=>{
  const h=web({query:{status:'PARTIAL'}});try{
@@ -87,6 +124,23 @@ test('returning from a private profile respects a revoked map grant',async()=>{
 
 test('web pauses hidden reads, aborts the old window and refreshes once on return',async()=>{
  const h=web();try{h.render();h.time.advance(15000);assert.equal(h.http.requests.length,1);h.visibility('hidden');assert.equal(h.http.requests[0].signal.aborted,true);await settle();h.time.advance(45000);assert.equal(h.http.requests.length,1);h.visibility('visible');assert.equal(h.http.requests.length,2);h.visibility('visible');assert.equal(h.http.requests.length,2);}finally{h.close();}
+});
+
+test('web retains the selected private vehicle while its exclusive badge waits for a fresh read',async()=>{
+ const initial={...row('old'),exclusive_to_workspace:true};
+ const h=web({apiPath:'/api/business-workspaces/workspace/capacity',initialItems:[initial]});
+ try{
+  let state=h.render();state.selectTruck('old');state=h.render();
+  assert.equal(state.items[0].exclusive_to_workspace,true);
+  h.visibility('hidden');state=h.render();
+  assert.equal(state.selectedId,'old');
+  assert.equal(state.items[0].exclusive_to_workspace,false);
+  h.visibility('visible');h.http.requests[0].reply(page([initial]));await settle();
+  state=h.render();assert.equal(state.items[0].exclusive_to_workspace,true);
+  state.loadWindow();h.http.requests[1].reply({},503);await settle();state=h.render();
+  assert.equal(state.selectedId,'old');
+  assert.equal(state.items[0].exclusive_to_workspace,false);
+ }finally{h.close();}
 });
 
 test('web hung page expires after30s and a subsequent poll recovers',async()=>{
@@ -226,10 +280,10 @@ function native({session=null,legacyCapacityGrant=false}={}){
  const loader=(signal,onPage)=>mapLoading.loadCapacityMapWindow({signal,onPage:items=>onPage(items),requestPage:async cursor=>{const response=await http.fetch(`https://local.test/capacity?cursor=${cursor||''}`,{signal});if(!response.ok)throw new ApiError(response.status);return response.json();}});
  const visitor={ready:true,snapshot:{foreground:true,capacity:legacyCapacityGrant?{startedAt:1}:null},controller:{}},blocked=[];
  const ports={...runtime.react,useFocusEffect,useLanguage:()=>({t:value=>value}),useAccount:()=>({session}),useVisitor:()=>visitor,useBlockedProviders:()=>({blocked}),
-  useForegroundRefresh:hookExports.useForegroundRefresh,emptySignals:[],capacityRefreshResult,currentCapacitySelection,
+  useForegroundRefresh:hookExports.useForegroundRefresh,emptySignals:[],capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult,
   useTransporterSearch:()=>({input:'',cancel(){},state:null}),transporterSearchQuery:()=>null,
   BackHandler:{addEventListener:()=>({remove(){}})},loadCapacity:(_origin,_query,signal,onPage)=>loader(signal,onPage),loadSharedCapacity:(_query,signal,onPage)=>loader(signal,onPage),
-  loadAccountCapacity:(signal,onPage)=>loader(signal,onPage),apiOrigin:'https://local.test',fetch(){},ApiError,setTimeout:time.setTimeout,clearTimeout:time.clearTimeout};
+  loadBusinessCapacity:(_workspace,signal,onPage)=>loader(signal,onPage),loadAccountCapacity:(signal,onPage)=>loader(signal,onPage),apiOrigin:'https://local.test',fetch(){},ApiError,setTimeout:time.setTimeout,clearTimeout:time.clearTimeout};
  const Component=componentPrefix('apps/mobile/src/screens/capacity.tsx','Capacity',source=>source.startsWith('const resetResults'),'{items,selected,selection,selectMapSignal,refreshCapacity,loading,error,setFilters}',ports);
  let props={initialQuery:'',initialMode:'open',initialFilters:{}};
  return {time,http,render(next){props={...props,...next};return runtime.render(Component,props);},focus(value){focus=value;},app(value){AppState.currentState=value;for(const listener of appListeners)listener(value);},close:()=>runtime.close()};
@@ -250,6 +304,25 @@ test('native deep links retain the authorized replacement vehicle across later p
 
 test('native background/blur pauses requests; resume reads once and privacy denial cannot retain a popup',async()=>{
  const h=native({session:nativeAccount});try{let state=h.render({initialMode:'private',account:{scopeKey:nativeAccount.user.id,request:async()=>{}}});assert.equal(h.http.requests.length,1);h.http.requests[0].reply(page([row('old')]));await settle();state=h.render();state.selectMapSignal(state.items[0]);h.render();h.app('background');h.time.advance(45000);h.render();assert.equal(h.http.requests.length,1);h.app('active');h.render();assert.equal(h.http.requests.length,2);h.app('active');h.render();assert.equal(h.http.requests.length,2);h.http.requests[1].reply({},403);await settle();state=h.render();assert.deepEqual(state.items,[]);assert.equal(state.selected,null);h.focus(false);h.render();h.time.advance(45000);h.render();assert.equal(h.http.requests.length,2);h.focus(true);h.render();assert.equal(h.http.requests.length,3);}finally{h.close();}
+});
+
+test('native keeps the selected private vehicle when its exclusive badge needs revalidation',async()=>{
+ const session={...nativeAccount,user:{...nativeAccount.user,role:'CUSTOMER'}};
+ const context={workspaceId:'workspace',scopeKey:session.user.id+':workspace',request(){}};
+ const signal={...row('old'),exclusiveToWorkspace:true};
+ const h=native({session});
+ try{
+  h.render({initialMode:'private',business:context});
+  h.http.requests[0].reply(page([signal]));await settle();
+  let state=h.render();state.selectMapSignal(state.items[0]);state=h.render();
+  assert.equal(state.selected.exclusiveToWorkspace,true);
+  h.app('background');state=h.render();
+  assert.equal(state.selected.id,'old');assert.equal(state.selected.exclusiveToWorkspace,undefined);
+  h.app('active');h.render();h.http.requests[1].reply(page([signal]));await settle();
+  assert.equal(h.render().selected.exclusiveToWorkspace,true);
+  h.time.advance(15000);h.render();h.http.requests[2].reply({},503);await settle();
+  state=h.render();assert.equal(state.selected.id,'old');assert.equal(state.selected.exclusiveToWorkspace,undefined);
+ }finally{h.close();}
 });
 
 test('native background cancels a cursor chain before further pages and a200 private omission clears selection',async()=>{

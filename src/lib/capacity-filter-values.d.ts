@@ -9,3 +9,4 @@ export function parseCapacityFilterValues(value:unknown,key:CapacityFilterKey):s
 export function canonicalCapacityFilters(filters?:Partial<Record<CapacityFilterKey|'minAvailablePercent'|'routeScope'|'departAfter'|'arriveBy'|'providers'|'geometry',unknown>>):CapacityFilterGroups;
 export function capacityFilterParams(params:URLSearchParams,options?:{business?:boolean}):CapacityFilterGroups;
 export function capacityFilterRecord(record:Record<string,unknown>,options?:{business?:boolean}):CapacityFilterGroups;
+export function capacityCompatibilityParams(input:Record<string,string|string[]|undefined>):URLSearchParams;

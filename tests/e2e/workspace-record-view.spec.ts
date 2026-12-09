@@ -1,3 +1,4 @@
+import {auditOpenShipmentTask} from './audit-helpers';
 import {test,expect} from './browser-test';
 import {localAuditService,checked,auditIdentity} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
@@ -17,13 +18,13 @@ test('provider Tracking keeps its record visible and corrections require a delib
  try{
   for(const width of[1440,390]){
    await page.setViewportSize({width,height:900});await page.goto(`/app/provider-shipments/${shipment.id}`);
-   await expect(page.locator('.provider-shipment-summary')).toContainText(shipment.cargo_summary);
-   await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.locator('textarea[name=cargo_summary]')).toHaveCount(0);
+   await expect(page.locator('.page-header')).toContainText(shipment.cargo_summary);await auditOpenShipmentTask(page,'Shipment details');
+   await expect(page.getByRole('dialog').filter({visible:true})).toHaveCount(1);await expect(page.getByRole('textbox',{name:'Cargo summary',exact:true})).toHaveCount(0);
    const edit=page.getByRole('button',{name:'Edit details',exact:true});await edit.click();const dialog=page.getByRole('dialog',{name:'Correct Tracking details',exact:true});await expect(dialog).toBeVisible();
    await dialog.getByRole('textbox',{name:'Cargo summary',exact:true}).fill('Unsaved synthetic draft');
    const shot=info.outputPath(`tracking-edit-${width}.png`);await page.screenshot({path:shot,fullPage:true,animations:'disabled'});chmodSync(shot,0o600);
-   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(edit).toBeFocused();evidence.cancelRestoresFocus=true;
-   await edit.click();await expect(dialog.getByRole('textbox',{name:'Cargo summary',exact:true})).toHaveValue(shipment.cargo_summary);await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
+   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.getByRole('dialog').filter({visible:true})).toHaveCount(1);await expect(edit).toBeFocused();evidence.cancelRestoresFocus=true;
+   await edit.click();await expect(dialog.getByRole('textbox',{name:'Cargo summary',exact:true})).toHaveValue(shipment.cargo_summary);await page.keyboard.press('Escape');await expect(page.getByRole('dialog').filter({visible:true})).toHaveCount(1);
    const recordShot=info.outputPath(`tracking-record-${width}.png`);await page.screenshot({path:recordShot,fullPage:true,animations:'disabled'});chmodSync(recordShot,0o600);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);evidence.widths.push(width);
   }

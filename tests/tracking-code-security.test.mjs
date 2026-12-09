@@ -67,7 +67,7 @@ test('public Tracking requires a per-load link and separate code without email o
   assert.match(trackingForm,/name="trackingId"/);
   assert.doesNotMatch(trackingForm,/name="trackingLink"/);
   assert.match(trackingForm,/trackingAccessCode\(code\)/);
-  assert.match(trackingForm,/JSON\.stringify\(\{linkToken:token,code:secret\}\)/);
+  assert.match(trackingForm,/JSON\.stringify\(\{linkToken:token,code:secret,openId:opening\.current\.openId\}\)/);
   assert.match(trackingForm,/maxLength=\{9\} placeholder="XXXX-XXXX"/);
   assert.match(trackingForm,/autoComplete="off"/);
   assert.doesNotMatch(trackingForm,/one-time-code|type="email"|6-digit email code|\/api\/tracking\/(?:otp|unlock)/);

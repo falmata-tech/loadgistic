@@ -44,15 +44,16 @@ test('a selected independent provider and its revealed vehicle at one city keep 
  assert.notDeepEqual(layout.slots[0].offset,layout.slots[1].offset);
 });
 
-test('cluster taps zoom in bounded stages, ignore repeated input in flight and open a typed chooser at city scale',()=>{
- const members=[marker(true,1),marker(true,2)],camera={zoom:5,target:null,settleBy:0};
+test('separable clusters zoom in bounded stages and ignore repeated input in flight',()=>{
+ const members=[marker(true,1),{...marker(true,2),point:[city[0]+.005,city[1]]}],camera={zoom:5,target:null,settleBy:0};
  for(const expected of [7,9,11,13]){
   const step=directoryClusterTap(members,camera,100,20);
-  assert.equal(step.kind,'zoom');assert.equal(step.zoom,expected);assert.deepEqual(step.center,city);
+  assert.equal(step.kind,'zoom');assert.equal(step.zoom,expected);assert.ok(Math.abs(step.center[0]-39.0025)<1e-8);
   assert.equal(directoryClusterTap(members,{...camera,target:expected,settleBy:700},101,20).kind,'wait');
   camera.zoom=expected;
  }
- assert.deepEqual(directoryClusterTap(members,camera,500,20),{kind:'choose',keys:members.map(m=>m.key)});
+ const chooser=directoryClusterTap(members,camera,500,20);
+ assert.equal(chooser.kind,'choose');assert.deepEqual(chooser.keys,members.map(m=>m.key));assert.ok(Math.abs(chooser.center[0]-39.0025)<1e-8);
  assert.deepEqual(directoryClusterTap([members[1]],{zoom:2,target:3,settleBy:500},100,20),{kind:'select',member:members[1]});
  assert.equal(directoryClusterTap(members,{zoom:10,target:null,settleBy:0},100,10).kind,'choose');
 });
@@ -64,10 +65,25 @@ test('a merged public group zooms around its published coordinates and can separ
 });
 
 
-test('a spread group leaves room for map controls on a phone while an identical city can zoom two levels',()=>{
- const members=[marker(false,1),marker(false,2)],camera={zoom:5,target:null,settleBy:0},viewport=[320,360];
+test('a spread group leaves room for map controls while an identical city opens directly',()=>{
+ const first=marker(false,1),second=marker(false,2),members=[first,{...second,point:[39.1,9.1]}],camera={zoom:5,target:null,settleBy:0},viewport=[320,360];
  assert.equal(directoryClusterTap(members,camera,0,20,{points:[[20,100],[100,160]],viewport}).zoom,6);
- assert.equal(directoryClusterTap(members,camera,0,20,{points:[[120,140],[120,140]],viewport}).zoom,7);
+ assert.deepEqual(directoryClusterTap([first,second],camera,0,20,{points:[[120,140],[120,140]],viewport}),{kind:'choose',keys:[first.key,second.key],center:city});
+});
+
+test('a shared-city chooser can reveal independently tappable markers without moving their published points',()=>{
+ const fleet=marker(true,0),first=marker(false,1),second=marker(false,2);
+ const groups=directoryGroups([fleet,first,second]),points=[[160,180],[160,180]],keys=[first.key,second.key];
+ const roomy=nativeDirectoryPinLayout(groups,points,[320,400],[],undefined,undefined,keys);
+ assert.equal(roomy.slots.length,3);
+ assert.equal(roomy.slots[0].members[0],fleet);
+ assert.deepEqual(roomy.slots.slice(1).map(slot=>slot.members),[[first],[second]]);
+ assert.deepEqual(roomy.slots.map(slot=>slot.ordinal),[undefined,1,2]);
+ assert.notDeepEqual(roomy.slots[1].offset,roomy.slots[2].offset);
+ assert.deepEqual(roomy.slots.slice(1).map(slot=>slot.points[0]),[points[0],points[0]]);
+ assert.deepEqual(first.point,city);
+ const compact=nativeDirectoryPinLayout(groups,[[56,80],[56,80]],[112,160],[],undefined,undefined,keys);
+ assert.ok(compact.slots.some(slot=>slot.members.length===2&&slot.members.includes(first)));
 });
 
 function directoryNavigationRuntime(window){
@@ -108,6 +124,23 @@ test('the retained fleet garage restores the fleet overview before vehicle and c
  assert.equal(nav.view.list,true);
 });
 
+test('Expo breadcrumbs restore a saved fleet or search without triggering a page transition',()=>{
+ const history={state:{},replaceState(state){this.state=state;},pushState(state){this.state=state;},go(){assert.fail('Expo breadcrumbs should not change pages');}};
+ const window={history,addEventListener(){},removeEventListener(){}};
+ const {render}=directoryNavigationRuntime(window);
+ const nav=render('visitor',true);
+ nav.update({query:'fleet',list:true});
+ nav.select('fleet');
+ nav.select('fleet','vehicle-a');
+ assert.deepEqual(render('visitor',true).backTrail(true),{destination:'Fleet vehicles',search:true});
+ assert.equal(nav.back(false,true),true);
+ assert.equal(render('visitor',true).view.chosen,'fleet');
+ assert.equal(history.state.loadgisticDirectory.view.truckId,'');
+ assert.equal(nav.back(true,true),true);
+ assert.equal(render('visitor',true).view.query,'fleet');
+ assert.equal(history.state.loadgisticDirectory.view.list,true);
+});
+
 test('Expo consumes its scoped vehicle checkpoint once when the router replaces browser history state',()=>{
  const history={state:{},replaceState(state){this.state=state;},pushState(state){this.state=state;}};
  const {render,unmount}=directoryNavigationRuntime({history,addEventListener(){},removeEventListener(){}});
@@ -127,4 +160,22 @@ test('Expo consumes its scoped vehicle checkpoint once when the router replaces 
  unmount();
  history.state={routerEntry:3};
  assert.equal(render('visitor',true).view.truckId,'');
+});
+
+test('a completed directory camera move survives a browser tab visit without writing over its entry',()=>{
+ const history={state:{routerEntry:'directory'},replaceState(state){this.state=state;}};
+ const {render,unmount}=directoryNavigationRuntime({history,addEventListener(){},removeEventListener(){}});
+ const nav=render();
+ nav.update({query:'fleet'});
+ const camera={center:city,zoom:9};
+ nav.remember({camera});
+ const departed=history.state;
+ history.state={routerEntry:'dispatch'};
+ nav.remember({camera:{center:city,zoom:10}});
+ assert.deepEqual(history.state,{routerEntry:'dispatch'});
+ unmount();
+ history.state=departed;
+ const restored=render();
+ assert.equal(restored.view.query,'fleet');
+ assert.deepEqual(restored.restored.camera,camera);
 });

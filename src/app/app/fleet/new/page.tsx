@@ -4,12 +4,13 @@ export const metadata={"title":"Add vehicle","description":"Register a vehicle y
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
-import {ArrowLeft,Save,ShieldCheck,Truck} from 'lucide-react';
+import {ArrowLeft,ShieldCheck,Truck} from 'lucide-react';
 import {requireUser} from '@/lib/auth';
 import {canManageProviderVehicles} from '@/lib/fleet.js';
 import {PageHeader} from '@/components/page-header';
 import {Flash} from '@/components/flash';
 import {VehicleRegistrationFields} from '@/components/vehicle-registration-fields';
+import {FleetRegistrationForm} from '@/components/fleet-registration-form';
 
 export default async function AddFleetTruckPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const user=await requireUser();
@@ -19,7 +20,7 @@ export default async function AddFleetTruckPage({searchParams}:{searchParams:Pro
   return <div className="page vehicle-registration-page">
     <PageHeader icon={Truck} title={<Text message={heading}/>} subtitle={<Text message="New vehicles start as drafts."/>} action={<Link className="button secondary small" href="/app/home/vehicles"><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>}/>
     <Flash error={query.error} success={query.success}/>
-    <form action="/api/fleet/vehicles" method="post" className="vehicle-registration-card">
+    <FleetRegistrationForm kind="vehicle" returnTo="/app/home/vehicles">
       <header><span><Truck aria-hidden="true"/></span><div><h2><Text message="Vehicle details"/></h2><p><Text message="Its Loadgistic vehicle number is created automatically."/></p></div></header>
       <div className="form-grid">
         <fieldset className="form-group full"><legend><Text message="How do you use this vehicle?"/></legend><label className="checkbox-control"><input type="radio" name="useBasis" value="OWNED" required/><Text message="I own this vehicle"/></label><label className="checkbox-control"><input type="radio" name="useBasis" value="FINANCED" required/><Text message="I am buying this vehicle through financing"/></label><label className="checkbox-control"><input type="radio" name="useBasis" value="PERMISSION" required/><Text message="I rent it or have permission to use it"/></label></fieldset>
@@ -30,7 +31,6 @@ export default async function AddFleetTruckPage({searchParams}:{searchParams:Pro
       </div>
       <aside className="vehicle-registration-preview"><span><ShieldCheck aria-hidden="true"/><span><strong><Text message="Registration is not verification"/></strong><small><Text message="Add ownership or authorization documents from Verification after saving."/></small></span></span></aside>
       <p className="meta"><Text message="Take the vehicle live when ready. Assign a driver before publishing available capacity. Document review adds verified badges."/></p>
-      <div className="vehicle-registration-actions"><Link className="button secondary" href="/app/home/vehicles"><Text message="Cancel"/></Link><button className="button success"><Save aria-hidden="true"/><Text message={heading}/></button></div>
-    </form>
+    </FleetRegistrationForm>
   </div>;
 }

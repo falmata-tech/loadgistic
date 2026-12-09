@@ -5,16 +5,26 @@ import {test,expect} from './browser-test';
 
 const preview=process.env.PLAYWRIGHT_EXPO_BASE_URL||'http://127.0.0.1:8084';
 async function settledModal(page:import('playwright-core').Page,label:string){
- await expect.poll(()=>page.getByRole('heading',{name:label,exact:true}).evaluate(element=>{for(let node:Element|null=element;node;node=node.parentElement)if(Number(getComputedStyle(node).opacity)<1)return false;return true;})).toBe(true);
+ const heading=page.getByRole('heading',{name:label,exact:true});
+ await expect(heading).toBeInViewport();
+ let previousTop:number|undefined,stableSince=Date.now();
+ await expect.poll(()=>heading.evaluate(element=>{
+  const box=element.getBoundingClientRect();
+  for(let node:Element|null=element;node;node=node.parentElement)if(Number(getComputedStyle(node).opacity)<1)return {top:box.top,ready:false};
+  return {top:box.top,ready:box.top>=0&&box.bottom<=innerHeight};
+ }).then(({top,ready})=>{
+  if(!ready||previousTop===undefined||Math.abs(previousTop-top)>.5)stableSince=Date.now();
+  previousTop=top;return ready&&Date.now()-stableSince>=250;
+ })).toBe(true);
 }
 async function expectRouteLegend(legend:import('playwright-core').Locator){
  await expect(legend.locator('.preferred-area')).toHaveText('Preferred area');
- await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route 1','Planned route 2','Preferred route']);
+ await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route 1','Preferred route']);
 }
 async function openPreferredRoute(page:import('playwright-core').Page,signal:PreferredSignal,messages:Record<string,string>={}){
  const label=(text:string)=>messages[text]||text;
  const combined=signal.recurring_corridors?.some(row=>row.geometry==='RADIUS');
- const group=page.getByRole('button',{name:label(combined?'Preferred routes and service areas':'Preferred routes'),exact:true});
+ const group=page.getByRole('button',{name:label(combined?'Preferred coverage':'Preferred routes'),exact:true});
  await expect(group).toBeVisible({timeout:45000});await group.click();
  const title=label('Preferred route'),detail=page.getByRole('heading',{name:title,exact:true}),list=page.getByTestId('preferred-routes-list');
  await expect(list.or(detail)).toBeVisible();

@@ -1,7 +1,7 @@
-import {networkPostLoginTarget,networkReturnIntent,networkWorkspaceHref} from '@/lib/network-return-intent.js';
+import {networkPostLoginTarget,networkAuthContinuation,networkWorkspaceHref} from '@/lib/network-return-intent.js';
 import {usernameOnboardingUrl,usesPersonalUsername} from '@/lib/account-username.js';
 import {NextRequest,NextResponse} from 'next/server.js';
-import {isNumericEmailOtp,MANAGED_AUTH_ERROR,managedAccountLoginDestination} from '@/lib/auth-flow.js';
+import {isNumericEmailOtp,MANAGED_AUTH_ERROR,MANAGED_AUTH_UNAVAILABLE,managedAccountLoginDestination} from '@/lib/auth-flow.js';
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
 import {hasJoinableFleetInvitation} from '@/lib/fleet-driver-management';
 import {
@@ -14,6 +14,19 @@ import {createSupabaseRouteClient} from '@/lib/supabase/route';
 import {signupAudience,signupEntry} from '@/lib/signup-audience.js';
 
 export const runtime='nodejs';
+
+type VerificationFailure={status?:number;code?:string;name?:string;message?:string};
+const waitBeforeRetry='Please wait before trying another code.';
+function verificationFeedback(error:VerificationFailure){
+  if(error.status===429||error.code==='over_request_rate_limit')return waitBeforeRetry;
+  if(error.status===0||error.status===408||(error.status??0)>=500||error.code==='request_timeout'||
+    error.name==='AuthRetryableFetchError'||error.name==='AuthUnknownError')return MANAGED_AUTH_UNAVAILABLE;
+  return '';
+}
+function canTryEmailVerifier(error:VerificationFailure){
+  return ['otp_expired','invalid_credentials'].includes(error.code||'')||
+    !error.code&&[400,401,403].includes(error.status??0)&&error.message==='Token has expired or is invalid';
+}
 
 function responseFor(request:NextRequest,step='code',error=MANAGED_AUTH_ERROR,audience='EXISTING',from='',continuation=''){
   const location=redirectUrl(request,audience==='EXISTING'?'/login':'/signup');
@@ -46,21 +59,30 @@ export async function POST(request:NextRequest){
   const audience=signupAudience(text(form,'audience'));
   const from=signupEntry(text(form,'from'));
   const businessEntry=audience==='BUSINESS'||(audience==='EXISTING'&&from==='shared-capacity');
-  const continuation=audience==='EXISTING'&&from==='shared-capacity'?networkReturnIntent(text(form,'continue')):'';
+  const continuation=networkAuthContinuation(audience,from,text(form,'continue'));
   if(!handoff?.email||!isNumericEmailOtp(code))return responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from,continuation);
   const clientRate=await checkRateLimit(requestKey(request,'managed-account-email-verify'),10,10*60_000);
   const accountRate=await checkRateLimit(`managed-account-email-verify:${handoff.email}`,6,10*60_000);
-  if(!clientRate.allowed||!accountRate.allowed)return responseFor(request,'code','Please wait before trying another code.',audience,from,continuation);
+  if(!clientRate.allowed||!accountRate.allowed)return responseFor(request,'code',waitBeforeRetry,audience,from,continuation);
 
   const response=responseFor(request,'code',MANAGED_AUTH_ERROR,audience,from,continuation);
   let client:ReturnType<typeof createSupabaseRouteClient>|null=null;
   try{
     client=createSupabaseRouteClient(request,response);
     let verification=await client.auth.verifyOtp({email:handoff.email,token:code,type:'signup'});
-    if(verification.error){
+    if(verification.error&&!verificationFeedback(verification.error)&&canTryEmailVerifier(verification.error)){
       verification=await client.auth.verifyOtp({email:handoff.email,token:code,type:'email'});
     }
     const {data,error}=verification;
+    if(error){
+      const feedback=verificationFeedback(error);
+      if(feedback){
+        const location=new URL(response.headers.get('Location')!);
+        location.searchParams.set('error',feedback);
+        response.headers.set('Location',location.toString());
+        return response;
+      }
+    }
     const projection=!error&&data.user?await getManagedCurrentUser(client,data.user):null;
     const authenticatedEmail=String(data.user?.email||'').trim().toLowerCase();
     if(error||!projection||authenticatedEmail!==handoff.email)throw new Error('SIGNUP_IDENTITY_REQUIRED');

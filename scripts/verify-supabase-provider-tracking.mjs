@@ -51,6 +51,31 @@ async function expectCode(promise,pattern){
   );
 }
 
+// Synthetic image bytes exercise the server capture protocol here. Actual
+// device-camera acquisition is covered separately by browser/Android checks.
+async function verifyCapturedHandover(status,note,proof){
+  const before=await tracking.getProviderShipment(driver,created.id);
+  await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,status,note),/^TRACKING_PROOF_CAPTURE_REQUIRED$/);
+  await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,status,note,proof),/^TRACKING_PROOF_CAPTURE_REQUIRED$/);
+  const {captureId}=await tracking.beginTrackingProofCapture(driver.id,created.id,status);
+  assert.match(captureId,/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+  // A valid camera session does not remove the existing handover-file guard.
+  await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,status,note,null,null,captureId),/^TRACKING_HANDOVER_PROOF_REQUIRED$/);
+  const afterDenied=await tracking.getProviderShipment(driver,created.id);
+  assert.equal(afterDenied.operational_status,before.operational_status);
+  assert.equal(afterDenied.events.length,before.events.length);
+  const recorded=await tracking.updateProviderShipmentStatus(driver,created.id,status,note,proof,null,captureId);
+  assert.equal(recorded.status,status);
+  assert.equal(recorded.proof_capture_verification,'CAMERA_ONLY');
+  const accepted=await tracking.getProviderShipment(driver,created.id);
+  // A consumed challenge must not append a second event or be reused later.
+  await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,status,note,proof,null,captureId),/^TRACKING_PROOF_CAPTURE_EXPIRED$/);
+  const afterReplay=await tracking.getProviderShipment(driver,created.id);
+  assert.equal(afterReplay.operational_status,accepted.operational_status);
+  assert.equal(afterReplay.events.length,accepted.events.length);
+  return recorded;
+}
+
 const owner=await profile('transporter@loadgistic.local');
 const driver=await profile('driver@loadgistic.local');
 const companyDriver=await profile('company-driver@loadgistic.local');
@@ -125,16 +150,22 @@ assert.equal('assigned_driver_user_id' in located,false);
 assert.equal((await guest(statusOnly)).shipment.current_location,null);
 await rpc('revoke_tracking_session_link',{...owned,target_link_id:statusOnly.id});
 assert.equal(await guest(statusOnly),null);
-const proofObject=`tracking-proof/${created.id}/local-verification.jpg`;
 const proofBytes=readFileSync('public/vehicle-configurations/cargo-van.jpg');
-const {error:proofUploadError}=await service.storage.from('shipment-proof').upload(proofObject,proofBytes,{contentType:'image/jpeg'});
-if(proofUploadError)throw new Error('SUPABASE_TRACKING_VERIFY_PROOF_UPLOAD_FAILED');
-const proof={path:`supabase://shipment-proof/${proofObject}`,originalName:'local-verification.jpg',mimeType:'image/jpeg'};
-await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,'LOADING','Loading'),/TRACKING_HANDOVER_PROOF_REQUIRED/);
-await tracking.updateProviderShipmentStatus(driver,created.id,'LOADING','Loading',proof);
+async function syntheticProof(status){
+  const name=`local-verification-${status.toLowerCase()}.jpg`;
+  const object=`tracking-proof/${created.id}/${name}`;
+  const {error}=await service.storage.from('shipment-proof').upload(object,proofBytes,{contentType:'image/jpeg'});
+  if(error)throw new Error('SUPABASE_TRACKING_VERIFY_PROOF_UPLOAD_FAILED');
+  return {object,proof:{path:`supabase://shipment-proof/${object}`,originalName:name,mimeType:'image/jpeg'}};
+}
+const {object:proofObject,proof}=await syntheticProof('LOADING');
+await expectCode(tracking.beginTrackingProofCapture(owner.id,created.id,'LOADING'),/^NOT_FOUND$/);
+assert.ok((await anon.rpc('tracking_proof_begin_capture',{actor_user_id:driver.id,target_shipment_id:created.id,target_status:'LOADING'})).error);
+await verifyCapturedHandover('LOADING','Loading',proof);
 const loading=(await rpc('tracking_session_detail',owned)).shipment;
 const loadingEvent=loading.events.find(event=>event.status==='LOADING');
 assert.ok(loadingEvent?.has_proof);
+assert.equal(loadingEvent.proof_capture_verification,'CAMERA_ONLY');
 const fileArgs={...owned,target_event_id:loadingEvent.id};
 const proofFile=await rpc('tracking_session_proof_file',fileArgs);
 assert.equal(proofFile.storage_path,proof.path);
@@ -142,7 +173,7 @@ const downloaded=checked(await service.storage.from('shipment-proof').download(p
 assert.ok(Buffer.from(await downloaded.arrayBuffer()).equals(proofBytes));
 assert.equal(await rpc('tracking_session_proof_file',{...fileArgs,actor_user_id:owner.id}),null);
 assert.equal(await rpc('tracking_session_proof_file',{...fileArgs,actor_user_id:null}),null);
-assert.ok((await guest(shared)).shipment.events.every(event=>!event.has_proof));
+assert.ok((await guest(shared)).shipment.events.every(event=>!event.has_proof&&!event.proof_capture_verification));
 await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,'IN_TRANSIT','',{
   path:'supabase://shipment-proof/tracking-proof/test.jpg',originalName:'test.jpg',mimeType:'image/jpeg'
 }),/PROOF_NOT_ALLOWED_FOR_STATUS/);
@@ -159,8 +190,11 @@ const throttled=await tracking.updateProviderShipmentLocation(driver,created.id,
   locationPrecisionKm:10,locationSource:'DEVICE_OBSCURED'
 });
 if(throttled.reason!=='THROTTLED')throw new Error('SUPABASE_TRACKING_VERIFY_LOCATION_THROTTLE_FAILED');
-await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,'UNLOADING','Unloading'),/TRACKING_HANDOVER_PROOF_REQUIRED/);
-await tracking.updateProviderShipmentStatus(driver,created.id,'UNLOADING','Unloading',proof);
+const {proof:unloadingProof}=await syntheticProof('UNLOADING');
+await verifyCapturedHandover('UNLOADING','Unloading',unloadingProof);
+const unloading=(await rpc('tracking_session_detail',owned)).shipment.events.find(event=>event.status==='UNLOADING');
+assert.ok(unloading?.has_proof);
+assert.equal(unloading.proof_capture_verification,'CAMERA_ONLY');
 await expectCode(tracking.updateProviderShipmentStatus(driver,created.id,'COMPLETED','Complete'),/TRACKING_OWNER_APPROVAL_REQUIRED/);
 await expectCode(rpc('approve_tracking_session_handover',{...owned,actor_user_id:driver.id}),/TRACKING_APPROVAL_FORBIDDEN/);
 await rpc('approve_tracking_session_handover',owned);

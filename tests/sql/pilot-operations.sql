@@ -7,7 +7,8 @@ do $test$
 declare
  actor uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); admin_id uuid;
  workspace uuid; licence_id uuid; request_id uuid; request_source verification_requests%rowtype;
- lane jsonb; items jsonb; preferred_lane jsonb; preferred_saved jsonb; work_session uuid:=gen_random_uuid(); stale timestamp with time zone:=now()-interval '4 days';
+ lane jsonb; items jsonb; preferred_lane jsonb; preferred_saved jsonb; space_lane jsonb; space_saved jsonb;
+ work_session uuid:=gen_random_uuid(); stale timestamp with time zone:=now()-interval '4 days';
 begin
  select id into strict admin_id from profiles where role='ADMIN' and active limit 1;
  insert into auth.users(id,email,email_confirmed_at) values
@@ -19,6 +20,16 @@ begin
   'verification_type','BUSINESS_LICENSE','document_name','Synthetic freight broker licence',
   'storage_path','supabase://verification/verification/pilot-'||actor||'.pdf','original_name','synthetic.pdf','mime_type','application/pdf'));
  perform public.review_managed_verification(admin_id,licence_id,'APPROVED','Synthetic licence confirms freight brokerage.');
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=actor;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(actor,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  lane:=jsonb_build_object('action','SAVE','name','Regular lane','privateMarket',true,
   'filters',jsonb_build_object('originPlaceRef','builtin:addis ababa','destinationPlaceRef','builtin:adama'));
  items:=broker_lane_command(actor,workspace,lane);
@@ -43,6 +54,26 @@ begin
  end;
  if broker_lane_command(actor,workspace,jsonb_build_object('action','REMOVE','id',preferred_saved->>'id'))<>items
  then raise exception 'EXISTING_SAVED_LANE_CHANGED';end if;
+ space_lane:=jsonb_build_object('action','SAVE','name','Reusable dispatch search','privateMarket',true,
+  'filters',jsonb_build_object('status','EMPTY,PARTIAL','minAvailablePercent','25','truckCityPlaceRef','builtin:adama',
+   'truckLocationRadiusKm','50','locationSource','MOBILE','ownerDocs','IDENTITY','photoPresent','true','photoMaxAgeHours','24'));
+ select value into strict space_saved from jsonb_array_elements(broker_lane_command(actor,workspace,space_lane))
+  where value->>'name'='Reusable dispatch search';
+ if space_saved->'filters' is distinct from space_lane->'filters' or not exists(
+  select 1 from jsonb_array_elements(broker_lane_command(actor,workspace,'{"action":"LIST"}')) result where result=space_saved)
+ then raise exception 'SAVED_REUSABLE_FILTERS_CHANGED';end if;
+ begin
+  perform broker_lane_command(actor,workspace,space_lane||'{"filters":{"status":{"scope":"EMPTY"}}}');
+  raise exception 'SAVED_NESTED_FILTER';
+ exception when raise_exception then if sqlerrm<>'INVALID_BUSINESS_INPUT' then raise;end if;
+ end;
+ begin
+  perform broker_lane_command(actor,workspace,space_lane||'{"filters":{"status":"EMPTY","nearLat":"9.03"}}');
+  raise exception 'SAVED_UNSUPPORTED_FILTER';
+ exception when raise_exception then if sqlerrm<>'INVALID_BUSINESS_INPUT' then raise;end if;
+ end;
+ if broker_lane_command(actor,workspace,jsonb_build_object('action','REMOVE','id',space_saved->>'id'))<>items
+ then raise exception 'EXISTING_SAVED_LANE_CHANGED_AFTER_REMOVE';end if;
  begin
   perform broker_lane_command(other,workspace,'{"action":"LIST"}');
   raise exception 'CROSS_WORKSPACE_READ';

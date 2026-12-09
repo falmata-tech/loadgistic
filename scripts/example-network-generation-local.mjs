@@ -62,7 +62,7 @@ begin
   result:=pg_temp.apply_example_network_generation(bound,stamp,${quote(releaseId)},pairing.id,c.id);
   if not exists(select 1 from public.capacities n where n.id=(result->>'report')::uuid and n.vehicle_id=v.id
    and n.visibility=c.visibility and n.updated_at>=stamp and n.updated_at<=clock_timestamp()+interval '2 minutes')
-   or (coalesce(c.market_status,c.status::text)<>'OFF_DUTY' and (result->>'planned')::int<>2) then
+   or (coalesce(c.market_status,c.status::text)<>'OFF_DUTY' and (result->>'planned')::int<>1) then
    raise exception 'LOCAL_EXAMPLE_GENERATION_READBACK %',e->>'vehicle';end if;
   count_active:=count_active+1;
  end loop;

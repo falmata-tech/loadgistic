@@ -1,6 +1,6 @@
 # Authorization matrix
 
-## Current authority — local candidate, December 2
+## Current authority — local candidate, December 6
 
 This older inventory contains retired email-only Capacity, guest Support,
 Loadgistic audience and subscription rules. Those entries are historical; they
@@ -17,7 +17,8 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 | Browse the Example Network | Account-free. Public Capacity requires operator-managed example provenance and the current public projection rules. |
 | Manage partners from Private Capacity Network | A member reads their workspace’s connections. Discovery requires Capacity permission and an eligible network. Requests also require owner or admin authority. Commands check the displayed workspace and current membership revision. A different tab’s workspace selection cannot redirect a request. |
 | Share a vehicle or enter Tracking from a partner | The transporter accepts the relationship and separately grants access to each vehicle. A route link rechecks the current vehicle grant, the exact route and workspace Tracking permission. The shipment owner and transporter complete the ordinary Tracking request and acceptance. |
-| Read private Capacity | Eligible enterprise or currently licensed brokerage, with the user's workspace permission and a current grant for the exact vehicle. |
+| Activate a business network | BROKER and enterprise SHIPPER require current approved business-owner National ID, business licence and location proof. Evidence must match the current workspace and actual OWNER. Pending, rejected, expired or stale evidence does not qualify. Signup, public browsing and existing agreed Tracking/Support stay available under their own permissions. |
+| Read private Capacity | Brokerage or enterprise with all three current business reviews, the user's workspace permission and a current grant for the exact vehicle. |
 | Read a Vehicle capacity profile | Require the current business membership, Capacity permission, transporter identity and exact vehicle grant on each read. A vehicle number, historical report ID, tracking agreement or sample URL flag confers no grant. |
 | Publish shipment ratings | The shipment owner may submit one rating after handover, with an optional comment. A transporter profile shows the average and count from the latest ten eligible, published completed-shipment reviews. Private comments and reviewer identities stay in the authorized review workflow. |
 | Start Tracking | An eligible shipment owner with Tracking permission may request a session for a vehicle they can currently access. A transporter or assigned driver may start Tracking under their own vehicle authority. Pickup and delivery are required, with an optional intermediate city. |
@@ -25,6 +26,7 @@ must not authorize current access. Current contracts are [FEAT-CON-001](../specs
 | Read shipment Tracking from a guest link | Exact per-shipment link and separate code, with short-lived viewing authority. |
 | Use software Support | Authenticated customer/provider workspace; platform Brokerage and guest intake are retired. |
 | Read example activity | Active platform administrator. The service-only read reports synthetic worker status without write controls. |
+| Review transporter identity/business/location | Encouraged and optional; a missing review is shown honestly and does not itself prevent ordinary transporter use. |
 | Activate provider vehicles | Any provider owner may keep multiple Draft vehicles; one unreviewed Live vehicle, with exact qualifying ownership/financed-licence authority for additional Live vehicles. Employees act only within current assignments and explicit permissions. |
 | Subscription/payment access | No current commercial enforcement; do not revive old plan denial branches from this matrix. |
 

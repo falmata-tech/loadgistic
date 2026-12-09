@@ -1,7 +1,8 @@
 import { NextRequest,NextResponse } from 'next/server.js';
 import { getCurrentUser } from '@/lib/auth';
 import { getVerificationFile } from '@/lib/verification.js';
-import { privateDocumentHeaders, readPrivateUpload } from '@/lib/private-storage.js';
+import { privateDocumentHeaders } from '@/lib/private-storage.js';
+import { readAuthorizedPrivateFile } from '@/lib/authorized-private-file.js';
 
 export const runtime='nodejs';
 
@@ -9,9 +10,7 @@ export async function GET(_request:NextRequest,{params}:{params:Promise<{id:stri
   const user=await getCurrentUser();
   if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
   const {id}=await params;
-  const file=await getVerificationFile(user,id);
+  const file=await readAuthorizedPrivateFile(()=>getVerificationFile(user,id));
   if(!file)return NextResponse.json({error:'Not found'},{status:404});
-  const bytes=await readPrivateUpload(file.file_path);
-  if(!bytes)return NextResponse.json({error:'Not found'},{status:404});
-  return new NextResponse(bytes,{headers:privateDocumentHeaders(file.mime_type,file.original_name)});
+  return new NextResponse(file.bytes,{headers:privateDocumentHeaders(file.mimeType,file.originalName)});
 }

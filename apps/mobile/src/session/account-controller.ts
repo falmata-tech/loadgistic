@@ -6,7 +6,7 @@ type Port = {
 };
 export function createAccountController(port: Port) {
  let session: AccountSession | null = null, busy = true, epoch = 0, restoreBlocked = false;
- let feedback: {message:string;restoreRequiresSignIn?:boolean}|null=null;
+ let feedback: {message:string;restoreRequiresSignIn?:boolean;restoreRetryable?:boolean}|null=null;
  let flight: { epoch: number; promise: Promise<AccountSession | null> } | null = null, writes = Promise.resolve();
  let pendingLogout: AccountSession | null = null, cleanupRequired = false;
  const emit = () => port.changed();
@@ -35,7 +35,11 @@ export function createAccountController(port: Port) {
    const previous = session;
    try {
     const token = session?.refreshToken || await port.read();
-    if (!token || generation !== epoch || restoreBlocked) return null;
+    if (generation !== epoch || restoreBlocked) return null;
+    if (!token) {
+     if(feedback?.restoreRetryable){feedback=null;emit();}
+     return null;
+    }
     return await accept(await port.request('/api/mobile/auth/refresh', { body: { refreshToken: token } }), generation);
    } catch (caught) {
     if (generation === epoch) {
@@ -44,13 +48,15 @@ export function createAccountController(port: Port) {
       feedback = {message:caught.message}; emit(); return previous;
      }
      clear();
-     if (caught instanceof ApiError && [401, 403].includes(caught.status)) {
+     const authRejected=caught instanceof ApiError&&[401,403].includes(caught.status);
+     if (authRejected) {
       restoreBlocked = true;
       try { await save(remove); } catch { cleanupRequired = true; }
      }
      feedback = {
       message:caught instanceof Error ? caught.message : 'Could not reconnect. Please try again.',
-      restoreRequiresSignIn:caught instanceof ApiError && caught.status===401 && caught.code==='SIGN_IN_REQUIRED'
+      restoreRequiresSignIn:caught instanceof ApiError && caught.status===401 && caught.code==='SIGN_IN_REQUIRED',
+      restoreRetryable:!authRejected
      };
      emit();
     }
@@ -73,7 +79,7 @@ export function createAccountController(port: Port) {
   emit();
  };
  return {
-  snapshot: () => ({ session, busy, error:feedback?.message||'', restoreRequiresSignIn:feedback?.restoreRequiresSignIn===true, cleanupRequired }), refresh, resume, signOut,
+  snapshot: () => ({ session, busy, error:feedback?.message||'', restoreRequiresSignIn:feedback?.restoreRequiresSignIn===true, restoreRetryable:feedback?.restoreRetryable===true, cleanupRequired }), refresh, resume, signOut,
   async requestCode(email: string) {
    const data = await port.request('/api/mobile/auth/request', { body: { email } }) as { handoff?: unknown };
    if (typeof data.handoff !== 'string') throw new Error('Could not send a code.'); return data.handoff;

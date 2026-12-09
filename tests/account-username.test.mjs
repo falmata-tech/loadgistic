@@ -139,6 +139,7 @@ test('verified signup and provider setup resume only the authenticated actor’s
   '@/lib/provider-signup.js':{readProviderSignupHandoff:()=>state.handoff,managedProviderSignupEligible:async id=>{assert.equal(id,webId);return state.eligible;},maskedProviderSignupEmail:()=>''},
   '@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async id=>{assert.equal(id,webId);return state.join;}},
   '@/lib/signup-audience.js':{signupAudience:value=>value},'@/lib/platform-copy.js':{signupBenefits:{provider:[],business:[]}},
+  '@/lib/network-return-intent.js':networkReturn,
  };
  const signup=moduleWithPorts('src/app/signup/page.tsx',ports).default,apply=moduleWithPorts('src/app/apply/page.tsx',ports).default;
  const render=(page,params={})=>page({searchParams:Promise.resolve(params)});

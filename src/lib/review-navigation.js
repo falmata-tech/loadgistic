@@ -26,3 +26,8 @@ export function reviewQueueReturnPath(value,tab){
     return reviewQueuePath(tab,{status:url.searchParams.get('status'),q:url.searchParams.get('q'),page:url.searchParams.get('page')});
   }catch{return fallback;}
 }
+
+export function contentReportQueuePath(page){
+  const requested=Number(page);
+  return `/admin/reviews/content?page=${Number.isSafeInteger(requested)&&requested>0&&requested<=1_000_000?requested:1}`;
+}

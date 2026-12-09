@@ -19,6 +19,11 @@ export function businessApiPathAllowed(path){
    if(pathname.endsWith('/photo-requests'))return keys.length===0;
    return keys.length===0||keys.length===1&&keys[0]==='format'&&query.get('format')==='base64';
   }
+  if(pathname==='/api/partner-invites'){
+   if(path===pathname)return true;
+   const params=new URLSearchParams(path.slice(pathname.length+1));
+   return params.size===2&&new RegExp(`^${uuid}$`).test(params.get('workspaceId')||'')&&/^[1-9][0-9]{0,15}$/.test(params.get('membershipRevision')||'');
+  }
   return business.test(pathname)||pathname==='/api/business-capacity-shares'||pathname==='/api/business-directory'||pathname==='/api/account-directory'||pathname==='/api/account-connections'||pathname==='/api/account-vehicle-shares';
  }catch{return false;}
 }

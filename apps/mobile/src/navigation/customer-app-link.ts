@@ -45,13 +45,20 @@ export function customerAppLinkTask(value:unknown){
    }
   }
  }else if(path==='/business-account'){
-  if(!only('workspace'))return '';
+  if(!only('workspace','view')||params.has('view')&&params.get('view')!=='documents')return '';
  }else if(path==='/shipment-detail'||path==='/support-chat'){
   if(!id||!only('id'))return '';
  }else if(path==='/fleet'){
   if(!only('id','view')||keys.length&&!customerFleetSelection(id,params.get('view')??undefined))return '';
  }else if(path==='/support'){
-  if(!only('category')||keys.length&&params.get('category')!=='GPS_SETUP')return '';
+  const category=params.get('category');
+  if(category==='LOAD_TRACKING'){
+   const session=params.get('trackingSession'),shipment=params.get('trackingShipment'),supportCase=params.get('trackingCase');
+   if(!only('category','trackingSession','trackingShipment','trackingCase')||(session===null)===(shipment===null)
+    ||!customerLinkUuid.test(session??shipment??'')||supportCase!==null&&(!session||!customerLinkUuid.test(supportCase)))return '';
+   params.set(session?'trackingSession':'trackingShipment',(session??shipment??'').toLowerCase());
+   if(supportCase)params.set('trackingCase',supportCase.toLowerCase());
+  }else if(!only('category')||keys.length&&category!=='GPS_SETUP')return '';
  }else if(!['/shipments','/documents'].includes(path)||keys.length)return '';
  return path+(params.size?'?'+params:'');
 }
@@ -74,7 +81,8 @@ export function customerAppLinkDestination(session:AccountSession,value:unknown,
   const requested=url.searchParams.get('workspace');
   const fromRoute=path==='/business-tracking'&&url.searchParams.has('route');
   const eligible=(workspace:NonNullable<AccountSession['user']['selectedBusinessWorkspace']>)=>
-   (!requested||workspace.id===requested)&&(path==='/business-account'||workspace.permissions.tracking)&&(!fromRoute||workspace.permissions.capacity);
+   (!requested||workspace.id===requested)&&(path==='/business-account'||workspace.permissions.tracking)&&(!fromRoute||workspace.permissions.capacity)
+   &&(path!=='/business-account'||url.searchParams.get('view')!=='documents'||workspace.permissions.owner);
   if(user.role==='CUSTOMER'&&user.selectedBusinessWorkspace&&eligible(user.selectedBusinessWorkspace)){
    // A bare list can select a workspace without being interpreted as a route origin.
    if(path==='/business-tracking'&&!originKeys.some(key=>url.searchParams.has(key)))url.searchParams.delete('workspace');

@@ -121,7 +121,7 @@ function placeCommands(values){
   }));
 }
 
-export async function publishSupabaseProviderCapacity(user,input,photo=/** @type {any} */(null)){
+export async function publishSupabaseProviderCapacity(user,input){
   if(input.sharingMode==='EXCLUSIVE'||input.exclusiveEmail||input.exclusiveName)throw new Error('EMAIL_CAPACITY_RETIRED');
   const hasPercent=Object.hasOwn(input,'availablePercent')&&input.availablePercent!==undefined;
   const availablePercent=hasPercent?Number(input.availablePercent):null;
@@ -143,7 +143,6 @@ export async function publishSupabaseProviderCapacity(user,input,photo=/** @type
     ...(input.journeyEndAt!==undefined?{journey_end_at:journey.end||null}:{}),
     accepts_multi_pick:Boolean(input.acceptsMultiPick||input.acceptsMultiStop),
     accepts_multi_drop:Boolean(input.acceptsMultiDrop||input.acceptsMultiStop),
-    photo_storage_path:photo?.path||null,
     ...(input.confirmSpace===true?{confirm_space:true}:{}),
     ...(input.confirmSpace===true&&input.capacityReviewEvent?{capacity_review_event:String(input.capacityReviewEvent)}:{}),
     ...(hasPercent?{available_percent:availablePercent}:{})

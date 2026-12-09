@@ -12,9 +12,9 @@ const nextConfig = {
     return [
       {source:'/app/loads/:path*',destination:'/',permanent:false},
       {source:'/app/shipments/:path*',destination:'/app/provider-shipments',permanent:false},
-      {source:'/app/providers',destination:'/',permanent:false},
+      {source:'/app/providers',destination:'/?view=directory',permanent:false},
       {source:'/app/providers/:handle',destination:'/@:handle',permanent:false},
-      {source:'/companies',destination:'/',permanent:false},
+      {source:'/companies',destination:'/?view=directory',permanent:false},
       {source:'/companies/:handle',destination:'/@:handle',permanent:false},
       {source:'/providers/:handle',destination:'/@:handle',permanent:false}
     ];
@@ -51,7 +51,7 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(self)' },
           {
             key: 'Content-Security-Policy',
             value: contentSecurityPolicy(process.env)

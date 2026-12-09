@@ -16,12 +16,13 @@ export function businessCapacitySharingPort(client:BusinessRpcPort=createSupabas
  return {async command(actorId:string,value:unknown){
   businessId(actorId);const parsed=input.safeParse(value);if(!parsed.success)throw new BusinessWorkspaceError('INVALID_BUSINESS_INPUT');
   const command=parsed.data;
-  const result=await client.rpc(command.action==='GRANT'?'grant_business_capacity_access':'revoke_business_capacity_access',{
+  const result=await client.rpc(command.action==='GRANT'?'grant_connected_business_capacity_access':'revoke_connected_business_capacity_access',{
    actor_user_id:actorId,...(command.action==='GRANT'?{target_vehicle_id:command.vehicleId,target_workspace_id:command.workspaceId}:{target_grant_id:command.grantId,expected_revision:command.revision})
   });
   if(result.error){
-   const code=['BUSINESS_FORBIDDEN','BUSINESS_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY'].find(code=>result.error?.message.includes(code));
-   throw new BusinessWorkspaceError(code==='EXCLUSIVE_RECIPIENT_ONLY'?'INVALID_BUSINESS_INPUT':code||'BUSINESS_UNAVAILABLE');
+   const code=['BUSINESS_FORBIDDEN','BUSINESS_REVISION_CONFLICT','DIRECTORY_FORBIDDEN','DIRECTORY_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY','CAPACITY_EXCLUSIVE_CONFLICT','CAPACITY_CONNECTION_REQUIRED'].find(code=>result.error?.message.includes(code));
+   const translated=code==='DIRECTORY_FORBIDDEN'?'BUSINESS_FORBIDDEN':code==='DIRECTORY_REVISION_CONFLICT'?'BUSINESS_REVISION_CONFLICT':code==='EXCLUSIVE_RECIPIENT_ONLY'?'INVALID_BUSINESS_INPUT':code;
+   throw new BusinessWorkspaceError(translated||'BUSINESS_UNAVAILABLE');
   }
   if(command.action==='GRANT'){
    const saved=granted.safeParse(result.data);

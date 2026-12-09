@@ -1,4 +1,5 @@
 
+import {DisclosureSummary} from '@/components/disclosure-summary';
 import {Text} from '@/components/localization';
 import Link from 'next/link';
 import {Mail,UserPlus,UserRound} from 'lucide-react';
@@ -9,7 +10,7 @@ export function FleetInvitations({invitations,returnTo,showAdd=true}:{invitation
   if(!showAdd&&!invitations.length)return null;
   return <div className="fleet-invitations">
     {showAdd?<Link className="button success small" href={`/app/fleet/drivers/new?returnTo=${encodeURIComponent(returnTo)}`}><UserPlus aria-hidden="true"/><Text message="Add driver"/></Link>:null}
-    {invitations.length?<details open><summary><Text message="Pending invitations ("/>{invitations.length})</summary><div className="list">{invitations.map(invitation=><article className="fleet-invitation-row" key={invitation.id}>
+    {invitations.length?<details open><DisclosureSummary><Text message="Pending invitations ("/>{invitations.length})</DisclosureSummary><div className="list">{invitations.map(invitation=><article className="fleet-invitation-row" key={invitation.id}>
       <div><strong>{invitation.driver_name}</strong><span>{invitation.email}</span><small>{invitation.email_sent_at?<Text message="Email sent · Awaiting acceptance"/>:<Text message="Email not delivered · Awaiting acceptance"/>}</small></div>
       <form action="/api/fleet/invitations" method="post"><input type="hidden" name="invitationId" value={invitation.id}/><input type="hidden" name="returnTo" value={returnTo}/><button className="button secondary small" name="action" value="resend"><Mail aria-hidden="true"/><Text message="Retry email"/></button><button className="button secondary small" name="action" value="cancel"><Text message="Cancel invitation"/></button></form>
     </article>)}</div></details>:null}

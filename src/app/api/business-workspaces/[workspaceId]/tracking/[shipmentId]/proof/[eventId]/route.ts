@@ -16,6 +16,9 @@ export async function GET(request:Request,{params}:{params:Promise<{workspaceId:
  await businessLimit(actor.id,`tracking-proof:${shipment}`,60);
  const file=await readProviderTrackingProof(null,shipment,event,proof.digest);
  if(!file)throw new TrackingSharingError('NOT_FOUND');
+ // Personal proof access can remain after a workspace grant is withdrawn.
+ const current=await getBusinessTrackingDetail(actor.id,workspace,shipment);
+ if(!current.isOwner)throw new TrackingSharingError('NOT_FOUND');
  if(new URL(request.url).searchParams.get('format')==='base64')return businessJson(privateFilePayload(file.bytes,file.mimeType));
  return new NextResponse(file.bytes,{headers:privateDocumentHeaders(file.mimeType,file.originalName)});
 }catch(error){return trackingSharingFailure(error)||businessFailure(error);}}

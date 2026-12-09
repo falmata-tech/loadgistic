@@ -11,6 +11,33 @@ rollout: Confirm the interface and open commercial decisions, implement additive
 
 # October18 business workspace plan
 
+## Required business verification — December 6 owner decision
+
+BROKER and enterprise SHIPPER workspaces need all three current approved
+business documents before network/dispatch activation: the current owner's
+national ID, business licence and proof of business location. A pending,
+MORE_INFO, rejected, expired or context-stale record is insufficient. Staff
+approval remains explicit and private; uploading alone never approves access.
+Use the existing canonical active OWNER, owner-bound ID fingerprint and transfer
+invalidation. First name is required for owner ID submission; surname remains
+optional and private. No personal @username is added to business signup.
+
+Given either business kind has none, some or pending documents, when it opens
+Dispatch or requests new network access, then it sees the missing/review status
+and the appropriate owner document task, and the server denies activation.
+Given all three approved records still match the owner/business/location and
+are unexpired, then normal licensed network/dispatch access is available.
+Given evidence lapses after a shipment was agreed, then that shipment's existing
+Tracking and linked Support remain usable; authorized security revocations and
+existing relationship history are retained. Signup/public browsing and ordinary
+personal shipment-recipient access are not converted into document gates.
+
+Transporters may use the existing unreviewed first-vehicle workflow without ID,
+business licence or business location proof. Encourage those reviews and show
+truthful badges. The separately confirmed extra-Live-vehicle authority safeguard
+remains mandatory. Earlier optional-business or broker-licence-only descriptions
+in this historical plan are superseded at the network activation boundary.
+
 ## First broker connection
 
 Given a verified person opens workspace setup, while current terms acceptance is
@@ -18,12 +45,29 @@ unknown or outstanding, the workspace actions stay unavailable. A failed terms
 read offers a retry. Once the same account's acceptance is confirmed, setup is
 available. The server continues to enforce consent on workspace creation.
 
-When the person creates a broker workspace, the saved selection opens Network
-at Find accounts with a short explanation of the connection and sharing steps.
-The existing Private Network link returns directly to the shared Capacity map.
+When the person creates a broker workspace, the saved selection opens Dispatch
+Vehicles in that exact workspace, with its existing first-use connection guidance.
+Manage partners owns relationships; Discover Transporters owns finding providers.
 Connection acceptance alone does not share a truck. Existing workspace opens
 and non-broker creation keep their home navigation. Rollback restores the prior
 web entry path without changing saved workspaces or grants.
+
+Given web or Expo loses a workspace CREATE response, retain its draft and stop
+additional CREATE commands until an authoritative caller-scoped context read
+settles the outcome. Only a matching owned workspace handle and business kind
+can identify the possible creation. An unavailable, malformed or foreign read
+keeps recovery active. If the authoritative list has no matching owned workspace,
+allow a deliberate retry using the retained draft; never automatically create.
+Before opening a recovered workspace, refresh the same account's session and
+confirm the exact selected workspace. If selection changed, return to the
+workspace chooser rather than opening another business's work.
+
+In the Expo business Account, a team/details/transfer/archive/leave command
+retains its focused task while sending or reconciling an uncertain result.
+The header and Android Back use the same exit guard, visibly disabled while
+the current command needs a saved readback. A confirmed read releases that
+guard; a definitive input rejection permits ordinary correction or Cancel.
+No pending parent Back can silently unmount the command and its draft.
 
 ## Broker and shipper profile presentation
 
@@ -32,6 +76,19 @@ the workspace name, kind, handle and office city when available. The desktop
 Edit workspace details action uses the existing permission and save workflow.
 Network cards present the same authorized identity and retain connection actions.
 This is a presentation change to existing scoped reads and edits.
+
+Business setup and account details use the same city and town catalog. The
+Office city stays optional. Selecting a suggestion saves its catalog reference
+and a server-derived label. Clearing the field clears both. An older unlinked
+label remains visible and stays saved during a name-only edit. A replacement
+requires a catalog selection. Network and admin summaries display the saved city
+without exposing office coordinates. Only the authorized workspace editor can
+change the city.
+
+When a concurrent edit changes the saved name or office city, refreshing an
+outdated details form returns the editor to the current workspace details.
+The editor can review the latest values and reopen the form. A version change
+from an unrelated workspace action leaves the current draft available.
 
 ## November17 Tracking cutover — current implementation in progress
 
@@ -148,7 +205,8 @@ reviewer identity. Exact published proof files remain unavailable to directory
 viewers. Search ranks account name, handle and manager's first name; pagination,
 current provider authority and active-workspace checks are server-side.
 
-Workspace owners may optionally submit the business licence, manager National ID
+Historical optional-review policy, superseded for BROKER/SHIPPER activation by
+the December6 decision above: workspace owners may optionally submit the business licence, manager National ID
 and business address through Account → Documents. The same private media, normal
 Pending/More info/Rejected/Approved workflow and existing administrator/assigned
 Trust review queue apply. Documents are not required for registration, workspace
@@ -171,8 +229,9 @@ can be replaced by a new normal Pending submission; simultaneous duplicates
 serialize. Account erasure retains only required history and scrubs private file
 references through the existing verified cleanup workflow.
 
-Acceptance: anonymous, ordinary customer, suspended provider and foreign
-workspace reads deny; an authorized provider finds an active shipper/broker with
+Historical October21 acceptance (unverified-Capacity sharing expectations are
+superseded by the December6 activation rule): anonymous, ordinary customer,
+suspended provider and foreign workspace reads deny; an authorized provider finds an active shipper/broker with
 no submitted documents and can add that exact workspace as a Capacity recipient;
 that share exposes only the permitted projection. The owner may submit private
 proof; a wrong owner/member is denied; Trust can request More info, review a

@@ -7,6 +7,8 @@ import * as vehicleNumbers from '../src/lib/vehicle-number.js';
 import * as seo from '../src/lib/seo.js';
 import * as businessContext from '../src/lib/identity/business-context.js';
 import * as username from '../src/lib/account-username.js';
+import {browserRequest} from '../src/lib/browser-request.ts';
+import {normalizePersonalName} from '../src/lib/personal-identity.js';
 
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 function view(path,extra={}){
@@ -15,12 +17,14 @@ function view(path,extra={}){
  react.useEffect=callback=>effects.push(callback);
  const element=(type,props,key)=>typeof type==='function'?type(props||{}):({type,props:props||{},...(key===undefined?{}:{key})}),ports={'@/lib/vehicle-number.js':vehicleNumbers,react:{__esModule:true,default:react,...react},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/seo.js':seo,'./public-handle-input':{PublicHandleInput:props=>view('src/components/public-handle-input.tsx').render('PublicHandleInput',props)},'@/components/localization':{Localized:'Localized',Text:'Text'},'./public-identity-image.module.css':{default:{image:'identity-image',company:'company',person:'person',small:'small',normal:'normal',large:'large'}},...extra};
  ports['@/lib/network-return-intent.js']=networkReturn;
+ ports['@/lib/browser-request']={browserRequest};
+ ports['@/lib/personal-identity.js']={normalizePersonalName};
  ports['./localization']={useTranslation:()=>({t:message=>message})};
  const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const exports={};new Function('require','exports',code)(key=>{assert.ok(key in ports,'Unexpected import '+key);return ports[key];},exports);
  return{render(name,props){si=ri=0;return exports[name](props);},hydrate(){while(effects.length)effects.shift()();}};
 }
-const actor={name:'Retained private family name',firstName:'Mary Jane',lastName:'',phone:'+251911000001',publicCallbackPhone:'+251911000002',canEditPublicContact:true};
+const actor={accountId:'local-test-actor',name:'Retained private family name',firstName:'Mary Jane',lastName:'',phone:'+251911000001',publicCallbackPhone:'+251911000002',canEditPublicContact:true};
 test('provider identity labels and search help have native copy in every supported non-English language',()=>{
  const keys=['Account name','Account manager','Handle','Use your name or a name for your transport work.','Only your first name is shown as Account manager.','Account name, manager or @handle','Search by account name, manager, @handle or city.','No transporters match this search. Try an account name, manager name, handle or city.'];
  for(const locale of ['am','om']){const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));for(const key of keys){assert.equal(typeof messages[key],'string',`${locale}:${key}`);assert.ok(messages[key].trim()&&messages[key]!==key,`${locale}:${key}`);}}
@@ -37,7 +41,7 @@ test('web account sends compound first name and an explicit callback clear throu
  globalThis.HTMLInputElement=class{value='0';};const marker=new globalThis.HTMLInputElement(),element={elements:{namedItem:()=>marker}};
  globalThis.FormData=class{constructor(){this.fields=new Map([['firstName','Mary Jane'],['lastName','Bekele'],['phone',actor.phone],['publicCallbackPhone','']]);}get(key){return this.fields.get(key)??null;}has(key){return this.fields.has(key);}};
  globalThis.fetch=async(path,options)=>{calls.push([path,JSON.parse(options.body)]);return{ok:true,json:async()=>({ok:true})};};
- try{nodes(tree).find(node=>node.type==='input'&&node.props.name==='publicCallbackPhone').props.onChange({currentTarget:{form:element}});assert.equal(marker.value,'1');await form.props.onSubmit({preventDefault(){},currentTarget:element});assert.deepEqual(calls,[['/api/account/details',{firstName:'Mary Jane',lastName:'Bekele',phone:actor.phone,publicCallbackPhone:''}]]);assert.equal(marker.value,'0');}finally{globalThis.fetch=previousFetch;globalThis.FormData=previousFormData;if(previousInput===undefined)delete globalThis.HTMLInputElement;else globalThis.HTMLInputElement=previousInput;}
+ try{nodes(tree).find(node=>node.type==='input'&&node.props.name==='publicCallbackPhone').props.onChange({currentTarget:{form:element}});assert.equal(marker.value,'1');await form.props.onSubmit({preventDefault(){},currentTarget:element});assert.deepEqual(calls,[['/api/account/details',{expectedAccountId:actor.accountId,firstName:'Mary Jane',lastName:'Bekele',phone:actor.phone,publicCallbackPhone:''}]]);assert.equal(marker.value,'0');}finally{globalThis.fetch=previousFetch;globalThis.FormData=previousFormData;if(previousInput===undefined)delete globalThis.HTMLInputElement;else globalThis.HTMLInputElement=previousInput;}
 });
 test('untouched historical blank callback is omitted, while an explicit repeated blank remains authoritative',async()=>{
  const previousFetch=globalThis.fetch,previousFormData=globalThis.FormData,previousInput=globalThis.HTMLInputElement,calls=[];
@@ -64,10 +68,10 @@ test('web identity image keeps company/person blanks distinct and failed photos 
  tree=runtime.render('PublicIdentityImage',{kind:'person',label:'Driver',path:photo.props.src});assert.equal(nodes(tree).some(node=>node.type==='img'),false);assert.ok(nodes(tree).some(node=>node.type==='UserRound'));
 });
 function profilePorts(provider){
- return {'@/lib/account-username.js':username,'@/lib/identity/business-context.js':businessContext,'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');},redirect(path){throw Error('REDIRECT '+path);}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
+ return {'@/components/record-task-dialog':{RecordTaskDialog:'RecordTaskDialog'},'@/components/provider-profile-record.module.css':{default:{}},'@/lib/account-username.js':username,'@/lib/identity/business-context.js':businessContext,'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');},redirect(path){throw Error('REDIRECT '+path);}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
 }
 
-test('public personal profiles omit legacy extra contacts and About while company business information stays visible',async()=>{
+test('public personal profiles omit legacy extra contacts and About while company business information stays available in focused tasks',async()=>{
  const provider={provider_kind:'SELF_MANAGED_DRIVER',provider_kind_label:'Independent driver',name:'Public first name',handle:'existing-handle',headline:'PRIVATE-HEADLINE',about:'PRIVATE-ABOUT',contact_phone:'+251911000002',contact_whatsapp:'+251911000003',contact_email:'personal@example.test',contact_website:'https://personal.example.test',youtube_video_id:'private-video',city:'City',fleet_page:{total:0,page:1,pageSize:12,pageCount:1},reviews:[],review_count:0,verification_badges:[]};
  const ports=profilePorts(provider);
  const runtime=view('src/app/providers/[handle]/page.tsx',{
@@ -85,6 +89,10 @@ test('public personal profiles omit legacy extra contacts and About while compan
  assert.equal(maps.length,1);
  assert.equal(maps[0].props.handle,provider.handle);
  assert.ok(!nodes(tree).some(node=>node.props.className==='provider-fleet-disclosure'));
+ const tasks=nodes(tree).filter(node=>node.type==='RecordTaskDialog');
+ assert.ok(JSON.stringify(tasks.find(node=>node.props.title==='About this transporter')).includes(provider.about));
+ assert.ok(nodes(tasks.find(node=>node.props.title==='Account documents')).some(node=>node.type==='Text'&&node.props.message==='No reviewed account documents yet.'));
+ assert.equal(tasks.find(node=>node.props.title==='Cover video').props.keepMounted,false);
 
  for(const value of [provider.headline,provider.about,provider.contact_whatsapp.replace(/\D/g,''),provider.contact_email,provider.contact_website,provider.youtube_video_id])assert.ok(serialized.includes(value),'Company field removed: '+value);
 });

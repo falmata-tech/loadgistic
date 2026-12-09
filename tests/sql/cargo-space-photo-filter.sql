@@ -43,8 +43,28 @@ begin
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Photo filter broker',
   'handle','photo-filter-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(broker_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace_id,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace_id||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace_id)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  other_workspace:=(public.business_workspace_create(other_id,jsonb_build_object('name','Unconnected photo broker',
   'handle','photo-filter-other-'||substr(other_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=other_id;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(other_id,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',other_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||other_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(other_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  connection_id:=(public.request_account_connection(broker_id,'PROVIDER_PROFILE',provider_profile_id)->>'id')::uuid;
  perform public.decide_account_connection(provider_id,connection_id,'ACCEPT');
  grant_id:=(public.grant_account_capacity_access(provider_id,connection_id,vehicle_id)->>'id')::uuid;
@@ -53,9 +73,9 @@ begin
   broker_id,workspace_id,null,null,12,'{}'::jsonb)),'UNFILTERED_PRIVATE_FEED');
  perform pg_temp.assert_photo_filter((select count(*)=0 from public.business_capacity_filtered_page(
   broker_id,workspace_id,null,null,12,'{"photo_present":true}'::jsonb)),'MISSING_PHOTO_MATCHED');
- photo_id:=public.cargo_photo_reserve(provider_id,vehicle_id,
+ photo_id:=public.cargo_photo_reserve_route(provider_id,vehicle_id,
   'supabase://capacity-photo/capacity/2026-10-26/'||gen_random_uuid()||'.jpg',
-  'CAMERA',now()-interval '1 year',1024);
+  'CAMERA',now()-interval '1 year',1024,public.cargo_photo_current_route(vehicle_id));
  perform pg_temp.assert_photo_filter((select count(*)=0 from public.business_capacity_filtered_page(
   broker_id,workspace_id,null,null,12,'{"photo_present":true}'::jsonb)),'PENDING_PHOTO_MATCHED');
  perform public.cargo_photo_activate(provider_id,photo_id);

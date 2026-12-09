@@ -21,7 +21,8 @@ For a truck managed by the live simulator, the refresh preserves its last
 device position and records a confirmation of the same offer. The simulator
 continues its existing leased step using that confirmation. Its historical
 steps and pause status stay in the original records.
-Two dated trips show the transporter's estimates of reserved space. A repeated
+Keep one current route and at most one future planned route. Future reserved
+space is an estimate, not a loaded shipment. A repeated
 generation uses the same vehicle, route and report IDs. Off-duty and retired
 vehicles retain their duty state. Reporter activity never records a fictitious
 sign-in, review, shipment or physical GPS observation.
@@ -38,9 +39,22 @@ in the protected release folder. Use the reviewed UTC timestamp and generation
 ID for every command in the same release. Refresh the evidence and review if
 the planned departures would already have passed at publication.
 
+The current release compilers require hosted ledger **344** for both apply and
+scoped recovery. The corridor inspection can begin at the exact deployed
+baseline **327**; an intermediate ledger cannot authorize either operation.
+Historical packets remain bound to their original source and ledger. Prepare
+the current hosted scope independently: 143 standard examples plus two private
+Play review vehicles is not the same inventory as the 143 local examples.
+Capture current phone/GPS custody, retain every actual observation, and verify
+that the packet itself writes none of the observation, binding, assignment or
+selected-source tables. New real device observations may legitimately arrive
+during a release; they must never be replaced with synthetic locations.
+
 Use `node scripts/prepare-hosted-example-generation.mjs` with the arguments
 below. For commands that take `BEFORE`, use the capture from the target schema
-after migrations and any approved private reviewer setup. Keep the pre-migration
+after migrations and all approved private reviewer, standard business/team and
+preferred-coverage setup. These operations change protected dependencies; an
+earlier generation capture cannot authorize the later state. Keep the pre-migration
 capture with the recovery archive.
 
 | Command | Output |
@@ -63,7 +77,27 @@ After an approved release, reload the directory and signed-out preview against t
 
 The data operation aborts on a changed binding or a failed readback. An ambiguous network result needs a fresh readback before any retry. For an application rollback, keep permission and photo isolation in place and use the reviewed prior deployment. Restore only the affected example fields against the exact report and current revision. A later driver edit needs a new review. Never roll back newer customer operations or restore production from the rehearsal database.
 
-### Four-vehicle preferred coverage follow-up
+### Whole-cohort preferred coverage
+
+Count every served Live example vehicle, including independent providers and
+vehicles that have moved from a fleet to their current driver. Report the total,
+valid preferred coverage and missing coverage separately. A historical compiler
+exclusion is not proof that the excluded vehicle is complete. Preserve existing
+valid preferences; never expose private current/planned routes to fill a public
+coverage gap or attach a former owner's route to a new owner.
+
+The December 7 read-only hosted census found 142 listed Live marked vehicles:
+97 had public preferred coverage and 45 did not. The proposed repair is **not yet
+applied**: 43 authored public routes and two authored preferred areas, under exact
+current-owner/current-driver commands. Forty-three vehicles have changed fleet
+bindings; the other two are missing authored area records. These are incomplete
+authored examples, not intentional empty states. The isolated rollback model
+qualified all 45 geometry inputs through normal add/read/remove commands; exact
+hosted identities, fresh CAS bindings and the final returned-ID recovery packet
+still need their own review and rehearsal. Recount at cutover rather than using
+these dated totals as constants.
+
+### Historical four-vehicle follow-up
 
 The earlier hosted corridor packet covered 74 of the 78 listed fleet vehicles in its readback. Local schema 323 confirmed the coverage below. Verify these exact vehicle numbers again against the target environment before deciding whether any hosted change is needed.
 
@@ -75,6 +109,37 @@ The earlier hosted corridor packet covered 74 of the 78 listed fleet vehicles in
 | `LG-VEH-4841B152BB` | The local-only refresh adds a stable Lekwuanda → Addis Ababa preferred corridor for this exact vehicle and fleet. The same catalog stops appear in the fixture's current local trip. The two records remain independent. |
 
 Current and planned trips describe operations in Dispatch. Preferred routes and areas describe usual service in Discover. Keep the existing hosted compiler inventory and use a separately reviewed packet if a hosted preferred record needs to be added. Check each vehicle's owner, assignment, current preferred state and public projection before any write.
+
+### Standard business and team examples
+
+Vehicle completeness alone does not make a testable broker/enterprise workflow.
+Check a positive BROKER and SHIPPER workspace with current approved actual-owner
+National ID, business licence and business-location proof, plus a normally
+verified STAFF teammate, accepted example partners and exact private vehicle
+grants. Keep intentional first-use/unverified cases separate. The original
+private Play broker remains deliberately unverified; a derived private enterprise
+does not replace standard public-facing business/team examples.
+
+The current hosted positive-business proposal remains **pending exact owner
+review and application**. It uses two existing owner-controlled identities,
+ordinary workspace/team/connection/grant commands and explicitly fictional,
+private evidence. Do not import the local role fixture, create an Auth identity,
+administratively confirm email, repurpose a provider or insert approved evidence.
+Enroll only the exact reviewed subjects through the server-owned trusted
+`app_metadata.fixture_source` contract before fictional workspaces become visible;
+preserve other metadata and all existing sessions. Never remove provenance to
+make an example pass a normal-user restriction. Partner invite **links** remain
+unavailable to trusted examples; ordinary STAFF invitations, direct partner
+connections and vehicle grants are separate supported workflows.
+
+After an approved metadata merge, refresh the normal sign-in/session and verify
+the owner and STAFF clients show the same example status as the current workspace
+and authorized DTOs. An older JWT may contain stale app metadata; do not revoke
+unrelated sessions to fix presentation. Check the Hide example accounts control,
+the visible counterpart Example label, STAFF capacity/Tracking access and denial
+of owner-only evidence. Complete normal mailbox verification for an unconfirmed
+teammate before accepting an invitation. Store credentials and confirmation codes
+only in their existing protected operator flow, never this guide.
 
 ## Optional sample shipment ratings
 
@@ -97,4 +162,8 @@ node scripts/example-shipment-history-assets.mjs remove PACKET_DIRECTORY APPROVE
 
 The existing operator environment provides the project URL, project reference and server credential. For loopback rehearsal, compile with `local` and use `local` as the target confirmation. The hosted packet binds one exact operator-managed provider, driver, vehicle and assignment. Existing operational shipments, a pre-existing capacity reminder, another published rating or an active push installation on either actor stop the packet. Updating a recorded shipment or adding a dependent record stops the inverse for operator review.
 
-The enterprise contributes no licensed-broker connection. The current verification scheme uses the same approved, current brokerage licence to authorize real network access and to calculate the connected-broker filter. A hosted filter can correctly return zero until a genuinely licensed broker connects. The local role fixtures cover positive and negative filter states.
+The enterprise contributes no licensed-broker connection. Current BROKER and
+SHIPPER network activation requires all three current actual-owner/business
+documents; a licence alone is insufficient. A hosted connected-broker filter
+can correctly return zero until a qualifying broker connects. Local fixtures
+must cover positive and negative states under the same activation contract.

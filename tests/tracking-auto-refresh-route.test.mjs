@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import {trackingBrowserGrantHeader} from '../src/lib/tracking-sessions/client.ts';
 
 const id='ab8e45be-d878-4aad-a9d9-32e0e64c991a';
 function route(){
@@ -9,7 +10,7 @@ function route(){
  const http=ts.createSourceFile(httpPath,readFileSync(httpPath,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
  const selected=ts.factory.updateSourceFile(http,http.statements.filter(node=>ts.isFunctionDeclaration(node)&&['trackingSessionJson','retiredTrackingAccess','failure'].includes(node.name?.text)));
  const httpCode=ts.transpileModule(ts.createPrinter().printFile(selected),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const actual={};new Function('exports',httpCode)(actual);
+ const actual={};new Function('exports','trackingBrowserGrantHeader',httpCode)(actual,trackingBrowserGrantHeader);
  const source=readFileSync(new URL('../src/app/api/tracking/[id]/refresh/route.ts',import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const calls=[],exports={};

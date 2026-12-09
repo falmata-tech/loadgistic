@@ -11,3 +11,13 @@ export function capacityCoverageLabel(scope, geometry, points) {
   if (scope === 'preferred' && geometry === 'RADIUS' && points.length >= 3) return 'Preferred area';
   return null;
 }
+
+/**
+ * Keep the group name aligned between the web and mobile map cards.
+ * @param {boolean} hasRoute
+ * @param {boolean} hasArea
+ */
+export function preferredCoverageGroupLabel(hasRoute, hasArea) {
+  if (hasArea) return hasRoute ? 'Preferred coverage' : 'Preferred area';
+  return 'Preferred routes';
+}

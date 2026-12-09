@@ -1,4 +1,5 @@
 import {createAuditUser} from './audit-helpers';
+import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
@@ -123,8 +124,15 @@ test('Play reviewer owner and teammate use one private business workspace throug
   const [workspaceId,privateFlag]=localSql(`select id||'|'||review_workspace from public.business_workspaces where handle='play-review-${nonce}'`).split('|');
   expect(workspaceId).toMatch(/^[0-9a-f-]{36}$/);
   created.workspace=workspaceId;evidence.ownerCreated=true;evidence.privateFlag=privateFlag==='true';
-  await expect(owner).toHaveURL(/\/?\?view=private$/,{timeout:30_000});
+  // A new enterprise retains Tracking access while its new Dispatch access
+  // awaits the ordinary three-document review, including for private reviewers.
+  await expect(owner).toHaveURL(/\/business-tracking$/,{timeout:30_000});
+  const unverifiedCapacity=await owner.request.get(`${directApi||preview}/api/business-workspaces/${workspaceId}/capacity/discovery`,{headers:{Authorization:`Bearer ${ownerToken}`}});
+  expect(unverifiedCapacity.status()).toBe(403);
   expect(evidence.privateFlag).toBe(true);
+  // Review registration keeps the workspace private; it does not bypass the
+  // normal three-document activation boundary for capacity access.
+  await approveLocalBusinessDocuments(service,ownerId,workspaceId);
   evidence.stage='OWNER_SWITCH';record();
   await owner.getByRole('button',{name:'Account',exact:true}).click();
   await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();
@@ -193,6 +201,7 @@ test('Play reviewer owner and teammate use one private business workspace throug
   try{
    localSql(`do $cleanup$ declare w uuid;begin select id into w from public.business_workspaces where handle='play-review-${nonce}' and review_workspace;
     if w is not null then
+     delete from public.verification_requests where subject_type='BUSINESS_WORKSPACE' and subject_id=w and submitted_by in(select user_id from public.business_workspace_members where workspace_id=w and role='OWNER') and submitted_by in(select id from auth.users where email='${ownerEmail}');
      delete from public.business_workspace_selections where workspace_id=w;
      delete from public.business_workspace_audit where workspace_id=w;
      delete from public.business_workspace_invitations where workspace_id=w;

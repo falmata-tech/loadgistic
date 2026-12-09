@@ -1,14 +1,17 @@
 import {
   addSupabaseProviderTrackingRecipient,createSupabaseProviderShipment,disputeSupabaseProviderReview,getSupabaseProviderGuestTracking,
-  getSupabaseProviderShipment,getSupabaseProviderTrackingWorkspace,listSupabasePendingProviderTrackingEmails,
+  getSupabaseProviderShipment,getSupabaseProviderTrackingWorkspace,getSupabaseProviderTrackingHistory,listSupabasePendingProviderTrackingEmails,
   listSupabaseProviderReviewModeration,listSupabaseProviderShipments,purgeExpiredSupabaseProviderShipmentGuests,
   purgeExpiredSupabaseProviderTrackingOtps,requestSupabaseProviderTrackingOtp,revokeSupabaseProviderTrackingRecipient,
   recordSupabaseProviderTrackingEmailAttempt,resolveSupabaseProviderReview,submitSupabaseProviderReview,
   unlockSupabaseProviderReview,updateSupabaseProviderShipmentLocation,
   verifySupabaseProviderTrackingOtp,
+  beginSupabaseTrackingProofCapture,
   readSupabaseProviderTrackingProof,
   updateSupabaseProviderShipmentStatus
 } from './provider-tracking/supabase.js';
+
+export {beginSupabaseTrackingProofCapture as beginTrackingProofCapture};
 
 export function readProviderTrackingProof(user,shipmentId,eventId,recipientDigest=/** @type {string|null} */(null)){
   return readSupabaseProviderTrackingProof(user,shipmentId,eventId,recipientDigest);
@@ -16,6 +19,10 @@ export function readProviderTrackingProof(user,shipmentId,eventId,recipientDiges
 
 export async function getProviderTrackingWorkspace(user,options={}){
   return getSupabaseProviderTrackingWorkspace(user,options);
+}
+
+export async function getProviderTrackingHistory(user,options={}){
+  return getSupabaseProviderTrackingHistory(user,options);
 }
 
 export async function createProviderShipment(user,input){
@@ -33,9 +40,10 @@ export async function getProviderShipment(user,id){
 export async function updateProviderShipmentStatus(
   user,id,nextStatus,note='',
   proof=/** @type {null|{path:string,originalName:string,mimeType:string}} */(null),
-  locationInput=/** @type {any} */(null)
+  locationInput=/** @type {any} */(null),
+  captureId=/** @type {string|null} */(null)
 ){
-  return updateSupabaseProviderShipmentStatus(user,id,nextStatus,note,proof,locationInput);
+  return updateSupabaseProviderShipmentStatus(user,id,nextStatus,note,proof,locationInput,captureId);
 }
 
 export async function updateProviderShipmentLocation(user,id,input){

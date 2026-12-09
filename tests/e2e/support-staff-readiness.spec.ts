@@ -46,7 +46,7 @@ test('retired guest staff pages expose no assignment before or after hydration',
   await expect(page.getByRole('form',{name:'Support assignment',exact:true})).toHaveCount(0);
   await expect(page.locator('.guest-support-thread')).toHaveCount(0);
   stage='HYDRATED_RETIREMENT';release();await page.waitForLoadState('domcontentloaded');
-  await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
   await expect(page.getByRole('form',{name:'Support assignment',exact:true})).toHaveCount(0);
   stage='PRESERVED_PRIVATE_RECORD';
   expect(checked(await db.from('guest_support_conversations').select('assigned_agent_user_id,status').eq('id',id).single())).toEqual({assigned_agent_user_id:null,status:'WAITING'});

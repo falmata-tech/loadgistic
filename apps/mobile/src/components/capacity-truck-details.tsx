@@ -41,22 +41,30 @@ export function CapacityDocumentGroups({truck}:{truck:CapacitySignal}){
  </View>;
 }
 
-export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,additionalActions,onOpenProfile}:{truck:CapacitySignal;profile?:boolean;hideProfile?:boolean;inline?:boolean;additionalActions?:ReactNode;onOpenProfile:()=>void}){
+export function CapacityTruckContact({truck,profile=false,hideProfile=false,inline=false,trackingHref,additionalActions,onOpenProfile}:{truck:CapacitySignal;profile?:boolean;hideProfile?:boolean;inline?:boolean;trackingHref?:string;additionalActions?:ReactNode;onOpenProfile:()=>void}){
  const {t}=useLanguage(),[error,setError]=useState('');
  const driver=truck.accountIsDemo?null:externalDestination(`tel:${truck.driverPhone}`);
  const destination=driver||(truck.accountIsDemo?null:externalDestination(`tel:${truck.providerPhone}`));
  const callLabel=t(driver?'Call driver':'Call transporter');
- if(!destination&&(hideProfile||!truck.handle)&&!additionalActions)return null;
- return <View style={!inline&&styles.contact}>
-  <View style={[styles.contactRow,inline&&styles.inlineActions]}>
-   {!!destination&&<Pressable accessibilityRole="button" accessibilityLabel={callLabel} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={[styles.call,inline&&styles.inlineCall]}>
-    <AppIcon name="phone" size={18} color="#fff"/><Text style={styles.callText}>{callLabel}</Text>
+ const showProfile=!hideProfile&&Boolean(truck.handle);
+ if(!trackingHref&&!destination&&!showProfile&&!additionalActions)return null;
+ const call=destination?<Pressable accessibilityRole="button" accessibilityLabel={callLabel} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError('This phone could not open that contact. Please try another contact method.'));}} style={trackingHref?[styles.profile,inline&&styles.inlineCall]:[styles.call,inline&&styles.inlineCall]}>
+  <AppIcon name="phone" size={18} color={trackingHref?palette.blue:palette.surface}/><Text style={trackingHref?styles.actionText:styles.callText}>{callLabel}</Text>
+ </Pressable>:null;
+ return <View style={[!inline&&styles.contact,!!trackingHref&&styles.trackingContact]}>
+  {!!trackingHref&&<View style={styles.dispatchActions}>
+   {call??<Pressable disabled accessibilityRole="button" accessibilityState={{disabled:true}} accessibilityLabel={callLabel} accessibilityHint={t('Phone not published')} style={[styles.profile,styles.inlineCall,{opacity:.55}]}>
+    <AppIcon name="phone" size={18} color={palette.muted}/><Text style={styles.actionText}>{callLabel}</Text>
    </Pressable>}
-   {!hideProfile&&!!truck.handle&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
+   <Link href={trackingHref} asChild><Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.call,styles.inlineCall])}><AppIcon name="tracking" size={18} color={palette.surface}/><Text style={styles.callText}>{t('Start Tracking')}</Text></Pressable></Link>
+  </View>}
+  {Boolean(showProfile||additionalActions||(!trackingHref&&destination))&&<View style={[styles.contactRow,inline&&styles.inlineActions]}>
+   {!trackingHref&&call}
+   {showProfile&&<Link href={{pathname:'/transporter',params:{handle:truck.handle,origin:'capacity',...(profile?{...(truck.platformNumber?{vehicle:truck.platformNumber}:{truck:truck.id})}:{})}}} asChild>
     <Pressable accessibilityRole="link" onPress={onOpenProfile} style={StyleSheet.flatten([styles.profile,inline&&styles.inlineProfile])}><Text style={styles.actionText}>{t(profile?'Vehicle capacity profile':'Transporter profile')}</Text><AppIcon name="external" size={16} color={palette.blue}/></Pressable>
    </Link>}
    {additionalActions}
-  </View>
+  </View>}
   <ErrorText message={error?t(error):''}/>
  </View>;
 }
@@ -107,6 +115,8 @@ const styles=StyleSheet.create({
  documentBadge:{gap:3},
  contact:{paddingHorizontal:12,paddingVertical:6,borderTopWidth:1,borderColor:palette.borderSoft,backgroundColor:'#fff'},
  contactRow:{flexDirection:'row',gap:8},
+ trackingContact:{gap:6},
+ dispatchActions:{flexDirection:'row',gap:6},
  inlineActions:{flexWrap:'wrap',gap:5},
  inlineProfile:{minWidth:142,paddingHorizontal:8},
  inlineCall:{minWidth:92,paddingHorizontal:8},

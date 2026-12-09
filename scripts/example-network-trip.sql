@@ -13,7 +13,7 @@ $$;
 -- exact driver assignment, owner and expected latest report. No business or auth setup.
 create function pg_temp.write_example_network_trip(e jsonb,anchor date,expected_assignment uuid,expected_report uuid) returns jsonb language plpgsql as $trip$
 declare ids jsonb:=e->'ids';v public.vehicles;driver uuid:=(ids->>'driver')::uuid;manager uuid:=(ids->>'owner')::uuid;
-  author uuid;trip jsonb;authored jsonb;leg jsonb;desired jsonb;stops jsonb;prior jsonb;dropped jsonb;n integer;changed boolean;source_key text:='example-network-trip-v1/'||(e->>'vehicle');
+  author uuid;trip jsonb;authored jsonb;leg jsonb;desired jsonb;stops jsonb;prior jsonb;dropped jsonb;retired jsonb:='[]';n integer;changed boolean;source_key text:='example-network-trip-v1/'||(e->>'vehicle');
 begin
  select * into strict v from public.vehicles where id=(ids->>'vehicle')::uuid and active for update;
  if expected_assignment is null or expected_report is null or anchor is null or manager is null or driver is null
@@ -32,6 +32,8 @@ begin
   or expected_report is distinct from (select c.id from public.capacities c where c.vehicle_id=v.id order by updated_at desc,id desc limit 1)
   or not exists(select 1 from public.cargo_photo_vehicle_routes(v.id) r where r.is_current)
   then raise exception 'EXAMPLE_TRIP_BINDING_CHANGED %',e->>'vehicle';end if;
+  if jsonb_typeof(e->'plans') is distinct from 'array' or jsonb_array_length(e->'plans')<>1
+   then raise exception 'EXAMPLE_SINGLE_UPCOMING_ROUTE_REQUIRED %',e->>'vehicle';end if;
   author:=pg_temp.example_capacity_author(driver,manager,v.id);
   if author is null then raise exception 'EXAMPLE_TRIP_AUTHOR_REQUIRED %',e->>'vehicle';end if;
   trip:=public.vehicle_trip_workspace(author,v.id);
@@ -49,16 +51,13 @@ begin
   end loop;
   for dropped in select saved from jsonb_array_elements(trip->'legs') saved where not exists(
     select 1 from jsonb_array_elements(authored) kept where kept->>'route_id'=saved->>'route_id') loop
-    -- The original local Fikru fixture deliberately included four authored trips.
-    -- Only its two exact retired examples can be removed, with no linked evidence.
-    if e->>'vehicle'<>'veh-public-owner-05' or not exists(select 1 from public.audit_logs a where
+    -- Retire only plans previously written by the guarded example operator.
+    -- Record the complete old leg, including its stable route and estimate IDs.
+    if not exists(select 1 from public.audit_logs a where
       a.action='EXAMPLE_NETWORK_TRIP' and a.entity_id=expected_assignment and a.details->>'source'=source_key
-      and a.details->>'revision'=trip->>'revision') or
-      (select jsonb_agg(pt->>'place_ref' order by ord) from jsonb_array_elements(dropped->'route_points') with ordinality q(pt,ord))
-       not in('["builtin:woldiya","builtin:semera"]'::jsonb,'["builtin:awash","builtin:semera"]'::jsonb)
-      or exists(select 1 from public.cargo_space_photos where vehicle_id=v.id and route_id=(dropped->>'route_id')::uuid)
-      or exists(select 1 from public.cargo_space_photo_requests where vehicle_id=v.id and route_id=(dropped->>'route_id')::uuid)
+      and a.details->>'revision'=trip->>'revision')
       then raise exception 'EXAMPLE_ITINERARY_EDITED %',e->>'vehicle';end if;
+    retired:=retired||jsonb_build_array(dropped);
   end loop;
   changed:=coalesce((e->>'confirm_estimate')::boolean,false) or jsonb_array_length(trip->'legs')<>n or exists(select 1 from jsonb_array_elements(authored) with ordinality x(j,i)
     where (trip->'legs'->(i::integer-1)->>'starts')::timestamptz is distinct from (j->>'starts')::timestamptz
@@ -71,7 +70,8 @@ begin
     trip:=public.vehicle_trip_workspace(author,v.id,trip||jsonb_build_object('legs',authored));
   end if;
   if not exists(select 1 from public.audit_logs a where a.action='EXAMPLE_NETWORK_TRIP' and a.entity_id=expected_assignment and a.details->>'source'=source_key and a.details->>'revision'=trip->>'revision') then
-    insert into public.audit_logs(actor_user_id,action,entity_type,entity_id,details) values(author,'EXAMPLE_NETWORK_TRIP','driver_vehicle_assignment',expected_assignment,jsonb_build_object('source',source_key,'revision',trip->'revision'));
+    insert into public.audit_logs(actor_user_id,action,entity_type,entity_id,details) values(author,'EXAMPLE_NETWORK_TRIP','driver_vehicle_assignment',expected_assignment,
+      jsonb_build_object('source',source_key,'revision',trip->'revision','retiredRoutes',retired));
   end if;
   if e->'preview'='true'::jsonb and public.capacity_public_policy_allows(v.id)
     and public.capacity_sharing_mode(v.id) in('PUBLIC','BOTH') and exists(

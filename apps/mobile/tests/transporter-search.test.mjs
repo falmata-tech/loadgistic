@@ -1,4 +1,4 @@
-import * as partnerWorkspace from '../../../src/lib/partner-workspace.js';
+import * as nativeNetworkReturn from '../src/navigation/network-return.ts';
 import * as networkReturn from '../../../src/lib/network-return-intent.js';
 import {savedLaneFilters} from '../../../src/lib/broker-saved-lanes.js';
 import test from 'node:test';
@@ -19,7 +19,7 @@ const text=tree=>tree==null||typeof tree==='boolean'?'':typeof tree==='string'||
 const settle=async()=>{for(let index=0;index<10;index++)await Promise.resolve();};
 const payload=(title,page=1)=>({items:[{key:title,kind:'COMPANY',title,handle:'matching-company',description:'Public freight service',city:'Adama',capacityId:'',matchingTrucks:2}],total:24,page,hasMore:page===1,configurations:[]});
 
-function harness({mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,session=undefined}={}){
+function harness({mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined}={}){
  const currentSession=session===undefined?(mode==='private'?{state:'ACTIVE',user:{role:'CUSTOMER'}}:null):session;
  const hooks=[],effects=[];let cursor=0,effectIndex=0,dirty=false,now=0,nextTimer=0,tree,focusCallback,focusCleanup;
  const timers=new Map(),requests=[],mapLoads=[],navigations=[],routerCalls=[],backHandlers=new Set();
@@ -37,18 +37,19 @@ function harness({mode='open',verified=true,initialQuery='',blocked=[],business=
  const load=(...args)=>{mapLoads.push(args);args[typeof args[3]==='function'&&typeof args[2]!=='function'?3:2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadBusiness=(...args)=>{mapLoads.push(args);args[2](emptyMap?[]:[truck]);return Promise.resolve();};
  const loadAccount=(...args)=>{mapLoads.push(args);args[1](emptyMap?[]:[truck]);return Promise.resolve();};
- const imports={'../navigation/network-return':{},'../../../../src/lib/partner-workspace.js':partnerWorkspace,'../../../../src/lib/network-return-intent.js':networkReturn,'../components/business-partners':{BusinessPartners:'BusinessPartners'},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
+ const imports={'../navigation/network-return':nativeNetworkReturn,'../../../../src/lib/network-return-intent.js':networkReturn,'../components/business-partners':{BusinessPartners:'BusinessPartners'},react,'react/jsx-runtime':{jsx:node,jsxs:node},'react-native':native,'expo-router':{Link:'Link',router:{navigate:href=>navigate('navigate',href),push:href=>navigate('push',href),replace:href=>navigate('replace',href)},useLocalSearchParams:()=>({}),useFocusEffect:callback=>react.useEffect(()=>{focusCallback=callback;focusCleanup=callback();return()=>focusCleanup?.();},[callback])},
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false})},
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
   '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
  };
  imports['../components/ui']={Title:'Title',Copy:'Copy',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
+ imports['../components/business-documents']={BusinessDocuments:'BusinessDocuments'};
  imports['../navigation/destinations']=navigation;
  imports['../map/capacity-refresh']=capacityRefresh;
  const source=ts.transpileModule(readFileSync(new URL('../src/screens/capacity.tsx',import.meta.url),'utf8')+'\nexports.TestCapacity=Capacity;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const exports={};new Function('require','exports','setTimeout','clearTimeout',source)(name=>{assert.ok(name in imports,'Unexpected dependency '+name);return imports[name];},exports,clock.setTimeout,clock.clearTimeout);
- const props={initialQuery,initialMode:mode,initialFilters:initialFilters??{provider:'chosen-company',truck:truck.id,status:'EMPTY'},showModeSwitch,...(business?{business:{workspaceId:'synthetic-workspace',scopeKey:'synthetic-actor:synthetic-workspace',request:async()=>{}}}:{}),...(account?{account:{scopeKey:'synthetic-actor',request:async()=>{},networkHref:'/network'}}:{})};
+ const props={initialQuery,onPartnerBack,initialMode:mode,initialFilters:initialFilters??{provider:'chosen-company',truck:truck.id,status:'EMPTY'},showModeSwitch,exampleView,...(business?{business:{workspaceId:'7c2cc023-fec4-418b-a594-9537ccffc34f',scopeKey:'synthetic-actor:synthetic-workspace',request:async()=>{}}}:{}),...(account?{account:{scopeKey:'synthetic-actor',request:async()=>{},networkHref:'/network'}}:{})};
  const render=()=>{for(let pass=0;pass<10;pass++){dirty=false;cursor=effectIndex=0;tree=exports.TestCapacity(props);for(const effect of effects)if(effect.pending){effect.pending=false;effect.cleanup?.();effect.cleanup=effect.create();}if(!dirty)return tree;}throw Error('Unsettled screen');};
  return{render,clock,requests,mapLoads,navigations,routerCalls,visitor,backHandlerCount:()=>backHandlers.size,pressBack:()=>[...backHandlers].at(-1)?.()??false,blur:()=>focusCleanup?.(),focus:()=>{focusCleanup=focusCallback?.();},close(){for(const effect of effects)effect.cleanup?.();}};
 }
@@ -62,6 +63,7 @@ const submit=tree=>find(tree,node=>node.type==='Pressable'&&node.props.accessibi
 test('guest private Capacity entry preserves public history and does not request private data',async()=>{
  const view=harness({showModeSwitch:true,initialFilters:{status:'PARTIAL'}});try{
   view.render();await settle();const tree=view.render();
+  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewTitle),false);
   const tab=label=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityRole==='tab'&&text(node)===label);
   tab('Discover Transporters').props.onPress();assert.deepEqual(view.routerCalls,[]);
   tab('Dispatch Vehicles').props.onPress();
@@ -70,16 +72,51 @@ test('guest private Capacity entry preserves public history and does not request
  }finally{view.close();}
 });
 
-test('signed-out Private map ignores an obsolete visitor grant and suggests business signup',async()=>{
+test('signed-out Private map explains the example and ignores an obsolete visitor grant',async()=>{
  const view=harness({mode:'private',session:null,verified:true,showModeSwitch:true});
  try{
   view.render();await settle();
   const tree=view.render();
   assert.equal(map(tree).props.examplePhoto,true);assert.equal(view.mapLoads.length,1);assert.equal(view.requests.length,0);
   assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Sign in'),undefined);
-  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Build your own network').props.href,'/signup?from=capacity&setup=business');
+  assert.ok(find(tree,node=>node.props.accessibilityRole==='header'&&text(node)===capacityIntroduction.privatePreviewTitle));
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Build your own network'),undefined);
   assert.ok(find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters'));
  }finally{view.close();}
+});
+
+test('guest filter task frees map context and restores its introduction without remounting the map',async()=>{
+ const view=harness({mode:'private',session:null,showModeSwitch:true,initialFilters:{}});
+ try{
+  view.render();await settle();let tree=view.render();const originalMap=map(tree);
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  const openFilters=()=>find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Vehicle filters').props.onPress();
+  openFilters();tree=view.render();
+  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewTitle),false);
+  assert.equal(text(tree).includes(capacityIntroduction.privatePreviewDescription),false);
+  assert.equal(nodes(tree).filter(node=>node.props.accessibilityRole==='tab').length,2);
+  assert.equal(map(tree).type,originalMap.type);assert.equal(map(tree).key,originalMap.key);
+  assert.equal(map(tree).props.items,originalMap.props.items);assert.equal(view.mapLoads.length,1);
+  find(tree,node=>node.type==='DiscoveryFilters').props.onClose();tree=view.render();
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.equal(map(tree).key,originalMap.key);assert.equal(view.mapLoads.length,1);
+  openFilters();tree=view.render();
+  find(tree,node=>node.type==='DiscoveryFilters').props.onApply({status:'PARTIAL'});tree=view.render();
+  assert.ok(text(tree).includes(capacityIntroduction.privatePreviewDescription));
+  assert.equal(find(tree,node=>node.type==='DiscoveryFilters'),undefined);
+  assert.equal(view.mapLoads.length,2,'only applying changed filters reloads map data');
+ }finally{view.close();}
+});
+
+test('the signed-in example map keeps its workspace return',async()=>{
+ for(const [role,href] of [['CUSTOMER','/?view=private'],['DRIVER','/network']]){
+  const view=harness({mode:'private',exampleView:true,session:{user:{role}}});try{
+   view.render();await settle();const tree=view.render();
+   assert.equal(text(tree).includes(capacityIntroduction.privatePreviewDescription),false);
+   assert.equal(find(tree,node=>node.type==='AppLink'&&node.props.message==='Back to your workspace').props.href,href);
+  }finally{view.close();}
+ }
 });
 
 test('signed-in Capacity view switches replace the view instead of opening sign-in or duplicating history',async()=>{
@@ -97,7 +134,7 @@ test('empty private Capacity shows an actionable Network path for the current bu
   view.render();await settle();const tree=view.render();
   assert.ok(text(tree).includes('No vehicles are shared with this account yet.'));
   const action=find(tree,node=>node.type==='Pressable'&&text(node)==='Add partners');assert.ok(action);
-  action.props.onPress();assert.deepEqual(view.navigations,[partnerWorkspace.privatePartnersHref('find','','synthetic-workspace')]);assert.equal(view.mapLoads.length,1);
+  action.props.onPress();assert.deepEqual(view.navigations,['/network?partners=find&workspace=7c2cc023-fec4-418b-a594-9537ccffc34f']);assert.equal(view.mapLoads.length,1);
  }finally{view.close();}
 });
 test('a selected account with restrictive private vehicle filters offers filter review, not a missing-connection message',async()=>{
@@ -244,5 +281,24 @@ test('private search remains behind its session and timeout is bounded and retry
   let tree=view.render();await settle();tree=view.render();open(tree);tree=view.render();edit(tree,'Adama');tree=view.render();submit(tree);tree=view.render();const request=view.requests[0];assert.equal(request.scope,'capacity');assert.ok(request.path.startsWith('/api/mobile/visitor/capacity/search?'));
   view.clock.advance(searchContract.TRANSPORTER_SEARCH_TIMEOUT_MS-1);assert.equal(request.signal.aborted,false);view.clock.advance(1);await settle();tree=view.render();assert.equal(request.signal.aborted,true);assert.equal(results(tree).props.loading,false);assert.ok(results(tree).props.error);results(tree).props.onRetry();tree=view.render();assert.equal(view.requests.length,2);assert.equal(view.requests[1].path,request.path);
   view.requests[1].resolve({items:[]});await settle();tree=view.render();assert.ok(results(tree).props.error,'malformed responses remain retryable');results(tree).props.onRetry();tree=view.render();view.requests[2].resolve(payload('Authorized match'));await settle();tree=view.render();assert.equal(results(tree).props.result.items[0].title,'Authorized match');assert.equal(view.mapLoads.length,1);
+ }finally{view.close();}
+});
+
+
+test('partner Dispatch returns to its source after closing an open search first',()=>{
+ let returned=0;
+ const view=harness({mode:'private',onPartnerBack:()=>{returned++;}});
+ try{
+  let tree=view.render();
+  open(tree);tree=view.render();
+  assert.equal(view.pressBack(),true);
+  assert.equal(returned,0);
+  tree=view.render();
+  assert.equal(results(tree),undefined);
+  assert.equal(view.pressBack(),true);
+  assert.equal(returned,1);
+  view.blur();
+  view.render();
+  assert.equal(view.pressBack(),false);
  }finally{view.close();}
 });

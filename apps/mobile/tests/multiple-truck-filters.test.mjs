@@ -6,6 +6,7 @@ import ts from 'typescript';
 import * as discovery from '../src/api/discovery.ts';
 import * as journey from '../../../src/lib/capacity-journey.js';
 import * as filterPresentation from '../../../src/lib/capacity-filter-presentation.ts';
+import * as privatePhotoFilters from '../../../src/lib/business-capacity/photo-filter.js';
 const {CAPACITY_FILTER_PRESENTATION:presentation}=filterPresentation;
 
 // Real component state/handlers with native hosts substituted; pixels/API are
@@ -14,7 +15,7 @@ function component(path,dependencies){
  const state=[];let cursor=0;
  const react={useState:initial=>{const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],value=>{state[i]=typeof value==='function'?value(state[i]):value;}];},useRef:initial=>{const i=cursor++;if(!(i in state))state[i]={current:initial};return state[i];}};
  const jsx=(type,props)=>({type,props:props||{}}),exports={};
- const imports={react,'react/jsx-runtime':{jsx,jsxs:jsx},...dependencies};
+ const imports={react,'react/jsx-runtime':{jsx,jsxs:jsx},'../../../../src/lib/business-capacity/photo-filter.js':privatePhotoFilters,...dependencies};
  const source=ts.transpileModule(readFileSync(new URL(path,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  new Function('require','exports',source)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports);
  return{exports,render:(name,props)=>{cursor=0;return exports[name](props);}};
@@ -22,9 +23,11 @@ function component(path,dependencies){
 function nodes(tree){if(Array.isArray(tree))return tree.flatMap(nodes);if(!tree||typeof tree!=='object')return[];return[tree,...nodes(tree.props?.children)];}
 const find=(tree,match)=>{const node=nodes(tree).find(match);assert.ok(node,'expected component control');return node;};
 const native=Object.fromEntries(['Modal','Pressable','ScrollView','Image','Text','View'].map(name=>[name,name]));
+native.StyleSheet={create:styles=>styles};
+native.useWindowDimensions=()=>({width:320,height:640});
 const ui=Object.fromEntries(['Page','Title','Button','Copy','ErrorText'].map(name=>[name,name]));
 ui.palette={ink:'#0b1d3a',border:'#cbd5e1'};
-const common={'./dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
+const common={'./dispatch-provider-filter':{DispatchProviderFilter:'DispatchProviderFilter'},'./map-filter-sheet':{MapFilterSheet:'MapFilterSheet'},'./journey-time-fields':{JourneyTimeFields:'JourneyTimeFields'},'../../../../src/lib/capacity-journey.js':journey,'../theme/capacity-status-presentation':{capacityStatusPresentation},'react-native':native,'react-native-safe-area-context':{SafeAreaView:'SafeAreaView'},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/discovery':discovery,'./ui':ui,'./app-icon':{AppIcon:'AppIcon'},'../../../../src/lib/capacity-filter-presentation':filterPresentation};
 
 test('native freight pickers preserve Pickup truck artwork and canonical values behind translated labels',()=>{
  const options=[{name:'Pickup truck',image:'/vehicle-configurations/pickup-truck.jpg'},{name:'Cargo van',image:'/vehicle-configurations/cargo-van.jpg'}];
@@ -49,6 +52,7 @@ test('native pictured filter picker toggles several configurations without closi
  find(render(),node=>node.type==='Button'&&node.props.label==='All vehicle types').props.onPress();
  for(const name of ['Cargo van','Pickup truck']){const checkbox=find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel===name);assert.equal(checkbox.props.accessibilityRole,'checkbox');assert.equal(checkbox.props['aria-checked'],checkbox.props.accessibilityState.checked);checkbox.props.onPress();assert.equal(find(render(),node=>node.type==='Modal').props.visible,true);}
  assert.equal(value,'Cargo van,Pickup truck');assert.ok(nodes(render()).some(node=>node.props?.label==='2 vehicle types'));
+ assert.equal(find(render(),node=>node.props?.testID==='selected-vehicle-type-names').props.children,'Cargo van · Pickup truck');
  assert.equal(nodes(render()).filter(node=>node.type==='Pressable'&&node.props.accessibilityState?.checked).length,2);
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Cargo van').props.onPress();assert.equal(value,'Pickup truck');
  find(render(),node=>node.type==='Button'&&node.props.message==='All vehicle types').props.onPress();assert.equal(value,'');
@@ -81,18 +85,26 @@ test('native option groups combine in a draft, preserve all document requirement
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();assert.deepEqual(applied[1],{});
  assert.equal(initial.truckDocs,'VEHICLE_OWNERSHIP');
 });
-test('native photo age filter appears only in a business private Capacity map',()=>{
+test('native photo age filter appears only when private capacity can match the current journey',()=>{
  const screen=component('../src/components/discovery-filters.tsx',{...common,'../location/capture':{captureNearbyLocation:async()=>{throw new Error('unused GPS');}},'./place-picker':{PlacePicker:'PlacePicker'},'./multiple-configuration-picker':{MultipleConfigurationPicker:'MultipleConfigurationPicker'}});
  const applied=[];
  const render=(privateBusiness)=>screen.render('DiscoveryFilters',{initial:{},configurations:[],privateBusiness,onApply:value=>applied.push(value),onClose(){}});
  const expand=()=>find(render(true),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='More filters').props.onPress();
  expand();
- assert.equal(nodes(render(false)).some(node=>node.props.label==='Cargo space photo'),false);
- const group=find(render(true),node=>typeof node.type==='function'&&node.props.label==='Cargo space photo');
+ assert.equal(nodes(render(false)).some(node=>node.props.label===presentation.privatePhoto.label),false);
+ const group=find(render(true),node=>typeof node.type==='function'&&node.props.label===presentation.privatePhoto.label);
  assert.ok(group);
  find(group.type(group.props),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Within 24 hours').props.onPress();
  find(render(true),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
  assert.equal(applied[0].photoPresent,'true');assert.equal(applied[0].photoMaxAgeHours,'24');
+ find(render(true),node=>node.type==='Pressable'&&node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
+ const scope=find(render(true),node=>typeof node.type==='function'&&node.props.label===presentation.routeScope.label);
+ find(scope.type(scope.props),node=>node.props.accessibilityLabel==='Upcoming planned journeys').props.onPress();
+ assert.equal(nodes(render(true)).some(node=>node.props.label===presentation.privatePhoto.label),false);
+ find(render(true),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
+ assert.equal(applied[1].routeScope,'PLANNED');
+ assert.equal(Object.hasOwn(applied[1],'photoPresent'),false);
+ assert.equal(Object.hasOwn(applied[1],'photoMaxAgeHours'),false);
 });
 
 test('native filter groups are ordered, icon-led, accessible and keep hidden drafts when collapsed',()=>{

@@ -40,15 +40,15 @@ test('providers browse the directory and receive connections in a separate Netwo
   await expect(page.getByRole('navigation',{name:'Capacity views'})).toHaveCount(0);
   await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
-  const home=page.getByRole('navigation',{name:'Home views'});
-  await expect(home.getByRole('link',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-current','page');
-  await home.getByRole('link',{name:'Discover Transporters',exact:true}).click();
+  await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','vehicles');
+  await expect(page.getByRole('navigation',{name:'Home views'})).toHaveCount(0);
+  await page.goto('/?view=directory');
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
-  await expect(home.getByRole('link',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','market');
   await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
   await expect(page.getByRole('tablist',{name:'Network views'})).toHaveCount(0);
   const navigation=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)<980?'Mobile navigation':'Site navigation'});
-  await navigation.getByRole('link',{name:'Network'}).click();
+  await navigation.getByRole('link',{name:'Manage partners',exact:true}).click();
   await expect(page).toHaveURL(/\/app\/network/,{timeout:30_000});
   }finally{
     if(!page.isClosed())await page.goto('about:blank',{waitUntil:'commit',timeout:5000}).catch(()=>undefined);

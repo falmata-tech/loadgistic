@@ -6,12 +6,15 @@ import {routeReportTime} from '../../../src/lib/capacity-space-estimate.js';
 
 const vehicleId='aa3b1729-2761-4ff8-9988-2bb7a46741e1';
 const actorId='1c3a2187-8a94-4ed4-b13c-a41eb4b9be9b';
+const captureId='893b1729-2761-4ff8-9988-2bb7a46741e1';
+const activeRoute={id:'11111111-1111-4111-8111-111111111111',label:'A → B'};
+const capturePath='/api/capacity/cargo-space-photos/capture';
 const source=readFileSync(new URL('../src/components/cargo-space-photo.tsx',import.meta.url),'utf8');
 const parsed=ts.createSourceFile('cargo-space-photo.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
 const withoutImports=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))));
 const code=ts.transpileModule(withoutImports,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText;
 
-function cameraScreen(platform,granted=true,summary={photo:null,requests:[]}){
+function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,photo:null,requests:[]},asset,location,locate=true,uploadError}={}){
  const stores=new Map(),calls=[],paths=[];let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}})};
  const hooks={
@@ -21,15 +24,26 @@ function cameraScreen(platform,granted=true,summary={photo:null,requests:[]}){
  };
  const ImagePicker={
   requestCameraPermissionsAsync:async()=>{calls.push('permission');return{granted};},
-  launchCameraAsync:async()=>{calls.push('camera');return{canceled:true};},
-  launchImageLibraryAsync:async()=>{calls.push('gallery');return{canceled:true};},
+  launchCameraAsync:async options=>{assert.equal(options.exif,false);calls.push('camera');return asset?{assets:[asset],canceled:false}:{canceled:true};},
+  launchImageLibraryAsync:async()=>{throw Error('Capacity must not open the gallery');},
  };
- const account={session:{user:{id:actorId,role:'DRIVER'}},request:async()=>{throw Error('Unexpected API request');}};
- const hosts=Object.fromEntries(['AppState','Image','Modal','SafeAreaView','View','Button','Copy','ErrorText','LoadingSpinner','Page','Title','WorkspaceSection'].map(name=>[name,name]));
- const args={routeReportTime,React,...hooks,...hosts,AppState:{currentState:'active'},Platform:{OS:platform},ImagePicker,
+ const account={session:{user:{id:actorId,role:'DRIVER'}},request:async(path,body)=>{
+  calls.push({path,body});
+  if(path===capturePath)return {captureId};
+  if(path==='/api/capacity/cargo-space-photos'){if(uploadError)throw uploadError;return {};}
+  throw Error('Unexpected API request');
+ }};
+ const hosts=Object.fromEntries(['AppState','Image','Modal','SafeAreaView','View','Text','Button','Copy','ErrorText','LoadingSpinner','Page','Title','WorkspaceSection','CargoPhotoBrowserCamera'].map(name=>[name,name]));
+ const args={routeReportTime,React,...hooks,...hosts,AppState:{currentState:'active'},Platform:{OS:platform},
+  requestNativeCameraPermission:async()=>{if(!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw Error('Allow camera access to take a photo.');},
+  takeNativeCameraPhoto:async()=>{const result=await ImagePicker.launchCameraAsync({exif:false});return result.canceled?null:{uri:result.assets[0].uri,name:'camera-photo.jpg',type:'image/jpeg',size:1024};},
   useFocusEffect:callback=>callback(),useAccount:()=>account,useAccountQuery:path=>{paths.push(path);return {data:path===vehicleId?summary:{photo:null,requests:[{id:'requested'}]},loading:false,error:'',reload:async()=>{}};},
   useLanguage:()=>({t:value=>value,locale:'en'}),blockChatReading(){},cargoPhotoCollectionPath:(vehicle,route)=>route?vehicle+'/'+route:vehicle,
-  cargoPhotoReadPath:value=>value,cargoPhotoUploadCommand(){},uploadBody(){},uploadLimit:4*1024*1024,palette:{border:'#abc'},
+  requestPhotoLocationPermission:async()=>{calls.push('location-permission');return locate;},
+  capturePhotoObservation:async()=>{calls.push('observation');return location;},
+  cargoPhotoCapturePath:capturePath,cargoPhotoCaptureId:reply=>reply.captureId,cargoPhotoCaptureScope:(vehicleId,routeId)=>({vehicleId,...routeId?{routeId}:{}}),
+  cargoPhotoReadPath:value=>value,cargoPhotoUploadCommand:(vehicleId,captureId,routeId,location)=>({vehicleId,captureId,...routeId?{routeId}:{},...location?{location}:{}}),
+  ApiError,uploadBody:(command,file)=>({command,file}),uploadLimit:4*1024*1024,palette:{border:'#abc'},
  };
  const exports={};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);
  function resolve(node,path='root'){
@@ -43,50 +57,102 @@ function cameraScreen(platform,granted=true,summary={photo:null,requests:[]}){
  }
  const render=()=>resolve(React.createElement(exports.CargoSpacePhoto,{vehicleId,assignedDriverId:actorId}));
  const find=(node,type,match=()=>true)=>{
-  if(Array.isArray(node))return node.map(child=>find(child,type,match)).find(Boolean);
+  if(Array.isArray(node))return node.map(child=>find(child,type,match)).find(Boolean)||null;
   if(!node||typeof node!=='object')return null;
   return node.type===type&&match(node)?node:find(node.props?.children,type,match);
  };
  return{render,find,calls,paths};
 }
 
-test('Expo web camera opens from the Take photo press without waiting for permission',async()=>{
+class ApiError extends Error{constructor(code,message){super(message);this.code=code;}}
+const tick=()=>new Promise(setImmediate);
+const image={uri:'file:///cache/photo.jpg',type:'image',mimeType:'image/jpeg',fileSize:1024};
+const press=(view,message)=>view.find(view.render(),'Button',node=>node.props.message===message).props.onPress();
+
+test('Expo web opens a live browser camera after starting the capture, without a gallery control',async()=>{
  const view=cameraScreen('web'),tree=view.render();
  view.find(tree,'Button',node=>node.props.message==='Take photo').props.onPress();
- assert.deepEqual(view.calls,['camera'],'web picker must open in the same user-action stack');
+ await tick();
+ assert.deepEqual(view.calls,[{path:capturePath,body:{vehicleId,routeId:activeRoute.id}}]);
+ const live=view.find(view.render(),'CargoPhotoBrowserCamera');
+ assert.ok(live);
+ assert.equal(view.find(view.render(),'Button',node=>node.props.message==='Choose photo'),null);
+ live.props.onClose();
+ assert.equal(view.find(view.render(),'CargoPhotoBrowserCamera'),null);
 });
 
 test('native camera asks permission and never opens after denial',async()=>{
  const allowed=cameraScreen('android');
- allowed.find(allowed.render(),'Button',node=>node.props.message==='Take photo').props.onPress();
+ press(allowed,'Take photo');
  assert.deepEqual(allowed.calls,['permission']);
- await Promise.resolve();await Promise.resolve();
- assert.deepEqual(allowed.calls,['permission','camera']);
+ await tick();
+ assert.deepEqual(allowed.calls,['permission','location-permission',{path:capturePath,body:{vehicleId,routeId:activeRoute.id}},'camera']);
 
- const denied=cameraScreen('android',false);
- denied.find(denied.render(),'Button',node=>node.props.message==='Take photo').props.onPress();
- await Promise.resolve();await Promise.resolve();
+ const denied=cameraScreen('android',{granted:false});
+ press(denied,'Take photo');
+ await tick();
  assert.deepEqual(denied.calls,['permission']);
  assert.ok(denied.find(denied.render(),'ErrorText',node=>node.props.message==='Allow camera access to take a photo.'));
 });
 
-test('native camera opens on the requested planned route, even when a current route and a truck photo exist',()=>{
+test('a driver can still save a fresh capture after declining location permission',async()=>{
+ const view=cameraScreen('android',{asset:image,locate:false});
+ press(view,'Take photo');await tick();
+ assert.equal(view.calls.includes('observation'),false);
+ press(view,'Save photo');await tick();
+ assert.deepEqual(view.calls.at(-1).body.command,{vehicleId,captureId,routeId:activeRoute.id});
+ assert.equal(view.calls.at(-1).body.file.uri,image.uri);
+ assert.ok(view.find(view.render(),'Text',node=>node.props.children.includes('Photo saved.')));
+});
+
+test('the photo card displays only the saved proximity outcome and leaves legacy photos neutral',()=>{
+ for(const [captureVerification,expected] of [['NEAR_REPORTED_LOCATION','Near reported location'],['CAMERA_ONLY','Location not checked'],[null,null]]){
+  const view=cameraScreen('android',{summary:{currentRoute:activeRoute,photo:{id:vehicleId,receivedAt:'2026-12-04T14:30Z',captureVerification},requests:[]}});
+  const visible=view.find(view.render(),'Copy',node=>node.props.children.includes('Taken in app'));
+  if(expected)assert.ok(visible.props.children.includes(expected));else assert.equal(visible,null);
+ }
+});
+
+test('only Save sends a fresh location and scoped photo, and an out-of-area response requires a retake',async()=>{
+ const routeId='11111111-1111-4111-8111-111111111111';
+ const location={lat:9.12340,lng:38.12340,accuracyMeters:12,observedAt:'2026-12-05T14:02:00.000Z'};
+ const view=cameraScreen('android',{
+  asset:image,location,uploadError:new ApiError('CARGO_PHOTO_OUTSIDE_LOCATION','Take the photo near the reported location.'),
+  summary:{photo:null,requests:[],routes:[{id:routeId,label:'A → B',current:true,pending:true}]},
+ });
+ press(view,'Take photo');await tick();
+ assert.deepEqual(view.calls.at(-1),'observation');
+ press(view,'Cancel');
+ assert.equal(view.calls.filter(call=>call.path==='/api/capacity/cargo-space-photos').length,0);
+ press(view,'Take photo');await tick();
+ press(view,'Save photo');await tick();
+ assert.deepEqual(view.calls.at(-1).body.command,{vehicleId,captureId,routeId,location});
+ assert.equal(view.find(view.render(),'Button',node=>node.props.message==='Save photo'),null);
+ assert.ok(view.find(view.render(),'Button',node=>node.props.message==='Take photo'));
+ assert.ok(view.find(view.render(),'ErrorText',node=>node.props.message==='Take the photo near the reported location.'));
+});
+
+test('native photos use the current route even when an older planned request survives',()=>{
  const current='11111111-1111-4111-8111-111111111111',next='22222222-2222-4222-8222-222222222222';
  const summary={photo:{id:current},requests:[],routes:[
   {id:current,label:'A → B',current:true,pending:false},{id:next,label:'B → C',current:false,pending:true}
  ]};
- const view=cameraScreen('android',true,summary),tree=view.render();
- assert.deepEqual(view.paths,[vehicleId,vehicleId+'/'+next]);
+ const view=cameraScreen('android',{summary}),tree=view.render();
+ assert.deepEqual(view.paths,[vehicleId,vehicleId+'/'+current]);
  assert.ok(view.find(tree,'Copy',item=>item.props.message==='New photo requested'));
- const requestedTruck=cameraScreen('android',true,{...summary,photo:null,requests:[{id:'general'}]});
- requestedTruck.render();assert.deepEqual(requestedTruck.paths,[vehicleId]);
+ const requestedTruck=cameraScreen('android',{summary:{...summary,currentRoute:null,photo:null,requests:[{id:'general'}]}});
+ const withoutCurrent=requestedTruck.render();assert.deepEqual(requestedTruck.paths,[vehicleId]);
+ assert.equal(requestedTruck.find(withoutCurrent,'Button',node=>node.props.message==='Take photo'),null);
+ assert.ok(requestedTruck.find(withoutCurrent,'Copy',node=>node.props.message==='No current route reported.'));
 });
 
-test('a future-only photo request starts at planned route one and displays its route-local departure date',()=>{
+test('a legacy future-only photo request cannot open the camera for a planned route',()=>{
  const next='22222222-2222-4222-8222-222222222222';
- const view=cameraScreen('android',true,{photo:null,requests:[],routes:[
+ const view=cameraScreen('android',{summary:{photo:null,requests:[],routes:[
   {id:next,label:'B → C',starts:'2026-12-02T23:30:00Z',current:false,pending:true}
- ]});
- const scope=view.find(view.render(),'Button',node=>node.props.label?.startsWith('Planned route'));
- assert.match(scope.props.label,/^Planned route 1 · B → C · Thursday, December 3(?:, 2026)?, 2:30 AM EAT/);
+ ]}});
+ const tree=view.render();
+ assert.deepEqual(view.paths,[vehicleId]);
+ assert.equal(view.find(tree,'Button',node=>node.props.message==='Take photo'),null);
+ assert.ok(view.find(tree,'Copy',node=>node.props.message==='No current route reported.'));
 });

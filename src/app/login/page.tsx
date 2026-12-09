@@ -1,4 +1,5 @@
-import {networkPostLoginTarget,networkReturnIntent,networkLoginHref} from '@/lib/network-return-intent.js';
+import {DisclosureSummary} from '@/components/disclosure-summary';
+import {networkBusinessSignupHref,networkPostLoginTarget,networkReturnIntent,networkLoginHref,networkProviderIntent} from '@/lib/network-return-intent.js';
 export const metadata={"title":"Sign in","description":"Sign in to manage your transport network, see privately shared vehicle capacity and follow agreed shipments.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 
@@ -33,6 +34,9 @@ export default async function LoginPage({
   const localInbox=localAuthInboxUrl();
   const fixturePassword=localFixturePasswordLoginEnabled();
   const sharedEntry=from==='shared-capacity';
+  // A new business first connects with the provider. An existing business
+  // resumes the exact vehicle and has its grant checked after sign-in.
+  const signupIntent=continuation.startsWith('/@')?networkProviderIntent(continuation.slice(2).split('?')[0]):continuation;
 
   return <>
     <PublicHeader/>
@@ -48,7 +52,7 @@ export default async function LoginPage({
       <div className="managed-login-stack">
         {codeStep?<EmailCodeForm localInbox={localInbox} from={from} continuation={continuation}/>:<EmailRequestForm localInbox={localInbox} from={from} continuation={continuation}/>}
       </div>
-      <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href="/signup"><Text message="Sign up"/></Link></p>
+      <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={sharedEntry?networkBusinessSignupHref(signupIntent):'/signup'}><Text message="Sign up"/></Link></p>
       {fixturePassword?<LocalFixtureLogin from={from} continuation={continuation}/>:null}
       <p className="auth-driver-hint"><Text message="Added as a driver by a transporter on Loadgistic? Use the email they registered for you."/></p>
       <p className="auth-privacy-note"><LockKeyhole aria-hidden="true"/><Text message="Your login email stays private."/></p>
@@ -92,7 +96,7 @@ function LocalInboxLink({url}:{url:string}){
 
 function LocalFixtureLogin({from,continuation}:{from:string;continuation:string}){
   return <details className="auth-fixture-login">
-    <summary><Text message="Local test accounts"/></summary>
+    <DisclosureSummary><Text message="Local test accounts"/></DisclosureSummary>
     <form action="/api/auth/login" method="post" className="stack" data-testid="login-form">
       {from&&<input type="hidden" name="from" value={from}/>}
       {continuation&&<input type="hidden" name="continue" value={continuation}/>}

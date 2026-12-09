@@ -50,7 +50,7 @@ async function nativeLogin(page:Page,email:string){
  await page.goto(preview+'/account');await page.getByLabel('Email',{exact:true}).fill(email);const since=Date.now();await page.getByRole('button',{name:'Send code',exact:true}).click();await expect(page.getByLabel('Sign-in code',{exact:true})).toBeVisible();
  await page.getByLabel('Sign-in code',{exact:true}).fill(await localMailpitNumericCode(email,since,['Your Loadgistic sign-in code','Your Loadgistic signup code']));await page.getByRole('button',{name:'Sign in',exact:true}).last().click();await expect(page.getByLabel('Sign-in code',{exact:true})).toHaveCount(0);
  await expect(page).toHaveURL(preview+'/account?tab=vehicles');
- await expect(page.getByRole('tab',{name:'Manage vehicles',exact:true})).toHaveAttribute('aria-selected','true');
+ await expect(page.getByTestId('provider-home-vehicles').filter({visible:true})).toBeVisible();
 }
 async function chooseNativeDate(page:Page,label:string,date:string){
  await page.getByRole('button',{name:new RegExp('^'+escape(label)+':')}).click();const choice=page.getByRole('button',{name:new RegExp('^'+escape(calendarDay(date,'en').label)+'(?:,|$)')});
@@ -88,7 +88,13 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
   await checkpoint('WEB_LICENCE_EXPIRY');await chooseDate(page,'Licence expires',expiry);
   await checkpoint('WEB_LICENCE_UPLOAD');await page.getByLabel('Document name',{exact:true}).fill(`Financed licence ${nonce}`);await page.locator('input[name="file"]').setInputFiles({name:'synthetic-financed-licence.png',mimeType:'image/png',buffer:bytes});await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   const licence=await storedRequest(owner.id,truck,`Financed licence ${nonce}`);expect(licence).toMatchObject({subject_type:'VEHICLE',subject_id:truck,related_vehicle_id:truck,verification_type:'VEHICLE_OPERATING_LICENSE',expires_on:expiry,status:'PENDING'});
-  await checkpoint('WEB_LICENCE_PENDING');await expect(page.locator('.request-history-row').filter({hasText:`Financed licence ${nonce}`}).locator('.status.pending')).toBeVisible();await page.screenshot({path:info.outputPath('provider-licence-pending.png'),fullPage:true});
+  await checkpoint('WEB_LICENCE_PENDING');
+  await page.getByRole('dialog',{name:'Submit verification',exact:true}).getByRole('button',{name:'Close editor',exact:true}).click();
+  await page.getByRole('button',{name:'Submitted documents',exact:true}).click();
+  const documentHistory=page.getByRole('dialog',{name:'Submitted documents',exact:true});
+  await expect(documentHistory.locator('.request-history-row').filter({hasText:`Financed licence ${nonce}`}).locator('.status.pending')).toBeVisible();
+  await page.screenshot({path:info.outputPath('provider-licence-pending.png'),fullPage:true});
+  await documentHistory.getByRole('button',{name:'Close',exact:true}).click();
   await checkpoint('CREATE_TRUST_IDENTITY');trustId=checked(await createAuditUser(service,{email:`expiry-trust-${nonce}@loadgistic.local`,email_confirm:true,app_metadata:{fixture_source:'loadgistic'}})).user.id;evidence();
   await checkpoint('TRUST_PROFILE_UPDATE');checked(await service.from('profiles').update({active:true,role:'SUPPORT',full_name:'Synthetic expiry reviewer'}).eq('id',trustId));
   await checkpoint('TRUST_PERMISSION_UPDATE');checked(await service.from('support_agent_profiles').insert({user_id:trustId,active:true,available:false,can_manage_support:false,can_manage_brokerage:false,can_manage_customers:false,can_manage_operations:false,can_manage_featured:false,can_manage_billing:false,can_manage_trust:true}));
@@ -118,7 +124,9 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
    await checkpoint('EXPO_PERMISSION_EXPIRY');await chooseNativeDate(native,'Permission expires',expiry);await native.getByLabel('Document name (optional)',{exact:true}).fill(permissionName);
    await checkpoint('EXPO_FILE_PICKER');const chooser=native.waitForEvent('filechooser');await native.getByRole('button',{name:'Choose file',exact:true}).click();await (await chooser).setFiles({name:'synthetic-native-permission.png',mimeType:'image/png',buffer:bytes});await expect(native.getByText('synthetic-native-permission.png',{exact:true})).toBeVisible();
    await checkpoint('EXPO_PERMISSION_SUBMIT');const submitted=native.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/verification'&&response.request().method()==='POST');await native.getByRole('button',{name:'Send for review',exact:true}).click();expect((await submitted).status()).toBe(200);
-   await checkpoint('EXPO_PENDING');const permission=await storedRequest(nativeOwner.id,nativeTruck,permissionName);expect(permission).toMatchObject({subject_type:'VEHICLE',subject_id:nativeTruck,related_vehicle_id:nativeTruck,verification_type:'VEHICLE_AUTHORIZATION',expires_on:expiry,status:'PENDING'});await expect(native.getByText(permissionName+' · Awaiting review',{exact:true})).toBeVisible();
+   await checkpoint('EXPO_PENDING');const permission=await storedRequest(nativeOwner.id,nativeTruck,permissionName);expect(permission).toMatchObject({subject_type:'VEHICLE',subject_id:nativeTruck,related_vehicle_id:nativeTruck,verification_type:'VEHICLE_AUTHORIZATION',expires_on:expiry,status:'PENDING'});
+   await native.getByRole('button',{name:'Submitted documents',exact:true}).click();
+   await expect(native.getByText(permissionName+' · Awaiting review',{exact:true})).toBeVisible();
    await checkpoint('EXPO_PRIVATE_IMAGE');const loaded=native.waitForResponse(response=>new URL(response.url()).pathname===`/api/mobile/verification/${permission.id}`);await native.getByRole('button',{name:'Open '+permissionName,exact:true}).click();const file=await loaded;expect(file.status()).toBe(200);const data=await file.json();expect(data.mimeType).toBe('image/png');expect(digest(Buffer.from(data.base64,'base64'))).toBe(digest(bytes));
    const image=native.getByRole('img',{name:'Submitted document',exact:true});await expect(image).toBeVisible();await expect.poll(()=>image.evaluate(element=>{const picture=element instanceof HTMLImageElement?element:element.querySelector('img');return Boolean(picture?.complete&&picture.naturalWidth>0);})).toBe(true);await native.screenshot({path:info.outputPath('provider-native-permission-private-image.png')});
    await checkpoint('EXPO_PRIVATE_IMAGE_CLOSE');await native.getByRole('button',{name:'Close document',exact:true}).click();await expect(image).toHaveCount(0);await expect(native.getByText(permissionName+' · Awaiting review',{exact:true})).toBeVisible();

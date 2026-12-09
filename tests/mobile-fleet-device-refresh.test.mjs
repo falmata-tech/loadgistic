@@ -56,7 +56,13 @@ test('a shrinking device list adopts the server’s recovered page instead of la
 });
 
 test('web hidden tabs do not refresh and completed POST plus failed reread does not discard a draft',async()=>{
- const writes=[],h=harness(async(path,body)=>{writes.push({path,body});if(body)return{};if(writes.some(item=>item.body))throw Error('Read unavailable');return workspace(1);});let state=h.render('useDevices');h.Platform.OS='web';h.document.visibilityState='hidden';h.focus();await settle();assert.equal(writes.length,0);h.document.visibilityState='visible';state.onLayout();await settle();state=h.render('useDevices');state.onEditing('draft',true);assert.equal(await state.save('SOURCE',{vehicleId:'truck'}),false);assert.equal(h.render('useDevices').editing,true);assert.equal(writes.filter(item=>item.body).length,1);h.unmount();
+ let recover=false;
+ const writes=[],h=harness(async(path,body)=>{writes.push({path,body});if(body)return{};if(writes.some(item=>item.body)&&!recover)throw Error('Read unavailable');return workspace(1);});
+ let state=h.render('useDevices');h.Platform.OS='web';h.document.visibilityState='hidden';h.focus();await settle();assert.equal(writes.length,0);
+ h.document.visibilityState='visible';state.onLayout();await settle();state=h.render('useDevices');state.onEditing('draft',true);
+ assert.equal(await state.save('SOURCE',{vehicleId:'truck'}),false);state=h.render('useDevices');assert.equal(state.editing,true);assert.equal(state.verifySave,true);
+ assert.equal(await state.save('SOURCE',{vehicleId:'truck'}),false);assert.equal(writes.filter(item=>item.body).length,1);
+ recover=true;assert.equal(await state.reload(),true);state=h.render('useDevices');assert.equal(state.editing,true);assert.equal(state.verifySave,false);assert.equal(writes.filter(item=>item.body).length,1);h.unmount();
 });
 
 test('source draft and its original revision survive refreshed server data until Save or Cancel',async()=>{
@@ -161,6 +167,8 @@ test('native device list and selected header describe report age without claimin
  for(const [connection,label] of [['ONLINE','Recent report'],['STALE','Older report'],['UNKNOWN','Not reported yet']]){
   const device=reportDevice({connection}),data={...workspace(1),devices:[device]},h=harness(async()=>data);let tree=h.render('FleetDevices');h.focus();await settle();tree=h.render('FleetDevices');
   assert.ok(textContent(tree).includes(label),`list ${connection}`);find(tree,'Pressable').props.onPress();tree=h.render('FleetDevices');assert.equal(find(tree,'WorkspaceTaskHeader').props.subtitle,label);
+  assert.equal(find(tree,'WorkspaceTaskHeader').props.hardwareBack,true);
+  tree=h.render('FleetDevices',{active:false});assert.equal(find(tree,'WorkspaceTaskHeader').props.hardwareBack,false);
   for(const old of ['Connected','Not reporting','Not connected yet'])assert.equal(textContent(tree).includes(old),false);
   h.unmount();
  }

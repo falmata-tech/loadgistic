@@ -11,6 +11,14 @@ import {reviewAccountAllowed} from '@/lib/privacy/review-access.js';
 export class MobileError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
+export function throwTemporaryMobileAuthError(error: {name?: string; status?: number} | null | undefined) {
+  if (!error) return;
+  if (error.status === 429) throw new MobileError(429, 'PLEASE_WAIT', 'Please wait and try again.');
+  if (error.status === 0 || error.status === 408 || (error.status ?? 0) >= 500 ||
+    error.name === 'AuthRetryableFetchError' || error.name === 'AuthUnknownError') {
+    throw new MobileError(503, 'UNAVAILABLE', 'Sign-in is temporarily unavailable. Please try again.');
+  }
+}
 export function mobileClient(token?: string): SupabaseClient {
   const { url, publishableKey } = getSupabasePublicConfig();
   return createClient(url, publishableKey, {
@@ -45,6 +53,7 @@ export async function mobileVerifiedIdentity(request: Request): Promise<ManagedC
   if (!token) throw new MobileError(401, 'SIGN_IN_REQUIRED', 'Sign in to continue.');
   const client = mobileClient(token);
   const { data, error } = await client.auth.getUser(token);
+  throwTemporaryMobileAuthError(error);
   if (error || !data.user) throw new MobileError(401, 'SIGN_IN_REQUIRED', 'Please sign in again.');
   if(data.user.app_metadata?.loadgistic_review===true&&!await reviewAccountAllowed(data.user.id))throw new MobileError(403,'ACCOUNT_UNAVAILABLE','This review account is unavailable.');
   const user = await getManagedCurrentUser(client, data.user);
@@ -63,6 +72,7 @@ export async function mobileActor(request: Request, allowLimited = false): Promi
 }
 export async function mobileSession(client: SupabaseClient, session: { access_token: string; refresh_token: string; expires_at?: number; user: { id: string } }) {
   const { data, error } = await client.auth.getUser(session.access_token);
+  throwTemporaryMobileAuthError(error);
   if (error || !data.user || data.user.id !== session.user.id) throw new MobileError(401, 'SIGN_IN_REQUIRED', 'Please sign in again.');
   if(data.user.app_metadata?.loadgistic_review===true&&!await reviewAccountAllowed(data.user.id))throw new MobileError(403,'ACCOUNT_UNAVAILABLE','This review account is unavailable.');
   const user = await getManagedCurrentUser(client, data.user);

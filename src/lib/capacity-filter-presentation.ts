@@ -15,7 +15,7 @@ export const CAPACITY_FILTER_PRESENTATION={
   locationSource:{label:'Location source',anyLabel:'Any location source',options:[['GPS','GPS device'],['MOBILE','Driver’s phone']] as const},
   routeScope:{label:'Search by',options:[['','All journeys'],['CURRENT','Current journey'],['PLANNED','Upcoming planned journeys'],['PREFERRED','Preferred coverage']] as const},
   availableSpace:{label:'Available space',options:[['','Any amount'],['25','25% or more'],['50','50% or more'],['75','75% or more']] as const},
-  privatePhoto:{label:'Cargo space photo',options:[['','Any photo status'],['present','With photo'],['12','Within 12 hours'],['24','Within 24 hours'],['72','Within 3 days'],['168','Within 7 days']] as const},
+  privatePhoto:{label:'Current trip photo',options:[['','Any photo status'],['present','With photo'],['12','Within 12 hours'],['24','Within 24 hours'],['72','Within 3 days'],['168','Within 7 days']] as const},
   stops:{label:'Stops',anyLabel:'Any stop pattern',options:[['MULTI_PICK','Multiple pickups'],['MULTI_DROP','Multiple drop-offs']] as const},
   freshness:{label:'Updated',anyLabel:'Any published capacity',options:[['FRESH','Within 12 hours'],['UPDATE_NEEDED','More than 12 hours ago']] as const},
   routeDirection:{label:'Direction',options:[['DIRECT','Origin to destination'],['EITHER','Either direction']] as const},

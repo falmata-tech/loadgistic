@@ -19,7 +19,7 @@ export async function POST(request:Request){
    const visitor=readNativeBrokerage(request.headers.get('authorization'));
    if(visitor)return retiredBrokerageResponse();
    else{
-    const actor=await mobileActor(request,true);if(!['DRIVER','TRANSPORTER','CUSTOMER'].includes(actor.role))throw new MobileError(403,'FORBIDDEN','Phone alerts are available in your workspace.');
+    const actor=await mobileActor(request,true);if(!['DRIVER','TRANSPORTER','CUSTOMER','SHIPPER','RECEIVER'].includes(actor.role))throw new MobileError(403,'FORBIDDEN','Phone alerts are available in your workspace.');
     actorId=actor.id;identity=actor.id;
     // getUser/mobileActor verifies the JWT before its session claim is used.
     const token=mobileBearer(request.headers.get('authorization'));if(!token)throw new MobileError(401,'SIGN_IN_REQUIRED','Sign in to continue.');

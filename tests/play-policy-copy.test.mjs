@@ -6,3 +6,16 @@ test('all shared privacy sections and critical conditional controls have Amharic
  for(const locale of ['am','om']){const catalog={...JSON.parse(readFileSync(new URL(`../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8')),...gpsMessages[locale]};for(const message of messages)assert.ok(typeof catalog[message]==='string'&&catalog[message].trim()&&catalog[message]!==message,`${locale}: ${message}`);}
  assert.equal(privacyContact,'marketvision.tech@gmail.com');
 });
+
+test('the shared privacy policy distinguishes current vehicle reports from dated manual history',()=>{
+ const section=privacySections.find(([heading])=>heading==='Fleet GPS and location history');
+ assert.ok(section);
+ assert.match(section[1],/New vehicle location reports come only from a phone or GPS device/);
+ assert.match(section[1],/The public dispatch preview shows example vehicles/);
+ assert.match(section[1],/Dated reports that used manually entered locations may remain/);
+ assert.doesNotMatch(section[1],/A manually chosen vehicle location is also sent/);
+ for(const locale of ['am','om','so']){
+  const catalog=JSON.parse(readFileSync(new URL(`../src/lib/i18n/messages/${locale}.json`,import.meta.url),'utf8'));
+  for(const message of section)assert.ok(catalog[message]?.trim()&&catalog[message]!==message,`${locale}: ${message}`);
+ }
+});

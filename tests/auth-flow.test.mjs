@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import ts from 'typescript';
 import {
+  MANAGED_AUTH_ERROR,
+  MANAGED_AUTH_UNAVAILABLE,
   MANAGED_GOOGLE_LOGIN_ENABLED,
   isNumericEmailOtp,
   localFixturePasswordLoginEnabled,
   localAuthInboxUrl,
+  managedAccountLoginDestination,
   managedAuthCallbackUrl,
   managedWorkspaceDestination,
   normalizeManagedAuthEmail
@@ -15,6 +19,64 @@ import {
   managedOAuthCallbackIntent,
   readManagedOAuthHandoff
 } from '../src/lib/managed-oauth-flow.js';
+import {networkAuthContinuation,networkPostLoginTarget,networkWorkspaceHref} from '../src/lib/network-return-intent.js';
+import {signupAudience,signupEntry} from '../src/lib/signup-audience.js';
+
+function browserOtpVerification(replies){
+  const raw=readFileSync('src/app/api/applications/email-otp/verify/route.ts','utf8'),calls=[];
+  const ast=ts.createSourceFile('verify/route.ts',raw,ts.ScriptTarget.Latest,true);
+  const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(ast,ast.statements.filter(node=>!ts.isImportDeclaration(node))));
+  const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText;
+  const actor={id:'local-only',email:'local@example.invalid'};
+  const ports={
+    MANAGED_AUTH_ERROR,MANAGED_AUTH_UNAVAILABLE,isNumericEmailOtp,managedAccountLoginDestination,
+    networkAuthContinuation,networkPostLoginTarget,networkWorkspaceHref,signupAudience,signupEntry,
+    MANAGED_SIGNUP_COOKIE:'signup',MANAGED_OAUTH_COOKIE:'oauth',readProviderSignupHandoff:()=>({email:actor.email}),
+    redirectUrl:(request,path)=>new URL(path,request.url),text:(form,key)=>String(form.get(key)||''),
+    requestKey:()=> 'local-key',checkRateLimit:async()=>({allowed:true}),usesPersonalUsername:()=>false,
+    getManagedCurrentUser:async()=>({id:actor.id,active:true,role:'CUSTOMER'}),
+    NextResponse:{redirect:(location,status)=>({status,headers:new Headers({Location:location.href}),cookies:{set(){}}})},
+    createSupabaseRouteClient:()=>({auth:{
+      verifyOtp:async({type})=>{calls.push(type);const error=replies.shift();return{data:{user:error?null:actor},error};},
+      signOut:async()=>calls.push('signOut'),
+    }}),
+  };
+  const exports={};new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
+  const form=new FormData();form.set('audience','EXISTING');form.set('code','123456');
+  form.set('from','shared-capacity');form.set('continue','/@shared-transporter?vehicle=LG-VEH-O01');
+  const request={url:'http://127.0.0.1:3100/api/applications/email-otp/verify',cookies:{get:()=>null},formData:async()=>form};
+  return {run:()=>exports.POST(request),calls};
+}
+
+test('browser verification retains the code step and exact continuation on upstream retryable errors',async()=>{
+  for(const [error,message] of [
+    [{status:429},'Please wait before trying another code.'],[{status:502},MANAGED_AUTH_UNAVAILABLE],
+    [{status:408},MANAGED_AUTH_UNAVAILABLE],[{name:'AuthRetryableFetchError'},MANAGED_AUTH_UNAVAILABLE],
+  ]){
+    const h=browserOtpVerification([{...error,message:'private upstream details'}]);
+    const response=await h.run(),location=new URL(response.headers.get('Location'));
+    assert.equal(response.status,303);assert.equal(response.headers.get('Cache-Control'),'no-store');
+    assert.equal(location.pathname,'/login');assert.equal(location.searchParams.get('error'),message);
+    assert.equal(location.searchParams.get('step'),'code');
+    assert.equal(location.searchParams.get('continue'),'/@shared-transporter?vehicle=LG-VEH-O01');
+    assert.deepEqual(h.calls,['signup']);
+  }
+});
+
+test('browser verification uses the alternate email verifier only for an ordinary code mismatch',async()=>{
+  const alternate=browserOtpVerification([{status:403,code:'otp_expired'},null]);
+  assert.equal((await alternate.run()).headers.get('Location'),'/@shared-transporter?vehicle=LG-VEH-O01');
+  assert.deepEqual(alternate.calls,['signup','email']);
+  const revoked=browserOtpVerification([{status:403,code:'user_banned'}]);
+  assert.equal(new URL((await revoked.run()).headers.get('Location')).searchParams.get('error'),MANAGED_AUTH_ERROR);
+  assert.deepEqual(revoked.calls,['signup','signOut']);
+  const unknownDenial=browserOtpVerification([{status:403,message:'Upstream denied access'}]);
+  assert.equal(new URL((await unknownDenial.run()).headers.get('Location')).searchParams.get('error'),MANAGED_AUTH_ERROR);
+  assert.deepEqual(unknownDenial.calls,['signup','signOut']);
+  const unavailable=browserOtpVerification([{status:403,code:'otp_expired'},{status:503}]);
+  assert.equal(new URL((await unavailable.run()).headers.get('Location')).searchParams.get('error'),MANAGED_AUTH_UNAVAILABLE);
+  assert.deepEqual(unavailable.calls,['signup','email']);
+});
 
 test('managed callback is fixed to the deployment-owned HTTPS origin',()=>{
   assert.equal(managedAuthCallbackUrl({
@@ -144,10 +206,11 @@ test('sign-in is separate from account-type selection and explains the local inb
   assert.match(login,/title=\{codeStep\?'Enter your code':'Sign in'\}/);
   assert.doesNotMatch(login,/type="radio" name="audience"/);
   assert.match(login,/name="audience" value="EXISTING"/);
-  assert.match(login,/href="\/signup"/);
+  assert.match(login,/signupIntent=continuation\.startsWith\('\/@'\)\?networkProviderIntent\(/);
+  assert.match(login,/sharedEntry\?networkBusinessSignupHref\(signupIntent\):'\/signup'/);
   assert.match(signup,/type="radio" name="audience" value="BUSINESS"/);
   assert.match(signup,/type="radio" name="audience" value="PROVIDER"/);
-  assert.match(signup,/href="\/login"/);
+  assert.match(signup,/networkLoginHref\(continuation\):'\/login'/);
   assert.doesNotMatch(login,/Continue to Loadgistic/);
   assert.match(login,/Local testing: open the email inbox/);
   assert.match(login,/Open the local email inbox in a new tab/);

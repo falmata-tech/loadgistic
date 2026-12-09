@@ -39,6 +39,19 @@ folder. An Expo ticket, local SQL or browser preview does not prove physical
 closed-phone delivery. Hosted installation and physical device testing remain
 separate gates.
 
+The December 6 audit adds the verified personal Tracking owner to this existing
+Support alert workflow. A current SHIPPER or RECEIVER can register through their
+own Auth session when Tracking captures that account as the shipment owner and
+its owner grant remains active. The device can receive an eligible unread
+event for that person's own Support conversation. Other conversations, inactive
+account records, old Auth sessions and removed shipment grants leave a delivery
+ineligible. Workspace-only access still follows its membership checks.
+
+Migration 342 and `tests/sql/personal-tracking-support-push.sql` verify this with
+synthetic owners, captured shipments, the exact local outbox lease and its
+cancellation. They do not send to Expo or Firebase. Existing workspace and
+provider push regressions continue to cover role, session and recipient bounds.
+
 ## Scope and delivery decision
 
 The initial foundation covers existing provider-to-Support and visitor-to-Brokerage
@@ -102,6 +115,28 @@ and use the existing in-app feed while active. Never unconditionally discard
 running-app notifications, invent a badge count, or mark a message Seen.
 
 ### Native registration, logout and delivery contracts
+
+Given Android emits its current device token while that token is being fetched\
+When the notification listener observes the same token\
+Then it does not recursively fetch another device token or register again\
+And conversion to an Expo token consumes the supplied native token.
+
+Given a genuinely different token arrives during registration or conversion\
+Then coalesce pending work to the newest token, with one registration in flight\
+And duplicate events do not renew the binding or repeatedly remove an absent guest scope\
+And permission, opt-in, current actor/session and durable revocation checks remain mandatory.
+
+Given an account changes, logs out, or a conversion times out\
+Then a late result cannot register the former actor, overwrite a newer token cache,
+or report notifications enabled for an obsolete attempt\
+And a failed registration remains unavailable until a normal authorized retry succeeds.
+
+The actual-hook registration regressions model synchronous and asynchronous
+events from the installed Android SDK, token rotation, backend-in-flight actor
+changes, timeout and durable cleanup. Check idle request counts and normal opt-in
+on the installed matched runtime as well. Passing component tests does not prove
+system-tray delivery, receipt success or authorized tap navigation. No rate-limit,
+server permission, SQL or provider configuration change is part of this repair.
 
 Given an active provider or exact unexpired transport-chat guest opts in
 Then bind a private installation ID and high-entropy installation secret to its

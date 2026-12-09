@@ -1,8 +1,20 @@
 import {NextRequest,NextResponse} from 'next/server.js';
 import {getCurrentUser} from '@/lib/auth';
 import {updateOwnAccountDetails} from '@/lib/identity/account-details';
+import {canEditAccountDetails} from '@/lib/account-details.js';
+import {historicalPublicFirstName} from '@/lib/personal-identity.js';
 import {errorMessage} from '@/lib/errors';
 import {redirectWith} from '@/lib/redirects';
+
+export async function GET(){
+  const user=await getCurrentUser({allowLimited:true});
+  const headers={'Cache-Control':'private, no-store'};
+  if(!user||!canEditAccountDetails(user))return NextResponse.json({ok:false},{status:user?403:401,headers});
+  return NextResponse.json({ok:true,details:{
+    accountId:user.id,firstName:user.firstName||historicalPublicFirstName(user.name),lastName:user.lastName||'',
+    phone:user.phone||'',publicCallbackPhone:user.publicCallbackPhone||''
+  }},{headers});
+}
 
 export async function POST(request:NextRequest){
   const nativeForm=/^(application\/x-www-form-urlencoded|multipart\/form-data)(;|$)/i.test(request.headers.get('content-type')||'');
@@ -27,6 +39,11 @@ export async function POST(request:NextRequest){
     }else input=await request.json();
   }catch{
     return failure(errorMessage(new Error('INVALID_ACCOUNT_DETAILS')),400);
+  }
+  if(input&&typeof input==='object'&&'expectedAccountId' in input){
+    const {expectedAccountId,...details}=input as Record<string,unknown>;
+    if(expectedAccountId!==user.id)return failure('Your account changed. Open Account again before saving.',409);
+    input=details;
   }
   try{
     await updateOwnAccountDetails(user,input);

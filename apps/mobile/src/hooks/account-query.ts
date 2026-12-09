@@ -25,9 +25,10 @@ export function useAccountQuery<T>(path: string, requestBody?: object) {
     return false;
   }, [key, path, request, requestBody, userId]);
   const reload = useCallback(async () => {await read();}, [read]);
-  const refresh = useCallback(async () => {await read(true);}, [read]);
+  const refreshConfirmed = useCallback(() => read(true), [read]);
+  const refresh = useCallback(async () => {await refreshConfirmed();}, [refreshConfirmed]);
   const reloadConfirmed=useCallback(()=>read(),[read]);
   useFocusEffect(useCallback(() => { void read(); return () => { sequence.current++; }; }, [read]));
   const data=state.key === key ? state.data : null, pending=state.key !== key || state.loading;
-  return { data, error: state.key === key ? state.error : '', loading: pending && data === null, refreshing: pending && data !== null, reload, refresh, reloadConfirmed };
+  return { data, error: state.key === key ? state.error : '', loading: pending && data === null, refreshing: pending && data !== null, reload, refresh, reloadConfirmed, refreshConfirmed };
 }

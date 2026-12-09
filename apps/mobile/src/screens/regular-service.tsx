@@ -14,22 +14,22 @@ import { PlacePicker, emptyPlace } from '../components/place-picker';
 import type {Service} from '../api/regular';
 export type {Service} from '../api/regular';
 type Scope={vehicleId:string;expectedDriverId:string};
-type Props=Partial<Scope>&{embedded?:boolean;onBusy?:(busy:boolean)=>void;onSaved?:()=>void};
-export default function RegularService({embedded=false,vehicleId,expectedDriverId,onBusy,onSaved}:Props={}) {
+type Props=Partial<Scope>&{embedded?:boolean;startEditing?:boolean;onBusy?:(busy:boolean)=>void;onSaved?:()=>void};
+export default function RegularService({embedded=false,startEditing=false,vehicleId,expectedDriverId,onBusy,onSaved}:Props={}) {
  const account = useAccount();
  if (account.busy) return <Page embedded={embedded}><LoadingSpinner /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  if(!vehicleId||!expectedDriverId)return <Redirect href={account.session.user.operatingModel==='COMPANY_DRIVER'?'/manage-capacity':'/fleet'}/>;
- return <ScopedRegularService key={`${vehicleId}:${expectedDriverId}`} embedded={embedded} vehicleId={vehicleId} expectedDriverId={expectedDriverId} onBusy={onBusy} onSaved={onSaved}/>;
+ return <ScopedRegularService key={`${vehicleId}:${expectedDriverId}`} embedded={embedded} startEditing={startEditing} vehicleId={vehicleId} expectedDriverId={expectedDriverId} onBusy={onBusy} onSaved={onSaved}/>;
 }
-function ScopedRegularService({embedded,vehicleId,expectedDriverId,onBusy,onSaved}:Props&Scope) {
+function ScopedRegularService({embedded,startEditing,vehicleId,expectedDriverId,onBusy,onSaved}:Props&Scope) {
  const path=`/api/mobile/regular-service?${new URLSearchParams({vehicleId,expectedDriverId})}`;
  const query=useAccountQuery<{services:Service[]}>(path);
  const service=query.data?.services.find(item=>item.vehicleId===vehicleId&&item.driverId===expectedDriverId);
- return <Page embedded={embedded}>{!embedded&&<Title message={service?.geometry==='RADIUS'?'Preferred area':'Preferred route'}/>}<ErrorText message={query.error}/>{query.error?<Button secondary message="Retry" busy={query.loading} onPress={()=>{void query.reload();}}/>:null}{query.loading&&!query.data?<LoadingSpinner/>:null}{query.data&&<Editor key={`${vehicleId}:${expectedDriverId}:${service?.id||'new'}`} vehicleId={vehicleId} expectedDriverId={expectedDriverId} service={service} reload={query.reload} onBusy={onBusy} onSaved={onSaved}/>}</Page>;
+ return <Page embedded={embedded}>{!embedded&&<Title message={service?.geometry==='RADIUS'?'Preferred area':'Preferred route'}/>}<ErrorText message={query.error}/>{query.error?<Button secondary message="Retry" busy={query.loading} onPress={()=>{void query.reload();}}/>:null}{query.loading&&!query.data?<LoadingSpinner/>:null}{query.data&&<Editor key={`${vehicleId}:${expectedDriverId}:${service?.id||'new'}`} vehicleId={vehicleId} expectedDriverId={expectedDriverId} service={service} startEditing={startEditing} reload={query.reload} onBusy={onBusy} onSaved={onSaved}/>}</Page>;
 }
-function Editor({ service, vehicleId, expectedDriverId, reload, onBusy, onSaved }: { service?: Service; reload: () => Promise<void>;onBusy?:(busy:boolean)=>void;onSaved?:()=>void }&Scope) {
- const account = useAccount(), lock = useRef(false), [editing, setEditing] = useState(!service);
+function Editor({ service, startEditing, vehicleId, expectedDriverId, reload, onBusy, onSaved }: { service?: Service; startEditing?:boolean; reload: () => Promise<void>;onBusy?:(busy:boolean)=>void;onSaved?:()=>void }&Scope) {
+ const account = useAccount(), lock = useRef(false), [editing, setEditing] = useState(!service||Boolean(startEditing));
  const [geometry, setGeometry] = useState(service?.geometry || 'ROUTE'), [route, setRoute] = useState(service?.route.length ? service.route : [emptyPlace(), emptyPlace()]), [center, setCenter] = useState(service?.center || emptyPlace()), [boundary, setBoundary] = useState(service?.boundary.length ? service.boundary : [emptyPlace(), emptyPlace(), emptyPlace()]);
  const [busy, setBusy] = useState(false), [error, setError] = useState(''),[confirmRemove,setConfirmRemove]=useState(false);
  async function save(remove = false) { if (lock.current) return; lock.current = true; onBusy?.(true); setBusy(true); setError('');

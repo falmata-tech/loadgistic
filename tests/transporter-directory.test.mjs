@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {corridorMidpoint,directoryCorridorLabels,directoryFleet,directoryGroupKind,directoryGroups,directoryMarkerLabel,directoryPreferredCoverage,directoryResultDetail,directorySelectedTruck,directoryVehicleRows,directoryMarkers,directoryProviderDocuments,directoryOptions,directoryProviderKind,filterDirectory,emptyDirectoryFilters,readDirectory} from '../src/lib/transporter-directory.ts';
+import {directoryActiveFilterCount,directorySelectedFilterValues,directoryVehicleHasCoverage,toggleDirectoryFilterValue} from '../src/lib/transporter-directory.ts';
 const stop=(label,x)=>({label,point:[x,0]});
 const route=[stop('A',0),stop('B',1),stop('C',10)];
 const box={id:'box',name:'Box',number:'1',configuration:'Box',licence:false,ownership:false,permission:false,routes:[route]};
@@ -15,6 +16,25 @@ test('the truck sits halfway along the preferred line, including unequal segment
  assert.deepEqual(depot.point,fleet.base);assert.equal(depot.company,true);assert.equal(depot.truck,undefined);
  assert.deepEqual(vehicles[0].point,[5,0]);assert.deepEqual(vehicles[1].point,[20.5,0]);
  assert.deepEqual(directoryMarkers([{...fleet,trucks:[{...box,routes:[]}]}])[0].point,fleet.base);
+});
+test('curated fleets spread preview vehicles along a shared public corridor while real anchors stay put',()=>{
+ const example={...fleet,example:true,trucks:[
+  {...box,id:'forward',number:'LG-VEH-F0101'},
+  {...box,id:'reverse',number:'LG-VEH-F0107',routes:[[...route].reverse()]},
+  {...box,id:'other',number:'LG-VEH-OTHER'}
+ ]};
+ const [office,forward,reverse,other]=directoryMarkers([example],example);
+ assert.deepEqual(office.point,fleet.base);
+ assert.notDeepEqual(forward.point,reverse.point);
+ for(const marker of [forward,reverse]){
+  assert.equal(marker.point[1],0);
+  assert.ok(marker.point[0]>=3.2&&marker.point[0]<=6.8);
+  assert.deepEqual(directoryMarkers([example],example,marker.truck)[1].point,marker.point);
+ }
+ assert.deepEqual(other.point,[5,0]);
+ for(const ordinary of [{...example,example:false},{...example,company:false}]){
+  assert.ok(directoryMarkers([ordinary],ordinary).slice(1).every(marker=>marker.point[0]===5));
+ }
 });
 test('combined directory filters match one vehicle and one preferred corridor, in either direction',()=>{
  const match=filterDirectory([fleet],{...emptyDirectoryFilters,from:'C',to:'A',equipment:'Box'},'fleet');
@@ -73,6 +93,35 @@ test('preferred coverage keeps the selected vehicle’s public route and area se
  assert.deepEqual(directoryPreferredCoverage(provider),{routes:provider.serviceRoutes,areas:[area]});
  assert.deepEqual(directoryPreferredCoverage(provider,vehicle),{routes:[route],areas:[area]});
  assert.deepEqual(directoryPreferredCoverage({...provider,serviceRoutes:undefined}),{routes:[route],areas:[area]});
+});
+test('public vehicle pins require published coverage and the depot remains selectable',()=>{
+ const absent={...box,id:'unmapped',routes:[],currentLocation:[60,4],plannedRoutes:[route],availableSpace:80};
+ const invalid={...box,id:'invalid',routes:[[stop('Repeat',3),stop('Repeat again',3)]],areas:[[stop('Line A',1),stop('Line B',2),stop('Line C',3)]]};
+ const triangle=[{label:'North',point:[20,2]},stop('West',19),stop('East',21)];
+ const areaOnly={...box,id:'area-only',routes:[],areas:[[...triangle,triangle[0]]]};
+ const provider={...fleet,trucks:[absent,invalid,areaOnly,box],serviceRoutes:[[stop('Provider only',40),stop('Provider branch',44)]]};
+ assert.deepEqual(directoryMarkers([provider],provider).map(marker=>marker.key),[provider.handle,areaOnly.id,box.id]);
+ assert.deepEqual(directoryMarkers([provider],provider,areaOnly)[1].point,[20,2/3]);
+ for(const v of [absent,invalid]){
+  assert.equal(directoryVehicleHasCoverage(v),false);
+  assert.deepEqual(directoryMarkers([provider],provider,v).map(marker=>marker.point),[provider.base]);
+  assert.deepEqual(directoryPreferredCoverage(provider,v),{routes:[],areas:[]});
+  assert.equal(directorySelectedTruck(provider,v.id),v);
+ }
+ assert.equal(directoryVehicleHasCoverage(areaOnly),true);
+ assert.equal(directoryVehicleHasCoverage({...box,routes:[invalid.routes[0],route]}),true);
+ assert.equal(directoryVehicleHasCoverage({...box,routes:[[stop('Out of bounds',200),route[0]]]}),false);
+ assert.deepEqual(directoryVehicleRows(provider.trucks).map(v=>v.id),[areaOnly.id,box.id,absent.id,invalid.id]);
+ assert.deepEqual(filterDirectory([provider],{...emptyDirectoryFilters,from:'Repeat'},''),[]);
+ assert.deepEqual(filterDirectory([provider],{...emptyDirectoryFilters,from:'North',to:'East'},'')[0].trucks.map(v=>v.id),[areaOnly.id]);
+ assert.equal(filterDirectory([provider],{...emptyDirectoryFilters,from:'Provider only'},'')[0],provider);
+});
+
+test('a concave preferred area anchors to its own boundary when its center is outside',()=>{
+ const area=[[0,0],[4,0],[4,4],[3,4],[3,1],[1,1],[1,4],[0,4]].map((point,i)=>({label:'Place '+i,point}));
+ const triangle={...box,number:'LG-VEH-F0101',routes:[],areas:[area]};
+ const provider={...fleet,example:true,trucks:[triangle]};
+ assert.deepEqual(directoryMarkers([provider],provider,triangle)[1].point,area[0].point);
 });
 test('overlapping fleet trucks with identical makes have distinct identities within one transporter',()=>{
  const company={...fleet,trucks:[box,{...box,id:'second',number:'2'}]};
@@ -142,4 +191,29 @@ test('public discovery matches the provider and a single published service corri
  }
  assert.equal(matches({accountProof:'Not published'}).length,0);
  assert.equal(matches({brokers:'not a threshold'}).length,0);
+});
+
+test('vehicle type alternatives and required reviewed documents combine with coverage on the same vehicle',()=>{
+ const qualified={...fleet,providerDocuments:['IDENTITY','BUSINESS_LICENSE']};
+ const onlyOneDocument={...qualified,handle:'one-document',providerDocuments:['BUSINESS_LICENSE']};
+ const boxOnly={...qualified,handle:'box-only',trucks:[box]};
+ const wrongVehicleOnLane={...qualified,handle:'wrong-vehicle',trucks:[{...box,configuration:'Pickup'},flat]};
+ const rows=[qualified,onlyOneDocument,boxOnly,wrongVehicleOnLane];
+ const options={...emptyDirectoryFilters,equipment:['Box','Flat'],accountProof:['National ID','Business license']};
+ assert.deepEqual(filterDirectory(rows,options,'').map(p=>[p.handle,p.trucks.map(v=>v.id)]),[
+  ['fleet',['box','flat']],['box-only',['box']],['wrong-vehicle',['flat']],
+ ]);
+ assert.deepEqual(filterDirectory(rows,{...options,from:'A',to:'C'},'').map(p=>[p.handle,p.trucks.map(v=>v.id)]),[
+  ['fleet',['box']],['box-only',['box']],
+ ]);
+ assert.deepEqual(filterDirectory(rows,{...options,accountProof:[],equipment:[]},''),rows);
+ assert.deepEqual(filterDirectory(rows,{...options,accountProof:'Business license',equipment:'Box'},'').map(p=>p.handle),['fleet','one-document','box-only']);
+});
+
+test('directory drafts toggle multiple choices without losing the old scalar or counting empty selections',()=>{
+ assert.deepEqual(directorySelectedFilterValues('Box'),['Box']);
+ assert.deepEqual(toggleDirectoryFilterValue('Box','Flat'),['Box','Flat']);
+ assert.deepEqual(toggleDirectoryFilterValue(['Box','Flat'],'Box'),['Flat']);
+ assert.deepEqual(toggleDirectoryFilterValue(['Box','Flat'],''),[]);
+ assert.equal(directoryActiveFilterCount({...emptyDirectoryFilters,equipment:['Box','Flat'],accountProof:[],operator:'Fleet operator'}),2);
 });

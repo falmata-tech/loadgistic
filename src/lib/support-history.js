@@ -20,3 +20,16 @@ export function supportHistoryHref(basePath,before=null){
   if(before)params.set('before',supportHistoryCursor(before));
   return `${pathname}${params.size?`?${params}`:''}`;
 }
+
+export function memberSupportPage(value){
+  return typeof value==='string'&&/^(?:[1-9][0-9]{0,5}|1000000)$/.test(value)&&value!=='1'?value:undefined;
+}
+
+export function memberSupportHref(options={}){
+  const params=new URLSearchParams();
+  if(options.conversation)params.set('conversation',options.conversation);
+  if(options.start)params.set('new','1');
+  const page=memberSupportPage(String(options.page||''));
+  if(page)params.set('page',page);
+  return '/app/support'+(params.size?'?'+params:'');
+}

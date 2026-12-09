@@ -50,7 +50,9 @@ And save, reorder, disable, and expiry outcomes are audited.
 
 Given a sponsored Loadgistic transporter is scheduled\
 When public eligibility is evaluated\
-Then the provider must retain the same published profile, base-region, public-contact, active-truck, and reviewed-document requirements as a featured provider\
+Then the provider must retain the same published profile, base-region, public-contact and active-vehicle eligibility as a featured provider\
+And optional transporter documents are shown truthfully; an otherwise eligible single-Live-vehicle provider is not excluded for missing reviews\
+And sponsorship never bypasses the separate qualifying-authority safeguard for additional Live vehicles\
 And the provider is evaluated independently from the daily truck-type roster\
 And payment state never substitutes for missing eligibility\
 And a provider omitted for ineligibility is not silently replaced\

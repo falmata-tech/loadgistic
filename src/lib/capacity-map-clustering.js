@@ -194,3 +194,13 @@ export function buildCapacityMarkerGroups(entries,zoom){
 }
 
 export {MAX_CLUSTER_MEMBERS,MAX_VISUAL_OFFSET_PX};
+
+/** Own-fleet asset view includes vehicles that have no saleable space report.
+ * Keep those neutral groups separate without changing marketplace eligibility.
+ */
+export function buildFleetCapacityMarkerGroups(entries,zoom){
+ const available=entries.filter(entry=>['EMPTY','PARTIAL','FULL'].includes(entry.status));
+ const other=entries.filter(entry=>!['EMPTY','PARTIAL','FULL'].includes(entry.status)).map(entry=>({...entry,status:'FULL'}));
+ const groups=[...buildCapacityMarkerGroups(available,zoom),...buildCapacityMarkerGroups(other,zoom).map(group=>({...group,key:'fleet-other:'+group.key,status:'OFF_DUTY'}))];
+ return separateStatusLabels(separateNearbyGroups(groups));
+}

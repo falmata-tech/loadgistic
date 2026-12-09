@@ -63,20 +63,21 @@ const store=async(key,bucket,path,bytes)=>{
 };
 for(const [key,title,description] of [
   ['licence','Example brokerage licence','Reviewed demonstration workspace'],
+  ['enterprise-licence','Example enterprise business licence','Reviewed fictional enterprise workspace'],
+  ['owner-id','Example owner identification','Fictional identity evidence for the local account owner'],
+  ['business-location','Example business location','Fictional business location evidence for local demonstration'],
   ['loading','Example loading receipt','Palletized freight loaded at pickup'],
   ['unloading','Example unloading receipt','Palletized freight received at delivery']
 ]){
   const svg='<svg width="720" height="400" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#f2f5f8"/><g fill="#152f44" font-family="sans-serif"><text x="35" y="90" font-size="22">LOADGISTIC LOCAL WORKFLOW FIXTURE</text><text x="35" y="180" font-size="37">'+title+'</text><text x="35" y="240" font-size="21">'+description+'</text><text x="35" y="330" font-size="17">Fictional evidence for a local demonstration.</text></g></svg>';
-  await store(key,key==='licence'?'verification':'shipment-proof',(key==='licence'?'verification/':'')+'example-network/v1/'+key+'.jpg',await sharp(Buffer.from(svg)).jpeg().toBuffer());
+  const verification=['licence','enterprise-licence','owner-id','business-location'].includes(key);
+  await store(key,verification?'verification':'shipment-proof',(verification?'verification/':'')+'example-network/v1/'+key+'.jpg',await sharp(Buffer.from(svg)).jpeg().toBuffer());
 }
 const photo=await prepareCargoSpacePhoto(new File([await readFile(new URL('../public/marketing/example-cargo-space.jpg',import.meta.url))],'example.jpg',{type:'image/jpeg'}));
 const photoBytes=Buffer.from(await photo.arrayBuffer());
-for(const v of operations){
-  const positions=[...(v.currentPhoto?[0]:[]),...v.plans.flatMap((p,i)=>p.photo?[i+1]:[])];
-  for(const i of positions){
-    const key=v.vehicle+'/'+i;
-    await store(key,'capacity-photo','capacity/2026-12-01/'+localExampleUuid('network-photo-v1/'+key)+'.jpg',photoBytes);
-  }
+for(const v of operations.filter(vehicle=>vehicle.currentPhoto)){
+  const key=v.vehicle+'/0';
+  await store(key,'capacity-photo','capacity/2026-12-01/'+localExampleUuid('network-photo-v1/'+key)+'.jpg',photoBytes);
 }
 if(fixtures.length<roles.length){
   console.log('Route-repair rollback passed for '+repairs.length+' authored reports. '+operations.length+' vehicle scenarios ready. --apply-local also provisions the two local-only workspace identities and private example files.');

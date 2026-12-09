@@ -74,9 +74,9 @@ test('member and assigned staff can page every retained message without shifting
     const staffHistory=page.url();
     expect((await service.from('support_conversations').update({assigned_agent_user_id:null}).eq('id',id)).error).toBeNull();
     // The streaming shell may already have sent 200 before notFound resolves.
-    await page.goto(staffHistory);await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();await expect(messages).toHaveCount(0);
+    await page.goto(staffHistory);await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();await expect(messages).toHaveCount(0);
     await login(page,'transporter@loadgistic.local');await page.goto(`/app/support?conversation=${id}`);
-    await expect(page.getByRole('heading',{name:'404',exact:true})).toBeVisible();await expect(messages).toHaveCount(0);
+    await expect(page.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();await expect(messages).toHaveCount(0);
   }finally{expect((await service.from('support_conversations').delete().eq('id',id)).error).toBeNull();}
 });
 
@@ -103,7 +103,7 @@ test('retired guest recovery denies historical reads and staff attachments requi
     expect((await page.request.post(`/api/guest-support/${id}/messages`,{form:{body:'Cannot reply'}})).status()).toBe(410);
     staff=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),extraHTTPHeaders:{'x-forwarded-for':'127.0.0.245'}});const staffPage=await staff.newPage();
     await loginAs(staffPage,agent);await staffPage.goto(`/support/assisted/${id}`);
-    await expect(staffPage.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+    await expect(staffPage.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
     await expect(staffPage.locator('.guest-support-thread,.support-message')).toHaveCount(0);
     // The retired staff page does not revoke an assigned agent's existing
     // private-file authorization; losing the assignment still must revoke it.
@@ -111,7 +111,7 @@ test('retired guest recovery denies historical reads and staff attachments requi
     expect((await service.from('guest_support_conversations').update({assigned_agent_user_id:null,status:'WAITING'}).eq('id',id)).error).toBeNull();
     expect((await staffPage.request.get(attachmentUrl)).ok()).toBe(false);
     expect((await page.request.get(attachmentUrl)).ok()).toBe(false);
-    await staffPage.goto(`/support/assisted/${id}`);await expect(staffPage.getByRole('heading',{name:'404',exact:true})).toBeVisible();
+    await staffPage.goto(`/support/assisted/${id}`);await expect(staffPage.getByRole('heading',{name:'Page not found',exact:true})).toBeVisible();
     await expect(staffPage.locator('.guest-support-thread,.support-message')).toHaveCount(0);
     await page.context().clearCookies();expect((await page.request.get(attachmentUrl)).ok()).toBe(false);
   }finally{

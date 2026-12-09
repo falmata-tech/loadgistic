@@ -11,10 +11,14 @@ function failure(error:unknown){
 export async function GET(request:Request){
  try{const actorId=await businessActor(request);await businessLimit(actorId,'account-connections',120);
   const params=new URL(request.url).searchParams;
-  const scope=partnerScope(params,['view']);
+  const scope=partnerScope(params,['view','page']);
   const directory=accountDirectoryPort(undefined,{scope});
-  const view=params.get('view');
-  if(view==='discovery'&&scope)return businessJson({handles:await directory.connectedTransporterHandles(actorId)});
+  const view=params.get('view'),page=params.get('page');
+  if(view==='discovery'&&scope&&page===null)return businessJson({handles:await directory.connectedTransporterHandles(actorId)});
+  if(page!==null&&(view===null||view==='accepted')){
+   if(!/^[1-9]\d{0,4}$/.test(page))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
+   return businessJson(await directory.connectionPage(actorId,Number(page),view==='accepted'));
+  }
   if(view!==null)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
   return businessJson({items:await directory.connections(actorId)});
  }catch(error){return failure(error);}

@@ -19,6 +19,26 @@ begin
   (viewer_workspace,'Network viewer','network-viewer-'||substr(viewer::text,1,10),'SHIPPER');
  insert into public.business_workspace_members(workspace_id,user_id,role,can_view_capacity) values
   (target_workspace,target_owner,'OWNER',true),(viewer_workspace,viewer,'OWNER',true);
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=target_owner;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(target_owner,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',target_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||target_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(target_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
+ -- Eligible fixture: current owner ID, business license and address evidence.
+ update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=viewer;
+ perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+  public.submit_managed_verification(viewer,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',viewer_workspace,
+   'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||viewer_workspace||'-'||doc.kind||'.pdf',
+   'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
+  'APPROVED','Synthetic current owner and business evidence for an eligible test fixture.')
+ from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
+ where not exists(select 1 from jsonb_array_elements(public.business_document_badges(viewer_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
+
  perform pg_temp.assert_visible((public.business_network_preference(target_owner,target_workspace)->>'visible')::boolean=false,'DEFAULT_NOT_HIDDEN');
  select network_size into visible_count from public.account_directory_network_sizes(viewer,array['BUSINESS'],array[target_workspace]);
  perform pg_temp.assert_visible(visible_count is null,'HIDDEN_COUNT_EXPOSED');

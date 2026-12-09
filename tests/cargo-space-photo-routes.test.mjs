@@ -75,6 +75,7 @@ function harness({multipartReader=readMobileMultipart}={}){
   setAuthError:value=>{authError=value;},
   setConsent:value=>{consent=value;},
   setService:value=>{service=value;},
+  capture:load('src/app/api/capacity/cargo-space-photos/capture/route.ts',ports),
   provider:load('src/app/api/capacity/cargo-space-photos/route.ts',ports),
   providerFile:load('src/app/api/capacity/cargo-space-photos/[photoId]/route.ts',ports),
   business:load('src/app/api/business-workspaces/[workspaceId]/capacity/photos/route.ts',ports),
@@ -101,6 +102,7 @@ test('all photo reads and mutations deny anonymous or invalid Bearer before call
   ()=>h.providerFile.DELETE(remove(`/api/capacity/cargo-space-photos/${photo}`),context({photoId:photo})),
   ()=>h.business.GET(get(businessPath),context({workspaceId:workspace})),
   ()=>h.businessFile.GET(get(`/api/business-workspaces/${workspace}/capacity/photos/${photo}`),context({workspaceId:workspace,photoId:photo})),
+  ()=>h.capture.POST(json('/api/capacity/cargo-space-photos/capture',{vehicleId:vehicle})),
   ()=>h.request.POST(json(`/api/business-workspaces/${workspace}/capacity/photo-requests`,{vehicleId:vehicle,idempotencyKey:photo}),context({workspaceId:workspace})),
   ()=>h.provider.POST(upload('/api/capacity/cargo-space-photos',new FormData()))
  ];
@@ -118,6 +120,8 @@ test('photo writes deny foreign origin and missing content-policy consent before
  const target=`/api/business-workspaces/${workspace}/capacity/photo-requests`;
  const deniedOrigin=await h.request.POST(json(target,{vehicleId:vehicle,idempotencyKey:photo},{origin:'https://foreign.test'}),context({workspaceId:workspace}));
  assert.equal(deniedOrigin.status,403);assert.equal((await deniedOrigin.json()).error.code,'INVALID_ORIGIN');assertPrivate(deniedOrigin);
+ const deniedCamera=await h.capture.POST(json('/api/capacity/cargo-space-photos/capture',{vehicleId:vehicle},{origin:'https://foreign.test'}));
+ assert.equal(deniedCamera.status,403);assertPrivate(deniedCamera);
  h.setConsent(false);
  const deniedPolicy=await h.providerFile.DELETE(remove(`/api/capacity/cargo-space-photos/${photo}`),context({photoId:photo}));
  assert.equal(deniedPolicy.status,403);assert.equal((await deniedPolicy.json()).error.code,'POLICY_REQUIRED');
@@ -149,22 +153,43 @@ test('an unexpected upload-parser failure is not returned to the client',async()
  assert.doesNotMatch(body,/private parser diagnostic/);
 });
 
-test('valid upload and owner removal use verified actor and private responses',async()=>{
+test('camera challenge, upload and owner removal use the verified actor and private responses',async()=>{
  const h=harness();const calls=[];
  h.setService({
+  beginCapture:async(...args)=>{calls.push(['capture',...args]);return {captureId:photo};},
   upload:async(...args)=>{calls.push(['upload',...args]);return {id:photo,vehicleId:vehicle};},
   remove:async(...args)=>{calls.push(['remove',...args]);return {id:photo,removed:true};}
  });
+ const command={vehicleId:vehicle};
+ const opened=await h.capture.POST(json('/api/capacity/cargo-space-photos/capture',command));
+ assert.equal(opened.status,201);assertPrivate(opened);assert.deepEqual(await opened.json(),{captureId:photo});
  const form=new FormData();
- form.set('command',JSON.stringify({vehicleId:vehicle,source:'UPLOAD'}));
+ form.set('command',JSON.stringify({...command,captureId:photo}));
  form.set('file',new File([bytes],'cargo.jpg',{type:'image/jpeg'}));
  const saved=await h.provider.POST(upload('/api/capacity/cargo-space-photos',form));
  assert.equal(saved.status,201);assertPrivate(saved);assert.equal((await saved.json()).photo.id,photo);
  const deleted=await h.providerFile.DELETE(remove(`/api/capacity/cargo-space-photos/${photo}`),context({photoId:photo}));
  assert.equal(deleted.status,200);assertPrivate(deleted);assert.equal((await deleted.json()).removed,true);
- assert.deepEqual(calls[0].slice(0,3),['upload',actor,{vehicleId:vehicle,source:'UPLOAD'}]);
- assert.equal(calls[0][3].type,'image/jpeg');
- assert.deepEqual(calls[1],['remove',actor,photo]);
+ assert.deepEqual(calls[0],['capture',actor,command]);
+ assert.deepEqual(calls[1].slice(0,3),['upload',actor,{...command,captureId:photo}]);
+ assert.equal(calls[1][3].type,'image/jpeg');
+ assert.deepEqual(calls[2],['remove',actor,photo]);
+});
+
+test('camera errors give a private, actionable result without any location information',async()=>{
+ const h=harness();
+ for(const [code,status]of [['CARGO_PHOTO_CAPTURE_REQUIRED',409],['CARGO_PHOTO_CAPTURE_EXPIRED',409],['CARGO_PHOTO_OUTSIDE_LOCATION',422],['CARGO_PHOTO_ROUTE_CHANGED',409]]){
+  h.setService({upload:async()=>{throw new CargoPhotoError(code);}});
+  const form=new FormData();
+  form.set('command',JSON.stringify({vehicleId:vehicle,captureId:photo}));
+  form.set('file',new File([bytes],'cargo.jpg',{type:'image/jpeg'}));
+  const response=await h.provider.POST(upload('/api/capacity/cargo-space-photos',form));
+  assert.equal(response.status,status);assertPrivate(response);
+  const payload=await response.json();
+  assert.equal(payload.error.code,code);
+  assert.deepEqual(Object.keys(payload.error).sort(),['code','message']);
+  assert.match(payload.error.message,code==='CARGO_PHOTO_ROUTE_CHANGED'?/current route/i:/photo/i);
+ }
 });
 
 test('workspace route passes the URL workspace, denies a foreign workspace and returns no private bytes',async()=>{

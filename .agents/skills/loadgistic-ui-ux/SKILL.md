@@ -94,6 +94,18 @@ click opened, what Back restored and where any ambiguity remained. A simulated
 walkthrough is an engineering check. Only observations with actual participants
 can establish which labels and groupings real brokers or drivers understand.
 
+## Keep record work focused
+
+When a record overview mixes several jobs, keep its identity, current state and
+next required action visible, then give related history, management and settings
+their own focused work areas. Use URL-backed tasks for paginated collections so
+reload, pagination and child-record Back restore the selected job and filters.
+Use the shared record dialog for a bounded related task. Retain staged files,
+drafts and uncertain-write checkpoints across Close/Back; release a media player
+when its preview closes. Keep urgent approval, activation, incident and safety
+information with the relevant action. Review purposeful reading/list scrolling
+separately from unrelated work stacked on the same page.
+
 ## Design for language and place
 
 - Write for the specific role and task, not for an assumed generic "African

@@ -8,8 +8,8 @@ export function fixtureProofPaths({actor,vehicleId,shipment,events,references}){
   const ids=new Set(),paths=new Set();
   for(const event of events){
     if(!event.id||ids.has(event.id)||event.shipment_id!==shipment.id||event.created_by!==actor.id
-      ||!['LOADING','UNLOADING'].includes(event.status)||event.proof_mime_type!=='image/png'
-      ||!/^supabase:\/\/shipment-proof\/tracking-proof\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.png$/.test(event.proof_storage_path||'')
+      ||!['LOADING','UNLOADING'].includes(event.status)||event.proof_mime_type!=='image/jpeg'
+      ||!/^supabase:\/\/shipment-proof\/tracking-proof\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\.jpg$/.test(event.proof_storage_path||'')
       ||paths.has(event.proof_storage_path))throw Error('PROOF_CLEANUP_EVENT_SCOPE_REQUIRED');
     ids.add(event.id);paths.add(event.proof_storage_path);
   }

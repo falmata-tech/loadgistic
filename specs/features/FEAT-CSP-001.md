@@ -3,8 +3,8 @@ id: FEAT-CSP-001
 title: Private cargo-space photos and fresh-photo requests
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-CAP-001, FEAT-SHR-001, FEAT-CON-001, FEAT-ENT-001, FEAT-FLT-001]
 problem: A shipper or broker assessing a partly loaded vehicle may need a recent view of its remaining cargo space, but a photo cannot replace the provider's reported capacity or become public evidence.
-behavior: The currently assigned driver may add a camera or gallery cargo-space photo for their vehicle. A provider owner may view and remove it. Only a shipper/broker workspace with a current vehicle-specific Capacity grant and a currently permitted Capacity member may view the image, request a fresher one, or filter its private map by photo presence and server receipt age. No image or photo-presence signal appears in public discovery.
-contracts: [CargoSpacePhoto, CargoSpacePhotoRequest, CurrentVehicleGrant, PrivatePhotoRead, PrivatePhotoFreshness]
+behavior: The currently assigned driver takes a cargo-space photo using the camera from Loadgistic. The server binds the attempt to the exact assignment and current route and can compare a fresh device reading with the vehicle's reported area. A provider owner may view and remove the photo. Only a permitted member of a workspace with a current vehicle-specific grant may view, request, or filter by these photos. Public discovery receives no photo signal.
+contracts: [CargoSpacePhoto, CameraCaptureAttempt, PrivateCaptureLocationCheck, CargoSpacePhotoRequest, CurrentVehicleGrant, PrivatePhotoRead, PrivatePhotoFreshness]
 observability: [cargo_photo_uploaded, cargo_photo_removed, cargo_photo_request_created]
 rollout: Install a separate service-only table and private-file API after migration 218 is qualified; wire the private Capacity filter only after its current query contract is verified. Back up metadata and objects before a hosted migration. Enable the scheduled cleanup worker only after its exact production site, separate secret and retention behavior are reviewed. Rollback disables routes, filters and worker before the table is removed; uploaded private objects require a separate audited cleanup. No public map or historical proof access changes.
 ---
@@ -12,10 +12,19 @@ rollout: Install a separate service-only table and private-file API after migrat
 ## Scope and authority
 
 Given a currently assigned, active driver opens their vehicle's Capacity tools
-When they capture a photo in the app or choose one from the gallery
-Then an image is accepted only for that current vehicle assignment, decoded and re-encoded to JPEG without EXIF or other source metadata, and stored in a private bucket
-And the server records its own `receivedAt` time; optional `cameraCapturedAt` is explicitly unverified device information
-And source `CAMERA` is used only for in-app capture, while gallery upload is `UPLOAD`.
+When they take a cargo-space photo from Loadgistic
+Then the app offers a live camera and review with retake, cancel and save. The driver cannot select an existing image for this proof. The server issues a short-lived, single-use capture attempt for the exact actor, vehicle, assignment, and route. The submitted image is decoded, re-encoded to JPEG with source metadata removed, and stored in a private bucket with server `receivedAt`.
+
+Given the vehicle has a fresh report for its current assignment and a usable
+device reading accompanies the capture, the server compares the reading with
+that reported area using its saved radius and the reading's uncertainty. A
+confirmed match shows **Near reported location**. A definite mismatch rejects
+the upload and leaves the pending request and last saved image as they were.
+Insufficient evidence yields **Taken in app** and **Location not checked**.
+The exact photo coordinates and comparison distance never enter stored photo
+metadata, API responses or buyer screens. This check records the camera-flow
+and approximate location evidence available to the service. It makes no cargo
+fit, verified GPS origin, or tamper-resistance claim. Eligible existing current-route images and operator-authored examples keep their camera/source labels. Historical files retain their evidence metadata and are outside the current-route workflow.
 
 Given a driver loses their assignment while an upload is in progress
 When the upload attempts to activate
@@ -43,15 +52,15 @@ Then no cargo-space photo, storage path, presence flag, receipt time, or request
 ## Requests, freshness, and matching
 
 Given a business Capacity member can currently see a shared vehicle
-When they request a new cargo-space photo with an idempotency key
-Then one pending request for that workspace and vehicle is recorded and shown to the current driver/provider owner
+When they request a new cargo-space photo for the current route with an idempotency key
+Then one pending request for that workspace, vehicle and current route is recorded and shown to the current driver/provider owner
 And retries with the same key return the same request, while repeated fresh requests are limited per workspace and vehicle.
 
-Given the current driver adds a photo after a pending request
+Given the current driver starts a camera attempt after a pending request and saves the photo
 Then the request is marked fulfilled and its new photo may be opened only while the recipient's live grant remains valid.
 
-Given a permitted broker or shipper opens Vehicle and driver on Private Network
-Then the photo controls appear before vehicle documents on web and Expo
+Given a permitted broker or shipper opens Current route in Dispatch Vehicles
+Then the current-trip photo and request controls appear on that route on web and Expo
 And a confirmed request immediately shows its pending status and a way to refresh
 And retrying an ambiguous request within the open record reuses the same key.
 
@@ -86,17 +95,31 @@ and a separate `LOADGISTIC_CARGO_PHOTO_WORKER_SECRET` of at least 32 characters.
 Its signed background request cleans at most five due photos every 15 minutes;
 monitor due-row age before increasing that batch or scheduling frequency.
 
-## Photos for a planned route
+## Current-route boundary
 
-A driver can choose the current route, an upcoming route, or a general vehicle photo from the cargo-photo action. The same action supports a fleet-controlled driver who cannot edit capacity and an owner who personally drives the assigned vehicle. Each route retains its latest image and server receipt time. A broker can open the route on the private map to inspect it or request another photo. Percentages remain the transporter's estimates.
+A current route is required to take, request, open, or match a cargo-space photo. Web and Expo show the photo under Current route. Upcoming routes show the transporter's estimated cargo space, and preferred coverage describes the areas or routes the provider serves. Neither has photo actions. A direct request for an old or upcoming route gets an actionable route-changed response.
 
-A request flags its route in the driver's chooser. The next upload for that route fulfills it. Repeating the same request is idempotent. A workspace can make one fresh request per route in six hours, up to three across the vehicle in that window. Starting a planned route preserves its photo. Removing or replacing the route retires its images, cancels outstanding route requests, and queues private object cleanup.
+Omitting the route ID resolves the vehicle's current route for compatible clients. The capture challenge carries the resolved route and assignment, so omitting the ID on upload cannot move an image onto a different route. A route change during capture or upload invalidates the old challenge or reservation. Explicitly starting the next route preserves its route ID and leaves its photo panel empty until the assigned driver takes a new photo. A request on the previous current route stops appearing as pending, and its request or fulfillment record remains in history.
 
-Combining a route search with the photo filter requires a recent enough image on the same matching route. A standalone photo filter may also find a general vehicle photo. General photos remain available under Vehicle and driver, and preferred corridors have no photo controls.
+Migration 338 retains stored historical files and their receipt metadata. Existing active photos for an upcoming route or general vehicle are archived in place, so starting a formerly planned route cannot make those images appear as current proof. Current grants, active assignment and review scope still govern all current image reads. Photo and freshness filters match the current route itself. Upcoming or preferred route matches cannot borrow a current-route photo.
+
+Migration 341 closes the retired capacity report upload. A report with an old
+photo attachment gets the current camera instruction before writing capacity or
+file data. Reports without new proof still save normally, including older clients
+that send an empty reference. Existing report history and saved images remain
+available through their established rules. Photo downloads also require the same
+authorized Storage object after the file read. The rollback-only capture test
+proves a legacy report cannot attach a new image and current-route capture still
+works.
 
 ## Transport and verification
 
-Web image reads use a private, no-store API response; native reads use the same live authorization with a bounded base64 response under Bearer authentication. Neither exposes a Storage reference or signed URL to the client. Upload and request commands accept both current web session and native Bearer identity through the established server authentication path. Upload uses bounded multipart `command` JSON (`vehicleId`, `source`, optional `routeId` and `cameraCapturedAt`) and `file` fields. Photo metadata gives a same-origin `contentPath`; the native client must fetch that path with its Bearer token and `format=base64`, not load it as a cookie-only image URL.
+Web image reads use a private, no-store API response. Native reads use the same live authorization with a bounded base64 response under Bearer authentication. Upload and request commands accept current web or native identity through the existing authentication path. The capture endpoint accepts `vehicleId` and an optional `routeId`. Bounded multipart upload uses `vehicleId`, optional `routeId` and device reading, the issued `captureId`, and the image. Only the derived `captureVerification` result enters authorized photo metadata. The native client fetches the supplied same-origin `contentPath` with its Bearer token and `format=base64`. Storage references and signed URLs stay server-side.
+
+Apply migrations 329 and 338 before releasing the current-route camera clients. Older app builds can
+read and request photos and require an update to take a new one. Keep historical
+images and receipt times through a rollback. Qualify the exact signed Android
+camera and foreground location flow before widening distribution.
 
 Tests must cover assignment and owner authority, current and revoked grants, business team permission, review isolation, public/anonymous denial, request idempotency/rate limits, upload sanitization, stale assignment between reservation and activation, no-store reads, and private-only photo filtering. Do not call a photo verified cargo-space proof or infer fit from it.
 

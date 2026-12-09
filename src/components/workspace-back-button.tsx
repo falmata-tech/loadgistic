@@ -31,10 +31,15 @@ export function WorkspaceBackButton() {
   const current=query?`${pathname}?${query}`:pathname;
 
   React.useEffect(()=>{
-    const stored=sessionStorage.getItem('loadgistic:workspace-current');
-    if(stored!==current){
-      if(isWorkspacePath(stored))setPrevious(stored);
-      sessionStorage.setItem('loadgistic:workspace-current',current);
+    try{
+      const stored=sessionStorage.getItem('loadgistic:workspace-current');
+      if(stored!==current){
+        setPrevious(isWorkspacePath(stored)?stored:null);
+        sessionStorage.setItem('loadgistic:workspace-current',current);
+      }
+    }catch{
+      // Restricted storage must not prevent the current task from opening.
+      setPrevious(null);
     }
   },[current]);
 

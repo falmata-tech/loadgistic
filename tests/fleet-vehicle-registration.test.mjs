@@ -93,7 +93,7 @@ test('fleet pages expose add and detail destinations while company drivers are f
   const menu=fs.readFileSync(path.join(root,'src/app/app/menu/page.tsx'),'utf8');
   const navigation=fs.readFileSync(path.join(root,'src/components/site-navigation.ts'),'utf8');
   assert.match(fleet,/href="\/app\/fleet\/new"/);
-  assert.match(fleet,/href=\{'\/app\/fleet\/\'\+vehicle\.id\}/);
+  assert.match(fleet,/href=\{vehicleHref\(vehicle\.id\)\}/);
   assert.match(menu,/canManageProviderVehicles/);
   assert.match(navigation,/key:'my-work',href:'\/app\/home'/);
   assert.doesNotMatch(navigation,/key:'fleet',href:'\/app\/fleet'/);

@@ -45,11 +45,11 @@ export function MapCalloutMarker({position,size,className,html,label,spread,face
 }
 
 // Dots, date labels and truck pictures all use the same screen-space anchor.
-export function MapPointMarker({position,radius,fill,stroke='#fff',weight=3,halo,device,className='',label,children,spread,interactive=true}:{position:Pair;radius:number;fill:string;stroke?:string;weight?:number;halo?:string;device?:'GPS'|'MOBILE'|null;className?:string;label:string;children?:React.ReactNode;spread?:Pair;interactive?:boolean}){
+export function MapPointMarker({position,radius,fill,stroke='#fff',weight=3,halo,device,className='',label,children,spread,interactive=true,onClick}:{position:Pair;radius:number;fill:string;stroke?:string;weight?:number;halo?:string;device?:'GPS'|'MOBILE'|null;className?:string;label:string;children?:React.ReactNode;spread?:Pair;interactive?:boolean;onClick?:()=>void}){
  const outer=halo?radius+8:radius+weight/2;
  const diameter=2*outer;
  const ring=halo?`<circle class="capacity-setting-truck-marker-halo" cx="${outer}" cy="${outer}" r="${outer-2}" fill="#fff" stroke="${halo}" stroke-width="4"/>`:'';
  const symbol=device?`<svg data-source="${device}" x="${outer-7}" y="${outer-7}" width="14" height="14" color="white" aria-hidden="true">${locationSourceSvg(device)}</svg>`:'';
  const html=`<svg class="map-point-art" width="${diameter}" height="${diameter}" aria-hidden="true">${ring}<circle class="${className}" cx="${outer}" cy="${outer}" r="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${weight}"/>${symbol}</svg>`;
- return <MapCalloutMarker position={position} size={[diameter,diameter]} className="map-point-callout" html={html} label={label} spread={spread} tipColor={halo||(stroke==='#fff'?fill:stroke)} interactive={interactive}>{children}</MapCalloutMarker>;
+ return <MapCalloutMarker position={position} size={[diameter,diameter]} className="map-point-callout" html={html} label={label} spread={spread} tipColor={halo||(stroke==='#fff'?fill:stroke)} interactive={interactive} onClick={onClick}>{children}</MapCalloutMarker>;
 }

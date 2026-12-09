@@ -148,6 +148,12 @@ jobs:
           SQL
       - name: Prepare and verify local synthetic fixtures
         run: npm run supabase:local:configure -- --prepare-simulator-baseline
+      - name: Verify profile-search parity on the fresh fixture baseline
+        run: |
+          timeout --signal=TERM --kill-after=10s 10m docker exec \
+            -e PGOPTIONS='-c statement_timeout=540000 -c application_name=ci_fresh_profile_parity' \
+            -i supabase_db_loadgistic-local psql -X -U postgres -d postgres \
+            -v ON_ERROR_STOP=1 < tests/sql/profile-search-page-cost.sql
       - name: Verify independent Data API denial
         run: node scripts/verify-data-api-guard.mjs
       - name: Install Chromium runtime

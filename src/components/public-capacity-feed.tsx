@@ -2,7 +2,7 @@
 
 
 import {Text,Localized,useTranslation} from '@/components/localization';
-import {privatePartnersHref} from '@/lib/partner-workspace.js';
+import {networkTrackingHref} from '@/lib/tracking-sessions/network-origin.js';
 import {DateTimePicker} from './date-picker';
 import Link from 'next/link';
 import Form from 'next/form';
@@ -28,6 +28,7 @@ import {useBlockedProviders} from './content-safety';
 import {loadCapacityMapWindow,reconcileCapacityMapWindow,capacityVehicleIdentity,currentCapacitySelection} from '@/lib/capacity-map-loading.js';
 import {BUSINESS_SEARCH_PRIVACY_KM,obscureCoordinate,isValidCoordinate} from '@/lib/location-privacy.js';
 import {capacityJourneyInput} from '@/lib/capacity-journey.js';
+import {privatePhotoFilterAvailable} from '@/lib/business-capacity/photo-filter.js';
 import {CAPACITY_FILTER_DEFAULT_SECTIONS,CAPACITY_FILTER_PRESENTATION as filterPresentation,routeStatusChoices,initialCapacityQueryShape} from '@/lib/capacity-filter-presentation';
 import {CapacityConfigurationPicker} from './capacity-configuration-picker';
 import {CapacityMultiOptions} from './capacity-multi-options';
@@ -44,7 +45,7 @@ type FeedResult={items:any[];nextCursor:string|null;hasMore:boolean;pageSize:num
 type Point={lat:number;lng:number};
 type VisitorLocationState='idle'|'locating'|'ready'|'denied'|'timeout'|'unavailable'|'unsupported'|'insecure'|'outside'|'error';
 
-type FeedProps={trackingAllowed?:boolean;preview?:boolean;profileMap?:boolean;initial:FeedResult;query:Record<string,string>;searchPath?:string;apiPath?:string;searchApiPath?:string;ownSignalIds?:string[]};
+type FeedProps={trackingAllowed?:boolean;preview?:boolean;previewDispatchHref?:string;profileMap?:boolean;initial:FeedResult;query:Record<string,string>;searchPath?:string;apiPath?:string;searchApiPath?:string;ownSignalIds?:string[]};
 type ProfileSearchControls={
   searchTerm:string;submittedSearch:string|null;drawerOpen:boolean;setDrawerOpen:React.Dispatch<React.SetStateAction<boolean>>;
   inputRef:React.RefObject<HTMLInputElement|null>;change:(value:string)=>void;clear:()=>void;submit:()=>void;pause:()=>void;
@@ -79,7 +80,7 @@ export function PublicCapacityFeed(props:FeedProps){
   return <CapacitySearchResults active={drawerOpen&&submittedSearch!==null} requestVersion={searchVersion} query={{q:submittedSearch||''}} mapQuery={props.query} view={props.apiPath==='/api/shared-capacity'?'private':props.apiPath==='/api/account-capacity'?'account':props.apiPath==='/api/admin/capacity-network'?'loadgistic':'open'} searchPath={props.searchPath||'/'} apiPath={props.searchApiPath} onProfileSelect={pauseSearch} render={profileResults=><CapacityFeedState key={`${queryKey}:${resetVersion}`} {...props} search={search} profileResults={profileResults} onReset={()=>setResetVersion((value:number)=>value+1)}/>}/>;
 }
 
-function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
+function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,previewDispatchHref,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
   const {t}=useTranslation();
   const {searchTerm,submittedSearch,drawerOpen,setDrawerOpen}=search;
   // A link to the current unfiltered URL does not navigate. Reset local drafts
@@ -87,6 +88,12 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   function clearUnappliedFilters(){if(!Object.entries(query).some(([key,value])=>key!=='view'&&Boolean(value)))onReset();}
   const {blocked}=useBlockedProviders(),blockKey=JSON.stringify(blocked);
   const [allItems,setItems]=React.useState(initial.items);
+  const clearExclusiveBadges=React.useCallback(()=>{
+    setItems((items:FeedResult['items'])=>items.some(item=>item.exclusive_to_workspace===true)
+      ?items.map(item=>item.exclusive_to_workspace===true?{...item,exclusive_to_workspace:false}:item)
+      :items);
+  },[]);
+
   const items=React.useMemo(()=>allItems.filter((item:any)=>!blocked.includes(item.provider_handle)&&
     (!profileMap||matchesProfileVehicle(item,query.provider,query.vehicle,preview))),[allItems,blockKey,profileMap,query.provider,query.vehicle,preview]);
   const examplesDisclosed=preview;
@@ -177,17 +184,19 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
   const [providerFilter,setProviderFilter]=React.useState(query.providers||'');
   const [journeyChanged,setJourneyChanged]=React.useState(false);
   const preferred=routeScope==='PREFERRED';
+  const photoFilterAvailable=privatePhotoFilterAvailable(routeScope);
   const journeyDraft=journeyChanged?{}:query;
   function changeRouteScope(scope:string){
     if(scope===routeScope)return;
     setRouteScope(scope);setStatusFilter('');
-    if(scope==='PREFERRED'||preferred){setJourneyChanged(true);setQueryShape('ROUTE');setAreaCityName('');setFreshnessFilter('');setStopFilter('');setPhotoFilter('');setTruckCityName('');setNearFilterEnabled(false);setLocationSourceFilter('');}
+    if(!privatePhotoFilterAvailable(scope))setPhotoFilter('');
+    if(scope==='PREFERRED'||preferred){setJourneyChanged(true);setQueryShape('ROUTE');setAreaCityName('');setFreshnessFilter('');setStopFilter('');setTruckCityName('');setNearFilterEnabled(false);setLocationSourceFilter('');}
   }
   const [vehicleFilter,setVehicleFilter]=React.useState(query.vehicleCategory||'');
   const [locationSourceFilter,setLocationSourceFilter]=React.useState(query.locationSource||'');
   const [stopFilter,setStopFilter]=React.useState(query.stopOption||'');
   const [freshnessFilter,setFreshnessFilter]=React.useState(query.freshness||'');
-  const [photoFilter,setPhotoFilter]=React.useState(query.photoMaxAgeHours||query.photoPresent==='true'&&'present'||'');
+  const [photoFilter,setPhotoFilter]=React.useState(photoFilterAvailable&&(query.photoMaxAgeHours||query.photoPresent==='true'&&'present')||'');
   const filterDialog=React.useRef(null as HTMLDialogElement|null);
   const viewport=React.useRef('');
   const selectedRef=React.useRef(selectedId);selectedRef.current=selectedId;
@@ -291,16 +300,20 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
         }
       }
     }catch(problem){
-      if(version===generation.current&&(!controller.signal.aborted||controller.signal.reason==='timeout'))setError(controller.signal.reason==='timeout'?'Capacity could not be loaded.':problem instanceof Error?problem.message:'Capacity could not be loaded.');
+      if(version===generation.current&&(!controller.signal.aborted||controller.signal.reason==='timeout')){
+        if(privateFeed)clearExclusiveBadges();
+        setError(controller.signal.reason==='timeout'?'Capacity could not be loaded.':problem instanceof Error?problem.message:'Capacity could not be loaded.');
+      }
     }finally{
       if(pendingRequest.current===controller)pendingRequest.current=null;
       if(version===generation.current)setLoading(false);
     }
-  },[apiPath,query,blockKey,initial.filterError,profileMap,preview]);
+  },[apiPath,query,blockKey,initial.filterError,profileMap,preview,clearExclusiveBadges]);
   React.useEffect(()=>{
     if(initial.filterError)return;
     const refresh=()=>{
       if(document.visibilityState!=='visible'){
+        clearExclusiveBadges();
         if(pendingRequest.current){generation.current+=1;pendingRequest.current.abort();pendingRequest.current=null;setLoading(false);}
         return;
       }
@@ -310,7 +323,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
     const timer=window.setInterval(refresh,15000);
     document.addEventListener('visibilitychange',refresh);
     return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',refresh);generation.current+=1;pendingRequest.current?.abort();pendingRequest.current=null;selectionLookup.current=null;};
-  },[loadWindow,initial.filterError,profileMap]);
+  },[loadWindow,initial.filterError,profileMap,clearExclusiveBadges]);
   function explore(bounds:number[]){
     const key=bounds.map(value=>value.toFixed(4)).join(',');
     if(key===viewport.current||viewport.current&&Boolean(query.provider||query.truck||query.vehicle))return;
@@ -393,7 +406,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
   const privateAccountMap=apiPath==='/api/account-capacity'||apiPath.startsWith('/api/business-workspaces/');
   const privateRouteFilters=privateAccountMap||apiPath==='/api/shared-capacity'||apiPath==='/api/public/capacity';
-  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?privatePartnersHref('find','',businessWorkspaceId):"/app/network"}><Text message={businessWorkspaceId?"Add partners":"Open Network"}/></Link></>:<><Text message={query.routeScope==='PREFERRED'?'No vehicles match this preferred coverage.':'No matching available vehicles.'}/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
+  const feedback=overlayKind?<div className={`public-feed-overlay ${overlayKind}`} role={overlayKind==='loading'?undefined:overlayKind==='error'?'alert':'status'} aria-live={overlayKind==='loading'?undefined:overlayKind==='error'?'assertive':'polite'} data-testid="capacity-feed-state">{overlayKind==='error'?<><Text message={error}/>{initial.filterError?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:<button type="button" onClick={()=>void loadWindow()}><RefreshCw aria-hidden="true"/><Text message="Try again"/></button>}</>:overlayKind==='loading'?<LoadingIndicator label="Loading vehicles in this map area…"/>:overlayKind==='empty'?privateAccountMap&&activeFilterCount===0&&!query.truck&&!query.vehicle?<><Text message={query.provider?'This transporter has no available vehicles shared with your account.':'No vehicles are shared with this account yet.'}/> <Link href={businessWorkspaceId?'/?view=directory':'/app/network'}><Text message={businessWorkspaceId?'Discover Transporters':'Manage partners'}/></Link></>:<><Text message={query.routeScope==='PREFERRED'?'No vehicles match this preferred coverage.':'No matching available vehicles.'}/>{activeFilterCount>0?<button type="button" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Review filters"/></button>:null}</>:locationNotice}</div>:null;
 
   const searchControls=<form className="capacity-people-search-form" onSubmit={event=>{event.preventDefault();search.submit();}}><div className={searchStyles.field}>
     <label className="sr-only" htmlFor="capacity-market-search"><Text message="Search transporters"/></label><Search aria-hidden="true"/>
@@ -428,6 +441,8 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
           privateProfile={Boolean(businessWorkspaceId)}
           onProfile={profileMap}
           examplesDisclosed={examplesDisclosed}
+          previewDispatchHref={previewDispatchHref}
+          startTrackingHref={trackingAllowed&&businessWorkspaceId?networkTrackingHref(false,{workspace:businessWorkspaceId,...(selected.platform_number?{vehicle:selected.platform_number}:{report:selected.id}),vehicleId:selected.vehicle_id}):undefined}
           openDocuments={openDocuments}
           documentsDialog={documentsDialog}
         />:undefined}
@@ -493,7 +508,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
               <div className="form-group"><label htmlFor="capacity-route-origin"><Text message="Origin "/><small><Text message="(optional)"/></small></label><EthiopiaPlaceInput id="capacity-route-origin" name="origin" placeRefName="originPlaceRef" defaultPlaceRef={journeyDraft.originPlaceRef||''} defaultValue={journeyDraft.origin||''} placeholder="City or town"/></div>
               <div className="form-group"><label htmlFor="capacity-route-destination"><Text message="Destination "/><small><Text message="(optional)"/></small></label><EthiopiaPlaceInput id="capacity-route-destination" name="destination" placeRefName="destinationPlaceRef" defaultPlaceRef={journeyDraft.destinationPlaceRef||''} defaultValue={journeyDraft.destination||''} placeholder="City or town"/></div>
             </div></fieldset>
-            {!preferred?<fieldset className="capacity-route-filter">
+            {!preferred?<fieldset className="capacity-route-filter dispatch-journey-filter">
               <legend><Text message="Journey times (optional)"/></legend>
               <div className="capacity-journey-inputs">
                 <DateTimePicker label="Depart after" name="departAfter" defaultValue={capacityJourneyInput(journeyDraft.departAfter)}/>
@@ -513,7 +528,7 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
           <summary><SlidersHorizontal aria-hidden="true"/><strong><Text message={filterPresentation.groups.more.label}/></strong><ChevronDown aria-hidden="true"/></summary>
           <div className="capacity-filter-section-body">
             {!preferred?<CapacityMultiOptions name="freshness" label={filterPresentation.freshness.label} anyLabel={filterPresentation.freshness.anyLabel} options={filterPresentation.freshness.options} value={freshnessFilter} onChange={setFreshnessFilter} icon={<Clock3 aria-hidden="true"/>}/>:null}
-            {businessWorkspaceId&&!preferred?<div className="form-group">
+            {businessWorkspaceId&&photoFilterAvailable?<div className="form-group">
               <label htmlFor="capacity-photo-filter"><Text message={filterPresentation.privatePhoto.label}/></label>
               <select id="capacity-photo-filter" value={photoFilter} onChange={event=>setPhotoFilter(event.target.value)}>
                 {filterPresentation.privatePhoto.options.map(([value,label])=><option value={value} key={value}><Text message={label}/></option>)}

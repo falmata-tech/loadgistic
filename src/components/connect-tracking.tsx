@@ -17,11 +17,17 @@ const send:SendTrackingRequest=async(command)=>{
  return data.data;
 };
 
-export function TrackingRequests({sessionId,initialQuery=''}:{sessionId?:string;initialQuery?:string}){
+export function TrackingRequests({sessionId,initialQuery='',initialVehicleId}:{sessionId?:string;initialQuery?:string;initialVehicleId?:string}){
  const {locale}=useTranslation();
- const w=useTrackingRequests(send,sessionId,initialQuery);
+ const w=useTrackingRequests(send,sessionId,initialQuery,initialVehicleId);
  const message=w.target?.status?requestStatusMessages[w.target.status]:'';
  const [locationId,setLocationId]=React.useState('');
+ const choices=w.target?.items.map(row=><div className="stack" key={row.vehicleId}>
+  <PartialLoadWarning value={row.partialLoadOwners}/>
+  <button type="button" className={initialVehicleId?'button':'button secondary'} disabled={w.busy} onClick={()=>void w.select(row)}>
+   <Text message="Request tracking"/> · {row.label}{row.connected?<> · <Text message="In your network"/></>:null}
+  </button>
+ </div>);
  return <section className="card stack" aria-busy={w.busy}>
   <h3><Text message={sessionId?'Request a vehicle':'Tracking requests'}/></h3>
   {w.error?<p role="alert"><Text message={w.error}/></p>:null}
@@ -30,13 +36,12 @@ export function TrackingRequests({sessionId,initialQuery=''}:{sessionId?:string;
    {message?<p role="status"><Text message={message}/></p>:null}
    {w.target?.selected?<button type="button" className="button secondary" disabled={w.busy} onClick={()=>void w.withdraw()}><Text message="Withdraw tracking request"/></button>:null}
    {w.target?.status!=='EXPIRED'?<>
+   {initialVehicleId?choices:null}
    <form className="stack" onSubmit={e=>{e.preventDefault();void w.search();}}>
     <label><Text message="Vehicle number, driver or provider"/><input value={w.query} disabled={w.busy} onChange={e=>w.setQuery(e.target.value)} minLength={2} maxLength={100} required/></label>
     <button className="button secondary" disabled={w.busy||w.query.trim().length<2}><Text message="Search"/></button>
    </form>
-   {w.target?.items.map(row=><div className="stack" key={row.vehicleId}><PartialLoadWarning value={row.partialLoadOwners}/><button type="button" className="button secondary" disabled={w.busy} onClick={()=>void w.select(row)}>
-    <Text message="Request tracking"/> · {row.label}{row.connected?<> · <Text message="In your network"/></>:null}
-   </button></div>)}
+   {!initialVehicleId?choices:null}
    {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<p><Text message="No vehicles match your search."/></p>:null}
    </>:null}
   </>:<>

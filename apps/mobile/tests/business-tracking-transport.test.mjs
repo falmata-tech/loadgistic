@@ -7,8 +7,9 @@ import {Readable,Writable,PassThrough} from 'node:stream';
 import ts from 'typescript';
 import {ApiError,readApiResponse} from '../src/api/response.ts';
 import {trackingSessionApiPathAllowed} from '../../../src/lib/mobile/tracking-session-path.js';
-import {cargoPhotoApiPathAllowed} from '../src/api/cargo-space-photo-path.ts';
+import {cargoPhotoApiPathAllowed,cargoPhotoCapturePath} from '../src/api/cargo-space-photo-path.ts';
 import {businessApiPathAllowed,businessApiArrayResponse} from '../../../src/lib/mobile/business-api-path.js';
+import {trackingActivityCommandSchema} from '../../../src/lib/tracking-sessions/contracts.ts';
 
 const require=createRequire(import.meta.url),proxy=require('../scripts/local-preview-proxy.cjs');
 const workspace='16000000-0000-4000-8000-000000000001',shipment='16000000-0000-4000-8000-000000000002',event='16000000-0000-4000-8000-000000000003';
@@ -42,6 +43,7 @@ function nativeHttp(fetch){
  const ports={'./response':{ApiError,readApiResponse},'react-native':{Platform:{OS:'web'}},
   './public-capacity':{capacityUrl:base=>new URL('/api/public/capacity',base).href},
   './cargo-space-photo-path':{cargoPhotoApiPathAllowed},
+  '../../../../src/lib/tracking-sessions/contracts':{trackingActivityCommandSchema},
   '../../../../src/lib/mobile/tracking-session-path.js':{trackingSessionApiPathAllowed},
   '../../../../src/lib/mobile/business-api-path.js':{businessApiPathAllowed,businessApiArrayResponse}};
  const exports={};new Function('require','exports','__DEV__','window','fetch',source)(name=>{assert.ok(name in ports,'Unexpected dependency '+name);return ports[name];},exports,true,{location:{origin:'http://local.test'}},fetch);
@@ -86,4 +88,41 @@ test('native Tracking session transport isolates guest headers and limits DELETE
  const count=calls.length;
  for(const [path,options]of [[`/api/tracking/sessions/${shipment}/approve`,{trackingGrant:'synthetic.grant',body:{}}],[`/api/tracking/sessions/${shipment}/proof/${event}`,{trackingGrant:'synthetic.grant'}],[`/api/tracking/sessions/${shipment}`,{trackingGrant:'synthetic.grant',token:'synthetic-owner-token'}],['/api/mobile/shipments',{method:'DELETE'}],['/api/tracking/otp',{body:{email:'local@example.test'}}]])await assert.rejects(apiRequest(path,options),/Invalid API path/);
  assert.equal(calls.length,count);
+});
+test('native activity forwards exact guest opens without allowing a guest grant on any activity read or account command',async()=>{
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({ok:true,data:{recorded:true}});});
+ const path='/api/tracking/activity',trackingGrant='synthetic.grant',body={action:'GUEST_OPEN',sessionId:shipment,openId:event};
+ await apiRequest(path,{trackingGrant,body});
+ assert.equal(calls.at(-1).options.headers['x-loadgistic-tracking-grant'],trackingGrant);
+ assert.equal(calls.at(-1).options.headers.Authorization,undefined);
+ for(const [url,options] of [[`${path}?sessionId=${shipment}`,{trackingGrant}],[path,{trackingGrant,body:{...body,action:'OPEN'}}],[path,{trackingGrant,body:{...body,email:'private@example.test'}}]])await assert.rejects(apiRequest(url,options),/Invalid API path/);
+ assert.equal(calls.length,1);
+});
+
+test('Expo preview and the signed-in client only forward the exact camera capture POST',async()=>{
+ assert.equal(proxy.allowedPath(cargoPhotoCapturePath,'POST'),true);
+ assert.equal(proxy.allowedPath(cargoPhotoCapturePath,'GET'),false);
+ assert.equal(proxy.allowedPath(cargoPhotoCapturePath+'?vehicleId='+workspace,'POST'),false);
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({captureId:event});});
+ const body={vehicleId:workspace,routeId:shipment};
+ assert.deepEqual(await apiRequest(cargoPhotoCapturePath,{token:'synthetic-driver-token',body}),{captureId:event});
+ assert.equal(calls[0].options.headers.Authorization,'Bearer synthetic-driver-token');
+ assert.equal(calls[0].options.body,JSON.stringify(body));
+ await assert.rejects(apiRequest(cargoPhotoCapturePath,{token:'synthetic-driver-token'}),/Invalid API path/);
+ assert.equal(calls.length,1);
+});
+
+test('native and Expo accept shipment proof capture only as an exact signed-in POST',async()=>{
+ const path='/api/tracking/shipment-proof/capture';
+ assert.equal(proxy.allowedPath(path,'POST'),true);
+ for(const denied of [path+'?',path+'?status=LOADING',path+'/',path+'#proof'])assert.equal(proxy.allowedPath(denied,'POST'),false,denied);
+ for(const method of ['GET','DELETE','PUT',undefined])assert.equal(proxy.allowedPath(path,method),false);
+ const calls=[],{apiRequest}=nativeHttp(async(url,options)=>{calls.push({url,options});return Response.json({captureId:event});});
+ const body={shipmentId:shipment,status:'LOADING'};
+ assert.deepEqual(await apiRequest(path,{token:'synthetic-driver-token',body}),{captureId:event});
+ assert.equal(calls[0].options.headers.Authorization,'Bearer synthetic-driver-token');
+ assert.equal(calls[0].options.body,JSON.stringify(body));
+ await assert.rejects(apiRequest(path,{trackingGrant:'synthetic.grant',body}),/Invalid API path/);
+ await assert.rejects(apiRequest(path,{token:'synthetic-driver-token'}),/Invalid API path/);
+ assert.equal(calls.length,1);
 });

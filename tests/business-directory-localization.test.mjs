@@ -6,6 +6,9 @@ import {businessDocumentLabel,businessDocumentTypes} from '../src/lib/business-d
 const newMessages=[
  'Shipper / broker result pages','Searching…','Business license','Business address',
  'Refresh documents','Document submitted for review.',
+ 'Activate your dispatch network','Submit business licence','Check review status','Loading documents…',
+ 'This example vehicle is a preview. Your network shows live dispatch signals.',
+ 'Live dispatch signals are available in your network.','Create your network to see live dispatch signals.',
  'Choose a supported file smaller than 4 MB.',
  'Could not confirm submission. Refresh documents before trying again.',
  'Document type','Choose file','JPG, PNG, WebP or PDF','Up to 4 MB',

@@ -9,6 +9,17 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Discover Transporters lists eligible transport providers by default and shows full profile details where published. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
+Owner decision December 6: transporter national ID, business licence and location
+verification are encouraged and optional. Preserve the separate proof-of-authority
+safeguard for activating additional Live fleet vehicles. BROKER and enterprise
+SHIPPER workspaces require current approved business-owner national ID, business
+licence and proof of business location to activate their network/dispatch access.
+The ID belongs to the current actual workspace OWNER, not a teammate/admin.
+Pending, rejected, expired or stale evidence does not satisfy activation. Keep
+signup, public browsing, existing agreed Tracking/Support and authorized security
+revocations available. Earlier optional-business and licence-only guidance is
+superseded; do not change ordinary personal shipment-recipient requirements.
+
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 
 ## Current location and simulation direction — November 13
@@ -69,6 +80,10 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 - Make layout and interaction hierarchy carry the explanation. Keep helper text
   short and use it for decisions, consequences and genuinely unfamiliar actions;
   do not cover weak structure with paragraphs that narrate the screen.
+- Use a styled, keyboard-accessible disclosure control for expandable sections.
+  Never show the stock browser triangle. Use the shared `DisclosureSummary` on
+  web or the existing styled disclosure row on mobile. Show an app chevron and
+  keep the entire labeled row actionable.
 - Keep the next action within easy reach. Put a deeper related task in a focused
   view when it would otherwise bury the primary action below a long page. Keep
   the current record and a visible return path in view, and restore the user's
@@ -79,6 +94,34 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   driver and lead them into publishing their first signal; never leave them to
   infer what an empty map means. Apply the same rule to lists, queues and
   dashboards.
+- Open a full record, long form, or multi-step task in a focused workspace.
+  Use a nested route when it needs its own address, system Back, or resumable
+  navigation. A wide split view can keep the list in its own pane. On phones,
+  show either the list or the active task. Restore the source row, filters, and
+  page on return.
+- Use an accessible dialog for one bounded decision, preview, or edit. Keep the
+  title and close control reachable, contain keyboard focus, restore it on close,
+  and retain unsaved inputs through a recoverable failure. When a dialog opens
+  a related preview or edit, Escape closes only the active dialog and restores
+  its initiating action. Use a disclosure for brief supporting facts associated
+  with the visible task.
+- Before closing any UI change, walk list, detail, create, save, error, and return
+  with realistic data at phone and desktop widths. Verify that the active task
+  starts where the user can see it and that unrelated lists, empty states, and
+  forms disappear. Apply this to any adjacent workflow using the changed UI.
+- For a platform-wide review, inventory the web and Expo route files, including
+  hidden entry points, nested tasks, aliases, and recovery states. Record source
+  coverage, the browser journeys actually exercised, and the Android checks that
+  need an installed build separately.
+- Review every interaction through its complete outcome. Trace buttons, map
+  selections, filters, invitations, uploads, saves, refreshes, and return actions
+  through their API, authorization, persistence and visible readback. Catalog
+  selections must carry their canonical identifiers. Confirm that retries and
+  partial failures cannot claim success or silently discard applied criteria.
+- When a local page and its authorized API disagree after a schema or read-contract
+  change, compare the same account and record in a fresh owned preview. Recheck
+  the normal local URL after restarting an owned stale process. Preserve strict
+  validation and distinguish a cached development runtime from a source defect.
 - Show saved facts before editing. Open a focused edit only when requested, keep
   its scope clear, and make Save, Cancel, progress, errors and the result easy to
   understand. Avoid duplicate actions, repeated headings, unexplained controls,
@@ -86,9 +129,13 @@ drivers, business owners and staff, platform Support, platform staff and admins.
 - Prefer one obvious next action, familiar icons paired with short contextual
   labels, and clear return paths. Do not replace useful words with ambiguous
   icons or add decorative controls that do not help complete a task.
-- Write English, Amharic and Afaan Oromo for the user's intent and audience,
+- Write English, Amharic, Afaan Oromo and Somali for the user's intent and audience,
   using simple natural phrasing rather than literal translation or internal
   terminology. Check that labels fit and retain their meaning at phone widths.
+- Include localization in screen reviews and affected fixes. Check fixed and
+  dynamic app-owned copy, feedback and accessible names against every supported
+  catalog, preserve placeholder tokens, and inspect translated phone layouts.
+  Keep user names, messages, saved identifiers and other record content intact.
 - Review real empty, loading, success, failure/retry, saved and permission-denied
   states at relevant desktop and phone sizes. A page rendering or a passing
   component test is not evidence that a person can complete the promised task.
@@ -124,7 +171,7 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   refresh and read back every eligible example vehicle, including development
   and private reviewer accounts. Write a new synthetic capacity report with the
   actual generation time, a labelled catalog position or the existing device
-  observation, and up to two dated upcoming trips. Keep role-specific workflows,
+  observation, and up to one dated upcoming trip. Keep role-specific workflows,
   contact choices, verification history, grants and uploaded proof intact.
   Include a complete, coherent example for
   each affected role and keep separate, intentional first-use and missing-data
@@ -136,6 +183,13 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   Verify that applying the refresh twice keeps identities, trips, history
   and photos stable. Include the scoped hosted example refresh in the release
   with the schema and clients it depends on.
+- For a shared map interaction change, trace the actual renderer used by each
+  affected role on web and native. Do not assume fleet, driver, Discovery,
+  private Dispatch and Tracking use the same component. Exercise the visible
+  marker, current route, planned route, preferred route/area and location outline
+  where supported. Preserve passive shipment maps when no action is intended.
+  Keep related signal details behind focused controls instead of appending every
+  route, stop list and action to the selected vehicle's inspector.
 - Use the Loadgistic UI/UX skill while building. Inspect a populated screen
   before editing and after each material change at desktop and phone widths,
   then exercise the affected Expo or native screen. On a map, select a real
@@ -270,6 +324,13 @@ scrolling, empty and full states, loading and recoverable failures. Correct
 clipping or ambiguous labels before moving on. Use the emulator when native
 layout, navigation or map behavior matters and close the session after checking.
 
+For driver reporting, begin with the populated independent-driver and assigned
+fleet-driver home screens. Check that the current capacity or duty action is
+visible before scrolling, that the saved space and freshness are readable, and
+that location, route, and photo controls stay reachable. Compare web and native
+branding and layout, then publish a synthetic update and confirm what the
+authorized shipment owner can see.
+
 ## Local visual review before UI deployment
 
 - Owner instruction (2026-10-22) supersedes the earlier owner-visual-approval
@@ -312,6 +373,10 @@ layout, navigation or map behavior matters and close the session after checking.
   redesign markers or add interaction steps while fixing loading or clustering.
 
 ## Hands-on workflow verification
+
+- Follow [workflow verification](docs/operations/WORKFLOW_VERIFICATION.md) for
+  sibling implementations, outcome evidence and defect prioritization in a
+  whole-platform review. A rendered route is not a completed user task.
 
 - Complete the affected role and workflow checks on web and mobile before starting
   a signed release build or submitting to a store. Use local development and

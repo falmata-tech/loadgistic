@@ -10,6 +10,7 @@ export {
   getGuestSupportConversationForTeam,
   getOpenMemberSupportConversation,
   getSupportConversation,
+  getSupportTrackingPreview,
   listGuestSupportInbox,
   listMemberSupportConversations,
   listSupportAgents,

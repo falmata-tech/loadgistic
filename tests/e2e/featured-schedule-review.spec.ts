@@ -27,7 +27,9 @@ test('Sponsors stay separate, compact, and schedule-attributed',async({page}:{pa
 
   await auditLogin(page,'admin@loadgistic.local');
   await page.goto('/admin/featured');
-  if(await page.getByRole('link',{name:'Cancel editing',exact:true}).count())await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
+  if(await page.getByRole('link',{name:'Cancel editing',exact:true}).count())await page.getByRole('link',{name:'Cancel editing',exact:true}).click();
+  await page.getByRole('link',{name:'Sponsors',exact:true}).click();
+  await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Sponsors'})).toBeVisible();
   await expect(page.getByLabel('Sponsor type')).toContainText('Outside advertiser');
   }finally{

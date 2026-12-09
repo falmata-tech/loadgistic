@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {z} from 'zod';
 import * as domain from '../src/lib/business-directory/domain.js';
+import * as documentContract from '../src/lib/business-directory/client-contract.js';
 import * as workspaceDomain from '../src/lib/business-workspaces/domain.js';
 import {readMobileMultipart} from '../src/lib/mobile/file-contract.js';
 
@@ -13,7 +14,13 @@ const badge=()=>['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'].map(type=>({t
 const business=()=>({id:workspace,name:'Highland Freight Desk',handle:'highland-desk',kind:'BROKER',city:'Adama',managerName:'Meron',documents:badge()});
 const center=(canManage=true)=>({workspaceId:workspace,name:'Highland Freight Desk',handle:'highland-desk',managerName:'Meron',canManage,documents:badge(),subjects:canManage?[{subject_type:'BUSINESS_WORKSPACE',subject_id:workspace,name:'Highland Freight Desk',type:'Shipper / broker account',verification_types:['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'],vehicles:[],approved_documents:[]}]:[],requests:[]});
 const rawRequest=()=>({id:requestId,subject_type:'BUSINESS_WORKSPACE',subject_id:workspace,verification_type:'IDENTITY',status:'PENDING',document_name:'National ID',submitted_at:'2026-10-18T12:00:00Z',reviewed_at:null,expires_on:null,review_note:null,has_file:true,stale:false});
-function port(data){const calls=[],client={rpc:async(name,args)=>{calls.push({name,args});return typeof data==='function'?data(name,args,calls.length):{data,error:null};}};const module=load('src/lib/business-directory/supabase.ts',{zod:{z},'../supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_CLIENT');}},'./domain.js':domain});return{port:module.supabaseBusinessDirectoryPort(client),calls};}
+test('missing business-owner name remains an actionable document conflict without private data',async()=>{
+ const {directoryFailure}=load('src/lib/business-directory/http.ts',{'./domain.js':domain,'../business-workspaces/http':{businessJson:(body,status=200)=>Response.json(body,{status}),businessFailure:()=>assert.fail('known owner-name failure must not become an unavailable error')}});
+ const response=directoryFailure(new domain.BusinessDirectoryError('BUSINESS_MANAGER_NAME_REQUIRED'));
+ assert.equal(response.status,409);
+ assert.deepEqual(await response.json(),{error:{code:'BUSINESS_MANAGER_NAME_REQUIRED',message:'Add the business owner’s first name in Account details before submitting their National ID.'}});
+});
+function port(data){const calls=[],client={rpc:async(name,args)=>{calls.push({name,args});return typeof data==='function'?data(name,args,calls.length):{data,error:null};}};const module=load('src/lib/business-directory/supabase.ts',{zod:{z},'../supabase-adapter.js':{createSupabaseAdminClient(){throw Error('NO_IMPLICIT_CLIENT');}},'./domain.js':domain,'./client-contract.js':documentContract});return{port:module.supabaseBusinessDirectoryPort(client),calls};}
 test('directory domain bounds query and page, preserves Unicode names and refuses malformed identities',()=>{
  assert.deepEqual(domain.directorySearch('  Ａዲስ  ','2'),{query:'Aዲስ',page:2});assert.deepEqual(domain.directorySearch(),{query:'',page:1});assert.equal(domain.directoryIdentity(actor),actor);
  for(const value of [null,'a','/../',{},1])assert.throws(()=>domain.directoryIdentity(value),/INVALID_BUSINESS_INPUT/);
@@ -38,6 +45,19 @@ test('document RPC binds every subject/request to the requested workspace and st
  for(const mutate of [data=>{data.workspaceId=foreign;},data=>{data.subjects[0].subject_id=foreign;},data=>{data.subjects=[];},data=>{data.requests[0].subject_id=foreign;},data=>{data.requests[0].storage_path='private';},data=>{data.documents[0].private_email='private@example.test';},data=>{data.canManage=false;}]){const bad=structuredClone(owner);mutate(bad);await assert.rejects(port(bad).port.documents(actor,workspace),/BUSINESS_DIRECTORY_UNAVAILABLE/);}
  const denied=port(()=>({data:null,error:{message:'FORBIDDEN sensitive detail'}}));await assert.rejects(denied.port.documents(actor,workspace),error=>error.message==='FORBIDDEN');
  const unknown=port(()=>({data:null,error:{message:'private connection string'}}));await assert.rejects(unknown.port.documents(actor,workspace),error=>error.message==='BUSINESS_DIRECTORY_UNAVAILABLE');
+});
+test('document RPC allows replacing a pending licence after its expiry date and preserves the request history',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-05T23:59:00Z')});
+ const owner=center();
+ const licence={...rawRequest(),verification_type:'BUSINESS_LICENSE',document_name:'Broker licence'};
+ for(const [expiresOn,blockReplacement] of [['2026-12-04',false],['2026-12-05',true],['2026-12-06',true],[null,true]]){
+  owner.requests=[{...licence,expires_on:expiresOn}];
+  const result=await port(owner).port.documents(actor,workspace);
+  assert.equal(result.subjects[0].allowedTypes.includes('BUSINESS_LICENSE'),!blockReplacement);
+  assert.equal(result.subjects[0].pending,Number(blockReplacement));
+  assert.equal(result.requests[0].status,'PENDING');
+  assert.equal(result.requests[0].expiresOn,expiresOn);
+ }
 });
 function httpHarness(){
  let verified=true,canManage=true,limit=true,uploadError='',command={verificationType:'IDENTITY',documentName:'National ID'},subjects=['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'];const calls=[];

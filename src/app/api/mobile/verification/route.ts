@@ -3,8 +3,9 @@ import { mobileActor, mobileJson, mobileFailure, MobileError } from '@/lib/mobil
 import { mobileUpload, fileFailure } from '@/lib/mobile/file-server';
 import { projectVerificationCenter } from '@/lib/mobile/file-contract.js';
 import { getVerificationCenter, submitVerification } from '@/lib/verification.js';
+import { dateOnly } from '@/lib/date-calendar.js';
 export const runtime = 'nodejs';
-const command = z.object({ subjectId: z.string().uuid(), subjectType: z.enum(['ORGANIZATION', 'PROVIDER_PROFILE', 'DRIVER', 'VEHICLE']), verificationType: z.enum(['IDENTITY', 'BUSINESS_LICENSE', 'BUSINESS_ADDRESS', 'DRIVER_IDENTITY', 'VEHICLE_OWNERSHIP', 'VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE']), documentName: z.string().trim().min(1).max(150), relatedVehicleId: z.union([z.string().uuid(), z.literal('')]).default(''), expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')).default('') }).strict();
+const command = z.object({ subjectId: z.string().uuid(), subjectType: z.enum(['ORGANIZATION', 'PROVIDER_PROFILE', 'DRIVER', 'VEHICLE']), verificationType: z.enum(['IDENTITY', 'BUSINESS_LICENSE', 'BUSINESS_ADDRESS', 'DRIVER_IDENTITY', 'VEHICLE_OWNERSHIP', 'VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE']), documentName: z.string().trim().min(1).max(150), relatedVehicleId: z.union([z.string().uuid(), z.literal('')]).default(''), expiresOn: z.string().refine(value=>value===''||Boolean(dateOnly(value))).default('') }).strict();
 export async function GET(request: Request) {
  try { const user = await mobileActor(request); return mobileJson(projectVerificationCenter(await getVerificationCenter(user))); } catch (error) { return mobileFailure(error); }
 }

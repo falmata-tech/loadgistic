@@ -34,19 +34,22 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   await page.getByRole('button',{name:'Sign in',exact:true}).last().click();expect((await verified).status()).toBe(200);
   await expect(page).toHaveURL('http://localhost:8084/account?tab=capacity');
   await expect(page.getByRole('tab',{name:'Home',exact:true})).toHaveAttribute('aria-selected','true');
-  await expect(page.getByRole('tab',{name:'My capacity',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByTestId('provider-home-capacity').filter({visible:true})).toBeVisible();
   await expect(page.getByTestId('driver-home-map')).toBeVisible({timeout:30_000});
   const vehicleNumber=checked(await db.from('vehicles').select('platform_number').eq('id',vehicle.id).single()).platform_number;
   expect(vehicleNumber).toMatch(/^LG-VEH-[A-Z0-9]+(?:-[A-Z0-9]+)*$/);
-  await expect(page.getByText(vehicleNumber,{exact:true}).filter({visible:true})).toHaveCount(1,{timeout:45_000});
+  await expect(page.getByText(vehicleNumber,{exact:true}).filter({visible:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Location',exact:true}).click();
   await expect(page.getByText('Choose GPS or Phone',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Use phone location',exact:true})).toHaveCount(0);
 
   const selectionRead=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/mobile/capacity/manual-location'&&url.searchParams.get('vehicleId')===vehicle.id&&response.request().method()==='GET';});
-  await page.getByRole('button',{name:'Set vehicle location',exact:true}).click();
+  await page.getByRole('button',{name:'Edit location source',exact:true}).click();
   const selectionResponse=await selectionRead;expect(selectionResponse.status()).toBe(200);const selectionProjection=await selectionResponse.json();
   expect(selectionProjection).toMatchObject({source:null,precisionKm:5,canSetPhoneLocation:true,canChangeLocationSource:true});
   for(const key of ['manualPoint','canSetManualLocation'])expect(Object.hasOwn(selectionProjection,key)).toBe(false);
   await expect(page.getByText('Capacity map location')).toBeVisible();
+  await expect(page.getByText(vehicleNumber,{exact:true}).filter({visible:true})).toHaveCount(1);
   await expect(page.getByRole('radio',{name:'Manual capacity location'})).toHaveCount(0);
   await expect(page.getByRole('radio',{name:'Driver’s phone'})).toHaveAttribute('aria-checked','false');
   await expect(page.getByRole('button',{name:'Use phone location'})).toBeDisabled();
@@ -72,7 +75,7 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   await ownerPage.setViewportSize({width:390,height:844});
   const publishButton=ownerPage.getByRole('button',{name:'Go live',exact:true});
   // Check the reachable end of the page, below the fixed phone navigation.
-  await expect(publishButton).toBeVisible();
+  await expect(publishButton).toBeVisible({timeout:30_000});
   await ownerPage.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   await expect.poll(async()=>{
    const action=await publishButton.boundingBox(),nav=await ownerPage.locator('.public-mobile-nav').boundingBox();
@@ -86,7 +89,8 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   await expect(ownerPage.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
   expect(checked(await db.from('vehicles').select('publication_status').eq('id',vehicle.id).single()).publication_status).toBe('LIVE');
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',owner.organization_id));
-  await page.getByRole('button',{name:'Set vehicle location',exact:true}).click();
+  await page.getByRole('button',{name:'Location',exact:true}).click();
+  await page.getByRole('button',{name:'Edit location source',exact:true}).click();
   await page.getByRole('radio',{name:'Driver’s phone'}).click();
   await expect(page.getByRole('radio',{name:'Driver’s phone'})).toHaveAttribute('aria-checked','true');
   await expect(page.getByRole('radio',{name:'5 km',exact:true})).toHaveAttribute('aria-checked','true');
@@ -102,8 +106,8 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   expect(checked(await db.from('vehicle_driver_locations').select('vehicle_id').eq('vehicle_id',vehicle.id))).toEqual([]);
   await page.screenshot({path:`${evidence}/expo-driver-permission-denied-phone.png`});
   await context.grantPermissions(['geolocation'],{origin:'http://localhost:8084'});
-  const phoneSource=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet/devices'&&response.request().method()==='POST');
-  const phoneReport=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity'&&response.request().method()==='POST');
+  const phoneSource=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet/devices'&&response.request().method()==='POST',{timeout:45_000});
+  const phoneReport=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity'&&response.request().method()==='POST',{timeout:45_000});
   await page.getByRole('button',{name:'Use phone location'}).click();
   expect((await phoneSource).status()).toBe(200);expect((await phoneReport).status()).toBe(200);
   await expect(page.getByText('Capacity map location')).toHaveCount(0);
@@ -113,8 +117,35 @@ test('Expo hides a retired selection and saves Phone only after explicit driver 
   const capacity=checked(await db.from('capacities').select('location_source,location_updated_at,availability_geometry,current_route_points_json').eq('vehicle_id',vehicle.id).order('updated_at',{ascending:false}).limit(1).single());
   expect(capacity.location_source).toBe('DEVICE_OBSCURED');expect(Number.isFinite(Date.parse(capacity.location_updated_at))).toBe(true);
   expect(capacity.availability_geometry).toBe('ROUTE');expect(capacity.current_route_points_json.map((point:{place_ref:string})=>point.place_ref)).toEqual(places.map(place=>place.id));
-  await page.reload();await expect(page.getByText('Driver’s phone')).toBeVisible({timeout:30_000});
+  const restoredPhone=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity'&&response.request().method()==='GET'&&response.status()===200,{timeout:60_000});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await restoredPhone;
+  await expect(page.getByTestId('driver-home-map')).toBeVisible({timeout:30_000});
+  await page.getByRole('button',{name:'Location',exact:true}).click();
+  await expect(page.getByText(/Driver’s phone/)).toBeVisible({timeout:30_000});
   await page.screenshot({path:`${evidence}/expo-driver-phone-restored-phone.png`});
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  const change=page.getByRole('button',{name:/^(Current capacity|Duty status)$/}).first();
+  const canPublish=(await change.textContent())?.trim()==='Current capacity';
+  await change.click();
+  await expect(page.getByRole('button',{name:'Save current capacity',exact:true})).toHaveCount(0);
+  const edit=page.getByRole('button',{name:/^(Edit current capacity|Update duty status)$/,exact:true});
+  await edit.click();
+  const dutyAction=page.getByRole('button',{name:'Go Off Duty',exact:true});
+  if(!canPublish){
+   const dutySaved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity'&&response.request().method()==='POST',{timeout:45_000});
+   await dutyAction.click();expect((await dutySaved).status()).toBe(200);
+  }else{
+   await page.getByRole('radio',{name:'Off Duty',exact:true}).click();
+   const dutySaved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity'&&response.request().method()==='POST',{timeout:45_000});
+   await page.getByRole('button',{name:'Save current capacity',exact:true}).click();expect((await dutySaved).status()).toBe(200);
+  }
+  await expect(page.getByText('Off Duty',{exact:true})).toBeVisible();
+  expect(checked(await db.from('capacities').select('market_status').eq('vehicle_id',vehicle.id).order('updated_at',{ascending:false}).limit(1).single()).market_status).toBe('OFF_DUTY');
+  const reread=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/capacity'&&response.request().method()==='GET'&&response.status()===200,{timeout:60_000});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await reread;
+  await expect(page.getByText('Off Duty',{exact:true})).toBeVisible({timeout:30_000});
   expect(errors).toEqual([]);
  }finally{
   writeFileSync(`${evidence}/expo-driver-api-timing.json`,JSON.stringify(traffic,null,2),{mode:0o600});

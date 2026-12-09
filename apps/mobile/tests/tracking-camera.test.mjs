@@ -4,9 +4,12 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {trackingAreaGeometry} from '../src/location/tracking-area.ts';
 import {canonicalRouteGeometry,coverageBounds,coverageGeometry} from '../src/map/coverage-preview.ts';
-import {capacityMapColors,capacityStatusPresentation} from '../src/theme/capacity-status-presentation.ts';
+import {displaySignalLanes,project} from '../src/map/capacity-geometry.ts';
+import {capacityMapColors,capacityStatusPresentation,capacityLocationAreaPaint} from '../src/theme/capacity-status-presentation.ts';
 import * as routeStyle from '../../../src/lib/capacity-route-style.js';
 import * as locationSource from '../../../src/lib/location-source.js';
+import {nearestSignalPathIndex} from '../../../src/lib/map-signal-offset.js';
+const palette={ink:'#0b1d3a',surface:'#fff',borderSoft:'#d5deea'};
 
 // Run the actual component and its effects against the existing Camera ref contract.
 // The adapter is stubbed; this checks fit requests, not native rendering or map tiles.
@@ -17,11 +20,14 @@ function trackingMap(initial){
  const fits=[],failures=[];
  const same=(left,right)=>left&&right&&left.length===right.length&&left.every((value,index)=>Object.is(value,right[index]));
  const memo=(factory,deps)=>{const index=cursor++;if(!slots[index]||!same(slots[index].deps,deps))slots[index]={deps,value:factory()};return slots[index].value;};
+ const effect=(fn,deps)=>{const index=cursor++,previous=slots[index];if(!previous||!same(previous.deps,deps)){
+  const entry={deps};slots[index]=entry;effects.push(()=>{previous?.cleanup?.();entry.cleanup=fn();});
+ }};
  const react={
   useState:initial=>{const index=cursor++;if(!slots[index])slots[index]={value:initial};return[slots[index].value,value=>{slots[index].value=typeof value==='function'?value(slots[index].value):value;}];},
   useRef:initial=>{const index=cursor++;if(!slots[index])slots[index]={current:initial};return slots[index];},
   useMemo:memo,useCallback:(fn,deps)=>memo(()=>fn,deps),
-  useEffect:(fn,deps)=>{const index=cursor++;if(!slots[index]||!same(slots[index].deps,deps)){slots[index]={deps};effects.push(fn);}}
+  useEffect:effect,useLayoutEffect:effect
  };
  const node=(type,props,key)=>({type,props:props||{},key:key??null});
  const dependencies={
@@ -30,13 +36,14 @@ function trackingMap(initial){
   './marker-callout':{MarkerCallout:'Marker',MapCalloutViewport:'MapCalloutViewport',useCalloutViewport:()=>({value:{},onLayout(){},onRegionDidChange(){}})},
   './map-platform':{Map:'Map',Camera:'Camera',GeoJSONSource:'GeoJSONSource',Layer:'Layer',Marker:'Marker'},
   './map-style':{mapStyle:{}},'../location/tracking-area':{trackingAreaGeometry},
-  './ui':{Copy:'Copy',ErrorText:'ErrorText'},'../map/coverage-preview':{canonicalRouteGeometry,coverageBounds,coverageGeometry},
+  './ui':{Copy:'Copy',ErrorText:'ErrorText',palette},'../map/coverage-preview':{canonicalRouteGeometry,coverageBounds,coverageGeometry},
+  '../map/capacity-geometry':{displaySignalLanes},'../../../../src/lib/map-signal-offset.js':{nearestSignalPathIndex},
   '../localization/provider':{useLanguage:()=>({t:message=>message})},'../api/http':{apiOrigin:'http://127.0.0.1'},
   '../../../../src/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/truck.svg'},
   '../../../../src/lib/capacity-route-style.js':routeStyle,'../../../../src/lib/location-source.js':locationSource,'./app-icon':{AppIcon:'AppIcon'},
-  '../theme/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors}
+  '../theme/capacity-status-presentation':{capacityStatusPresentation,capacityMapColors,capacityLocationAreaPaint}
  };
- const exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports);
+ const exports={};new Function('require','exports','requestAnimationFrame',compiled)(name=>{assert.ok(name in dependencies,`unexpected dependency ${name}`);return dependencies[name];},exports,callback=>{callback();return 1;});
  const camera={fitBounds:(bounds,options)=>{
   fits.push({bounds:[...bounds],options});
   const fail=failures.shift();
@@ -71,8 +78,56 @@ test('saved Planned and Preferred routes fit without a reported marker, circle o
  const bounds=find(tree,node=>node.type==='Camera').props.initialViewState.bounds;for(const point of route)assert.ok(point.coordinate[0]>=bounds[0]&&point.coordinate[0]<=bounds[2]&&point.coordinate[1]>=bounds[1]&&point.coordinate[1]<=bounds[3]);
  find(tree,node=>node.type==='Map').props.onDidFailLoadingMap();tree=view.render();assert.equal(find(tree,node=>node.type==='ErrorText').props.message,'Map tiles unavailable.');
 });
+test('driver marker and nearest route, area and outline taps call the matching signal readers',async()=>{
+ const opened=[],coverage={kind:'ROUTE',places:route,partial:false};
+ const preferredArea={kind:'RADIUS',places:[route[0],{...route[1],coordinate:[39,11]},{...route[2],coordinate:[37,9]}]};
+ const location={longitude:39,latitude:8,radius:3,area:'Reported area',updatedAt:'2026-10-13'};
+ const tree=trackingMap({location,coverage,driverHome:true,
+  additionalRoutes:[{kind:'leg',places:[...route].reverse()}],regular:[{...coverage,places:[]},coverage,preferredArea],vehicleConfiguration:'Box truck',truckPressLabel:'Vehicle location',
+  onTruckPress:()=>opened.push('marker'),onLocationPress:()=>opened.push('location'),onCapacityPress:()=>opened.push('capacity'),onPlannedPress:()=>opened.push('planned'),onPreferredPress:index=>opened.push(index)}).render();
+ const source=find(tree,node=>node.props.id==='driver-map-signals');
+ assert.deepEqual(source.props.hitbox,{top:22,right:22,bottom:22,left:22});
+ find(tree,node=>node.type==='Map').props.ref.current={project:async coordinate=>{const {x,y}=project(coordinate,8);return [x,y];}};
+ const features=source.props.data.features;
+ assert.deepEqual(features.map(feature=>feature.properties.key),['location','current','itinerary-0','preferred-1','preferred-2']);
+ assert.deepEqual(features[0].geometry.coordinates,trackingAreaGeometry(location).geometry.coordinates[0]);
+ assert.notDeepEqual(features[1].geometry.coordinates,features[2].geometry.coordinates,'current and reversed planned trips paint separate lanes');
+ assert.notDeepEqual(features[2].geometry.coordinates,features[3].geometry.coordinates,'preferred and planned trips paint separate lanes');
+ let stopped=0;
+ find(tree,node=>node.props.id==='tracking-reported-truck').props.onPress();
+ for(const {geometry} of features){
+  const [first,next]=geometry.coordinates.map(point=>project(point,8));
+  const point=[(first.x+next.x)/2,(first.y+next.y)/2];
+  source.props.onPress({nativeEvent:{point,features:[features.at(-1)]},stopPropagation(){stopped++;}});
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.deepEqual(opened,['marker','location','capacity','planned',1,2]);assert.equal(stopped,5);
+ assert.deepEqual(route.map(point=>point.coordinate),[[39,8],[40,9],[41,10]],'display and tap resolution leave saved stops unchanged');
+});
+
 const area=(longitude,latitude=8)=>({longitude,latitude,radius:3,area:'Reported area',updatedAt:'2026-10-13T00:00:00Z'});
 function contains(bounds,coordinate){assert.ok(coordinate[0]>=bounds[0]&&coordinate[0]<=bounds[2]&&coordinate[1]>=bounds[1]&&coordinate[1]<=bounds[3],`frame ${bounds} must contain ${coordinate}`);}
+
+test('driver map fits saved coverage changes beside the controls without refitting location refreshes',()=>{
+ const coverage={kind:'ROUTE',places:route,partial:false};
+ const props={location:area(39),coverage,driverHome:true,fill:true};
+ const view=trackingMap(props),tree=view.render();
+ assert.equal(find(tree,node=>node.type==='Camera').props.initialViewState.padding.right,128);
+ view.ready();
+ view.render({...props,location:area(39.04)});
+ assert.equal(view.fits.length,0);
+ view.render({...props,coverage:{...coverage,places:[route[0],{...route[2],coordinate:[44,11]}]}});
+ assert.equal(view.fits.length,1);
+ assert.equal(view.fits[0].options.padding.right,128);
+ contains(view.fits[0].bounds,[44,11]);
+});
+
+test('driver Home uses the Dispatch Vehicles fill and outline for the same approximate geometry',()=>{
+ const location=area(39),tree=trackingMap({location,driverHome:true,fill:true}).render();
+ assert.deepEqual(find(tree,node=>node.props.id==='tracking-area').props.data,trackingAreaGeometry(location));
+ assert.deepEqual(find(tree,node=>node.props.id==='tracking-area-fill').props.paint,capacityLocationAreaPaint.fill);
+ assert.deepEqual(find(tree,node=>node.props.id==='tracking-area-outline').props.paint,capacityLocationAreaPaint.outline);
+});
 
 test('driver map separates same-lane Capacity and corridor routes from location',()=>{
  const coverage={kind:'ROUTE',places:route,partial:false};
@@ -134,6 +189,14 @@ test('Tracking keeps the reported vehicle above overlapping route-stop markers',
   'tracking-city-0','tracking-city-1','tracking-city-2','tracking-reported-truck'
  ],'the vehicle and its tap target must paint above a city stop');
  assert.equal(find(map,item=>item.props?.id==='tracking-reported-truck').props.onPress,onTruckPress);
+ assert.equal(find(map,item=>item.props?.id==='tracking-planned-route-line').props.paint['line-color'],capacityMapColors.planned);
+ assert.deepEqual(route.map((point,index)=>{
+  const city=find(map,item=>item.props?.id===`tracking-city-${index}`);
+  assert.deepEqual(city.props.lngLat,point.coordinate);
+  return city.props.spread;
+ }),[[0,-1],[-3,0],[0,1]],'pickup, via and delivery labels prefer three separate sides of their anchors');
+ const destination=find(map,item=>item.props?.id==='tracking-city-2');
+ assert.equal(find(destination,item=>item.props.style?.width===8).props.style.backgroundColor,palette.ink);
 });
 
 test('a corrected route refits but equivalent routes and later moving fixes preserve the camera',()=>{
@@ -230,4 +293,30 @@ test('guest map shows the saved area center and source without vehicle identity'
  assert.equal(find(center,node=>node.type==='Image'),null);
  const missing=slot.render({route,truck:null,location:null,fill:true});
  assert.equal(find(missing,node=>node.props.id==='tracking-reported-area'),null);
+});
+
+
+test('compact shipment maps reserve positive camera space and fit their first measured viewport',()=>{
+ const view=trackingMap({route,location:null,compact:true}),tree=view.render();
+ const initial=find(tree,node=>node.type==='Camera').props.initialViewState.padding;
+ assert.ok(initial.top+initial.bottom<220,'padding must leave room for a visible route');
+ find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:376,height:220}}});
+ view.load();view.mountCamera();assert.equal(view.fits.length,0);view.frame();assert.equal(view.fits.length,1);
+ const fit=view.fits[0];assert.ok(fit.options.padding.top+fit.options.padding.bottom<=88);assert.ok(fit.options.padding.left+fit.options.padding.right<=150.4);
+ for(const point of route)contains(fit.bounds,point.coordinate);
+ view.frame();view.render({route:route.map(point=>({...point,coordinate:[...point.coordinate]})),location:null,compact:true});assert.equal(view.fits.length,1,'equivalent refresh must not snap a panned map');
+});
+
+test('a resized non-driver map refits once with padding bounded to its actual size',()=>{
+ const view=trackingMap({route,compact:true}),tree=view.render(),layout=find(tree,node=>typeof node.props.onLayout==='function').props.onLayout;
+ layout({nativeEvent:{layout:{width:376,height:220}}});view.ready();assert.equal(view.fits.length,1);
+ layout({nativeEvent:{layout:{width:200,height:160}}});assert.equal(view.fits.length,2);const fit=view.fits.at(-1);
+ assert.ok(fit.options.padding.top+fit.options.padding.bottom<=64);assert.ok(fit.options.padding.left+fit.options.padding.right<=80);for(const point of route)contains(fit.bounds,point.coordinate);
+ layout({nativeEvent:{layout:{width:200,height:160}}});view.frame();assert.equal(view.fits.length,2);
+});
+
+test('a short driver map keeps its signal-side padding within the measured viewport',()=>{
+ const view=trackingMap({location:area(39),driverHome:true,fill:true}),tree=view.render();
+ find(tree,node=>typeof node.props.onLayout==='function').props.onLayout({nativeEvent:{layout:{width:240,height:120}}});view.ready();assert.equal(view.fits.length,1);
+ const padding=view.fits[0].options.padding;assert.ok(padding.right>padding.left,'retain room beside the signal rail');assert.ok(padding.left+padding.right<=96);assert.ok(padding.top+padding.bottom<=48);
 });

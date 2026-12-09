@@ -16,16 +16,41 @@ Retired-feature absence/denial tests remain useful; retained historical helpers
 do not establish an active feature. A test-list command does not exercise setup.
 
 Search affected tests and their shared fixture creators together, including
-gated captures, web/phone, Expo and SQL. Repair the smallest complete set before
+gated captures, web/phone, Expo, SQL and operational setup/verifier scripts.
+Trace the complete `configure-local-supabase` verification chain when a stored
+workflow changes; passing unit/E2E tests do not execute those operational checks.
+Repair the smallest complete set before
 another long gate. Preserve denial, private-data, persistence, recovery, scale,
 viewport and touch-target assertions. Own synthetic fixtures and clean exact
 records/uploads in finally; never borrow mutable customer records or sweep data.
+
+Before building a workflow fixture, read its complete authorization and lifecycle
+predicate: actor, assignment, status, source and required events. Do not borrow
+the first seeded record for a stateful layout test. An edited local example may
+satisfy conditions missing from fresh CI. Own the record, assert its denied and
+eligible projections explicitly, and clean only that fixture.
 
 For changed UI, search E2E assertions for retired button text, section roles,
 palette values and height bounds before the first broad browser run. Compare
 each with the reviewed live screen. Launch one browser test first; if Chromium
 fails before page load, classify the runtime restriction rather than treating
 every resulting test as a product failure.
+
+For a failed release run, collect one bounded batch of unique failing case IDs,
+source titles, projects and assertions. Diagnose one representative case per
+shared failure family on the verified warm local stack, with one browser worker
+and zero retries, before expanding to affected siblings. Verify synthetic
+identities and route geometry; assert persisted terminal outcomes rather than
+transient UI that intentionally disappears. Preserve an unreproduced failure as
+unresolved instead of calling a local pass a repair.
+
+Measure queue, setup, compilation and test time before changing concurrency or
+caches. Use an existing CLI watcher with a bounded interval for running CI;
+report changed failures, completed phases and terminal outcomes rather than
+repeated model-driven heartbeat queries. Keep larger pipeline restructuring out
+of a narrow repair unless its measured benefit and guard parity are proved.
+GitHub job retries use the original commit; a source fix requires its own final
+source qualification, not a claim that retrying the old run tests the fix.
 
 Run focused cases with their actual preconditions and bounded reports. Use
 `npm run check:workflow` for delivery scripts/CI and existing `npm run quality`

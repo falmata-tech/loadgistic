@@ -95,15 +95,15 @@ test('workspace owner approval and review require account ownership and current 
  state.canReview=true;assert.equal((await post({action:'REVIEW',rating:5,note:'Good',termsAccepted:true})).status,200);
  assert.equal(calls.at(-1)[0],'review');
 });
-test('workspace proof read denies staff before private file access',async()=>{
- let isOwner=false,reads=0;
+test('workspace proof read denies staff and rechecks the same workspace after Storage',async()=>{
+ let isOwner=false,reads=0,detachDuringRead=false,authorizations=[];
  const route=compile('src/app/api/business-workspaces/[workspaceId]/tracking/[shipmentId]/proof/[eventId]/route.ts',{
   NextResponse:Response,businessActorIdentity:async()=>({id:staff,email:'owner@example.test'}),
   businessFailure:()=>Response.json({error:'unavailable'},{status:503}),businessJson:(value,status=200)=>Response.json(value,{status}),businessLimit:async()=>{},
   trackingSharingFailure:error=>error instanceof domain.TrackingSharingError?Response.json({error:error.code},{status:403}):null,
   trackingSharingId:value=>value,TrackingSharingError:domain.TrackingSharingError,
-  getBusinessTrackingDetail:async()=>({isOwner}),accountOwnerVerification,
-  readProviderTrackingProof:async(...args)=>{reads++;assert.equal(args[3],providerTrackingRecipientDigest('owner@example.test'));return {bytes:Buffer.from('proof'),mimeType:'image/png',originalName:'photo.png'};},
+  getBusinessTrackingDetail:async(...args)=>{authorizations.push(args);return {isOwner};},accountOwnerVerification,
+  readProviderTrackingProof:async(...args)=>{reads++;assert.equal(args[3],providerTrackingRecipientDigest('owner@example.test'));if(detachDuringRead)isOwner=false;return {bytes:Buffer.from('proof'),mimeType:'image/png',originalName:'photo.png'};},
   privateDocumentHeaders:()=>({'Content-Type':'image/png','Cache-Control':'private, no-store'}),
   privateFilePayload:()=>({base64:'cHJvb2Y=',mimeType:'image/png'})
  });
@@ -112,6 +112,10 @@ test('workspace proof read denies staff before private file access',async()=>{
  isOwner=true;
  const response=await route.GET(new Request('http://localhost/test?format=base64'),context);
  assert.equal(response.status,200);assert.deepEqual(await response.json(),{base64:'cHJvb2Y=',mimeType:'image/png'});assert.equal(reads,1);
+ detachDuringRead=true;authorizations=[];
+ const lost=await route.GET(new Request('http://localhost/test?format=base64'),context);
+ assert.equal(lost.status,403);assert.deepEqual(await lost.json(),{error:'NOT_FOUND'});
+ assert.deepEqual(authorizations,[[staff,other,id],[staff,other,id]]);
 });
 test('business detail minimizes private data and rejects a hidden position or delegated approval',()=>{
  const input=raw();input.shipment.privateToken='PRIVATE';input.shipment.partial_load_owners='UNCONFIRMED';input.shipment.latest_location={location_lat:1,location_lng:2};input.shipment.events[0].proof_url='PRIVATE';input.shipment.events[0].location_lat=1;

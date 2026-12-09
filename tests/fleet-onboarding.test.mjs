@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {fleetReturnPath} from '../src/lib/fleet-navigation.js';
+import {fleetLifecycleReturnPath,fleetReturnPath} from '../src/lib/fleet-navigation.js';
 import {buildEmailMessage} from '../src/lib/email-templates.js';
 
 test('Fleet redirects keep truck/pagination context without accepting external destinations',()=>{
@@ -12,6 +12,18 @@ test('Fleet redirects keep truck/pagination context without accepting external d
   assert.equal(fleetReturnPath(`/app/fleet?view=trucks&scope=retired&unknown=private`),'/app/fleet?view=trucks&scope=retired');
   assert.equal(fleetReturnPath(`/app/fleet/${id}?view=documents&task=secret&scope=hidden`),`/app/fleet/${id}?view=documents`);
   for(const unsafe of ['https://example.com','//example.com','/\\example.com','/admin','/api/auth/logout','/app/fleet/../../admin'])assert.equal(fleetReturnPath(unsafe),'/app/fleet');
+});
+
+test('vehicle lifecycle preserves the associated roster and record but rejects a foreign detail',()=>{
+  const id='12345678-1234-1234-1234-123456789012';
+  const detail='/app/fleet/'+id+'?truckPage=2&vehicleQuery=Isuzu&publication=LIVE&view=details';
+  assert.equal(fleetLifecycleReturnPath(detail,id,'RETIRE'),detail);
+  assert.equal(fleetLifecycleReturnPath(detail,id,'RETIRE',true),'/app/home/vehicles?truckPage=2&vehicleQuery=Isuzu&publication=LIVE');
+  assert.equal(fleetLifecycleReturnPath(detail,id.replace(/^1/,'2'),'RETIRE'),'/app/fleet');
+  const archive='/app/home/vehicles?retiredPage=3&vehicleQuery=Isuzu&view=trucks&scope=retired';
+  assert.equal(fleetLifecycleReturnPath(archive,id,'RESTORE'),archive);
+  assert.equal(fleetLifecycleReturnPath(archive,id,'RESTORE',true),'/app/fleet/'+id+'?vehicleQuery=Isuzu&view=details');
+  assert.equal(fleetLifecycleReturnPath('https://example.test/app/fleet',id,'RESTORE'),'/app/fleet');
 });
 
 test('Fleet invitation email explains consent and escapes provider content',()=>{

@@ -222,6 +222,20 @@ separate. Do not submit historical code 3 or reupload code 4.
 
 ## Remaining Google and tester steps
 
+### Website requests for closed testing
+
+The public Google Play navigation opens `/install?view=android-testing` in the
+Loadgistic shell. Visitors submit the Gmail address they use in Google Play.
+The site's application mail provider sends the request to `marketvision.tech@gmail.com`.
+After approving a request, add that address to the Closed Alpha email list and
+send the tester the track's opt-in link. Keep the submitted address intact when
+reviewing access. The website form does not add an account to a Play track.
+For operator steps, see [Google Play closed testing](https://support.google.com/googleplay/android-developer/answer/9845334?hl=en).
+When the public Android listing becomes available, update the website entry to
+open it and close the closed-testing request form.
+
+### Track follow-through
+
 The delegated app-only preparation and submission are complete. Public-production
 publication and unrelated provider changes remain outside this release.
 
@@ -666,19 +680,51 @@ of Android's pre-permission dialog, closed-phone tracking or the required video.
 
 After the private Enterprise reviewer setup is applied, the registered independent
 reviewer can open **Account → Switch workspace → Private review Enterprise**
-to see two privately shared trucks. One belongs to the synthetic fleet and the
-other to the independent reviewer. The independent truck's planned stops are
-authored sample data. The existing broker shows the ordinary licence requirement.
+to see two privately shared vehicles. One belongs to the synthetic fleet and the
+other to the independent reviewer. The independent vehicle's planned stops are
+authored sample data. The existing broker remains unverified and shows the same
+three-document requirement as an ordinary business workspace. The Enterprise
+uses normal owner-ID, business-license and business-location review commands;
+it receives no document or network-activation bypass.
 Use **Account → Switch workspace → Transport Provider** to return to the driver view.
 
 The operator compiles the inspected private binding receipt with
 `node scripts/compile-play-review-enterprise.mjs <receipt> --rehearse`.
+The receipt must contain exactly one `rows` entry with its existing `members`
+and `trucks` bindings, plus `verification` containing an explicit `reviewerId`
+and exactly three `documents`. The reviewer must currently have Trust authority;
+the compiler never chooses an administrator. Each document binds `type`,
+`storagePath`, `objectId`, `updatedAt`, `size`, and `mimeType` to the inspected
+Storage object. Use `image/jpeg`, its actual byte size, its exact object UUID
+and its timezone-qualified update timestamp. These are fictional managed assets:
+
+| Type | Storage reference |
+| --- | --- |
+| `IDENTITY` | `supabase://verification/verification/example-network/v1/owner-id.jpg` |
+| `BUSINESS_LICENSE` | `supabase://verification/verification/example-network/v1/enterprise-licence.jpg` |
+| `BUSINESS_ADDRESS` | `supabase://verification/verification/example-network/v1/business-location.jpg` |
+
+The example refresh verifies the actual JPEG bytes and their download hashes.
+SQL additionally checks exact Storage metadata bindings; it does not establish
+binary delivery by itself. Missing, changed or foreign objects fail closed.
+An old receipt without these bindings must be inspected and regenerated.
+
 The resulting SQL checks the original workspace selection, active assignments,
-exact report timestamps and publisher eligibility, then rolls back. After a
+exact report timestamps, publisher eligibility, current owner and document
+context, then rolls back. Matching existing approved documents are reused;
+the broker's evidence remains unchanged. After a
 successful rehearsal, `--apply` compiles the committing transaction. Both
-verify the private feed contains exactly the two expected trucks and check for
+verify the private feed contains exactly the two expected vehicles and check for
 outbound email or push writes. Keep the receipt and compiled files in the
 protected release directory.
+
+The rollback integration test also constructs one exact historical capacity row
+that predates the current route rule. Only that fixture suite uses the existing
+local `supabase_admin` connection, as already configured in CI. It checks the
+role explicitly and resets its transaction-local replication setting before
+domain commands. Ordinary business fixtures use `postgres`. This is test setup
+authority; it adds no product grants and requires no trigger changes. Retain
+before/after managed-cohort and phone fingerprints when running it locally.
 
 The owner approved these screens on October 9. Full local quality 488/488,
 native 127/127, Doctor 21/21, all 52 SQL suites, affected phone workflows, actual

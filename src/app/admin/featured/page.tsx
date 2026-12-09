@@ -4,6 +4,7 @@ import {DisplayDate} from '@/components/display-date';
 import {DatePicker} from '@/components/date-picker';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {FeaturedOperationOverview} from '@/components/featured-operation-overview';
+import {DisclosureSummary} from '@/components/disclosure-summary';
 import {getFeaturedOverview} from '@/lib/featured-automation.js';
 import styles from '@/app/admin/admin-presentation.module.css';
 import {Text,Localized} from '@/components/localization';
@@ -41,7 +42,11 @@ export default async function AdminFeaturedPage({searchParams}:{searchParams:Pro
   const sponsorOnly=query.panel==='sponsors';
   if(sponsorOnly){
     const catalogue=await getAdminSponsorCatalogue(user,date);
-    return <div className="stack"><Link className="button secondary" href={`/admin/featured?date=${date}`}><Text message="Featured"/></Link><Flash error={query.error} success={query.success}/><SponsorPanel date={date} stored={catalogue}/></div>;
+    return <div className={"page featured-admin-page "+styles.workspace}>
+      <PageHeader title={<Text message="Sponsors"/>} action={<Link className="button secondary" href={`/admin/featured?date=${date}`}><Text message="Featured"/></Link>}/>
+      <Flash error={query.error} success={query.success}/>
+      <SponsorPanel date={date} stored={catalogue}/>
+    </div>;
   }
   const editing=query.edit==='day';
   const [stored,selectionOverview]=await Promise.all([
@@ -79,7 +84,7 @@ export default async function AdminFeaturedPage({searchParams}:{searchParams:Pro
       {rosterGaps.length?<div className="flash error"><ShieldAlert aria-hidden="true"/><Text message={rosterGaps.length===1?'Review the selected account before republishing.':'Review {count} selected accounts before republishing.'} values={{count:rosterGaps.length}}/></div>:null}
       <FeaturedRosterEditor key={date} candidates={eligible} selectedProviderKeys={selectedProviderKeys} featureDate={date} defaultSchedule={stored.schedule} defaultManualSchedule={manualSchedule} sponsors={stored.sponsorships}/>
       <section className="panel featured-event-settings"><div className="section-heading"><div><span className="section-kicker"><Sparkles aria-hidden="true"/><Text message="Public presentation"/></span><h2><Text message="Programme message"/></h2></div></div><div className="featured-presentation-grid"><div className="form-group"><label htmlFor="feature-headline"><Text message="Headline"/></label><Localized as="input" copy={["placeholder"]} id="feature-headline" name="publicHeadline" maxLength={90} defaultValue={stored.day?.public_headline||''} placeholder="Title for today's featured Transport Providers"/></div><div className="form-group featured-introduction-field"><label htmlFor="feature-introduction"><Text message="Short introduction"/></label><Localized as="textarea" copy={["placeholder"]} id="feature-introduction" name="publicIntroduction" minLength={10} maxLength={240} defaultValue={stored.day?.public_introduction||''} placeholder="Introduce the featured transport accounts."/></div><div className="form-group"><label htmlFor="feature-tiktok"><ExternalLink aria-hidden="true"/><Text message="Live link (optional)"/></label><Localized as="input" copy={["placeholder"]} id="feature-tiktok" name="tiktokUrl" type="url" inputMode="url" defaultValue={stored.day?.tiktok_url||''} placeholder="https://www.tiktok.com/@loadgistic/live"/></div></div></section>
-      {excluded.length?<details className="panel featured-exclusions"><summary><ShieldAlert aria-hidden="true"/><Text message={excluded.length===1?'One account needs review before featuring.':'{count} accounts need review before featuring.'} values={{count:excluded.length}}/></summary><div>{excluded.map((item:any)=><article key={item.provider_key}><strong>{item.name}</strong><span>{item.reasons?.join(' · ')||'Account is not ready'}</span></article>)}</div></details>:null}
+      {excluded.length?<details className="panel featured-exclusions"><DisclosureSummary><span className={styles.featuredExclusionLabel}><ShieldAlert aria-hidden="true"/><Text message={excluded.length===1?'One account needs review before featuring.':'{count} accounts need review before featuring.'} values={{count:excluded.length}}/></span></DisclosureSummary><div>{excluded.map((item:any)=><article key={item.provider_key}><strong>{item.name}</strong><span>{item.reasons?.join(' · ')||'Account is not ready'}</span></article>)}</div></details>:null}
       <div className="sticky-form-actions"><button className="button secondary" name="command" value="DRAFT"><Save aria-hidden="true"/><Text message="Save draft"/></button><button className="button" name="command" value="PUBLISH"><CheckCircle2 aria-hidden="true"/><Text message="Publish this day"/></button><Link className="button ghost" href="/featured"><Text message="View public programme"/></Link></div>
     </form>:<div className={styles.featuredReadRoster}>{stored.slotEvaluations.length?<ol>{stored.slotEvaluations.map((slot:any,index:number)=><li key={slot.id||slot.vehicle_id}><span>{index+1}</span><div><strong>{slot.candidate?.name||<Text message="Account unavailable"/>}</strong><small>{slot.eligible?<Text message="Transport Provider"/>:<Text message="Needs review"/>}</small></div><time>{featuredRangeLabel(stored.walkthroughs?.find((entry:any)=>entry.provider_key===`vehicle:${slot.vehicle_id}`||entry.provider_key===slot.candidate?.provider_key)?.time_label)}</time></li>)}</ol>:<p><Text message="Not prepared yet"/></p>}</div>}
     </section>
@@ -89,13 +94,11 @@ export default async function AdminFeaturedPage({searchParams}:{searchParams:Pro
         {tiktokStatus==='LIVE'?<form action="/api/admin/featured" method="post"><input type="hidden" name="featureDate" value={date}/><button className="button secondary" name="command" value="TIKTOK_ENDED"><Radio aria-hidden="true"/><Text message="End TikTok Live"/></button></form>:tiktokStatus==='SCHEDULED'?<form action="/api/admin/featured" method="post"><input type="hidden" name="featureDate" value={date}/><button className="button" name="command" value="TIKTOK_LIVE"><Play aria-hidden="true"/><Text message="Mark TikTok LIVE"/></button></form>:null}
       </>:<p><Text message="No TikTok Live link saved. Add one while editing this programme."/></p>}
     </section>:null}
-    {!editing?<>
-    <SponsorPanel date={date} stored={stored}/></>:null}
   </div>;
 }
 
 function SponsorPanel({date,stored}:{date:string;stored:{providerCandidates:any[];sponsorships:any[]}}){
-  return <section id="sponsors" className="panel featured-sponsor-admin"><div className="section-heading"><div><span className="section-kicker"><BadgeDollarSign aria-hidden="true"/><Text message="Sponsored"/></span><h2><Text message="Sponsors"/></h2><p><Text message="Schedule up to five Transport Providers or outside advertisers. Sponsorship never changes capacity results or Featured order."/></p></div></div>
+  return <section id="sponsors" className="panel featured-sponsor-admin"><div className="section-heading"><div><span className="section-kicker"><BadgeDollarSign aria-hidden="true"/><Text message="Sponsored"/></span><p><Text message="Schedule up to five Transport Providers or outside advertisers. Sponsorship never changes capacity results or Featured order."/></p></div></div>
       <WorkspaceTaskDialog title="Schedule sponsor" triggerLabel="Schedule sponsor"><SponsorAdminForm featureDate={date} candidates={(stored as any).providerCandidates||[]}/></WorkspaceTaskDialog>
       {stored.sponsorships.length?<div className="featured-sponsor-schedules">{stored.sponsorships.map((sponsorship:any)=><article key={sponsorship.id}><div><small><Text message="Position "/>{sponsorship.position} · <DisplayDate value={sponsorship.starts_on}/>{sponsorship.starts_on!==sponsorship.ends_on&&<><Text message=" to "/><DisplayDate value={sponsorship.ends_on}/></>}</small><strong>{sponsorship.sponsor_name}</strong><span>{sponsorship.sponsor_kind==='ADVERTISER'?<Text message="Outside advertiser"/>:sponsorship.candidate?.base_place||'Loadgistic transporter'}</span><span className={sponsorship.eligible?'status green':'status yellow'}>{sponsorship.eligible?<Text message="Ready"/>:<Text message="Needs review"/>}</span></div><WorkspaceTaskDialog title="Edit sponsor" triggerLabel="Edit sponsor"><SponsorAdminForm featureDate={date} candidates={stored.providerCandidates} placement={sponsorship}/></WorkspaceTaskDialog><form action="/api/admin/featured" method="post"><input type="hidden" name="featureDate" value={date}/><input type="hidden" name="sponsorshipId" value={sponsorship.id}/><button className="button secondary" name="command" value="DISABLE_SPONSOR"><Text message="Disable"/></button></form></article>)}</div>:<p className="empty-state compact"><Text message="No active or upcoming sponsors are scheduled."/></p>}
     </section>;
