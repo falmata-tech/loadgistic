@@ -5,6 +5,30 @@ import {reviewNativeDependencies} from '../scripts/review-runtime-dependencies.m
 const lock=JSON.parse(readFileSync(new URL('../package-lock.json',import.meta.url)));
 const fixture=()=>({lock:structuredClone(lock),map:{sources:['/node_modules/query-string/index.js','/node_modules/decode-uri-component/index.js'],sourcesContent:["const decodeComponent = require('decode-uri-component').default;",'export default function decodeUriComponent() {}']},audit:{metadata:{vulnerabilities:{critical:0,high:1,moderate:0,total:1}},vulnerabilities:{braces:{via:[{name:'braces',url:'https://github.com/advisories/GHSA-vfj7-8cjw-p6xm'}]}}}});
 const withToolingZod=()=>{const input=fixture();input.audit.metadata.vulnerabilities.high=2;input.audit.metadata.vulnerabilities.total=2;input.audit.vulnerabilities.zod={nodes:['node_modules/expo/node_modules/zod'],via:[{name:'zod',url:'https://github.com/advisories/GHSA-mrhx-c7xc-m3w5'}]};input.map.sources.push('/node_modules/zod/v4/core/index.js');return input;};
+const withExcludedCss=()=>{
+ const input=fixture();input.audit.metadata.vulnerabilities.total++;
+ input.audit.vulnerabilities['css-what']={nodes:['node_modules/css-what'],via:['GHSA-4x64-245j-54h4','GHSA-2xp8-p559-r942','GHSA-9j36-46c5-8qff'].map(id=>({name:'css-what',url:`https://github.com/advisories/${id}`}))};
+ return input;
+};
+test('the unused SVG CSS parser is reported separately from tooling with its raw findings intact',()=>{
+ const input=withExcludedCss(),result=reviewNativeDependencies(input);
+ assert.equal(result.reviewedExcludedOptionalAdvisories.length,3);
+ assert.equal(result.reviewedToolingAdvisories.some(url=>url.includes('4x64-245j')),false);
+ assert.equal(result.rawAuditCounts,input.audit.metadata.vulnerabilities);
+});
+test('SVG CSS disposition rejects new advisories, versions, install paths and every runtime parser copy',()=>{
+ for(const mutate of [
+  input=>input.audit.vulnerabilities['css-what'].via.push({name:'css-what',url:'https://github.com/advisories/new-css-finding'}),
+  input=>input.lock.packages['node_modules/css-what'].version='8.1.0',
+  input=>input.audit.vulnerabilities['css-what'].nodes=['node_modules/other/node_modules/css-what'],
+  input=>input.lock.packages['node_modules/other/node_modules/css-what']={version:'6.2.2'},
+  input=>input.map.sources.push('/node_modules/css-what/lib/commonjs/parse.js'),
+  input=>input.map.sources.push('node_modules/other/node_modules/css-what/lib/es/stringify.js'),
+  input=>input.map.sources.push('C:\\app\\node_modules\\css-what\\dist\\index.js'),
+ ]){const input=withExcludedCss();mutate(input);assert.throws(()=>reviewNativeDependencies(input));}
+ const withoutCssAdvisory=fixture();withoutCssAdvisory.map.sources.push('/node_modules/css-what/lib/es/parse.js');
+ assert.throws(()=>reviewNativeDependencies(withoutCssAdvisory),/VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME/);
+});
 test('review retains raw tooling audit counts and limits the result to internal builds',()=>{const result=reviewNativeDependencies(fixture());assert.equal(result.eligibleForInternalBuild,true);assert.equal(result.rawAuditCounts.high,1);assert.match(result.limits,/Device verification/);});
 test('new or critical findings cannot reuse the reviewed tooling disposition',()=>{const input=fixture();input.audit.vulnerabilities.braces.via[0].url='https://github.com/advisories/new-finding';assert.throws(()=>reviewNativeDependencies(input),/UNREVIEWED/);input.audit.metadata.vulnerabilities.critical=1;assert.throws(()=>reviewNativeDependencies(input),/CRITICAL/);});
 test('affected runtime packages, version drift and old decoder fail the gate',()=>{for(const mutation of [i=>i.map.sources.push('/node_modules/braces/index.js'),i=>i.map.sources.push('node_modules/node-forge/lib/rsa.js'),i=>i.lock.packages['node_modules/braces'].version='3.0.2',i=>i.lock.packages['node_modules/decode-uri-component'].version='0.2.2',i=>i.map.sourcesContent[0]="const decodeComponent = require('decode-uri-component');"]){const input=fixture();mutation(input);assert.throws(()=>reviewNativeDependencies(input));}});

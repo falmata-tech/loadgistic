@@ -1,5 +1,24 @@
 # Release scope and decisions
 
+## December 10 — exact unused SVG CSS dependency disposition
+
+PR58 mobile tests and Android export passed, then the fresh audit failed on three
+newly expanded css-what advisories. The narrow follow-up reviews only those IDs
+at the existing single 6.2.2 lock path, requiring absence of any css-what module
+from the actual Android export. It reports this unused optional react-native-svg
+CSS path separately from tooling, keeps raw findings and unknown/runtime denial,
+and changes no dependency, lockfile or app runtime input. See NR-93 in the
+[security register](../SECURITY_REGRESSION_REGISTER.md). This is a source/audit
+qualification change; the separate GPS High-accuracy branch and owner's next
+mobile packaging batch remain separate. No AAB, signing, upload or device
+qualification is implied.
+
+Local qualification passes all 750 mobile tests without skips, native types,
+full lint, 1,080 strict translation checks and the actual Android Metro export.
+Its 3,843-source map excludes css-what, css-select and the SVG CSS entry. The
+fresh audit's nine raw findings remain visible; the bounded disposition passes.
+Workflow syntax and spec links pass. Final exact-source CI remains separate.
+
 ## December 9 — bounded follow-up qualification
 
 Cleanup candidate `a1d0bd22` passed validation, mobile, container, Featured and

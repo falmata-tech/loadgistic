@@ -1224,6 +1224,30 @@ reset and cancellation races, partial/reversed/closed geometry separation and
 focused real local search reads; Android pan/zoom, cluster/overlap, filters, results,
 private access expiration and Clear all walkthrough before visual approval.
 
+## Release dependency evidence: unused SVG CSS parser
+
+References: BASE-SEC-001, BASE-DEP-001; NR-93.
+
+Given npm audit reports css-what advisories GHSA-4x64-245j-54h4,
+GHSA-2xp8-p559-r942 or GHSA-9j36-46c5-8qff\
+And the locked dependency has exactly one audited/installed path,
+`node_modules/css-what`, at 6.2.2\
+When reviewing the actual Android export source map\
+Then permit this exact excluded optional dependency only when no css-what module
+appears anywhere in that runtime\
+And report its advisory IDs separately from build tooling while retaining the
+unmodified raw audit counts\
+And reject another advisory, version, installed/audited path or any bundled copy.
+
+react-native-svg 15.15.4 places its CSS-aware components in the separate
+`react-native-svg/css` entry. Loadgistic imports SvgXml and SVG primitives through
+the main entry; static icon XML does not invoke the optional CSS selector path.
+This is measured Android bundle exclusion, not a claim that css-what is patched
+or that Expo web, arbitrary SVG markup or later imports are safe. See NR-93.
+Verification: dependency-review negative tests, fresh audit plus actual Metro
+Android export, native types/lint/tests and strict translations. Dependency locks
+and app runtime inputs stay unchanged; no Android package/publication follows.
+
 ## External native links
 
 Given an external link opens the installed application, either cold or warm

@@ -15,9 +15,12 @@ const reviewed=new Map([
  ['https://github.com/advisories/GHSA-gcqx-w48m-w2h4',{name:'deepmerge',version:'4.3.1',toolingPath:'node_modules/deepmerge'}],
  ['https://github.com/advisories/GHSA-w5hq-g745-h8pq',{name:'uuid',version:'7.0.3'}],
  ['https://github.com/advisories/GHSA-mrhx-c7xc-m3w5',{name:'zod',version:'3.25.76',toolingPath:'node_modules/expo/node_modules/zod'}],
+ ...['GHSA-4x64-245j-54h4','GHSA-2xp8-p559-r942','GHSA-9j36-46c5-8qff'].map(id=>[
+  `https://github.com/advisories/${id}`,{name:'css-what',version:'6.2.2',excludedOptionalPath:'node_modules/css-what'},
+ ]),
 ]);
-// This permits only the reviewed internal-build tooling paths. The raw audit
-// remains visible. Unknown findings or packages in the app bundle fail closed.
+// Reviewed tooling and the unused react-native-svg/css dependency stay separate.
+// Raw findings remain visible; unknown findings or affected bundle modules fail.
 export function reviewNativeDependencies({audit,lock,map}){
  if(lock.name!=='@loadgistic/mobile'||!lock.packages||!Array.isArray(map.sources)||!Array.isArray(map.sourcesContent))throw Error('INVALID_LOADGISTIC_BUILD_EVIDENCE');
  if(audit.metadata?.vulnerabilities?.critical)throw Error('CRITICAL_DEPENDENCY_FINDING');
@@ -32,6 +35,16 @@ export function reviewNativeDependencies({audit,lock,map}){
  if(Object.keys(audit.vulnerabilities).length&&!findings.size)throw Error('UNREVIEWED_DEPENDENCY_FINDING');
  for(const item of findings.values()){
   const expected=reviewed.get(item.url);
+  if(expected.excludedOptionalPath){
+   const nodes=audit.vulnerabilities[item.name]?.nodes;
+   const installed=Object.keys(lock.packages).filter(name=>name.endsWith('/'+item.name));
+   if(!Array.isArray(nodes)||nodes.length!==1||nodes[0]!==expected.excludedOptionalPath
+    ||installed.length!==1||installed[0]!==expected.excludedOptionalPath
+    ||lock.packages[expected.excludedOptionalPath]?.version!==expected.version)throw Error('REVIEWED_OPTIONAL_VERSION_DRIFT');
+   if(map.sources.some(name=>('/'+name.replaceAll('\\','/')).includes('/node_modules/'+item.name+'/')))
+    throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
+   continue;
+  }
   if(expected.toolingVersions){
    const pins=expected.toolingVersions;
    const paths=Object.keys(pins);
@@ -60,12 +73,15 @@ export function reviewNativeDependencies({audit,lock,map}){
   if(!versions.length||versions.some(([,value])=>value.version!==expected.version))throw Error('REVIEWED_TOOLING_VERSION_DRIFT');
   if(map.sources.some(name=>('/'+name.replaceAll('\\','/').replace(/^\/+/, '')).includes('/node_modules/'+item.name+'/')))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
  }
- if(map.sources.some(name=>/\/node_modules\/(?:braces|node-forge|uuid)\//.test(('/'+name.replaceAll('\\','/').replace(/^\/+/, '')))))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
+ if(map.sources.some(name=>/\/node_modules\/(?:braces|node-forge|uuid|css-what)\//.test(('/'+name.replaceAll('\\','/').replace(/^\/+/, '')))))throw Error('VULNERABLE_PACKAGE_IN_ANDROID_RUNTIME');
  if(lock.packages['node_modules/decode-uri-component']?.version!=='0.5.1'
   ||lock.packages['node_modules/node-forge']?.version!=='1.4.4')throw Error('PATCHED_RUNTIME_AND_TOOLING_REQUIRED');
  const consumer=map.sources.findIndex(name=>name.replaceAll('\\','/').endsWith('/node_modules/query-string/index.js'));
  if(consumer<0||!map.sourcesContent[consumer]?.includes("require('decode-uri-component').default"))throw Error('PATCHED_CONSUMER_NOT_IN_BUNDLE');
- return {eligibleForInternalBuild:true,rawAuditCounts:audit.metadata.vulnerabilities,reviewedToolingAdvisories:[...findings.keys()],runtimeDecoder:'0.5.1',limits:'Internal build from locked reviewed sources; localhost development only. Device verification and owner review still required before broader distribution.'};
+ return {eligibleForInternalBuild:true,rawAuditCounts:audit.metadata.vulnerabilities,
+  reviewedToolingAdvisories:[...findings.keys()].filter(url=>!reviewed.get(url).excludedOptionalPath),
+  reviewedExcludedOptionalAdvisories:[...findings.keys()].filter(url=>reviewed.get(url).excludedOptionalPath),
+  runtimeDecoder:'0.5.1',limits:'Internal build from locked reviewed sources; localhost development only. Device verification and owner review still required before broader distribution.'};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const args=process.argv.slice(2),read=flag=>{const i=args.indexOf(flag);if(i<0||!args[i+1])throw Error('AUDIT_AND_COMPILED_MAP_REQUIRED');return JSON.parse(fs.readFileSync(args[i+1],'utf8'));};
