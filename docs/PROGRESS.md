@@ -1,5 +1,16 @@
 # Current work and release status
 
+## December 10 — Play listing submitted; binary unchanged
+
+The owner-authorized branded network graphic, discovery/fleet/private-dispatch
+descriptions and corrected screenshots are saved and submitted for Google
+review. Exact copy and selected image order were independently read back.
+The app stays 1.4.0/code 16 on the existing tracks; no rebuild or upload occurred.
+Google approval and storefront publication remain pending. See the
+[listing review](operations/PLAY_LISTING_REVIEW_20261210.md). The separate CI
+repair and held native GPS-only correction are not declared deployed by this
+store listing submission.
+
 ## December 9 — full gate exposed a reproduced verification test race
 
 Full candidate `dfac7491` completed run48460419640:13 jobs passed; browser
@@ -22,7 +33,7 @@ inputs did not change. No failed-job retry was issued for this diagnosed race. T
 passes controlled delayed-refresh desktop/phone2/2 and normal desktop/phone2/2
 with zero retries; screenshots and exact fixture-cleanup zeros were reviewed.
 
-Play-installed code16 now also passed the current-route cargo-photo camera,
+Play-installed code 16 now also passed the current-route cargo-photo camera,
 save, server ACTIVE/CAMERA/CAMERA_ONLY readback, private preview and normal
 removal flow. The app correctly reported Location not checked; emulator capture
 is no physical-proximity attestation. The own test image is DELETING for normal
@@ -327,7 +338,7 @@ No publication or final release qualification follows from these focused results
 The owner authorized About/beta copy polish, final workflow/test reconciliation,
 emulator qualification and coordinated web plus Internal/Closed Android release.
 Preparation is on `feat/pilot-launch-20261206`. Remote main/production are4d68dcd;
-hosted schema327 and both testing tracks serve1.3.2/code15. Prepare1.4.0/code16
+hosted schema327 and both testing tracks serve1.3.2/code15. Prepare1.4.0/code 16
 with328–344 and the complete qualified local workflow cohort. Older holds below
 are historical and superseded for this task; exact production authority,
 backup/recovery, source/CI, signing and installed-build gates still apply.

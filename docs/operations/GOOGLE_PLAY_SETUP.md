@@ -1,5 +1,14 @@
 # Loadgistic Google Play setup
 
+## December 10 — shared listing update
+
+The owner-authorized feature graphic, descriptions and corrected screenshots
+are submitted for Google review. No Android build/track/tester/country change
+was made. See the [exact listing record](PLAY_LISTING_REVIEW_20261210.md) and
+[canonical asset/copy inventory](../../resources/marketing/google-play/listing-en-US.json).
+Google approval/storefront publication remain pending; code 16 stays available
+on its existing testing tracks.
+
 ## December 9, 2026 release state
 
 Code 16 (1.4.0) is active on Internal testing and was installed from Play with
@@ -43,7 +52,12 @@ or session parameters copied from a specific browser for the default link.
 
 ### Screenshot check for every mobile release
 
-1. Before building, compare changes to navigation, screen layouts, copy and
+1. Before building, open each actual selected Console asset at full original
+   size. Cropped thumbnails and an old local proposed manifest are not enough
+   to establish parity. Before the first upload, check dimensions, size, format,
+   channels and alpha for every image. Opaque RGBA captures need a pixel-identical
+   RGB export for Play; preserve the raw capture and both hashes. Run the listing
+   export validator against the exact planned screenshot set. Compare changes to navigation, screen layouts, copy and
    available workflows against the Play Console Graphics inventory and
    `resources/marketing/google-play/listing-en-US.json`. Name the depicted
    workflow and role for each screenshot and record keep, replace or remove.

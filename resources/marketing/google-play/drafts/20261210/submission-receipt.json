@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-10T11:38:47.105Z",
+  "package": "com.loadgistic.app",
+  "locale": "en-US",
+  "state": "SUBMITTED_GOOGLE_REVIEW_PENDING",
+  "managedPublishing": false,
+  "ownerAuthorization": "December10 request to finish/publish reviewed graphic and improved app description",
+  "copyReadBackExactly": true,
+  "shortDescriptionLength": 77,
+  "fullDescriptionLength": 1734,
+  "shortDescriptionSha256": "7dfd38ba5e258bcd48d3013e127dbb73557b7913f89050231483600658f0c445",
+  "fullDescriptionSha256": "9910784be008507e4bf5607c448fff45dde755fab7423f49d3fb1b96d4f4376a",
+  "assets": [
+    {
+      "name": "feature-network-1024x500.png",
+      "width": 1024,
+      "height": 500,
+      "channels": 3,
+      "hasAlpha": false,
+      "savedPixelsMatch": true,
+      "sourceSha256": "8614324f4eeb0ff4de7744d58fdd31bfa54b65064eae5e978070a0350528fb25"
+    },
+    {
+      "name": "01-discover-transporters-code16-rgb.png",
+      "width": 1080,
+      "height": 2400,
+      "channels": 3,
+      "hasAlpha": false,
+      "savedPixelsMatch": true,
+      "sourceSha256": "f93a04a51902cf1a111de0fe181b4337634bad915121229e93f84656afc62458"
+    },
+    {
+      "name": "02-dispatch-preview-code16-rgb.png",
+      "width": 1080,
+      "height": 2400,
+      "channels": 3,
+      "hasAlpha": false,
+      "savedPixelsMatch": true,
+      "sourceSha256": "eca73bb848c7c82c417503434cc393f31a7ec6a25ee37574cd195c4033397123"
+    },
+    {
+      "name": "03-vehicle-filters-code16-rgb.png",
+      "width": 1080,
+      "height": 2400,
+      "channels": 3,
+      "hasAlpha": false,
+      "savedPixelsMatch": true,
+      "sourceSha256": "cf274d4cc81b3ca795337c67a1b9e0f4e74cfa9a56bbd92dd0adda95edc94ed0"
+    },
+    {
+      "name": "04-guest-tracking.png",
+      "width": 1080,
+      "height": 1920,
+      "channels": 3,
+      "hasAlpha": false,
+      "savedPixelsMatch": true,
+      "sourceSha256": "916a1f8ed0facae652d2c0fe3276fa4f05e4dce3d0fca2201932bd5e409e93f1"
+    }
+  ],
+  "androidVersionCode": 16,
+  "newBundleBuilt": false,
+  "newBundleUploaded": false,
+  "tracksChanged": false,
+  "testersChanged": false,
+  "countriesChanged": false,
+  "storefrontPublicationConfirmed": false
+}

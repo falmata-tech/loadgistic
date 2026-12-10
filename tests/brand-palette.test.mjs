@@ -135,14 +135,19 @@ test('blue icon strokes stay legible against both navy gradient stops',()=>{
   }
 });
 
-test('Play uses the approved app icon and the same accent in the feature wordmark',()=>{
+test('Play preserves the app icon and uses the branded transport-network illustration',()=>{
   const icon=readFileSync('public/icon.svg','utf8');
   const artwork=readFileSync('resources/marketing/google-play/feature-graphic.svg','utf8');
   const listing=JSON.parse(readFileSync('resources/marketing/google-play/listing-en-US.json','utf8'));
   assert.equal(listing.icon.source,'public/icon.svg');
-  const accent=artwork.match(/>Load<tspan fill="(#[\da-f]{6})">gistic<\/tspan>/i)?.[1];
-  assert.ok(accent&&icon.includes(`fill="${accent}"`));
-  assert.doesNotMatch(artwork,/<path\b|<image\b/);
+  assert.ok(icon.includes('fill="#6BA5FF"'));
+  assert.match(artwork,/data:image\/png;base64,/);
+  assert.match(artwork,/Manage your fleet/);
+  assert.match(artwork,/Shared vehicle capacity/);
+  assert.match(artwork,/#155DFC/);
+  assert.equal(listing.featureGraphic.aiAssistedCreation,true);
+  assert.equal(listing.featureGraphic.source,'resources/marketing/google-play/feature-graphic.svg');
+  assert.match(listing.featureGraphic.provenance,/not an app screenshot/);
 });
 
 test('route strokes use the established web palette',async()=>{
