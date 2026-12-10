@@ -77,8 +77,10 @@ test('customer-facing app and campaign copy excludes implementation and priority
   const listing=JSON.parse(readFileSync(new URL('../resources/marketing/google-play/listing-en-US.json',import.meta.url),'utf8'));
   const campaign=JSON.parse(readFileSync(new URL('../resources/marketing/prelaunch/campaign.json',import.meta.url),'utf8'));
   assert.match(campaign.coreMessage,/Plan freight with your transporters/);
-  assert.equal(listing.shortDescription,campaign.coreMessage);
-  assert.match(listing.fullDescription,/^See which vehicles have room on the routes you need\./);
+  assert.match(listing.shortDescription,/Discover transporters, share vehicle capacity and coordinate freight dispatch/);
+  assert.ok(listing.shortDescription.length<=80);
+  for(const claim of [/keep your customers informed/,/Licensed freight brokers and enterprise shippers/,/Fleet operators can organize vehicles, assign drivers/,/Capacity percentages are estimates/,/without location tracking/,/tracking ID and code/])assert.match(listing.fullDescription,claim);
+  assert.ok(listing.fullDescription.length<=4000);
   assert.doesNotMatch(listing.fullDescription,/Open Market/i);
   const customerFields=[...Object.values(capacityIntroduction),listing.releaseNotes.text,platformAbout.title,platformAbout.body,...audienceMessages(),listing.appName,listing.shortDescription,listing.fullDescription,...listing.phoneScreenshots.map(row=>row.title),campaign.profileBio,...campaign.formats.flatMap(row=>[...row.headline,row.status]),...Object.values(campaign.captions).flatMap(row=>Object.values(row))];
   const internalNote=/capacity, routes and availability first|tracking after agreement\.|tracking is secondary|owner approval|release gates|FEAT-[A-Z]|source commit|implementation plan/i;

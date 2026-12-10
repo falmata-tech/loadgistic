@@ -1,26 +1,26 @@
 {
   "package": "com.loadgistic.app",
   "locale": "en-US",
-  "status": "copy_revision_pending_owner_review",
+  "status": "submitted_for_google_review_20261210",
   "appName": "Loadgistic",
-  "shortDescription": "Plan freight with your transporters. Keep your customers informed.",
-  "fullDescription": "See which vehicles have room on the routes you need. Once you agree on a load, follow it from pickup to delivery.\n\nPLAN WITH YOUR TRANSPORTERS\nLicensed freight brokers and enterprises can see available space, planned routes, and approximate vehicle locations shared with their business in the Dispatch Vehicles workspace. Find or invite transporters from your workspace. Contact your transporter directly to confirm availability and terms.\n\nSHARE AVAILABLE SPACE\nIndependent drivers can manage availability and routes for a vehicle they own or have permission to operate. Fleet operators can organize vehicles, assign drivers, and choose who sees each vehicle’s capacity. Assigned drivers can update the vehicle they drive when their fleet gives them access.\n\nKEEP CUSTOMERS INFORMED\nOnce the work is agreed, follow shipment progress and shared delivery proof. Give an authorized customer an expiring tracking link and a separate code.\n\nLocation sharing is optional and requires permission. Transporters choose who sees their vehicles’ approximate locations. If you choose Phone for an active shipment and allow background location, updates can continue when the app is in the background. Transport providers can also ask Loadgistic to help connect a compatible GPS tracker. Notifications are optional. Arrange transport and payment directly with the provider.\n\nAvailable in English, Amharic, Afaan Oromo, and Somali.",
+  "shortDescription": "Discover transporters, share vehicle capacity and coordinate freight dispatch",
+  "fullDescription": "Build stronger transport partnerships and keep your customers informed. Loadgistic brings transporter discovery, private vehicle capacity and shipment tracking into one workspace.\n\nDISCOVER TRANSPORT PARTNERS\nExplore fleet operators and independent drivers by their service areas, vehicles and reviewed documents. Licensed freight brokers and enterprise shippers can connect with transporters to build their own network.\n\nPLAN AND DISPATCH WITH YOUR NETWORK\nSee the available space, current and planned routes, availability and approximate locations your partners share with your business. Contact the provider to agree on the work, then start shipment tracking. Capacity percentages are estimates; confirm the space and terms directly.\n\nMANAGE VEHICLES AND SHARE CAPACITY\nFleet operators can organize vehicles, assign drivers and choose which connected businesses see each vehicle. Independent drivers can manage a vehicle they own or are authorized to operate. Assigned drivers can update their vehicle when their fleet gives them access.\n\nFOLLOW THE WORK THROUGH TO DELIVERY\nTrack shipment progress and share loading and delivery evidence. Agreements can use progress updates without location tracking. Shipment owners can share an expiring tracking link with an authorized customer, who can also open tracking using the tracking ID and code.\n\nLocation sharing is optional and requires permission. Phone location updates for an active shipment depend on the agreed settings, permissions, device and connectivity. Providers can ask Loadgistic about connecting a compatible GPS tracker. Notifications are optional. Transport and payment are arranged directly with the provider.\n\nAvailable in English, Amharic, Afaan Oromo and Somali.",
   "featureGraphic": {
     "source": "resources/marketing/google-play/feature-graphic.svg",
     "export": "feature-graphic-1024x500.png",
     "width": 1024,
     "height": 500,
     "alpha": false,
-    "altText": "Loadgistic beside dispatchers and working vehicles in a freight yard.",
-    "provenance": "Generated East African freight-yard illustration, composed with the current navy-and-cobalt Loadgistic identity. Not customer footage or an app screenshot. Exact prompts are in resources/marketing/prelaunch/regional-artwork-provenance.json.",
+    "altText": "Loadgistic transport network with a fleet workspace, driver and vehicle markers, shared capacity and dispatch routes.",
+    "provenance": "Self-contained vector layout with the existing Loadgistic wordmark, directory garage/driver symbols and vehicle configuration photos. A marketing illustration, not an app screenshot.",
     "aiAssistedCreation": true,
     "proposedAiLabel": true,
-    "reviewed": false,
-    "artworkSource": "resources/marketing/prelaunch/east-africa-yard-wide-cobalt.png",
+    "reviewed": true,
     "exportScript": "resources/marketing/google-play/export-assets.mjs",
-    "sourceRole": "Transparent vector brand overlay; artworkSource is the decorative freight background.",
-    "artDirection": "Working freight-yard operations with dispatchers and vehicles; navy and cobalt brand identity with natural landscape colors. Capacity networks lead; Tracking is secondary.",
-    "approval": "Draft wordmark treatment for the next Play listing update."
+    "sourceRole": "Self-contained SVG composed from existing brand and product assets; no generated illustration pixels.",
+    "artDirection": "Transporter discovery, fleet management, private capacity sharing and coordinated dispatch in the established blue palette.",
+    "approval": "Owner requested completion and publication of this reviewed graphic and improved copy on December 10, 2026.",
+    "approvedPngSha256": "8614324f4eeb0ff4de7744d58fdd31bfa54b65064eae5e978070a0350528fb25"
   },
   "icon": {
     "source": "public/icon.svg",
@@ -34,56 +34,78 @@
   },
   "phoneScreenshots": [
     {
-      "id": "05-private-capacity",
-      "title": "See capacity from your transporters",
-      "altText": "An authorized private capacity map with signals from the transporters sharing with this synthetic recipient.",
-      "status": "awaiting_final_standalone_capture",
-      "draftObservation": "Show the signed-in Dispatch Vehicles tab with current, upcoming and preferred coverage distinct. Verify compact layouts before capture.",
-      "captureRequirement": "Capture the authorized synthetic shared map after normal reviewer access; never lead with an empty email-entry form or reveal an email/code."
+      "id": "01-discover-transporters-code16",
+      "title": "Discover transporters",
+      "altText": "Discover Transporters with independent-driver and fleet markers, search, filters and example-profile controls.",
+      "source": "resources/marketing/google-play/drafts/20261210/01-discover-transporters-code16-rgb.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "f93a04a51902cf1a111de0fe181b4337634bad915121229e93f84656afc62458",
+      "retouched": false,
+      "status": "submitted_for_google_review_20261210",
+      "captureEvidence": "Unmodified Play-installed 1.4.0/code16 capture. RGB encoding removes a fully opaque alpha channel; no visual retouch.",
+      "rawCaptureSource": "resources/marketing/google-play/drafts/20261210/01-discover-transporters-code16.png",
+      "rawCaptureSha256": "458b2192c8ce31414d63b8fd1503d2ba52f70f3277af25a7d4dce0980747d8f3",
+      "format": "24-bit PNG without alpha",
+      "visiblePixelsUnchanged": true
     },
     {
-      "id": "01-capacity",
-      "title": "Find room for your next load",
-      "altText": "The signed-out Dispatch Vehicles preview with representative example capacity. Discover Transporters can be captured separately if needed.",
-      "status": "awaiting_final_standalone_capture"
+      "id": "02-dispatch-preview-code16",
+      "title": "Explore a dispatch network",
+      "altText": "Dispatch Vehicles preview with example vehicle capacity shared across a transport network.",
+      "source": "resources/marketing/google-play/drafts/20261210/02-dispatch-preview-code16-rgb.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "eca73bb848c7c82c417503434cc393f31a7ec6a25ee37574cd195c4033397123",
+      "retouched": false,
+      "status": "submitted_for_google_review_20261210",
+      "captureEvidence": "Unmodified retained Play-installed1.4.0/code16 Dispatch capture after system Back. No bottom signup banner. RGB encoding removes a fully opaque alpha channel; no visual retouch.",
+      "rawCaptureSource": "resources/marketing/google-play/drafts/20261210/02-dispatch-preview-code16.png",
+      "rawCaptureSha256": "319557e4e5039c30b26bce316b2b248bb29107c012d9f103641c8a88dc0ba044",
+      "format": "24-bit PNG without alpha",
+      "visiblePixelsUnchanged": true
     },
     {
-      "id": "02-truck-signals",
-      "title": "See available space and routes",
-      "altText": "A selected vehicle’s approximate location, capacity route and signal details.",
-      "status": "awaiting_final_standalone_capture"
+      "id": "03-vehicle-filters-code16",
+      "title": "Find vehicles for your next load",
+      "altText": "Dispatch filters with vehicle type, availability and available-space criteria.",
+      "source": "resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16-rgb.png",
+      "width": 1080,
+      "height": 2400,
+      "sha256": "cf274d4cc81b3ca795337c67a1b9e0f4e74cfa9a56bbd92dd0adda95edc94ed0",
+      "retouched": false,
+      "status": "submitted_for_google_review_20261210",
+      "captureEvidence": "Unmodified Play-installed 1.4.0/code16 capture. RGB encoding removes a fully opaque alpha channel; no visual retouch.",
+      "rawCaptureSource": "resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16.png",
+      "rawCaptureSha256": "f490f3a9f0995b7611c2cac2e0acc21ee99f703b997bb9bc1be7e52ba9c0a812",
+      "format": "24-bit PNG without alpha",
+      "visiblePixelsUnchanged": true
     },
     {
-      "id": "03-driver-workspace",
-      "title": "Share available space",
-      "altText": "Driver Home with a map and controls for available space, usual routes and vehicle location.",
-      "status": "awaiting_final_standalone_capture",
-      "draftObservation": "Code7 screenshot contains internal reviewer profile/vehicle names. Replace with a genuine final native capture using purpose-specific synthetic display records; never edit image pixels or conceal valid user records in the app."
-    },
-    {
-      "id": "06-fleet",
-      "title": "Manage vehicles and drivers",
-      "altText": "A synthetic Transport Provider workspace with managed vehicles and assigned drivers.",
-      "status": "awaiting_final_standalone_capture"
-    },
-    {
-      "id": "04-tracking",
-      "title": "Keep customers informed",
-      "altText": "An agreed synthetic shipment with its current status and next tracking action.",
-      "status": "awaiting_final_standalone_capture"
+      "id": "04-guest-tracking",
+      "title": "Follow an agreed shipment",
+      "altText": "Guest Tracking entry with separate Tracking ID and Tracking code fields.",
+      "source": "resources/marketing/google-play/drafts/20261210/04-guest-tracking.png",
+      "width": 1080,
+      "height": 1920,
+      "sha256": "916a1f8ed0facae652d2c0fe3276fa4f05e4dce3d0fca2201932bd5e409e93f1",
+      "retouched": false,
+      "status": "submitted_for_google_review_20261210",
+      "captureEvidence": "Existing Google Play screenshot retained; exact full-size saved Console asset downloaded without editing. Tracking ID/code parity reviewed against installed16."
     }
   ],
   "screenshotContract": {
-    "width": 1080,
-    "height": 1920,
+    "width": null,
+    "height": null,
     "format": "24-bit PNG without alpha",
     "minCount": 4,
     "maxCount": 8,
     "maxBytesPerExport": 8388608,
-    "source": "Actual Android display at this resolution, without cropping, stretching or invented UI.",
+    "source": "Actual Android display at its recorded resolution, without cropping, stretching or invented UI.",
     "privacy": "Use public or private synthetic records only. Exclude credentials, private contact addresses, developer menus and overlays.",
-    "requiredEvidence": "Source build/commit, exact image hash, actual device/capture dimensions, visible workflow, privacy inspection and owner review. Refresh from the final standalone binary before submission.",
-    "presentationReview": "For each candidate, compare each asset in Play Console with the current Android screen, role, navigation and labels. Capture any needed replacements from the installed candidate. Verify the shared store listing from Internal and Closed tester accounts."
+    "requiredEvidence": "Source build/code, exact image hash, device/capture dimensions, visible workflow, privacy inspection and owner review; retain current Console selections only after installed-screen parity review.",
+    "presentationReview": "For each candidate, compare each asset in Play Console with the current Android screen, role, navigation and labels. Capture any needed replacements from the installed candidate. Verify the shared store listing from Internal and Closed tester accounts.",
+    "dimensions": "Use actual native device pixels, 320\u20133840px per side, maximum aspect ratio 2.3:1; prefer 1080px 9:16 for recommendation eligibility."
   },
   "releaseNotes": {
     "status": "draft_for_next_verified_binary",
@@ -92,5 +114,26 @@
   "references": [
     "https://support.google.com/googleplay/android-developer/answer/9866151?hl=en",
     "https://support.google.com/googleplay/android-developer/answer/17262077?hl=en"
-  ]
+  ],
+  "listingPublication": {
+    "date": "2026-12-10",
+    "locale": "en-US",
+    "scope": [
+      "shortDescription",
+      "fullDescription",
+      "featureGraphic",
+      "phoneScreenshots"
+    ],
+    "state": "CHANGES_IN_REVIEW_QUICK_CHECKS_PENDING",
+    "managedPublishing": false,
+    "androidVersionName": "1.4.0",
+    "androidVersionCode": 16,
+    "binaryChanged": false,
+    "tracksChanged": false,
+    "testersChanged": false,
+    "countriesChanged": false,
+    "storefrontLiveConfirmed": false,
+    "retainedOriginalAssets": "Google Play asset library; prior text and selected asset references retained in protected operator receipt.",
+    "scopeNote": "Three stale screenshots replaced with current installed-code16 captures. Fully opaque raw RGBA captures were encoded as 24-bit RGB without changing visible pixels. Two screenshot corrections required Google review restarts before completion; exact history is retained."
+  }
 }

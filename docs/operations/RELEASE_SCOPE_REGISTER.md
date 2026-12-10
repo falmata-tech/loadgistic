@@ -867,3 +867,16 @@ That map-only pass needed no new migration and used schema 339. The subsequent
 Tracking ownership follow-up above installs migration 340 locally. The standard
 Vehicles chooser avoids dependence on Android's painted-marker accessibility
 tree. Production, signed builds and store publication remain held.
+
+## December 10 — finish approved Play listing work
+
+Owner requested completion/publication of the reviewed network graphic and
+improved app description, plus clean local/remote handoff. The listing-only
+change updates canonical assets/export, descriptions and exact screenshot
+inventory. Actual Console copy/assets were read back; Google review remains
+pending. No new Android binary, GPS-only follow-up, hosted schema, credentials,
+track, testers or targeting changed. Full-size parity caught and replaced the
+old Dispatch signup footer in addition to the Discovery label and filter style.
+Use [the listing review](PLAY_LISTING_REVIEW_20261210.md) for exact scope/evidence.
+Keep the separate unresolved main-CI cleanup visible; store submission is not
+evidence that the web candidate was deployed.

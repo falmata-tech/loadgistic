@@ -4,6 +4,16 @@ Baseline refreshed December 9, 2026. The published website uses pilot source `91
 
 **For the marketing agent.** Read this guide for product, access and capture context. The owner’s campaign brief supplies the actual assignment, desired deliverables and distribution. Learn the audience’s work in the app before writing a script. Use the walkthroughs to reproduce the relevant scene in the correct role, then show the owner what the scene can support.
 
+## Current Google Play media — December 10
+
+The [listing manifest](../../resources/marketing/google-play/listing-en-US.json)
+is the source for the submitted discovery, fleet-management, private-capacity
+and dispatch narrative. The branded network graphic is an illustration; the
+four phone screenshots show real Android UI. The update is submitted for Google
+review, not confirmed live. Code 16 remains the installed baseline; no new app
+binary is included. See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
+
+
 ## Product story
 
 **Plan freight with your transporters. Keep your customers informed.**
