@@ -631,6 +631,19 @@ Then the panel scrolls normally and its final duty action remains reachable
 above the navigation, with the existing permissions and location prerequisites.
 Do not apply the fixed-height map container to this non-map panel.
 
+Given the restricted Driver Home document arrives before its client JavaScript\
+Then Duty status and Location remain disabled until hydration and mount-state reset finish\
+When those actions become enabled\
+Then the first Duty status click opens its saved review\
+And Location followed by Edit loads the assigned vehicle's authorized source choice\
+And opening or cancelling either task writes no duty, capacity or location report.
+
+Verification: `tests/e2e/restricted-driver-hydration.spec.ts` holds external Next
+JavaScript on a fresh authenticated document, checks disabled SSR controls and
+the first enabled interactions, and cleans up its exact disposable fleet/driver.
+This follows the full CapacityForm's existing hydration policy and changes no
+server permission, stored source, phone consent or native behavior.
+
 ### Scenario: map overview keeps load preferences in details
 
 Given public or private capacity discovery renders web or mobile markers

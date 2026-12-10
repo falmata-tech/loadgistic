@@ -71,7 +71,7 @@ test('all eight isolated browser shards remain required by the e2e release gate'
 
 test('each persistent Featured Prepare workflow runs in its own required database job on desktop and phone',()=>{
  const isolated=workflow.slice(workflow.indexOf('  featured-prepare:\n'),workflow.indexOf('  e2e:\n'));
- assert.match(isolated,/needs: validate/);
+ assert.match(isolated,/needs: \[validate, mobile-internal\]/);
  assert.match(isolated,/fail-fast: false/);
  assert.match(isolated,/featured_case: \[platform-controls, featured-operations-review, featured-team-permission\]/);
  assert.match(isolated,/run: node scripts\/ci-start-local-supabase\.mjs/);
@@ -590,6 +590,14 @@ test('fixture preflight rejects skipped, absent, flaky and failed browser eviden
 test('release branches start CI automatically and other branches keep PR or dispatch',()=>{
  assert.match(workflow,/on:\n\s+pull_request:\n\s+push:\n\s+branches: \[main, 'release\/\*\*'\]\n\s+workflow_dispatch:/);
  assert.doesNotMatch(workflow,/branches: \[[^\]]*feat\/mobile-app/);
+});
+
+test('expensive browser and container jobs require the independent mobile boundary too',()=>{
+ for(const name of ['e2e-shards','featured-prepare','container']){
+  const block=workflow.slice(workflow.indexOf(`  ${name}:\n`)).split(/\n  [a-z][a-z0-9-]*:\n/)[0];
+  assert.match(block,/needs: \[validate, mobile-internal\]/);
+  assert.doesNotMatch(block,/^    if: (?:always\(\)|\$\{\{ always\(\))/m);
+ }
 });
 
 test('one release-ready job requires every same-commit boundary',()=>{

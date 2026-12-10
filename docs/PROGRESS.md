@@ -1,5 +1,189 @@
 # Current work and release status
 
+## December 9 — full gate exposed a reproduced verification test race
+
+Full candidate `dfac7491` completed run48460419640:13 jobs passed; browser
+shard4 alone failed verification-submission.spec.ts line85, so e2e and
+release-ready correctly failed. The exact desktop case passed one local replay
+without retries. A controlled delayed success-refresh reproduction then showed
+why its final server-denial check can be bypassed: retiring the next target
+before the prior submission's RSC refresh finishes removes that target, selects
+another eligible subject and clears the required draft. Native form validation
+blocks the POST, so the expected403 alert never exists. This reproduces the
+observed failure signature; the original CI artifact contains no response trace.
+Repair the test ordering with the authoritative pending-documents hint before
+staging/retiring the next target, and assert the actual403/staleSubject response.
+Keep all original validation, viewport, file-clearing, permission and row-count
+checks. No verification rule or application runtime change is needed. Qualify
+both browser projects under the controlled delay and normally, then the fixed
+two-case verification diagnostic before a replacement full candidate run.
+Refresh registry audits immediately before that full push, even when runtime
+inputs did not change. No failed-job retry was issued for this diagnosed race. The repaired test
+passes controlled delayed-refresh desktop/phone2/2 and normal desktop/phone2/2
+with zero retries; screenshots and exact fixture-cleanup zeros were reviewed.
+
+Play-installed code16 now also passed the current-route cargo-photo camera,
+save, server ACTIVE/CAMERA/CAMERA_ONLY readback, private preview and normal
+removal flow. The app correctly reported Location not checked; emulator capture
+is no physical-proximity attestation. The own test image is DELETING for normal
+scheduled cleanup. Normal signout again left zero active reviewer leases/push
+bindings and no foreground location service; emulator closed. See the operator
+NATIVE_CAMERA_ACCEPTANCE.json receipt and PR58. Loading/unloading proof is not
+claimed by that cargo-photo check. The separate GPS-only background gap/0108
+remains held for the next owner-directed mobile batch.
+
+A fresh read-only inventory after camera cleanup confirms the same145 identities
+(143 STANDARD,two PRIVATE_REVIEW). No protected beforeimage was captured and no
+generation write was attempted. Wait for the cleanup gate, then capture freshly;
+older packets remain non-executable. Hosted nonlocation simulators stay stopped.
+
+## December 9 — replacement cleanup gate after advisory review
+
+Candidate `19f89457` passed its six-case focused browser run 48457476094 with
+zero skips/retries. Full run 48458416758 was cancelled after the independent
+mobile audit rejected three newly updated css-what advisories; native tests and
+Android export had passed. Its partial validation is not a passing release gate.
+The fresh 3,843-source Android export excludes css-what, css-select and the SVG
+CSS subpackage. A narrow exact-ID/version/path review records these optional
+exclusions separately from tooling, retains raw findings, and rejects any
+parser source even if the audit omits its advisory. No runtime or lock changed.
+Mobile qualification passes 750 tests, types, lint and 1,080 strict translations.
+CI browser/Featured/container jobs now require both early boundaries to succeed;
+all required successful-candidate checks and release-ready remain enforced.
+Fifty affected workflow tests and lint pass. A replacement full PR gate is still
+required. The published web, hosted schema and Play bundle remain unchanged.
+
+## December 9 — integrated candidate checks
+
+The final integrated production web build passed. The unit suite passed 2,235
+checks with one existing optional Mailpit skip and no failures. Diagnostic run
+48456241453 passed six cases and skipped the desktop-only manual-source test's
+unintentionally selected phone variant. Its zero-skip guard correctly rejected
+the cohort. The fixed selector includes that desktop-only case once and the
+hydration/observer journeys on both projects: six executable cases, no retry
+or skip allowance added. Run this corrected cohort before full PR CI.
+
+## December 9 — bounded follow-up qualification
+
+Cleanup candidate `a1d0bd22` passed validation, mobile, container, Featured and
+seven of eight browser shards in run 48447650414. The three failed desktop
+journeys (restricted Duty, restricted Location/Edit and transporter search)
+all passed one local replay with zero retries. The single controlled failed-job
+retry was cancelled after the separate reproducible pre-hydration lost-click
+defect below was repaired; it is superseded, not passing evidence. A fixed
+six-case diagnostic now qualifies desktop and phone readiness/Duty/Location
+and the exact transporter-search case before another full candidate gate.
+Search assertions now distinguish an HTTP failure from a missing company fixture.
+Neither cause of that earlier search failure is established.
+
+The owner-approved one-device Expo probe was accepted and its receipt delivered;
+the Android notification tray displayed the message. Normal reviewer signout
+revoked the owned active lease and push binding; readback found zero active
+reviewer leases or push bindings. The emulator is off and local web is restored.
+GPS-only background delivery remains unverified. The Android High-accuracy
+request follow-up is prepared and pushed separately at `0108a4ee` (issue #59),
+without a new build or Play upload, pending the owner's next mobile batch.
+The older 145-vehicle capture is explicitly stale after reviewer signout; do not
+apply it. Capture again at the guarded execution boundary and preserve actual
+source timestamps, locations and all compare-and-swap checks.
+
+## December 9 — restricted Driver Home hydration repair prepared
+
+A separate local browser diagnosis held seven external Next scripts on fresh
+authenticated Home documents. Duty status and Location were enabled, but clicking
+each before the runtime arrived did not open its dialog after hydration; a second
+hydrated click opened each. This reproduces a real early-click defect, without
+establishing that it caused the earlier CI failures, which passed their bounded
+local replay. Transporter search remains unchanged.
+
+Restricted Driver Home now follows CapacityForm's readiness policy: its two
+actions stay disabled until the mount effect resets local review/edit state.
+The signal handler checks that same readiness state. A new browser regression
+holds Next JavaScript, checks both disabled SSR controls, then exercises the
+first Duty review and Location/Edit request after hydration, with no report writes.
+It passes desktop and 320px phone checks; the existing restricted Phone refresh,
+planned-route and duty journey also passes both browser projects without retries.
+All disposable fixture entities read back zero after cleanup. Thirty-two
+presentation tests and fifteen location/coverage tests pass. The presentation
+harness now explicitly flushes mount effects for its four client-action cases
+and preserves separate SSR-disabled assertions. The full unit run first exposed
+those four stale harness cases (2,230 passed, four failed, one existing optional
+Mailpit skip); their focused replay passes after repair. Final TypeScript,
+source/spec checks and workflow lint pass. Baseline observations,
+screenshots and diagnosis source stay under the isolated worktree's ignored
+`.local/hydration-*` directories. No native, hosted, build or publication step
+is included in this preparation.
+
+## December 9 — pilot published, protected-main recovery in progress
+
+The owner-approved pilot web release is live at `loadgistic.com`: Netlify deploy
+`6b1790393f5f217abe25ea7b` from `91780f17` is published and locked. The
+canonical health endpoint reports ready/no blockers; public routes and private
+API denials passed. PR #56 merged that exact released source into protected
+`main` as `1ec213bf`. Its PR-head CI passed every required job; separate
+post-merge main CI run 48434069067 failed. One controlled failed-job retry
+cleared the original cases but failed a different mobile current-route paint
+assertion in `smoke.spec.ts`. Focused run 48445680169 reproduced a zero-length
+painted path. The overview test now selects a route with sufficient geographic
+span relative to the other fitted signals, and its marker-color assertion
+waits through a live icon replacement instead of inspecting a detached node.
+The repaired case passed locally on desktop and phone, then passed focused CI
+run 48446743356 with one worker and zero retries in a 4m50s job. The full
+cleanup PR remains a separate required gate.
+The production branch
+still points at the released source until the normal green-main promotion.
+
+Hosted schema migration ledger 344 was verified again on December 9, and the
+project reports active/healthy. Capacity, profile, business-sharing, team and
+duty demo controls are off; both Tracking demo controls are disarmed. Separate
+GPS motion remains on. Cron wrappers may still wake, but the stopped nonlocation
+lanes cannot advance. The planned
+145-vehicle refresh did not commit because its exact-state guard caught seven
+newer location observations. Rebuild its bounded packet after the native review
+session; preserve all live observations and guards. This is an open example-data
+follow-up, not a reason to restart the stopped simulators.
+
+A new read-only packet in `.local/release-20261206/api/generation-ready-20261209-current`
+confirmed the identical 145 identities and captured protected beforeimages.
+Guarded rehearsal, apply, verify and scoped recovery SQL are prepared; none has
+been applied to hosted production. Refresh that capture again at the actual
+execution boundary rather than using its older observations after CI.
+
+Android code 16 is active on Internal testing, and the exact signed build was
+installed from Play and checked for identity, guest maps, filters and Tracking
+entry. The same bundle is submitted to Closed Alpha with Ethiopia/US and the
+existing 12-person list. The December 9 console readback shows code 16
+available to selected Closed testers in Ethiopia and the United States.
+The Play-installed reviewer restored its saved sign-in. Android granted
+background location and notifications; the driver's Phone location controls,
+notification inbox and fresh camera entry opened. Background GPS delivery,
+push delivery and submitted proof acceptance remain unverified. The single postpublication application
+email was accepted by SMTP; inbox arrival was not verified.
+
+Superseded PRs #52 and #55 were closed after their retained work was reconciled
+with #56. The small remaining button-opacity fix is tracked in issue #57.
+Dependency-update PRs remain separate and have not been mixed into this release.
+
+The frozen `91780f17` CI run 47981685795 passed all release jobs in about 40
+minutes. Earlier red runs were on intermediate commits; subsequent pushes
+cancelled two long in-progress runs. Validation takes about 12 minutes, and
+the slowest of eight isolated browser shards takes about 27 minutes after it.
+Keep one local/focused repair loop and one frozen full CI per candidate; retain
+database isolation and security checks. The separate daily security-advisor
+monitor had failed with `ADVISOR_READ_HTTP_401` after its seven-day token
+expired. The owner authorized a new token limited to Loadgistic, Project
+Settings Read and Advisors Read. It was transferred directly into the GitHub
+Actions secret without storing the value locally. Manual run 48436744259
+passed both the advisor and independent Data API jobs. Renew the token before
+its next expiry; keep this monitor visible rather than suppressing it.
+
+The older December 7 checkpoints below describe prepublication preparation.
+
+Superseded marketing handoff PR #52 and mixed sender PR #55 were closed after
+confirming their shipped content. The small remaining button opacity task is
+tracked as [issue #57](https://github.com/falmata-tech/loadgistic/issues/57).
+The other open PRs are Dependabot updates and require their own review.
+
 ## December 7 — measured browser failures and focused harness repair
 
 The owner has explicitly requested publication of the reviewed web, Internal and

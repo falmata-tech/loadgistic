@@ -1,5 +1,48 @@
 # Release scope and decisions
 
+## December 10 — exact unused SVG CSS dependency disposition
+
+PR58 mobile tests and Android export passed, then the fresh audit failed on three
+newly expanded css-what advisories. The narrow follow-up reviews only those IDs
+at the existing single 6.2.2 lock path, requiring absence of any css-what module
+from the actual Android export. It reports this unused optional react-native-svg
+CSS path separately from tooling, keeps raw findings and unknown/runtime denial,
+and changes no dependency, lockfile or app runtime input. See NR-93 in the
+[security register](../SECURITY_REGRESSION_REGISTER.md). This is a source/audit
+qualification change; the separate GPS High-accuracy branch and owner's next
+mobile packaging batch remain separate. No AAB, signing, upload or device
+qualification is implied.
+
+Local qualification passes all 750 mobile tests without skips, native types,
+full lint, 1,080 strict translation checks and the actual Android Metro export.
+Its 3,843-source map excludes css-what, css-select and the SVG CSS entry. The
+fresh audit's nine raw findings remain visible; the bounded disposition passes.
+Workflow syntax and spec links pass. Final exact-source CI remains separate.
+
+## December 9 — bounded follow-up qualification
+
+Cleanup candidate `a1d0bd22` passed validation, mobile, container, Featured and
+seven of eight browser shards in run 48447650414. The three failed desktop
+journeys (restricted Duty, restricted Location/Edit and transporter search)
+all passed one local replay with zero retries. The single controlled failed-job
+retry was cancelled after the separate reproducible pre-hydration lost-click
+defect below was repaired; it is superseded, not passing evidence. A fixed
+six-case diagnostic now qualifies desktop and phone readiness/Duty/Location
+and the exact transporter-search case before another full candidate gate.
+Search assertions now distinguish an HTTP failure from a missing company fixture.
+Neither cause of that earlier search failure is established.
+
+The owner-approved one-device Expo probe was accepted and its receipt delivered;
+the Android notification tray displayed the message. Normal reviewer signout
+revoked the owned active lease and push binding; readback found zero active
+reviewer leases or push bindings. The emulator is off and local web is restored.
+GPS-only background delivery remains unverified. The Android High-accuracy
+request follow-up is prepared and pushed separately at `0108a4ee` (issue #59),
+without a new build or Play upload, pending the owner's next mobile batch.
+The older 145-vehicle capture is explicitly stale after reviewer signout; do not
+apply it. Capture again at the guarded execution boundary and preserve actual
+source timestamps, locations and all compare-and-swap checks.
+
 Keep this record current for the active release. Use the available conversation, owner decisions, specs, and release receipts to reconstruct intent. Never treat an older prompt or an interrupted implementation as the final decision. Use plain language and link to the exact work or evidence. Keep credentials, tester identities, private data, and session details in protected operator records.
 
 ## Before the first release build
@@ -16,9 +59,15 @@ Keep this record current for the active release. Use the available conversation,
 
 ## Current release baseline
 
-- Web and main are `4d68dcdee5e677220c9eda1f996b682af8d0595c`. The published Netlify deploy is `6b142bb6c0cf9b59044efc67`, and the hosted schema ledger is at 327. Keep this published deploy locked until the reviewed production release is explicitly approved and published.
-- Android 1.3.2 (version code 15) is the current Internal and Closed testing baseline. The prepared 1.4.0/code 16 cohort is not yet published; its source, artifact, installed and Play gates are tracked below.
-- About's duplicate install buttons were removed in the local `f4e9b63` cohort. Existing desktop navigation and phone More installation actions remain; this is not a newly required About redesign or proof of production publication.
+As of December 9, 2026, the pilot source was merged in [PR #56](https://github.com/falmata-tech/loadgistic/pull/56) as `1ec213bfb2cb49b9b2dbd04fc0cf472fcfe6fda4`. The exact released source is its parent `91780f1791b96cfbc6e0636eb680b3e081873d11`; `production` still points there while the new protected-main CI run finishes. The released web deploy `6b1790393f5f217abe25ea7b` is published and locked at loadgistic.com. Canonical health is ready with no blockers, public pages load, and unauthenticated private API calls are denied. See `.local/release-20261206/WEB_B2_RELEASE_CLOSEOUT.json` in the operator checkout. Do not call the merge commit published until production ref and Netlify readbacks confirm it.
+
+Hosted migrations 328–344 were applied and independently read back on December 8; schema version 344 and `ACTIVE_HEALTHY` were independently confirmed on December 9. Hosted Capacity, profile, business-sharing, team and duty controls are disabled; both Tracking demo controls are disarmed. Separate GPS motion is enabled. Existing Netlify cron wrappers can still wake but these nonlocation database lanes cannot advance. Remove unnecessary wakeups in a reviewed later release without restarting the data simulators. The attempted 145-vehicle example refresh was **not** committed: its compare-and-swap guard correctly rejected seven newer location observations. A fresh bounded capture and rehearsal is still needed after native reviewer testing ends. Preserve those live observations and every nonlocation guard. Existing example data remains; do not describe it as a completed release-time refresh.
+
+Android 1.4.0/code 16 is active on Internal and was installed from Google Play with the expected signing certificate and executable bytes. On December 9 the same bundle was read back as **available to selected Closed Alpha testers**, with Ethiopia and the United States targeted and the existing Loadgistic 12-person list selected. Play-installed guest map, filters, and English/Afaan Oromo Tracking entry were checked. The saved reviewer session restored on the installed build; Android granted background location and notification permissions, and the driver's Phone location controls, notification inbox and fresh camera entry opened. Background GPS delivery, push delivery and submitted proof acceptance were not completed in the recorded session. See `.local/release-prep-20261206/mobile/release16/4e5801b42cd2/signing16/PLAY16_TRACK_PUBLICATION_RESULT.json` for the initial submission and the dated console readback in the operator checkout.
+
+The exact PR-head CI run [47981685795](https://github.com/falmata-tech/loadgistic/actions/runs/47981685795) passed every required job. Protected-main run [48434069067](https://github.com/falmata-tech/loadgistic/actions/runs/48434069067) is the separate post-merge gate; record its terminal result before calling the ordinary promotion path restored. The daily security-advisor workflow had failed with `ADVISOR_READ_HTTP_401` because its prior seven-day token expired. The owner authorized replacement; a new Loadgistic-only seven-day token with Project Settings Read and Advisors Read was stored directly in the GitHub Actions secret. Manual monitor run [48436744259](https://github.com/falmata-tech/loadgistic/actions/runs/48436744259) passed both the advisor and anonymous Data API jobs. Renew that restricted token before its next expiry; never suppress the monitor.
+
+The former `4d68dcde` web, schema 327 and Android code 15 entries below are historical preparation snapshots. Apply the release-scope and screenshot checks above to the next candidate, not to those old baselines.
 
 ### Historical baseline before the current publication
 

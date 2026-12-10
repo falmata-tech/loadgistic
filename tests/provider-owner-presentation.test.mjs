@@ -23,10 +23,16 @@ import {CAPACITY_FILTER_CHOICES,capacityFilterRecord,canonicalCapacityFilters} f
 
 // Run the actual presentation/submit handlers. Database authority, HTTP adapters,
 // native rendering and browser pixels have their own focused checks.
-function runtime(){
- const stores=new Map();let slots=[],cursor=0;
+function runtime({trackEffects=false}={}){
+ const stores=new Map(),pendingEffects=[];let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){},useId:()=> 'scoped-field'};
+ if(trackEffects)hooks.useEffect=(callback,deps)=>{
+  const state=slots,index=cursor++,previous=state[index];
+  if(!previous||!deps||deps.some((value,index)=>value!==previous.deps?.[index])){
+   state[index]={deps};pendingEffects.push(()=>{previous?.cleanup?.();state[index].cleanup=callback();});
+  }
+ };
  Object.assign(React,hooks);
  const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','FileText','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','SubmittedDocuments','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
  const common={useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}}),DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
@@ -35,7 +41,7 @@ function runtime(){
  function compile(path,ports={}){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={},args={...common,...ports};if(/\bconst styles\s*=/.test(source))delete args.styles;new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/children`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  common.WorkspaceTaskPane=compile('apps/mobile/src/components/workspace-task.tsx',{useEffect:callback=>callback()}).WorkspaceTaskPane;
- return{compile,render:(component,props={})=>resolve(React.createElement(component,props))};
+ return{compile,render:(component,props={})=>resolve(React.createElement(component,props)),flushEffects(){while(pendingEffects.length)pendingEffects.shift()();}};
 }
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 const find=(tree,type,match=()=>true)=>nodes(tree).find(node=>node.type===type&&match(node));
@@ -323,7 +329,7 @@ test('native fleet defaults to List and Map uses the same scoped filtered roster
 });
 
 test('restricted web employees review duty before confirming it, without a capacity editor',()=>{
- const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',RouteStops:'RouteStops',useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel}).DriverCapacityHome;
+ const view=runtime({trackEffects:true}),screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',RouteStops:'RouteStops',useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel}).DriverCapacityHome;
  const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},driver_location:{lat:9,lng:39,radius:20,area:'Approximate area',updatedAt:'2026-10-15'}};
  const props={vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'OFF_DUTY'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0};
  const render=()=>view.render(screen,props);
@@ -334,6 +340,9 @@ test('restricted web employees review duty before confirming it, without a capac
  assert.equal(find(tree,'CapacityForm'),undefined);
  assert.equal(find(tree,'form'),undefined);
  assert.ok(button(tree,'Location'));
+ assert.equal(button(tree,'Duty status').props.disabled,true);assert.equal(button(tree,'Location').props.disabled,true);
+ button(tree,'Duty status').props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined);
+ view.flushEffects();tree=render();assert.equal(button(tree,'Duty status').props.disabled,false);assert.equal(button(tree,'Location').props.disabled,false);
  button(tree,'Duty status').props.onClick();tree=render();
  assert.equal(button(tree,'Available').props.disabled,true);
  props.capacities=[{vehicle_id:'truck',status:'EMPTY',availability_geometry:'ROUTE',current_route_points:[{lat:9,lng:39,label:'A'},{lat:10,lng:40,label:'B'}]}];
@@ -344,13 +353,14 @@ test('restricted web employees review duty before confirming it, without a capac
 
 test('retired Manual is unselected, hides its point and cannot resume duty without GPS or Phone',()=>{
  for(const source of ['MANUAL','MANUAL_ADMIN',null]){
-  const view=runtime(),screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',RouteStops:'RouteStops',useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel}).DriverCapacityHome;
+  const view=runtime({trackEffects:true}),screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',RouteStops:'RouteStops',useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel}).DriverCapacityHome;
   const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},duty_configuration_available:true,location_selection:{source}};
   const props={vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'OFF_DUTY',location_source:'MANUAL_ADMIN',location_lat:40,location_lng:-105,location_precision_km:5,location_updated_at:'2026-10-15'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0};
   let tree=view.render(screen,props);
   assert.ok(find(tree,'Text',node=>node.props.message==='Choose GPS or Phone'));
   assert.equal(find(tree,'Text',node=>node.props.message==='Manually entered'),undefined);
   assert.equal(find(tree,'CapacityLocationMap'),undefined);assert.deepEqual(find(tree,'PublicCapacityMap').props.items,[]);
+  view.flushEffects();tree=view.render(screen,props);
   find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Duty status')).props.onClick();
   tree=view.render(screen,props);
   assert.equal(find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Available')).props.disabled,true);
@@ -408,12 +418,12 @@ test('native vehicle editing retries only its authoritative read after a saved c
 
 
 test('restricted web Phone refresh is assignment-scoped, pauses for tasks and cannot prime a later Available action',()=>{
- const view=runtime();let observed,refreshes=0,refreshing=false;
+ const view=runtime({trackEffects:true});let observed,refreshes=0,refreshing=false;
  const screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',DriverCapacityLocationEditor:'LocationEditor',RouteStops:'RouteStops',useRouter:()=>({refresh(){refreshes++;}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel,useCapacityPhoneLocation:value=>{observed=value;return {refreshing,refreshLocation:async()=>{}};}}).DriverCapacityHome;
  const vehicle={id:'truck',make:'Make',model:'Model',assigned_driver:{id:'employee'},duty_configuration_available:true,location_selection:{source:'MOBILE'},driver_location:{lat:9,lng:39,radius:10,area:'Approximate area',updatedAt:'2026-10-15'}};
  const props={vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'EMPTY'}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0};
  const render=()=>view.render(screen,props),button=(tree,label)=>find(tree,'button',node=>find(node,'Text',text=>text.props.message===label));
- let tree=render();assert.deepEqual(Object.fromEntries(['vehicleId','driverId','source','canLocate','available','paused','radius'].map(key=>[key,observed[key]])),{vehicleId:'truck',driverId:'employee',source:'MOBILE',canLocate:true,available:true,paused:false,radius:10});
+ let tree=render();view.flushEffects();tree=render();assert.deepEqual(Object.fromEntries(['vehicleId','driverId','source','canLocate','available','paused','radius'].map(key=>[key,observed[key]])),{vehicleId:'truck',driverId:'employee',source:'MOBILE',canLocate:true,available:true,paused:false,radius:10});
  observed.onSaved({lat:9.1,lng:39.1,radius:10,area:'Fresh area',updatedAt:'now'},true);assert.equal(refreshes,1);
  // A background location result is never the explicit off-duty first fix.
  props.capacities=[{vehicle_id:'truck',status:'OFF_DUTY'}];tree=render();assert.equal(observed.available,false);
@@ -429,13 +439,13 @@ test('restricted web Phone refresh is assignment-scoped, pauses for tasks and ca
 
 
 test('restricted Driver planned-route map selection opens a read-only review and preserves the map on Close',()=>{
- const view=runtime();let observer;
+ const view=runtime({trackEffects:true});let observer;
  const screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',RouteStops:'RouteStops',useRouter:()=>({refresh(){throw Error('Read-only route review must not write or refresh');}}),useTranslation:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match)),locale:'en'}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel,plannedSpaceSummary,routeReportTime,useCapacityPhoneLocation:value=>{observer=value;return {refreshing:false,refreshLocation:async()=>{}};}}).DriverCapacityHome;
  const points=[{lat:9,lng:39,label:'Adama, Ethiopia'},{lat:10,lng:40,label:'Addis Ababa, Ethiopia'}];
  const vehicle={id:'truck',make:'Make',model:'Model',assigned_driver:{id:'employee'},location_selection:{source:'MOBILE'},driver_location:{lat:9,lng:39,radius:10,area:'Approximate area',updatedAt:'2026-10-15'}};
  const leg={route_id:'future',route_points:points,reserved:25,starts:'2026-12-08T06:00:00Z',ends:'2026-12-08T10:00:00Z',space_updated_at:'2026-12-07T06:00:00Z',inquiries:false};
  const props={vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'PARTIAL',available_percent:35,available_percent_reported_at:'2026-12-07T06:00:00Z',planned_legs:[leg]}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0};
- const render=()=>view.render(screen,props);let tree=render(),map=find(tree,'CapacityLocationMap');const initialRoutes=map.props.additionalRoutes;
+ const render=()=>view.render(screen,props);let tree=render();view.flushEffects();tree=render();let map=find(tree,'CapacityLocationMap');const initialRoutes=map.props.additionalRoutes;
  assert.equal(observer.paused,false);map.props.onSelectSignal('PLANNED');tree=render();const dialog=find(tree,'CapacityEditDialog');assert.ok(dialog,'visible planned lane has a real review destination');assert.equal(dialog.props.title,'Planned route');assert.equal(observer.paused,true);
  const summary=find(dialog,'p',node=>node.props.className==='reviewValue');assert.deepEqual(summary.props.children,['About 25% reserved · 75% expected free']);
  assert.deepEqual(find(dialog,'RouteStops').props,{kind:'leg',routeIndex:0,compact:true,labels:points.map(point=>point.label),children:[]});

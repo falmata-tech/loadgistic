@@ -1,6 +1,6 @@
 # Loadgistic handoff for the dedicated marketing agent
 
-Baseline reviewed December 4, 2026. The web release is `82a4a03`. The walkthrough references the next candidate’s Discover Transporters and Dispatch Vehicles labels. Check [release progress](../PROGRESS.md) and the installed Android version before filming them. An Android build under Play review is a separate artifact from the published website. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
+Baseline refreshed December 9, 2026. The published website uses pilot source `91780f17` and the Discover Transporters and Dispatch Vehicles labels below. Android 1.4.0/code 16 is active on Internal and available to selected Closed Alpha testers in Ethiopia and the United States. Check [release progress](../PROGRESS.md) and the actual Play-installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
 
 **For the marketing agent.** Read this guide for product, access and capture context. The owner’s campaign brief supplies the actual assignment, desired deliverables and distribution. Learn the audience’s work in the app before writing a script. Use the walkthroughs to reproduce the relevant scene in the correct role, then show the owner what the scene can support.
 
@@ -40,12 +40,12 @@ Before editing records, confirm the actual web API target, schema and fixture in
 
 ### Local role roster and login
 
-In the next source batch, Discover lets visitors hide or show example profiles
+In the published pilot source, Discover lets visitors hide or show example profiles
 on their current device. When signed in, the same control updates **Hide example
 accounts** in Account and carries the choice across Discover, Dispatch, Featured,
 and partner lists. Leave examples visible when rehearsing a populated fixture.
-Active Tracking and existing connections keep their saved state. Confirm whether
-the capture target has this control before recording it as a live feature.
+Active Tracking and existing connections keep their saved state. Confirm the
+control in the actual capture target before recording it.
 
 Open `/login` or **Sign in**, enter the selected fixture’s local email, request the code, open the matching new message in Mailpit, then enter that code in the app. The code is newly issued each time. Use normal email sign-in. The optional local fixture-password path is behind an explicit development flag and is unnecessary for filming. The maintained setup also supports alternate alias mappings. If a listed address fails, verify the local fixture mapping or create a scoped synthetic account rather than retrying different real identities.
 
@@ -103,7 +103,7 @@ About has no inline install buttons. Installation is a navigation task: use the 
 | Discover a fleet | Transport Network → **Discover Transporters** at `/?view=directory` → Search or Filters → fleet pin or result → fleet card → vehicle → preferred corridor → transporter profile `/@handle` → return. | On web, Filters opens over the current map and list. Open the provider beside the map on desktop and inside the focused detail on phone. The fleet marker stays at the published base, and a selected vehicle shows its preferred corridor. Fleets and independent drivers use distinct markers or clusters. For a signed-in web visit to Dispatch, browser Back returns to the directory's last map position, search, and applied filters. |
 | Discover an independent driver | Search by finished profile name, @handle, city or published vehicle type → driver marker → driver card → vehicle where available. | The driver and their vehicle have separate pins. The driver is anchored to the base town and a revealed vehicle can use a preferred corridor's midpoint. Fleet employees appear in their assigned vehicle context. |
 | Filter services | Set provider type, base city, reviewed account documents, fleet size, connected brokers or completed deliveries. Try preferred service coverage and vehicle types offered. Apply the draft to update the map. In an empty result, clear the search separately from the service filters. | Filters describe the provider or its published service coverage. For origin and destination, both must match one published preferred service corridor or area. Capacity percentages, current routes, and live location belong in dispatch. |
-| Inspect a provider | Eligible providers appear automatically in the next release. From a published full profile, open `/@handle` and view chosen contact details, verification facts, coverage, vehicles and shipment stars. For a basic listing, show the handle and town when available. | Example actions can lead to signup. Display a real contact channel only when the provider chose to publish it and capture rights are appropriate. Reviews may have written feedback in the workflow. Public provider profiles show rolling stars from the latest ten eligible reviews. |
+| Inspect a provider | Eligible providers appear automatically in the published pilot source. From a published full profile, open `/@handle` and view chosen contact details, verification facts, coverage, vehicles and shipment stars. For a basic listing, show the handle and town when available. | Example actions can lead to signup. Display a real contact channel only when the provider chose to publish it and capture rights are appropriate. Reviews may have written feedback in the workflow. Public provider profiles show rolling stars from the latest ten eligible reviews. |
 | Preview dispatch | Open `/?view=private` while signed out. With a signed-in account, use **Explore example vehicles** from a workspace for the read-only preview. Choose an example vehicle, inspect its location and routes, and open an available trip photo. Use **Sign in** at the top or **Dispatch Vehicle** on the selected example vehicle to enter the business workflow. | Example space, trips, and photos are illustrative. Sample actions lead to the user's own workspace. |
 | Other public pages | `/featured`, `/about`, `/install`, `/privacy`, `/terms`, `/delete-account`, and `/track`. | Featured is a scheduled programme with eligible providers and identified sponsor placements. Say a TikTok stream is live only if the screen actually confirms that status. Use About for company details and policy pages for help footage. Public SEO and share previews support discovery, not private workspace access. |
 | Android beta | **Get it on Google Play** opens `/install?view=android-testing` in the web shell. | The program invites up to 100 testers to help improve shipment tracking and transport coordination on Android. Applicants use their Google Play Gmail address. Show the request confirmation and explain that selected testers receive an invitation by email. The beta page also offers **Continue in browser** to open the web home: discovery, vehicle and partner management, dispatch and shipment Tracking follow the same account, verification and connection rules there. The separate **Install from your browser** action is a browser-install shortcut. Do not present web access as background-phone-location or native-push parity. |
@@ -268,11 +268,12 @@ installed 320dp Android review and return to the same custom map position. Final
 signed/Play-installed acceptance and publication are separate. A reserved
 percentage is an estimate, not loaded cargo.
 
-For the local candidate's browser phone-location task, permission or reporting
+For the browser phone-location task, permission or reporting
 failures show their recovery instruction beside **Retry location** inside
 **Current location**. Show the saved approximate radius and actual reporting
 state; an unsuccessful or throttled retry is not a newly saved location. This
-repair is locally qualified and awaits the coordinated release.
+repair is in the published web source; native background reporting still needs
+its own installed-app acceptance.
 
 In the provider's Tracking workspace, open an older shipment by paging through history or searching its exact Tracking reference. If testing a negotiated GPS interruption scenario, open Support from the exact case. Keep the case reference attached to the conversation when the user writes their own message.
 
@@ -283,8 +284,8 @@ only the promotional introduction so the map stays visible above the sheet.
 Closing or applying filters restores that introduction. The same map remains
 mounted. Browser and installed 320dp Android debug-runtime qualification pass
 on the local R6 candidate, including Close/Apply restoration and preservation
-of the map position. Signed/Play-installed qualification and publication remain separate
-release steps.
+of the map position. Code 16 is Play-installed on Internal and its guest map and
+filter layout were checked; the build is available to selected Closed testers.
 
 Guest entry uses **Tracking ID** plus **Tracking code**. Use the privately issued
 opaque ID and its code; a public `LGT-…` shipment reference is not that ID and
@@ -292,7 +293,8 @@ grants no access. Opening the owner's shared link asks only for the code.
 The agreed terminology is restored locally in `9206255e`. Actual web journeys
 and installed Android English/Oromo entry checks pass, including code-only
 entry from a shared link. Existing keyboard/footer/Go behavior and access rules
-are preserved. This is not yet live or Play-published. Do not use the earlier
+are preserved. This wording is in the published web source and Play-installed
+Internal build. Do not use the earlier
 **Tracking link** label in new copy.
 
 The earlier local `40979fce`
@@ -433,3 +435,9 @@ These additions are verified in the local candidate. Do not describe them as
 released until the release record identifies the deployed web version and the
 installed Android artifact. Use the latest populated local records for captures;
 retain the single page-level example disclosure and the actual photo timestamps.
+
+December 9 web preparation fixes early clicks on restricted Driver Home: Duty
+status and Location wait for hydration, then open their existing saved review
+and location editor. Desktop and 320px phone browser checks pass. This is local
+source qualification, not a statement that the production web or Android app
+has changed; no source-selection, consent or publication permission changes.

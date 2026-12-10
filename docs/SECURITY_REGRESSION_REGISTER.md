@@ -1,5 +1,35 @@
 # Security failures we must not repeat
 
+## NR-93 — Transitive audit findings need measured runtime reachability
+
+The December 10 advisory update expanded three css-what affected ranges through
+8.0.0; the held 6.2.2 dependency newly failed the mobile audit gate on PR58.
+The gate correctly stopped. npm's transitive labels include css-select,
+react-native-svg and lucide-react-native; these labels alone do not establish
+which parser code is in the compiled Android application.
+
+Official advisories describe [selector scope escape/CSS injection](https://github.com/advisories/GHSA-4x64-245j-54h4),
+[parser stack exhaustion](https://github.com/advisories/GHSA-2xp8-p559-r942) and
+[serializer stack exhaustion](https://github.com/advisories/GHSA-9j36-46c5-8qff).
+All are fixed in 8.1.0. No patched-version or deployment claim follows here.
+
+The existing R7 and fresh current-source Android maps contain zero css-what,
+css-select or react-native-svg/css modules. SvgXml is present. Installed
+react-native-svg 15.15.4 moved CSS-aware components to its separate `/css` entry;
+the application's main-entry static SVG/XML usage does not import that path.
+This optional dependency is not build tooling. Its three exact IDs are reviewed
+only for one audited/installed `node_modules/css-what` 6.2.2 path with complete
+absence of every css-what runtime copy. Unknown IDs, version/path drift and any
+bundled parser fail closed. Raw audit remains visible and optional exclusions
+are reported separately from tooling. No package/lock/app-runtime input changed.
+
+Evidence: `apps/mobile/tests/dependency-review.test.mjs`, the fresh source-map
+and audit disposition under the isolated worktree's ignored
+`apps/mobile/.local/css-what-review/`. Owner: mobile dependency maintainer.
+Next action: qualify a compatible upstream patched dependency separately;
+repeat the actual export check on every candidate. Importing the optional SVG
+CSS entry requires remediation/review, not reuse of this absence disposition.
+
 ## NR-92 — Business activation retained an earlier verification policy
 
 The December 6 owner decision requires three current business reviews. The

@@ -7,6 +7,31 @@ import {spawnSync} from 'node:child_process';
 import {createBrowserFailureArtifact} from '../scripts/ci-browser-shard.mjs';
 import {selectedCases,validateBinding,inspectReport,outputDirectory,generatedConfig,snapshotGeneratedMetadata,restoreGeneratedMetadata,createServerCounters,mapInspectionRecords,fleetPublicationRecords} from '../scripts/ci-focused-browser.mjs';
 const sha='a'.repeat(40),env={GITHUB_REPOSITORY:'falmata-tech/loadgistic',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/diagnose/browser-cases/current',GITHUB_SHA:sha,DIAG_CANDIDATE_SHA:sha};
+test('verification diagnosis qualifies exactly the repaired desktop and phone task',()=>{
+ const rows=selectedCases('verification-submit');assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(row=>row.project),['desktop-chromium','mobile-chromium']);
+ assert.ok(rows.every(row=>row.file==='verification-submission.spec.ts'));
+ assert.equal(selectedCases('post-release-cases').length,6);
+ assert.equal(selectedCases('all-current').length,10);
+ assert.match(generatedConfig('/candidate','verification-submit'),/workers:1,retries:0,repeatEach:1/);
+});
+test('post-release diagnosis selects the three failed workflows and hydrated first actions only',()=>{
+ const rows=selectedCases('post-release-cases');assert.equal(rows.length,6);
+ assert.deepEqual(rows.map(row=>[row.file,row.project]),[
+  ...['desktop-chromium','mobile-chromium'].map(project=>['restricted-driver-hydration.spec.ts',project]),
+  ['driver-manual-capacity-location.spec.ts','desktop-chromium'],
+  ...['desktop-chromium','mobile-chromium'].map(project=>['restricted-driver-location-refresh.spec.ts',project]),
+  ['transporter-search.spec.ts','desktop-chromium']
+ ]);
+ assert.equal(selectedCases('all-current').length,10);
+ assert.match(generatedConfig('/candidate','post-release-cases'),/workers:1,retries:0,repeatEach:1/);
+});
+test('route paint diagnosis runs only the exact failing phone journey',()=>{
+ const rows=selectedCases('route-paint-phone');assert.equal(rows.length,1);
+ assert.equal(rows[0].file,'smoke.spec.ts');assert.equal(rows[0].project,'mobile-chromium');
+ assert.equal(rows[0].title,'map clusters dense capacity and keeps truck and overlapping signal dialogs within the viewport');
+ assert.match(generatedConfig('/candidate','route-paint-phone'),/workers:1,retries:0,repeatEach:1/);
+});
 function report(){const rows=selectedCases('all-current');return {suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:10,skipped:0,unexpected:0,flaky:0},errors:[]};}
 test('strict current cohort expands lost template parameters to ten cases across six files',()=>{assert.equal(selectedCases('all-current').length,10);assert.equal(new Set(selectedCases('all-current').map(row=>row.file)).size,6);assert.equal(selectedCases('business-policy-phone').length,2);assert.throws(()=>selectedCases('smoke.spec.ts; echo denied'),/SELECTOR_DENIED/);assert.throws(()=>selectedCases('__proto__'),/SELECTOR_DENIED/);});
 test('binding permits only exact clean candidate on own diagnosis branch',()=>{assert.equal(validateBinding(env,sha,''),true);for(const change of [{GITHUB_REPOSITORY:'someone/fork'},{GITHUB_EVENT_NAME:'pull_request'},{GITHUB_REF:'refs/heads/main'},{GITHUB_REF:'refs/heads/diagnose/browser-cases/../main'},{DIAG_CANDIDATE_SHA:'b'.repeat(40)},{PLAYWRIGHT_BASE_URL:'https://loadgistic.com'},{PLAYWRIGHT_PORT:'443'}])assert.equal(validateBinding({...env,...change},sha,''),false);assert.equal(validateBinding(env,'b'.repeat(40),''),false);assert.equal(validateBinding(env,sha,' M tests/file'),false);});

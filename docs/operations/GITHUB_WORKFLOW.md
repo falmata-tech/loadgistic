@@ -4,6 +4,79 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 9 — finish the prior refresh before testing a stale target
+
+Run48460419640 passed13 jobs; its one browser failure was reproduced by
+holding a successful verification submission's RSC refresh until after the
+next synthetic target was retired. The refreshed subject list cleared that
+now-invalid draft, so native required-field validation prevented the intended
+POST/403 assertion. Use the visible authoritative post-save pending-documents
+state as the next test phase's precondition, retaining the actual server denial
+and UI/data checks. Qualify the fixed desktop/phone diagnostic before another
+full matrix. Registry audits must be refreshed at that final push boundary,
+including unchanged-runtime candidates. The earlier local replay alone did
+not establish the CI cause or authorize reruns/publication.
+
+## December 9 — avoid doomed downstream runner work
+
+A mobile runtime audit failed on newly updated css-what advisories after its
+native checks and export passed. Browser shards, Featured jobs and the container
+now require both validation and the independent mobile boundary to succeed.
+They remain required on a healthy candidate; release-ready still rejects every
+failed or skipped dependency. This prevents downstream work after a known early
+mobile failure without dropping tests, changing protection or broadening the
+audit policy. It does not make validation faster or claim measured cost savings.
+
+## December 9 — follow-up diagnostic before full CI
+
+Run 48447650414 passed seven browser shards and the other primary gates; three
+shard-3 cases passed their one local replay. Its single controlled retry was
+cancelled when a genuine web pre-hydration lost-click defect was reproduced and
+repaired. Qualify the fixed six-case `post-release-cases` diagnostic before
+pushing the replacement full candidate. Do not treat the cancelled attempt or
+the earlier PR gate as a successful gate for the changed source.
+
+## December 9 — return to normal protected delivery
+
+The frozen pilot source `91780f17` passed every required PR check in run
+[47981685795](https://github.com/falmata-tech/loadgistic/actions/runs/47981685795).
+PR #56 was merged with history preserved as `1ec213bf`; its separate main CI
+run [48434069067](https://github.com/falmata-tech/loadgistic/actions/runs/48434069067)
+must finish before the normal production-source workflow can advance. The
+published Netlify deploy is still locked at source `91780f17` until an exact
+new-source deploy is reviewed. Do not disable branch protection or use the
+one-release exception for a later candidate.
+
+The failed intermediate CI runs and two cancelled superseded runs were not
+evidence that the final code failed. The final frozen run took 40.1 wall minutes:
+validation 12.0, then the slowest isolated browser shard 27.2. The eight shards
+remain separately isolated; increasing their concurrency or skipping security
+setup without measured guard parity would increase risk and can increase runner
+usage. For the next candidate, finish the prompt/branch inventory, local source
+and focused browser checks, then push one frozen candidate and wait for the full
+matrix. Diagnose the exact failed case once before another push. The daily
+security-advisor monitor had a separate HTTP 401 credential failure because its
+seven-day token expired. The owner authorized a replacement limited to
+Loadgistic, Project Settings Read and Advisors Read. Manual run
+[48436744259](https://github.com/falmata-tech/loadgistic/actions/runs/48436744259)
+passed both advisor and Data API guard jobs. Renew the token before expiry;
+do not suppress the monitor or replace it with an unrestricted account token.
+
+The separate main run failed, and its single failed-job retry cleared the old
+cases but exposed the phone map overview assertion. Focused run 48445680169
+reproduced it without the full matrix: the SVG path existed but had zero painted
+length. Overview fixtures must have enough geographic span to remain visible
+beside their other fitted signals. The marker CSS check also reproduced an empty
+style read during live icon replacement; use the rendering-aware CSS assertion.
+Keep the actual painted-route, layout and touch-target requirements. Qualify
+these repairs with the fixed diagnostic case before another full candidate run.
+The repaired phone case passed run
+[48446743356](https://github.com/falmata-tech/loadgistic/actions/runs/48446743356)
+with one worker and zero retries; the whole diagnostic job took 4m50s. This is
+diagnosis evidence, not a substitute for the cleanup PR's full release gate.
+Old PRs #52 and #55 are closed as superseded; issue #57 retains the one small
+button opacity follow-up. Dependabot PRs remain separate from this release.
+
 ## December 7 — stop alternating whole-job retries
 
 The final `5f5edad` run and its single controlled failed-job retry failed different
