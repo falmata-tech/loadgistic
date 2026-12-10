@@ -44,7 +44,10 @@ test('web transporter search coalesces issued work, composes text safely and cle
 
 test('web transporter profiles remain independent of applied truck filters until Show trucks',async({page},info)=>{
  test.setTimeout(90000);await page.setViewportSize({width:320,height:844});
- const available=await page.request.get('/api/capacity-search');expect(available.ok()).toBe(true);const profile=(await available.json()).items.find((item:{kind:string})=>item.kind==='COMPANY');expect(Boolean(profile)).toBe(true);
+ const available=await page.request.get('/api/capacity-search');
+ expect(available.status(),'Capacity-search fixture HTTP status').toBe(200);
+ const profile=(await available.json()).items.find((item:{kind:string})=>item.kind==='COMPANY');
+ expect(profile,'The fixture search page must include a company profile').toBeTruthy();
  const searches:string[]=[],errors:string[]=[];page.on('request',request=>{const url=new URL(request.url());if(url.pathname==='/api/capacity-search')searches.push(url.search);});page.on('pageerror',error=>errors.push(error.name));
  await page.goto('/?view=private');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
  const drawer=page.getByRole('complementary',{name:'Transporter search',exact:true}),input=drawer.getByRole('searchbox',{name:'Search transporters',exact:true});

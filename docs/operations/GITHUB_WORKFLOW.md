@@ -4,6 +4,15 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 9 — follow-up diagnostic before full CI
+
+Run 48447650414 passed seven browser shards and the other primary gates; three
+shard-3 cases passed their one local replay. Its single controlled retry was
+cancelled when a genuine web pre-hydration lost-click defect was reproduced and
+repaired. Qualify the fixed seven-case `post-release-cases` diagnostic before
+pushing the replacement full candidate. Do not treat the cancelled attempt or
+the earlier PR gate as a successful gate for the changed source.
+
 ## December 9 — return to normal protected delivery
 
 The frozen pilot source `91780f17` passed every required PR check in run

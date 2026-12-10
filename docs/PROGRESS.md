@@ -1,5 +1,29 @@
 # Current work and release status
 
+## December 9 — bounded follow-up qualification
+
+Cleanup candidate `a1d0bd22` passed validation, mobile, container, Featured and
+seven of eight browser shards in run 48447650414. The three failed desktop
+journeys (restricted Duty, restricted Location/Edit and transporter search)
+all passed one local replay with zero retries. The single controlled failed-job
+retry was cancelled after the separate reproducible pre-hydration lost-click
+defect below was repaired; it is superseded, not passing evidence. A fixed
+seven-case diagnostic now qualifies desktop and phone readiness/Duty/Location
+and the exact transporter-search case before another full candidate gate.
+Search assertions now distinguish an HTTP failure from a missing company fixture.
+Neither cause of that earlier search failure is established.
+
+The owner-approved one-device Expo probe was accepted and its receipt delivered;
+the Android notification tray displayed the message. Normal reviewer signout
+revoked the owned active lease and push binding; readback found zero active
+reviewer leases or push bindings. The emulator is off and local web is restored.
+GPS-only background delivery remains unverified. The Android High-accuracy
+request follow-up is prepared and pushed separately at `0108a4ee` (issue #59),
+without a new build or Play upload, pending the owner's next mobile batch.
+The older 145-vehicle capture is explicitly stale after reviewer signout; do not
+apply it. Capture again at the guarded execution boundary and preserve actual
+source timestamps, locations and all compare-and-swap checks.
+
 ## December 9 — restricted Driver Home hydration repair prepared
 
 A separate local browser diagnosis held seven external Next scripts on fresh

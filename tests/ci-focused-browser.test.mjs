@@ -7,6 +7,15 @@ import {spawnSync} from 'node:child_process';
 import {createBrowserFailureArtifact} from '../scripts/ci-browser-shard.mjs';
 import {selectedCases,validateBinding,inspectReport,outputDirectory,generatedConfig,snapshotGeneratedMetadata,restoreGeneratedMetadata,createServerCounters,mapInspectionRecords,fleetPublicationRecords} from '../scripts/ci-focused-browser.mjs';
 const sha='a'.repeat(40),env={GITHUB_REPOSITORY:'falmata-tech/loadgistic',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/diagnose/browser-cases/current',GITHUB_SHA:sha,DIAG_CANDIDATE_SHA:sha};
+test('post-release diagnosis selects the three failed workflows and hydrated first actions only',()=>{
+ const rows=selectedCases('post-release-cases');assert.equal(rows.length,7);
+ assert.deepEqual(rows.map(row=>[row.file,row.project]),[
+  ...['restricted-driver-hydration.spec.ts','driver-manual-capacity-location.spec.ts','restricted-driver-location-refresh.spec.ts'].flatMap(file=>['desktop-chromium','mobile-chromium'].map(project=>[file,project])),
+  ['transporter-search.spec.ts','desktop-chromium']
+ ]);
+ assert.equal(selectedCases('all-current').length,10);
+ assert.match(generatedConfig('/candidate','post-release-cases'),/workers:1,retries:0,repeatEach:1/);
+});
 test('route paint diagnosis runs only the exact failing phone journey',()=>{
  const rows=selectedCases('route-paint-phone');assert.equal(rows.length,1);
  assert.equal(rows[0].file,'smoke.spec.ts');assert.equal(rows[0].project,'mobile-chromium');
