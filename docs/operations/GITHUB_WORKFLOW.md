@@ -4,6 +4,34 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 9 — return to normal protected delivery
+
+The frozen pilot source `91780f17` passed every required PR check in run
+[47981685795](https://github.com/falmata-tech/loadgistic/actions/runs/47981685795).
+PR #56 was merged with history preserved as `1ec213bf`; its separate main CI
+run [48434069067](https://github.com/falmata-tech/loadgistic/actions/runs/48434069067)
+must finish before the normal production-source workflow can advance. The
+published Netlify deploy is still locked at source `91780f17` until an exact
+new-source deploy is reviewed. Do not disable branch protection or use the
+one-release exception for a later candidate.
+
+The failed intermediate CI runs and two cancelled superseded runs were not
+evidence that the final code failed. The final frozen run took 40.1 wall minutes:
+validation 12.0, then the slowest isolated browser shard 27.2. The eight shards
+remain separately isolated; increasing their concurrency or skipping security
+setup without measured guard parity would increase risk and can increase runner
+usage. For the next candidate, finish the prompt/branch inventory, local source
+and focused browser checks, then push one frozen candidate and wait for the full
+matrix. Diagnose the exact failed case once before another push. The daily
+security-advisor monitor had a separate HTTP 401 credential failure because its
+seven-day token expired. The owner authorized a replacement limited to
+Loadgistic, Project Settings Read and Advisors Read. Manual run
+[48436744259](https://github.com/falmata-tech/loadgistic/actions/runs/48436744259)
+passed both advisor and Data API guard jobs. Renew the token before expiry;
+do not suppress the monitor or replace it with an unrestricted account token.
+Old PRs #52 and #55 are closed as superseded; issue #57 retains the one small
+button opacity follow-up. Dependabot PRs remain separate from this release.
+
 ## December 7 — stop alternating whole-job retries
 
 The final `5f5edad` run and its single controlled failed-job retry failed different
