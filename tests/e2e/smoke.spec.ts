@@ -91,20 +91,28 @@ async function expectPaintedCapacityRoute(signal:Locator,timeout=5_000){
   const deadline=Date.now()+timeout;
   await expect(signal).toBeAttached({timeout});
   await expect.poll(()=>signal.evaluateAll(elements=>{
-    if(elements.length!==1)return false;
+    if(elements.length!==1)return {singlePath:false};
     const path=elements[0];
-    if(!(path instanceof SVGGeometryElement)||!path.isConnected||!(path.getTotalLength()>0))return false;
+    if(!(path instanceof SVGGeometryElement)||!path.isConnected)return {connectedPath:false};
     const map=path.closest('.leaflet-container'),matrix=path.getScreenCTM(),style=getComputedStyle(path);
     const strokeWidth=parseFloat(style.strokeWidth);
-    if(!map||!matrix||style.visibility!=='visible'||style.display==='none'||style.stroke==='none'
-      ||!(strokeWidth>0)||!(Number(style.strokeOpacity)>0)||!(Number(style.opacity)>0))return false;
+    if(!map||!matrix)return {mapTransform:false};
     // A horizontal or vertical SVG centerline has a zero axis, even when painted.
     const bounds=path.getBoundingClientRect(),viewport=map.getBoundingClientRect();
     const strokeX=strokeWidth*Math.hypot(matrix.a,matrix.c)/2,strokeY=strokeWidth*Math.hypot(matrix.b,matrix.d)/2;
-    return viewport.width>0&&viewport.height>0
-      &&bounds.right+strokeX>viewport.left&&bounds.left-strokeX<viewport.right
-      &&bounds.bottom+strokeY>viewport.top&&bounds.top-strokeY<viewport.bottom;
-  }),{timeout:Math.max(1,deadline-Date.now()),message:'The current route has a painted SVG stroke within the map'}).toBe(true);
+    return {
+      singlePath:true,connectedPath:true,mapTransform:true,
+      nonemptyPath:path.getTotalLength()>0,
+      visiblePaint:style.visibility==='visible'&&style.display!=='none'&&style.stroke!=='none'
+        &&strokeWidth>0&&Number(style.strokeOpacity)>0&&Number(style.opacity)>0,
+      usableMap:viewport.width>0&&viewport.height>0,
+      horizontalIntersection:bounds.right+strokeX>viewport.left&&bounds.left-strokeX<viewport.right,
+      verticalIntersection:bounds.bottom+strokeY>viewport.top&&bounds.top-strokeY<viewport.bottom
+    };
+  }),{timeout:Math.max(1,deadline-Date.now()),message:'The current route has a painted SVG stroke within the map'}).toMatchObject({
+    singlePath:true,connectedPath:true,mapTransform:true,nonemptyPath:true,visiblePaint:true,
+    usableMap:true,horizontalIntersection:true,verticalIntersection:true
+  });
 }
 
 test('public entry makes capacity immediately usable without an account',async({page}:{page:any})=>{

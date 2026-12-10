@@ -115,6 +115,7 @@ function failureLine(result,file){
 }
 
 const layoutKeys={
+ 'smoke.spec.ts':{booleans:['singlePath','connectedPath','mapTransform','nonemptyPath','visiblePaint','usableMap','horizontalIntersection','verticalIntersection'],pixels:[]},
  'truck-profile-layout.spec.ts':{booleans:['peopleSideBySide','peopleStacked','docsSideBySide'],pixels:['horizontalOverflow','verticalOverflow']},
  'public-map-shell-layout.spec.ts':{booleans:['navigationClear','headerClear','withinViewport','toolsContained','sessionClear','sessionMapContained','usableMap','noDocumentOverflow'],pixels:[]}
 };
