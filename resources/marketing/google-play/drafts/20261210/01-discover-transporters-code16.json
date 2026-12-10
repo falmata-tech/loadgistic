@@ -1,0 +1,15 @@
+{
+  "state": "REPLACEMENT_PREPARED_NOT_UPLOADED",
+  "package": "com.loadgistic.app",
+  "versionName": "1.4.0",
+  "versionCode": 16,
+  "source": "Unmodified retained Play-installed emulator screenshot play16-cold-launch.png",
+  "workflow": "Anonymous Discover Transporters map",
+  "reason": "Current app says Filters; current Console screenshot still says Directory filters.",
+  "width": 1080,
+  "height": 2400,
+  "sha256": "458b2192c8ce31414d63b8fd1503d2ba52f70f3277af25a7d4dce0980747d8f3",
+  "newCaptureMade": false,
+  "retouched": false,
+  "nextCandidateParityRequired": true
+}

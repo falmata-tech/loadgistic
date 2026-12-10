@@ -20,7 +20,7 @@ the full uploaded dimensions or original-byte identity.
 
 | Current image | Decision for next installed candidate |
 | --- | --- |
-| Discover Transporters | Keep the workflow; recapture a clear, current discovery view. Existing tab labels and distinct driver/fleet markers are correct. |
+| Discover Transporters | Replace. The uploaded image says Directory filters; Play-installed code16 says Filters. Tab labels and driver/fleet marker roles remain correct. |
 | Dispatch preview | Keep the workflow; recapture using current managed examples and a useful selected vehicle. |
 | Vehicle filters | Replace. The existing pills lack the selection checkboxes visible in the installed code16 controls. Filter meaning is correct, visual styling is older. |
 | Guest Tracking entry | Keep the workflow and capture a clean settled screen. The actual uploaded preview already correctly says Tracking ID and Tracking code. |
@@ -31,11 +31,12 @@ Consider adding a driver or fleet-management screenshot if it improves the
 listing's coverage. Capture real screens from the final installed candidate;
 an illustration must not be presented as an actual app screenshot.
 
-An [unmodified code16 filter screenshot](../../resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16.png)
-is prepared as the immediate replacement reference. Its provenance records
+An [unmodified code16 Discovery screenshot](../../resources/marketing/google-play/drafts/20261210/01-discover-transporters-code16.png)
+and [unmodified code16 filter screenshot](../../resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16.png)
+are prepared as immediate replacement references. Their provenance records
 1080 × 2400 dimensions, the Play-installed baseline and original-byte hash.
-No new capture or retouching was performed. Recheck it against the next installed
-candidate before using it; replace it if that screen changes.
+No new capture or retouching was performed. Recheck each against the next installed
+candidate before use; replace any image whose screen changes.
 
 ## Proposed marketing changes
 
