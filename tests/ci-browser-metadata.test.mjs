@@ -92,3 +92,35 @@ test('health marker counters are bounded and do not infer full server health',()
  const row=safeBrowserProcessHealth({status:0,stderr:'[WebServer] ⚠ Server is approaching the used memory threshold, restarting...\n'.repeat(110)},1);
  assert.equal(row.observedNextDevMemoryRestartCount,100);assert.equal(row.observedNextReadyCount,0);assert.equal(row.coverage,'CAPTURED_WRAPPER_STREAMS_ONLY');assert.equal(row.heapBytes,undefined);
 });
+
+test('bounded map zoom phases distinguish readiness, action, camera change and settlement',()=>{
+ for(const [phase,max] of [['RADIUS_CLOSE_IN',7],['AFTER_DISMISSAL_IN',0],['RADIUS_WIDE_OUT',11]])for(const stage of ['READY','CLICK','CHANGED','SETTLED']){
+  const step={title:`map zoom: ${phase} attempt=${max}`,error:{},steps:[{title:`map zoom: ${stage}`,error:{message:'PRIVATE_SENTINEL'},transform:'PRIVATE_COORDINATES'}]};
+  const result={steps:[{title:'wrapper',steps:[step]}]};
+  assert.deepEqual(safeBrowserCaseMetadata({file:'map-clarity.spec.ts'},result).operationPhase,{kind:'MAP_ZOOM',phase,direction:phase==='RADIUS_WIDE_OUT'?'OUT':'IN',attempt:max,stage});
+  assert.equal(safeBrowserCaseMetadata({file:'other.spec.ts'},result).operationPhase,undefined);
+ }
+});
+test('public provider operation retains only fixed phase and reviewed viewport widths',()=>{
+ for(const width of [320,390,1280]){
+  const result={steps:[{title:`public card: PROVIDER_PROJECTION_GET width=${width}`,error:{message:'BROWSER_API_REQUEST_GET_FAILED_ECONNRESET'}}]};
+  assert.deepEqual(safeBrowserCaseMetadata({file:'public-card-presentation.spec.ts'},result).operationPhase,{kind:'PUBLIC_CARD',phase:'PROVIDER_PROJECTION_GET',viewportWidth:width});
+ }
+});
+test('operation metadata rejects unknown phases, bounds, suffixes and successful steps',()=>{
+ for(const title of ['map zoom: RADIUS_CLOSE_IN attempt=8','map zoom: AFTER_DISMISSAL_IN attempt=1','map zoom: RADIUS_WIDE_OUT attempt=12','map zoom: PRIVATE attempt=0','map zoom: RADIUS_WIDE_OUT attempt=0 PRIVATE_SENTINEL','map zoom: RADIUS_WIDE_OUT attempt=-1']){
+  assert.equal(safeBrowserCaseMetadata({file:'map-clarity.spec.ts'},{steps:[{title,error:{}}]}).operationPhase,undefined);
+ }
+ for(const title of ['public card: PROVIDER_PROJECTION_GET width=321','public card: PRIVATE width=320','public card: PROVIDER_PROJECTION_GET width=320 PRIVATE_SENTINEL'])assert.equal(safeBrowserCaseMetadata({file:'public-card-presentation.spec.ts'},{steps:[{title,error:{}}]}).operationPhase,undefined);
+ assert.equal(safeBrowserCaseMetadata({file:'map-clarity.spec.ts'},{steps:[{title:'map zoom: RADIUS_WIDE_OUT attempt=0'}]}).operationPhase,undefined);
+});
+
+test('operation phases survive artifact and CI output without raw step details',()=>{
+ const file='map-clarity.spec.ts',title='capacity detail scroll leaves camera still and map zoom resumes after dismissal';
+ const result={status:'failed',retry:0,steps:[{title:'map zoom: RADIUS_WIDE_OUT attempt=2',error:{message:'PRIVATE_SENTINEL'},steps:[{title:'map zoom: CHANGED',error:{},transform:'PRIVATE_COORDINATES'}]}]};
+ const report={suites:[{file,specs:[{title,file,line:106,tests:[{projectName:'mobile-chromium',status:'unexpected',results:[result]}]}]}],stats:{expected:0,skipped:0,unexpected:1,flaky:0}};
+ const artifact=createBrowserFailureArtifact('PLAYWRIGHT_FAILED',6,report);let output='';reportBrowserShardFailure('PLAYWRIGHT_FAILED',6,report,text=>output+=text);
+ assert.deepEqual(artifact.cases[0].operationPhase,{kind:'MAP_ZOOM',phase:'RADIUS_WIDE_OUT',direction:'OUT',attempt:2,stage:'CHANGED'});
+ assert.match(output,/"operationPhase":\{"kind":"MAP_ZOOM"/);
+ for(const secret of ['PRIVATE_SENTINEL','PRIVATE_COORDINATES'])assert.equal((JSON.stringify(artifact)+output).includes(secret),false);
+});

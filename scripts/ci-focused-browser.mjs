@@ -34,7 +34,9 @@ const postReleaseCases=Object.freeze([
 ]);
 const localeAndCapacity=Object.freeze([
  entry('tracking-location-controls','Driver selects Tracking privacy radius with truthful cooldown and foreground-only updates',[desktop,phone]),
- entry('public-card-presentation','native Capacity facts remain readable while details close and selected exit preserves applied filters',[desktop,phone])
+ entry('public-card-presentation','native Capacity facts remain readable while details close and selected exit preserves applied filters',[desktop,phone]),
+ entry('public-card-presentation','native Featured account and transporter cards retain real facts and destinations in readable bounded groups',[desktop,phone]),
+ entry('map-clarity','capacity detail scroll leaves camera still and map zoom resumes after dismissal',[desktop,phone])
 ]);
 export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-four':'map-and-fleet-four','route-paint-phone':'route-paint-phone','post-release-cases':'post-release-cases','verification-submit':'verification-submit','locale-and-capacity':'locale-and-capacity'});
 export function selectedCases(selector){

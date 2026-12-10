@@ -41,6 +41,25 @@ test('request proxy preserves receiver, body/options, cookie ownership and the b
  assert.equal(proxy.storageState(),request.cookies);
 });
 
+test('only verified local API calls default to fresh connections with zero transport retries',async()=>{
+ const calls=[],request={get:async(url,options)=>{calls.push({url,options});return {status:200};}};
+ const proxy=scopeLocalRequest(request,()=>defaultLocalTestIP,'http://127.0.0.1:3100');
+ for(const url of ['/api/health','http://localhost:8084/api/health','http://127.0.0.1:55321/rest/v1/example']){
+  const options={headers:{Accept:'application/json'},maxRetries:3};
+  await proxy.get(url,options);assert.equal(calls.at(-1).options.headers.Connection,'close');assert.equal(calls.at(-1).options.maxRetries,0);
+  assert.deepEqual(options,{headers:{Accept:'application/json'},maxRetries:3});
+ }
+ for(const header of ['Connection','connection','CONNECTION']){
+  await proxy.get('/api/health',{headers:{[header]:'keep-alive'}});
+  assert.equal(calls.at(-1).options.headers[header],'keep-alive');assert.equal(Object.keys(calls.at(-1).options.headers).filter(name=>name.toLowerCase()==='connection').length,1);
+ }
+ for(const url of ['https://loadgistic.com/api/health','http://localhost.evil:3100/api','http://localhost:3101/api','http://127.0.0.2:3100/api','//foreign.example/api']){
+  await proxy.get(url,{headers:{Accept:'application/json'}});assert.deepEqual(calls.at(-1).options.headers,{Accept:'application/json'});
+ }
+ const route={request:()=>({url:()=> 'http://127.0.0.1:3100/api/health',headers:()=>({Accept:'application/json'})}),continue:options=>options};
+ assert.equal(scopeLocalRoute(route,()=>defaultLocalTestIP).continue().headers.Connection,undefined);
+});
+
 test('request transport failures reject once with only the wrapped method and a fixed reason',async()=>{
  const secrets=['SENTINEL_COOKIE_VALUE','SENTINEL_BEARER_TOKEN','sentinel-contact@example.test','SENTINEL_BODY_VALUE','SENTINEL_CAUSE_VALUE'];
  const url=`http://127.0.0.1:3100/api/private?token=${secrets[1]}`;
@@ -112,4 +131,13 @@ test('route adapter preserves receivers, cookies, mocks and options while applyi
  wrapped.continue({url:'//foreign.example/api',headers:{Accept:'image/png','X-Forwarded-For':ip}});assert.deepEqual(calls.at(-1).options.headers,{Accept:'image/png'});
  wrapped.fallback({url:'/api/health',headers:{'x-forwarded-for':'127.0.0.249'}});assert.equal(calls.at(-1).options.headers['x-forwarded-for'],'127.0.0.249');
  const mock={status:503,json:{error:'synthetic'}};assert.equal(wrapped.fulfill(mock),mock);assert.equal(wrapped.request(),request);
+});
+
+test('header preparation failures retain the same sanitized error boundary',async()=>{
+ let calls=0;const request={get(){calls++;}};
+ const options=Object.defineProperty({},'headers',{get(){throw new Error('PRIVATE_HEADER_SENTINEL');}});
+ await assert.rejects(scopeLocalRequest(request,()=>defaultLocalTestIP,'http://127.0.0.1:3100').get('/api/health',options),error=>{
+  assert.equal(error.message,'BROWSER_API_REQUEST_GET_FAILED_UNKNOWN');assert.equal(String(error.stack).includes('PRIVATE_HEADER_SENTINEL'),false);return true;
+ });
+ assert.equal(calls,0);
 });

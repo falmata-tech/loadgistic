@@ -63,11 +63,16 @@ test('Expo shard8 selects only the two failed phone cases and leaves the old coh
  assert.equal(inspectReport(value,'expo-shard8-phone'),null);
  value.suites[0].specs[0].tests[0].projectName='desktop-chromium';assert.equal(inspectReport(value,'expo-shard8-phone'),'CASE_SET_DRIFT');
 });
-test('locale and capacity diagnosis requires both exact journeys on desktop and phone',()=>{
+test('locale and capacity diagnosis retains its original four cases plus Featured and settled map zoom',()=>{
  const rows=selectedCases('locale-and-capacity');
- assert.deepEqual(rows.map(row=>[row.file,row.project]),['tracking-location-controls.spec.ts','public-card-presentation.spec.ts'].flatMap(file=>['desktop-chromium','mobile-chromium'].map(project=>[file,project])));
+ assert.deepEqual(rows,[
+  ['tracking-location-controls.spec.ts','Driver selects Tracking privacy radius with truthful cooldown and foreground-only updates'],
+  ['public-card-presentation.spec.ts','native Capacity facts remain readable while details close and selected exit preserves applied filters'],
+  ['public-card-presentation.spec.ts','native Featured account and transporter cards retain real facts and destinations in readable bounded groups'],
+  ['map-clarity.spec.ts','capacity detail scroll leaves camera still and map zoom resumes after dismissal']
+ ].flatMap(([file,title])=>['desktop-chromium','mobile-chromium'].map(project=>({file,title,project}))));
  const config=generatedConfig('/candidate','locale-and-capacity');assert.match(config,/workers:1,retries:0,repeatEach:1/);
- const exact={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:4,skipped:0,unexpected:0,flaky:0},errors:[]};
+ const exact={suites:[{specs:rows.map(row=>({file:row.file,title:row.title,tests:[{projectName:row.project,status:'expected',results:[{status:'passed',retry:0}]}]}))}],stats:{expected:8,skipped:0,unexpected:0,flaky:0},errors:[]};
  assert.equal(inspectReport(exact,'locale-and-capacity'),null);
  exact.stats.skipped=1;assert.equal(inspectReport(exact,'locale-and-capacity'),'ZERO_SKIP_SINGLE_PASS_REQUIRED');
  exact.stats.skipped=0;exact.suites[0].specs.pop();assert.equal(inspectReport(exact,'locale-and-capacity'),'CASE_SET_DRIFT');

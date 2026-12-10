@@ -56,7 +56,7 @@ test('native Featured account and transporter cards retain real facts and destin
   const vehicles=page.getByRole('link',{name:'Explore example vehicles',exact:true});expect(await vehicles.count()).toBe(truck.available?1:0);if(truck.available)await expect(vehicles).toHaveAttribute('href',`/?view=example&provider=${encodeURIComponent(truck.handle)}`);
   await close.click();await expect(vehicles).toHaveCount(0);await tile.click();
   await page.getByRole('link',{name:'Transporter profile',exact:true}).last().click();
-  const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}?view=map`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();expect(provider.trucks).toEqual([]);await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
+  const provider=await test.step(`public card: PROVIDER_PROJECTION_GET width=${width}`,async()=>{const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}?view=map`);expect(providerResponse.ok()).toBe(true);const value=await providerResponse.json();expect(value.trucks).toEqual([]);return value;});await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
   await expect(page.getByText('Example profile',{exact:true})).toHaveCount(provider.exampleAccount?1:0);
   if(provider.exampleAccount&&provider.youtubeId){
    await page.getByRole('button',{name:'Cover video',exact:true}).click();
