@@ -29,6 +29,19 @@ Loadgistic, Project Settings Read and Advisors Read. Manual run
 [48436744259](https://github.com/falmata-tech/loadgistic/actions/runs/48436744259)
 passed both advisor and Data API guard jobs. Renew the token before expiry;
 do not suppress the monitor or replace it with an unrestricted account token.
+
+The separate main run failed, and its single failed-job retry cleared the old
+cases but exposed the phone map overview assertion. Focused run 48445680169
+reproduced it without the full matrix: the SVG path existed but had zero painted
+length. Overview fixtures must have enough geographic span to remain visible
+beside their other fitted signals. The marker CSS check also reproduced an empty
+style read during live icon replacement; use the rendering-aware CSS assertion.
+Keep the actual painted-route, layout and touch-target requirements. Qualify
+these repairs with the fixed diagnostic case before another full candidate run.
+The repaired phone case passed run
+[48446743356](https://github.com/falmata-tech/loadgistic/actions/runs/48446743356)
+with one worker and zero retries; the whole diagnostic job took 4m50s. This is
+diagnosis evidence, not a substitute for the cleanup PR's full release gate.
 Old PRs #52 and #55 are closed as superseded; issue #57 retains the one small
 button opacity follow-up. Dependabot PRs remain separate from this release.
 

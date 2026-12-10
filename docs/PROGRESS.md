@@ -9,7 +9,14 @@ API denials passed. PR #56 merged that exact released source into protected
 `main` as `1ec213bf`. Its PR-head CI passed every required job; separate
 post-merge main CI run 48434069067 failed. One controlled failed-job retry
 cleared the original cases but failed a different mobile current-route paint
-assertion in `smoke.spec.ts`. Its focused reproduction remains open. The production branch
+assertion in `smoke.spec.ts`. Focused run 48445680169 reproduced a zero-length
+painted path. The overview test now selects a route with sufficient geographic
+span relative to the other fitted signals, and its marker-color assertion
+waits through a live icon replacement instead of inspecting a detached node.
+The repaired case passed locally on desktop and phone, then passed focused CI
+run 48446743356 with one worker and zero retries in a 4m50s job. The full
+cleanup PR remains a separate required gate.
+The production branch
 still points at the released source until the normal green-main promotion.
 
 Hosted schema migration ledger 344 was verified again on December 9, and the
@@ -21,6 +28,12 @@ lanes cannot advance. The planned
 newer location observations. Rebuild its bounded packet after the native review
 session; preserve all live observations and guards. This is an open example-data
 follow-up, not a reason to restart the stopped simulators.
+
+A new read-only packet in `.local/release-20261206/api/generation-ready-20261209-current`
+confirmed the identical 145 identities and captured protected beforeimages.
+Guarded rehearsal, apply, verify and scoped recovery SQL are prepared; none has
+been applied to hosted production. Refresh that capture again at the actual
+execution boundary rather than using its older observations after CI.
 
 Android code 16 is active on Internal testing, and the exact signed build was
 installed from Play and checked for identity, guest maps, filters and Tracking
