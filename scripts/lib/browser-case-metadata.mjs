@@ -57,6 +57,43 @@ function assertionScalars(result){
  }
  return null;
 }
+function requestFailure(result){
+ for(const error of [result?.error,...(Array.isArray(result?.errors)?result.errors.slice(0,8):[])]){
+  if(typeof error?.message!=='string'||error.message.length>160)continue;
+  // Only the existing local request wrapper's complete sanitized message is
+  // accepted. Never parse raw Playwright requests, URLs, headers or suffixes.
+  const match=/^(?:Error: )?BROWSER_API_REQUEST_(GET|POST|PUT|PATCH|DELETE|HEAD|FETCH)_FAILED_(ECONNRESET|ECONNREFUSED|EPIPE|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|TIMEOUT|ABORTED|UNKNOWN)$/.exec(error.message);
+  if(match)return {method:match[1],reason:match[2]};
+ }
+ return null;
+}
+// Only reviewed operation names can leave the retained Playwright step tree.
+// Never retain arbitrary step titles, transforms, URLs or request identifiers.
+function operationPhase(file,result){
+ const queue=Array.isArray(result?.steps)?result.steps.slice(0,32).map(step=>({step,depth:0})):[];
+ let seen=0;
+ while(queue.length&&seen++<128){
+  const {step,depth}=queue.shift();
+  if(!step||typeof step!=='object'||Array.isArray(step))continue;
+  if(step.error&&typeof step.error==='object'&&!Array.isArray(step.error)&&typeof step.title==='string'){
+   if(file==='map-clarity.spec.ts'){
+    const match=/^map zoom: (RADIUS_CLOSE_IN|AFTER_DISMISSAL_IN|RADIUS_WIDE_OUT) attempt=([0-9]|1[01])$/.exec(step.title);
+    if(match){
+     const part=Array.isArray(step.steps)?step.steps.slice(0,8).find(child=>child?.error&&['map zoom: READY','map zoom: CLICK','map zoom: CHANGED','map zoom: SETTLED'].includes(child.title)):null;
+     const phase=match[1],attempt=Number(match[2]);
+     if((phase==='RADIUS_CLOSE_IN'&&attempt>7)||(phase==='AFTER_DISMISSAL_IN'&&attempt!==0))return null;
+     return {kind:'MAP_ZOOM',phase,direction:phase==='RADIUS_WIDE_OUT'?'OUT':'IN',attempt,stage:part?part.title.slice('map zoom: '.length):'UNKNOWN'};
+    }
+   }
+   if(file==='public-card-presentation.spec.ts'){
+    const match=/^public card: (PROVIDER_PROJECTION_GET) width=(320|390|1280)$/.exec(step.title);
+    if(match)return {kind:'PUBLIC_CARD',phase:match[1],viewportWidth:Number(match[2])};
+   }
+  }
+  if(depth<6&&Array.isArray(step.steps))queue.push(...step.steps.slice(0,32).map(child=>({step:child,depth:depth+1})));
+ }
+ return null;
+}
 export function safeBrowserCaseMetadata(test,result,source){
  const row={},path=Array.isArray(test.titlePath)?test.titlePath:[];
  if(typeof test.caseId==='string'&&/^[0-9a-f]{20}-[0-9a-f]{20}$/.test(test.caseId)&&['desktop-chromium','mobile-chromium'].includes(test.project)&&path.every(x=>typeof x==='string')){
@@ -70,6 +107,8 @@ export function safeBrowserCaseMetadata(test,result,source){
  if(Number.isSafeInteger(result?.duration)&&result.duration>=0&&result.duration<=3_600_000)row.durationMs=result.duration;
  if(Number.isSafeInteger(result?.retry)&&result.retry>=0&&result.retry<=10)row.retry=result.retry;
  const assertion=assertionScalars(result);if(assertion)row.assertion=assertion;
+ const request=requestFailure(result);if(request)row.requestFailure=request;
+ const phase=operationPhase(test.file,result);if(phase)row.operationPhase=phase;
  return row;
 }
 

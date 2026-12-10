@@ -1,0 +1,18 @@
+{
+  "state": "RAW_CAPTURE_RETAINED_FINAL_SELECTION_USES_RGB_EXPORT",
+  "package": "com.loadgistic.app",
+  "versionName": "1.4.0",
+  "versionCode": 16,
+  "source": "Unmodified retained Play-installed emulator screenshot play16-dispatch-filters.png",
+  "workflow": "Anonymous Dispatch Vehicles filters",
+  "width": 1080,
+  "height": 2400,
+  "sha256": "f490f3a9f0995b7611c2cac2e0acc21ee99f703b997bb9bc1be7e52ba9c0a812",
+  "newCaptureMade": false,
+  "retouched": false,
+  "nextCandidateParityRequired": true,
+  "publicationState": "Google review/quick checks pending; no storefront publication claimed.",
+  "finalListingExport": "resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16-rgb.png",
+  "finalListingSha256": "cf274d4cc81b3ca795337c67a1b9e0f4e74cfa9a56bbd92dd0adda95edc94ed0",
+  "visiblePixelsUnchanged": true
+}

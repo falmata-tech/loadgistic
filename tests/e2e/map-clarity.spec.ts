@@ -117,12 +117,17 @@ test('capacity detail scroll leaves camera still and map zoom resumes after dism
  const location=page.getByRole('button',{name:'Current Location',exact:true});
  await expect(location).toBeVisible();
  const map=page.locator('.leaflet-proxy'),zoom=()=>map.evaluate((el:HTMLElement)=>el.style.transform);
- const changeZoom=async(direction:'in'|'out')=>{
+ const changeZoom=async(direction:'in'|'out',phase:'RADIUS_CLOSE_IN'|'AFTER_DISMISSAL_IN'|'RADIUS_WIDE_OUT',attempt=0)=>test.step(`map zoom: ${phase} attempt=${attempt}`,async()=>{
+  const control=page.locator(`.leaflet-control-zoom-${direction}`);
+  await test.step('map zoom: READY',async()=>{
+   await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
+   await expect(control).toHaveAttribute('aria-disabled','false');
+  });
   const before=await zoom();
-  await page.locator(`.leaflet-control-zoom-${direction}`).click();
-  await expect.poll(zoom).not.toBe(before);
-  await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);
- };
+  await test.step('map zoom: CLICK',async()=>{await control.click();});
+  await test.step('map zoom: CHANGED',async()=>{await expect.poll(zoom).not.toBe(before);});
+  await test.step('map zoom: SETTLED',async()=>{await expect(page.locator('.leaflet-zoom-anim')).toHaveCount(0);});
+ });
  // The initial camera frames every future trip as well as the current vehicle.
  // Keep the tested point in view as a person would, before zooming at map centre.
  const pin=page.locator('.capacity-truck-map-marker.selected');
@@ -132,7 +137,7 @@ test('capacity detail scroll leaves camera still and map zoom resumes after dism
   return {x:map.left+map.width*.5,y:map.top+map.height*.5,dx:map.left+map.width/2-pin.left+parseFloat(style.marginLeft),dy:map.top+map.height/2-pin.top+parseFloat(style.marginTop)};
  });
  await page.mouse.move(pan.x,pan.y);await page.mouse.down();await page.mouse.move(pan.x+pan.dx,pan.y+pan.dy,{steps:12});await page.waitForTimeout(180);await page.mouse.up();
- for(let attempt=0;attempt<8&&!await radius.count();attempt++)await changeZoom('in');
+ for(let attempt=0;attempt<8&&!await radius.count();attempt++)await changeZoom('in','RADIUS_CLOSE_IN',attempt);
  await expect(radius).toHaveAttribute('stroke-width','2');
  await expect(radius).toHaveAttribute('fill-opacity','0.09');
  await expect(radius).not.toHaveClass(/leaflet-interactive/);
@@ -143,11 +148,12 @@ test('capacity detail scroll leaves camera still and map zoom resumes after dism
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const before=await zoom();const box=await panel.boundingBox();await page.mouse.move(box.x+30,box.y+55);await page.mouse.wheel(0,180);await page.waitForTimeout(400);expect(await zoom()).toBe(before);
  await panel.getByRole('button',{name:'Close map signal details'}).click();await expect(panel).toHaveCount(0);await expect(location).toBeFocused();
- await page.locator('.leaflet-control-zoom-in').click();await expect.poll(zoom).not.toBe(before);
+ // The proxy changes at zoom animation start; await completion before another action.
+ await changeZoom('in','AFTER_DISMISSAL_IN');await expect.poll(zoom).not.toBe(before);
  await location.click();await expect(panel).toHaveClass(/location/);
  await page.screenshot({path:path.join(captures,`${info.project.name}-signal-detail.png`),scale:'css'});
  await panel.getByRole('button',{name:'Close map signal details'}).click();
- for(let attempt=0;attempt<12&&await radius.count();attempt++)await changeZoom('out');
+ for(let attempt=0;attempt<12&&await radius.count();attempt++)await changeZoom('out','RADIUS_WIDE_OUT',attempt);
  await expect(radius).toHaveCount(0);
  await expect(circle).toHaveCount(0);
  await expect(location).toBeVisible();

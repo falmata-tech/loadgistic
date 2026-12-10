@@ -56,7 +56,7 @@ test('native Featured account and transporter cards retain real facts and destin
   const vehicles=page.getByRole('link',{name:'Explore example vehicles',exact:true});expect(await vehicles.count()).toBe(truck.available?1:0);if(truck.available)await expect(vehicles).toHaveAttribute('href',`/?view=example&provider=${encodeURIComponent(truck.handle)}`);
   await close.click();await expect(vehicles).toHaveCount(0);await tile.click();
   await page.getByRole('link',{name:'Transporter profile',exact:true}).last().click();
-  const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}?view=map`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();expect(provider.trucks).toEqual([]);await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
+  const provider=await test.step(`public card: PROVIDER_PROJECTION_GET width=${width}`,async()=>{const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}?view=map`);expect(providerResponse.ok()).toBe(true);const value=await providerResponse.json();expect(value.trucks).toEqual([]);return value;});await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
   await expect(page.getByText('Example profile',{exact:true})).toHaveCount(provider.exampleAccount?1:0);
   if(provider.exampleAccount&&provider.youtubeId){
    await page.getByRole('button',{name:'Cover video',exact:true}).click();
@@ -96,7 +96,15 @@ test('native Featured board and detail fit an English 320px phone',async({page},
 });
 
 test('native Capacity facts remain readable while details close and selected exit preserves applied filters',async({page},info)=>{
- test.setTimeout(150_000);const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');expect(response.ok()).toBe(true);const payload=await response.json(),signal=payload.items.find((item:{current_signal_geometry_visible?:boolean;assigned_driver_portrait_url?:string})=>item.current_signal_geometry_visible!==false&&item.assigned_driver_portrait_url)||payload.items.find((item:{current_signal_geometry_visible?:boolean})=>item.current_signal_geometry_visible!==false);expect(signal).toBeTruthy();const errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
+ test.setTimeout(150_000);
+ const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
+ expect(response.status()).toBe(200);
+ const payload=await response.json();
+ expect(Array.isArray(payload.items)).toBe(true);
+ const eligible=payload.items.filter((item:{current_signal_geometry_visible?:boolean})=>item.current_signal_geometry_visible!==false);
+ expect(eligible.length).toBeGreaterThan(0);
+ const signal=eligible.find((item:{assigned_driver_portrait_url?:string})=>item.assigned_driver_portrait_url)||eligible[0];
+ const errors:string[]=[];page.on('pageerror',error=>errors.push(error.name));
  const percent=availableSpacePercent(signal.status,signal.available_percent,signal.available_percent_reported_at);
  const configurationLabel=signal.cargo_configuration;
  const hasLocation=signal.location_lat!=null&&signal.location_lng!=null&&['GPS','TELEMATICS','MOBILE','DEVICE_OBSCURED','EXAMPLE'].includes(signal.location_source);

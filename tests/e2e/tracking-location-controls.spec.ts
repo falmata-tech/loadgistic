@@ -80,6 +80,8 @@ test('Driver selects Tracking privacy radius with truthful cooldown and foregrou
       await page.setViewportSize({width:320,height:844});
       const om:Record<string,string>=JSON.parse(readFileSync('src/lib/i18n/messages/om.json','utf8'));
       await page.locator('.language-picker select').selectOption('om');
+      await expect(page.locator('html')).toHaveAttribute('lang','om');
+      await expect(page.locator('.language-picker select')).toBeEnabled();
       await auditOpenTrackingProgress(page);await auditOpenShipmentTask(page,'Current location');
       const translated=page.getByRole('dialog',{name:om['Current location'],exact:true});
       await expect(translated.getByRole('alert')).toHaveText(om['Allow location for this site, then try again.']);
@@ -88,7 +90,10 @@ test('Driver selects Tracking privacy radius with truthful cooldown and foregrou
       await page.screenshot({path:info.outputPath('tracking-permission-guidance-om-320.png'),scale:'css'});
       await translated.getByRole('button',{name:om['Close'],exact:true}).click();
       await page.getByRole('dialog',{name:om['Tracking update'],exact:true}).getByRole('button',{name:om['Close'],exact:true}).click();
-      await page.locator('.language-picker select').selectOption('en');await page.setViewportSize(originalViewport);
+      await page.locator('.language-picker select').selectOption('en');
+      await expect(page.locator('html')).toHaveAttribute('lang','en');
+      await expect(page.locator('.language-picker select')).toBeEnabled();
+      await page.setViewportSize(originalViewport);
       await auditOpenTrackingProgress(page);await auditOpenShipmentTask(page,'Current location');
     }
     const retryReply=page.waitForResponse((response:any)=>response.url().endsWith(`/api/provider-shipments/${shipment.id}/location`));

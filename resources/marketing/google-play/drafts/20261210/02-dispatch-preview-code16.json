@@ -1,0 +1,18 @@
+{
+  "state": "RAW_CAPTURE_RETAINED_FINAL_SELECTION_USES_RGB_EXPORT",
+  "package": "com.loadgistic.app",
+  "versionName": "1.4.0",
+  "versionCode": 16,
+  "source": "Unmodified retained Play-installed screenshot play16-dispatch-filter-system-back.png",
+  "workflow": "Anonymous Dispatch Vehicles map after filter dismissal with system Back",
+  "reason": "Full-size existing Console image retains the obsolete bottom signup CTA; installed16 uses the current introduction and no footer.",
+  "width": 1080,
+  "height": 2400,
+  "sha256": "319557e4e5039c30b26bce316b2b248bb29107c012d9f103641c8a88dc0ba044",
+  "newCaptureMade": false,
+  "retouched": false,
+  "nextCandidateParityRequired": true,
+  "finalListingExport": "resources/marketing/google-play/drafts/20261210/02-dispatch-preview-code16-rgb.png",
+  "finalListingSha256": "eca73bb848c7c82c417503434cc393f31a7ec6a25ee37574cd195c4033397123",
+  "visiblePixelsUnchanged": true
+}

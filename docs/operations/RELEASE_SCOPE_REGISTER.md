@@ -1,5 +1,34 @@
 # Release scope and decisions
 
+## December 10 — follow-up after the approved cleanup's main gate
+
+The owner approved e6136877 and PR58 merged as 4aebe035 without a tree change.
+Main run 48480967305 failed an initial Capacity API precondition; its single
+controlled failed-job retry passed that case and failed Tracking after a locale
+switch. Publication stays locked to 91780f17; no further retry or gate exception
+is authorized by this follow-up.
+
+The new candidate changes tests/CI diagnostics only: wait for language commitment
+before locale-sensitive Tracking helpers, separate Capacity API preconditions,
+retain only fixed sanitized request method/reason and add a four-case focused
+desktop/phone check before broad CI. Controlled stale-locale reproduction fails
+before the fix and passes after it; final normal Tracking and Capacity cases
+each pass2/2. Original CI causality for both failures remains bounded by the
+retained evidence. No app, API, schema, credentials, locks or native build input
+changes are included. See current PROGRESS and issue60.
+
+Completed hosted refresh 344 (145 existing identities; 144 new current reports;
+one preserved inactive; two private reviewers) remains separate. No reapply or
+new generation is part of this test repair. Source approval must be refreshed
+for the final immutable candidate under the existing owner-only release rule.
+
+The owner's Play listing/graphic request is prepared on the held mobile branch
+at d6ba5e0f, together with the previously held GPS-only accuracy correction.
+That branch records the actual listing comparison, one screenshot styling
+replacement, proposed text and a branded 1024 × 500 feature graphic. No store edit,
+review submission or Android rebuild/upload occurred. Keep this work for the
+owner's next mobile batch; it is outside the web-only test candidate.
+
 ## December 10 — exact unused SVG CSS dependency disposition
 
 PR58 mobile tests and Android export passed, then the fresh audit failed on three
@@ -838,3 +867,42 @@ That map-only pass needed no new migration and used schema 339. The subsequent
 Tracking ownership follow-up above installs migration 340 locally. The standard
 Vehicles chooser avoids dependence on Android's painted-marker accessibility
 tree. Production, signed builds and store publication remain held.
+
+## December 10 — finish approved Play listing work
+
+Owner requested completion/publication of the reviewed network graphic and
+improved app description, plus clean local/remote handoff. The listing-only
+change updates canonical assets/export, descriptions and exact screenshot
+inventory. Actual Console copy/assets were read back; Google review remains
+pending. No new Android binary, GPS-only follow-up, hosted schema, credentials,
+track, testers or targeting changed. Full-size parity caught and replaced the
+old Dispatch signup footer in addition to the Discovery label and filter style.
+Use [the listing review](PLAY_LISTING_REVIEW_20261210.md) for exact scope/evidence.
+Keep the separate unresolved main-CI cleanup visible; store submission is not
+evidence that the web candidate was deployed.
+
+## December 10 — remaining CI failure families
+
+The prior PR61 full gate failed native Featured's local provider GET with a
+typed connection reset and the mobile map zoom-change wait. Preserve that
+failure; no retry was issued. The repaired test boundary waits for Leaflet
+settlement and avoids pooled local API sockets without retrying requests or
+changing application behavior. Controlled mechanisms are reproduced; original
+CI causes remain unproven. Eight exact focused cases and full local quality
+pass. The integrated candidate also contains the completed Play listing work.
+Keep full PR/main gates, immutable production artifact checks and final web
+readback distinct from successful listing submission. The held native GPS
+correction is excluded from this source, with no new binary or upload.
+
+The integrated focused run 48538064056 also exposed runner-image drift before
+browser execution: Ubuntu 26.04 lacked required Chromium font packages. Pin all
+five browser-install jobs to Ubuntu 24.04 and retain ordinary dependency install,
+all case/gate counts and no-retry checks. The new workflow regression validates
+all five jobs across CI, focused diagnosis and Operations proof. No app, schema,
+package version or native build changed.
+
+Google Play's later December 10 readback confirms the listing update published,
+with no unsent or in-review changes. The current desktop canonical store link
+returned Not Found, so tester-facing propagation is not claimed. Record the
+publication separately from binary/track availability and retain the original
+submission receipts as timestamped historical evidence.

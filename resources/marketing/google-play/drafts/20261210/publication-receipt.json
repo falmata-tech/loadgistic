@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-10T11:50:37.733438+00:00",
+  "package": "com.loadgistic.app",
+  "locale": "en-US",
+  "state": "GOOGLE_PLAY_CONSOLE_PUBLICATION_CONFIRMED",
+  "consoleLastPublishedDate": "2026-12-10",
+  "notification": "App update published. Users should see changes immediately, but this may take longer.",
+  "unsentChanges": false,
+  "changesInReview": false,
+  "managedPublishing": false,
+  "binaryChanged": false,
+  "androidVersionCode": 16,
+  "canonicalStorefrontCheck": "NOT_FOUND_CURRENT_DESKTOP_ACCOUNT",
+  "testerFacingPropagationConfirmed": false,
+  "testEnrollmentChanged": false,
+  "submissionReceipt": "submission-receipt.json",
+  "scope": [
+    "shortDescription",
+    "fullDescription",
+    "featureGraphic",
+    "phoneScreenshots"
+  ]
+}

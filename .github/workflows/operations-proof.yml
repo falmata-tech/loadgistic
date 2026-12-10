@@ -28,7 +28,8 @@ concurrency:
 jobs:
   proof:
     if: ${{ inputs.case != 'simulator-db' && !(github.event_name == 'push' && startsWith(github.ref, 'refs/heads/diagnose/simulator-db/')) }}
-    runs-on: ubuntu-latest
+    # Keep browser OS dependencies stable across GitHub latest-image changes.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       CI: true
@@ -83,7 +84,8 @@ jobs:
 
   simulator-db:
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.case == 'simulator-db') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/diagnose/simulator-db/')) }}
-    runs-on: ubuntu-latest
+    # Keep browser OS dependencies stable across GitHub latest-image changes.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
       CI: true

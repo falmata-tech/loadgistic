@@ -64,7 +64,14 @@ export function scopeLocalRequest(request,ip,baseURL) {
   const value=Reflect.get(target,key,target);
   if(typeof value!=='function')return value;
   if(requestMethods.has(String(key)))return async(url,options={})=>{
-   try{return await value.call(target,url,{...options,headers:localRequestHeaders(url,options.headers,ip(),baseURL)});}
+   try{
+    const headers=localRequestHeaders(url,options.headers,ip(),baseURL);
+    // Dev-server API sockets can expire between calls. Keep the same context
+    // and cookies, but default verified local API calls to a fresh connection.
+    // Browser routes and explicit caller transport choices remain untouched.
+    if(isLocalTestURL(url,baseURL)&&!Object.keys(headers).some(name=>name.toLowerCase()==='connection'))headers.Connection='close';
+    return await value.call(target,url,{...options,maxRetries:0,headers});
+   }
    catch(error){throw safeRequestFailure(String(key),error);}
   };
   return value.bind(target);
