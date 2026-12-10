@@ -1,5 +1,62 @@
 # Current work and release status
 
+## December 9 — pilot published, protected-main recovery in progress
+
+The owner-approved pilot web release is live at `loadgistic.com`: Netlify deploy
+`6b1790393f5f217abe25ea7b` from `91780f17` is published and locked. The
+canonical health endpoint reports ready/no blockers; public routes and private
+API denials passed. PR #56 merged that exact released source into protected
+`main` as `1ec213bf`. Its PR-head CI passed every required job; separate
+post-merge main CI run 48434069067 failed. One controlled failed-job retry
+cleared the original cases but failed a different mobile current-route paint
+assertion in `smoke.spec.ts`. Its focused reproduction remains open. The production branch
+still points at the released source until the normal green-main promotion.
+
+Hosted schema migration ledger 344 was verified again on December 9, and the
+project reports active/healthy. Capacity, profile, business-sharing, team and
+duty demo controls are off; both Tracking demo controls are disarmed. Separate
+GPS motion remains on. Cron wrappers may still wake, but the stopped nonlocation
+lanes cannot advance. The planned
+145-vehicle refresh did not commit because its exact-state guard caught seven
+newer location observations. Rebuild its bounded packet after the native review
+session; preserve all live observations and guards. This is an open example-data
+follow-up, not a reason to restart the stopped simulators.
+
+Android code 16 is active on Internal testing, and the exact signed build was
+installed from Play and checked for identity, guest maps, filters and Tracking
+entry. The same bundle is submitted to Closed Alpha with Ethiopia/US and the
+existing 12-person list. The December 9 console readback shows code 16
+available to selected Closed testers in Ethiopia and the United States.
+The Play-installed reviewer restored its saved sign-in. Android granted
+background location and notifications; the driver's Phone location controls,
+notification inbox and fresh camera entry opened. Background GPS delivery,
+push delivery and submitted proof acceptance remain unverified. The single postpublication application
+email was accepted by SMTP; inbox arrival was not verified.
+
+Superseded PRs #52 and #55 were closed after their retained work was reconciled
+with #56. The small remaining button-opacity fix is tracked in issue #57.
+Dependency-update PRs remain separate and have not been mixed into this release.
+
+The frozen `91780f17` CI run 47981685795 passed all release jobs in about 40
+minutes. Earlier red runs were on intermediate commits; subsequent pushes
+cancelled two long in-progress runs. Validation takes about 12 minutes, and
+the slowest of eight isolated browser shards takes about 27 minutes after it.
+Keep one local/focused repair loop and one frozen full CI per candidate; retain
+database isolation and security checks. The separate daily security-advisor
+monitor had failed with `ADVISOR_READ_HTTP_401` after its seven-day token
+expired. The owner authorized a new token limited to Loadgistic, Project
+Settings Read and Advisors Read. It was transferred directly into the GitHub
+Actions secret without storing the value locally. Manual run 48436744259
+passed both the advisor and independent Data API jobs. Renew the token before
+its next expiry; keep this monitor visible rather than suppressing it.
+
+The older December 7 checkpoints below describe prepublication preparation.
+
+Superseded marketing handoff PR #52 and mixed sender PR #55 were closed after
+confirming their shipped content. The small remaining button opacity task is
+tracked as [issue #57](https://github.com/falmata-tech/loadgistic/issues/57).
+The other open PRs are Dependabot updates and require their own review.
+
 ## December 7 — measured browser failures and focused harness repair
 
 The owner has explicitly requested publication of the reviewed web, Internal and

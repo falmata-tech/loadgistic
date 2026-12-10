@@ -9,6 +9,16 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Discover Transporters lists eligible transport providers by default and shows full profile details where published. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
 
+Owner decision December 8: keep the Capacity and marketplace/profile data
+simulators stopped in hosted production. The related business-sharing, team,
+duty and Tracking demo lanes are also disabled or disarmed. Their database
+controls were read back on December 9.
+Phone and GPS location simulation has a separate lifecycle and remains available
+for its approved example scope. Do not re-enable a Capacity or marketplace
+simulator as part of routine example refresh, CI repair or a later release.
+The older cadence and scheduler design below is historical and applies only if
+the owner explicitly authorizes those simulators again.
+
 Owner decision December 6: transporter national ID, business licence and location
 verification are encouraged and optional. Preserve the separate proof-of-authority
 safeguard for activating additional Live fleet vehicles. BROKER and enterprise

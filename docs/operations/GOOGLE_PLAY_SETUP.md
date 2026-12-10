@@ -1,5 +1,23 @@
 # Loadgistic Google Play setup
 
+## December 9, 2026 release state
+
+Code 16 (1.4.0) is active on Internal testing and was installed from Play with
+the reviewed signing identity and executable bytes. The same already accepted
+bundle was submitted to Closed Alpha as release 5, with the existing 12-person
+allowlist and Ethiopia/United States targeting unchanged. The last console
+readback on December 9 showed code 16 **available to selected Closed testers**,
+with Ethiopia and the United States targeted and only the Loadgistic 12-person
+list selected. Play-installed guest map, filter and Tracking entry checks passed.
+The saved reviewer session restored on the installed build, Android granted
+background location and notifications, and the driver's Phone location
+controls, notification inbox and fresh camera entry opened. Background GPS
+delivery, push delivery and submitted proof acceptance remain open.
+The signed bundle and track receipt are under the protected
+`.local/release-prep-20261206/mobile/release16/4e5801b42cd2/signing16/`
+operator directory. Do not rebuild or reupload the same artifact to resolve
+Google's review queue.
+
 ## Internal and Closed release workflow
 
 Use the approved 12-person roster for both allowlists. Keep those testers
