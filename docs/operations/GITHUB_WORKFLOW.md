@@ -4,6 +4,16 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 9 — avoid doomed downstream runner work
+
+A mobile runtime audit failed on newly updated css-what advisories after its
+native checks and export passed. Browser shards, Featured jobs and the container
+now require both validation and the independent mobile boundary to succeed.
+They remain required on a healthy candidate; release-ready still rejects every
+failed or skipped dependency. This prevents downstream work after a known early
+mobile failure without dropping tests, changing protection or broadening the
+audit policy. It does not make validation faster or claim measured cost savings.
+
 ## December 9 — follow-up diagnostic before full CI
 
 Run 48447650414 passed seven browser shards and the other primary gates; three

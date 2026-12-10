@@ -613,7 +613,7 @@ jobs:
         run: supabase stop --no-backup
 
   e2e-shards:
-    needs: validate
+    needs: [validate, mobile-internal]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -705,7 +705,7 @@ jobs:
         run: supabase stop --no-backup
 
   featured-prepare:
-    needs: validate
+    needs: [validate, mobile-internal]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -780,7 +780,7 @@ jobs:
           test '${{ needs.featured-prepare.result }}' = 'success'
 
   container:
-    needs: validate
+    needs: [validate, mobile-internal]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
