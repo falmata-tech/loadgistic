@@ -435,3 +435,11 @@ These additions are verified in the local candidate. Do not describe them as
 released until the release record identifies the deployed web version and the
 installed Android artifact. Use the latest populated local records for captures;
 retain the single page-level example disclosure and the actual photo timestamps.
+
+December 9 follow-up: an isolated Android source change requests High accuracy for
+the existing consented background task so GPS can be used without Wi-Fi/cell
+location. It retains approximate sharing and the existing reporting cadence.
+This is prepared source only: it does not fix already-installed Play code 16 or
+prove rural, physical-phone or battery behavior. Do not claim GPS-only background
+reliability until the future installed build is checked. See
+[mobile validation limits](../MOBILE_IMPLEMENTATION.md).

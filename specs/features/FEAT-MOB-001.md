@@ -1532,3 +1532,26 @@ And no server credential or web runtime is added to the Android artifact.
 Verification: the mobile CI job's clean installs, type/lint/unit gates and actual
 Android export/runtime dependency review. Root-only dependency availability on a
 developer machine is not clean-install evidence.
+
+## December 9 — Android background provider priority follow-up
+
+References: BASE-SEC-001, BASE-DEP-001. This is source preparation for the existing
+consented Tracking service, not a new background permission or release approval.
+
+Given an authorized Android Tracking lease with the existing background consent\
+When its native location service starts with GPS available and Wi-Fi/cell location unavailable\
+Then request Expo High accuracy so the fused provider may use GPS\
+And retain the 120-second sampling minimum, zero deferred buffering, distance zero,
+600-second accepted-upload cooldown, obscured privacy radius and original fix timestamp\
+And consent loss, lease revocation, sign-out and late-result fences keep their existing behavior.
+
+Given the same task starts on iOS\
+Then retain Balanced accuracy and its existing sampling and deferred-update options.
+
+Verification: `apps/mobile/tests/background-task-reporting.test.mjs` exercises real
+native startup options and existing report/consent/stop contracts; lifecycle and
+privacy tests cover the unchanged adjacent boundaries. Native priority is a request,
+not a GPS delivery guarantee. Installed future-build GPS-only background readback
+and physical rural/battery/OEM checks remain required before claiming device behavior.
+Rollback is the prior Android Balanced request through a separately approved app
+release; no migration, hosted setting or production-data rollback is introduced.
