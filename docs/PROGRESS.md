@@ -1,5 +1,21 @@
 # Current work and release status
 
+## December 9 — replacement cleanup gate after advisory review
+
+Candidate `19f89457` passed its six-case focused browser run 48457476094 with
+zero skips/retries. Full run 48458416758 was cancelled after the independent
+mobile audit rejected three newly updated css-what advisories; native tests and
+Android export had passed. Its partial validation is not a passing release gate.
+The fresh 3,843-source Android export excludes css-what, css-select and the SVG
+CSS subpackage. A narrow exact-ID/version/path review records these optional
+exclusions separately from tooling, retains raw findings, and rejects any
+parser source even if the audit omits its advisory. No runtime or lock changed.
+Mobile qualification passes 750 tests, types, lint and 1,080 strict translations.
+CI browser/Featured/container jobs now require both early boundaries to succeed;
+all required successful-candidate checks and release-ready remain enforced.
+Fifty affected workflow tests and lint pass. A replacement full PR gate is still
+required. The published web, hosted schema and Play bundle remain unchanged.
+
 ## December 9 — integrated candidate checks
 
 The final integrated production web build passed. The unit suite passed 2,235
