@@ -35,13 +35,15 @@ replacement full PR gate. Separate green-main and actual production-artifact
 qualification remain required before web publication. Netlify's existing
 `91780f17` deployment stays published/locked. No new Android build is included.
 
-## December 10 — Play listing submitted; binary unchanged
+## December 10 — Play listing published in Console; binary unchanged
 
 The owner-authorized branded network graphic, discovery/fleet/private-dispatch
-descriptions and corrected screenshots are saved and submitted for Google
-review. Exact copy and selected image order were independently read back.
+descriptions and corrected screenshots are published in Google Play Console.
+There are no unsent changes or changes in review. Exact copy and selected image
+order were independently read back.
 The app stays 1.4.0/code 16 on the existing tracks; no rebuild or upload occurred.
-Google approval and storefront publication remain pending. See the
+The canonical URL returned Not Found in the current browser; tester-facing
+propagation is unconfirmed and enrollment was unchanged. See the
 [listing review](operations/PLAY_LISTING_REVIEW_20261210.md). The separate CI
 repair and held native GPS-only correction are not declared deployed by this
 store listing submission.

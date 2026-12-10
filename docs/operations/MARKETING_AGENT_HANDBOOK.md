@@ -9,8 +9,9 @@ Baseline refreshed December 9, 2026. The published website uses pilot source `91
 The [listing manifest](../../resources/marketing/google-play/listing-en-US.json)
 is the source for the submitted discovery, fleet-management, private-capacity
 and dispatch narrative. The branded network graphic is an illustration; the
-four phone screenshots show real Android UI. The update is submitted for Google
-review, not confirmed live. Code 16 remains the installed baseline; no new app
+four phone screenshots show real Android UI. Google Play Console confirms the
+listing update published December 10; tester-facing propagation remains unconfirmed.
+Code 16 remains the installed baseline; no new app
 binary is included. See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
 
 

@@ -3,10 +3,11 @@
 ## December 10 — shared listing update
 
 The owner-authorized feature graphic, descriptions and corrected screenshots
-are submitted for Google review. No Android build/track/tester/country change
+are published in Play Console. No Android build/track/tester/country change
 was made. See the [exact listing record](PLAY_LISTING_REVIEW_20261210.md) and
 [canonical asset/copy inventory](../../resources/marketing/google-play/listing-en-US.json).
-Google approval/storefront publication remain pending; code 16 stays available
+Google approval/publication is confirmed in Console; tester-facing propagation
+remains unconfirmed. Code 16 stays available
 on its existing testing tracks.
 
 ## December 9, 2026 release state

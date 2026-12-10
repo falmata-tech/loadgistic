@@ -1,7 +1,7 @@
 {
   "package": "com.loadgistic.app",
   "locale": "en-US",
-  "status": "submitted_for_google_review_20261210",
+  "status": "published_in_play_console_20261210",
   "appName": "Loadgistic",
   "shortDescription": "Discover transporters, share vehicle capacity and coordinate freight dispatch",
   "fullDescription": "Build stronger transport partnerships and keep your customers informed. Loadgistic brings transporter discovery, private vehicle capacity and shipment tracking into one workspace.\n\nDISCOVER TRANSPORT PARTNERS\nExplore fleet operators and independent drivers by their service areas, vehicles and reviewed documents. Licensed freight brokers and enterprise shippers can connect with transporters to build their own network.\n\nPLAN AND DISPATCH WITH YOUR NETWORK\nSee the available space, current and planned routes, availability and approximate locations your partners share with your business. Contact the provider to agree on the work, then start shipment tracking. Capacity percentages are estimates; confirm the space and terms directly.\n\nMANAGE VEHICLES AND SHARE CAPACITY\nFleet operators can organize vehicles, assign drivers and choose which connected businesses see each vehicle. Independent drivers can manage a vehicle they own or are authorized to operate. Assigned drivers can update their vehicle when their fleet gives them access.\n\nFOLLOW THE WORK THROUGH TO DELIVERY\nTrack shipment progress and share loading and delivery evidence. Agreements can use progress updates without location tracking. Shipment owners can share an expiring tracking link with an authorized customer, who can also open tracking using the tracking ID and code.\n\nLocation sharing is optional and requires permission. Phone location updates for an active shipment depend on the agreed settings, permissions, device and connectivity. Providers can ask Loadgistic about connecting a compatible GPS tracker. Notifications are optional. Transport and payment are arranged directly with the provider.\n\nAvailable in English, Amharic, Afaan Oromo and Somali.",
@@ -42,7 +42,7 @@
       "height": 2400,
       "sha256": "f93a04a51902cf1a111de0fe181b4337634bad915121229e93f84656afc62458",
       "retouched": false,
-      "status": "submitted_for_google_review_20261210",
+      "status": "published_in_play_console_20261210",
       "captureEvidence": "Unmodified Play-installed 1.4.0/code16 capture. RGB encoding removes a fully opaque alpha channel; no visual retouch.",
       "rawCaptureSource": "resources/marketing/google-play/drafts/20261210/01-discover-transporters-code16.png",
       "rawCaptureSha256": "458b2192c8ce31414d63b8fd1503d2ba52f70f3277af25a7d4dce0980747d8f3",
@@ -58,7 +58,7 @@
       "height": 2400,
       "sha256": "eca73bb848c7c82c417503434cc393f31a7ec6a25ee37574cd195c4033397123",
       "retouched": false,
-      "status": "submitted_for_google_review_20261210",
+      "status": "published_in_play_console_20261210",
       "captureEvidence": "Unmodified retained Play-installed1.4.0/code16 Dispatch capture after system Back. No bottom signup banner. RGB encoding removes a fully opaque alpha channel; no visual retouch.",
       "rawCaptureSource": "resources/marketing/google-play/drafts/20261210/02-dispatch-preview-code16.png",
       "rawCaptureSha256": "319557e4e5039c30b26bce316b2b248bb29107c012d9f103641c8a88dc0ba044",
@@ -74,7 +74,7 @@
       "height": 2400,
       "sha256": "cf274d4cc81b3ca795337c67a1b9e0f4e74cfa9a56bbd92dd0adda95edc94ed0",
       "retouched": false,
-      "status": "submitted_for_google_review_20261210",
+      "status": "published_in_play_console_20261210",
       "captureEvidence": "Unmodified Play-installed 1.4.0/code16 capture. RGB encoding removes a fully opaque alpha channel; no visual retouch.",
       "rawCaptureSource": "resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16.png",
       "rawCaptureSha256": "f490f3a9f0995b7611c2cac2e0acc21ee99f703b997bb9bc1be7e52ba9c0a812",
@@ -90,7 +90,7 @@
       "height": 1920,
       "sha256": "916a1f8ed0facae652d2c0fe3276fa4f05e4dce3d0fca2201932bd5e409e93f1",
       "retouched": false,
-      "status": "submitted_for_google_review_20261210",
+      "status": "published_in_play_console_20261210",
       "captureEvidence": "Existing Google Play screenshot retained; exact full-size saved Console asset downloaded without editing. Tracking ID/code parity reviewed against installed16."
     }
   ],
@@ -124,7 +124,7 @@
       "featureGraphic",
       "phoneScreenshots"
     ],
-    "state": "CHANGES_IN_REVIEW_QUICK_CHECKS_PENDING",
+    "state": "PUBLISHED_IN_GOOGLE_PLAY_CONSOLE",
     "managedPublishing": false,
     "androidVersionName": "1.4.0",
     "androidVersionCode": 16,
@@ -134,6 +134,11 @@
     "countriesChanged": false,
     "storefrontLiveConfirmed": false,
     "retainedOriginalAssets": "Google Play asset library; prior text and selected asset references retained in protected operator receipt.",
-    "scopeNote": "Three stale screenshots replaced with current installed-code16 captures. Fully opaque raw RGBA captures were encoded as 24-bit RGB without changing visible pixels. Two screenshot corrections required Google review restarts before completion; exact history is retained."
+    "scopeNote": "Three stale screenshots replaced with current installed-code16 captures. Fully opaque raw RGBA captures were encoded as 24-bit RGB without changing visible pixels. Two screenshot corrections required Google review restarts before completion; exact history is retained.",
+    "quickChecksPending": false,
+    "googleReviewPending": false,
+    "consolePublicationConfirmed": true,
+    "consolePublishedDate": "2026-12-10",
+    "storefrontCheck": "Canonical listing returned Not Found in the current desktop account; tester-facing propagation remains unconfirmed. No enrollment changed."
   }
 }

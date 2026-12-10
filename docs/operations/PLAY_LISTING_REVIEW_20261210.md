@@ -2,16 +2,18 @@
 
 The owner requested completion and publication of the reviewed network graphic,
 improved descriptions and accurate screenshots. Google Play Publishing overview
-now shows the four listing changes **in review** with quick checks pending.
-Managed publishing remains off; Google approval and actual storefront publication
-are still external pending steps. No new Android bundle was built or uploaded.
+confirms the update **published on December 10**, with no unsent changes or
+changes in review. The publication notification says users should see the
+changes, subject to propagation. Managed publishing remains off. The canonical
+store URL returned Not Found in the current desktop browser, so tester-facing
+visibility remains unconfirmed; no testing enrollment was changed. No new Android bundle was built or uploaded.
 Code 16 (1.4.0), Internal/Closed releases, testers and Ethiopia/United States
 country selections were not changed.
 
-## Submitted listing
+## Published listing metadata
 
 The [canonical listing manifest](../../resources/marketing/google-play/listing-en-US.json)
-contains the exact submitted English-US copy and selected image hashes. The short
+contains the exact published-in-Console English-US copy and selected image hashes. The short
 description is 77 characters and the full description is 1,734 characters. Discovery,
 private dispatch, fleet/driver controls and shipment progress each have a clear
 place. Capacity remains an estimate; transport/payment remain directly agreed.
@@ -64,7 +66,7 @@ retained in the operator's ignored `.local/play-listing-publication/` directory.
 Recovery would reselect the original assets and restore the exact prior copy,
 then submit that reviewed correction; no broad settings or track replacement.
 
-The shared default listing serves the testing tracks. This does not establish
+The shared default listing serves the testing tracks. Console publication does not establish
 12 active Closed testers, production eligibility, or final storefront rollout.
 Next mobile batch must still compare every depicted screen with its exact
 installed candidate. The separate held GPS-only Android correction is not part

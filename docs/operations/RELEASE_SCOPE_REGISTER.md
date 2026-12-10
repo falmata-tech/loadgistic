@@ -900,3 +900,9 @@ five browser-install jobs to Ubuntu 24.04 and retain ordinary dependency install
 all case/gate counts and no-retry checks. The new workflow regression validates
 all five jobs across CI, focused diagnosis and Operations proof. No app, schema,
 package version or native build changed.
+
+Google Play's later December 10 readback confirms the listing update published,
+with no unsent or in-review changes. The current desktop canonical store link
+returned Not Found, so tester-facing propagation is not claimed. Record the
+publication separately from binary/track availability and retain the original
+submission receipts as timestamped historical evidence.
