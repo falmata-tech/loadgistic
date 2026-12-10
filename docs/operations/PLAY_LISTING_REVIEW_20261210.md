@@ -35,11 +35,15 @@ an illustration must not be presented as an actual app screenshot.
 
 The owner requested a feature graphic focused on transporter discovery, fleet
 management, capacity sharing and dispatch. The new
-[network concept](../../resources/marketing/google-play/drafts/20261210/feature-network-concept.png)
-is an AI-assisted visual draft, deliberately **not connected to the export or
-live listing**. Review the exact wordmark and marker artwork, readability and
-safe margins. Produce and inspect the required 1024 × 500 final export before
-approval/upload; the raw concept is not upload-ready.
+[1024 × 500 network feature graphic](../../resources/marketing/google-play/drafts/20261210/feature-network-1024x500.png)
+is review-ready, deliberately **not connected to the live export or listing**.
+Its self-contained SVG uses the actual Loadgistic wordmark, existing garage and
+steering-wheel symbols, and existing vehicle configuration photos. The checked
+PNG has three channels, no transparency and the required dimensions. Both SVG
+and PNG were visually inspected. The earlier AI-assisted concept is retained
+as exploration; its generated pixels are not used in this branded export.
+This is a marketing illustration, not an actual app screenshot. Owner approval
+and upload remain separate; no listing change has been submitted.
 
 The [description proposal](../../resources/marketing/google-play/drafts/20261210/listing-en-US.proposed.json)
 connects discovery, private dispatch, fleet/assigned-driver controls and shipment

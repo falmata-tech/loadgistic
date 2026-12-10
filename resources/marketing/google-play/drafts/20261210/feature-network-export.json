@@ -1,0 +1,12 @@
+{
+  "state": "REVIEW_READY_NOT_APPROVED_NOT_UPLOADED",
+  "width": 1024,
+  "height": 500,
+  "channels": 3,
+  "bytes": 105085,
+  "sha256": "8614324f4eeb0ff4de7744d58fdd31bfa54b65064eae5e978070a0350528fb25",
+  "format": "png",
+  "construction": "Native SVG layout with existing Loadgistic wordmark, exact directory garage/driver SVGs and existing configuration images. No generated illustration pixels used.",
+  "illustrationNotAppScreenshot": true,
+  "liveExportChanged": false
+}
