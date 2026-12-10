@@ -4,6 +4,19 @@ This is Loadgistic's working convention. AGENTS and production authority control
 permissions; these instructions do not install GitHub protections or authorize
 a merge. Start with current [PROGRESS](../PROGRESS.md), not historical PR results.
 
+## December 9 — finish the prior refresh before testing a stale target
+
+Run48460419640 passed13 jobs; its one browser failure was reproduced by
+holding a successful verification submission's RSC refresh until after the
+next synthetic target was retired. The refreshed subject list cleared that
+now-invalid draft, so native required-field validation prevented the intended
+POST/403 assertion. Use the visible authoritative post-save pending-documents
+state as the next test phase's precondition, retaining the actual server denial
+and UI/data checks. Qualify the fixed desktop/phone diagnostic before another
+full matrix. Registry audits must be refreshed at that final push boundary,
+including unchanged-runtime candidates. The earlier local replay alone did
+not establish the CI cause or authorize reruns/publication.
+
 ## December 9 — avoid doomed downstream runner work
 
 A mobile runtime audit failed on newly updated css-what advisories after its

@@ -25,16 +25,17 @@ const mapSharedCamera=Object.freeze([entry('map-shared-segment','JAC X200 shared
 const fleetAssignment=entry('fleet-onboarding','fleet assigns an unverified driver, then email-code login unlocks the same assignment',[desktop,phone]);
 const mapAndFleetFour=Object.freeze([...mapSharedCamera,fleetAssignment]);
 const routePaintPhone=Object.freeze([entry('smoke','map clusters dense capacity and keeps truck and overlapping signal dialogs within the viewport',[phone])]);
+const verificationSubmit=Object.freeze([entry('verification-submission','verification keeps a rejected document with its subject and clears it on target changes',[desktop,phone])]);
 const postReleaseCases=Object.freeze([
  entry('restricted-driver-hydration','restricted Driver Home waits for hydration before its first Duty and Location actions',[desktop,phone]),
  entry('driver-manual-capacity-location','retired selection stays unselected with owner lock until the assigned driver chooses Phone',[desktop]),
  entry('restricted-driver-location-refresh','a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',[desktop,phone]),
  entry('transporter-search','web transporter profiles remain independent of applied truck filters until Show trucks',[desktop])
 ]);
-export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-four':'map-and-fleet-four','route-paint-phone':'route-paint-phone','post-release-cases':'post-release-cases'});
+export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-four':'map-and-fleet-four','route-paint-phone':'route-paint-phone','post-release-cases':'post-release-cases','verification-submit':'verification-submit'});
 export function selectedCases(selector){
  if(!Object.hasOwn(selectors,selector))throw Error('SELECTOR_DENIED');
- const rows=selector==='post-release-cases'?postReleaseCases:selector==='route-paint-phone'?routePaintPhone:selector==='map-and-fleet-four'?mapAndFleetFour:selector==='expo-shard8-phone'?expoShard8:cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector]));
+ const rows=selector==='verification-submit'?verificationSubmit:selector==='post-release-cases'?postReleaseCases:selector==='route-paint-phone'?routePaintPhone:selector==='map-and-fleet-four'?mapAndFleetFour:selector==='expo-shard8-phone'?expoShard8:cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector]));
  return rows.flatMap(row=>row.projects.map(project=>({file:row.file,title:row.title,project})));
 }
 export function validateBinding(env,head,dirty){

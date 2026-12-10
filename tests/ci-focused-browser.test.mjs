@@ -7,6 +7,14 @@ import {spawnSync} from 'node:child_process';
 import {createBrowserFailureArtifact} from '../scripts/ci-browser-shard.mjs';
 import {selectedCases,validateBinding,inspectReport,outputDirectory,generatedConfig,snapshotGeneratedMetadata,restoreGeneratedMetadata,createServerCounters,mapInspectionRecords,fleetPublicationRecords} from '../scripts/ci-focused-browser.mjs';
 const sha='a'.repeat(40),env={GITHUB_REPOSITORY:'falmata-tech/loadgistic',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/diagnose/browser-cases/current',GITHUB_SHA:sha,DIAG_CANDIDATE_SHA:sha};
+test('verification diagnosis qualifies exactly the repaired desktop and phone task',()=>{
+ const rows=selectedCases('verification-submit');assert.equal(rows.length,2);
+ assert.deepEqual(rows.map(row=>row.project),['desktop-chromium','mobile-chromium']);
+ assert.ok(rows.every(row=>row.file==='verification-submission.spec.ts'));
+ assert.equal(selectedCases('post-release-cases').length,6);
+ assert.equal(selectedCases('all-current').length,10);
+ assert.match(generatedConfig('/candidate','verification-submit'),/workers:1,retries:0,repeatEach:1/);
+});
 test('post-release diagnosis selects the three failed workflows and hydrated first actions only',()=>{
  const rows=selectedCases('post-release-cases');assert.equal(rows.length,6);
  assert.deepEqual(rows.map(row=>[row.file,row.project]),[

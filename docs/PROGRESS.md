@@ -1,5 +1,42 @@
 # Current work and release status
 
+## December 9 — full gate exposed a reproduced verification test race
+
+Full candidate `dfac7491` completed run48460419640:13 jobs passed; browser
+shard4 alone failed verification-submission.spec.ts line85, so e2e and
+release-ready correctly failed. The exact desktop case passed one local replay
+without retries. A controlled delayed success-refresh reproduction then showed
+why its final server-denial check can be bypassed: retiring the next target
+before the prior submission's RSC refresh finishes removes that target, selects
+another eligible subject and clears the required draft. Native form validation
+blocks the POST, so the expected403 alert never exists. This reproduces the
+observed failure signature; the original CI artifact contains no response trace.
+Repair the test ordering with the authoritative pending-documents hint before
+staging/retiring the next target, and assert the actual403/staleSubject response.
+Keep all original validation, viewport, file-clearing, permission and row-count
+checks. No verification rule or application runtime change is needed. Qualify
+both browser projects under the controlled delay and normally, then the fixed
+two-case verification diagnostic before a replacement full candidate run.
+Refresh registry audits immediately before that full push, even when runtime
+inputs did not change. No failed-job retry was issued for this diagnosed race. The repaired test
+passes controlled delayed-refresh desktop/phone2/2 and normal desktop/phone2/2
+with zero retries; screenshots and exact fixture-cleanup zeros were reviewed.
+
+Play-installed code16 now also passed the current-route cargo-photo camera,
+save, server ACTIVE/CAMERA/CAMERA_ONLY readback, private preview and normal
+removal flow. The app correctly reported Location not checked; emulator capture
+is no physical-proximity attestation. The own test image is DELETING for normal
+scheduled cleanup. Normal signout again left zero active reviewer leases/push
+bindings and no foreground location service; emulator closed. See the operator
+NATIVE_CAMERA_ACCEPTANCE.json receipt and PR58. Loading/unloading proof is not
+claimed by that cargo-photo check. The separate GPS-only background gap/0108
+remains held for the next owner-directed mobile batch.
+
+A fresh read-only inventory after camera cleanup confirms the same145 identities
+(143 STANDARD,two PRIVATE_REVIEW). No protected beforeimage was captured and no
+generation write was attempted. Wait for the cleanup gate, then capture freshly;
+older packets remain non-executable. Hosted nonlocation simulators stay stopped.
+
 ## December 9 — replacement cleanup gate after advisory review
 
 Candidate `19f89457` passed its six-case focused browser run 48457476094 with
