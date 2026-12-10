@@ -8,9 +8,11 @@ import {createBrowserFailureArtifact} from '../scripts/ci-browser-shard.mjs';
 import {selectedCases,validateBinding,inspectReport,outputDirectory,generatedConfig,snapshotGeneratedMetadata,restoreGeneratedMetadata,createServerCounters,mapInspectionRecords,fleetPublicationRecords} from '../scripts/ci-focused-browser.mjs';
 const sha='a'.repeat(40),env={GITHUB_REPOSITORY:'falmata-tech/loadgistic',GITHUB_EVENT_NAME:'push',GITHUB_REF:'refs/heads/diagnose/browser-cases/current',GITHUB_SHA:sha,DIAG_CANDIDATE_SHA:sha};
 test('post-release diagnosis selects the three failed workflows and hydrated first actions only',()=>{
- const rows=selectedCases('post-release-cases');assert.equal(rows.length,7);
+ const rows=selectedCases('post-release-cases');assert.equal(rows.length,6);
  assert.deepEqual(rows.map(row=>[row.file,row.project]),[
-  ...['restricted-driver-hydration.spec.ts','driver-manual-capacity-location.spec.ts','restricted-driver-location-refresh.spec.ts'].flatMap(file=>['desktop-chromium','mobile-chromium'].map(project=>[file,project])),
+  ...['desktop-chromium','mobile-chromium'].map(project=>['restricted-driver-hydration.spec.ts',project]),
+  ['driver-manual-capacity-location.spec.ts','desktop-chromium'],
+  ...['desktop-chromium','mobile-chromium'].map(project=>['restricted-driver-location-refresh.spec.ts',project]),
   ['transporter-search.spec.ts','desktop-chromium']
  ]);
  assert.equal(selectedCases('all-current').length,10);

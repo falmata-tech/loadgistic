@@ -1,5 +1,15 @@
 # Current work and release status
 
+## December 9 — integrated candidate checks
+
+The final integrated production web build passed. The unit suite passed 2,235
+checks with one existing optional Mailpit skip and no failures. Diagnostic run
+48456241453 passed six cases and skipped the desktop-only manual-source test's
+unintentionally selected phone variant. Its zero-skip guard correctly rejected
+the cohort. The fixed selector includes that desktop-only case once and the
+hydration/observer journeys on both projects: six executable cases, no retry
+or skip allowance added. Run this corrected cohort before full PR CI.
+
 ## December 9 — bounded follow-up qualification
 
 Cleanup candidate `a1d0bd22` passed validation, mobile, container, Featured and
@@ -8,7 +18,7 @@ journeys (restricted Duty, restricted Location/Edit and transporter search)
 all passed one local replay with zero retries. The single controlled failed-job
 retry was cancelled after the separate reproducible pre-hydration lost-click
 defect below was repaired; it is superseded, not passing evidence. A fixed
-seven-case diagnostic now qualifies desktop and phone readiness/Duty/Location
+six-case diagnostic now qualifies desktop and phone readiness/Duty/Location
 and the exact transporter-search case before another full candidate gate.
 Search assertions now distinguish an HTTP failure from a missing company fixture.
 Neither cause of that earlier search failure is established.

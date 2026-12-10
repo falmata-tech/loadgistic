@@ -27,7 +27,7 @@ const mapAndFleetFour=Object.freeze([...mapSharedCamera,fleetAssignment]);
 const routePaintPhone=Object.freeze([entry('smoke','map clusters dense capacity and keeps truck and overlapping signal dialogs within the viewport',[phone])]);
 const postReleaseCases=Object.freeze([
  entry('restricted-driver-hydration','restricted Driver Home waits for hydration before its first Duty and Location actions',[desktop,phone]),
- entry('driver-manual-capacity-location','retired selection stays unselected with owner lock until the assigned driver chooses Phone',[desktop,phone]),
+ entry('driver-manual-capacity-location','retired selection stays unselected with owner lock until the assigned driver chooses Phone',[desktop]),
  entry('restricted-driver-location-refresh','a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',[desktop,phone]),
  entry('transporter-search','web transporter profiles remain independent of applied truck filters until Show trucks',[desktop])
 ]);

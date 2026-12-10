@@ -8,7 +8,7 @@ journeys (restricted Duty, restricted Location/Edit and transporter search)
 all passed one local replay with zero retries. The single controlled failed-job
 retry was cancelled after the separate reproducible pre-hydration lost-click
 defect below was repaired; it is superseded, not passing evidence. A fixed
-seven-case diagnostic now qualifies desktop and phone readiness/Duty/Location
+six-case diagnostic now qualifies desktop and phone readiness/Duty/Location
 and the exact transporter-search case before another full candidate gate.
 Search assertions now distinguish an HTTP failure from a missing company fixture.
 Neither cause of that earlier search failure is established.
