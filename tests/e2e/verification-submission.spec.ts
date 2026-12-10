@@ -75,13 +75,22 @@ test('verification keeps a rejected document with its subject and clears it on t
       .eq('submitted_by',owner.id).single());
     expect(saved).toEqual({subject_id:vehicleId,verification_type:'VEHICLE_OWNERSHIP',document_name:name,status:'PENDING'});
     await expect(upload).toHaveValue('');
+    // Saved feedback precedes router.refresh. Wait for its authoritative subject
+    // list before retiring a different target. A refresh that sees retirement
+    // removes that target and correctly clears its staged file before POST.
+    await expect(form.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.',{exact:true})).toBeVisible();
 
     await subject.selectOption(`VEHICLE:${retiredVehicleId}`);
     await type.selectOption('VEHICLE_OWNERSHIP');
     await title.fill(name);
     await upload.setInputFiles(valid);
     checked(await db.from('vehicles').update({active:false}).eq('id',retiredVehicleId));
-    await submit.click();
+    const [denied]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==='/api/verifications'&&response.request().method()==='POST'),
+      submit.click(),
+    ]);
+    expect(denied.status()).toBe(403);
+    expect(await denied.json()).toMatchObject({error:'You do not have permission to perform that action.',staleSubject:true});
     await expect(form.getByRole('alert')).toHaveText('You do not have permission to perform that action.');
     await expect(form.getByRole('alert')).toBeInViewport({ratio:1});
     await expect(upload).toHaveValue('');
