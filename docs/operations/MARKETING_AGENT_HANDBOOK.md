@@ -435,3 +435,9 @@ These additions are verified in the local candidate. Do not describe them as
 released until the release record identifies the deployed web version and the
 installed Android artifact. Use the latest populated local records for captures;
 retain the single page-level example disclosure and the actual photo timestamps.
+
+December 9 web preparation fixes early clicks on restricted Driver Home: Duty
+status and Location wait for hydration, then open their existing saved review
+and location editor. Desktop and 320px phone browser checks pass. This is local
+source qualification, not a statement that the production web or Android app
+has changed; no source-selection, consent or publication permission changes.

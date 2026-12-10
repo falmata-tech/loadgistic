@@ -1,5 +1,32 @@
 # Current work and release status
 
+## December 9 — restricted Driver Home hydration repair prepared
+
+A separate local browser diagnosis held seven external Next scripts on fresh
+authenticated Home documents. Duty status and Location were enabled, but clicking
+each before the runtime arrived did not open its dialog after hydration; a second
+hydrated click opened each. This reproduces a real early-click defect, without
+establishing that it caused the earlier CI failures, which passed their bounded
+local replay. Transporter search remains unchanged.
+
+Restricted Driver Home now follows CapacityForm's readiness policy: its two
+actions stay disabled until the mount effect resets local review/edit state.
+The signal handler checks that same readiness state. A new browser regression
+holds Next JavaScript, checks both disabled SSR controls, then exercises the
+first Duty review and Location/Edit request after hydration, with no report writes.
+It passes desktop and 320px phone checks; the existing restricted Phone refresh,
+planned-route and duty journey also passes both browser projects without retries.
+All disposable fixture entities read back zero after cleanup. Thirty-two
+presentation tests and fifteen location/coverage tests pass. The presentation
+harness now explicitly flushes mount effects for its four client-action cases
+and preserves separate SSR-disabled assertions. The full unit run first exposed
+those four stale harness cases (2,230 passed, four failed, one existing optional
+Mailpit skip); their focused replay passes after repair. Final TypeScript,
+source/spec checks and workflow lint pass. Baseline observations,
+screenshots and diagnosis source stay under the isolated worktree's ignored
+`.local/hydration-*` directories. No native, hosted, build or publication step
+is included in this preparation.
+
 ## December 9 — pilot published, protected-main recovery in progress
 
 The owner-approved pilot web release is live at `loadgistic.com`: Netlify deploy

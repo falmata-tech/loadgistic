@@ -27,10 +27,12 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
   const {t,locale}=useTranslation();
   const router=useRouter();
   const truck=vehicles[0];
+  const [controlsReady,setControlsReady]=React.useState(false);
   const [busy,setBusy]=React.useState(false),[editing,setEditing]=React.useState(false);
   const [signal,setSignal]=React.useState(null as CapacityMapSignal|'DUTY'|null);
   const [captured,setCaptured]=React.useState(null as DriverLocation|null);
-  React.useEffect(()=>{setCaptured(null);setSignal(null);setEditing(false);},[truck?.id,truck?.assigned_driver?.id]);
+  // Keep SSR actions disabled until the initial local-state reset has finished.
+  React.useEffect(()=>{setCaptured(null);setSignal(null);setEditing(false);setControlsReady(true);},[truck?.id,truck?.assigned_driver?.id]);
   const latest=truck?latestByVehicle.get(truck.id):undefined,available=Boolean(latest&&latest.status!=='OFF_DUTY');
   const availableSpace=availableSpacePercent(latest?.status,latest?.available_percent,latest?.available_percent_reported_at);
   const configured=Boolean(truck?.duty_configuration_available);
@@ -53,9 +55,9 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
   const preferredLabel=preferred?.geometry==='RADIUS'?'Preferred area':'Preferred route';
   const planned=(latest?.planned_legs||[]).map((leg:import('@/lib/trip-plan').TripLeg,index:number)=>({leg,index})).filter(({leg}:{leg:import('@/lib/trip-plan').TripLeg})=>leg.route_points?.length>=2);
   const openSignal=React.useCallback((next:CapacityMapSignal|'DUTY')=>{
-    if(busy||refreshing||next==='PLANNED'&&!planned.length)return;
+    if(!controlsReady||busy||refreshing||next==='PLANNED'&&!planned.length)return;
     setEditing(false);setSignal(next);
-  },[busy,refreshing,planned.length]);
+  },[controlsReady,busy,refreshing,planned.length]);
   // Signal review is local state; keep its already-framed map mounted and still.
   const savedMap=React.useMemo(()=>location||regular.length||available&&latest.availability_geometry==='ROUTE'&&latest.current_route_points?.length>=2?<CapacityLocationMap controlsAboveMap showTruckLabel={false} onSelectSignal={openSignal} additionalRoutes={ownerMapRoutes(latest)} center={location} source={fix.source} exampleSource={fix.exampleSource} simulated={fix.simulated} radiusKm={location?.radius||0} availabilityStatus={available?latest.status:'OFF_DUTY'} routePoints={available&&latest.availability_geometry==='ROUTE'?latest.current_route_points||[]:[]} regularSignals={regular}/>:<PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/>,[location,regular,available,latest,fix,openSignal]);
   if(!truck)return <section className="restricted-duty-panel"><div className="empty-state"><Truck aria-hidden="true"/><Text message="No vehicle is assigned to your driver account. Ask your fleet owner to assign one."/></div></section>;
@@ -70,8 +72,8 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
       </div>
     </header>
     <Localized as="nav" copy={["aria-label"]} className="capacity-summary-toolrail" aria-label="Vehicle duty and location" tabIndex={0}>
-      <button type="button" disabled={busy||refreshing} onClick={()=>openSignal('DUTY')} aria-haspopup="dialog">{available?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}<span><Text message="Duty status"/></span></button>
-      <button type="button" disabled={busy||refreshing} onClick={()=>openSignal('LOCATION')} aria-haspopup="dialog"><LocateFixed aria-hidden="true"/><span><Text message="Location"/></span></button>
+      <button type="button" disabled={!controlsReady||busy||refreshing} onClick={()=>openSignal('DUTY')} aria-haspopup="dialog">{available?<PowerOff aria-hidden="true"/>:<Power aria-hidden="true"/>}<span><Text message="Duty status"/></span></button>
+      <button type="button" disabled={!controlsReady||busy||refreshing} onClick={()=>openSignal('LOCATION')} aria-haspopup="dialog"><LocateFixed aria-hidden="true"/><span><Text message="Location"/></span></button>
     </Localized>
     <div className="capacity-summary-layout">{savedMap}</div>
     {location?<div className={styles.locationLine}><LocateFixed aria-hidden="true"/><span>{location.area} · {reportedSource?<><Text message={reportedSource}/> · </>:null}{location.radius}<Text message=" km"/> · {localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</span></div>:null}
