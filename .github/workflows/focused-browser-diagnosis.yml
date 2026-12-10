@@ -21,7 +21,8 @@ concurrency:
 jobs:
   diagnosis-only:
     if: ${{ github.repository == 'falmata-tech/loadgistic' && startsWith(github.ref, 'refs/heads/diagnose/browser-cases/') }}
-    runs-on: ubuntu-latest
+    # Keep browser OS dependencies stable across GitHub latest-image changes.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
       CI: true

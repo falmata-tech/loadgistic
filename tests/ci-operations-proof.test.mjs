@@ -79,7 +79,7 @@ test('simulator database diagnosis is explicit, isolated and cannot replace the 
  assert.match(browser,/if: \$\{\{ inputs\.case != 'simulator-db' && !\(github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/heads\/diagnose\/simulator-db\/'\)\) \}\}/);
  assert.match(browser,/run: node scripts\/ci-operations-proof\.mjs --case "\$FOCUS_CASE"/);
  assert.match(database,/if: \$\{\{ \(github\.event_name == 'workflow_dispatch' && inputs\.case == 'simulator-db'\) \|\| \(github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/heads\/diagnose\/simulator-db\/'\)\) \}\}/);
- assert.match(database,/runs-on: ubuntu-latest\n    timeout-minutes: 45/);
+ assert.match(database,/runs-on: ubuntu-24\.04\n    timeout-minutes: 45/);
  assert.match(database,/version: 2\.111\.0/);
  for(const required of ['ci-reserve-local-ports.mjs','prepare-local-security.mjs','check-database-security.sql',
   'verify-database-security-gate.mjs','npm run supabase:local:configure','verify-data-api-guard.mjs',

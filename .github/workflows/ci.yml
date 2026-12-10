@@ -614,7 +614,8 @@ jobs:
 
   e2e-shards:
     needs: [validate, mobile-internal]
-    runs-on: ubuntu-latest
+    # Keep browser OS dependencies stable across GitHub latest-image changes.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -706,7 +707,8 @@ jobs:
 
   featured-prepare:
     needs: [validate, mobile-internal]
-    runs-on: ubuntu-latest
+    # Keep browser OS dependencies stable across GitHub latest-image changes.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

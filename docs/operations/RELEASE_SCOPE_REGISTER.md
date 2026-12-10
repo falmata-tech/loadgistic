@@ -893,3 +893,10 @@ pass. The integrated candidate also contains the completed Play listing work.
 Keep full PR/main gates, immutable production artifact checks and final web
 readback distinct from successful listing submission. The held native GPS
 correction is excluded from this source, with no new binary or upload.
+
+The integrated focused run 48538064056 also exposed runner-image drift before
+browser execution: Ubuntu 26.04 lacked required Chromium font packages. Pin all
+five browser-install jobs to Ubuntu 24.04 and retain ordinary dependency install,
+all case/gate counts and no-retry checks. The new workflow regression validates
+all five jobs across CI, focused diagnosis and Operations proof. No app, schema,
+package version or native build changed.

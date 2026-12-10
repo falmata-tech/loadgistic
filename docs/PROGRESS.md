@@ -2,6 +2,16 @@
 
 ## December 10 — combined cleanup candidate prepared
 
+The integrated head's first focused run 48538064056 stopped before any browser
+case: GitHub selected Ubuntu 26.04 and Chromium's OS dependency installation
+could not find seven required font packages. Database/security preflight passed.
+No failed-job retry was issued. Browser-install jobs now select Ubuntu 24.04
+explicitly across main, focused diagnosis and Operations proof, with a regression
+check preserving every affected job. Other job gates, browser installation,
+case sets and zero-retry policies remain intact. This changes CI provisioning,
+not the app or dependencies. Qualify this new source before the full PR run.
+
+
 PR61 at `f5eff32d` failed full run 48492442034: native Featured's provider GET
 returned the safely reported ECONNRESET, and a mobile map case requested zoom
 before the previous animation settled. No retry was issued. A controlled

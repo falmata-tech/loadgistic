@@ -74,3 +74,19 @@ test('the pinned linter accepts a valid workflow and rejects broken job dependen
   const invalid=run(workflow('    needs: missing-job\n'));assert.equal(invalid.error,undefined);
   assert.notEqual(invalid.status,0);assert.match(invalid.stdout,/missing-job/);
 });
+
+
+test('all browser-install jobs pin their qualified Ubuntu image rather than floating latest',()=>{
+ const expected=new Map([
+  ['.github/workflows/ci.yml',['e2e-shards','featured-prepare']],
+  ['.github/workflows/focused-browser-diagnosis.yml',['diagnosis-only']],
+  ['.github/workflows/operations-proof.yml',['proof','simulator-db']],
+ ]);
+ for(const [file,ids]of expected){
+  const source=readFileSync(file,'utf8');
+  const blocks=source.split(/(?=^  [A-Za-z][\w-]*:\n)/m);
+  const browserJobs=blocks.filter(block=>block.includes('npx playwright install --with-deps chromium'));
+  assert.deepEqual(browserJobs.map(block=>/^  ([\w-]+):/.exec(block)?.[1]),ids,file);
+  for(const block of browserJobs){assert.match(block,/^    runs-on: ubuntu-24\.04$/m,file);assert.doesNotMatch(block,/^    runs-on: ubuntu-latest$/m,file);}
+ }
+});
