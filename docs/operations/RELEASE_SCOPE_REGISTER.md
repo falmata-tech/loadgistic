@@ -880,3 +880,16 @@ old Dispatch signup footer in addition to the Discovery label and filter style.
 Use [the listing review](PLAY_LISTING_REVIEW_20261210.md) for exact scope/evidence.
 Keep the separate unresolved main-CI cleanup visible; store submission is not
 evidence that the web candidate was deployed.
+
+## December 10 — remaining CI failure families
+
+The prior PR61 full gate failed native Featured's local provider GET with a
+typed connection reset and the mobile map zoom-change wait. Preserve that
+failure; no retry was issued. The repaired test boundary waits for Leaflet
+settlement and avoids pooled local API sockets without retrying requests or
+changing application behavior. Controlled mechanisms are reproduced; original
+CI causes remain unproven. Eight exact focused cases and full local quality
+pass. The integrated candidate also contains the completed Play listing work.
+Keep full PR/main gates, immutable production artifact checks and final web
+readback distinct from successful listing submission. The held native GPS
+correction is excluded from this source, with no new binary or upload.

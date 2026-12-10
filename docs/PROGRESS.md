@@ -1,5 +1,30 @@
 # Current work and release status
 
+## December 10 — combined cleanup candidate prepared
+
+PR61 at `f5eff32d` failed full run 48492442034: native Featured's provider GET
+returned the safely reported ECONNRESET, and a mobile map case requested zoom
+before the previous animation settled. No retry was issued. A controlled
+Leaflet experiment reproduces ignored overlapping zoom requests; the test now
+waits for settlement before each action. A separate real Playwright loopback
+experiment reproduces pooled-socket reset and verifies fresh connections,
+retained cookies and continued single-attempt failure on an independent reset.
+Neither experiment proves the original CI cause. Local API requests now default
+to Connection: close on the existing verified loopback allowlist only, preserve
+explicit headers, and use zero transport retries. Browser routes, production
+requests, HTTP failures, all application code and locks remain unchanged.
+
+The focused diagnostic retains the prior four cases and adds Featured and map
+zoom on desktop and phone: eight cases pass locally in 132.1s with zero retries,
+skips or flaky cases. All 90 affected reporting/transport contracts pass. Full
+quality passes 2,246 tests, zero failures and one existing optional Mailpit skip,
+with required GPS protocol loopback enabled; source/spec/workflow/types pass.
+The listing-only source and its ten copy/brand contracts were then folded into
+this candidate. Validate the integrated head and run remote focused eight before a
+replacement full PR gate. Separate green-main and actual production-artifact
+qualification remain required before web publication. Netlify's existing
+`91780f17` deployment stays published/locked. No new Android build is included.
+
 ## December 10 — Play listing submitted; binary unchanged
 
 The owner-authorized branded network graphic, discovery/fleet/private-dispatch
@@ -11,7 +36,7 @@ Google approval and storefront publication remain pending. See the
 repair and held native GPS-only correction are not declared deployed by this
 store listing submission.
 
-## December 10 — earlier main qualification checkpoint (superseded below)
+## December 10 — earlier main qualification historical checkpoint
 
 The owner approved `e6136877`; PR58 merged as `4aebe035` with the identical
 reviewed tree. Its PR CI passed all 16 required jobs. Separate main run
