@@ -1,5 +1,34 @@
 # Release scope and decisions
 
+## December 10 — follow-up after the approved cleanup's main gate
+
+The owner approved e6136877 and PR58 merged as 4aebe035 without a tree change.
+Main run 48480967305 failed an initial Capacity API precondition; its single
+controlled failed-job retry passed that case and failed Tracking after a locale
+switch. Publication stays locked to 91780f17; no further retry or gate exception
+is authorized by this follow-up.
+
+The new candidate changes tests/CI diagnostics only: wait for language commitment
+before locale-sensitive Tracking helpers, separate Capacity API preconditions,
+retain only fixed sanitized request method/reason and add a four-case focused
+desktop/phone check before broad CI. Controlled stale-locale reproduction fails
+before the fix and passes after it; final normal Tracking and Capacity cases
+each pass2/2. Original CI causality for both failures remains bounded by the
+retained evidence. No app, API, schema, credentials, locks or native build input
+changes are included. See current PROGRESS and issue60.
+
+Completed hosted refresh 344 (145 existing identities; 144 new current reports;
+one preserved inactive; two private reviewers) remains separate. No reapply or
+new generation is part of this test repair. Source approval must be refreshed
+for the final immutable candidate under the existing owner-only release rule.
+
+The owner's Play listing/graphic request is prepared on the held mobile branch
+at d6ba5e0f, together with the previously held GPS-only accuracy correction.
+That branch records the actual listing comparison, one screenshot styling
+replacement, proposed text and a branded 1024 × 500 feature graphic. No store edit,
+review submission or Android rebuild/upload occurred. Keep this work for the
+owner's next mobile batch; it is outside the web-only test candidate.
+
 ## December 10 — exact unused SVG CSS dependency disposition
 
 PR58 mobile tests and Android export passed, then the fresh audit failed on three

@@ -316,10 +316,10 @@ export function reportBrowserShardFailure(failure,shard,report,write=message=>pr
  const summary=browserShardFailureSummary(failure,shard,report);
  write(`${summary}\n::error::${summary}\n`);
  if(processEvidence)write(`::error::CI_BROWSER_PROCESS ${JSON.stringify(safeBrowserProcessHealth(processEvidence.result,processEvidence.durationMs))}\n`);
- for(const {file,project,category,line,declarationLine,layout,a11y,authenticatedA11y,workflow,portrait,operationsProof,workflowEvidence,caseId,titlePath,durationMs,retry,assertion} of failedBrowserCaseDiagnostics(report)){
+ for(const {file,project,category,line,declarationLine,layout,a11y,authenticatedA11y,workflow,portrait,operationsProof,workflowEvidence,caseId,titlePath,durationMs,retry,assertion,requestFailure} of failedBrowserCaseDiagnostics(report)){
   const location=`file=tests/e2e/${file}${line===null?'':`,line=${line}`}`;
   write(`::error ${location}::CI_BROWSER_CASE file=${file} line=${line??'unknown'} project=${project} category=${category} declaration_line=${declarationLine??'unknown'}\n`);
-  if(caseId||titlePath||durationMs!==undefined||retry!==undefined||assertion)write(`::error ${location}::CI_BROWSER_METADATA ${JSON.stringify({caseId,titlePath,durationMs,retry,assertion})}\n`);
+  if(caseId||titlePath||durationMs!==undefined||retry!==undefined||assertion||requestFailure)write(`::error ${location}::CI_BROWSER_METADATA ${JSON.stringify({caseId,titlePath,durationMs,retry,assertion,requestFailure})}\n`);
   if(layout)write(`::error ${location}::CI_BROWSER_LAYOUT file=${file} project=${project} measurements=${JSON.stringify(layout)}\n`);
   if(a11y)write(`::error ${location}::CI_BROWSER_A11Y route=${a11y.route} rules=${a11y.rules.join(',')||'unknown'}\n`);
   if(authenticatedA11y)write(`::error ${location}::CI_BROWSER_AUTH_A11Y role=${authenticatedA11y.role} route=${authenticatedA11y.route} stage=${authenticatedA11y.stage} error=${authenticatedA11y.errorType} duration_ms=${authenticatedA11y.durationMs??'unknown'} step_ms=${authenticatedA11y.stepDurationMs??'unknown'} rules=${authenticatedA11y.rules.join(',')||'unknown'}\n`);

@@ -1,5 +1,67 @@
 # Current work and release status
 
+## December 10 — main qualification reopened; publication remains locked
+
+The owner approved `e6136877`; PR58 merged as `4aebe035` with the identical
+reviewed tree. Its PR CI passed all 16 required jobs. Separate main run
+48480967305 failed one native Capacity presentation case before its first UI
+navigation, at a combined HTTP/eligible-row precondition. The exact mobile case
+passed locally once without retries (59.2s, 390px/320px). One controlled
+failed-job retry passed that case but failed Tracking privacy controls after
+switching to Oromo. All other13 direct jobs passed. No further retry was issued.
+
+The Tracking case also passed a normal local replay. A bounded test-only
+catalog/scheduling delay then reproduced a stale English button locator after
+the page had committed Oromo. Waiting for the requested HTML language and enabled
+picker before deriving task labels passes that controlled case (21.2s), and the
+final desktop/phone case passes 2/2 normally without retries. Existing denied
+permission, privacy-radius, cooldown, event persistence, viewer and cleanup
+assertions remain. This establishes the test race; the original CI report did
+not retain enough detail to prove its cause conclusively. Application and
+translation behavior are unchanged.
+
+The initial Capacity failure remains unestablished. Its updated preconditions
+separate HTTP status, JSON shape and eligible-row count, and the existing
+sanitized request wrapper's fixed method/reason can now survive into CI
+artifacts. No raw error/request data is retained and no retry/tolerance was
+added. See issue60. A fixed four-case desktop/phone focused cohort exercises
+these two journeys before another broad run; it is never a release gate.
+
+Local qualification passes the normal full quality gate: 2,240 tests, zero
+failures, one existing optional Mailpit skip, plus source/spec/type checks.
+Forty-five focused workflow/reporting checks and workflow lint pass. The
+updated Capacity journey passes 2/2 on desktop/phone (44.9s). All diagnosis-only
+injection is removed. The fresh root dependency audit has zero findings; the
+unchanged native lock/runtime passes its strict nine-finding disposition using
+the previously qualified actual Android export. The existing production web
+build and native checks retain their original source provenance; executable
+inputs are unchanged, so no new local release package is claimed.
+
+Netlify deploy `6b1790393f5f217abe25ea7b`, source `91780f17`, remains published
+and locked. Production was not advanced; main CI and final artifact/runtime
+qualification remain required. No schema, configuration, signing or protection
+change belongs to this test-only follow-up.
+
+The already-approved 145-example refresh is complete at schema 344:
+`release344-20261210T043352498597Z` refreshed 144 reports and preserved one
+protected inactive record; apply and repeat readbacks each verify 145 identities.
+Full beforeimage equality passed its rollback rehearsal. Seven nonlocation
+simulation lanes remain off; GPS motion remains on. These are completed hosted
+operations, separate from this unqualified web candidate.
+
+Play 1.4.0/code 16 remains Internal/selected Closed Alpha for Ethiopia/US. The
+GPS-only background correction and new listing work are held on
+`fix/android-gps-only-background-20261209` at `d6ba5e0f`; no new build/upload
+was made. Actual Console previews revealed one older filter selection style;
+Tracking already uses ID/code. A review-ready 1024 × 500 feature banner uses the
+real wordmark, garage/driver symbols and vehicle assets. Description/graphic
+drafts and the listing audit are pushed on that held branch, without editing or
+submitting the live listing. Background GPS delivery remains unconfirmed.
+
+The owned diagnostic Expo preview and browsers are closed; local web remains
+available on 3100. Focused CI, full candidate/main CI, exact owner review and
+publication/readback remain separate unfinished steps.
+
 ## December 9 — full gate exposed a reproduced verification test race
 
 Full candidate `dfac7491` completed run48460419640:13 jobs passed; browser

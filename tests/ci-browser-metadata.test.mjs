@@ -2,11 +2,28 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {safeBrowserCaseMetadata,safeBrowserProcessHealth} from '../scripts/lib/browser-case-metadata.mjs';
-import {failedBrowserCaseDiagnostics,createBrowserFailureArtifact,inspectBrowserShard} from '../scripts/ci-browser-shard.mjs';
+import {failedBrowserCaseDiagnostics,createBrowserFailureArtifact,inspectBrowserShard,reportBrowserShardFailure} from '../scripts/ci-browser-shard.mjs';
 const hash=s=>createHash('sha1').update(s).digest('hex').slice(0,20);
 const source="for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three documents before dispatch activates',async()=>{});";
 const make=kind=>{const file='business-verification-policy.spec.ts',title=kind+' owner supplies all three documents before dispatch activates',project='mobile-chromium';return {file,title,project,titlePath:[title],caseId:hash(file)+'-'+hash(`[project=${project}]${file}\x1e${title}`)};};
 const failed={status:'failed',duration:12345,retry:0,error:{message:'Error: expect(received).toBeGreaterThanOrEqual(expected)\n\nExpected: >= 44\nReceived: 41.25'}};
+test('retains only complete sanitized local request method and transport reason',()=>{
+ for(const method of ['GET','POST','PUT','PATCH','DELETE','HEAD','FETCH'])for(const reason of ['ECONNRESET','ECONNREFUSED','EPIPE','ENOTFOUND','EAI_AGAIN','ENETUNREACH','EHOSTUNREACH','TIMEOUT','ABORTED','UNKNOWN']){
+  assert.deepEqual(safeBrowserCaseMetadata(make('BROKER'),{error:{message:`BROWSER_API_REQUEST_${method}_FAILED_${reason}`}},source).requestFailure,{method,reason});
+ }
+ for(const message of ['BROWSER_API_REQUEST_GET_FAILED_UNKNOWN https://private.example', 'BROWSER_API_REQUEST_GET_FAILED_UNKNOWN\nCookie: private', 'BROWSER_API_REQUEST_SECRET_FAILED_UNKNOWN', 'BROWSER_API_REQUEST_GET_FAILED_PRIVATE', 'apiRequestContext.get: BROWSER_API_REQUEST_GET_FAILED_UNKNOWN']){
+  assert.equal(safeBrowserCaseMetadata(make('BROKER'),{error:{message}},source).requestFailure,undefined);
+ }
+});
+test('sanitized request failures reach both retained artifact and CI output',()=>{
+ const c=make('BROKER'),result={status:'failed',duration:600,retry:0,error:{message:'BROWSER_API_REQUEST_GET_FAILED_ECONNRESET',headers:{Cookie:'PRIVATE_COOKIE_SENTINEL'}}};
+ const report={suites:[{file:c.file,specs:[{id:c.caseId,title:c.title,file:c.file,line:14,tests:[{projectName:c.project,status:'unexpected',results:[result]}]}]}],stats:{expected:0,skipped:0,unexpected:1,flaky:0},errors:[]};
+ const artifact=createBrowserFailureArtifact('PLAYWRIGHT_FAILED',7,report);
+ assert.deepEqual(artifact.cases[0].requestFailure,{method:'GET',reason:'ECONNRESET'});
+ let output='';reportBrowserShardFailure('PLAYWRIGHT_FAILED',7,report,text=>{output+=text;});
+ assert.match(output,/"requestFailure":\{"method":"GET","reason":"ECONNRESET"\}/);
+ assert.doesNotMatch(output+JSON.stringify(artifact),/PRIVATE_COOKIE_SENTINEL|headers|Cookie/);
+});
 test('exact runtime role template and generated case ID survive, without raw message',()=>{
  const broker=safeBrowserCaseMetadata(make('BROKER'),failed,source),shipper=safeBrowserCaseMetadata(make('SHIPPER'),failed,source);
  assert.notEqual(broker.caseId,shipper.caseId);assert.deepEqual(broker.titlePath,['BROKER owner supplies all three documents before dispatch activates']);

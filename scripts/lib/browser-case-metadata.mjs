@@ -57,6 +57,16 @@ function assertionScalars(result){
  }
  return null;
 }
+function requestFailure(result){
+ for(const error of [result?.error,...(Array.isArray(result?.errors)?result.errors.slice(0,8):[])]){
+  if(typeof error?.message!=='string'||error.message.length>160)continue;
+  // Only the existing local request wrapper's complete sanitized message is
+  // accepted. Never parse raw Playwright requests, URLs, headers or suffixes.
+  const match=/^(?:Error: )?BROWSER_API_REQUEST_(GET|POST|PUT|PATCH|DELETE|HEAD|FETCH)_FAILED_(ECONNRESET|ECONNREFUSED|EPIPE|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|TIMEOUT|ABORTED|UNKNOWN)$/.exec(error.message);
+  if(match)return {method:match[1],reason:match[2]};
+ }
+ return null;
+}
 export function safeBrowserCaseMetadata(test,result,source){
  const row={},path=Array.isArray(test.titlePath)?test.titlePath:[];
  if(typeof test.caseId==='string'&&/^[0-9a-f]{20}-[0-9a-f]{20}$/.test(test.caseId)&&['desktop-chromium','mobile-chromium'].includes(test.project)&&path.every(x=>typeof x==='string')){
@@ -70,6 +80,7 @@ export function safeBrowserCaseMetadata(test,result,source){
  if(Number.isSafeInteger(result?.duration)&&result.duration>=0&&result.duration<=3_600_000)row.durationMs=result.duration;
  if(Number.isSafeInteger(result?.retry)&&result.retry>=0&&result.retry<=10)row.retry=result.retry;
  const assertion=assertionScalars(result);if(assertion)row.assertion=assertion;
+ const request=requestFailure(result);if(request)row.requestFailure=request;
  return row;
 }
 

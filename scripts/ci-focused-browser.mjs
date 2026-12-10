@@ -32,10 +32,14 @@ const postReleaseCases=Object.freeze([
  entry('restricted-driver-location-refresh','a fleet-managed Driver refreshes Phone location on Home without changing capacity or planned work',[desktop,phone]),
  entry('transporter-search','web transporter profiles remain independent of applied truck filters until Show trucks',[desktop])
 ]);
-export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-four':'map-and-fleet-four','route-paint-phone':'route-paint-phone','post-release-cases':'post-release-cases','verification-submit':'verification-submit'});
+const localeAndCapacity=Object.freeze([
+ entry('tracking-location-controls','Driver selects Tracking privacy radius with truthful cooldown and foreground-only updates',[desktop,phone]),
+ entry('public-card-presentation','native Capacity facts remain readable while details close and selected exit preserves applied filters',[desktop,phone])
+]);
+export const selectors=Object.freeze({'all-current':null,'admin-and-observer':['admin-tracking-layout.spec.ts','restricted-driver-location-refresh.spec.ts'],'business-policy-phone':'business-verification-policy.spec.ts','cluster-phone':'capacity-cluster-picker.spec.ts','portrait-desktop':'driver-portraits.spec.ts','admin-record':'admin-tracking-layout.spec.ts','public-entry-phone':'smoke.spec.ts','restricted-observer':'restricted-driver-location-refresh.spec.ts','expo-shard8-phone':'expo-shard8-phone','map-and-fleet-four':'map-and-fleet-four','route-paint-phone':'route-paint-phone','post-release-cases':'post-release-cases','verification-submit':'verification-submit','locale-and-capacity':'locale-and-capacity'});
 export function selectedCases(selector){
  if(!Object.hasOwn(selectors,selector))throw Error('SELECTOR_DENIED');
- const rows=selector==='verification-submit'?verificationSubmit:selector==='post-release-cases'?postReleaseCases:selector==='route-paint-phone'?routePaintPhone:selector==='map-and-fleet-four'?mapAndFleetFour:selector==='expo-shard8-phone'?expoShard8:cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector]));
+ const rows=selector==='locale-and-capacity'?localeAndCapacity:selector==='verification-submit'?verificationSubmit:selector==='post-release-cases'?postReleaseCases:selector==='route-paint-phone'?routePaintPhone:selector==='map-and-fleet-four'?mapAndFleetFour:selector==='expo-shard8-phone'?expoShard8:cohort.filter(row=>selectors[selector]===null||(Array.isArray(selectors[selector])?selectors[selector].includes(row.file):row.file===selectors[selector]));
  return rows.flatMap(row=>row.projects.map(project=>({file:row.file,title:row.title,project})));
 }
 export function validateBinding(env,head,dirty){
