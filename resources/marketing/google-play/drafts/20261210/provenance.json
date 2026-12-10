@@ -1,0 +1,14 @@
+{
+  "state": "AI_ASSISTED_DRAFT_NOT_APPROVED_NOT_UPLOADED",
+  "generator": "built-in imagegen",
+  "sha256": "b75a74a0a3ce17bd592feb570ea9dd2e0664722b0aafc828e2001c330e7c6fcb",
+  "width": 1774,
+  "height": 887,
+  "requiredFinalSize": {
+    "width": 1024,
+    "height": 500
+  },
+  "requiresFinalBrandReview": true,
+  "notAnAppScreenshot": true,
+  "usedByLiveExport": false
+}

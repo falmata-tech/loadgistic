@@ -1,5 +1,16 @@
 # Release scope and decisions
 
+## December 10 — next mobile listing work, separate from approved web cleanup
+
+The owner requested a fresh comparison of Play screenshots/description with
+the installed app and a feature graphic that represents discovery, fleet
+management, shared capacity and dispatch. The read-only comparison found one
+older filter-control style; uploaded Tracking already uses ID/code. See the
+[actual listing review and draft assets](PLAY_LISTING_REVIEW_20261210.md).
+No listing was edited/submitted and no new Android build was started. Keep this
+with the held GPS-only accuracy correction for the next owner-directed mobile
+batch. It does not alter or block the approved `e6136877` web source.
+
 Keep this record current for the active release. Use the available conversation, owner decisions, specs, and release receipts to reconstruct intent. Never treat an older prompt or an interrupted implementation as the final decision. Use plain language and link to the exact work or evidence. Keep credentials, tester identities, private data, and session details in protected operator records.
 
 ## Before the first release build
