@@ -1,0 +1,14 @@
+{
+  "state": "REPLACEMENT_PREPARED_NOT_UPLOADED",
+  "package": "com.loadgistic.app",
+  "versionName": "1.4.0",
+  "versionCode": 16,
+  "source": "Unmodified retained Play-installed emulator screenshot play16-dispatch-filters.png",
+  "workflow": "Anonymous Dispatch Vehicles filters",
+  "width": 1080,
+  "height": 2400,
+  "sha256": "f490f3a9f0995b7611c2cac2e0acc21ee99f703b997bb9bc1be7e52ba9c0a812",
+  "newCaptureMade": false,
+  "retouched": false,
+  "nextCandidateParityRequired": true
+}

@@ -31,6 +31,12 @@ Consider adding a driver or fleet-management screenshot if it improves the
 listing's coverage. Capture real screens from the final installed candidate;
 an illustration must not be presented as an actual app screenshot.
 
+An [unmodified code16 filter screenshot](../../resources/marketing/google-play/drafts/20261210/03-vehicle-filters-code16.png)
+is prepared as the immediate replacement reference. Its provenance records
+1080 × 2400 dimensions, the Play-installed baseline and original-byte hash.
+No new capture or retouching was performed. Recheck it against the next installed
+candidate before using it; replace it if that screen changes.
+
 ## Proposed marketing changes
 
 The owner requested a feature graphic focused on transporter discovery, fleet
