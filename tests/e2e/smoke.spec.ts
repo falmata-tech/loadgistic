@@ -87,6 +87,21 @@ async function findCapacitySignal(page:any,query:Record<string,string>,predicate
   return null;
 }
 
+// This overview test needs a route large enough to draw at the zoom fitting all
+// saved signals. A valid short local trip can collapse below one screen pixel
+// beside a much longer preferred corridor; that is not a missing SVG renderer.
+function routeVisibleInOverview(item:any){
+  const current=item.current_route_points||[];
+  if(item.availability_geometry!=='ROUTE'||item.matched_preferred===true||current.length<2)return false;
+  const points=[...current,...(item.planned_legs||[]).flatMap((leg:any)=>leg.route_points||[]),
+    ...(item.recurring_corridors||[]).flatMap((route:any)=>route.geometry==='RADIUS'?route.area_boundary||[]:route.route_points||[])];
+  if(item.location_lat!=null&&item.location_lng!=null)points.push({lat:Number(item.location_lat),lng:Number(item.location_lng)});
+  const span=(values:any[])=>Math.max(
+    Math.max(...values.map(p=>p.lat))-Math.min(...values.map(p=>p.lat)),
+    Math.max(...values.map(p=>p.lng))-Math.min(...values.map(p=>p.lng)));
+  return span(current)>=.1&&span(current)>=span(points)*.15;
+}
+
 async function expectPaintedCapacityRoute(signal:Locator,timeout=5_000){
   const deadline=Date.now()+timeout;
   await expect(signal).toBeAttached({timeout});
@@ -615,7 +630,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   expect(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).toEqual([capacityRouteStyle('current'),capacityRouteStyle('leg',0),capacityRouteStyle('regular')].map(route=>route.dash.map(value=>value*3).join(' ')||null));
   expect(new Set(await routeKeys.evaluateAll((paths:SVGPathElement[])=>paths.map(path=>path.getAttribute('stroke-dasharray')))).size).toBe(3);
   const partialTruck=await findCapacitySignal(page,{status:'PARTIAL',routeScope:'CURRENT',exampleLocations:'1'},
-    (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2&&item.location_lat!=null);
+    (item:any)=>item.status==='PARTIAL'&&item.current_signal_geometry_visible!==false&&routeVisibleInOverview(item)&&item.location_lat!=null);
   expect(partialTruck).toBeTruthy();
   await page.goto(`/?status=PARTIAL&truck=${encodeURIComponent(partialTruck.id)}`);
   const location=page.getByRole('button',{name:'Current Location',exact:true});
@@ -637,7 +652,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',/Available space/);
   const selectedMarker=page.locator('.capacity-truck-map-marker.selected');
   await expectGeographicCallout(selectedMarker);
-  expect(await selectedMarker.locator('.vehicle-marker-image').evaluate((frame:Element)=>getComputedStyle(frame).backgroundColor)).toBe('rgb(35, 54, 88)');
+  await expect(selectedMarker.locator('.vehicle-marker-image')).toHaveCSS('background-color','rgb(35, 54, 88)');
   await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveClass(/\bpartial\b/);
   const selectedMarkerFit=await selectedMarker.evaluate((element:HTMLElement)=>{const marker=element.getBoundingClientRect();const image=element.querySelector('img')!.getBoundingClientRect();const content=element.querySelector('.vehicle-marker-content')!.getBoundingClientRect();const frame=getComputedStyle(element.querySelector('.vehicle-marker-image')!);return {markerWidth:marker.width,markerHeight:marker.height,imageWidth:image.width,imageHeight:image.height,contentWidth:content.width,contentHeight:content.height,outlineWidth:parseFloat(frame.outlineWidth),outlineOffset:parseFloat(frame.outlineOffset),outlineStyle:frame.outlineStyle};});
   // A selected pin is intentionally compact on a narrow map. Keep its artwork
@@ -716,7 +731,7 @@ test('map clusters dense capacity and keeps truck and overlapping signal dialogs
   await expect(page.locator('.capacity-overview-cell,.capacity-map-cluster,.capacity-truck-map-marker').first()).toBeVisible();
 
   const emptyTruck=await findCapacitySignal(page,{status:'EMPTY',routeScope:'CURRENT'},
-    (item:any)=>item.status==='EMPTY'&&item.current_signal_geometry_visible!==false&&item.current_route_points?.length>=2);
+    (item:any)=>item.status==='EMPTY'&&item.current_signal_geometry_visible!==false&&routeVisibleInOverview(item));
   expect(emptyTruck).toBeTruthy();
   await page.goto(`/capacity?truck=${encodeURIComponent(emptyTruck.id)}`);
   const emptyAvailabilitySignal=page.locator('.map-current-route.capacity-empty');
