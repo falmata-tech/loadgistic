@@ -1,6 +1,38 @@
 # Release scope and decisions
 
-## December 10 — approved web release complete; mobile is the active batch
+## December 10 — corrective code 18 replaces the unfinished code 17 rollout
+
+The latest finalized scope includes returning-phone recovery. Live/main stay
+`81a4b086`, deploy `6b1ac3d4ffda0dd0e856c1e4`, locked at schema 344. Code 17 from
+`7e4bc457` is available on Internal and passed actual Play installer/certificate/
+Hermes and the approved private Expo delivery/tray/tap check. Closed stays 16.
+The exact-payload QA17 stationary/moving background GPS and fresh-camera checks
+passed; actual returning-phone reporting on Play 17 failed. These are distinct
+observations. Do not claim Play 17 GPS acceptance or promote it as the final batch.
+
+An ordinary same-phone Auth-session renewal A→B followed by B's normal release
+reproduces the historic SUPERSEDED guard rejecting that phone's fresh valid login.
+It is not a QA-only condition. Version metadata is prepared as 1.4.2/code 18 after
+the refreshed Play inventory confirmed a maximum of 17. Combine the following
+before building; no code 18 artifact, completed CI or publication is claimed.
+
+| Corrective item | Scope and completion boundary |
+| --- | --- |
+| Native recovery | HTTP 409 identifies a verified phone conflict. A focused **Connect this phone** confirmation scopes explicit recovery to the signed-in actor and selected eligible vehicle. Background/automatic registration cannot take over. Preserve cancellation, foreground/permission checks and truthful partial outcomes. |
+| Database345 | Use latest unambiguous same-installation history for the historic fence; timestamp ties fail closed. Preserve Auth/session/secret, assignment, current-phone locks, lease/revision/Tracking checks, function identity/grants and retained observations. Isolated SQL failure/recovery/inverse/security regressions passed; production345 is not applied. The selected release-generation compiler requires schema345 before refreshing the approved examples. |
+| Presentation | Existing blue-palette recovery banner, short error/retry and focused phone confirmation only; no broader redesign. Published screenshots retain code 16 provenance, with new installed parity review where affected. |
+| Source and approval | PR62 is unmerged and will be superseded. Its duplicate attempt 2 was cancelled for defect supersession, not passed. Finish local gates and the full new `fix/**` PR CI before packaging/release; normal separate main CI remains required. Existing17 approval does not authorize18 or345. Existing local signing permission is preparation authority, not new upload authority. |
+| Delivery order | Exact new source/artifact/SQL/backup/recovery review, normal merge/main CI, qualified web/API and guarded345 rollout, then Internal 18 upgrade and returning-phone reconnect acceptance. Use the same qualified bundle for Closed Alpha; preserve Ethiopia/US, roster and uninterrupted Closed enrollment. |
+| Data and limits | The same approved 145-example scope persists separately. Refresh only after native tests are quiescent using new protected capture/SQL/seal/rehearsal/drift guards. Never fake freshness or overwrite phone/GPS observations. All owned emulators are off after normal signout; preserved Play app data supports the repro. Physical/OEM/battery and new-binary acceptance remain unproven. |
+
+Seven nonlocation simulator lanes remain off and GPS motion remains on. The
+future example-only marketing staff role stays deferred. Earlier17-preparation,
+web-pending and held-work entries below are historical; use this scope for the
+next pre-build reconciliation. Capture actual final evidence before claiming
+closure rather than treating a written plan as a completed migration or release.
+
+
+## December 10 — earlier approved web closeout and code17 scope
 
 Latest owner decision after web completion: finish everything requested,
 including mobile. This resumes the held Android GPS correction; the earlier

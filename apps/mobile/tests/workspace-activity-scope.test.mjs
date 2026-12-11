@@ -5,6 +5,7 @@ import ts from 'typescript';
 import {chatAlertSnapshot} from '../../../src/lib/chat-read-policy.js';
 import {chatAlertCopy,createChatAlertTracker} from '../../../src/lib/chat-alert-delivery.js';
 import {handoverAlertSnapshot,handoverAlertCopy,createHandoverAlertTracker} from '../../../src/lib/handover-alerts.js';
+import {backgroundNoticeVisible} from '../src/location/background-notice.ts';
 
 // Run the real provider effects; native hosts, timers and HTTP are bounded ports.
 // SQL/session revocation and real Expo workflow evidence remain separate checks.
@@ -23,8 +24,9 @@ function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DR
  };
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const Context={Provider:'Context.Provider'};
+ const language={locale:'en',t:message=>message};
  const sources={
-  React,...hooks,createContext:()=>Context,useContext:()=>({}),useAccount:()=>account,useLanguage:()=>({locale:'en',t:message=>message}),
+  React,...hooks,createContext:()=>Context,useContext:()=>({}),useAccount:()=>account,useLanguage:()=>language,
   AppState:{currentState:'active',addEventListener:()=>({remove(){}})},Platform:{OS:platform},StyleSheet:{create:value=>value,absoluteFill:{}},
   ...Object.fromEntries(['Modal','Pressable','ScrollView','Text','View','SafeAreaView','AppIcon','LocationDisclosure'].map(name=>[name,name])),
   router:{navigate(){},push:target=>navigations.push(target)},formatDeviceDate:value=>value,Storage:{getItemAsync:async()=>guest?'saved-synthetic-guest':null,deleteItemAsync:async key=>{removedKeys.push(key);}},ConsentStorage:{getItemAsync:async()=>null},
@@ -33,7 +35,7 @@ function runtime(file,{state='ONBOARDING',platform='android',guest=null,role='DR
   isChatMessageVisible:()=>false,blockChatReading(){},chatAlertSnapshot,chatAlertCopy,createChatAlertTracker,handoverAlertSnapshot,handoverAlertCopy,createHandoverAlertTracker,
   browserAlerts:()=>({prepare:async()=>'OFF',dispose:async()=>{},enabled:()=>false,status:()=>'OFF',reconcile:async()=>{}}),
   useNativePush:input=>{pushInputs.push(input);return{status:'UNSUPPORTED',optedIn:false,error:'',toggle:async()=>{}};},removeNativePushScope:async scope=>{revokedPushScopes.push(scope);},watchNativePushRefresh:()=>()=>{},
-  palette:{ink:'#0b1d3a',blue:'#155eef'},BackgroundNoticeLayout:Context,backgroundNoticeVisible:()=>false,
+  palette:{ink:'#0b1d3a',blue:'#155eef'},BackgroundNoticeLayout:Context,backgroundNoticeVisible,
   Location:{},authorizeBackgroundLocation:async()=>{throw Error('Unexpected location authorization');},backgroundConsentKey:id=>id,
   preparePhoneLocation:async()=>{phonePreparations++;throw Error('Phone enrollment is unavailable');},
   deviceTrackingId:async()=>{throw Error('Unexpected device request');},readTrackingLeases:async()=>[],replaceTrackingLeases:async()=>{},revokeTrackingLease:async()=>{},startBackgroundTracking:async()=>{throw Error('Unexpected background start');},stopBackgroundTracking:async()=>{backgroundStops++;},trackingLeases:value=>value,
@@ -88,6 +90,25 @@ test('a driver with an assigned vehicle and no phone-tracked shipments never enr
  assert.deepEqual(driver.requests,['/api/mobile/shipments/location-leases']);
  assert.equal(driver.phonePreparations(),0);
  assert.equal(driver.backgroundStops(),1);
+ driver.unmount();
+});
+
+test('the paused location banner accurately offers a retry and does not navigate',async()=>{
+ const driver=runtime('../src/components/background-tracking.tsx',{state:'ACTIVE'});
+ const read=driver.account.request;let attempts=0;
+ driver.account.request=(path,body)=>++attempts===1?Promise.reject(Error('Temporary interruption')):read(path,body);
+ await driver.render();await driver.tick(0);
+ const flatten=node=>node&&typeof node==='object'?[node,...(node.props?.children||[]).flatMap(flatten)]:[];
+ const initial=await driver.render();
+ const notice=flatten(initial).find(node=>node.type==='Pressable');
+ assert.ok(notice);
+ assert.ok(flatten(notice).some(node=>node.type==='Text'&&node.props.children.includes('Location updates paused. Tap to retry.')));
+ notice.props.onPress();
+ await driver.render();
+ assert.deepEqual(driver.requests,['/api/mobile/shipments/location-leases']);
+ assert.deepEqual(driver.navigations,[]);
+ assert.equal(attempts,2);
+ assert.equal(flatten(await driver.render()).some(node=>node.type==='Pressable'),false);
  driver.unmount();
 });
 

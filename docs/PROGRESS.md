@@ -1,6 +1,65 @@
 # Current work and release status
 
-## December 10 — web cleanup deployed; mobile completion resumed
+## December 10 — returning-phone recovery is the corrective mobile batch
+
+Main and live web remain `81a4b086`, Netlify deploy
+`6b1ac3d4ffda0dd0e856c1e4`, ready and locked; hosted schema remains344.
+Signed 1.4.1/code 17 from `7e4bc457` is available on Internal. Its actual Play
+installer, Google signing certificate and Hermes bytes passed. The approved
+single private Expo notification was delivered and its tray/tap flow passed.
+Closed Alpha remains code 16. Code 17 is not approved as a completed Closed release.
+
+The exact-payload QA17 app passed stationary and moving background GPS uploads,
+10km privacy-grid checks and the accepted-upload cooldown. Fresh cargo and
+Loading/Unloading camera save/private-preview checks passed; the driver correctly
+left the shipment UNLOADING pending its owner's approval. Four actual native
+screen captures matched the published screenshot set, which retains its code 16
+provenance. These results do not qualify a new corrective binary.
+
+Actual returning-phone acceptance on Play 17 then exposed an ordinary account
+recovery defect: after installation A was superseded by B and B normally released,
+a fresh valid sign-in on A was rejected. Any historic SUPERSEDED row fenced that
+installation permanently, even after later legitimate binding history. This is
+a real returning-user bug, not a defect caused by QA. Play 17 background reporting
+on that returning phone failed; do not substitute the fresh-QA result for it.
+
+The corrective code 18 batch is being prepared on
+`fix/android-phone-reconnect-20261210`. Native/API conflict handling offers a
+separate, deliberate **Connect this phone** confirmation; background startup
+never silently takes over another phone. Proposed migration 345 narrows the
+historic fence to the latest unambiguous same-installation history, with tied
+history still denied. Authentication, assignment, permission, secret, consent,
+privacy, revision and Tracking safeguards remain. The existing blue banner
+shows recovery errors and retry; this is no wider UI redesign.
+
+Root accepted 45 focused native regressions and the confirmation/partial-outcome
+checks. SQL 345's isolated regression/recovery checks are in progress. No code 18
+version bump, final source, complete local gates, build, signing, CI run, hosted
+migration or upload is claimed. PR62 remains unmerged and is to be superseded by
+the corrective PR. Duplicate push48687356765 attempt 2 was cancelled explicitly
+because this defect superseded the batch; partial passes and failed aggregates
+from cancelled dependencies are not green CI. Preserve all attempt history.
+
+Before packaging, reconcile the entire batch and finish local gates; use one
+new `fix/**` PR and its full required CI. The earlier exact17 approval does not
+authorize code 18 or migration 345. Local builds and the existing-key signing
+permission remain the preparation path; exact new source/artifact/SQL review
+precedes hosted writes and delivery. After normal merge/main CI, qualify the
+web/API and guarded345 rollout before Internal 18 upgrade/re-login/reconnect
+acceptance, then reuse that same approved bundle for Closed Alpha. Keep Ethiopia,
+United States, the established roster and continuous Closed enrollment unchanged.
+
+The previous 145-example generation is historical, not fresh release-time data.
+Its same approved account scope persists; fresh quiescent capture, SQL/backup/
+rehearsal/drift review and readback belong at the final execution boundary. Do
+not overwrite phone/GPS observations or replay a consumed packet. All owned
+emulators are off after normal signout; retain Play app data for the repro.
+Seven nonlocation simulators stay off, GPS motion stays on, and the future
+example-only marketing staff role remains deferred. Physical GPS/battery/OEM
+behavior and the new binary's full acceptance remain unproven.
+
+
+## December 10 — earlier web closeout and code17 preparation checkpoint
 
 The owner approved `02ddd1a3`. PR61 merged as `81a4b086` with the identical
 reviewed tree. Separate main CI 48571458976 passed all 16 required jobs; normal

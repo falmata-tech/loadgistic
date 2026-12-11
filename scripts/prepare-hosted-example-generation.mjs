@@ -190,9 +190,9 @@ function checkedBefore(plan,receipt){
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-// This release packet is qualified only after the complete 328–344 transition.
+// This release packet is qualified only after the complete 328–345 transition.
 // Earlier packets remain in protected release receipts; never broaden this guard.
-const requiredSchema=344;
+const requiredSchema=345;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,

@@ -101,6 +101,10 @@ const rows:readonly (readonly [string,string,string])[]=[
 
  ['Another phone is connected to this vehicle. Disconnect it before connecting this phone.','ሌላ ስልክ ከዚህ መኪና ጋር ተያይዟል። ይህን ስልክ ከማያያዝዎ በፊት የቀድሞውን ያቋርጡ።','Bilbilli biraa konkolaataa kanaan walqabateera. Kana walqabsiisuun dura isa duraa addaan kuti.'],
  ['This phone is no longer connected to this vehicle. Sign in again and check its location source.','ይህ ስልክ ከዚህ መኪና ጋር አሁን አልተያያዘም። እንደገና ይግቡና የመኪናውን የቦታ መረጃ ምንጭ ያረጋግጡ።','Bilbilli kun amma konkolaataa kanaan hin walqabatu. Irra deebiʼii seeniitii madda odeeffannoo bakka isaa ilaali.'],
+ ['This phone needs to reconnect.','ይህ ስልክ እንደገና መገናኘት አለበት።','Bilbilli kun irra deebiʼee walqabachuu qaba.'],
+ ['Connect this phone?','ይህን ስልክ ማገናኘት ይፈልጋሉ?','Bilbila kana walqabsiisuu barbaaddaa?'],
+ ['Connect this phone','ይህን ስልክ ያገናኙ','Bilbila kana walqabsiisi'],
+ ['If another phone is connected, it will stop sending this vehicle’s location. Check active shipments in Tracking after connecting.','ሌላ ስልክ ተገናኝቶ ከሆነ፣ የዚህን ተሽከርካሪ ቦታ መላክ ያቆማል። ካገናኙ በኋላ በክትትል ገጽ ላይ በሂደት ላይ ያሉ ጭነቶችን ይመልከቱ።','Bilbilli biraa walqabatee yoo jiraate, bakka konkolaataa kanaa erguu ni dhaaba. Erga walqabsiistee booda, feʼumsawwan adeemsa keessa jiran Hordoffii keessatti ilaali.'],
  ['Sign in again to connect this phone.','ይህን ስልክ ለማያያዝ እንደገና ይግቡ።','Bilbila kana walqabsiisuuf irra deebiʼii seeni.'],
  ['Could not confirm this phone. Please try again.','ይህ ስልክ አልተረጋገጠም። እንደገና ይሞክሩ።','Bilbila kana mirkaneessuun hin dandaʼamne. Irra deebiʼii yaali.'],
  ['Phone details could not be confirmed.','የስልኩ መረጃ አልተረጋገጠም።','Odeeffannoo bilbilaa mirkaneessuun hin dandaʼamne.'],
@@ -132,6 +136,7 @@ const rows:readonly (readonly [string,string,string])[]=[
  ['Manual capacity location','በእጅ የሚዘመን የጭነት ካርታ ቦታ','Bakka kaartaa iddoo feʼumsaa harkaan haaromfamu'],
  ['Choose a point on the map first.','መጀመሪያ በካርታው ላይ ቦታ ይምረጡ።','Dura kaartaa irratti bakka filadhu.'],
  ['Phone source saved, but the location was not shared. Try again.','ስልኩ ተመርጧል፣ ግን ቦታው አልተጋራም። እንደገና ይሞክሩ።','Bilbilli filatameera, garuu bakki hin qoodamne. Irra deebiʼii yaali.'],
+ ['Phone connected, but the location was not shared. Refresh and try again.','ስልኩ ተገናኝቷል፣ ግን ቦታው አልተጋራም። የቦታ ቅንብሮችን ያድሱና እንደገና ይሞክሩ።','Bilbilli walqabateera, garuu bakki hin qoodamne. Qindaaʼina bakka haaromsiitii irra deebiʼii yaali.'],
  ['Could not update location. Try again.','ቦታውን ማዘመን አልተቻለም። እንደገና ይሞክሩ።','Bakka haaromsuun hin dandaʼamne. Irra deebiʼii yaali.'],
  ['Refresh location settings','የቦታ ቅንብሮችን አድስ','Qindaaʼina bakka haaromsi'],
  ['Refresh location settings before changing the source.','ምንጩን ከመቀየርዎ በፊት የቦታ ቅንብሮችን ያድሱ።','Madda jijjiiruun dura qindaaʼina bakka haaromsi.'],

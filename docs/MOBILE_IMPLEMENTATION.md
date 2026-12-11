@@ -1,3 +1,42 @@
+## December 10 — corrective returning-phone recovery, not yet released
+
+The actual Play 17 install passed installer/certificate/Hermes identity and the
+approved single Expo notification's delivery/tray/tap. Fresh QA17 stationary and
+moving background GPS passed with 10km privacy and the existing upload cooldown;
+current-route cargo and Loading/Unloading camera/private-preview checks passed.
+The handover correctly remains UNLOADING until its owner approves completion.
+These are scoped results, not acceptance of a future binary or physical GPS.
+
+Returning-phone testing then reproduced a real ordinary-user failure: A was
+superseded by B, B normally released, and fresh valid login on A could not register.
+The historical SUPERSEDED predicate fenced later legitimate sessions forever.
+The corrective batch combines proposed SQL 345 latest-own-history handling
+(strictly newer accepted history; timestamp ties still denied) with HTTP 409 and
+an explicit native **Connect this phone** confirmation. Automatic/background
+registration never takes over; identity, Auth/session, secret, assignment,
+foreground permission, source/consent, privacy, locks, leases and Tracking
+boundaries remain. A short blue-palette error/retry banner and truthful partial
+outcomes keep the existing workspace structure.
+
+Root accepted 45 focused native checks plus confirmation/partial-outcome
+regressions; SQL isolated regression/recovery qualification is in progress.
+Code 18 is the planned corrective release: version metadata has not yet been
+bumped, and no complete source/gates/build/CI/hosted345/upload is claimed.
+Main/live remain 81a4 locked; Internal has 17, Closed has 16. PR62 is unmerged and
+superseded pending a new `fix/**` PR. Its cancelled duplicate recovery attempt
+is not passing CI. Existing17 approval does not authorize18 or345.
+
+Finish all local gates and scope reconciliation before local packaging; retain
+the existing-key signing path. Exact final review, new PR/main CI and qualified
+web/API/345 rollout precede Internal 18 update, fresh login and explicit reconnect
+acceptance. Only then reuse the same bundle for Closed with Ethiopia/US and
+continuous tester enrollment preserved. Recheck affected screenshot parity,
+notification behavior and normal cleanup on the actual installed candidate.
+All owned emulators are off after normal signout, with Play app data retained
+for reproduction. The separate approved 145 refresh requires a fresh quiescent
+capture and guarded execution, never replay of an old packet. Seven nonlocation
+simulators stay off; GPS remains on. Future marketing-staff access is deferred.
+
 ## Feature-to-mobile verification matrix — November 17
 
 This is the current task/evidence index for the GPS/Phone, Courier and loading

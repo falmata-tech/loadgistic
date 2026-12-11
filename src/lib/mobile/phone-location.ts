@@ -23,6 +23,7 @@ export function verifiedLocationAuthSession(token:string){try{
 export async function phoneLocationRpc(name:'register_phone_location_installation'|'release_phone_location_installation'|'phone_location_workspace'|'revoke_phone_location_auth_session',args:Record<string,unknown>){
  const {data,error}=await createSupabaseAdminClient().rpc(name,args);
  if(error){const code=String(error.message||'');
+  if(name==='register_phone_location_installation'&&code==='PHONE_LOCATION_SUPERSEDED')throw new MobileError(409,'PHONE_LOCATION_SUPERSEDED','This phone needs to reconnect.');
   if(/PHONE_LOCATION_IN_USE/.test(code))throw new MobileError(409,'PHONE_LOCATION_IN_USE','Another phone is connected to this vehicle. Disconnect it before connecting this phone.');
   if(/PHONE_LOCATION_SUPERSEDED|PHONE_LOCATION_UNAVAILABLE|FORBIDDEN|NOT_FOUND/.test(code))throw new MobileError(403,'PHONE_LOCATION_UNAVAILABLE','This phone is no longer connected to this vehicle. Sign in again and check its location source.');
   if(/INVALID_PHONE_LOCATION/.test(code))throw new MobileError(400,'INVALID_INPUT','Could not confirm this phone. Please try again.');

@@ -21,5 +21,6 @@ const controller=createPhoneInstallationController({now:Date.now,uuid:Crypto.ran
 });
 export function configurePhoneLocation(actor:string,request:LocationRequest|null,stop?:()=>Promise<void>){controller.setAccount(actor,request,stop);}
 export const preparePhoneLocation=()=>controller.prepare();
+export const reconnectPhoneLocation=controller.reconnect;
 export const releasePhoneLocation=()=>controller.release();
 export const locationInstallationIdentity=identity;
