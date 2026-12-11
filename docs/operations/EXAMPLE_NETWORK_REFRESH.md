@@ -4,7 +4,7 @@ Use the same example accounts that visitors and signed-in testers will open. Aft
 
 ## Local development
 
-Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in Discover Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted vehicle in Dispatch Vehicles. Check that a new customer can start with an empty network. Only published preferred coverage belongs on a vehicle's directory card. A private photo belongs to a specific trip and requires the appropriate grant.
+Run `npm run db:examples:refresh` on the existing local stack. A fresh `npm run supabase:local:configure` also runs the refresh. Sign in to the broker, enterprise and driver through the normal local sign-in flow. Check a fleet and an independent driver in Discover Transporters, a current trip and a future trip in the visitor preview, and a granted and ungranted vehicle in Dispatch Vehicles. Check that a new customer can start with an empty network. Only published preferred coverage belongs on a vehicle's directory card. Cargo-space photos belong to the current route only and require the appropriate grant; Loading/Unloading evidence remains tied to its shipment.
 
 Check a basic listing alongside a published full profile and a marked example.
 Every eligible transporter has a basic directory listing. Full-profile vehicle
@@ -14,15 +14,18 @@ Only trusted example capacity appears in the visitor preview. Confirm that
 screens while leaving existing Tracking reachable.
 
 Every deployment includes an all-vehicle generation. Each active example keeps
-its vehicle identity, audience and report history. The new report has an actual
-generation time, current space and a stationary location from the city catalog.
-An existing phone, tracker or simulator keeps its own observation and timestamp.
-For a truck managed by the live simulator, the refresh preserves its last
-device position and records a confirmation of the same offer. The simulator
-continues its existing leased step using that confirmation. Its historical
-steps and pause status stay in the original records.
-Keep one current route and at most one future planned route. Future reserved
-space is an estimate, not a loaded shipment. A repeated
+its vehicle identity, audience and report history. A new capacity report has its
+actual generation time and current space estimate. For authored examples without
+an actual location source, the scenario can supply a stationary catalog fallback.
+Existing phone, tracker or approved GPS-simulator observations keep their source,
+provenance and original timestamp; refreshing capacity is not a new device fix.
+The seven nonlocation simulator lanes remain off; an example
+refresh does not restart capacity, profile, sharing, team, duty or Tracking
+simulation. GPS motion keeps its separate lifecycle. Historical steps and pause
+status remain in the original records.
+Keep one current route and at most one future planned route. Cargo-space photos
+belong only to the current route. Future reserved space is an estimate, not a
+loaded shipment or photo proof. A repeated
 generation uses the same vehicle, route and report IDs. Off-duty and retired
 vehicles retain their duty state. Reporter activity never records a fictitious
 sign-in, review, shipment or physical GPS observation.
@@ -39,10 +42,13 @@ in the protected release folder. Use the reviewed UTC timestamp and generation
 ID for every command in the same release. Refresh the evidence and review if
 the planned departures would already have passed at publication.
 
-The current release compilers require hosted ledger **344** for both apply and
-scoped recovery. The corridor inspection can begin at the exact deployed
-baseline **327**; an intermediate ledger cannot authorize either operation.
-Historical packets remain bound to their original source and ledger. Prepare
+The selected [generation compiler](../../scripts/prepare-hosted-example-generation.mjs)
+for corrective code 18 requires hosted ledger **345** for apply and scoped recovery,
+after the separately approved migration 345. The historical
+[corridor compiler](../../scripts/prepare-hosted-example-corridors.mjs) retains its
+**344** execution gate and **327** inspection baseline; it is outside this packet.
+Do not rebind or run it as part of the current generation. Historical packets
+remain bound to their original source and ledger. Prepare
 the current hosted scope independently: 143 standard examples plus two private
 Play review vehicles is not the same inventory as the 143 local examples.
 Capture current phone/GPS custody, retain every actual observation, and verify

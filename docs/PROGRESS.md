@@ -16,14 +16,15 @@ left the shipment UNLOADING pending its owner's approval. Four actual native
 screen captures matched the published screenshot set, which retains its code 16
 provenance. These results do not qualify a new corrective binary.
 
-Actual returning-phone acceptance on Play 17 then exposed an ordinary account
-recovery defect: after installation A was superseded by B and B normally released,
-a fresh valid sign-in on A was rejected. Any historic SUPERSEDED row fenced that
-installation permanently, even after later legitimate binding history. This is
-a real returning-user bug, not a defect caused by QA. Play 17 background reporting
-on that returning phone failed; do not substitute the fresh-QA result for it.
+Actual returning-phone acceptance on Play 17 exposed an ordinary same-phone
+Auth-session recovery defect: session A was superseded by a newer session B on
+the same installation, B normally released, and a fresh valid sign-in was rejected.
+Any historic SUPERSEDED row fenced that installation even after newer accepted
+same-installation history. This is a real returning-user bug, not a QA-created
+device swap. Play 17 background reporting on that returning phone failed; do not
+substitute the fresh-QA result for it.
 
-The corrective code 18 batch is being prepared on
+The corrective code 18 batch is implemented on
 `fix/android-phone-reconnect-20261210`. Native/API conflict handling offers a
 separate, deliberate **Connect this phone** confirmation; background startup
 never silently takes over another phone. Proposed migration 345 narrows the
@@ -32,15 +33,39 @@ history still denied. Authentication, assignment, permission, secret, consent,
 privacy, revision and Tracking safeguards remain. The existing blue banner
 shows recovery errors and retry; this is no wider UI redesign.
 
-Root accepted 45 focused native regressions and the confirmation/partial-outcome
-checks. SQL 345's isolated regression/recovery checks are in progress. No code 18
-version bump, final source, complete local gates, build, signing, CI run, hosted
-migration or upload is claimed. PR62 remains unmerged and is to be superseded by
+Source `47396687` prepares 1.4.2/code 18. Local qualification passes 763 native
+tests, types/lint and 1,084 strict translations; 2,252 unique root tests include
+separately retained loopback/GT06/Mailpit completion of the original restricted
+or conditional cases. Source/spec/workflow/CSS gates, fresh Android export/runtime
+review and the new production web build pass. The web wrapper restored metadata
+and source stayed clean; its loopback-configured output is not deployable.
+SQL 345 controlled failure/recovery, inverse and security checks pass locally.
+
+The local unsigned code 18 build passed in 26m 7s for all four ABIs. Generated
+input inspection found 341 authored runtime sources, 43 routes and four generated entries;
+all 50 packaged 64-bit ELF libraries passed 16KB alignment, and the derived QA APK passed zipalign.
+Actual QA18 A foreground and background reporting after Home passed. On B, HTTP
+409 and Cancel retained the distinct 20km draft for over 60 seconds while the
+saved database value stayed 10km. Explicit B confirmation saved 20km and revoked
+A's lease; A's ordinary retry was denied without changing saved state. B's actual
+background observation at `2026-12-11T05:11:10.812Z` passed all privacy checks:
+Capacity stayed at 20km while Tracking retained its separate 10km permission.
+Evidence: `.local/qa18-prep/B_PRIVACY_OBSERVATION_3.actual.json`.
+
+Both isolated SQL proof sets, including atomic forward/ledger/inverse guards,
+passed; their owned containers were removed. See
+`.local/atomic345-pg17-prep/wrapper-proof/QUALIFICATION.json` and its cleanup receipt.
+A/B normal signout and device cleanup passed: no usable phone bindings or
+Tracking leases remain, foreground location services stopped, and both owned QA
+emulators are off. The two pre-existing inactive push orphans remain untouched. These
+are local QA-derived installed results, not Play-installed code 18 acceptance.
+The new PR/full CI, signing and exact source/artifact/345 owner approval remain
+separate release gates; no hosted migration or upload is claimed. PR62 remains unmerged and superseded pending
 the corrective PR. Duplicate push48687356765 attempt 2 was cancelled explicitly
-because this defect superseded the batch; partial passes and failed aggregates
+because the defect superseded the batch; partial passes and failed aggregates
 from cancelled dependencies are not green CI. Preserve all attempt history.
 
-Before packaging, reconcile the entire batch and finish local gates; use one
+Before final signing/release, reconcile the entire batch and finish local gates; use one
 new `fix/**` PR and its full required CI. The earlier exact17 approval does not
 authorize code 18 or migration 345. Local builds and the existing-key signing
 permission remain the preparation path; exact new source/artifact/SQL review
@@ -52,8 +77,7 @@ United States, the established roster and continuous Closed enrollment unchanged
 The previous 145-example generation is historical, not fresh release-time data.
 Its same approved account scope persists; fresh quiescent capture, SQL/backup/
 rehearsal/drift review and readback belong at the final execution boundary. Do
-not overwrite phone/GPS observations or replay a consumed packet. All owned
-emulators are off after normal signout; retain Play app data for the repro.
+not overwrite phone/GPS observations or replay a consumed packet. A/B normal cleanup passed and both owned QA emulators are off; preserve Play app data for the repro.
 Seven nonlocation simulators stay off, GPS motion stays on, and the future
 example-only marketing staff role remains deferred. Physical GPS/battery/OEM
 behavior and the new binary's full acceptance remain unproven.

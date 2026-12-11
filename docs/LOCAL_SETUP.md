@@ -246,21 +246,25 @@ npm run db:examples:refresh
 ```
 
 The first command rolls back its rehearsal. The second publishes fresh reports
-for every eligible synthetic truck and checks the public directory and private
+for every eligible synthetic vehicle and checks the public directory and private
 feeds. Local `npm run dev` also refreshes an installed development dataset once
 per source revision and UTC day. Local role accounts and existing historical
 records remain available across refreshes.
 
-The directory includes fleet-wide and truck-specific preferred corridors.
-In the visitor preview, each eligible example shows its current route and two scheduled trips.
-Editing its itinerary, changing its driver or withdrawing public sharing
-removes that revision from the preview.
+The directory includes fleet-wide and vehicle-specific preferred coverage.
+In the visitor preview, each eligible example has one current route and at most
+one upcoming planned route. Future reserved space is an estimate, not loaded cargo.
+The visitor Dispatch preview uses approved operator-managed example revisions;
+recheck that preview eligibility after changing an example's itinerary or driver.
+This is separate from Discovery: eligible transporters are listed by default,
+while ordinary accounts' detailed capacity stays within private dispatch permissions.
 
 For populated private networks, sign in locally as `network-broker@loadgistic.local`
 or `network-enterprise@loadgistic.local`. The broker sees Sheger F0102 and
-Fikru O05. The enterprise sees Sheger F0106 and F0108. F0102 has a photo for
-its current trip and another for its next trip. Other trips cover missing
-photos, an unknown estimate and fully reserved space. A new customer workspace
+Fikru O05. The enterprise sees Sheger F0106 and F0108. F0102 has a cargo-space
+photo for its current route only. Other scenarios cover no current-route photo,
+an unknown future estimate and fully reserved future space. Planned routes do
+not carry cargo-space photos. A new customer workspace
 starts empty. See the [example refresh runbook](operations/EXAMPLE_NETWORK_REFRESH.md).
 
 The explicit PostGIS owner-security step matches clean CI and is fixed to

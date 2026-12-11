@@ -7,9 +7,11 @@ current-route cargo and Loading/Unloading camera/private-preview checks passed.
 The handover correctly remains UNLOADING until its owner approves completion.
 These are scoped results, not acceptance of a future binary or physical GPS.
 
-Returning-phone testing then reproduced a real ordinary-user failure: A was
-superseded by B, B normally released, and fresh valid login on A could not register.
-The historical SUPERSEDED predicate fenced later legitimate sessions forever.
+Returning-phone testing reproduced an ordinary same-phone Auth-session failure:
+session A was superseded by newer session B on the same installation, B normally
+released, and a fresh valid sign-in could not register. Historical SUPERSEDED rows
+fenced later legitimate same-installation sessions; this was not a QA-only device
+replacement.
 The corrective batch combines proposed SQL 345 latest-own-history handling
 (strictly newer accepted history; timestamp ties still denied) with HTTP 409 and
 an explicit native **Connect this phone** confirmation. Automatic/background
@@ -18,21 +20,36 @@ foreground permission, source/consent, privacy, locks, leases and Tracking
 boundaries remain. A short blue-palette error/retry banner and truthful partial
 outcomes keep the existing workspace structure.
 
-Root accepted 45 focused native checks plus confirmation/partial-outcome
-regressions; SQL isolated regression/recovery qualification is in progress.
-Code 18 is the planned corrective release: version metadata has not yet been
-bumped, and no complete source/gates/build/CI/hosted345/upload is claimed.
+Frozen source `47396687` prepares 1.4.2/code 18. Local native qualification passes
+763 tests, types/lint and 1,084 strict translations; root/source gates, the fresh
+Android export/runtime review and production web compilation pass. SQL 345's
+controlled old failure, new recovery, inverse and security checks pass locally.
+See PROGRESS for the root-test provenance, including bounded environment completion.
+The unsigned code 18 build passed in 26m 7s across four ABIs; inspection qualified
+341 authored runtime sources, 43 routes and four generated entries, 50 packaged 64-bit ELF libraries with 16KB
+alignment, and the derived QA APK's zipalign. Actual local QA18 A foreground and
+background-after-Home reporting passed. B's 409/Cancel kept its distinct 20km draft
+for over 60 seconds without changing the saved 10km value. Explicit B confirmation
+saved 20km and revoked A's lease; A's ordinary retry was denied without a saved
+change. B's background observation at `2026-12-11T05:11:10.812Z` passed all privacy
+checks, keeping Capacity at 20km and Tracking at its separate 10km permission
+(`.local/qa18-prep/B_PRIVACY_OBSERVATION_3.actual.json`). Both SQL proof sets and
+owned-container cleanup passed, including atomic ledger guards and exact inverse.
+Normal A/B signout, lease/service cleanup and owned emulator shutdown passed. Play-installed code 18 recovery, new
+PR/full CI, signing, exact source/artifact/345 owner approval, hosted migration
+and upload remain pending. Earlier code 17 push, camera and screenshot evidence
+retains its own provenance; it is not an actual code 18 check.
 Main/live remain 81a4 locked; Internal has 17, Closed has 16. PR62 is unmerged and
 superseded pending a new `fix/**` PR. Its cancelled duplicate recovery attempt
 is not passing CI. Existing17 approval does not authorize18 or345.
 
-Finish all local gates and scope reconciliation before local packaging; retain
+Finish release gates and scope reconciliation before final signing; retain
 the existing-key signing path. Exact final review, new PR/main CI and qualified
 web/API/345 rollout precede Internal 18 update, fresh login and explicit reconnect
 acceptance. Only then reuse the same bundle for Closed with Ethiopia/US and
 continuous tester enrollment preserved. Recheck affected screenshot parity,
 notification behavior and normal cleanup on the actual installed candidate.
-All owned emulators are off after normal signout, with Play app data retained
+Normal A/B signout and device cleanup passed; retain Play app data
 for reproduction. The separate approved 145 refresh requires a fresh quiescent
 capture and guarded execution, never replay of an old packet. Seven nonlocation
 simulators stay off; GPS remains on. Future marketing-staff access is deferred.

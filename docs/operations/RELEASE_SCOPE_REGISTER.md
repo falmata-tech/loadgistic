@@ -14,16 +14,29 @@ An ordinary same-phone Auth-session renewal A→B followed by B's normal release
 reproduces the historic SUPERSEDED guard rejecting that phone's fresh valid login.
 It is not a QA-only condition. Version metadata is prepared as 1.4.2/code 18 after
 the refreshed Play inventory confirmed a maximum of 17. Combine the following
-before building; no code 18 artifact, completed CI or publication is claimed.
+in the corrective release. The unsigned local code 18 build is qualified; final
+signing, new PR/full CI, exact18/345 approval and publication remain pending.
 
 | Corrective item | Scope and completion boundary |
 | --- | --- |
 | Native recovery | HTTP 409 identifies a verified phone conflict. A focused **Connect this phone** confirmation scopes explicit recovery to the signed-in actor and selected eligible vehicle. Background/automatic registration cannot take over. Preserve cancellation, foreground/permission checks and truthful partial outcomes. |
 | Database345 | Use latest unambiguous same-installation history for the historic fence; timestamp ties fail closed. Preserve Auth/session/secret, assignment, current-phone locks, lease/revision/Tracking checks, function identity/grants and retained observations. Isolated SQL failure/recovery/inverse/security regressions passed; production345 is not applied. The selected release-generation compiler requires schema345 before refreshing the approved examples. |
 | Presentation | Existing blue-palette recovery banner, short error/retry and focused phone confirmation only; no broader redesign. Published screenshots retain code 16 provenance, with new installed parity review where affected. |
-| Source and approval | PR62 is unmerged and will be superseded. Its duplicate attempt 2 was cancelled for defect supersession, not passed. Finish local gates and the full new `fix/**` PR CI before packaging/release; normal separate main CI remains required. Existing17 approval does not authorize18 or345. Existing local signing permission is preparation authority, not new upload authority. |
+| Source and approval | PR62 is unmerged and will be superseded. Its duplicate attempt 2 was cancelled for defect supersession, not passed. Finish the full new `fix/**` PR CI before release; normal separate main CI remains required. Existing17 approval does not authorize18 or345. Existing local signing permission is preparation authority, not new upload authority. |
 | Delivery order | Exact new source/artifact/SQL/backup/recovery review, normal merge/main CI, qualified web/API and guarded345 rollout, then Internal 18 upgrade and returning-phone reconnect acceptance. Use the same qualified bundle for Closed Alpha; preserve Ethiopia/US, roster and uninterrupted Closed enrollment. |
-| Data and limits | The same approved 145-example scope persists separately. Refresh only after native tests are quiescent using new protected capture/SQL/seal/rehearsal/drift guards. Never fake freshness or overwrite phone/GPS observations. All owned emulators are off after normal signout; preserved Play app data supports the repro. Physical/OEM/battery and new-binary acceptance remain unproven. |
+| Data and limits | The same approved 145-example scope persists separately. Refresh only after native tests are quiescent using new protected capture/SQL/seal/rehearsal/drift guards. Never fake freshness or overwrite phone/GPS observations. Normal A/B cleanup passed; both owned QA emulators are off and Play app data is preserved for the repro. Physical/OEM/battery and new-binary acceptance remain unproven. |
+
+Local unsigned18 qualification passed in 26m 7s for four ABIs: 341 authored runtime
+sources, 43 routes, four generated entries, and 50 packaged 64-bit ELF libraries with 16KB alignment and a
+zipaligned derived QA APK. Actual QA18 A foreground/background-after-Home passed;
+B's 409/Cancel held a distinct 20km draft for over 60 seconds with saved 10km
+unchanged. Explicit B confirmation saved 20km and revoked A; A's ordinary retry
+was denied without a saved change. B background privacy passed at
+`2026-12-11T05:11:10.812Z`, with 20km Capacity and separate 10km Tracking permission
+(`.local/qa18-prep/B_PRIVACY_OBSERVATION_3.actual.json`). Both isolated SQL proof
+sets and owned-container cleanup passed, including atomic ledger/inverse guards.
+Normal A/B signout, lease/service cleanup and owned emulator shutdown passed. These local QA-derived installed checks
+are distinct from pending Play18 acceptance and reused17 push/camera/screenshots.
 
 Seven nonlocation simulator lanes remain off and GPS motion remains on. The
 future example-only marketing staff role stays deferred. Earlier17-preparation,
