@@ -1,5 +1,54 @@
 # Current work and release status
 
+## December 10 — web cleanup deployed; mobile completion resumed
+
+The owner approved `02ddd1a3`. PR61 merged as `81a4b086` with the identical
+reviewed tree. Separate main CI 48571458976 passed all 16 required jobs; normal
+production promotion 48579529985 and security run 48572913138 passed. Netlify
+production deploy `6b1ac3d4ffda0dd0e856c1e4` is independently confirmed published,
+ready and locked at loadgistic.com. Local main, remote main and production match.
+This supersedes the pending web-publication checkpoints below.
+
+Actual artifact source, mailbox review, secret scanning and 11 function ZIP checks
+passed. Canonical health has no production blockers; optimized images, private
+API/image-proxy denials, Discovery filters, current/planned route panels and
+Driver Home controls passed desktop 1440px and phone 320px readbacks. Twelve
+settled captures were visually reviewed. Normal reviewer signout left zero
+active Tracking leases and push bindings. The existing warnings remain: uploads
+are not virus scanned, email delivery is at least once, and tiles use community OSM.
+
+The approved 145-example refresh completed as
+`release344-20261210T153005116551Z`:144 reports refreshed, one protected inactive
+retained, including two private reviewers. Hosted rollback preserved all 145
+beforeimages; both 145-row verifications and the intentional repeat passed.
+A provider login 502 stopped an earlier packet before SQL/apply; its evidence
+remains preserved. One separately reviewed fresh attempt completed. Seven
+nonlocation simulator lanes stay off; GPS motion stays on. Schema 344 is unchanged.
+Detailed protected receipts: operator checkout
+`.local/post-release-readiness-20261210-main81a4/RELEASE_CLOSEOUT.json`;
+public completion record: [PR61](https://github.com/falmata-tech/loadgistic/pull/61).
+
+The owner then explicitly requested finishing the outstanding mobile work too.
+The previously held `0108a4ee` Android GPS-capable background request is now in
+the active mobile batch. Integrate its narrow runtime/tests/spec changes onto
+current main; keep the published listing assets instead of older held drafts.
+Play Console confirms code 16 is the latest uploaded version. The candidate is
+1.4.1/code 17.
+It is not yet a built, signed, uploaded or installed release. Android 1.4.0/code 16
+remains the last qualified published testing-track baseline.
+
+Before packaging, finish mobile gates, fresh Android export/dependency review,
+affected installed checks and screenshot parity review. Build/sign locally and
+publish the same qualified artifact to Internal and selected Closed Alpha,
+retaining Ethiopia/US and protecting existing Closed enrollment. Inspect each
+published screenshot against the candidate; replace only changed screens.
+Code 16's earlier push/camera evidence is not new-candidate acceptance. The exact
+candidate's GPS-only background reporting, privacy/readback and cleanup remain
+unproven until exercised on an installed build. Emulator checks do not establish
+physical rural reception, battery or OEM behavior. Keep tester-facing listing
+availability separate from its confirmed Console publication.
+
+
 ## December 10 — combined cleanup candidate prepared
 
 The integrated head's first focused run 48538064056 stopped before any browser

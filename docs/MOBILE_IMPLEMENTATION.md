@@ -2737,3 +2737,42 @@ bootstrap scheme and was correctly rejected by the native link guard. Do not
 weaken that guard to accept an incorrect launcher URI. Wait for an actual initial
 UI before a second launcher intent. Native Metro uses command-scoped IPv4 DNS
 selection on 8083; the separate web preview on localhost:8084 stays running.
+
+# December 9 — Android GPS-only background follow-up prepared
+
+An isolated follow-up requests `Location.Accuracy.High` for the existing Android
+background location task; iOS retains Balanced. Expo SDK 57's Android adapter maps
+these to `PRIORITY_HIGH_ACCURACY` and `PRIORITY_BALANCED_POWER_ACCURACY` respectively.
+[Android's guidance](https://developer.android.com/develop/sensors-and-location/location/battery)
+says Balanced rarely uses GPS and typically relies on Wi-Fi/cell. A phone with
+GPS reception but no usable network location therefore needs a GPS-capable request
+even though the eventual shared point is approximate. High is a fused-provider
+priority, not a forced GPS provider or a guarantee of a fix, and can use more battery.
+
+The reported Play-installed code 16 API 35 emulator check saved only its initial
+foreground fix, with no background lease update over more than ten minutes; GPS
+requests were off after the foreground High request ended. Turning Improve Location
+Accuracy off, as [Expo's SDK 57 emulator guidance](https://docs.expo.dev/versions/v57.0.0/sdk/location/#enable-emulator-location)
+suggests for injected GPS, did not resolve the Balanced request in that check.
+Those observations support the hypothesis; they do not isolate every possible
+provider, permission, scheduler or emulator cause. This source change has no new
+installed-build evidence and does not change the published code 16 bytes.
+
+The Android 120-second sampling minimum, zero deferred buffering, 600-second upload
+cooldown, privacy radius, consent, lease fences and service shutdown stay intact.
+There is no new sensor-point synthesis, timestamp refresh or server/API change.
+Focused task tests exercise actual start options on Android and iOS, cadence,
+throttle recovery, stale fixes, consent and stop/replacement fences.
+Preparation verification passes 36 focused tests, mobile TypeScript, mobile lint
+and the repository spec-link check. The Android startup regression first failed
+against the unchanged Balanced source and passed after the platform-only change.
+
+Before release, install the future approved build and repeat the GPS-only emulator
+case with Precise/Always consent and the foreground service active: background the
+app, stop other foreground GPS requests, inspect native requests, deliver fresh
+fixes and verify authoritative lease/report readback across cooldowns. Check a
+stationary and moving case, privacy radius, normal sign-out/revocation and restart.
+Separately authorize physical outdoor/rural Android tests with network location
+unavailable and ordinary connected conditions, including screen lock, battery and
+OEM restrictions. No build, export, signing, publication, emulator or hosted write
+is part of this preparation; wait for the owner's next build batch.

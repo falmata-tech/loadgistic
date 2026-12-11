@@ -1,6 +1,6 @@
 # Loadgistic handoff for the dedicated marketing agent
 
-Baseline refreshed December 9, 2026. The published website uses pilot source `91780f17` and the Discover Transporters and Dispatch Vehicles labels below. Android 1.4.0/code 16 is active on Internal and available to selected Closed Alpha testers in Ethiopia and the United States. Check [release progress](../PROGRESS.md) and the actual Play-installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
+Baseline refreshed December 10, 2026. The published website uses `81a4b086` (Netlify deploy `6b1ac3d4ffda0dd0e856c1e4`, ready and locked) and the Discover Transporters and Dispatch Vehicles labels below. Android 1.4.0/code 16 is active on Internal and available to selected Closed Alpha testers in Ethiopia and the United States. Check [release progress](../PROGRESS.md) and the actual Play-installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
 
 **For the marketing agent.** Read this guide for product, access and capture context. The owner’s campaign brief supplies the actual assignment, desired deliverables and distribution. Learn the audience’s work in the app before writing a script. Use the walkthroughs to reproduce the relevant scene in the correct role, then show the owner what the scene can support.
 
@@ -13,6 +13,26 @@ four phone screenshots show real Android UI. Google Play Console confirms the
 listing update published December 10; tester-facing propagation remains unconfirmed.
 Code 16 remains the installed baseline; no new app
 binary is included. See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
+
+
+### Active Android follow-up — not yet released
+
+The owner has resumed the held Android background-location correction from
+`0108a4ee`. It requests GPS-capable High accuracy on Android while retaining
+approximate uploads, consent, observation timestamps and existing reporting
+limits; iOS remains Balanced. High accuracy requests a provider priority, not
+a guarantee of a fix, a physical GPS tracker or a delivery promise. The proposed
+version 1.4.1/code 17 still needs actual Console availability confirmation, source
+qualification, a local signed build and installed acceptance. Code 16 remains
+the published baseline until track readback confirms a replacement.
+
+Do not market the new background behavior as working until the exact installed
+candidate has a successful authoritative readback. Emulator tests do not prove
+rural reception, battery life or OEM behavior. The same qualified bundle is
+intended for Internal and selected Closed Alpha with Ethiopia/US unchanged;
+protect existing testers' continuous Closed enrollment. Review the published
+screenshots against that candidate and retain matching assets; do not replace
+accurate screen captures solely because a background setting changed.
 
 
 ## Product story
@@ -447,8 +467,8 @@ released until the release record identifies the deployed web version and the
 installed Android artifact. Use the latest populated local records for captures;
 retain the single page-level example disclosure and the actual photo timestamps.
 
-December 9 web preparation fixes early clicks on restricted Driver Home: Duty
-status and Location wait for hydration, then open their existing saved review
-and location editor. Desktop and 320px phone browser checks pass. This is local
-source qualification, not a statement that the production web or Android app
-has changed; no source-selection, consent or publication permission changes.
+The December9 restricted Driver Home early-click repair is included in the
+published web source `81a4b086`: Duty status and Location wait for hydration,
+then open their existing saved review and location editor. Desktop and 320px
+phone browser qualification is recorded in release progress. This web repair
+does not establish native background-location behavior or change consent.

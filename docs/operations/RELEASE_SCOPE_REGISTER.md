@@ -1,5 +1,40 @@
 # Release scope and decisions
 
+## December 10 — approved web release complete; mobile is the active batch
+
+Latest owner decision after web completion: finish everything requested,
+including mobile. This resumes the held Android GPS correction; the earlier
+instructions to hold it for the next mobile batch no longer mean stop work.
+The completed web source is `81a4b086` (owner-approved PR61 head `02ddd1a3`,
+identical tree), published/locked Netlify deploy `6b1ac3d4ffda0dd0e856c1e4`.
+Separate main CI 48571458976 passed all 16 jobs, normal promotion 48579529985
+passed, and security 48572913138 passed. Canonical public/private and actual
+desktop/phone readbacks completed. The detailed closeout is in the operator
+checkout at `.local/post-release-readiness-20261210-main81a4/RELEASE_CLOSEOUT.json`
+and [PR61](https://github.com/falmata-tech/loadgistic/pull/61).
+
+The same approved 145-example cohort was refreshed and verified at schema 344:
+144 reports refreshed, one protected inactive retained, two private reviewers
+isolated; rollback equality, apply and repeat readbacks passed. Seven nonlocation
+simulators remain off and GPS motion remains on. The first packet stopped during
+a transient provider login 502 before SQL/apply. Its evidence is unchanged; one
+explicitly reviewed new packet completed. This is no broader account enrollment,
+control change or data-simulator restart.
+
+| Mobile item | Current scope and completion condition |
+| --- | --- |
+| Android background source | Apply only the held `0108a4ee` correction to the current baseline: Android High accuracy, iOS Balanced, unchanged consent, privacy radius, source timestamps, cadence, cooldown and lease fences. Qualify actual installed background delivery and cleanup before claiming behavior. |
+| Version and artifact | Play Console confirms code 16 is the latest uploaded version; use 1.4.1/code 17. Complete source/mobile gates before local packaging and signing. Bind the final release to the actual commit, version and artifact hash. |
+| Testing tracks | Upload the qualified artifact to Internal and reuse that same Play bundle for selected Closed Alpha; keep Ethiopia/US and the established allowlists. Protect continuous Closed enrollment: moving an enrolled account to Internal can interrupt its Closed test. |
+| Store presentation | The December10 descriptions, branded graphic and four corrected screenshots are published in Console. Review their parity against the new installed candidate; update only assets affected by a real screen change. Console publication and tester-facing availability need separate readbacks. |
+| Evidence limits | Code 16 push/camera checks do not establish code 17 behavior. GPS-only background delivery on the new candidate remains unproven. Emulator acceptance cannot establish physical reception, battery life or OEM policies. No new Android artifact or track publication is claimed yet. |
+
+Earlier pending web-release and held-mobile entries below are historical states.
+Do not merge the held branch's superseded listing drafts over the current published
+assets. Reconcile the final mobile inputs and remaining owner decisions before
+builds and full release CI; preserve exact-source approval and publication gates.
+
+
 ## December 10 — follow-up after the approved cleanup's main gate
 
 The owner approved e6136877 and PR58 merged as 4aebe035 without a tree change.

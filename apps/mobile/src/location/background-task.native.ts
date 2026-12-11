@@ -22,7 +22,9 @@ const serviceLifecycle=createLocationServiceLifecycle({
  registered:()=>Location.hasStartedLocationUpdatesAsync(taskName),
  start:copy=>Location.startLocationUpdatesAsync(taskName,{
   ...(Platform.OS==='android'?androidSampling:defaultSampling),
-  accuracy:Location.Accuracy.Balanced,
+  // Balanced may rely on Wi-Fi/cell; Android must also request GPS-capable
+  // fixes where those signals are unavailable. Privacy still applies on upload.
+  accuracy:Platform.OS==='android'?Location.Accuracy.High:Location.Accuracy.Balanced,
   distanceInterval:0,
   pausesUpdatesAutomatically:false,
   showsBackgroundLocationIndicator:true,
