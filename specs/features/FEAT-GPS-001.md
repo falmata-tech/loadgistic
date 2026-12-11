@@ -61,6 +61,22 @@ And automatic and manual movement refreshes use the saved Phone radius even if a
 And sending an older fix remains disallowed by the server\
 And permission denial preserves the existing source, while a failed report can be retried without saving the source again.
 
+### Scenario: a driver deliberately reconnects a replaced phone
+
+Given the driver is using their previously connected phone and its most recent
+assignment binding ended in a normal disconnect\
+When the driver signs in again and uses Phone location for the same assigned vehicle\
+Then the app can connect without replacing another phone or requesting confirmation.
+
+Given the current driver’s verified phone was replaced or another phone is still connected\
+When the driver explicitly uses Phone location in the vehicle’s location editor\
+Then only a verified installation conflict offers a separate Connect this phone action\
+And cancelling, background reporting or declining Android location permission leaves the existing binding unchanged\
+And confirming from the active editor after Android permission reconnects only that driver and selected vehicle\
+And the source revision, configured shared accuracy, fresh capture and Tracking agreement rules continue to apply\
+And when the phone reconnects but the location cannot be shared, the editor reports that outcome and a retry uses normal registration\
+And the driver is told to check active Tracking shipments after connecting.
+
 Changed contracts: LocationSourceProjection and Capacity source filters expose
 only GPS/MOBILE, with null for unselected; current Manual coordinates are not
 public discovery or near/viewport anchors. No new source-write API is needed:

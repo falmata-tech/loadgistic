@@ -1655,7 +1655,7 @@
   "The shipment owner approves unloading. Add other people who should follow the updates.": "የጭነቱ ባለቤት መውረዱን ያረጋግጣል። ክትትሉን የሚያዩ ሌሎች ሰዎችን ያክሉ።",
   "The assigned driver shares an approximate location until unloading is approved. This choice stays with the shipment.": "ጭነቱ መውረዱ እስኪረጋገጥ ድረስ የተመደበው አሽከርካሪ ግምታዊ ቦታውን ያጋራል። ይህ ምርጫ ለዚህ ጭነት አይቀየርም።",
   "Allow location updates for your active shipment": "ለዚህ ጭነት የቦታ ማዘመኛ ይፍቀዱ",
-  "Location reporting needs attention. Open Tracking to check your last update.": "የቦታ ማጋራት ችግር አለበት። የመጨረሻውን ማዘመኛ በክትትል ገጽ ይመልከቱ።",
+  "Location updates paused. Tap to retry.": "የቦታ መረጃ ማዘመን ቆሟል። እንደገና ለመሞከር ይንኩ።",
   "Attach photo proof when recording loading or unloading.": "ጭነት ሲጫን ወይም ሲወርድ የፎቶ ማስረጃ ያያይዙ።",
   "Verify your email again. Tracking access lasts five minutes.": "ኢሜይልዎን እንደገና ያረጋግጡ። የክትትል መዳረሻ ለአምስት ደቂቃ ይቆያል።",
   "Only the authorized shipment owner can approve unloading.": "ጭነቱ መውረዱን ማረጋገጥ የሚችለው የተፈቀደለት ባለቤት ብቻ ነው።",

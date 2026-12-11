@@ -1,5 +1,20 @@
 # Loadgistic Google Play setup
 
+## December 10 — Internal 17 verified; corrective release in preparation
+
+Internal testing has **1.4.1/code 17**, installed from Google Play with its
+expected signing certificate and exact approved JavaScript payload. The private
+reviewer's notification was delivered, appeared in Android's tray and opened
+the app. Closed Alpha remains on **1.4.0/code 16** with its existing tester list
+and Ethiopia/United States targeting.
+
+The installed returning-phone check exposed a registration-history defect.
+Prepare **1.4.2/code 18** together with migration 345 and the explicit phone
+reconnect action. Preserve the existing installation for the upgrade check.
+The new source, database change and signed artifact require their own exact
+release review; the code 17 approval does not cover them. See the active
+[release scope](RELEASE_SCOPE_REGISTER.md). No code 18 upload is claimed yet.
+
 ## December 10 — shared listing update
 
 The owner-authorized feature graphic, descriptions and corrected screenshots
@@ -7,8 +22,8 @@ are published in Play Console. No Android build/track/tester/country change
 was made. See the [exact listing record](PLAY_LISTING_REVIEW_20261210.md) and
 [canonical asset/copy inventory](../../resources/marketing/google-play/listing-en-US.json).
 Google approval/publication is confirmed in Console; tester-facing propagation
-remains unconfirmed. Code 16 stays available
-on its existing testing tracks.
+remains unconfirmed. The track versions above supersede this listing update's
+earlier code 16 state.
 
 ## December 9, 2026 release state
 

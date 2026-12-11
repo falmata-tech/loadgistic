@@ -11,6 +11,32 @@ rollout: Verify exact targets and approved encrypted backups; repair the provide
 
 # Security operations
 
+## Scenario: ordinary same-phone reauthentication preserves the supersession fence
+
+Given a phone's older binding was superseded during a valid same-phone Auth
+session renewal and a strictly newer binding for that same installation, actor
+and vehicle was later normally released or logged out\
+When the assigned, active driver reconnects that phone with its exact existing
+secret and a fresh valid Auth session\
+Then the older supersession history does not permanently block normal enrollment\
+And every old binding, observation and revoked Tracking lease remains unchanged\
+And a genuinely replaced phone whose latest own history is SUPERSEDED still
+cannot reclaim authority through automatic reporting\
+And only an explicit confirmed takeover can reclaim that superseded phone;
+wrong secrets, sessions and assignments remain denied\
+And equal creation-time history ties fail closed without a UUID tie-break\
+And installation, actor and vehicle must all match when comparing newer history.
+
+Migration345 changes only this registration predicate. It pins the exact old/new
+function bodies and preserves function identity, owner, ACL, signature, security
+mode and search path. Its scoped inverse rejects unreviewed function drift and
+never rewrites phone history, coordinates, secrets or sessions. Hosted execution
+still requires the owner's exact release, backup and recovery review.
+
+Tests: `tests/sql/phone-location-renewal-recovery.sql` and
+`tests/phone-location-renewal-recovery.test.mjs`.
+
+
 ## Scenario: a single expiring owner CI exception preserves release safeguards
 
 Given the owner explicitly accepts remaining browser and aggregate CI for the

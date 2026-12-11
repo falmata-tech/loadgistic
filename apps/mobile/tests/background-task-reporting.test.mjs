@@ -5,26 +5,49 @@ import ts from 'typescript';
 import {trackingLeases,freshBackgroundFix,backgroundLocationDue} from '../src/location/background-state.ts';
 import {backgroundConsentKey,backgroundDisclosureVersion} from '../src/location/background-consent.ts';
 import {phoneObservation} from '../src/location/phone-observation.ts';
+import {createLocationServiceLifecycle} from '../src/location/service-lifecycle.ts';
+import {obscureCoordinate} from '../../../src/lib/location-privacy.js';
 const base=1800000000000;
 const original={actorId:'11111111-1111-4111-8111-111111111111',shipmentId:'22222222-2222-4222-8222-222222222222',bindingId:'33333333-3333-4333-8333-333333333333',bindingRevision:'44444444-4444-4444-8444-444444444444',token:'a'.repeat(43),radius:5,expiresAt:new Date(base+3600000).toISOString(),absoluteExpiresAt:new Date(base+30*86400000).toISOString(),lastAttempt:base-600000};
-function harness({leases=[original]}={}){
+function harness({leases=[original],platform='android'}={}){
  const parsed=ts.createSourceFile('background-task.native.ts',readFileSync(new URL('../src/location/background-task.native.ts',import.meta.url),'utf8'),ts.ScriptTarget.Latest,true);
  const statements=parsed.statements.filter(n=>!ts.isImportDeclaration(n));
  const code=ts.transpileModule(ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,statements)),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  let clock=base,handler,running=true,stops=0,counter=0,sender=async()=>({status:200,data:{recorded:true}});
- const calls=[],stored=new Map([['loadgistic.shipment.location.leases.v1',JSON.stringify(leases)],[backgroundConsentKey(original.actorId),backgroundDisclosureVersion]]);
+ const calls=[],starts=[],stored=new Map([['loadgistic.shipment.location.leases.v1',JSON.stringify(leases)],[backgroundConsentKey(original.actorId),backgroundDisclosureVersion]]);
  class Clock extends Date{constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}}
- const props={Date:Clock,TaskManager:{isAvailableAsync:async()=>true,defineTask(_name,callback){handler=callback;}},Location:{Accuracy:{Balanced:3},hasStartedLocationUpdatesAsync:async()=>running,stopLocationUpdatesAsync:async()=>{running=false;stops++;},startLocationUpdatesAsync:async()=>{running=true;}},Platform:{OS:'android'},
+ const props={Date:Clock,TaskManager:{isAvailableAsync:async()=>true,defineTask(_name,callback){handler=callback;}},Location:{Accuracy:{Balanced:3,High:4},hasStartedLocationUpdatesAsync:async()=>running,stopLocationUpdatesAsync:async()=>{running=false;stops++;},startLocationUpdatesAsync:async(name,options)=>{starts.push({name,options});running=true;}},Platform:{OS:platform},
   SecureStore:{AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY:1,getItemAsync:async k=>stored.get(k)??null,setItemAsync:async(k,v)=>{stored.set(k,v);}},
-  apiOrigin:'https://synthetic.invalid',obscureCoordinate:(lat,lng)=>({lat,lng}),backgroundLocationDue:v=>backgroundLocationDue(v,clock),freshBackgroundFix:v=>freshBackgroundFix(v,clock),trackingLeases:v=>trackingLeases(v,clock),backgroundConsentKey,backgroundDisclosureVersion,
-  createLocationServiceLifecycle:()=>({ensure:async()=>{running=true;},stop:async()=>{running=false;stops++;}}),locationInstallationIdentity:async()=>({installationId:'55555555-5555-4555-8555-555555555555'}),phoneObservation,
+  apiOrigin:'https://synthetic.invalid',obscureCoordinate,backgroundLocationDue:v=>backgroundLocationDue(v,clock),freshBackgroundFix:v=>freshBackgroundFix(v,clock),trackingLeases:v=>trackingLeases(v,clock),backgroundConsentKey,backgroundDisclosureVersion,
+  createLocationServiceLifecycle,locationInstallationIdentity:async()=>({installationId:'55555555-5555-4555-8555-555555555555'}),phoneObservation,
   randomUUID:()=>`00000000-0000-4000-8000-${String(++counter).padStart(12,'0')}`,
   fetch:async(_url,options)=>{const body=JSON.parse(options.body),shipmentId=leases.find(lease=>'Bearer '+lease.token===options.headers.Authorization)?.shipmentId;const invocation={at:clock,body,shipmentId};calls.push(invocation);if(body.action==='STOP')return{status:200,ok:true,json:async()=>({ok:true})};const r=await sender(body,invocation);return{status:r.status,ok:r.status>=200&&r.status<300,json:async()=>r.data};},
  };
  const exports={};new Function(...Object.keys(props),'exports',code)(...Object.values(props),exports);
- return{calls,exports,get clock(){return clock;},advance(ms){clock+=ms;},sender(fn){sender=fn;},leases:()=>JSON.parse(stored.get('loadgistic.shipment.location.leases.v1')||'[]'),stops:()=>stops,running:()=>running,dropConsent(){stored.delete(backgroundConsentKey(original.actorId));},async run(at=clock,change={}){clock=at;return handler({data:{locations:[{timestamp:clock,coords:{latitude:9.03,longitude:38.74,accuracy:25,speed:0,heading:90},...change}]}});}};
+ return{calls,starts,exports,get clock(){return clock;},advance(ms){clock+=ms;},sender(fn){sender=fn;},leases:()=>JSON.parse(stored.get('loadgistic.shipment.location.leases.v1')||'[]'),stops:()=>stops,running:()=>running,dropConsent(){stored.delete(backgroundConsentKey(original.actorId));},async run(at=clock,change={}){clock=at;return handler({data:{locations:[{timestamp:clock,coords:{latitude:9.03,longitude:38.74,accuracy:25,speed:0,heading:90},...change}]}});}};
 }
+test('Android requests GPS-capable priority without changing cadence, buffering or service lifecycle; iOS keeps Balanced',async()=>{
+ const copy={title:'Tracking',body:'Approximate location'};
+ for(const platform of ['android','ios']){
+  const f=harness({platform});
+  await f.exports.startBackgroundTracking(copy);await f.exports.startBackgroundTracking(copy);
+  assert.deepEqual(f.starts,[{name:'loadgistic.shipment-location.v1',options:{
+   timeInterval:platform==='android'?120000:600000,deferredUpdatesInterval:platform==='android'?0:600000,
+   accuracy:platform==='android'?4:3,distanceInterval:0,pausesUpdatesAutomatically:false,showsBackgroundLocationIndicator:true,
+   foregroundService:{notificationTitle:copy.title,notificationBody:copy.body,notificationColor:'#155eef',killServiceOnDestroy:false},
+  }}]);
+  await f.exports.stopBackgroundTracking();assert.equal(f.stops(),1);assert.equal(f.running(),false);assert.deepEqual(f.leases(),[]);
+ }
+});
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
+test('a precise OS fix is obscured to the lease radius and retains its observation time before upload',async()=>{
+ const f=harness();await f.run();
+ const body=f.calls[0].body,point=obscureCoordinate(9.03,38.74,original.radius);
+ assert.equal(body.latitude,point.lat);assert.equal(body.longitude,point.lng);
+ assert.notDeepEqual([body.latitude,body.longitude],[9.03,38.74]);
+ assert.equal(body.radius,original.radius);assert.equal(body.observedAt,base);
+ await f.run(base+120000);assert.equal(f.calls.length,1);
+});
 test('a real task receiving a slightly early server throttle retries on the next normal stationary sample',async()=>{
  const f=harness();let lastServer=base-600000+1500;const accepted=[];
  f.sender(async()=>{f.advance(500);const recorded=f.clock-lastServer>=600000;if(recorded){lastServer=f.clock;accepted.push(lastServer);}f.advance(500);return{status:200,data:recorded?{recorded:true}:{recorded:false,reason:'THROTTLED'}};});

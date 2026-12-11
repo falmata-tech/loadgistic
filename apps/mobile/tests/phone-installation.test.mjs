@@ -45,3 +45,64 @@ test('missing identity, malformed or foreign registration and stale/future obser
  f.controller.setAccount(actor,f.request);const capture=await f.controller.prepare();
  for(const observed of [now-120001,now+30001,NaN])assert.throws(()=>capture.proof(observed),/paused/);
 });
+
+test('passive preparation does not reconnect, even when explicit reconnect is queued',async()=>{
+ const f=fixture(),commands=[];
+ let respond;const pending=new Promise(resolve=>{respond=resolve;});
+ const superseded=Error('PHONE_LOCATION_SUPERSEDED');
+ f.controller.setAccount(actor,async(_path,body)=>{
+  commands.push(body);
+  if(body.takeover===true)return bound;
+  await pending;throw superseded;
+ });
+ const foreground=()=>{assert.equal(commands.length,1);};
+ const automatic=f.controller.prepare();
+ const confirmed=f.controller.reconnect(vehicle,actor,foreground);
+ const anotherAutomatic=f.controller.prepare();
+ respond();
+ await assert.rejects(automatic,error=>error===superseded);
+ await assert.rejects(anotherAutomatic,error=>error===superseded);
+ const result=await confirmed;
+ assert.deepEqual(commands,[{action:'REGISTER',...identity},{action:'REGISTER',...identity,vehicleId:vehicle,takeover:true}]);
+ assert.equal(result.binding.vehicleId,vehicle);
+ assert.equal(result.proof(now).bindingId,bindingId);
+});
+
+test('a delayed reconnect waits for the current actor and foreground before sending',async()=>{
+ const f=fixture(),commands=[];
+ let respond;const pending=new Promise(resolve=>{respond=resolve;});
+ f.controller.setAccount(actor,async(_path,body)=>{commands.push(body);return pending;});
+ const automatic=f.controller.prepare();
+ const backgrounded=f.controller.reconnect(vehicle,actor,()=>{throw Error('Not foreground');});
+ await assert.rejects(f.controller.reconnect(vehicle,other,()=>{}),/paused/);
+ respond(bound);await automatic;await assert.rejects(backgrounded,/Not foreground/);
+ assert.equal(commands.length,1);
+ assert.equal(commands[0].takeover,undefined);
+});
+
+test('switching accounts while a confirmed reconnect is waiting prevents the takeover',async()=>{
+ const f=fixture(),commands=[];
+ let respond;const pending=new Promise(resolve=>{respond=resolve;});
+ f.controller.setAccount(actor,async(_path,body)=>{commands.push(body);return pending;});
+ const automatic=f.controller.prepare();
+ const confirmed=f.controller.reconnect(vehicle,actor,()=>{});
+ await new Promise(resolve=>setImmediate(resolve));
+ f.controller.setAccount(other,async()=>({...bound,actorId:other}));
+ respond(bound);
+ await assert.rejects(automatic,/paused/);
+ await assert.rejects(confirmed,/paused/);
+ assert.equal(commands.length,1);
+ assert.equal(commands[0].takeover,undefined);
+});
+
+test('reconnect neither accepts a different vehicle nor retries a secret rejection',async()=>{
+ const f=fixture(),expectedVehicle='88888888-8888-4888-8888-888888888888';
+ f.controller.setAccount(actor,f.request);
+ await assert.rejects(f.controller.reconnect(expectedVehicle,actor,()=>{}),/confirmed/);
+ assert.equal(f.stored,null);
+ const denied=Error('PHONE_LOCATION_UNAVAILABLE');let requests=0;
+ f.controller.setAccount(actor,async()=>{requests++;throw denied;});
+ await assert.rejects(f.controller.reconnect(vehicle,actor,()=>{}),error=>error===denied);
+ assert.equal(requests,1);
+ assert.equal(f.stored,null);
+});

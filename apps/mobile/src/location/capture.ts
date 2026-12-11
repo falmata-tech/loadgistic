@@ -2,15 +2,22 @@ import * as Location from 'expo-location';
 import {Platform} from 'react-native';
 import { capacityLocation, type ApproximateFix } from './privacy';
 import {authorizedForegroundCapture} from './foreground-permission';
-import {preparePhoneLocation} from './phone-installation';
+import {preparePhoneLocation,reconnectPhoneLocation} from './phone-installation';
 import {phoneObservation} from './phone-observation';
-export async function captureCapacityLocation(radius: number, requestPermission = true, ready?:()=>void|Promise<void>): Promise<ApproximateFix> {
-  return captureLocation(radius,requestPermission,ready,true);
+type ConfirmedPhoneReconnect={vehicleId:string;actorId:string;assertForeground:()=>void;onConnected:()=>void};
+export async function captureCapacityLocation(radius: number, requestPermission = true, ready?:()=>void|Promise<void>, reconnect?:ConfirmedPhoneReconnect): Promise<ApproximateFix> {
+  return captureLocation(radius,requestPermission,ready,true,reconnect);
 }
 /** Account-free nearby search reads an area without enrolling a truck phone. */
 export async function captureNearbyLocation(radius:number,requestPermission=true):Promise<ApproximateFix>{return captureLocation(radius,requestPermission,undefined,false);}
-async function captureLocation(radius:number,requestPermission:boolean,ready:(()=>void|Promise<void>)|undefined,registered:boolean):Promise<ApproximateFix>{
-  const phone=registered?await preparePhoneLocation():null;
+async function captureLocation(radius:number,requestPermission:boolean,ready:(()=>void|Promise<void>)|undefined,registered:boolean,reconnect?:ConfirmedPhoneReconnect):Promise<ApproximateFix>{
+  let phone=registered&&!reconnect?await preparePhoneLocation():null;
+  // Replacing a phone must wait for OS consent and a foreground check before registration.
+  const onReady=reconnect?async()=>{
+    phone=await reconnectPhoneLocation(reconnect.vehicleId,reconnect.actorId,reconnect.assertForeground);
+    reconnect.onConnected();
+    await ready?.();
+  }:ready;
   return authorizedForegroundCapture({read:()=>Location.getForegroundPermissionsAsync(),request:()=>Location.requestForegroundPermissionsAsync(),capture:async()=>{
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -29,5 +36,5 @@ async function captureLocation(radius:number,requestPermission:boolean,ready:(()
     // Exact coordinates exist only inside this callback; API/drafts receive the obscured fix.
     return {...capacityLocation(result.coords.latitude, result.coords.longitude, result.coords.accuracy, radius),...(phone?{phoneInstallation:phone.proof(result.timestamp,phoneObservation(result.coords))}:{})};
   } finally { if (timer) clearTimeout(timer); }
-  }},requestPermission,ready);
+  }},requestPermission,onReady);
 }

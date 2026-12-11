@@ -1,3 +1,59 @@
+## December 10 — corrective returning-phone recovery, not yet released
+
+The actual Play 17 install passed installer/certificate/Hermes identity and the
+approved single Expo notification's delivery/tray/tap. Fresh QA17 stationary and
+moving background GPS passed with 10km privacy and the existing upload cooldown;
+current-route cargo and Loading/Unloading camera/private-preview checks passed.
+The handover correctly remains UNLOADING until its owner approves completion.
+These are scoped results, not acceptance of a future binary or physical GPS.
+
+Returning-phone testing reproduced an ordinary same-phone Auth-session failure:
+session A was superseded by newer session B on the same installation, B normally
+released, and a fresh valid sign-in could not register. Historical SUPERSEDED rows
+fenced later legitimate same-installation sessions; this was not a QA-only device
+replacement.
+The corrective batch combines proposed SQL 345 latest-own-history handling
+(strictly newer accepted history; timestamp ties still denied) with HTTP 409 and
+an explicit native **Connect this phone** confirmation. Automatic/background
+registration never takes over; identity, Auth/session, secret, assignment,
+foreground permission, source/consent, privacy, locks, leases and Tracking
+boundaries remain. A short blue-palette error/retry banner and truthful partial
+outcomes keep the existing workspace structure.
+
+Frozen source `47396687` prepares 1.4.2/code 18. Local native qualification passes
+763 tests, types/lint and 1,084 strict translations; root/source gates, the fresh
+Android export/runtime review and production web compilation pass. SQL 345's
+controlled old failure, new recovery, inverse and security checks pass locally.
+See PROGRESS for the root-test provenance, including bounded environment completion.
+The unsigned code 18 build passed in 26m 7s across four ABIs; inspection qualified
+341 authored runtime sources, 43 routes and four generated entries, 50 packaged 64-bit ELF libraries with 16KB
+alignment, and the derived QA APK's zipalign. Actual local QA18 A foreground and
+background-after-Home reporting passed. B's 409/Cancel kept its distinct 20km draft
+for over 60 seconds without changing the saved 10km value. Explicit B confirmation
+saved 20km and revoked A's lease; A's ordinary retry was denied without a saved
+change. B's background observation at `2026-12-11T05:11:10.812Z` passed all privacy
+checks, keeping Capacity at 20km and Tracking at its separate 10km permission
+(`.local/qa18-prep/B_PRIVACY_OBSERVATION_3.actual.json`). Both SQL proof sets and
+owned-container cleanup passed, including atomic ledger guards and exact inverse.
+Normal A/B signout, lease/service cleanup and owned emulator shutdown passed. Play-installed code 18 recovery, new
+PR/full CI, signing, exact source/artifact/345 owner approval, hosted migration
+and upload remain pending. Earlier code 17 push, camera and screenshot evidence
+retains its own provenance; it is not an actual code 18 check.
+Main/live remain 81a4 locked; Internal has 17, Closed has 16. PR62 is unmerged and
+superseded pending a new `fix/**` PR. Its cancelled duplicate recovery attempt
+is not passing CI. Existing17 approval does not authorize18 or345.
+
+Finish release gates and scope reconciliation before final signing; retain
+the existing-key signing path. Exact final review, new PR/main CI and qualified
+web/API/345 rollout precede Internal 18 update, fresh login and explicit reconnect
+acceptance. Only then reuse the same bundle for Closed with Ethiopia/US and
+continuous tester enrollment preserved. Recheck affected screenshot parity,
+notification behavior and normal cleanup on the actual installed candidate.
+Normal A/B signout and device cleanup passed; retain Play app data
+for reproduction. The separate approved 145 refresh requires a fresh quiescent
+capture and guarded execution, never replay of an old packet. Seven nonlocation
+simulators stay off; GPS remains on. Future marketing-staff access is deferred.
+
 ## Feature-to-mobile verification matrix — November 17
 
 This is the current task/evidence index for the GPS/Phone, Courier and loading
@@ -2737,3 +2793,42 @@ bootstrap scheme and was correctly rejected by the native link guard. Do not
 weaken that guard to accept an incorrect launcher URI. Wait for an actual initial
 UI before a second launcher intent. Native Metro uses command-scoped IPv4 DNS
 selection on 8083; the separate web preview on localhost:8084 stays running.
+
+# December 9 — Android GPS-only background follow-up prepared
+
+An isolated follow-up requests `Location.Accuracy.High` for the existing Android
+background location task; iOS retains Balanced. Expo SDK 57's Android adapter maps
+these to `PRIORITY_HIGH_ACCURACY` and `PRIORITY_BALANCED_POWER_ACCURACY` respectively.
+[Android's guidance](https://developer.android.com/develop/sensors-and-location/location/battery)
+says Balanced rarely uses GPS and typically relies on Wi-Fi/cell. A phone with
+GPS reception but no usable network location therefore needs a GPS-capable request
+even though the eventual shared point is approximate. High is a fused-provider
+priority, not a forced GPS provider or a guarantee of a fix, and can use more battery.
+
+The reported Play-installed code 16 API 35 emulator check saved only its initial
+foreground fix, with no background lease update over more than ten minutes; GPS
+requests were off after the foreground High request ended. Turning Improve Location
+Accuracy off, as [Expo's SDK 57 emulator guidance](https://docs.expo.dev/versions/v57.0.0/sdk/location/#enable-emulator-location)
+suggests for injected GPS, did not resolve the Balanced request in that check.
+Those observations support the hypothesis; they do not isolate every possible
+provider, permission, scheduler or emulator cause. This source change has no new
+installed-build evidence and does not change the published code 16 bytes.
+
+The Android 120-second sampling minimum, zero deferred buffering, 600-second upload
+cooldown, privacy radius, consent, lease fences and service shutdown stay intact.
+There is no new sensor-point synthesis, timestamp refresh or server/API change.
+Focused task tests exercise actual start options on Android and iOS, cadence,
+throttle recovery, stale fixes, consent and stop/replacement fences.
+Preparation verification passes 36 focused tests, mobile TypeScript, mobile lint
+and the repository spec-link check. The Android startup regression first failed
+against the unchanged Balanced source and passed after the platform-only change.
+
+Before release, install the future approved build and repeat the GPS-only emulator
+case with Precise/Always consent and the foreground service active: background the
+app, stop other foreground GPS requests, inspect native requests, deliver fresh
+fixes and verify authoritative lease/report readback across cooldowns. Check a
+stationary and moving case, privacy radius, normal sign-out/revocation and restart.
+Separately authorize physical outdoor/rural Android tests with network location
+unavailable and ordinary connected conditions, including screen lock, battery and
+OEM restrictions. No build, export, signing, publication, emulator or hosted write
+is part of this preparation; wait for the owner's next build batch.

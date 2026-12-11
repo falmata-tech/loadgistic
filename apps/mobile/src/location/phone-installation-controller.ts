@@ -28,31 +28,42 @@ export function createPhoneInstallationController(port:Port){
   }
   await flush();
  }
+ async function prepare(reconnect?:{vehicleId:string;actorId:string;assertForeground:()=>void}){
+  const version=generation,expectedActor=actor,currentRequest=request;
+  if(!expectedActor||!currentRequest)throw Error('Sign in before sharing this phone’s location.');
+  if(reconnect&&reconnect.actorId!==expectedActor)throw Error('Location sharing paused. Please try again.');
+  const register=()=>serial(async()=>{
+   await flush();const saved=await port.read();
+   if(saved&&saved.actorId!==expectedActor)await detach(saved.actorId);
+   const identity=await port.identity();
+   if(version!==generation)throw Error('Location sharing paused. Please try again.');
+   reconnect?.assertForeground();
+   const response=await currentRequest('/api/mobile/location/installation',{action:'REGISTER',...identity,...(reconnect?{vehicleId:reconnect.vehicleId,takeover:true}:{})});
+   const binding=parseLocationBinding(response,expectedActor);
+   if(binding.installationId!==identity.installationId||reconnect&&binding.vehicleId!==reconnect.vehicleId||Date.parse(binding.expiresAt)<=port.now())throw Error('Phone location could not be confirmed.');
+   if(version!==generation){const pending=await port.pending();pending.push(binding);await port.savePending(pending);await flush();throw Error('Location sharing paused. Please try again.');}
+   await port.write(binding);return binding;
+  });
+  // A deliberate reconnect must never reuse or be inherited by a passive registration.
+  let registration:Promise<LocationBinding>;
+  if(reconnect)registration=register();
+  else{
+   if(!flight){const pending=register().finally(()=>{if(flight===pending)flight=null;});flight=pending;}
+   registration=flight;
+  }
+  const binding=await registration,identity=await port.identity();
+  return {binding,proof(observedAt:number,observation?:{accuracyMeters:number|null;speedKph:number|null;headingDegrees:number|null}):PhoneLocationProof{
+   if(version!==generation||actor!==binding.actorId||!Number.isFinite(observedAt)||observedAt<port.now()-120000||observedAt>port.now()+30000)throw Error('Location sharing paused. Please try again.');
+   return {...identity,bindingId:binding.bindingId,revision:binding.revision,reportId:port.uuid(),observedAt,...observation};
+  }};
+ }
  return {
   setAccount(nextActor:string,nextRequest:LocationRequest|null,stop?:()=>Promise<void>){
    request=nextRequest;if(actor===nextActor)return;const previous=actor;actor=nextActor;generation++;flight=null;
    if(previous)void serial(async()=>{try{await stop?.();}finally{await detach(previous);}}).catch(()=>undefined);
   },
   async release(){generation++;flight=null;return serial(()=>detach());},
-  async prepare(){
-   const version=generation,expectedActor=actor,currentRequest=request;
-   if(!expectedActor||!currentRequest)throw Error('Sign in before sharing this phone’s location.');
-   if(!flight)flight=serial(async()=>{
-    await flush();const saved=await port.read();
-    if(saved&&saved.actorId!==expectedActor)await detach(saved.actorId);
-    if(version!==generation)throw Error('Location sharing paused. Please try again.');
-    const identity=await port.identity();
-    const response=await currentRequest('/api/mobile/location/installation',{action:'REGISTER',...identity});
-    const binding=parseLocationBinding(response,expectedActor);
-    if(binding.installationId!==identity.installationId||Date.parse(binding.expiresAt)<=port.now())throw Error('Phone location could not be confirmed.');
-    if(version!==generation){const pending=await port.pending();pending.push(binding);await port.savePending(pending);await flush();throw Error('Location sharing paused. Please try again.');}
-    await port.write(binding);return binding;
-   }).finally(()=>{flight=null;});
-   const binding=await flight,identity=await port.identity();
-   return {binding,proof(observedAt:number,observation?:{accuracyMeters:number|null;speedKph:number|null;headingDegrees:number|null}):PhoneLocationProof{
-    if(version!==generation||actor!==binding.actorId||!Number.isFinite(observedAt)||observedAt<port.now()-120000||observedAt>port.now()+30000)throw Error('Location sharing paused. Please try again.');
-    return {...identity,bindingId:binding.bindingId,revision:binding.revision,reportId:port.uuid(),observedAt,...observation};
-   }};
-  },
+  prepare:()=>prepare(),
+  reconnect:(vehicleId:string,actorId:string,assertForeground:()=>void)=>prepare({vehicleId,actorId,assertForeground}),
  };
 }

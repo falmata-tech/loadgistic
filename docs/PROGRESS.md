@@ -1,5 +1,137 @@
 # Current work and release status
 
+## December 10 — returning-phone recovery is the corrective mobile batch
+
+Main and live web remain `81a4b086`, Netlify deploy
+`6b1ac3d4ffda0dd0e856c1e4`, ready and locked; hosted schema remains344.
+Signed 1.4.1/code 17 from `7e4bc457` is available on Internal. Its actual Play
+installer, Google signing certificate and Hermes bytes passed. The approved
+single private Expo notification was delivered and its tray/tap flow passed.
+Closed Alpha remains code 16. Code 17 is not approved as a completed Closed release.
+
+The exact-payload QA17 app passed stationary and moving background GPS uploads,
+10km privacy-grid checks and the accepted-upload cooldown. Fresh cargo and
+Loading/Unloading camera save/private-preview checks passed; the driver correctly
+left the shipment UNLOADING pending its owner's approval. Four actual native
+screen captures matched the published screenshot set, which retains its code 16
+provenance. These results do not qualify a new corrective binary.
+
+Actual returning-phone acceptance on Play 17 exposed an ordinary same-phone
+Auth-session recovery defect: session A was superseded by a newer session B on
+the same installation, B normally released, and a fresh valid sign-in was rejected.
+Any historic SUPERSEDED row fenced that installation even after newer accepted
+same-installation history. This is a real returning-user bug, not a QA-created
+device swap. Play 17 background reporting on that returning phone failed; do not
+substitute the fresh-QA result for it.
+
+The corrective code 18 batch is implemented on
+`fix/android-phone-reconnect-20261210`. Native/API conflict handling offers a
+separate, deliberate **Connect this phone** confirmation; background startup
+never silently takes over another phone. Proposed migration 345 narrows the
+historic fence to the latest unambiguous same-installation history, with tied
+history still denied. Authentication, assignment, permission, secret, consent,
+privacy, revision and Tracking safeguards remain. The existing blue banner
+shows recovery errors and retry; this is no wider UI redesign.
+
+Source `47396687` prepares 1.4.2/code 18. Local qualification passes 763 native
+tests, types/lint and 1,084 strict translations; 2,252 unique root tests include
+separately retained loopback/GT06/Mailpit completion of the original restricted
+or conditional cases. Source/spec/workflow/CSS gates, fresh Android export/runtime
+review and the new production web build pass. The web wrapper restored metadata
+and source stayed clean; its loopback-configured output is not deployable.
+SQL 345 controlled failure/recovery, inverse and security checks pass locally.
+
+The local unsigned code 18 build passed in 26m 7s for all four ABIs. Generated
+input inspection found 341 authored runtime sources, 43 routes and four generated entries;
+all 50 packaged 64-bit ELF libraries passed 16KB alignment, and the derived QA APK passed zipalign.
+Actual QA18 A foreground and background reporting after Home passed. On B, HTTP
+409 and Cancel retained the distinct 20km draft for over 60 seconds while the
+saved database value stayed 10km. Explicit B confirmation saved 20km and revoked
+A's lease; A's ordinary retry was denied without changing saved state. B's actual
+background observation at `2026-12-11T05:11:10.812Z` passed all privacy checks:
+Capacity stayed at 20km while Tracking retained its separate 10km permission.
+Evidence: `.local/qa18-prep/B_PRIVACY_OBSERVATION_3.actual.json`.
+
+Both isolated SQL proof sets, including atomic forward/ledger/inverse guards,
+passed; their owned containers were removed. See
+`.local/atomic345-pg17-prep/wrapper-proof/QUALIFICATION.json` and its cleanup receipt.
+A/B normal signout and device cleanup passed: no usable phone bindings or
+Tracking leases remain, foreground location services stopped, and both owned QA
+emulators are off. The two pre-existing inactive push orphans remain untouched. These
+are local QA-derived installed results, not Play-installed code 18 acceptance.
+The new PR/full CI, signing and exact source/artifact/345 owner approval remain
+separate release gates; no hosted migration or upload is claimed. PR62 remains unmerged and superseded pending
+the corrective PR. Duplicate push48687356765 attempt 2 was cancelled explicitly
+because the defect superseded the batch; partial passes and failed aggregates
+from cancelled dependencies are not green CI. Preserve all attempt history.
+
+Before final signing/release, reconcile the entire batch and finish local gates; use one
+new `fix/**` PR and its full required CI. The earlier exact17 approval does not
+authorize code 18 or migration 345. Local builds and the existing-key signing
+permission remain the preparation path; exact new source/artifact/SQL review
+precedes hosted writes and delivery. After normal merge/main CI, qualify the
+web/API and guarded345 rollout before Internal 18 upgrade/re-login/reconnect
+acceptance, then reuse that same approved bundle for Closed Alpha. Keep Ethiopia,
+United States, the established roster and continuous Closed enrollment unchanged.
+
+The previous 145-example generation is historical, not fresh release-time data.
+Its same approved account scope persists; fresh quiescent capture, SQL/backup/
+rehearsal/drift review and readback belong at the final execution boundary. Do
+not overwrite phone/GPS observations or replay a consumed packet. A/B normal cleanup passed and both owned QA emulators are off; preserve Play app data for the repro.
+Seven nonlocation simulators stay off, GPS motion stays on, and the future
+example-only marketing staff role remains deferred. Physical GPS/battery/OEM
+behavior and the new binary's full acceptance remain unproven.
+
+
+## December 10 — earlier web closeout and code17 preparation checkpoint
+
+The owner approved `02ddd1a3`. PR61 merged as `81a4b086` with the identical
+reviewed tree. Separate main CI 48571458976 passed all 16 required jobs; normal
+production promotion 48579529985 and security run 48572913138 passed. Netlify
+production deploy `6b1ac3d4ffda0dd0e856c1e4` is independently confirmed published,
+ready and locked at loadgistic.com. Local main, remote main and production match.
+This supersedes the pending web-publication checkpoints below.
+
+Actual artifact source, mailbox review, secret scanning and 11 function ZIP checks
+passed. Canonical health has no production blockers; optimized images, private
+API/image-proxy denials, Discovery filters, current/planned route panels and
+Driver Home controls passed desktop 1440px and phone 320px readbacks. Twelve
+settled captures were visually reviewed. Normal reviewer signout left zero
+active Tracking leases and push bindings. The existing warnings remain: uploads
+are not virus scanned, email delivery is at least once, and tiles use community OSM.
+
+The approved 145-example refresh completed as
+`release344-20261210T153005116551Z`:144 reports refreshed, one protected inactive
+retained, including two private reviewers. Hosted rollback preserved all 145
+beforeimages; both 145-row verifications and the intentional repeat passed.
+A provider login 502 stopped an earlier packet before SQL/apply; its evidence
+remains preserved. One separately reviewed fresh attempt completed. Seven
+nonlocation simulator lanes stay off; GPS motion stays on. Schema 344 is unchanged.
+Detailed protected receipts: operator checkout
+`.local/post-release-readiness-20261210-main81a4/RELEASE_CLOSEOUT.json`;
+public completion record: [PR61](https://github.com/falmata-tech/loadgistic/pull/61).
+
+The owner then explicitly requested finishing the outstanding mobile work too.
+The previously held `0108a4ee` Android GPS-capable background request is now in
+the active mobile batch. Integrate its narrow runtime/tests/spec changes onto
+current main; keep the published listing assets instead of older held drafts.
+Play Console confirms code 16 is the latest uploaded version. The candidate is
+1.4.1/code 17.
+It is not yet a built, signed, uploaded or installed release. Android 1.4.0/code 16
+remains the last qualified published testing-track baseline.
+
+Before packaging, finish mobile gates, fresh Android export/dependency review,
+affected installed checks and screenshot parity review. Build/sign locally and
+publish the same qualified artifact to Internal and selected Closed Alpha,
+retaining Ethiopia/US and protecting existing Closed enrollment. Inspect each
+published screenshot against the candidate; replace only changed screens.
+Code 16's earlier push/camera evidence is not new-candidate acceptance. The exact
+candidate's GPS-only background reporting, privacy/readback and cleanup remain
+unproven until exercised on an installed build. Emulator checks do not establish
+physical rural reception, battery or OEM behavior. Keep tester-facing listing
+availability separate from its confirmed Console publication.
+
+
 ## December 10 — combined cleanup candidate prepared
 
 The integrated head's first focused run 48538064056 stopped before any browser

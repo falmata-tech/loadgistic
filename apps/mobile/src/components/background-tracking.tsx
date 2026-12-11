@@ -12,6 +12,7 @@ import {authorizeBackgroundLocation,backgroundConsentKey} from '../location/back
 import {LocationDisclosure} from './location-disclosure';
 import {backgroundNoticeVisible} from '../location/background-notice';
 import {BackgroundNoticeLayout} from './background-notice-layout';
+import {palette} from './ui';
 import {preparePhoneLocation,locationInstallationIdentity} from '../location/phone-installation';
 // Global lifecycle: returning to Home is not necessary for an agreed shipment to report.
 export function BackgroundTracking({children}:PropsWithChildren){
@@ -53,7 +54,7 @@ export function BackgroundTracking({children}:PropsWithChildren){
    if(next.length!==stored.length||next.some(item=>!stored.some(previous=>previous.token===item.token&&previous.actorId===item.actorId)))await replaceTrackingLeases(next);
    for(const lease of stored.filter(item=>!next.some(current=>current.token===item.token)))await revokeTrackingLease(lease);
    await startBackgroundTracking({title:t('Loadgistic shipment tracking'),body:t('Sharing approximate location until unloading is approved')});setNeeded(false);setError('');
-  }catch{if(version===generation.current){setNoticeActor(actorId);setError('Location reporting needs attention. Open Tracking to check your last update.');}}
+  }catch{if(version===generation.current){setNoticeActor(actorId);setError('Location updates paused. Tap to retry.');}}
   finally{busy.current=false;}
  },[actorId,request,t]);
  useEffect(()=>{generation.current++;last.current=0;if(Platform.OS==='web')return;
@@ -64,5 +65,5 @@ export function BackgroundTracking({children}:PropsWithChildren){
  },[actorId,currentVehicleId,synchronize]);
  const visible=backgroundNoticeVisible(Platform.OS,actorId,noticeActor,needed,error);
  // This notice is above the route navigator, so page-header insets do not protect it.
- return <BackgroundNoticeLayout.Provider value={visible}>{visible&&<><SafeAreaView edges={['top','left','right']} style={{backgroundColor:'#fff7df',paddingHorizontal:12,paddingVertical:8}}><Pressable accessibilityRole="button" onPress={()=>void synchronize(true)} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:36}}><AppIcon name="location" color="#805c00" size={20}/><Text style={{color:'#493600',flex:1,fontSize:13}}>{t(error||'Allow location updates for your active shipment')}</Text></Pressable></SafeAreaView><LocationDisclosure visible={disclosure} decide={decide}/></>}{children}</BackgroundNoticeLayout.Provider>;
+ return <BackgroundNoticeLayout.Provider value={visible}>{visible&&<><SafeAreaView edges={['top','left','right']} style={{backgroundColor:palette.blueSoft,paddingHorizontal:12,paddingVertical:8}}><Pressable accessibilityRole="button" onPress={()=>void synchronize(true)} style={{flexDirection:'row',alignItems:'center',gap:8,minHeight:36}}><AppIcon name="location" color={palette.blue} size={20}/><Text style={{color:palette.ink,flex:1,fontSize:13}}>{t(error||'Allow location updates for your active shipment')}</Text></Pressable></SafeAreaView><LocationDisclosure visible={disclosure} decide={decide}/></>}{children}</BackgroundNoticeLayout.Provider>;
 }

@@ -5,27 +5,30 @@ import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {parseDriverLocationSelection} from '../../../src/lib/telematics-workspace.ts';
 import {locationSourceKind} from '../../../src/lib/location-source.js';
+import {ApiError} from '../src/api/response.ts';
 
 const vehicleId='11111111-1111-4111-8111-111111111111';
-function harness({selection,permissionError,capture=async()=>({approximateLat:9.1,approximateLng:38.8,locationPrecisionKm:10,phoneInstallation:{installationId:'local-phone',reportId:'report',observedAt:1000}}),request=async()=>({})}={}){
- let slots=[],cursor=0,saved=0;
+function harness({selection,permissionError,platform='android',enroll=async()=>{},capture=async()=>({approximateLat:9.1,approximateLng:38.8,locationPrecisionKm:10,phoneInstallation:{installationId:'local-phone',reportId:'report',observedAt:1000}}),request=async()=>({}),refresh=async()=>{}}={}){
+ let slots=[],cursor=0,saved=0,actorId='assigned-driver';
  const calls=[],requestPort=async(path,body)=>{calls.push({path,body});return request(path,body);};
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const useState=initial=>{const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;return[slots[index],value=>{slots[index]=typeof value==='function'?value(slots[index]):value;}];};
  const useRef=initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});};
  const input={vehicleId,source:'MOBILE',precisionKm:10,revision:'2026-10-18T12:00:00Z',manualPoint:null,canSetPhoneLocation:true,...selection};
- const ports={React,localizedSavedUpdate,parseDriverLocationSelection,locationSourceKind,LoadingSpinner:'LoadingSpinner',useState,useRef,useCallback:callback=>callback,AppState:{currentState:'active'},ActivityIndicator:'ActivityIndicator',Pressable:'Pressable',Text:'Text',View:'View',Map:'Map',Camera:'Camera',Marker:'Marker',mapStyle:{},AppIcon:'AppIcon',Button:'Button',Copy:'Copy',ErrorText:'ErrorText',palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526375',border:'#cbd5e1'},useLanguage:()=>({t:value=>value}),useAccountQuery:()=>({data:input,error:'',loading:false,reload:async()=>{}}),useAccount:()=>({request:requestPort}),privacyRadii:[1,3,5,10,20],captureCapacityLocation:capture};
+ const ports={React,localizedSavedUpdate,parseDriverLocationSelection,locationSourceKind,ApiError,Platform:{OS:platform},LoadingSpinner:'LoadingSpinner',useState,useRef,useCallback:callback=>callback,AppState:{currentState:'active'},ActivityIndicator:'ActivityIndicator',Pressable:'Pressable',Text:'Text',View:'View',Map:'Map',Camera:'Camera',Marker:'Marker',mapStyle:{},AppIcon:'AppIcon',Button:'Button',Card:'Card',Copy:'Copy',ErrorText:'ErrorText',palette:{blue:'#155eef',ink:'#0b1d3a',muted:'#526375',border:'#cbd5e1'},useLanguage:()=>({t:value=>value}),useAccountQuery:()=>({data:input,error:'',loading:false,reload:async()=>{}}),useAccount:()=>({session:{user:{id:actorId}},request:requestPort}),privacyRadii:[1,3,5,10,20],captureCapacityLocation:capture};
  const path=new URL('../src/components/driver-location-editor.tsx',import.meta.url),parsed=ts.createSourceFile(path.pathname,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))))+'\nexport {LocationForm};';
  const code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};
- ports.captureCapacityLocation=async(radius,mayRequest,ready)=>{
+ ports.captureCapacityLocation=async(radius,mayRequest,ready,reconnect)=>{
+  await enroll(reconnect);
   if(permissionError)throw new Error(permissionError);
+  reconnect?.onConnected();
   await ready();
   return capture(radius,mayRequest);
  };
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  const truck={id:vehicleId,label:'Local vehicle',location:{coordinate:[38.7,9],updatedAt:'2026-10-18T10:00:00Z'}};
- return {render:()=>{cursor=0;return exports.LocationForm({truck,selection:parseDriverLocationSelection(input,vehicleId),onSaved:()=>saved++,onBusy(){},reload:async()=>{}});},calls,saved:()=>saved};
+ return {render:()=>{cursor=0;return exports.LocationForm({truck,selection:parseDriverLocationSelection(input,vehicleId),onSaved:()=>saved++,onBusy(){},reload:()=>refresh(input)});},calls,saved:()=>saved,switchAccount:next=>{actorId=next;}};
 }
 function nodes(tree){if(Array.isArray(tree))return tree.flatMap(nodes);if(!tree||typeof tree!=='object')return[];return[tree,...nodes(tree.props?.children)];}
 function find(tree,type,check=()=>true){const value=nodes(tree).find(node=>(node.type===type||node.type?.name===type)&&check(node));assert.ok(value,`${type} missing`);return value;}
@@ -81,4 +84,96 @@ test('driver choice is not offered when current assignment permission is absent'
 test('a denied source-change capability cannot capture or write a phone location',()=>{
  const h=harness({selection:{source:null,canChangeLocationSource:false}}),view=h.render();
  assert.equal(nodes(view).some(node=>node.type?.name==='SourceChoice'),false);assert.equal(nodes(view).some(node=>node.type==='Button'&&node.props.message==='Use phone location'),false);assert.deepEqual(h.calls,[]);
+});
+
+test('a verified phone conflict requires explicit confirmation to reconnect the selected vehicle',async()=>{
+ for(const code of ['PHONE_LOCATION_SUPERSEDED','PHONE_LOCATION_IN_USE']){
+  const enrollments=[];
+  const h=harness({selection:{source:'GPS'},enroll:async reconnect=>{
+   enrollments.push(reconnect);
+   if(!reconnect)throw new ApiError(409,code,'Phone conflict');
+  }});
+  find(h.render(),'SourceChoice',node=>node.props.label==='Driver’s phone').props.onPress();
+  find(h.render(),'Pressable',node=>node.props.accessibilityLabel==='5 km').props.onPress();
+  const usePhone=()=>find(h.render(),'Button',node=>node.props.message==='Use phone location').props.onPress();
+  usePhone();await settle();
+  let view=h.render();assert.equal(enrollments.length,1);assert.deepEqual(h.calls,[]);
+  assert.ok(find(view,'Copy',node=>node.props.message.includes('Check active shipments in Tracking')));
+  assert.equal(nodes(view).some(node=>node.type?.name==='SourceChoice'||node.props.accessibilityLabel==='5 km'),false);
+  find(view,'Button',node=>node.props.message==='Cancel').props.onPress();
+  view=h.render();assert.equal(nodes(view).some(node=>node.props.message==='Connect this phone'),false);
+  assert.equal(find(view,'SourceChoice').props.selected,true);
+  assert.equal(find(view,'Pressable',node=>node.props.accessibilityLabel==='5 km').props['aria-checked'],true);
+  assert.equal(enrollments.length,1);assert.deepEqual(h.calls,[]);
+  usePhone();await settle();
+  const confirm=find(h.render(),'Button',node=>node.props.message==='Connect this phone');
+  confirm.props.onPress();confirm.props.onPress();await settle();
+  assert.equal(enrollments.length,3);
+  assert.deepEqual({vehicleId:enrollments[2].vehicleId,actorId:enrollments[2].actorId},{vehicleId,actorId:'assigned-driver'});
+  assert.equal(typeof enrollments[2].assertForeground,'function');
+  assert.equal(h.saved(),1);
+  assert.deepEqual(h.calls.map(call=>call.body.action),['SOURCE','LOCATION']);
+  assert.equal(h.calls[0].body.input.precisionKm,5);
+ }
+});
+
+test('a connected phone reports partial success when saving the source or obtaining the fix fails',async()=>{
+ const message='Phone connected, but the location was not shared. Refresh and try again.';
+ for(const failure of ['source','capture']){
+  const reenrollments=[];let connected=false,failureTriggered=false,refreshes=0;
+  const h=harness({enroll:async reconnect=>{
+   reenrollments.push(Boolean(reconnect));
+   if(reconnect)connected=true;
+   else if(!connected)throw new ApiError(409,'PHONE_LOCATION_SUPERSEDED','Phone conflict');
+  },request:async(path)=>{
+   if(failure==='source'&&path==='/api/mobile/fleet/devices'&&!failureTriggered){
+    failureTriggered=true;throw new ApiError(409,'TELEMATICS_CHANGED','Refresh source settings');
+   }
+  },capture:async()=>{
+   if(failure==='capture'&&!failureTriggered){failureTriggered=true;throw Error('GPS fix unavailable');}
+   return {approximateLat:9.1,approximateLng:38.8,locationPrecisionKm:10};
+  },refresh:async(input)=>{refreshes++;if(failure==='source')input.revision='2026-10-18T12:01:00Z';}});
+  const press=label=>find(h.render(),'Button',node=>node.props.message===label).props.onPress();
+  press('Use phone location');await settle();press('Connect this phone');await settle();
+  assert.equal(h.saved(),0);
+  assert.ok(find(h.render(),'ErrorText',node=>node.props.message===message));
+  assert.deepEqual(h.calls.map(call=>call.body.action),['SOURCE']);
+  press('Refresh location settings');await settle();assert.equal(refreshes,1);
+  press('Use phone location');await settle();
+  assert.deepEqual(reenrollments,[false,true,false]);
+  assert.equal(h.saved(),1);
+  assert.deepEqual(h.calls.map(call=>call.body.action),failure==='source'?['SOURCE','SOURCE','LOCATION']:['SOURCE','LOCATION']);
+  if(failure==='source')assert.equal(h.calls[1].body.input.expectedRevision,'2026-10-18T12:01:00Z');
+ }
+});
+
+test('a rejected reconnect cannot display partial success or change location settings',async()=>{
+ const h=harness({enroll:async reconnect=>{
+  if(reconnect)throw new ApiError(403,'PHONE_LOCATION_UNAVAILABLE','Could not connect this phone');
+  throw new ApiError(409,'PHONE_LOCATION_SUPERSEDED','Phone conflict');
+ }});
+ find(h.render(),'Button',node=>node.props.message==='Use phone location').props.onPress();await settle();
+ find(h.render(),'Button',node=>node.props.message==='Connect this phone').props.onPress();await settle();
+ assert.ok(find(h.render(),'ErrorText',node=>node.props.message==='Could not connect this phone'));
+ assert.deepEqual(h.calls,[]);assert.equal(h.saved(),0);
+});
+
+test('another signed-in actor cannot inherit an open reconnect confirmation',async()=>{
+ const h=harness({enroll:async()=>{throw new ApiError(409,'PHONE_LOCATION_SUPERSEDED','Phone conflict');}});
+ find(h.render(),'Button',node=>node.props.message==='Use phone location').props.onPress();await settle();
+ assert.ok(find(h.render(),'Button',node=>node.props.message==='Connect this phone'));
+ h.switchAccount('another-driver');
+ assert.equal(nodes(h.render()).some(node=>node.props.message==='Connect this phone'),false);
+ assert.deepEqual(h.calls,[]);
+});
+
+test('generic location denial or web traffic never offers to replace a phone',async()=>{
+ for(const [platform,status,code] of [['android',403,'PHONE_LOCATION_UNAVAILABLE'],['android',403,'FORBIDDEN'],['android',403,'PHONE_LOCATION_SUPERSEDED'],['web',409,'PHONE_LOCATION_IN_USE']]){
+  const h=harness({platform,enroll:async()=>{throw new ApiError(status,code,'Could not connect');}});
+  find(h.render(),'Button',node=>node.props.message==='Use phone location').props.onPress();await settle();
+  const view=h.render();
+  assert.ok(find(view,'ErrorText',node=>node.props.message==='Could not connect'));
+  assert.equal(nodes(view).some(node=>node.props.message==='Connect this phone'),false);
+  assert.deepEqual(h.calls,[]);
+ }
 });

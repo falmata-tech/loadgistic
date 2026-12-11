@@ -1,6 +1,6 @@
 # Loadgistic handoff for the dedicated marketing agent
 
-Baseline refreshed December 9, 2026. The published website uses pilot source `91780f17` and the Discover Transporters and Dispatch Vehicles labels below. Android 1.4.0/code 16 is active on Internal and available to selected Closed Alpha testers in Ethiopia and the United States. Check [release progress](../PROGRESS.md) and the actual Play-installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
+Baseline refreshed December 10, 2026. The published website uses `81a4b086` (Netlify deploy `6b1ac3d4ffda0dd0e856c1e4`, ready and locked) and the Discover Transporters and Dispatch Vehicles labels below. Android 1.4.1/code 17 is available on Internal; selected Closed Alpha testers in Ethiopia and the United States still receive 1.4.0/code 16. A corrective code 18 batch is being prepared and is not yet released. Check [release progress](../PROGRESS.md) and the actual Play-installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
 
 **For the marketing agent.** Read this guide for product, access and capture context. The owner’s campaign brief supplies the actual assignment, desired deliverables and distribution. Learn the audience’s work in the app before writing a script. Use the walkthroughs to reproduce the relevant scene in the correct role, then show the owner what the scene can support.
 
@@ -11,8 +11,33 @@ is the source for the submitted discovery, fleet-management, private-capacity
 and dispatch narrative. The branded network graphic is an illustration; the
 four phone screenshots show real Android UI. Google Play Console confirms the
 listing update published December 10; tester-facing propagation remains unconfirmed.
-Code 16 remains the installed baseline; no new app
-binary is included. See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
+The four selected screenshots retain their code 16 capture provenance. Internal17
+is a separate app release; keep Closed 16 and any future18 distinct in filming
+notes. See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
+
+
+### Returning-phone recovery — corrective code 18 is not yet released
+
+Play 17 identity and one private notification delivery/tray/tap check passed.
+Fresh QA17 background GPS, current-route cargo and Loading/Unloading camera
+checks passed, with owner handover approval correctly left separate. A real
+returning-phone login on Play 17 could not reconnect after an earlier device
+replacement. It is an ordinary-user recovery defect, not a QA-only problem;
+do not advertise Play 17 background reporting as fully accepted.
+
+The corrective batch prepares a focused **Connect this phone** confirmation and
+short blue recovery banner with retry, plus a narrow database history fix.
+Automatic/background startup cannot silently replace another phone. Source,
+permission, consent, privacy and Tracking rules remain. Do not film this local
+recovery flow as live until the exact API/database and installed code 18 release
+are qualified. No code 18 version bump, completed build, CI or upload is claimed.
+
+Keep the published descriptions and four accurate screenshots, with new parity
+review where screens change; do not relabel old captures. Intended delivery is
+qualified web/API/database first, Internal 18 update/re-login/reconnect checks,
+then the same bundle to Closed Alpha. Preserve Ethiopia/US, the roster and
+continuous Closed enrollment. Emulator tests do not establish physical reception,
+battery life or OEM behavior. The example-only marketing staff role stays deferred.
 
 
 ## Product story
@@ -350,11 +375,11 @@ These surfaces are for understanding how the product is operated. Film operator 
 
 ## Fresh data and example ownership
 
-1. Pick a coherent story with one workspace, provider, vehicle, driver, route and shipment. Prefer the prepared local examples and use unmistakably fictional names for new scenarios. Choose a dated current route and future trips with realistic stops, estimates, progress and relevant photos. Keep public service corridors independent of the work routes.
+1. Pick a coherent story with one workspace, provider, vehicle, driver, route and shipment. Prefer the prepared local examples and use unmistakably fictional names for new scenarios. Choose one dated current route and at most one upcoming planned route with realistic stops and estimates. Cargo-space photos belong to the current route only; shipment Loading/Unloading proof remains separate. Keep public service corridors independent of the work routes.
 2. On the existing isolated local stack run `npm run db:examples:check` to rehearse, then `npm run db:examples:refresh` for the supported local refresh. Reopen the affected record in the user-facing UI and confirm dates, source, status, geometry, capacity and audiences. Use the [example refresh runbook](EXAMPLE_NETWORK_REFRESH.md) and [authored scenario fixture](../../resources/fixtures/example-network-operations.json). Refreshes preserve privacy and existing ownership; they are not a reason to reset the database.
 3. Confirm operator-managed status through the server-owned fixture markers and exact account/vehicle binding. A familiar business name, plus-address, “demo” in a label, public listing, video appearance or access to an account does not establish permission to edit it. A Play reviewer workspace is a separate private role scenario. If a record is missing from the approved inventory or has moved from one owner to another, select a known local fixture and ask engineering to review the binding. The handbook does not assert that every hosted account is synthetic or marked.
 4. When the story needs a new account, start with the normal flow in the local workspace. Use local Admin/Trust only for that fixture’s approval, or use the guarded fixture import for scenarios with several actors. A future **marketing fixture operator** could create sandbox-only example accounts, tag only records it created, and submit synthetic evidence without Super Admin access. Treat that as a proposed capability. Keep tagging server-owned, with audited actor, target and provenance, and preserve real-account, private-file and production-operation boundaries.
-5. Keep synthetic screenshot data internally consistent with the saved state. Use the app clocks and permitted location source. Document intentional examples such as no grants, expired evidence, no photo and Off Duty. The existing simulator may change examples during a take. Use a predictable isolated fixture for continuity and preserve the GPS/phone demo provenance. Retirement of the other simulator workers is a separate engineering change.
+5. Keep synthetic screenshot data internally consistent with the saved state. Use the app clocks and permitted location source. Document intentional examples such as no grants, expired evidence, no photo and Off Duty. Approved GPS/phone simulation may change example positions during a take. Use a predictable isolated fixture and preserve that provenance. The seven nonlocation simulator lanes remain off; do not restart them for a recording.
 
 ## Capture and motion design
 
@@ -447,8 +472,8 @@ released until the release record identifies the deployed web version and the
 installed Android artifact. Use the latest populated local records for captures;
 retain the single page-level example disclosure and the actual photo timestamps.
 
-December 9 web preparation fixes early clicks on restricted Driver Home: Duty
-status and Location wait for hydration, then open their existing saved review
-and location editor. Desktop and 320px phone browser checks pass. This is local
-source qualification, not a statement that the production web or Android app
-has changed; no source-selection, consent or publication permission changes.
+The December9 restricted Driver Home early-click repair is included in the
+published web source `81a4b086`: Duty status and Location wait for hydration,
+then open their existing saved review and location editor. Desktop and 320px
+phone browser qualification is recorded in release progress. This web repair
+does not establish native background-location behavior or change consent.
