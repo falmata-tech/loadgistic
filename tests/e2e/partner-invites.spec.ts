@@ -40,10 +40,25 @@ function cleanup(issuer:string,provider:string,profile:string,workspaces:string[
 }
 
 async function getLink(page:Page,email:string){
- await page.getByLabel('Partner’s email',{exact:true}).fill(email);
- const created=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/partner-invites'&&response.request().method()==='POST');
- await page.getByRole('button',{name:'Create invite link',exact:true}).click();
- expect((await created).status()).toBe(201);
+ const field=page.getByLabel('Partner’s email',{exact:true});
+ const dialog=page.getByRole('dialog').filter({has:field});
+ const submit=dialog.getByRole('button',{name:'Create invite link',exact:true});
+ await expect(dialog.locator('[aria-busy="true"]')).toHaveCount(0);
+ await field.fill(email);
+ expect(await field.evaluate((input:HTMLInputElement)=>input.validity.valid)).toBe(true);
+ await expect(submit).toBeEnabled();
+ await submit.scrollIntoViewIfNeeded();
+ await expect.poll(()=>submit.evaluate(button=>{
+  const {left,top,width,height}=button.getBoundingClientRect();
+  return document.elementFromPoint(left+width/2,top+height/2)?.closest('button')===button;
+ })).toBe(true);
+ const isCreate=(request:{url():string;method():string})=>new URL(request.url()).pathname==='/api/partner-invites'&&request.method()==='POST';
+ const [,created]=await Promise.all([
+  page.waitForRequest(isCreate,{timeout:10000}),
+  page.waitForResponse(response=>isCreate(response.request()),{timeout:25000}),
+  submit.click()
+ ]);
+ expect(created.status()).toBe(201);
  const url=await page.getByLabel('Invitation link',{exact:true}).inputValue();
  expect(new URL(url).hash).toMatch(/^#invite=[A-Za-z0-9_-]{43}$/);
  return url;
@@ -190,7 +205,9 @@ test('a new logistics provider can resume an invitation after email verification
  }
  try{
   await localSupportLogin(page,hauler.id);
+  const policy=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/account/policy'&&response.request().method()==='GET',{timeout:30000});
   await page.goto('/app/network',{waitUntil:'domcontentloaded'});
+  expect(await (await policy).json()).toMatchObject({accepted:true});
   await page.getByRole('button',{name:'Invite a logistics provider',exact:true}).click();
   await guest.route(/\/api\/partner-invites$/,(route:Route)=>route.abort('timedout'),{times:1});
   await guest.goto(await getLink(page,email),{waitUntil:'domcontentloaded'});
@@ -231,7 +248,7 @@ test('a new logistics provider can resume an invitation after email verification
   await expect(guest.getByRole('status').filter({hasText:'Request sent'})).toBeVisible();
   const {workspace}=fixture();
   expect(workspace).toMatch(uuid);
-  await expect(guest.getByRole('link',{name:'Manage partners',exact:true})).toHaveAttribute('href',`/?view=private&partners=connections&workspace=${workspace}`);
+  await expect(guest.getByTestId('auth-access-shell').getByRole('link',{name:'Manage partners',exact:true})).toHaveAttribute('href',`/?view=private&partners=connections&workspace=${workspace}`);
   expect(checked(await service.from('account_connections').select('status').eq('requester_id',workspace!).eq('recipient_id',hauler.provider_profile_id))).toEqual([{status:'PENDING'}]);
  }finally{
   await recipient.close();
