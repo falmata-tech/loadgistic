@@ -1,5 +1,6 @@
 const id='[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const accountPath=new RegExp(`^/admin/operations/users/(?:${id}|@[a-z0-9][a-z0-9_-]{1,63})$`,'i');
+const operationRecordPath=new RegExp(`^/admin/operations/(workspaces|trucks|drivers|tracking|capacity|routes)/${id}$`,'i');
 export const adminAccountTasks=['overview','fleet','tracking','documents','support','businesses'];
 export function adminAccountTask(value){return adminAccountTasks.includes(value)?value:'overview';}
 export const adminAccountPageKeys=['businessPage','truckPage','trackingPage','documentPage','supportPage','devicePage'];
@@ -28,9 +29,13 @@ export function adminAccountReturnPath(value){
  }catch{return null;}
 }
 
-/** A bounded record/list return, optionally retaining one exact account context.
+/** A bounded record/list return that can retain an exact account or searched record context.
  * It grants no access: each destination and command authorizes independently. */
 export function adminOperationReturnPath(value){
+ return operationReturnPath(value,true);
+}
+
+function operationReturnPath(value,allowRelated){
  if(typeof value!=='string'||!value.startsWith('/')||value.startsWith('//')||/[\\\u0000-\u0020\u007f]/.test(value))return null;
  try{
   const url=new URL(value,'https://account.invalid');
@@ -49,7 +54,7 @@ export function adminOperationReturnPath(value){
    }
    return url.pathname+(params.size?'?'+params:'');
   }
-  const match=new RegExp(`^/admin/operations/(workspaces|trucks|drivers|tracking|capacity|routes)/${id}$`,'i').exec(url.pathname);
+  const match=operationRecordPath.exec(url.pathname);
   if(!match)return null;
   const params=new URLSearchParams();
   for(const [key,current] of url.searchParams){
@@ -57,7 +62,7 @@ export function adminOperationReturnPath(value){
    if(key==='kind'&&['ORGANIZATION','PROVIDER_PROFILE','CAPACITY_ROUTE','REGULAR_ROUTE'].includes(current))params.set(key,current);
    else if(key==='documentPage'&&['workspaces','trucks'].includes(match[1].toLowerCase())&&adminAccountPagePattern.test(current))params.set(key,current);
    else if(key==='returnTo'){
-    const context=adminAccountReturnPath(current)||adminOperationListReturnPath(current,match[1].toUpperCase());
+    const context=adminAccountReturnPath(current)||adminOperationListReturnPath(current,match[1].toUpperCase())||(allowRelated&&adminRelatedRecordReturnPath(current));
     if(!context)return null;
     params.set(key,context);
    }
@@ -67,13 +72,19 @@ export function adminOperationReturnPath(value){
  }catch{return null;}
 }
 
+/** One originating record with its own bounded inventory return. */
+export function adminRelatedRecordReturnPath(value){
+ const normalized=operationReturnPath(value,false);
+ if(!normalized)return null;
+ const url=new URL(normalized,'https://account.invalid'),match=operationRecordPath.exec(url.pathname);
+ return match&&adminOperationListReturnPath(url.searchParams.get('returnTo'),match[1].toUpperCase())?normalized:null;
+}
+
 /** A record may return to its own searched inventory, never another view. */
 export function adminOperationListReturnPath(value,view){
  if(typeof value!=='string'||typeof view!=='string')return null;
- const normalized=adminOperationReturnPath(value);
- if(!normalized)return null;
  try{
-  const url=new URL(normalized,'https://account.invalid');
-  return url.pathname==='/admin/operations'&&url.searchParams.get('view')===view?normalized:null;
+  const url=new URL(value,'https://account.invalid');
+  return url.pathname==='/admin/operations'&&url.searchParams.get('view')===view?operationReturnPath(value,false):null;
  }catch{return null;}
 }

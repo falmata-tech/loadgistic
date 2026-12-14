@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     const input = parsed.data;
     try {
       if (input.action === 'ADD_TRUCK') { const truck = await createProviderVehicle(user, input); return mobileJson({ ok: true, id: truck.id }); }
-      if (['EDIT_TRUCK', 'TRAILER', 'LIFECYCLE'].includes(input.action) && !canManageProviderVehicles(user)) throw new MobileError(403, 'FORBIDDEN', 'Only the vehicle owner can manage this action.');
+      if (['EDIT_TRUCK', 'TRAILER', 'LIFECYCLE'].includes(input.action) && !canManageProviderVehicles(user)) throw new MobileError(403, 'FORBIDDEN', 'Only the transporter account owner can do this.');
       if (input.action === 'EDIT_TRUCK') { await updateProviderVehicleDetails(user, input.vehicleId, input); return mobileJson({ ok: true }); }
       if (input.action === 'TRAILER') { await setProviderVehicleAttachedTrailer(user, input.vehicleId, input.cargoConfiguration); return mobileJson({ ok: true }); }
       if (input.action === 'LIFECYCLE') { await setVehicleLifecycle(user, input.vehicleId, { active: input.active, reason: input.reason }); return mobileJson({ ok: true }); }

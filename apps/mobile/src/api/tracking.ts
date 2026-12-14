@@ -6,7 +6,7 @@ export type TrackingPublicTruck={platformNumber:string;make:string;model:string;
 export type TrackingLocation={latitude:number;longitude:number;area:string;radius:number;updatedAt:string;source?:'GPS'|'MOBILE'|null;demo?:true};
 export type TrackingEvent={id:string;status:string;note:string;hasProof:boolean;createdAt:string;proofCaptureVerification?:'CAMERA_ONLY'|null};
 export type TrackingDetail = TrackingSummary & { route:TrackingRoutePoint[];publicTruck:TrackingPublicTruck|null;partialLoadOwners?:string;mode: string; locationSource?:'GPS'|'MOBILE'|null; appeals: {id:string;reason:string;status:string;resolutionNote:string}[]; canRecover: boolean; nextStatuses: string[]; canLocate: boolean; pickupDate: string; deliveryDate: string; canManageRecipients: boolean; canAddPartner?:boolean; location: TrackingLocation | null; events: TrackingEvent[]; recipients: { id: string; email: string; owner: boolean; revoked: boolean }[]; deliveries: { kind: string; status: string }[] };
-const labels: Record<string, string> = { CREATED: 'Ready to start', TO_PICKUP: 'Going to pickup', LOADING: 'Loading', IN_TRANSIT: 'On the way', UNLOADING: 'Unloading', COMPLETED: 'Completed', ISSUE: 'Issue reported', CANCELLED: 'Cancelled' };
+const labels: Record<string, string> = { CREATED: 'Ready to start', TO_PICKUP: 'Going to pickup', LOADING: 'Loading', IN_TRANSIT: 'En route', UNLOADING: 'Unloading', COMPLETED: 'Completed', ISSUE: 'Issue reported', CANCELLED: 'Cancelled' };
 export const statusLabel = (value: string) => labels[value] || value;
 
 // Old clients can still receive retired provenance from a prior API. Keep its

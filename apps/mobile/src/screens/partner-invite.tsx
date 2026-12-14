@@ -8,7 +8,7 @@ import {useAccount} from '../session/provider';
 import {apiRequest} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {clearPartnerInvite,readPartnerInvite,savePartnerInvite} from '../navigation/partner-invite-storage';
-import {Button,Card,Copy,ErrorText,LoadingSpinner,Page,Title} from '../components/ui';
+import {Button,Card,Copy,ErrorText,LoadingSkeleton,Page,Title} from '../components/ui';
 import {AppLink} from '../components/app-link';
 import {ActionLink} from '../components/action-link';
 
@@ -79,18 +79,18 @@ export default function PartnerInvite(){
   finally{lock.current=false;setBusy(false);}
  }
  const audience=invite?.preview.audience;
- if(loading||account.busy)return <Page><LoadingSpinner accessibilityLabel={t('Loading…')}/></Page>;
+ if(loading||account.busy)return <Page><LoadingSkeleton accessibilityLabel={t('Loading…')}/></Page>;
  if(result){
   const destination=result.workspace?partnerInviteNetworkDestination(result.workspace.id,session?.user.selectedBusinessWorkspace?.id):null;
   return <Page><Title message="Partner invitation"/><Card><Copy message={result.outcome.status==='ACCEPTED'?'Connected':'Request sent'}/>
    {result.workspace&&<Copy>{result.workspace.name}</Copy>}
-   <ActionLink href={(destination?.href||'/network') as Href} icon="network" message={destination?.switchWorkspace?'Switch workspace':'Open Network'}/></Card></Page>;
+   <ActionLink href={(destination?.href||'/network') as Href} icon="network" message={destination?.switchWorkspace?'Switch workspace':'Manage partners'}/></Card></Page>;
  }
  return <Page><Title message="Partner invitation"/><Card>
   <ErrorText message={error?t(error):''}/>
   {previewRetry&&<Button message="Retry" onPress={()=>setPreviewAttempt(attempt=>attempt+1)}/>}
   {invite&&<>
-   <Copy message={audience==='BUSINESS'?'A transporter invited you to connect.':'A shipper or broker invited you to connect.'}/>
+   <Copy message={audience==='BUSINESS'?'A transporter invited you to connect.':'A business invited you to connect.'}/>
    {!session?<><AppLink href="/account?from=partner-invite" message="Sign in"/><AppLink href={audience==='BUSINESS'?'/signup?setup=business':'/signup?setup=provider'} message="Sign up"/></>:
     audience==='BUSINESS'&&!workspaces.length?<AppLink href="/workspaces?start=business" message="Set up a business account"/>:
     audience==='PROVIDER'&&!providerAvailable?<AppLink href="/workspaces" message="Set up your transporter workspace"/>:<>

@@ -7,6 +7,7 @@ import {auditIdentity,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {registeredTrackingOwner} from './tracking-session-fixtures';
 import {localDatabase} from './tracking-local-database';
+import {directoryResultsButton,expandPhoneDirectoryDetails} from './directory-filter-helper';
 
 async function fixture(page:any,info?:{outputPath:(name:string)=>string}){
  const db=localAuditService(),suffix=randomUUID().slice(0,8),handle='second-pass-'+suffix;
@@ -73,7 +74,7 @@ test('business document scope and uncertain upload recovery',async({page},info)=
   await page.goto('/app/business/account');
   await page.getByRole('button',{name:'Manage documents',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Business documents',exact:true});
-  await dialog.getByRole('button',{name:'Submit a document',exact:true}).click();
+  await dialog.getByRole('button',{name:'Submit document',exact:true}).click();
   const type=dialog.getByRole('combobox',{name:'Document type',exact:true}),name=dialog.getByLabel('Document name',{exact:true}),file=dialog.getByLabel('Choose file',{exact:true});
   const png=await sharp({create:{width:128,height:96,channels:3,background:'#1645b7'}}).png().toBuffer();
   const upload={name:'second-pass-current.png',mimeType:'image/png',buffer:png};
@@ -148,7 +149,7 @@ test('workspace details conflict requires review before another save',async({pag
   await page.goto('/app/business/account');
   await page.getByRole('button',{name:'Edit workspace details',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Edit workspace details',exact:true});
-  await dialog.getByLabel('Account name',{exact:true}).fill('My stale draft');
+  await dialog.getByLabel('Business name',{exact:true}).fill('My stale draft');
   const current=await page.request.get(endpoint);expect(current.status()).toBe(200);const original=await current.json();
   const changed=await page.request.post(endpoint,{headers:{origin:'http://127.0.0.1:3100'},data:{action:'UPDATE_DETAILS',expectedVersion:original.workspace.version,name:'New authoritative name',cityPlaceRef:'builtin:adama'}});expect(changed.status()).toBe(200);
   const stale=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint&&response.request().method()==='POST');
@@ -158,7 +159,7 @@ test('workspace details conflict requires review before another save',async({pag
   await expect(dialog).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'Workspace details changed while you were editing. Review the latest details and reopen the form.'})).toBeVisible();
   const read=await page.request.get(endpoint);expect((await read.json()).workspace.name).toBe('New authoritative name');
   await page.getByRole('button',{name:'Edit workspace details',exact:true}).click();
-  await expect(page.getByRole('dialog').getByLabel('Account name',{exact:true})).toHaveValue('New authoritative name');
+  await expect(page.getByRole('dialog').getByLabel('Business name',{exact:true})).toHaveValue('New authoritative name');
   await expect(page.getByRole('dialog').getByLabel('Office city',{exact:true})).toHaveValue('Adama, Ethiopia');
   await page.screenshot({path:info.outputPath('workspace-authoritative-'+width+'.png')});
  }catch(error){await page.screenshot({path:info.outputPath('before-cleanup-failure.png')}).catch(()=>{});throw error;}finally{await owned.cleanup();}
@@ -171,15 +172,15 @@ test('workspace Create response loss resolves from exact saved ownership without
  const handle=owned.workspace.handle+'-new';let posts=0;
  const beforeWrite=async(route:any)=>{if(route.request().method()==='POST'){posts++;await route.abort();}else await route.fulfill({status:503,json:{error:{code:'BUSINESS_UNAVAILABLE'}}});};
  try{
-  await page.goto('/workspaces');await page.getByRole('button',{name:/Freight broker or enterprise/}).click();
-  await page.getByLabel('Account name',{exact:true}).fill('Second pass recovered');await page.getByLabel('Workspace username',{exact:true}).fill(handle);
+  await page.goto('/workspaces');await page.getByRole('button',{name:/Logistics provider/}).click();
+  await page.getByLabel('Business name',{exact:true}).fill('Second pass recovered');await page.getByLabel('Business username',{exact:true}).fill(handle);
   await page.route(endpoint,beforeWrite);await page.getByRole('button',{name:'Create workspace',exact:true}).click();
   await expect(page.getByRole('button',{name:'Create workspace',exact:true})).toBeDisabled();
   await expect(page.getByRole('button',{name:'Resume draft',exact:true})).toHaveCount(0);
   await page.unroute(endpoint,beforeWrite);
   await page.getByRole('button',{name:'Refresh',exact:true}).click();
   await expect(page.getByRole('button',{name:'Resume draft',exact:true})).toBeVisible();
-  await expect(page.getByLabel('Account name',{exact:true})).toHaveValue('Second pass recovered');
+  await expect(page.getByLabel('Business name',{exact:true})).toHaveValue('Second pass recovered');
   await page.screenshot({path:info.outputPath('workspace-create-readback-'+width+'.png')});
   await page.getByRole('button',{name:'Resume draft',exact:true}).click();
   const afterWrite=async(route:any)=>{if(route.request().method()!=='POST'){await route.continue();return;}posts++;const saved=await route.fetch();expect(saved.status()).toBe(201);const body=await saved.json();owned.createdIds.push(body.id);await route.abort();};
@@ -222,7 +223,7 @@ test('focused Trust and Sponsor forms keep their fields readable and GPS explain
   await expect(note).toBeVisible();const dimensions=await note.evaluate(input=>({width:input.getBoundingClientRect().width,parent:input.closest('dialog')!.getBoundingClientRect().width}));
   expect(dimensions.width).toBeGreaterThan(dimensions.parent*.75);
   await note.fill('A clear full-width note');
-  for(const label of ['Approve','More info','Reject'])await expect(review.getByRole('button',{name:label,exact:true})).toBeVisible();
+  for(const label of ['Approve','Request more information','Reject'])await expect(review.getByRole('button',{name:label,exact:true})).toBeVisible();
   await page.screenshot({path:info.outputPath('review-form-readable-'+width+'.png')});await page.keyboard.press('Escape');await expect(opener).toBeFocused();
   await page.goto('/admin/featured?panel=sponsors',{waitUntil:'load'});await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   const sponsor=page.getByRole('dialog',{name:'Schedule sponsor',exact:true});
@@ -244,7 +245,7 @@ test('focused Trust and Sponsor forms keep their fields readable and GPS explain
   await page.getByRole('navigation',{name:'Transport providers'}).getByRole('link',{name:'BlueLine Transport PLC'}).click();
   await page.getByRole('button',{name:'Add GPS device',exact:true}).click();
   const gps=page.getByRole('dialog',{name:'Add GPS device',exact:true});
-  await expect(gps.getByRole('combobox',{name:'Tracker type',exact:true})).toBeDisabled();await expect(gps.getByText('Demo GPS setup is unavailable.',{exact:true})).toBeVisible();
+  await expect(gps.getByRole('combobox',{name:'Tracker type',exact:true})).toBeDisabled();await expect(gps.getByText('Example GPS setup is unavailable.',{exact:true})).toBeVisible();
   await expect(gps.getByRole('button',{name:'Add GPS device',exact:true})).toBeDisabled();await page.screenshot({path:info.outputPath('gps-unavailable-'+width+'.png')});
  }finally{await page.goto('about:blank',{waitUntil:'commit'}).catch(()=>{});await logout();}
 });
@@ -292,11 +293,13 @@ test('visitor Discover and Dispatch maps finish their real data and tiles before
  await page.goto('/?view=directory',{waitUntil:'load'});await ready();
  await page.screenshot({path:info.outputPath('discover-data-tiles-ready-'+width+'.png')});
  const directory=page.getByTestId('transporter-directory');
- await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+ await directoryResultsButton(directory).click();
  await directory.getByRole('textbox',{name:'Search transporters',exact:true}).fill('sheger-freight-network-01');
  await directory.getByRole('button',{name:'Sheger Freight Network',exact:true}).click();
+ await ready();
+ await expandPhoneDirectoryDetails(directory.getByTestId('directory-provider-card'));
  await expect(directory.getByTestId('directory-fleet-list')).toBeVisible();
- await ready();await page.screenshot({path:info.outputPath('discover-selected-fleet-'+width+'.png')});
+ await page.screenshot({path:info.outputPath('discover-selected-fleet-'+width+'.png')});
  await page.goto('/?view=private',{waitUntil:'load'});await ready();
  await page.screenshot({path:info.outputPath('dispatch-data-tiles-ready-'+width+'.png')});
  const feed=await page.request.get('/api/public/capacity?exampleLocations=1');expect(feed.status()).toBe(200);
@@ -308,12 +311,12 @@ test('business Account keeps Team and personal settings in focused tasks with re
  const owned=await fixture(page,info),endpoint='/api/business-workspaces/'+owned.workspace.id,email=owned.workspace.handle+'-teammate@loadgistic.local';
  try{
   await page.goto('/app/business/account',{waitUntil:'domcontentloaded'});
-  await expect(page.getByRole('button',{name:'Manage documents',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Invite teammate',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Manage documents',exact:true})).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Invite teammate',exact:true})).toHaveCount(0);
   const teamButton=page.getByRole('button',{name:'Team',exact:true});await expect(teamButton).toBeInViewport();await teamButton.click();const team=page.getByRole('dialog',{name:'Team',exact:true});await expect(team).toBeVisible();
   await team.getByRole('button',{name:'Invite teammate',exact:true}).click();const invite=page.getByRole('dialog',{name:'Invite teammate',exact:true});await invite.getByLabel('Email address',{exact:true}).fill(email);
   const sent=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');await invite.getByRole('button',{name:'Send invitation',exact:true}).click();expect((await sent).status()).toBe(200);await expect(invite).not.toBeVisible();await expect(team.getByText(email,{exact:true})).toBeVisible();await expect(team.getByRole('status')).toBeVisible();
   let saved=await (await page.request.get(endpoint)).json();expect(saved.invitations.filter((row:any)=>row.email===email)).toHaveLength(1);await page.screenshot({path:info.outputPath('business-team-saved-'+width+'.png')});
-  const revoked=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');await team.getByRole('button',{name:'Revoke',exact:true}).click();expect((await revoked).status()).toBe(200);await expect(team.getByText(email,{exact:true})).toHaveCount(0);saved=await (await page.request.get(endpoint)).json();expect(saved.invitations.filter((row:any)=>row.email===email)).toHaveLength(0);
+  const revoked=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');await team.getByRole('button',{name:'Revoke invitation',exact:true}).click();expect((await revoked).status()).toBe(200);await expect(team.getByText(email,{exact:true})).toHaveCount(0);saved=await (await page.request.get(endpoint)).json();expect(saved.invitations.filter((row:any)=>row.email===email)).toHaveLength(0);
   await team.getByRole('button',{name:'Overview',exact:true}).click();await expect(team).not.toBeVisible();await expect(teamButton).toBeFocused();
   const personalButton=page.getByRole('button',{name:'Your account',exact:true});await personalButton.click();const account=page.getByRole('dialog',{name:'Account',exact:true});await expect(account).toBeVisible();await account.getByRole('button',{name:'Edit your details',exact:true}).click();const personal=page.getByRole('dialog',{name:'Your account',exact:true});await expect(personal.getByLabel('First name',{exact:true})).toBeVisible();await personal.getByRole('button',{name:'Close',exact:true}).click();await expect(personal).not.toBeVisible();await expect(account).toBeVisible();await expect(account.getByRole('button',{name:'Edit your details',exact:true})).toBeFocused();await account.getByRole('button',{name:'Overview',exact:true}).click();await expect(personalButton).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);await page.screenshot({path:info.outputPath('business-account-compact-'+width+'.png')});

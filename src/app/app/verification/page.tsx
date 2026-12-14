@@ -29,7 +29,7 @@ const subjectTypeLabel=(value:string)=>value.replace(/^Company driver\b/,'Fleet 
 
 const views=[
   {id:'status',label:'Badge status'},
-  {id:'submit',label:'Submit verification'},
+  {id:'submit',label:'Submit document'},
   {id:'history',label:'Request history'},
 ] as const;
 const path='/app/verification';

@@ -58,7 +58,7 @@ async function exercise(page:any,info:any,path:string,api:string){
   const routeSection=dialog.locator('[data-query-shape="ROUTE"]');
   await expect(dialog.getByRole('button',{name:'Route',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('button',{name:'Area',exact:true})).toHaveCount(0);
-  await expect(dialog.getByRole('combobox',{name:'Search by'}).locator('option')).toHaveText(['All journeys','Current journey','Upcoming planned journeys']);
+  await expect(dialog.getByRole('combobox',{name:'Search by'}).locator('option')).toHaveText(['All routes','Current route','Planned route']);
   await expectDomOrder(routeSection,['#capacity-route-origin','#capacity-route-destination','#capacity-origin-radius','#capacity-destination-radius','#capacity-route-direction']);
   await dialog.locator('[data-filter-section="location"] > summary').click();
   await expect(dialog.locator('[data-filter-group="loadType"]')).toHaveCount(0);
@@ -95,7 +95,10 @@ async function exercise(page:any,info:any,path:string,api:string){
   await expect(page.getByRole('button',{name:/^Vehicle filters/})).toBeFocused();
   await closeCapacityFilters(page);
   await expect(page.locator('.ethiopia-map-label')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeFocused();
+  // Phone Search closed before entering filters; Escape therefore returns to
+  // the filter trigger. Wide Search stays alongside the map until closed here.
+  if(mobile)await expect(page.getByRole('button',{name:/^Vehicle filters/})).toBeFocused();
+  else await expect(page.getByRole('button',{name:'Search transporters',exact:true})).toBeFocused();
   await expect(page.locator('#capacity-filter-drawer')).toHaveAttribute('inert','');
   await expect.poll(()=>windows.length).toBeGreaterThan(0);
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:15000});
@@ -157,6 +160,9 @@ test('Open capacity drawer keeps drafts, map gestures and combined filters',asyn
 
 test('private Capacity entry has no email-code drawer',async({page}:{page:any})=>{
  await page.goto('/shared-capacity');
+ // Next can stream the alias shell before completing its sign-in redirect.
+ // Await that navigation, rather than treating a five-second URL poll as it.
+ await page.waitForURL(/\/login\?from=shared-capacity/,{waitUntil:'domcontentloaded',timeout:30_000});
  await expect(page).toHaveURL(/\/login\?from=shared-capacity/);
  await expect(page.getByLabel('6-digit email code')).toHaveCount(0);
  expect((await page.request.get('/api/shared-capacity')).status()).toBe(410);

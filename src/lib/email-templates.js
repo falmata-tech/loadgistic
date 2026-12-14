@@ -20,7 +20,7 @@ function trackingMessage(payload){
   const title=started?'Your Loadgistic tracking access':'Your Loadgistic delivery record';
   const intro=started
     ?`${text(shipment.providerName)||'Your transporter'} started a private Tracking session for your shipment.`
-    :`${text(shipment.providerName)||'Your transporter'} marked your shipment complete.`;
+    :'Your shipment is marked complete on Loadgistic.';
   const accessGuidance=started
     ?'Open the link and verify this email with one six-digit code. From Tracking, you can share route and status updates with others. They will not see the vehicle’s current location.'
     :'Sign in to your Loadgistic account to view your delivery record and leave a review.';
@@ -30,10 +30,10 @@ function trackingMessage(payload){
       return [statusLabel(event.status),stamp&&stamp+' UTC',text(event.note)].filter(Boolean).join(' · ');
     })
     :[];
-  const lines=[intro,line('Tracking reference',shipment.code),line('From',shipment.origin),line('To',shipment.destination),line('Cargo',shipment.cargoSummary)];
+  const lines=[intro,line('Tracking ID',shipment.code),line('From',shipment.origin),line('To',shipment.destination),line('Cargo',shipment.cargoSummary)];
   if(timeline.length)lines.push('Status timeline:',...timeline.map(item=>`- ${item}`));
   lines.push('',accessGuidance,started?'Open Tracking':'Open your shipments',text(access?.url));
-  const html=[`<p>${escapeHtml(intro)}</p>`,htmlLine('Tracking reference',shipment.code),htmlLine('From',shipment.origin),htmlLine('To',shipment.destination),htmlLine('Cargo',shipment.cargoSummary)];
+  const html=[`<p>${escapeHtml(intro)}</p>`,htmlLine('Tracking ID',shipment.code),htmlLine('From',shipment.origin),htmlLine('To',shipment.destination),htmlLine('Cargo',shipment.cargoSummary)];
   if(timeline.length)html.push(`<h2 style="font-size:18px">Status timeline</h2><ul>${timeline.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`);
   html.push(`<p>${escapeHtml(accessGuidance)}</p>`,`<p><a href="${escapeHtml(access?.url)}" style="color:#155eef;font-weight:700">${started?'Open Tracking':'Open your shipments'}</a></p>`);
   return {...payload,subject:title,text:lines.filter(value=>value!==null).join('\n'),html:emailHtml(title,html)};
@@ -69,8 +69,8 @@ export function buildEmailMessage(payload){
   }
   if(payload?.template==='fleet-driver-invitation'){
     const title='You’re invited to join a fleet on Loadgistic';
-    const intro=`${text(payload.organizationName)} invited you to join as a Fleet driver.`;
-    const guidance='Log in using this email, then choose Join fleet. This invitation expires in seven days. Your fleet owner can assign your vehicle after you accept. If you were not expecting this invitation, ignore it.';
+    const intro=`${text(payload.organizationName)} invited you to join as a fleet driver.`;
+    const guidance='Sign in using this email, then choose Join fleet. This invitation expires in seven days. Your fleet owner can assign your vehicle after you accept. If you were not expecting this invitation, ignore it.';
     return {...payload,subject:title,text:[intro,guidance,text(payload.url)].join('\n\n'),
       html:emailHtml(title,[`<p>${escapeHtml(intro)}</p>`,`<p>${escapeHtml(guidance)}</p>`,`<p><a href="${escapeHtml(payload.url)}" style="color:#155eef;font-weight:700">View invitation</a></p>`])};
   }

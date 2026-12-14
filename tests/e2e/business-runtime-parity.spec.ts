@@ -667,7 +667,7 @@ test('revoked broker teammates retain Tracking and restored workspace admins ret
   const owner=await phone(expo);await nativeLogin(owner,ownerEmail);
   await owner.goto('/?view=private');
   await expect(owner.getByText(licence,{exact:true})).toBeVisible();
-  await expect(owner.getByRole('button',{name:'Submit a document',exact:true})).toBeVisible();
+  await expect(owner.getByRole('button',{name:'Submit document',exact:true})).toBeVisible();
   proof.ownerLicence=true;record();
   await approveSyntheticBroker(service,owned.ownerId,workspace.id);
   const invited=checked(await service.rpc('business_workspace_command',{actor_user_id:owned.ownerId,target_workspace_id:workspace.id,
@@ -687,7 +687,7 @@ test('revoked broker teammates retain Tracking and restored workspace admins ret
    await owner.goto('/business-account');
    await owner.getByRole('button',{name:'Team',exact:true}).click();
    const editMember=async(promote:boolean)=>{
-    await owner.getByRole('button',{name:'Manage',exact:true}).click();
+    await owner.getByRole('button',{name:'Edit access',exact:true}).click();
     const capacity=owner.getByRole('switch',{name:'View shared capacity',exact:true});
     await expect(capacity).toHaveAttribute('aria-checked',promote?'false':'true');
     await capacity.click();
@@ -703,7 +703,7 @@ test('revoked broker teammates retain Tracking and restored workspace admins ret
    await staff.goto('/?view=private');
    await expect(staff.getByText(deniedCopy,{exact:true})).toBeVisible();
    await expect(staff.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('href','/business-account');
-   await expect(staff.getByRole('button',{name:'Submit a document',exact:true})).toHaveCount(0);
+   await expect(staff.getByRole('button',{name:'Submit document',exact:true})).toHaveCount(0);
    await expect(staff.getByTestId('capacity-map-workspace')).toHaveCount(0);
    await staff.screenshot({path:info.outputPath('broker-staff-native-capacity-revoked.png')});
    await staff.goto('/business-tracking');
@@ -714,7 +714,7 @@ test('revoked broker teammates retain Tracking and restored workspace admins ret
    const webCapacity=staffWeb.getByRole('region',{name:'Dispatch Vehicles',exact:true});
    await expect(webCapacity).toContainText(deniedCopy);
    await expect(webCapacity.getByRole('link',{name:'Account',exact:true})).toHaveAttribute('href','/app/business/account');
-   await expect(webCapacity.getByRole('button',{name:'Submit a document',exact:true})).toHaveCount(0);
+   await expect(webCapacity.getByRole('button',{name:'Submit document',exact:true})).toHaveCount(0);
    await expect(staffWeb.locator('.leaflet-container')).toHaveCount(0);
    await staffWeb.screenshot({path:info.outputPath('broker-staff-web-capacity-revoked.png')});
    proof.webRevoked=true;record();
@@ -731,7 +731,7 @@ test('revoked broker teammates retain Tracking and restored workspace admins ret
    await expect(staff.getByRole('button',{name:'Team',exact:true})).toBeVisible();
    await expect(staff.getByRole('button',{name:'Documents',exact:true})).toHaveCount(0);
    await staff.getByRole('button',{name:'Team',exact:true}).click();
-   await expect(staff.getByRole('button',{name:'Manage',exact:true})).toHaveCount(0);
+   await expect(staff.getByRole('button',{name:'Edit access',exact:true})).toHaveCount(0);
    await expect(staff.getByRole('button',{name:'Transfer ownership',exact:true})).toHaveCount(0);
    await staff.getByRole('button',{name:'Invite teammate',exact:true}).click();
    await expect(staff.getByRole('radio',{name:'Workspace admin',exact:true})).toHaveCount(0);
@@ -911,7 +911,7 @@ test('a private broker sees current space and the reserved estimate on the match
   await schedule.click();
   await expect(dialog).toHaveAccessibleName('Planned route');
   await expect(dialog.getByRole('navigation',{name:'Planned routes'})).toHaveCount(0);
-  await expect(dialog).toContainText('Fully reserved');
+  await expect(dialog).toContainText('Estimated space available: 0%');
   await expect(dialog.getByRole('button',{name:'Request photo',exact:true})).toHaveCount(0);
   const currentTrip=panel.getByRole('button',{name:'Current route',exact:true});
   await page.screenshot({path:info.outputPath('matched-route-selection.png')});
@@ -924,7 +924,7 @@ test('a private broker sees current space and the reserved estimate on the match
   await dispatchTarget(newReport.current_route_id);
   await close();await schedule.click();
   await expect(dialog).toHaveAccessibleName('Planned route');
-  await expect(dialog).toContainText('Fully reserved');await expect(dialog).toContainText('Estimate updated');
+  await expect(dialog).toContainText('Estimated space available: 0%');await expect(dialog).toContainText('Estimate updated');
   expect(await dialog.locator('.signal-route-stops li span:nth-child(2)').allTextContents()).toEqual(item.planned_legs[0].route_points.map((p:{label:string})=>p.label));
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await expect(dialog.getByText('Loading photo',{exact:true})).toHaveCount(0);
@@ -941,7 +941,7 @@ test('a private broker sees current space and the reserved estimate on the match
     await page.locator('header select').first().selectOption(locale);
     await page.getByRole('group',{name:messages['Map details']}).getByRole('button',{name:messages['Planned route'],exact:true}).click();
     await expect(dialog).toHaveAccessibleName(messages['Planned route']);
-    await expect(dialog).toContainText(messages['Fully reserved']);
+    await expect(dialog).toContainText(messages['Estimated space available: {percent}%'].replace('{percent}','0'));
     await expect.poll(()=>dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     await dialog.getByRole('button',{name:messages['Close map signal details'],exact:true}).click();
    }
@@ -959,7 +959,7 @@ test('a private broker sees current space and the reserved estimate on the match
    expect((await providerResponse.json()).items).toEqual([{handle:item.provider_handle,name:item.provider_name}]);
    await page.getByRole('checkbox',{name:new RegExp('@'+item.provider_handle)}).click();
    await page.screenshot({path:info.outputPath('expo-dispatch-provider-choices.png'),scale:'css'});
-   await page.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
+   await page.getByRole('button',{name:'Routes and preferred areas',exact:true}).click();
    await page.getByRole('radio',{name:'Preferred coverage',exact:true}).click();
    await expect(page.getByRole('radio',{name:'Area',exact:true})).toBeVisible();
    await page.getByRole('button',{name:'Show vehicles',exact:true}).click();
@@ -973,8 +973,8 @@ test('a private broker sees current space and the reserved estimate on the match
    await page.goto(expo+'/?view=private',{waitUntil:'domcontentloaded'});
    await expect(page.getByRole('button',{name:/Isuzu Route tester/})).toBeVisible({timeout:60_000});
    await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
-   await page.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
-   await page.getByRole('radio',{name:'Upcoming planned journeys',exact:true}).click();
+   await page.getByRole('button',{name:'Routes and preferred areas',exact:true}).click();
+   await page.getByRole('radio',{name:'Planned route',exact:true}).click();
    await expect(page.getByRole('checkbox',{name:'Fully reserved',exact:true})).toHaveCount(0);
    await page.getByRole('button',{name:'Show vehicles',exact:true}).click();
    await page.goto(expo+'/?view=private&routeScope=PLANNED&status=FULL',{waitUntil:'domcontentloaded'});
@@ -984,7 +984,7 @@ test('a private broker sees current space and the reserved estimate on the match
    await expect(page.getByTestId('planned-routes-list')).toHaveCount(0);
    await expect(page.getByTestId('business-cargo-space-photo')).toHaveCount(0);
    await expect(page.getByRole('heading',{name:'Planned route',exact:true})).toBeVisible();
-   const reserved=page.getByText('Fully reserved',{exact:true});
+   const reserved=page.getByText('Estimated space available: 0%',{exact:true});
    await expect(reserved).toBeVisible();
    await expect(page.getByText('No photo yet',{exact:true})).toHaveCount(0);
    await expect.poll(()=>reserved.evaluate(el=>{

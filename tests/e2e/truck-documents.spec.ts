@@ -27,7 +27,7 @@ test('truck document alternatives submit private evidence and show only its revi
   expect(new URL(response.headers().location,page.url()).searchParams.get('step')).toBe('code');
   await expect(page.getByTestId('email-code-form')).toBeVisible({timeout:15000});await page.getByLabel('Six-digit code',{exact:true}).fill(await localMailpitNumericCode(actor.email,since,'Your Loadgistic sign-in code'));
   await page.getByRole('button',{name:'Continue',exact:true}).click();await page.waitForURL(/\/app\/home/);
-  await page.goto(`/app/fleet/${truckId}?view=documents`);await page.getByRole('button',{name:'Submit verification',exact:true}).click();
+  await page.goto(`/app/fleet/${truckId}?view=documents`);await page.getByRole('button',{name:'Submit document',exact:true}).click();
   const subject=page.locator('select[id$="-verification-subject"]'),type=page.locator('select[name=verificationType]');
   await expect(subject).toBeEnabled();await expect(subject).toHaveValue(`VEHICLE:${truckId}`);
   await expect(type.locator('option')).toHaveCount(3);await expect(type.locator('option[value=VEHICLE_OPERATING_LICENSE]')).toHaveCount(1);await type.selectOption('VEHICLE_AUTHORIZATION');

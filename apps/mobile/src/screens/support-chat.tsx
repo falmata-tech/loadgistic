@@ -8,21 +8,25 @@ import {ApiError} from '../api/response';
 import { useAccountQuery } from '../hooks/account-query';
 import { useLanguage } from '../localization/provider';
 import { useForegroundRefresh } from '../hooks/foreground-refresh';
-import { type SupportThread, supportTopic } from '../api/support';
-import { Page, Title, Copy, Card, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
+import { type SupportThread, supportHistoryPage, supportTopic } from '../api/support';
+import { Page, Title, Copy, Card, Field, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import {useChatReadReceipts} from '../hooks/chat-read-receipts';
 import {ChatMessageReceipt} from '../components/chat-message-receipt';
 import { FilePicker, PrivateFile, uploadBody, useFileSelection } from '../components/private-file';
 import { statusLabel } from '../api/tracking';
 import {ConfirmationButton} from '../components/confirmation-button';
 export default function SupportChatScreen() {
- const account = useAccount(), params = useLocalSearchParams<{ id: string }>();
- if (account.busy) return <Page><LoadingSpinner /></Page>;
+ const account = useAccount(), params = useLocalSearchParams<{ id: string; page?:string }>();
+ if (account.busy) return <Page><LoadingSkeleton layout="detail" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
- if (typeof params.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(params.id)) return <Page><Title message={"Chat unavailable"}/><AppLink href="/support" message={"Return to Support"}/></Page>;
- return <MemberThread key={`${account.session.user.id}:${params.id}`} id={params.id} />;
+ const historyPage=supportHistoryPage(params.page);
+ if (typeof params.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(params.id)) return <Page><Title message={"Chat unavailable"}/><SupportBack historyPage={historyPage}/></Page>;
+ return <MemberThread key={`${account.session.user.id}:${params.id}`} id={params.id} historyPage={historyPage} />;
 }
-function MemberThread({ id }: { id: string }) {
+function SupportBack({historyPage}:{historyPage?:string}){
+ return <AppLink href={historyPage?{pathname:'/support',params:{page:historyPage}}:'/support'} style={{paddingVertical:8,color:palette.blue}} message={historyPage?'Back to past chats':'Support home'}/>;
+}
+function MemberThread({ id,historyPage }: { id: string;historyPage?:string }) {
  const {t,locale}=useLanguage();
  const account = useAccount(), [before, setBefore] = useState(''), [body, setBody] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''),[readback,setReadback]=useState<''|'SAVED'|'UNKNOWN'>('');
  const file = useFileSelection(), lock = useRef(false), path = `/api/mobile/support/${id}`;
@@ -53,13 +57,14 @@ function MemberThread({ id }: { id: string }) {
   }
   finally { lock.current = false; setBusy(false); }
  }
- if(receipts.denied)return <Page><ErrorText message={t("This chat is not available to you.")}/><AppLink href="/support" message="Support home"/></Page>;
+ if(receipts.denied)return <Page><ErrorText message={t("This chat is not available to you.")}/><SupportBack historyPage={historyPage}/></Page>;
  return <KeyboardAvoidingView style={styles.thread} behavior={Platform.OS==='ios'?'padding':undefined}>
- <Page {...receipts.pageProps}><AppLink href="/support" style={{ paddingVertical: 8, color: palette.blue }} message={"Support home"}/><View onLayout={receipts.presenceLayout}><Title>{query.data ? t(supportTopic(query.data.category)) : t('Your chat')}</Title>{receipts.state?.teamJoined&&<Copy message="Team member joined"/>}</View><ErrorText message={query.error} />
+ <Page {...receipts.pageProps}><SupportBack historyPage={historyPage}/><View onLayout={receipts.presenceLayout}><Title>{query.data ? t(supportTopic(query.data.category)) : t('Your chat')}</Title>{receipts.state?.teamJoined&&<Copy message="Team member joined"/>}</View><ErrorText message={query.error} />
   <View style={styles.actions}>
    <View style={styles.action}><Button secondary compact message="Refresh chat" busy={query.loading||query.refreshing} disabled={busy} onPress={() => { void refreshChat(); }} /></View>
    {query.data&&!closed&&!before?<View style={styles.action}><ConfirmationButton compact message="End chat" title="End chat" detail="End this chat? Your conversation will remain in Past chats." cancel="Keep chatting" confirm="Confirm end chat" disabled={busy||!!readback} onConfirm={()=>{void submit(true);}}/></View>:null}
   </View>
+  {query.loading&&!query.data&&<LoadingSkeleton/>}
   {query.data && <>{closed?<Card><Title message="Conversation closed"/>{query.data.closeResult?.endedBy&&<Copy>{t(query.data.closeResult.endedBy==='MEMBER'?'Closed by the customer':'Closed by Loadgistic Support')}{query.data.closeResult.endedAt&&` · ${formatDeviceDate(query.data.closeResult.endedAt,locale)}`}</Copy>}{!!query.data.closeResult?.resolution&&<Copy>{query.data.closeResult.resolution}</Copy>}</Card>:<Copy>{query.data.agent ? t('Assigned to {agent}',{agent:query.data.agent}) : t('Waiting for an available support agent. You can leave a message or end this chat.')}</Copy>}
   {query.data.trackingContext&&<Card><Title message="Linked shipment"/><Copy>{query.data.trackingContext.reference} · {t(query.data.trackingContext.status==='PENDING_PROVIDER'?'Waiting for provider':statusLabel(query.data.trackingContext.status))}</Copy>{!!query.data.trackingContext.trackingCase&&<Copy>{t('Support case reference')} · {query.data.trackingContext.trackingCase}</Copy>}</Card>}
   {query.data.hasOlder && <Button secondary message="Older messages" disabled={query.loading || busy} onPress={() => setBefore(query.data!.nextBefore)} />}{!!before && <Button message="Latest messages" disabled={query.loading || busy} onPress={() => setBefore('')} />}

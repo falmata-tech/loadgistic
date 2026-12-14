@@ -2,7 +2,7 @@ import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {test,expect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {readFileSync} from 'node:fs';
-import {openCapacityFilters} from './capacity-drawer-helper';
+import {closeCapacityFilters} from './capacity-drawer-helper';
 
 test('public entry stays clear of retired transport chat and GPS needs an explicit action',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(60000);
@@ -12,7 +12,7 @@ test('public entry stays clear of retired transport chat and GPS needs an explic
  expect(await page.evaluate(()=>(window as Window&{geoCalls?:number}).geoCalls)).toBe(0);
  await expect(page.locator('.public-assistance-dock,.transport-request-form')).toHaveCount(0);
  await page.getByRole('link',{name:'Dispatch Vehicles',exact:true}).click();
- await openCapacityFilters(page);
+ await closeCapacityFilters(page);
  await page.getByRole('button',{name:'Use my location',exact:true}).click();
  await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');expect(await page.evaluate(()=>(window as Window&{geoCalls?:number}).geoCalls)).toBe(1);
  await page.reload({waitUntil:'domcontentloaded'});await expect(page.locator('.leaflet-container')).toBeVisible();expect(await page.evaluate(()=>(window as Window&{geoCalls?:number}).geoCalls)).toBe(0);

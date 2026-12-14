@@ -17,7 +17,7 @@ import {BusinessPartners} from '../components/business-partners';
 import {BusinessDirectory} from '../components/business-directory';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
-import { Page, Card, Title, Copy, Field, Button, ErrorText, LoadingSpinner } from '../components/ui';
+import { Page, Card, Title, Copy, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import {AppLink} from '../components/app-link';
 type Truck = { id: string; label: string; platformNumber?:string; driver: string; sharingMode: string; businessGrants?:BusinessCapacityGrant[]; accountGrants?:AccountVehicleGrant[] };
 type SharingInventory={profilePublished:boolean|null;vehicles:Truck[]};
@@ -28,7 +28,7 @@ export default function Network() {
  const intent=networkPartnersIntent('private',view,term,params.workspace);
  const query=intent&&typeof term==='string'?term.trim():'';
  const target=intent||networkPartnersIntent('private','connections','');
- if (account.busy) return <Page><LoadingSpinner /></Page>;
+ if (account.busy) return <Page><LoadingSkeleton layout="list" /></Page>;
  if(account.session?.state!=='ACTIVE')return <Redirect href={withNetworkReturn(account.session?'/workspaces?start=business':'/account?from=capacity',target)}/>;
  if(account.session.user.role==='CUSTOMER'){
   const workspace=account.session.user.selectedBusinessWorkspace;
@@ -45,7 +45,7 @@ function ProviderNetwork({sharingRequested,vehicle}:{sharingRequested:boolean;ve
  const account=useAccount();
  const query=useAccountQuery<SharingInventory>('/api/mobile/network');
  if(account.session?.user.operatingModel==='COMPANY_DRIVER'&&!query.data?.vehicles.length){
-  if(query.loading)return <Page><LoadingSpinner/></Page>;
+  if(query.loading)return <Page><LoadingSkeleton layout="list"/></Page>;
   return <Page><Title message="Manage partners"/>
    {query.data&&<Copy message="Ask your fleet owner to assign a vehicle before sharing capacity."/>}
    {!!query.error&&<><ErrorText message={query.error}/><Button compact secondary message="Retry" onPress={()=>void query.reload()}/></>}
@@ -93,7 +93,7 @@ function ProviderNetworkWorkspace({query,sharingRequested,vehicle}:{query:Return
  return <Page key="network">
   <WorkspaceTaskPane active={view!=='INVITATIONS'}>
   <Title message="Manage partners"/>
-  <WorkspaceTabs balanced compact value={view} items={[{id:'CONNECTIONS',message:'Connections'},{id:'FIND',message:'Shippers & brokers'},{id:'SHARED',message:'Vehicle sharing'}]} onChange={openView}/>
+  <WorkspaceTabs balanced compact value={view} items={[{id:'CONNECTIONS',message:'Connections'},{id:'FIND',message:'Business partners'},{id:'SHARED',message:'Vehicle sharing'}]} onChange={openView}/>
   <WorkspaceTaskPane active={view==='CONNECTIONS'}>
    {canInvite&&<WorkspaceAction message="Invitations" icon="users" onPress={()=>openView('INVITATIONS')}/>}
    <AccountDirectoryNative view="CONNECTIONS" active={view==='CONNECTIONS'} onShareVehicles={()=>openView('SHARED')}/>
@@ -103,7 +103,7 @@ function ProviderNetworkWorkspace({query,sharingRequested,vehicle}:{query:Return
    <BusinessDirectory active={view==='FIND'}/>
   </WorkspaceTaskPane>
   <WorkspaceTaskPane active={view==='SHARED'}>
-   <ErrorText message={query.error}/>{query.loading&&<LoadingSpinner/>}
+   <ErrorText message={query.error}/>{query.loading&&<LoadingSkeleton layout="list"/>}
    {!!query.error&&<Button compact secondary message="Retry" onPress={()=>void query.reload()}/>}
    {query.data?.profilePublished===false&&<ProfileSetup published={false}/>}
    {query.data&&vehicles.length===0&&<Copy message="No vehicles are available to manage here. Add your vehicle or ask your fleet owner to enable capacity management."/>}

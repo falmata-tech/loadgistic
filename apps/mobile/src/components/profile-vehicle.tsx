@@ -7,7 +7,7 @@ import {loadBusinessCapacity} from '../api/business-workspaces';
 import {useAccount} from '../session/provider';
 import {useWindowDimensions,View} from 'react-native';
 import CapacityMap from './CapacityMap';
-import {Button,Card,ErrorText,LoadingSpinner,Title} from './ui';
+import {Button,Card,ErrorText,LoadingSkeleton,Title} from './ui';
 
 export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:string;id:string;vehicle:string;unavailable?:ReactNode;children:ReactNode}){
  const {height}=useWindowDimensions();
@@ -42,7 +42,7 @@ export function ProfileVehicle({handle,id,vehicle,unavailable,children}:{handle:
  useForegroundRefresh(refresh,canRead,60000,clear);
  if(!canRead)return <>{unavailable}{children}</>;
  const row=read?.key===key?read:null;
- if(!row)return <LoadingSpinner/>;
+ if(!row)return <LoadingSkeleton layout="map"/>;
  if(row.error)return <><ErrorText message={row.error}/><Button secondary message="Try again" onPress={()=>{void refresh();}}/>{children}</>;
  if(!row.truck)return <>{unavailable}{children}</>;
  return <Card><Title message="Vehicle capacity profile"/>

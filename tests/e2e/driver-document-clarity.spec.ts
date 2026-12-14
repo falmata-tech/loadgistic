@@ -47,12 +47,12 @@ test('truck management names its Driver and verification stays optional',async({
   await page.goto('/app/verification',{waitUntil:'domcontentloaded'});
   await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toBeVisible();
   await expect(page.locator('.verification-subject-list')).toBeVisible();
-  await page.getByRole('navigation',{name:'Verification',exact:true}).getByRole('link',{name:'Submit verification',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Submit verification',exact:true})).toBeVisible();
+  await page.getByRole('navigation',{name:'Verification',exact:true}).getByRole('link',{name:'Submit document',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Submit document',exact:true})).toBeVisible();
   await page.getByLabel('Profile, driver, or vehicle',{exact:true}).selectOption(`ORGANIZATION:${savedVehicle.organization_id}`);
-  const category=page.getByLabel('Verification type',{exact:true});await expect(category).toBeEnabled();
+  const category=page.getByLabel('Document type',{exact:true});await expect(category).toBeEnabled();
   for(const type of ['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'])await expect(category.locator(`option[value="${type}"]`)).toHaveCount(1);
-  await category.selectOption('BUSINESS_LICENSE');await expect(page.getByLabel('Verification document',{exact:true})).toBeVisible();
+  await category.selectOption('BUSINESS_LICENSE');await expect(page.getByLabel('Document file',{exact:true})).toBeVisible();
   });
 });
 

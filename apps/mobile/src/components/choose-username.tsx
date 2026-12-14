@@ -35,7 +35,7 @@ export function ChooseUsername({actorId}:{actorId:string}){
  return <Page><Title message="Choose your username"/><Copy message="Your @username identifies you on Loadgistic. Your workspace has its own visibility settings."/>
   <Field message="Username" value={'@'+draft} onChangeText={value=>{setDraft(value.replace(/^@/,''));setError('');}} editable={!busy&&!confirmed}
    autoCapitalize="none" autoCorrect={false} autoComplete="username" maxLength={65} onSubmitEditing={()=>void submit()}/>
-  <Copy message="Use 2–64 letters, numbers, underscores or hyphens."/>
+  <Copy message="Use 2–64 English letters, numbers, underscores or hyphens. Start with a letter or number."/>
   <ErrorText message={error}/>
   <Button message={confirmed?'Try again':'Save username'} disabled={!confirmed&&!username} busy={busy} onPress={()=>void submit()}/>
   <Button secondary message="Sign out" disabled={busy} onPress={()=>{void account.signOut().catch(()=>setError('Sign-out could not finish. Please try again.'));}}/>

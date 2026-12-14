@@ -30,7 +30,7 @@ test('customer record patterns open fixed-length IDs and leave other workspace p
  const records=['/app/business/tracking','/app/provider-shipments','/app/fleet'];
  const uuid='/........-....-....-....-............';
  assert.deepEqual(data.filter(entry=>entry.pathPattern).map(entry=>entry.pathPattern).sort(),records.map(route=>route+uuid).sort());
- for(const route of [...records,'/app/home','/app/home/vehicles','/app/business/account','/app/support','/app/verification']){
+ for(const route of [...records,'/app/home','/app/home/vehicles','/app/business/account','/app/practice','/app/support','/app/verification']){
   assert.ok(data.some(entry=>entry.path===route),route);
   assert.ok(!data.some(entry=>entry.pathPrefix&&route.startsWith(entry.pathPrefix)),route);
  }

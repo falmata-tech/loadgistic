@@ -13,15 +13,14 @@ guidance for the dedicated marketing agent.
 
 ## Purpose and people
 
-Loadgistic helps transport providers share vehicle capacity and routes with
-the enterprises and licensed freight brokers they work with. Shipment owners
-build private transport networks and follow agreed shipments. Visitors can see
-how a network works through operator-managed examples. Loadgistic does not own
-the fleet, publish customer demand or guarantee availability or service.
-Public marketing leads with planning freight with transporters and keeping
-customers informed. Label example inventory where people actually browse it.
+Loadgistic serves **Logistics providers** and **Transporters**. Freight brokers,
+freight forwarders and 3PLs find transporters, compare the capacity partners share
+privately and follow agreed shipments for their clients. Self-managed drivers,
+owner-operators and fleet operators show the work they can serve and choose
+what their partners see. Visitors can explore operator-managed examples. New
+customer accounts can open or hide separate private practice examples.
 
-- A brokerage or enterprise chooses one business @username during setup.
+- A logistics provider chooses one business @username during setup.
   Owners, admins and invited members sign in privately and work under that
   workspace identity. Permissions and shipment history follow each person's
   stable membership. When a person also operates a transporter, their
@@ -37,13 +36,13 @@ customers informed. Label example inventory where people actually browse it.
   provider/vehicle links retain browsing intent. Pressing Home within any current
   Home tab preserves it. Phone controls evenly fill their row and wrap labels;
   desktop tabs align with the page content.
-- Brokerage and enterprise shipper network activation requires current approved
+- Logistics provider and existing enterprise network activation requires current approved
   business-owner National ID, business licence and business location proof.
   The ID belongs to the active workspace OWNER. Signup, public browsing and
   existing agreed Tracking/Support retain their own permissions. Transporter
   identity/business/location reviews are encouraged and optional; the separate
   additional-Live-vehicle authority safeguard remains.
-- Enterprises and licensed freight brokers find providers in Discover Transporters
+- Logistics providers and existing businesses find providers in Discover Transporters
   and open Manage partners to review incoming, outgoing and accepted connections.
   Owners and workspace admins can send and decide requests. A signup link helps a
   new transporter register, then the business can find the account and connect.
@@ -62,8 +61,8 @@ customers informed. Label example inventory where people actually browse it.
 
 One application shell keeps public navigation available and adds role-appropriate
 menus after sign-in. Providers use Home tabs for their driving controls, managed
-vehicles and example inventory. Enterprises and freight brokers open their
-Private Network after sign-in. Group related management within the relevant record or Account;
+vehicles and example inventory. Logistics providers open Dispatch Vehicles after
+sign-in. Group related management within the relevant record or Account;
 avoid turning every database resource into another menu item. Web desktop, phone
 web and Android preserve the same task structure, essential labels, icon meanings
 and feature outcomes in layouts suited to each device. Admin and platform-staff
@@ -76,12 +75,12 @@ above phone navigation rather than covering map controls or attribution. Native
 company details remain in About. FEAT-UIX-001 controls the current local candidate;
 the release checkpoint records publication separately.
 
-The homepage leads with “Plan freight with your transporters. Keep your customers
-informed” and lets visitors choose Find Transporters or Private Capacity Network. About uses a truck with room on a route the reader needs to show how
-transporters share available space and routes, and how brokers and shipping teams
-plan freight and follow agreed shipments. Signup explains each role’s work. Use
-location-neutral phrasing in public positioning, examples, metadata and campaign
-copy.
+The homepage offers **Discover Transporters** and **Dispatch Vehicles**. The
+first helps people learn about transporters and their coverage. The second
+shows what a private dispatch network can look like. About explains the work
+of logistics providers and each type of transporter. Signup offers those two
+audiences and keeps invitations tied to their intended workspace. Use
+location-neutral phrasing in public positioning, metadata and campaign copy.
 
 Team invitations use the ordinary signed-in workspace permissions. The pending
 Android invitation-entry repair in FEAT-MOB-001 preserves the invitation

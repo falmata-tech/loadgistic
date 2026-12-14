@@ -786,3 +786,23 @@ leaves the agreed shipment cities blank, and retains a safe return to the fleet.
 A stale or foreign vehicle identifier cannot silently substitute another vehicle.
 The fleet-map API binds the caller and rejects visitors and shipment owners; its
 private contact enrichment is bounded to the caller-authorized assigned drivers.
+
+## Confirmed fleet action readback — December 12
+
+Given the provider owner restores or retires a vehicle, or sends or cancels a
+Driver invitation\
+When the command is acknowledged and the following authorized fleet read fails\
+Then retain the acknowledged checkpoint and any reason/confirmation, block a
+second mutation, and offer Refresh to retry only the read\
+And finish the task only after the existing confirmed-read contract succeeds.
+Both the retired inventory and active record use that same contract.
+
+An uncertain response, including malformed success or lost acknowledgment,
+requires a successful read followed by explicit Resume draft before another
+write. Sending an invitation cannot be reported as cancellation merely because
+its response lacks delivery metadata. Definitive authority denials keep their
+existing permissions and error. No invitation, lifecycle, ownership or
+assignment command/SQL policy changes here. Regression coverage executes the
+actual fleet handlers with the actual account-query failure behavior in
+`apps/mobile/tests/fleet-readback.test.mjs`; actual saved-state and navigation
+qualification remains separate.

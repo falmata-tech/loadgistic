@@ -29,6 +29,7 @@ import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {FleetDevices} from './fleet-devices';
 import {FleetDispatchMap} from './fleet-dispatch-map';
 import {readOwnerFleetMap} from '@/lib/fleet-map-server.js';
+import {PracticeEntry} from './practice-entry';
 import styles from './provider-fleet-workspace.module.css';
 
 export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedded=false}:{searchParams:Promise<Record<string,string|undefined>>;basePath?:string;embedded?:boolean}){
@@ -93,6 +94,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
  return <div className={'page '+styles.page}>
   {embedded?<div className={styles.embeddedActions}>{addAction}</div>:<PageHeader icon={Truck} title={<Text message="Manage vehicles"/>} action={addAction}/>}
   <Flash error={query.error} success={query.success}/>
+  {view==='trucks'&&!allVehicles.length&&!archived&&!filteredByRoster?<PracticeEntry actorId={user.id} source="fleet"/>:null}
   <Localized as="nav" copy={['aria-label']} className={[styles.tabs,styles.vehicleTabs].join(' ')} aria-label="Manage vehicles">
    <Link href={href({view:'trucks',vehicle:undefined})} aria-current={view==='trucks'?'page':undefined}><Truck aria-hidden="true"/><span className={styles.tabLabel}><Text message="Vehicles"/><span className={styles.tabCount}>{allVehicles.length}</span></span></Link>
    <Link href={href({view:'drivers'})} aria-current={view==='drivers'?'page':undefined}><UserRound aria-hidden="true"/><span className={styles.tabLabel}><Text message="Drivers"/><span className={styles.tabCount}>{driverResult.total}</span></span></Link>

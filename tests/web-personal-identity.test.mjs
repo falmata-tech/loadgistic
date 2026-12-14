@@ -1,3 +1,4 @@
+import * as usernameInput from '../src/lib/username-input.js';
 import * as networkReturn from '../src/lib/network-return-intent.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ function view(path,extra={}){
  const states=[],refs=[],effects=[];let si=0,ri=0;
  const react={cache:callback=>callback,useState(value){const n=si++;if(!(n in states))states[n]=value;return[states[n],value=>{states[n]=typeof value==='function'?value(states[n]):value;}];},useRef(value){const n=ri++;return refs[n]||(refs[n]={current:value});}};
  react.useEffect=callback=>effects.push(callback);
- const element=(type,props,key)=>typeof type==='function'?type(props||{}):({type,props:props||{},...(key===undefined?{}:{key})}),ports={'@/lib/vehicle-number.js':vehicleNumbers,react:{__esModule:true,default:react,...react},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/seo.js':seo,'./public-handle-input':{PublicHandleInput:props=>view('src/components/public-handle-input.tsx').render('PublicHandleInput',props)},'@/components/localization':{Localized:'Localized',Text:'Text'},'./public-identity-image.module.css':{default:{image:'identity-image',company:'company',person:'person',small:'small',normal:'normal',large:'large'}},...extra};
+ const element=(type,props,key)=>typeof type==='function'?type(props||{}):({type,props:props||{},...(key===undefined?{}:{key})}),ports={'@/lib/username-input.js':usernameInput,'@/lib/vehicle-number.js':vehicleNumbers,react:{__esModule:true,default:react,...react},'@/components/display-date':{DisplayDate:'DisplayDate'},'react/jsx-runtime':{jsx:element,jsxs:element},'next/navigation':{useRouter:()=>({refresh(){}})},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/seo.js':seo,'./public-handle-input':{PublicHandleInput:props=>view('src/components/public-handle-input.tsx').render('PublicHandleInput',props)},'@/components/localization':{Localized:'Localized',Text:'Text'},'./public-identity-image.module.css':{default:{image:'identity-image',company:'company',person:'person',small:'small',normal:'normal',large:'large'}},...extra};
  ports['@/lib/network-return-intent.js']=networkReturn;
  ports['@/lib/browser-request']={browserRequest};
  ports['@/lib/personal-identity.js']={normalizePersonalName};
@@ -26,7 +27,7 @@ function view(path,extra={}){
 }
 const actor={accountId:'local-test-actor',name:'Retained private family name',firstName:'Mary Jane',lastName:'',phone:'+251911000001',publicCallbackPhone:'+251911000002',canEditPublicContact:true};
 test('provider identity labels and search help have native copy in every supported non-English language',()=>{
- const keys=['Account name','Account manager','Handle','Use your name or a name for your transport work.','Only your first name is shown as Account manager.','Account name, manager or @handle','Search by account name, manager, @handle or city.','No transporters match this search. Try an account name, manager name, handle or city.'];
+ const keys=['Account name','Account manager','Handle','Use your name or a name for your transport work.','Only your first name is shown as Account manager.','Name, manager or @username','Search by name, manager, @username or city.','No transporters match this search. Try a name, manager, @username or city.'];
  for(const locale of ['am','om']){const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));for(const key of keys){assert.equal(typeof messages[key],'string',`${locale}:${key}`);assert.ok(messages[key].trim()&&messages[key]!==key,`${locale}:${key}`);}}
 });
 test('web account separates explicit public first name, private surname and private/public phones',()=>{

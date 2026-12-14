@@ -39,7 +39,7 @@ test('restricted Driver Home waits for hydration before its first Duty and Locat
   await dutyAction.click();
   const duty=page.getByRole('dialog',{name:'Duty status',exact:true});
   await expect(duty.getByText('Fleet-managed capacity',{exact:true})).toBeVisible();
-  await expect(duty.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
+  await expect(duty.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
   await duty.getByRole('button',{name:'Close',exact:true}).click();await expect(duty).toHaveCount(0);
   await locationAction.click();
   const location=page.getByRole('dialog',{name:'Approximate location',exact:true});

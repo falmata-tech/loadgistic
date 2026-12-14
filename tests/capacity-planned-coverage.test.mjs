@@ -2,6 +2,7 @@ import * as locationSource from '../src/lib/location-source.js';
 import {capacityLeafletPaint} from '../src/lib/capacity-route-style.js';
 import {capacityCoverageLabel,preferredCoverageGroupLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
+import {locationAreaLabel} from '../src/lib/i18n/location-area-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -29,7 +30,7 @@ function load(file,extra={}){
   '@/components/base-map-tiles':{BaseMapTiles:'Tiles'},'@/lib/capacity-status-presentation':{capacityLocationRadiusPaint,capacityStatusPresentation,capacityMapColors,capacityMarkerLabel},'@/components/offset-signal-polyline':{OffsetSignalPolyline:'OffsetPolyline',useSelectableCircle:events=>({eventHandlers:events})},
   '@/lib/capacity-location-selection.js':selection,'@/lib/capacity-sharing':sharing,'@/lib/vehicle-configurations':{vehicleConfigurationImage:()=>'/vehicle.jpg'},'@/lib/location-privacy.js':{nextCapacityPrivacyRadius:()=>5},
   '@/lib/capacity-coverage-label.js':{capacityCoverageLabel},'@/lib/i18n/update-label.js':{localizedSavedUpdate},'./capacity-coverage-indicators':{CapacityCoverageIndicators:'CoverageIndicators'},
-  '@/lib/capacity-setup.js':setup,'@/lib/capacity-space-estimate.js':capacitySpace,'@/lib/capacity-load-preferences':loadPreferences,
+  '@/lib/capacity-setup.js':setup,'@/lib/capacity-space-estimate.js':capacitySpace,'@/lib/capacity-load-preferences':loadPreferences,'@/lib/i18n/location-area-label.js':{locationAreaLabel},
   '@/lib/ui':{relativeTime:()=>''},'@/lib/capacity-editor-client':{},'@/lib/use-capacity-phone-location':{useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}})},'@/lib/location-source.js':locationSource,
   './capacity-location-map':{CapacityLocationMap:'CoverageMap'},'./capacity-form':{CapacityForm:'Form'},'./cargo-space-photo-panel':{ProviderCargoSpacePhoto:'PhotoPanel'},'./public-capacity-map':{PublicCapacityMap:'PublicMap'},'./status-pill':{StatusPill:'StatusPill'},'./capacity-market-planning':{CapacityMarketPlanning:'Planning'},'./capacity-edit-dialog':{CapacityEditDialog:'Dialog'},'./capacity-signal-editor':{CapacitySignalEditor:'SignalEditor'},'./driver-capacity-location-editor':{DriverCapacityLocationEditor:'LocationEditor'},...extra};
  const code=ts.transpileModule(readFileSync(new URL('../'+file,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
@@ -90,7 +91,7 @@ test('capacity display uses a percentage when the space is known and load prefer
  assert.equal(availableSpacePercent('OFF_DUTY',0,null),null);
  assert.equal(emptyShipmentPreferenceLabel(100,'FTL'),'Full vehicle shipments only');
  assert.equal(emptyShipmentPreferenceLabel(100,'BOTH'),'Partial or full vehicle shipments');
- assert.equal(emptyShipmentPreferenceLabel(100,'PTL'),'Partial Shipments Only');
+ assert.equal(emptyShipmentPreferenceLabel(100,'PTL'),'Partial shipments only');
  for(const preference of ['FTL','PTL','BOTH']){
   assert.equal(emptyShipmentPreferenceLabel(35,preference),null);
   assert.equal(emptyShipmentPreferenceLabel(null,preference),null);

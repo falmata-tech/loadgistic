@@ -40,6 +40,19 @@ test('the website Tracking entry opens link-and-code entry without granting acce
   assert.equal(normalize(path),'/link-unavailable');
  }
 });
+test('the website Practice link resumes only in an eligible signed-in workspace',()=>{
+ const entry=customerAppLinkHref('/account','/practice');
+ for(const query of ['','?from=dispatch','?from=driver','?from=fleet','?from=tracking']){
+  assert.equal(normalize('https://loadgistic.com/app/practice'+query),entry);
+ }
+ for(const query of ['?redirect=/admin','?from=driver&from=fleet','?from=elsewhere','?from=']){
+  assert.equal(normalize('https://loadgistic.com/app/practice'+query),'/link-unavailable');
+ }
+ const transporter={state:'ACTIVE',user:{role:'DRIVER',usernameChosen:true}};
+ assert.equal(customerAppLinkDestination(transporter,'/practice'),'/practice');
+ assert.equal(customerAppLinkDestination({state:'ONBOARDING',user:{role:'DRIVER'}},'/practice'),'');
+ assert.equal(customerAppLinkDestination({state:'ACTIVE',user:{role:'ADMIN'}},'/practice'),'/link-unavailable');
+});
 test('business invitation entry opens only the bounded workspaces route',()=>{
  for(const path of ['/workspaces','/workspaces/','https://loadgistic.com/workspaces','https://www.loadgistic.com/workspaces','loadgistic://workspaces','loadgistic:///workspaces'])
   assert.equal(normalize(path),'/workspaces',path);

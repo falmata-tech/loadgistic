@@ -57,12 +57,12 @@ test('a pending licence expires after its stated day and no longer blocks the ac
   web.render('BusinessDocuments',props);web.flush();await settle();
   const webTree=web.render('BusinessDocuments',props);
   assert.ok(find(webTree,'span',node=>node.props.children==='Expired'));
-  assert.ok(find(webTree,'button',node=>find(node,'Text',text=>text.props.message==='Submit a document')));
+  assert.ok(find(webTree,'button',node=>find(node,'Text',text=>text.props.message==='Submit document')));
   const native=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(data,{request:async()=>{throw Error('no write expected');}},{file:null,setFile(){}},async()=>true));
   const nativeTree=native.render('BusinessDocuments',props);
   assert.ok(find(nativeTree,'Text',node=>node.props.children==='Expired'));
   const submission=nodes(nativeTree).find(node=>typeof node.type==='function'&&node.type.name==='Submit');
-  assert.ok(find(native.renderComponent(submission.type,submission.props),'Button',node=>node.props.message==='Submit a document'));
+  assert.ok(find(native.renderComponent(submission.type,submission.props),'Button',node=>node.props.message==='Submit document'));
  }finally{globalThis.fetch=previous;}
 });
 
@@ -73,6 +73,7 @@ function runtime(path,ports={}){
  const states=[],refs=[],effects=[],effectSlots=[];let si=0,ri=0,ei=0;
  const react={useId:()=> 'test-dialog',useState(initial){const index=si++;if(!(index in states))states[index]=typeof initial==='function'?initial():initial;return[states[index],value=>{states[index]=typeof value==='function'?value(states[index]):value;}];},useRef(initial){const index=ri++;return refs[index]||(refs[index]={current:initial});},useEffect(callback,deps){const index=ei++,old=effectSlots[index];if(!old||!deps||deps.some((item,n)=>item!==old.deps?.[n])){effects.push(()=>{old?.cleanup?.();effectSlots[index]={deps,cleanup:callback()};});}}};
  const element=(type,props)=>({type,props:props||{}}),known={react:{__esModule:true,default:react,...react},'react/jsx-runtime':{jsx:element,jsxs:element},'lucide-react':new Proxy({},{get:(_target,key)=>key}),'@/lib/business-directory/client-contract.js':contract,'../../../../src/lib/business-directory/client-contract.js':contract,'@/lib/browser-request':{browserRequest},'./business-directory':{BusinessDocumentBadges:'BusinessDocumentBadges'},'./date-picker':{DatePicker:'DatePicker'},'@/lib/date-calendar':{todayDate},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:key=>key})},'next/navigation':{useRouter:()=>({refresh(){}})},'./business-directory.module.css':{default:{}},...ports};
+ known['./loading-state']={SurfaceSkeleton:'SurfaceSkeleton'};
  const source=readFileSync(path,'utf8'),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,exports={};
  new Function('require','exports',code)(name=>{assert.ok(name in known,'Unexpected import '+name);return known[name];},exports);
  return{render(name,props={}){si=ri=ei=0;return exports[name](props);},renderComponent(component,props={}){si=ri=ei=0;return component(props);},flush(){while(effects.length)effects.shift()();}};
@@ -84,9 +85,9 @@ test('web documents are read-first; Cancel writes nothing and a committed upload
  try{
   const view=runtime('src/components/business-documents.tsx');let tree=view.render('BusinessDocuments',{workspaceId,canManage:true});view.flush();await settle();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
   assert.equal(find(tree,'form'),undefined);find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Manage documents')).props.onClick();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
-  find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Submit a document')).props.onClick();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
+  find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Submit document')).props.onClick();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
   find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Cancel')).props.onClick();assert.equal(calls.filter(call=>call.method==='POST').length,0);
-  tree=view.render('BusinessDocuments',{workspaceId,canManage:true});find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Submit a document')).props.onClick();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
+  tree=view.render('BusinessDocuments',{workspaceId,canManage:true});find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Submit document')).props.onClick();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
   find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:new Map([['verificationType','BUSINESS_LICENSE'],['documentName','Current license'],['file',new File(['proof'],'license.pdf',{type:'application/pdf'})]])});await settle();
   const post=calls.find(call=>call.method==='POST');assert.ok(post);assert.deepEqual(JSON.parse(post.body.get('command')),{verificationType:'BUSINESS_LICENSE',documentName:'Current license',expiresOn:''});assert.equal(post.body.get('command').includes('subject'),false);
   tree=view.render('BusinessDocuments',{workspaceId,canManage:true});assert.equal(find(tree,'form'),undefined);assert.ok(find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Reload saved change')));
@@ -111,7 +112,7 @@ test('web document categories own their staged fields and unknown uploads requir
     return{ok:true,json:async()=>data};
    };
    const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();
-   button(view.render('BusinessDocuments',props),'Manage documents').props.onClick();button(view.render('BusinessDocuments',props),'Submit a document').props.onClick();
+   button(view.render('BusinessDocuments',props),'Manage documents').props.onClick();button(view.render('BusinessDocuments',props),'Submit document').props.onClick();
    let tree=view.render('BusinessDocuments',props);
    find(tree,'select').props.onChange({target:{value:'BUSINESS_LICENSE'}});
    tree=view.render('BusinessDocuments',props);
@@ -145,7 +146,7 @@ test('Dispatch submits each selected required type and Account keeps all three p
  try{
   const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();
   for(const type of contract.businessDocumentTypes){
-   let tree=view.render('BusinessDocuments',props);button(tree,'Submit a document').props.onClick();tree=view.render('BusinessDocuments',props);
+   let tree=view.render('BusinessDocuments',props);button(tree,'Submit document').props.onClick();tree=view.render('BusinessDocuments',props);
    const dialog=find(tree,'dialog');assert.ok(find(dialog,'strong',node=>node.props.children===data.name));assert.ok(find(dialog,'span',node=>Array.isArray(node.props.children)&&node.props.children.join('')===`@${data.handle}`));
    find(tree,'select').props.onChange({target:{value:type}});tree=view.render('BusinessDocuments',props);
    find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:new Map([['verificationType',type],['documentName','Current '+type],['file',new File(['proof'],'proof.pdf',{type:'application/pdf'})]])});await settle();
@@ -158,7 +159,7 @@ test('missing owner name directs identity to the existing private Account task a
  const old=globalThis.fetch,data=documents();data.managerName='';const posts=[];globalThis.fetch=async(_path,options={})=>{if(options.method==='POST')posts.push(options);return{ok:true,json:async()=>data};};
  const props={workspaceId,canManage:true,verificationRequired:true,activation:true},button=(tree,label)=>find(tree,'button',node=>find(node,'Text',text=>text.props.message===label));
  try{
-  const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();button(view.render('BusinessDocuments',props),'Submit a document').props.onClick();let tree=view.render('BusinessDocuments',props);
+  const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();button(view.render('BusinessDocuments',props),'Submit document').props.onClick();let tree=view.render('BusinessDocuments',props);
   assert.equal(find(tree,'input',node=>node.props.name==='file').props.disabled,true);assert.equal(button(tree,'Send for review').props.disabled,true);
   assert.equal(find(tree,'a',node=>node.props.href==='/app/business/account?edit=personal#business-documents').props.href,'/app/business/account?edit=personal#business-documents');
   find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:new Map()});await settle();assert.equal(posts.length,0);
@@ -184,7 +185,7 @@ test('native owner document submission sends only the workspace-scoped command a
  const view=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(value,{request:async(path,body)=>{calls.push({path,body});return{ok:true};}},selection,async()=>{reads++;return!fail;}));
  let tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
  const task=nodes(tree).find(node=>typeof node.type==='function'&&node.type.name==='Submit');assert.ok(task);
- tree=view.renderComponent(task.type,task.props);assert.equal(find(tree,'Field'),undefined);find(tree,'Button',n=>n.props.message==='Submit a document').props.onPress();tree=view.renderComponent(task.type,task.props);
+ tree=view.renderComponent(task.type,task.props);assert.equal(find(tree,'Field'),undefined);find(tree,'Button',n=>n.props.message==='Submit document').props.onPress();tree=view.renderComponent(task.type,task.props);
  assert.ok(find(tree,'DocumentUploadView'));find(tree,'Choices').props.onChange('BUSINESS_LICENSE');find(tree,'Field').props.onChangeText('Reviewed license');selection.file={name:'license.pdf',type:'application/pdf',size:100};tree=view.renderComponent(task.type,task.props);await find(tree,'Button',n=>n.props.message==='Send for review').props.onPress();await settle();
  assert.equal(calls.length,1);assert.deepEqual(calls[0],{path:`/api/business-workspaces/${workspaceId}/documents`,body:{command:{verificationType:'BUSINESS_LICENSE',documentName:'Reviewed license',expiresOn:''},file:{name:'license.pdf',type:'application/pdf',size:100}}});
  tree=view.renderComponent(task.type,task.props);assert.equal(find(tree,'Field'),undefined);fail=false;await find(tree,'Button',n=>n.props.message==='Reload saved change').props.onPress();await settle();assert.equal(calls.length,1);assert.equal(reads,2);
@@ -198,15 +199,15 @@ test('native business activation displays all requirements and keeps every allow
  const value=documents(),selection={file:null,setFile(file){this.file=file;}},view=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(value,{},selection,async()=>true)),props={workspaceId,canManage:true,verificationRequired:true,activation:true};
  let tree=view.render('BusinessDocuments',props);for(const type of contract.businessDocumentTypes)assert.ok(find(tree,'Text',node=>node.props.children===contract.businessDocumentLabel(type)));
  const task=nodes(tree).find(node=>typeof node.type==='function'&&node.type.name==='Submit');assert.ok(task);assert.equal(task.props.licenceOnly,undefined);
- let form=view.renderComponent(task.type,task.props);find(form,'Button',node=>node.props.message==='Submit a document').props.onPress();form=view.renderComponent(task.type,task.props);assert.deepEqual(find(form,'Choices').props.options.map(option=>option.id),contract.businessDocumentTypes);
+ let form=view.renderComponent(task.type,task.props);find(form,'Button',node=>node.props.message==='Submit document').props.onPress();form=view.renderComponent(task.type,task.props);assert.deepEqual(find(form,'Choices').props.options.map(option=>option.id),contract.businessDocumentTypes);
  value.requests.push(request());value.subjects[0].allowedTypes=value.subjects[0].allowedTypes.filter(type=>type!=='BUSINESS_LICENSE');tree=view.render('BusinessDocuments',props);assert.ok(find(tree,'Text',node=>node.props.children==='Awaiting review'));assert.equal(find(tree,'Copy',node=>node.props.message==='Optional verification'),undefined);assert.ok(nodes(tree).some(node=>typeof node.type==='function'&&node.type.name==='Submit'),'other missing documents remain submit-ready');
 });
 test('shipper/broker directory and optional document task labels have native-language copy',()=>{
- const keys=['Shared with','Shippers & brokers','Find shippers or brokers','Account name, manager or @handle','Business owner National ID','Shipper / broker documents','Shipper / broker account','Search shippers or brokers','No shippers or brokers match this search.','Review is optional. Transport Providers can find and share Capacity with your account without documents. Approved documents add trust badges. Fees are paid offline.','Could not load workspace details. Please try again.','Account details changed','More information requested','Expires on (optional)','That handle is already in use. Choose another.','Use 2–64 lowercase letters, numbers, underscores or hyphens for your handle.','Enter a public account name of up to 140 characters.','Enter a public account name and handle.'];
+ const keys=['Shared with','Business partners','Find businesses','Name, manager or @username','Business owner National ID','Shipper / broker documents','Shipper / broker account','Search businesses','No businesses match this search.','Review is optional. Transport Providers can find and share Capacity with your account without documents. Approved documents add trust badges. Fees are paid offline.','Could not load workspace details. Please try again.','Account details changed','More information requested','Expires on (optional)','That username is already in use. Choose another.','Use 2–64 lowercase letters, numbers, underscores or hyphens for your username.','Enter a public account name of up to 140 characters.','Enter a public name and username.'];
  for(const locale of ['am','om']){const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));for(const key of keys)assert.ok(typeof messages[key]==='string'&&messages[key].trim()&&messages[key]!==key,locale+':'+key);}
 });
 test('business document subject and review type labels use role language without exposing storage enums',()=>{
- const source=readFileSync('src/app/admin/reviews/page.tsx','utf8');assert.ok(source.includes("BUSINESS_WORKSPACE:'Shipper / broker account'"));assert.ok(source.includes("?businessDocumentLabel(request.verification_type)"));assert.equal(source.includes("request.subject_type.replaceAll"),false);assert.equal(source.includes("request.verification_type.replaceAll"),false);
+ const source=readFileSync('src/app/admin/reviews/page.tsx','utf8');assert.ok(source.includes("BUSINESS_WORKSPACE:'Business workspace'"));assert.ok(source.includes("?businessDocumentLabel(request.verification_type)"));assert.equal(source.includes("request.subject_type.replaceAll"),false);assert.equal(source.includes("request.verification_type.replaceAll"),false);
  assert.equal(contract.businessDocumentLabel('IDENTITY'),'Business owner National ID');assert.equal(contract.businessDocumentLabel('UNRECOGNIZED'),'Document');
 });
 
@@ -216,7 +217,7 @@ test('web document history is a focused sibling and Close keeps the current file
  try{
   const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();let tree=view.render('BusinessDocuments',props);
   button(tree,'Manage documents').props.onClick();tree=view.render('BusinessDocuments',props);assert.equal(find(tree,'h3',node=>find(node,'Text',text=>text.props.message==='Submitted documents')),undefined);
-  button(tree,'Submit a document').props.onClick();tree=view.render('BusinessDocuments',props);const form=find(tree,'form');assert.equal(form.props.hidden,false);
+  button(tree,'Submit document').props.onClick();tree=view.render('BusinessDocuments',props);const form=find(tree,'form');assert.equal(form.props.hidden,false);
   find(tree,'Localized',node=>node.props['aria-label']==='Close').props.onClick();tree=view.render('BusinessDocuments',props);assert.equal(find(tree,'dialog').props['aria-hidden'],true);assert.ok(find(tree,'form'));
   button(tree,'Manage documents').props.onClick();tree=view.render('BusinessDocuments',props);assert.equal(find(tree,'form').props.hidden,false);
   button(tree,'Business documents').props.onClick();tree=view.render('BusinessDocuments',props);assert.equal(find(tree,'form').props.hidden,true);assert.ok(button(tree,'Resume draft'));
@@ -231,7 +232,7 @@ test('a document acknowledgement cannot claim submission success until the exact
  class TestFormData{constructor(values){this.values=new Map(values instanceof Map?values:[]);}get(key){return this.values.get(key)||null;}set(key,value){this.values.set(key,value);}}
  globalThis.FormData=TestFormData;globalThis.fetch=async(_path,options={})=>options.method==='POST'?(posts++,{ok:true,json:async()=>({ok:true,id:requestId})}):{ok:true,json:async()=>data};
  const props={workspaceId,canManage:true},button=(tree,label)=>find(tree,'button',node=>find(node,'Text',text=>text.props.message===label));
- try{const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();let tree=view.render('BusinessDocuments',props);button(tree,'Manage documents').props.onClick();tree=view.render('BusinessDocuments',props);button(tree,'Submit a document').props.onClick();tree=view.render('BusinessDocuments',props);find(tree,'select').props.onChange({target:{value:'BUSINESS_LICENSE'}});tree=view.render('BusinessDocuments',props);
+ try{const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();let tree=view.render('BusinessDocuments',props);button(tree,'Manage documents').props.onClick();tree=view.render('BusinessDocuments',props);button(tree,'Submit document').props.onClick();tree=view.render('BusinessDocuments',props);find(tree,'select').props.onChange({target:{value:'BUSINESS_LICENSE'}});tree=view.render('BusinessDocuments',props);
   find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:new Map([['verificationType','BUSINESS_LICENSE'],['documentName','Current license'],['file',new File(['proof'],'proof.pdf',{type:'application/pdf'})]])});await settle();tree=view.render('BusinessDocuments',props);assert.ok(button(tree,'Reload saved change'));assert.equal(find(tree,'form'),undefined);assert.equal(find(tree,'Text',node=>node.props.message==='Document submitted for review.'),undefined);assert.equal(posts,1);
   button(tree,'Reload saved change').props.onClick();await settle();tree=view.render('BusinessDocuments',props);assert.ok(button(tree,'Reload saved change'));assert.equal(posts,1);
   data.requests.push(request());data.subjects[0].allowedTypes=data.subjects[0].allowedTypes.filter(type=>type!=='BUSINESS_LICENSE');button(tree,'Reload saved change').props.onClick();await settle();tree=view.render('BusinessDocuments',props);assert.equal(button(tree,'Reload saved change'),undefined);assert.ok(find(tree,'Text',node=>node.props.message==='Document submitted for review.'));assert.equal(posts,1);
@@ -256,7 +257,7 @@ test('web document HTTP 408 holds one upload until explicit scoped readback; HTT
     if(failedRead)return{ok:false,status:503,json:async()=>({error:{message:'Unavailable'}})};
     return{ok:true,json:async()=>data};
    };
-   const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();button(view.render('BusinessDocuments',props),'Manage documents').props.onClick();button(view.render('BusinessDocuments',props),'Submit a document').props.onClick();let tree=view.render('BusinessDocuments',props);find(tree,'select').props.onChange({target:{value:'BUSINESS_LICENSE'}});tree=view.render('BusinessDocuments',props);
+   const view=runtime('src/components/business-documents.tsx');view.render('BusinessDocuments',props);view.flush();await settle();button(view.render('BusinessDocuments',props),'Manage documents').props.onClick();button(view.render('BusinessDocuments',props),'Submit document').props.onClick();let tree=view.render('BusinessDocuments',props);find(tree,'select').props.onChange({target:{value:'BUSINESS_LICENSE'}});tree=view.render('BusinessDocuments',props);
    find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:fields()});await settle();tree=view.render('BusinessDocuments',props);
    assert.equal(calls.filter(method=>method==='POST').length,1);
    if(scenario.status===400){assert.equal(button(tree,'Send for review').props.disabled,false);assert.equal(button(tree,'Resume draft'),undefined);continue;}

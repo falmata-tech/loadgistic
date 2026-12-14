@@ -1,4 +1,6 @@
 'use client';
+
+import {SurfaceSkeleton} from './loading-state';
 import React from 'react';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
@@ -38,7 +40,7 @@ export function BrokerSavedLanes({workspaceId,filters}:{workspaceId:string;filte
  return <details className="card broker-saved-lanes" onToggle={event=>{if(event.currentTarget.open)void submit();}}>
   <DisclosureSummary><Text message="Saved lanes"/></DisclosureSummary>
   {error?<div><p role="alert"><Text message={error}/></p><button type="button" className="button secondary small" disabled={busy} onClick={()=>void submit()}><Text message="Refresh"/></button></div>:null}
-  {lanes===null&&busy?<p role="status"><Text message="Loading…"/></p>:null}
+  {lanes===null&&busy?<SurfaceSkeleton compact label="Loading…"/>:null}
   {notice?<p role="status"><Text message={notice}/></p>:null}
   {Object.keys(filters).length?<form onSubmit={event=>{event.preventDefault();void submit({action:'SAVE',name,filters,privateMarket:true});}}>
    <label><Text message="Lane name"/><input value={name} onChange={event=>setName(event.target.value)} name="laneName" maxLength={64} required/></label>

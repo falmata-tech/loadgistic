@@ -1,4 +1,6 @@
 'use client';
+
+import {SurfaceSkeleton} from './loading-state';
 import React from 'react';
 import {Clock3,Eye,Link2,RefreshCw} from 'lucide-react';
 import {browserRequest} from '@/lib/browser-request';
@@ -77,7 +79,7 @@ export function TrackingActivity(props:Scope&{recordOpen?:boolean}){
    <div className={styles.activityToolbar}><span className="meta"><Text message="Last 90 days"/></span><button type="button" className="button secondary small" disabled={busy} onClick={()=>{retry();void load();}}><RefreshCw size={16} aria-hidden="true"/><Text message="Refresh activity"/></button></div>
    {failed?<p role="status" className="meta"><Text message="Some tracking activity could not be recorded."/></p>:null}
    {error?<p role="alert"><Text message="Tracking activity is unavailable. Try again."/></p>:null}
-   {!data&&busy?<p role="status"><Text message="Loading…"/></p>:null}
+   {!data&&busy?<SurfaceSkeleton compact label="Loading…"/>:null}
    {data?.events.length?<ol className={styles.activityTimeline}>{data.events.map(event=><li key={event.id}>
     <span className={styles.activityIcon}>{event.kind.startsWith('LINK_')?<Link2 size={16} aria-hidden="true"/>:<Eye size={16} aria-hidden="true"/>}</span>
     <div><strong><Text message={labels[event.kind]}/></strong><time dateTime={event.occurredAt}><DisplayDate value={event.occurredAt} time seconds/></time></div>

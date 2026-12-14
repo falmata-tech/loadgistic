@@ -44,7 +44,7 @@ async function openVehicleDocumentsAfterLogin(page:Page,truck:string){
   if(new URL(page.url()).pathname!==`/app/fleet/${truck}`)await page.goto(target,{waitUntil:'domcontentloaded'});
  }
  await expect(page).toHaveURL(new RegExp(`/app/fleet/${truck}\\?view=documents$`));
- await expect(page.getByRole('button',{name:'Submit verification',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Submit document',exact:true})).toBeVisible();
 }
 async function nativeLogin(page:Page,email:string){
  await page.goto(preview+'/account');await page.getByLabel('Email',{exact:true}).fill(email);const since=Date.now();await page.getByRole('button',{name:'Send code',exact:true}).click();await expect(page.getByLabel('Sign-in code',{exact:true})).toBeVisible();
@@ -84,12 +84,12 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
  try{
   const owner=await auditFleetProvider(service,'expiry-web');actors.push(owner);evidence();const truck=await makeTruck(owner,'FINANCED');
   await checkpoint('WEB_LOGIN');await webLogin(page,owner.email);
-  await checkpoint('WEB_DOCUMENT_FORM');await openVehicleDocumentsAfterLogin(page,truck);await page.getByRole('button',{name:'Submit verification',exact:true}).click();await page.getByLabel('Verification type',{exact:true}).selectOption('VEHICLE_OPERATING_LICENSE');await expect(page.locator('input[name="relatedVehicleId"]')).toHaveValue(truck);
+  await checkpoint('WEB_DOCUMENT_FORM');await openVehicleDocumentsAfterLogin(page,truck);await page.getByRole('button',{name:'Submit document',exact:true}).click();await page.getByRole('group',{name:'Document type',exact:true}).getByRole('radio',{name:'Vehicle operating licence',exact:true}).check();await expect(page.locator('input[name="relatedVehicleId"]')).toHaveValue(truck);
   await checkpoint('WEB_LICENCE_EXPIRY');await chooseDate(page,'Licence expires',expiry);
   await checkpoint('WEB_LICENCE_UPLOAD');await page.getByLabel('Document name',{exact:true}).fill(`Financed licence ${nonce}`);await page.locator('input[name="file"]').setInputFiles({name:'synthetic-financed-licence.png',mimeType:'image/png',buffer:bytes});await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   const licence=await storedRequest(owner.id,truck,`Financed licence ${nonce}`);expect(licence).toMatchObject({subject_type:'VEHICLE',subject_id:truck,related_vehicle_id:truck,verification_type:'VEHICLE_OPERATING_LICENSE',expires_on:expiry,status:'PENDING'});
   await checkpoint('WEB_LICENCE_PENDING');
-  await page.getByRole('dialog',{name:'Submit verification',exact:true}).getByRole('button',{name:'Close editor',exact:true}).click();
+  await page.getByRole('dialog',{name:'Submit document',exact:true}).getByRole('button',{name:'Close editor',exact:true}).click();
   await page.getByRole('button',{name:'Submitted documents',exact:true}).click();
   const documentHistory=page.getByRole('dialog',{name:'Submitted documents',exact:true});
   await expect(documentHistory.locator('.request-history-row').filter({hasText:`Financed licence ${nonce}`}).locator('.status.pending')).toBeVisible();
@@ -120,7 +120,7 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
    await checkpoint('EXPO_DOCUMENT_FORM');const fleetLoaded=native.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet'&&response.request().method()==='GET');await native.goto(preview+'/fleet',{waitUntil:'domcontentloaded'});expect((await fleetLoaded).status()).toBe(200);
    const vehicle=checked(await service.from('vehicles').select('make,model,platform_number').eq('id',nativeTruck).single());
    expect(vehicle.platform_number).toMatch(/^LG-VEH-/);
-   await native.getByRole('button',{name:`Manage vehicle: ${vehicle.make} ${vehicle.model} · ${vehicle.platform_number}`,exact:true}).click();await native.getByRole('tab',{name:'Documents',exact:true}).click();await native.getByRole('button',{name:'Submit a document',exact:true}).click();await native.getByRole('radio',{name:'Permission to use vehicle',exact:true}).click();
+   await native.getByRole('button',{name:`Manage vehicle: ${vehicle.make} ${vehicle.model} · ${vehicle.platform_number}`,exact:true}).click();await native.getByRole('tab',{name:'Documents',exact:true}).click();await native.getByRole('button',{name:'Submit document',exact:true}).click();await native.getByRole('radio',{name:'Permission to use vehicle',exact:true}).click();
    await checkpoint('EXPO_PERMISSION_EXPIRY');await chooseNativeDate(native,'Permission expires',expiry);await native.getByLabel('Document name (optional)',{exact:true}).fill(permissionName);
    await checkpoint('EXPO_FILE_PICKER');const chooser=native.waitForEvent('filechooser');await native.getByRole('button',{name:'Choose file',exact:true}).click();await (await chooser).setFiles({name:'synthetic-native-permission.png',mimeType:'image/png',buffer:bytes});await expect(native.getByText('synthetic-native-permission.png',{exact:true})).toBeVisible();
    await checkpoint('EXPO_PERMISSION_SUBMIT');const submitted=native.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/verification'&&response.request().method()==='POST');await native.getByRole('button',{name:'Send for review',exact:true}).click();expect((await submitted).status()).toBe(200);

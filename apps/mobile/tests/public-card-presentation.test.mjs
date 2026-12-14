@@ -71,7 +71,7 @@ test('selected directory contacts use only published links and discard a reply a
   if(vehicleAction.length)assert.equal(vehicleAction[0].children[0].props.accessibilityLabel,'Call transporter');
  }
 });
-function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
+function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
 
 test('public card actions retain destinations and full touch targets, with bounded media',()=>{
  const tree=presentation.PublicCardAction({href:{pathname:'/',params:{provider:'long-company'}},message:'View available trucks',icon:'truck'}),all=nodes(tree),link=all.find(node=>node.type==='Link'),target=all.find(node=>node.type==='Pressable');
@@ -245,7 +245,7 @@ test('the qualified vehicle profile renders the shared map and retains the exist
  for(const [example,workspace,vehicle,report,count] of [[true,null,'LG-VEH-F0103','',0],[true,null,'','historical-report',0],[false,{id:'private',permissions:{capacity:true}},'LG-VEH-F0103','',1],[false,{id:'private',permissions:{capacity:true}},'LG-VEH-MISSING','',1],[false,{id:'private',permissions:{capacity:true}},'','historical-report',1]]){
   const reads=[];let focused=false,state=null;
   const load=async(origin,query,signal,show,request,filters)=>{reads.push(filters);show([{...current,handle:'different-fleet'},{...current,accountIsDemo:false},current]);};
-  const component=compile('../src/components/profile-vehicle.tsx',{...host,useAccount:()=>({session:workspace?{state:'ACTIVE',user:{id:'broker',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}}:null,request:()=>{}}),useWindowDimensions:()=>({height:700,width:320}),useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:fn=>{if(!focused){focused=true;fn();}},useState:()=>[state,next=>{state=next;}],loadCapacity:load,loadBusinessCapacity:(id,signal,show,request,filters)=>load(id,'',signal,show,request,filters),apiOrigin:'http://127.0.0.1',CapacityMap:'CapacityMap',Card:'Card',Title:'Title',View:'View',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner'}).ProfileVehicle;
+  const component=compile('../src/components/profile-vehicle.tsx',{...host,useAccount:()=>({session:workspace?{state:'ACTIVE',user:{id:'broker',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}}:null,request:()=>{}}),useWindowDimensions:()=>({height:700,width:320}),useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:fn=>{if(!focused){focused=true;fn();}},useState:()=>[state,next=>{state=next;}],loadCapacity:load,loadBusinessCapacity:(id,signal,show,request,filters)=>load(id,'',signal,show,request,filters),apiOrigin:'http://127.0.0.1',CapacityMap:'CapacityMap',Card:'Card',Title:'Title',View:'View',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton'}).ProfileVehicle;
   const props={handle,vehicle,id:report,example};component(props);await Promise.resolve();
   const all=nodes(component(props)),map=all.find(n=>n.type==='CapacityMap');
   assert.equal(reads.length,count);
@@ -263,7 +263,7 @@ test('backgrounding clears visible private vehicle data and foreground rechecks 
   ...host,useRef:()=>ref,useState:()=>[state,value=>{state=value;}],
   useAccount:()=>({session:{state:'ACTIVE',user:{id:'buyer',role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:workspace}},request(){}}),
   useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:callback=>{if(!focus){focus=callback;callback();}},useForegroundRefresh:(callback,enabled,interval,onPause)=>{assert.equal(enabled,true);assert.equal(interval,60000);foreground=callback;pause=onPause;},
-  useWindowDimensions:()=>({height:640,width:320}),CapacityMap:'CapacityMap',Title:'Title',Card:'Card',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',
+  useWindowDimensions:()=>({height:640,width:320}),CapacityMap:'CapacityMap',Title:'Title',Card:'Card',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',
   loadBusinessCapacity:async(id,signal,show)=>{assert.equal(id,'ws');show(visible?[{id:'ordinary',truck:'Shared model',handle,platformNumber:vehicle,exclusiveToWorkspace}]:[]);}
  }).ProfileVehicle;
  const props={handle,vehicle,id:'',children:'Published service information'};
@@ -344,7 +344,7 @@ test('public discovery distinguishes adding a provider from dispatching its exac
  assert.deepEqual(actions(sampleMember,'Dispatch Vehicles').map(link=>link.props.href),['/?view=private']);
  assert.equal(actions(sampleMember,dispatch).length,0);
  assert.equal(actions(sampleMember,start).length,0);
- assert.match(renderedText(sampleMember),/This example vehicle is a preview\. Your network shows live dispatch signals\./);
+ assert.match(renderedText(sampleMember),/Capacity, routes and reported locations are shared privately with selected partners\./);
  showNotice=false;
  const member=card(true,truck);
  assert.deepEqual(actions(member,start).map(link=>link.props.href),['/transporter?handle=sample-transport&vehicle=LG-VEH-F0103&origin=directory']);
@@ -367,7 +367,7 @@ test('public discovery distinguishes adding a provider from dispatching its exac
  const basicCard=card(true,undefined,{provider:basic});
  assert.deepEqual(actions(basicCard,connect).map(link=>link.props.href),[nativePartnersHref('find','@'+basic.handle,workspace.id)]);
  assert.equal(actions(basicCard,'View transporter profile').length,0);
- assert.doesNotMatch(renderedText(basicCard),/Fleet vehicles|Deliveries completed on Loadgistic|Connected brokers/);
+ assert.doesNotMatch(renderedText(basicCard),/Fleet vehicles|Deliveries completed on Loadgistic|Connected logistics providers/);
 });
 
 test('multiple vehicles on the native directory draw only a neutral count; companies and individual vehicles keep their own artwork',()=>{
@@ -408,7 +408,7 @@ test('revoked private vehicle denies immediately and offers workspace selection;
  const workspace={id:'scoped',membershipRevision:2,permissions:{capacity:true,tracking:false}};
  for(const [status,denied] of [[401,true],[403,true],[404,true],[503,false]]){
   let state=null,focused=false;
-  const reader=compile('../src/components/profile-vehicle.tsx',{...host,Button:'Button',useAccount:()=>({session:{state:'ACTIVE',user:{id:'buyer',role:'CUSTOMER',selectedBusinessWorkspace:workspace}},request(){}}),useWindowDimensions:()=>({height:640,width:320}),useState:()=>[state,value=>{state=value;}],useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:focus=>{if(!focused){focused=true;focus();}},loadBusinessCapacity:async()=>{throw new ApiError(status,'READ_FAILED','Could not read vehicle.');},LoadingSpinner:'LoadingSpinner',ErrorText:'ErrorText'}).ProfileVehicle;
+  const reader=compile('../src/components/profile-vehicle.tsx',{...host,Button:'Button',useAccount:()=>({session:{state:'ACTIVE',user:{id:'buyer',role:'CUSTOMER',selectedBusinessWorkspace:workspace}},request(){}}),useWindowDimensions:()=>({height:640,width:320}),useState:()=>[state,value=>{state=value;}],useIsFocused:()=>true,AppState:{currentState:'active'},useFocusEffect:focus=>{if(!focused){focused=true;focus();}},loadBusinessCapacity:async()=>{throw new ApiError(status,'READ_FAILED','Could not read vehicle.');},LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',ErrorText:'ErrorText'}).ProfileVehicle;
   const props={handle:'test-fleet',id:'',vehicle:'LG-VEH-F0103',unavailable:React.createElement('ChooseWorkspace'),children:React.createElement('PublicProfile')};
   reader(props);await Promise.resolve();const all=nodes(reader(props));assert.ok(!all.some(n=>n.type==='CapacityMap'));
   assert.equal(all.some(n=>n.type==='ChooseWorkspace'),denied);

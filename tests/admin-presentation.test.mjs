@@ -74,6 +74,30 @@ test('Capacity details humanize enum display while preserving status and Off Dut
  assert.equal(text(all(tree,'PageHeader')[0].props.title).replace(/\s+/g,' ').trim(),'LG-002 · Partial');assert.ok(text(tree).includes('Dispatch Vehicles'));assert.equal(all(tree,'StatusPill')[0].props.status,'PARTIAL');
  const form=all(tree,'form').find(n=>n.props.action===`/api/admin/records/capacity/${id}`);assert.ok(form);assert.ok(all(form,'button').some(n=>n.props.name==='command'&&n.props.value==='OFF_DUTY'));
 });
+test('a related vehicle returns to the capacity report and its searched inventory',async()=>{
+ const inventory='/admin/operations?view=CAPACITY&q=Local+fleet&page=2';
+ const source=`/admin/operations/capacity/${id}?${new URLSearchParams({returnTo:inventory})}`;
+ const record={id,view:'CAPACITY',vehicle_id:vehicle,platform_number:'LG-002',status:'PARTIAL',availability_geometry:'ROUTE'};
+ const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS',CUSTOMERS:'CUSTOMERS'},getAdminOperationRecord:async(_actor,view)=>view==='CAPACITY'?record:{id:vehicle,view,active:true,platform_number:'LG-002'}}});
+ const read=path=>{
+  const url=new URL(path,'https://local.test'),[,,,view,id]=url.pathname.split('/');
+  return page({params:Promise.resolve({view,id}),searchParams:Promise.resolve(Object.fromEntries(url.searchParams))});
+ };
+ const back=tree=>all(tree,'PageHeader')[0].props.action;
+ const capacity=await read(source);
+ const related=all(capacity,'Link').find(node=>text(node).trim()==='Open vehicle').props.href;
+ const vehiclePage=await read(related);
+ assert.equal(back(vehiclePage).props.href,source);
+ assert.equal(text(back(vehiclePage)).trim(),'Back');
+ assert.equal(back(await read(back(vehiclePage).props.href)).props.href,inventory);
+ assert.equal(accountNavigation.adminOperationReturnPath(related),related);
+ const save=all(vehiclePage,'input').find(node=>node.props.name==='returnTo');
+ assert.equal(accountNavigation.adminOperationReturnPath(save.props.value),related);
+ const badReturn=`/admin/operations/trucks/${vehicle}?${new URLSearchParams({returnTo:source.replace('view%3DCAPACITY','view%3DUSERS')})}`;
+ assert.equal(back(await read(badReturn)).props.href,'/admin/operations?view=TRUCKS');
+ const tooDeep=`/admin/operations/workspaces/${vehicle}?${new URLSearchParams({kind:'ORGANIZATION',returnTo:related})}`;
+ assert.equal(accountNavigation.adminOperationReturnPath(tooDeep),null);
+});
 test('Driver Open owner names the exact organization kind missing from the bounded Driver projection',async()=>{
  const record={id,view:'DRIVERS',name:'Assigned driver',active:true,owner_name:'Exact fleet',owner_id:vehicle};
  const page=load('src/app/admin/operations/[view]/[id]/page.tsx',{'@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record}});
@@ -191,6 +215,21 @@ test('team form retains separate permissions, email-code membership, account sta
  for(const form of [create,edit]){const max=all(form,'input').find(n=>n.props.name==='maxOpenConversations');assert.equal(max,undefined);assert.equal(form.props.method,'post');}
  assert.ok(all(tree,'TaskDialog').some(n=>n.props.description==='Members sign in with an email code.'));
  assert.equal(all(tree,'details').length,0);assert.equal(all(tree,'TaskDialog').length,2);
+});
+test('an empty Admin Support queue distinguishes no matches from no conversations',async()=>{
+ const file='src/app/admin/support/page.tsx';
+ for(const [view,counts,expected] of [
+  ['WAITING',{assigned:2,waiting:0,closed:1},'No conversations here.'],
+  ['CLOSED',{assigned:0,waiting:0,closed:0},'No support conversations.'],
+  ['ALL',{assigned:0,waiting:0,closed:0},'No support conversations.'],
+ ]){
+  const page=load(file,{'@/lib/support.js':{listSupportInbox:async()=>({items:[],counts,page:1,pageCount:1,total:0})}});
+  const tree=await page({searchParams:Promise.resolve({view})});
+  const active=all(tree,'Link').find(node=>node.props.className==='active');
+  assert.ok(active);
+  const empty=all(tree,'div').find(node=>node.props.className==='empty-state compact');
+  assert.equal(text(empty).trim(),expected);
+ }
 });
 test('account erasure retains exact account reference and all irreversible confirmation safeguards',async()=>{
  const request={id,subject_user_id:vehicle,status:'PENDING',requested_at:'2026-10-13T00:00:00Z',review_due_at:'2026-10-20T00:00:00Z',retention_reason:null,review_after:null,completed_at:null};

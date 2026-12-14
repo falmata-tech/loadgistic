@@ -9,7 +9,27 @@ observability: [workspace_membership_audit, private_share_audit, tracking_viewer
 rollout: Confirm the interface and open commercial decisions, implement additive scoped contracts and compatible retirement, rehearse against a protected local restore and test web/Expo workflows; obtain visual approval before full release gates and exact backup/migration approval before hosted rollout. No payment, migration, account conversion or data sharing is authorized by this draft alone.
 ---
 
-# October18 business workspace plan
+# Business workspaces
+
+## Logistics provider registration
+
+New registration offers one logistics workspace for businesses that arrange
+freight for clients, including freight brokers, forwarders and 3PLs. Web and
+Android submit `LOGISTICS_PROVIDER` through the authenticated, consent-gated
+business creation endpoint. Legacy broker clients can still submit `BROKER`.
+An old client's new enterprise creation receives a corrective response. Existing
+enterprise workspace selection, invitations, grants, approved documents and
+agreed Tracking continue to use their saved authority.
+
+Migration 349 atomically records a private registration marker for the new
+workspace. The legacy dispatch `kind` and summary shape stay compatible with
+installed clients. The marker has no browser-write path. A new registration's
+business licence review binds to its logistics context, while existing broker
+and enterprise fingerprints remain stable. Visibility still requires the actual
+owner's current approved ID, business licence and business location proof.
+After a lost creation reply, read back the signed-in owner's exact workspace
+before offering another Create. The inverse preserves existing registrations and
+licence evidence while removing the new registration entry point.
 
 ## Required business verification — December 6 owner decision
 

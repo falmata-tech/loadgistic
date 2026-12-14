@@ -78,7 +78,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   const row=staff.locator('.admin-review-row').filter({has:staff.getByText(name,{exact:true})});await expect(row).toHaveCount(1);return row;
  }
  async function openDocuments(truckId:string,edit=true){
-  await openOwnTruck(truckId);await page.getByRole('link',{name:'Documents',exact:true}).click();if(!edit)return page.locator('#truck-documents');await page.getByRole('button',{name:'Submit verification',exact:true}).click();return page.getByRole('dialog',{name:'Submit verification',exact:true});
+  await openOwnTruck(truckId);await page.getByRole('link',{name:'Documents',exact:true}).click();if(!edit)return page.locator('#truck-documents');await page.getByRole('button',{name:'Submit document',exact:true}).click();return page.getByRole('dialog',{name:'Submit document',exact:true});
  }
  async function submitProof(truckId:string,name:string){
   const documents=await openDocuments(truckId);await documents.locator('select[name="verificationType"]').selectOption('VEHICLE_OWNERSHIP');await documents.getByLabel('Document name',{exact:true}).fill(name);
@@ -94,7 +94,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await history.getByRole('button',{name:'Close',exact:true}).click();return documents;
  }
  async function seePending(truckId:string,name:string){
-  await seeHistory(truckId,name,'PENDING');await page.getByRole('button',{name:'Submit verification',exact:true}).click();const documents=page.getByRole('dialog',{name:'Submit verification',exact:true});await expect(documents.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.',{exact:true})).toBeVisible();await expect(documents.locator('select[name="verificationType"] option[value="VEHICLE_OWNERSHIP"]')).toHaveCount(0);return documents;
+  await seeHistory(truckId,name,'PENDING');await page.getByRole('button',{name:'Submit document',exact:true}).click();const documents=page.getByRole('dialog',{name:'Submit document',exact:true});await expect(documents.getByText('Documents already awaiting review are excluded from the choices below. Check Request history for updates.',{exact:true})).toBeVisible();await expect(documents.locator('select[name="verificationType"] option[value="VEHICLE_OWNERSHIP"]')).toHaveCount(0);return documents;
  }
  async function deniedReview(actor:import('playwright-core').Page,path:string,form:Record<string,string>){
   const response=await actor.request.post(path,{form,headers:{origin:'http://127.0.0.1:3100'},maxRedirects:0});expect(response.status()).toBe(303);expect(new URL(response.headers().location).searchParams.get('error')).toBe('You do not have permission to perform that action.');
@@ -110,7 +110,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await checkpoint('SIGNUP_CODE');
   const code=await localMailpitNumericCode(email,since,['Your Loadgistic signup code','Your Loadgistic sign-in code']);await page.getByLabel('Six-digit code',{exact:true}).fill(code);await page.getByRole('button',{name:'Continue',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Choose your account',exact:true})).toBeVisible();
-  await page.getByRole('link',{name:'Continue as Transport Provider',exact:true}).click();
+  await page.getByRole('link',{name:'Continue as a transporter',exact:true}).click();
   await choosePersonalUsername(page,'owner-'+nonce,'/apply');
   await checkpoint('SIGNUP_TERMS');
   await page.getByLabel('I agree to the Terms and content rules.',{exact:true}).check();await page.getByRole('button',{name:'Accept and continue',exact:true}).click();
@@ -235,7 +235,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
    await expect(native.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
    await expect(native.getByText('Vehicle authority not verified',{exact:true}).filter({visible:true})).toHaveCount(1);
    await native.getByRole('button',{name:'Back to vehicles',exact:true}).click();
-   await native.getByRole('button',{name:'Add vehicle',exact:true}).click();await native.getByRole('button',{name:'I rent it or have permission to use it',exact:true}).click();await native.getByLabel('Make',{exact:true}).fill('Isuzu');await native.getByLabel('Model',{exact:true}).fill('Provider mobile');await native.getByLabel('Plate',{exact:true}).fill(`LOCAL-${nonce}-3`);await native.getByRole('button',{name:'Choose vehicle type',exact:true}).click();await native.getByRole('button',{name:'Mini Box Truck',exact:true}).last().click();
+   await native.getByRole('button',{name:'Add vehicle',exact:true}).click();await native.getByRole('button',{name:'I rent it or have permission to use it',exact:true}).click();await native.getByLabel('Make',{exact:true}).fill('Isuzu');await native.getByLabel('Model',{exact:true}).fill('Provider mobile');await native.getByLabel('Plate number',{exact:true}).fill(`LOCAL-${nonce}-3`);await native.getByRole('button',{name:'Choose vehicle type',exact:true}).click();await native.getByRole('button',{name:'Mini Box Truck',exact:true}).last().click();
    const created=native.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/fleet'&&response.request().method()==='POST');await native.getByRole('button',{name:'Add vehicle',exact:true}).click();const response=await created;expect(response.status()).toBe(200);const third=(await response.json()).id;expect(third).toMatch(uuid);owned.truckIds.push(third);manifest();expect(checked(await service.from('vehicles').select('publication_status,use_basis').eq('id',third).single())).toMatchObject({publication_status:'DRAFT',use_basis:'PERMISSION'});expect(checked(await service.from('driver_vehicle_assignments').select('id').eq('vehicle_id',third).eq('active',true))).toHaveLength(0);
    await native.getByRole('button',{name:/Manage vehicle: Isuzu Provider mobile/}).click();await native.getByRole('tab',{name:'Details',exact:true}).click();
    await expect(native.getByRole('button',{name:'Go live',exact:true})).toBeEnabled();await native.screenshot({path:info.outputPath('provider-expo-fleet.png')});

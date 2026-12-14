@@ -2,6 +2,7 @@ import {formatWeekdayDate,shiftDate,todayDate} from '../src/lib/date-calendar.js
 import {capacitySetupSteps,nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
+import {locationAreaLabel} from '../src/lib/i18n/location-area-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -35,8 +36,8 @@ function runtime({trackEffects=false}={}){
  };
  Object.assign(React,hooks);
  const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','FileText','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','SubmittedDocuments','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
- const common={useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}}),DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
- Object.assign(common,{fleetRosterFilters,fleetRosterParams,fleetVehicleMatches,customerLinkUuid,ApiError,Search:'Search'});
+ const common={PracticeLink:'PracticeLink',PracticeEntry:'PracticeEntry',useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}}),DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
+ Object.assign(common,{fleetRosterFilters,fleetRosterParams,fleetVehicleMatches,customerLinkUuid,locationAreaLabel,ApiError,Search:'Search'});
  common.useFileSelection=()=>{const [file,setFile]=hooks.useState(null);return {file,setFile};};
  function compile(path,ports={}){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={},args={...common,...ports};if(/\bconst styles\s*=/.test(source))delete args.styles;new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/children`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
@@ -137,7 +138,7 @@ test('native fleet adds one financed Draft and refreshes the roster after a lost
  find(tree,'Button',node=>node.props.message==='I am buying this vehicle through financing').props.onPress();
  find(tree,'Field',node=>node.props.message==='Make').props.onChangeText('Make');
  find(tree,'Field',node=>node.props.message==='Model').props.onChangeText('Model');
- find(tree,'Field',node=>node.props.message==='Plate').props.onChangeText('Plate');
+ find(tree,'Field',node=>node.props.message==='Plate number').props.onChangeText('Plate');
  find(tree,'Button',node=>node.props.label==='Choose vehicle type').props.onPress();
  tree=view.render(screen);
  assert.equal(find(tree,'Modal').props.visible,true);
@@ -206,10 +207,18 @@ test('web truck operating-licence upload asks for expiry and binds the exact tru
  const view=runtime(),ui=view.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})}),props={accountId:'owner',subjects:[{subject_type:'VEHICLE',subject_id:'truck',name:'Truck',type:'Truck',allowed_types:['VEHICLE_OPERATING_LICENSE']}]};
  const tree=view.render(ui.VerificationForm,props);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId').props.value,'truck');assert.equal(find(tree,'DatePicker').props.required,true);assert.ok(find(tree,'Text',node=>node.props.message==='Licence expires'));assert.ok(find(tree,'Text',node=>node.props.message==='Vehicle operating licence'));
 });
+test('embedded documents retain eligible types and one canonical successful type while changing conditional vehicle fields',()=>{
+ const view=runtime(),ui=view.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})}),props={accountId:'owner',embedded:true,subjects:[{subject_type:'VEHICLE',subject_id:'truck',name:'Vehicle',type:'Vehicle',allowed_types:['VEHICLE_OWNERSHIP','VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE']}]};
+ const successfulTypes=tree=>nodes(tree).filter(node=>node.type==='input'&&node.props.name==='verificationType'&&(node.props.type!=='radio'||node.props.checked)).map(node=>node.props.value);
+ let tree=view.render(ui.VerificationForm,props);assert.equal(find(tree,'select',node=>node.props.id==='scoped-field-verification-subject'),undefined);assert.equal(find(tree,'strong',node=>node.props.children.includes('Vehicle')).props.children[0],'Vehicle');assert.equal(find(tree,'input',node=>node.props.name==='subjectType').props.value,'VEHICLE');assert.equal(find(tree,'input',node=>node.props.name==='subjectId').props.value,'truck');assert.deepEqual(successfulTypes(tree),['VEHICLE_OWNERSHIP']);assert.equal(find(tree,'select',node=>node.props.name==='verificationType'),undefined);assert.deepEqual(nodes(tree).filter(node=>node.type==='input'&&node.props.name==='verificationType').map(node=>node.props.value),props.subjects[0].allowed_types);assert.equal(find(tree,'DatePicker'),undefined);
+ find(tree,'input',node=>node.props.value==='VEHICLE_OPERATING_LICENSE').props.onChange();tree=view.render(ui.VerificationForm,props);assert.deepEqual(successfulTypes(tree),['VEHICLE_OPERATING_LICENSE']);assert.equal(find(tree,'DatePicker').props.required,true);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId').props.value,'truck');
+ find(tree,'input',node=>node.props.value==='VEHICLE_OWNERSHIP').props.onChange();tree=view.render(ui.VerificationForm,props);assert.deepEqual(successfulTypes(tree),['VEHICLE_OWNERSHIP']);assert.equal(find(tree,'DatePicker'),undefined);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId'),undefined);
+ const single=runtime(),one=single.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})});tree=single.render(one.VerificationForm,{...props,subjects:[{...props.subjects[0],allowed_types:['VEHICLE_AUTHORIZATION']}]});assert.deepEqual(successfulTypes(tree),['VEHICLE_AUTHORIZATION']);assert.equal(find(tree,'input',node=>node.props.name==='verificationType').props.type,'hidden');assert.ok(find(tree,'Text',node=>node.props.message==='Permission to use vehicle'));assert.equal(find(tree,'DatePicker').props.required,true);
+});
 test('native operating-licence submit requires expiry, retains its exact truck and never treats submission as an approved fact',async()=>{
  const view=runtime(),writes=[],subject={id:'truck',kind:'VEHICLE',name:'Truck',allowedTypes:['VEHICLE_OPERATING_LICENSE'],badges:[],pending:0,vehicles:[]};let confirmed=false;
  const ui=view.compile('apps/mobile/src/screens/documents.tsx',{DocumentUploadView:'DocumentUploadView',DatePicker:'DatePicker',Choices:'Choices',FilePicker:'FilePicker',PrivateFile:'PrivateFile',documentSubjects:items=>items,uploadBody:(body,file)=>({...body,file}),useAccount:()=>({session:{user:{id:'owner'}},request:async(path,body)=>{writes.push({path,body});return {ok:true};}}),useAccountQuery:()=>({data:{subjects:[subject],requests:[]},error:'',reload:async()=>{},reloadConfirmed:async()=>confirmed})}).default;
- let tree=view.render(ui);find(tree,'Button',node=>node.props.message==='Submit a document').props.onPress();tree=view.render(ui);assert.ok(find(tree,'DocumentUploadView'));find(tree,'Choices').props.onChange('VEHICLE_OPERATING_LICENSE');tree=view.render(ui);assert.equal(find(tree,'DatePicker').props.message,'Licence expires');assert.equal(find(tree,'Button',node=>node.props.message==='Send for review').props.disabled,true);find(tree,'Button',node=>node.props.message==='Send for review').props.onPress();await settle();assert.equal(writes.length,0);
+ let tree=view.render(ui);find(tree,'Button',node=>node.props.message==='Submit document').props.onPress();tree=view.render(ui);assert.ok(find(tree,'DocumentUploadView'));find(tree,'Choices').props.onChange('VEHICLE_OPERATING_LICENSE');tree=view.render(ui);assert.equal(find(tree,'DatePicker').props.message,'Licence expires');assert.equal(find(tree,'Button',node=>node.props.message==='Send for review').props.disabled,true);find(tree,'Button',node=>node.props.message==='Send for review').props.onPress();await settle();assert.equal(writes.length,0);
  find(tree,'DatePicker').props.onChange('2999-01-01');find(tree,'FilePicker').props.onChange({uri:'local-document'});tree=view.render(ui);find(tree,'Button',node=>node.props.message==='Send for review').props.onPress();await settle();assert.equal(writes.length,1);assert.equal(writes[0].body.subjectId,'truck');assert.equal(writes[0].body.relatedVehicleId,'truck');assert.equal(writes[0].body.verificationType,'VEHICLE_OPERATING_LICENSE');assert.equal(writes[0].body.expiresOn,'2999-01-01');assert.equal('verified'in writes[0].body,false);tree=view.render(ui);assert.equal(find(tree,'Copy',node=>node.props.children?.includes('Document submitted for review.')),undefined);
  assert.equal(find(tree,'Button',node=>node.props.message==='Send for review'),undefined);
  confirmed=true;const modal=find(tree,'DocumentUploadView');find(modal,'Button',node=>node.props.message==='Refresh documents').props.onPress();await settle();
@@ -226,7 +235,7 @@ test('native document upload keeps its draft when rereading cannot establish the
   useAccountQuery:()=>({data:{subjects:[subject],requests:[]},reloadConfirmed:async()=>{reads++;return true;}}),
  }).default;
  const action=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
- let tree=view.render(ui);action(tree,'Submit a document').props.onPress();tree=view.render(ui);
+ let tree=view.render(ui);action(tree,'Submit document').props.onPress();tree=view.render(ui);
  find(tree,'Choices').props.onChange('IDENTITY');tree=view.render(ui);
  find(tree,'Field').props.onChangeText('Driver identification');find(tree,'FilePicker').props.onChange(originalFile);tree=view.render(ui);
  action(tree,'Send for review').props.onPress();await settle();tree=view.render(ui);
@@ -234,7 +243,7 @@ test('native document upload keeps its draft when rereading cannot establish the
  assert.equal(find(tree,'DocumentUploadView'),undefined);
  assert.ok(find(tree,'ErrorText',node=>node.props.message==='Could not confirm submission. Check your documents before sending it again.'));
  assert.equal(find(tree,'Copy',node=>node.props.children?.includes('Document submitted for review.')),undefined);
- action(tree,'Submit a document').props.onPress();tree=view.render(ui);
+ action(tree,'Submit document').props.onPress();tree=view.render(ui);
  assert.equal(find(tree,'Choices').props.value,'IDENTITY');assert.equal(find(tree,'Field').props.value,'Driver identification');
  assert.equal(find(tree,'FilePicker').props.file,originalFile);assert.deepEqual([writes,reads],[1,1]);
 });
@@ -260,7 +269,7 @@ test('native document draft and picker stay bound to the actor, subject, type, a
   assert.equal(action(tree,'Send for review').props.disabled,true);
   action(tree,'Send for review').props.onPress();
  };
- action(render(),'Submit a document').props.onPress();
+ action(render(),'Submit document').props.onPress();
  choices(render(),'VEHICLE_AUTHORIZATION').props.onChange('VEHICLE_AUTHORIZATION');
  fillDraft();
  let tree=render(),before=find(tree,'FilePicker').key;
@@ -275,13 +284,13 @@ test('native document draft and picker stay bound to the actor, subject, type, a
  fillDraft();
  actor='other-owner';
  assert.equal(find(render(),'DocumentUploadView'),undefined);
- action(render(),'Submit a document').props.onPress();
+ action(render(),'Submit document').props.onPress();
  assert.equal(find(render(),'FilePicker').props.file,null);
  choices(render(),'VEHICLE_AUTHORIZATION').props.onChange('VEHICLE_AUTHORIZATION');
  fillDraft();
  subject={...subject,id:'other-profile'};
  assert.equal(find(render(),'DocumentUploadView'),undefined);
- action(render(),'Submit a document').props.onPress();
+ action(render(),'Submit document').props.onPress();
  assert.equal(find(render(),'FilePicker').props.file,null);
  await settle();
  assert.deepEqual(writes,[]);
@@ -344,10 +353,10 @@ test('restricted web employees review duty before confirming it, without a capac
  button(tree,'Duty status').props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined);
  view.flushEffects();tree=render();assert.equal(button(tree,'Duty status').props.disabled,false);assert.equal(button(tree,'Location').props.disabled,false);
  button(tree,'Duty status').props.onClick();tree=render();
- assert.equal(button(tree,'Available').props.disabled,true);
+ assert.equal(button(tree,'Go On Duty').props.disabled,true);
  props.capacities=[{vehicle_id:'truck',status:'EMPTY',availability_geometry:'ROUTE',current_route_points:[{lat:9,lng:39,label:'A'},{lat:10,lng:40,label:'B'}]}];
  tree=render();
- assert.equal(button(tree,'Off Duty').props.disabled,false);
+ assert.equal(button(tree,'Go Off Duty').props.disabled,false);
  assert.equal(find(tree,'CapacityLocationMap').props.routePoints.length,2);
 });
 
@@ -363,7 +372,7 @@ test('retired Manual is unselected, hides its point and cannot resume duty witho
   view.flushEffects();tree=view.render(screen,props);
   find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Duty status')).props.onClick();
   tree=view.render(screen,props);
-  assert.equal(find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Available')).props.disabled,true);
+  assert.equal(find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Go On Duty')).props.disabled,true);
   for(const name of ['locationSource','locationArea','approximateLat','approximateLng','locationPrecisionKm'])assert.equal(find(tree,'input',node=>node.props.name===name).props.value,'');
   assert.equal(vehicle.location_selection.source,source,'presentation preserves the historical selection');
  }
@@ -427,12 +436,12 @@ test('restricted web Phone refresh is assignment-scoped, pauses for tasks and ca
  observed.onSaved({lat:9.1,lng:39.1,radius:10,area:'Fresh area',updatedAt:'now'},true);assert.equal(refreshes,1);
  // A background location result is never the explicit off-duty first fix.
  props.capacities=[{vehicle_id:'truck',status:'OFF_DUTY'}];tree=render();assert.equal(observed.available,false);
- button(tree,'Duty status').props.onClick();tree=render();assert.equal(observed.paused,true);assert.equal(button(tree,'Available').props.disabled,true);
+ button(tree,'Duty status').props.onClick();tree=render();assert.equal(observed.paused,true);assert.equal(button(tree,'Go On Duty').props.disabled,true);
  for(const name of ['locationSource','locationArea','approximateLat','approximateLng','locationPrecisionKm'])assert.equal(find(tree,'input',node=>node.props.name===name).props.value,'');
  button(tree,'Close').props.onClick();tree=render();assert.equal(observed.paused,false);
  button(tree,'Location').props.onClick();tree=render();assert.equal(observed.paused,true);button(tree,'Edit').props.onClick();tree=render();assert.equal(observed.paused,true);
  const editor=find(tree,'LocationEditor');editor.props.onBusyChange(true);tree=render();assert.equal(observed.paused,true);assert.equal(find(tree,'CapacityEditDialog').props.busy,true);
- editor.props.onBusyChange(false);editor.props.onSaved('MOBILE',{lat:9.2,lng:39.2,radius:10,area:'Deliberate fix',updatedAt:'now'});tree=render();button(tree,'Duty status').props.onClick();tree=render();assert.equal(button(tree,'Available').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='approximateLat').props.value,9.2);assert.equal(refreshes,2);
+ editor.props.onBusyChange(false);editor.props.onSaved('MOBILE',{lat:9.2,lng:39.2,radius:10,area:'Deliberate fix',updatedAt:'now'});tree=render();button(tree,'Duty status').props.onClick();tree=render();assert.equal(button(tree,'Go On Duty').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='approximateLat').props.value,9.2);assert.equal(refreshes,2);
  assert.equal(find(tree,'CapacityForm'),undefined,'restricted location reporting does not grant capacity editing');
  button(tree,'Close').props.onClick();refreshing=true;tree=render();assert.equal(button(tree,'Duty status').props.disabled,true);assert.equal(button(tree,'Location').props.disabled,true);button(tree,'Location').props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined,'in-flight automatic capture cannot overlap a manual task');
 });
@@ -447,7 +456,7 @@ test('restricted Driver planned-route map selection opens a read-only review and
  const props={vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'PARTIAL',available_percent:35,available_percent_reported_at:'2026-12-07T06:00:00Z',planned_legs:[leg]}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0};
  const render=()=>view.render(screen,props);let tree=render();view.flushEffects();tree=render();let map=find(tree,'CapacityLocationMap');const initialRoutes=map.props.additionalRoutes;
  assert.equal(observer.paused,false);map.props.onSelectSignal('PLANNED');tree=render();const dialog=find(tree,'CapacityEditDialog');assert.ok(dialog,'visible planned lane has a real review destination');assert.equal(dialog.props.title,'Planned route');assert.equal(observer.paused,true);
- const summary=find(dialog,'p',node=>node.props.className==='reviewValue');assert.deepEqual(summary.props.children,['About 25% reserved · 75% expected free']);
+ const summary=find(dialog,'p',node=>node.props.className==='reviewValue');assert.deepEqual(summary.props.children,['Estimated space available: 75%']);
  assert.deepEqual(find(dialog,'RouteStops').props,{kind:'leg',routeIndex:0,compact:true,labels:points.map(point=>point.label),children:[]});
  for(const [label,time]of [['Departs {time} EAT',leg.starts],['Arrives {time} EAT',leg.ends],['Estimate updated {time} EAT',leg.space_updated_at]])assert.equal(find(dialog,'Text',node=>node.props.message===label).props.values.time,routeReportTime(time,'en'));
  assert.ok(find(dialog,'Text',node=>node.props.message==='Route information only'));
@@ -455,9 +464,9 @@ test('restricted Driver planned-route map selection opens a read-only review and
  const actions=nodes(dialog).filter(node=>node.type==='button');assert.equal(actions.length,1);assert.ok(find(actions[0],'Text',node=>node.props.message==='Close'));actions[0].props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined);assert.equal(observer.paused,false);assert.deepEqual(find(tree,'CapacityLocationMap').props.additionalRoutes,initialRoutes);
  // Missing dates and a missing/invalid estimate stay unknown, never become an
  // assumed loaded shipment, booking or invented scheduled time.
- props.capacities[0].planned_legs=[{...leg,starts:null,ends:null,reserved:null,space_updated_at:null}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const unknown=find(tree,'CapacityEditDialog');assert.deepEqual(find(unknown,'p',node=>node.props.className==='reviewValue').props.children,['Reserved space not reported']);assert.ok(find(unknown,'Text',node=>node.props.message==='Dates not provided'));assert.equal(find(unknown,'Text',node=>node.props.message==='Departs {time} EAT'),undefined);
+ props.capacities[0].planned_legs=[{...leg,starts:null,ends:null,reserved:null,space_updated_at:null}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const unknown=find(tree,'CapacityEditDialog');assert.deepEqual(find(unknown,'p',node=>node.props.className==='reviewValue').props.children,['Future space estimate not reported']);assert.ok(find(unknown,'Text',node=>node.props.message==='Dates not provided'));assert.equal(find(unknown,'Text',node=>node.props.message==='Departs {time} EAT'),undefined);
  find(unknown,'button').props.onClick();props.capacities[0].planned_legs=[leg,{...leg,route_id:'legacy-second',reserved:55,route_points:[...points].reverse()}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const legacy=find(tree,'CapacityEditDialog');
  const paths=nodes(legacy).filter(node=>node.type==='RouteStops');assert.equal(paths.length,2);assert.deepEqual(paths.map(node=>({index:node.props.routeIndex,labels:node.props.labels})),[{index:0,labels:points.map(point=>point.label)},{index:1,labels:[...points].reverse().map(point=>point.label)}]);
- assert.deepEqual(nodes(legacy).filter(node=>node.type==='h3').map(node=>node.props.children.at(-1)),[1,2]);assert.deepEqual(nodes(legacy).filter(node=>node.type==='p'&&node.props.className==='reviewValue').map(node=>node.props.children[0]),['About 25% reserved · 75% expected free','About 55% reserved · 45% expected free']);assert.equal(nodes(legacy).filter(node=>node.type==='button').length,1);assert.equal(find(legacy,'form'),undefined);
+ assert.deepEqual(nodes(legacy).filter(node=>node.type==='h3').map(node=>node.props.children.at(-1)),[1,2]);assert.deepEqual(nodes(legacy).filter(node=>node.type==='p'&&node.props.className==='reviewValue').map(node=>node.props.children[0]),['Estimated space available: 75%','Estimated space available: 45%']);assert.equal(nodes(legacy).filter(node=>node.type==='button').length,1);assert.equal(find(legacy,'form'),undefined);
  find(legacy,'button').props.onClick();props.capacities[0].planned_legs=[{...leg,route_points:[points[0]]},{...leg,route_id:'valid-second'}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const filtered=find(tree,'CapacityEditDialog');assert.equal(find(filtered,'RouteStops').props.routeIndex,1,'filtering an invalid path never renumbers the displayed map route');assert.equal(find(filtered,'h3').props.children.at(-1),2);
 });

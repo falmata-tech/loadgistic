@@ -11,6 +11,16 @@ rollout: Apply the additive journey migration after testing publication and sear
 
 # Example capacity and private vehicle publication
 
+## December 13 reporting-language extension — local
+
+Duty controls describe duty, independently from physical cargo space. Future
+route space is a transporter's estimate rather than a confirmed platform booking
+or loaded shipment. Unknown, zero and full estimates remain distinct. Readers,
+filters and map details use consistent route vocabulary. A known duty rejection
+for missing fleet space configuration retains the specific recovery instruction.
+Pending Discovery reads do not display a definitive zero-result count. Existing
+route/status/filter values, privacy grants and database rules remain unchanged.
+
 ## Driver reporting home
 
 Saved available space and the last capacity update sit in a compact strip
@@ -73,6 +83,33 @@ shows the effective inherited routes alongside its paired coverage. A driver
 can open the matching reader by tapping the map. Editing paired coverage
 still requires the existing account and assignment authority.
 
+## Preferred coverage save recovery
+
+Given an authorized provider edits a preferred route or area for the current
+vehicle/driver pair, or a selected-vehicle profile corridor\
+When the command is acknowledged but its authorized readback fails or remains
+pending\
+Then the exact city identifiers, vehicle selection and draft remain in the
+editor, further writes stay blocked, and Refresh retries only the read\
+And the native paired-coverage editor waits for its own confirmed query and the parent
+capacity view before closing or calling its saved callback\
+And the web corridor readback contains the exact acknowledged record, or proves
+that the acknowledged removal is absent, before closing.
+
+Given the write response is lost, malformed or otherwise uncertain\
+When an authorized readback succeeds\
+Then the editor does not infer that the submission succeeded from a matching
+name or route; it preserves the draft and requires an explicit Resume draft
+before another write. A failed read keeps that action unavailable. Definitive
+validation or authority rejection retains its existing error and permissions.
+Changing the actor or vehicle/driver pair releases the old editor, and a late
+response cannot close or unlock the replacement task. No API command, database
+permission, geometry, sharing or location policy changes with this recovery.
+
+Regression evidence: `tests/truck-regular-editors.test.mjs` and
+`apps/mobile/tests/truck-regular-editors.test.mjs`. Browser saved-outcome and
+return-path qualification remains separate from renderer/hook evidence.
+
 ## Current route and upcoming plan
 
 A vehicle can have one current route and one upcoming planned route.
@@ -89,7 +126,7 @@ from it, or go elsewhere. A complete time window is optional. Arrival must
 follow departure on a dated route. Undated routes can match a corridor search.
 A dated search tests the dates and direction of the same route.
 
-The planned route has an optional estimate of reserved space and a freight
+The planned route has an optional estimate of space already taken and a freight
 inquiry preference. A blank estimate stays unknown. An explicit start with a
 fresh actual space estimate moves the route to current and preserves its ID.
 A broker can see the plan's stops, dates and inquiry status. Capacity photo
@@ -99,6 +136,22 @@ vehicle. Display offsets distinguish coincident lines
 and preserve the source geometry and the provider's location privacy radius.
 Off Duty clears additional plans. Reassignment scopes reads and writes to the
 new vehicle–driver pairing. Concurrent changes require the editor to reload.
+
+Present a future estimate as **Estimated space available**, calculated from the
+transporter's estimate of space already taken. It is not confirmation of a
+Loadgistic booking or proof that freight has been loaded. Unknown stays distinct
+from an estimated 0% or 100%. The current route continues to show its latest
+available-space estimate under the existing status and freshness rules.
+
+In the planned-route editor, keep the current route as a compact endpoint
+summary with its existing Edit current route or Continue current route action.
+Show the planned route's complete stop order, time window, estimate and actions
+as the main task. The current route's full stops remain available in its own
+reader and on the map. A legacy report with only one saved time shows that
+departure or arrival; new dated plans still require both times, or neither.
+The start task uses compact endpoints and the saved time summary. Its shipment
+choices wrap on narrow screens rather than clipping a selected caption; Cancel
+returns to the full planned-route reader without starting the route.
 
 ## Example inventory and current reports
 

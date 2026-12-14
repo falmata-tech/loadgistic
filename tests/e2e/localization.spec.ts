@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 import {openCapacityFilterDialog} from './capacity-drawer-helper';
 import {calendarDay} from '../../src/lib/date-calendar';
+import {expandPhoneDirectoryDetails} from './directory-filter-helper';
 
 const languages=[['am','ስለ Loadgistic'],['om','Waa’ee Loadgistic'],['so','Ku saabsan Loadgistic'],['en','About Loadgistic']] as const;
 
@@ -122,12 +123,15 @@ test('profile headings and filter distances translate without rewriting transpor
   const providerMap=page.getByTestId('transporter-directory');
   await expect(providerMap.locator('.leaflet-container')).toBeVisible();
   await expect(providerMap.locator('.map-loading-indicator')).toHaveCount(0);
-  await expect(providerMap.getByTestId('directory-fleet-list')).toBeVisible();
   await expect.poll(()=>providerMap.locator('.leaflet-marker-icon').count()).toBeGreaterThan(0);
   await expect.poll(()=>providerMap.locator('.leaflet-tile-loaded').count()).toBeGreaterThan(0);
   await expect(page.locator('.provider-fleet-disclosure')).toHaveCount(0);
+  await expandPhoneDirectoryDetails(providerMap.getByTestId('directory-provider-card'),t);
+  await expect(providerMap.getByTestId('directory-fleet-list')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`profile-${locale}.png`),fullPage:true});
+  const collapse=providerMap.getByRole('button',{name:t('Collapse details'),exact:true});
+  if(await collapse.isVisible())await collapse.click();
  }
  await page.goto('/?view=private');
  for(const [locale] of languages){

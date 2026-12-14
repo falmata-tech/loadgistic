@@ -17,15 +17,16 @@ export function businessJson(value:unknown,status=200):Response {
 export function businessFailure(error:unknown):Response {
  if(error instanceof BusinessHttpError)return businessJson({error:{code:error.code,message:messages[error.code]||'Please try again.'}},error.status);
  if(error instanceof BusinessWorkspaceError){
-  const status=['INVALID_BUSINESS_INPUT','INVALID_ACCOUNT_HANDLE','BUSINESS_CITY_REQUIRED'].includes(error.code)?400:error.code==='BUSINESS_FORBIDDEN'||error.code==='BUSINESS_IDENTITY_REQUIRED'?403:
+  const status=['INVALID_BUSINESS_INPUT','INVALID_ACCOUNT_HANDLE','BUSINESS_CITY_REQUIRED'].includes(error.code)?400:['BUSINESS_FORBIDDEN','BUSINESS_IDENTITY_REQUIRED','LOGISTICS_PROVIDER_SIGNUP_ONLY'].includes(error.code)?403:
    error.code==='BUSINESS_UNAVAILABLE'?503:409;
   return businessJson({error:{code:error.code,message:messages[error.code]||'The request could not be completed. Refresh and try again.'}},status);
  }
  return businessJson({error:{code:'BUSINESS_UNAVAILABLE',message:'This workspace is temporarily unavailable. Please try again.'}},503);
 }
 const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane before adding another.',SIGN_IN_REQUIRED:'Sign in to continue.',VERIFIED_EMAIL_REQUIRED:'Verify your email to continue.',INVALID_ORIGIN:'Use this app to save changes.',
- INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That handle is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a shipper or broker workspace.',
+ INVALID_BUSINESS_INPUT:'Check the information and try again.',ACCOUNT_HANDLE_UNAVAILABLE:'That username is already in use. Choose another.',INVALID_ACCOUNT_HANDLE:'Choose a valid handle using lowercase letters, numbers, underscores or hyphens.',BUSINESS_FORBIDDEN:'You do not have access to this workspace.',BUSINESS_IDENTITY_REQUIRED:'This account cannot access a shipper or broker workspace.',
  BUSINESS_CITY_REQUIRED:'Choose a city or town',
+ LOGISTICS_PROVIDER_SIGNUP_ONLY:'New workspaces are for logistics providers. Update the app to create a logistics workspace.',
  BUSINESS_REVISION_CONFLICT:'This workspace changed. Refresh before saving.',BUSINESS_HANDLE_UNAVAILABLE:'That workspace handle is already in use.',
  BUSINESS_OWNER_HANDOVER_REQUIRED:'Transfer ownership or archive the workspace before leaving.',BUSINESS_INVITATION_UNAVAILABLE:'This invitation is no longer available.',
  CAPACITY_EXCLUSIVE_CONFLICT:'Review this vehicle’s sharing settings. Exclusive access allows one workspace.',

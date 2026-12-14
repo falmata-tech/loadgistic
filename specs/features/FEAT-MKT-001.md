@@ -202,7 +202,9 @@ Account-level moderation removes the entire account from the next read.
 
 Given the owner saves multiple ordered corridors for the whole fleet or selected vehicles, a new fleet vehicle inherits the fleet-wide corridors. A vehicle keeps its own scoped corridors across driver reassignment. Existing driver-pair preferences retain their assignment checks. Each matching private vehicle exposes all its preferred corridors independently of its planned trip.
 
-When people compare transporters, the directory can filter by operator type, base, equipment and current reviewed evidence. Two places must match one preferred corridor or one preferred area. An area match uses published place coordinates inside or on its boundary. Equipment and vehicle coverage must match the same vehicle. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. On wide screens, an adjacent workspace holds transporter results and the selected fleet or vehicle. Compact screens keep a map preview above the active panel, and details can expand for a longer route or vehicle list and return to the same selection. Transporter identity and profile/network actions stay accessible while the visitor scrolls vehicle records, reviewed evidence and preferred corridors. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
+When a web profile's preferred route save is uncertain, the editor keeps the selected cities and vehicle scope and reads the latest routes before allowing the owner to resume editing. If the save was acknowledged and the read failed, Refresh reads the saved routes without submitting the change again.
+
+When people compare transporters, the directory can filter by operator type, base, equipment and current reviewed evidence. Two places must match one preferred corridor or one preferred area. An area match uses published place coordinates inside or on its boundary. Equipment and vehicle coverage must match the same vehicle. The public profile and map report distinct accepted licensed broker relationships and distinct tracked shipments with approved completion. Only aggregate counts are public. The server verifies operator-owned examples. The directory shows one disclosure when its results include examples. An embedded directory inherits the profile disclosure. On wide screens, an adjacent workspace holds transporter results and the selected fleet or vehicle. On phones, the map shows a compact selected record and offers separate, explicit Results and Details tasks. Transporter identity and profile/network actions stay accessible while the visitor scrolls vehicle records, reviewed evidence and preferred corridors. The list places vehicles with published corridors first. The full profile provides the contact methods that the transporter published.
 
 Given a visitor inspects a provider or vehicle in Discover Transporters or its
 public profile map, **Add to Network** or **Dispatch Vehicle** starts at sign-in.
@@ -1011,3 +1013,91 @@ October13 regression lesson: NR-35 in `docs/SECURITY_REGRESSION_REGISTER.md`; lo
 ### Signed-out preview and vehicle profiles
 
 The private-network preview has one page-level disclosure. Visitors inspect the vehicle and route, open an available photo, and use business signup to contact, request a photo or add a transporter. The preview never records a request. Shared-load verification comes from the recorded classification. Missing evidence shows an unconfirmed state. The provider profile renders vehicle details in the document flow. Its vehicle number identifies the truck across new capacity reports and its former report link remains usable within the same visibility scope.
+
+## December 13 — About and signup narrative
+
+About has two keyboard-accessible audience tabs, Logistics providers and
+Transporters. The logistics audience includes freight brokers, forwarders and
+third-party logistics teams. Transporters can choose Self-managed drivers,
+Owner-operators or Fleet operators within their tab. Each view includes a concise
+summary, concrete benefits and its signup action before supporting detail.
+Sharing/location/Tracking details and
+setup requirements use styled disclosures. Business activation still requires
+approved current-owner ID, business licence and location proof. Provider identity
+documents remain optional; additional Live vehicles retain authority review.
+All four languages receive the same capabilities without booking guarantees.
+
+Use one reviewed coordination photograph consistently on About and web signup.
+Native About bundles a JPEG so the new graphic adds no remote image dependency.
+Check full image anatomy, equipment, cargo, device orientation and rendered phone
+and desktop crops; reject defects instead of accepting plausible thumbnails.
+Never generate invented Loadgistic interfaces or fake operational metrics.
+Signup role selection remains task-first, with only the selected benefit visible;
+Email and the verification action precede the About link. A business signup that
+returns from code entry to use another email keeps its BUSINESS audience and
+validated continuation. No registration, permission or verification requirement
+is relaxed for presentation.
+
+Returning from signup to About restores that browser session's selected audience
+and transporter story. Store only one of the four known story identifiers.
+Disabled storage leaves in-memory selection usable. Long role labels wrap at
+phone widths. Reserve the native illustration frame independently from
+the asset intrinsic dimensions and verify actual decoded pixels and displayed
+proportions in the mobile renderer.
+
+## December 13 — sign-in, public install and graphics
+
+Sign-in uses a compact branded stage mark and focused email/code hierarchy while
+retaining actual email delivery, invalid-code feedback, contextual continuation,
+reset and reviewer access. The reset label can explain the existing resend path;
+returning to email entry must not silently send another code.
+
+After the existing verified-identity and signup-handoff guards admit a person
+to transporter setup, its public shell omits the guest Sign in action. It keeps
+the logo, language picker and ordinary public navigation, without presenting
+an inactive identity as an authorized workspace. All other guest headers and
+active-account controls retain their existing behavior.
+
+The install page groups browser installation and Android beta access into two
+clear options. Embedded browser installation retains the original one-shot
+prompt, installed, waiting, dismissal and browser-menu fallback behavior. Its
+primary touch target is at least 44px. The Android badge opens the existing beta
+request form, and a clear browser alternative remains available. Preserve the
+all-language copy, Gmail validation and request/status endpoints.
+
+Use the reviewed conventional cab-over stake-body vehicle scene across the
+public narrative and generic backgrounds. Prefer optimized public images;
+format conversion must preserve the actual featured board and its actions.
+Record full-image and rendered-crop checks in MARKETING_ASSETS.md. Tracking entry
+metadata uses Tracking ID and its separate code, matching the real form.
+
+### Phone map, results and details
+
+Discover Transporters opens on the map. Results opens the focused directory
+search, and choosing a grouped pin opens its focused list. While a phone list
+is active, its obscured map controls stay out of the interaction and focus
+order. Back to map restores the camera, filters, and map access without a new
+directory read. The explicit Results return restores focus to its trigger.
+
+Selecting a transporter or vehicle returns to the map with a compact card
+showing identity and available profile or network actions. Details opens
+the fleet list, reviewed evidence and preferred coverage. A vehicle selected
+there returns to the compact map card. Breadcrumbs and profile return preserve
+the applicable vehicle, transporter, result query and filters. An unpinned
+vehicle stays in its fleet list, with its missing coverage explained. Wide
+layouts keep their map and companion panel.
+
+Dispatch search finds transporters within its existing audience and permission
+rules. On phones its Back to map action leaves the underlying camera and
+committed vehicle filters intact. The focused search and map each expose their
+own controls while active. On web, Use my location, its permission recovery
+and its feedback belong to the map, separate from transporter search. Location
+is still requested only by an explicit action, with precise coordinates kept
+on the device and the existing obscured nearby filter applied to the map.
+
+Browser coverage comes from
+[`directory-loading.spec.ts`](../../tests/e2e/directory-loading.spec.ts),
+[`directory-vehicle-coverage.spec.ts`](../../tests/e2e/directory-vehicle-coverage.spec.ts),
+[`transporter-search.spec.ts`](../../tests/e2e/transporter-search.spec.ts),
+[`mobile-transporter-search.spec.ts`](../../tests/e2e/mobile-transporter-search.spec.ts)
+and [`map-feedback.spec.ts`](../../tests/e2e/map-feedback.spec.ts).

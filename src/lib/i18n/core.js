@@ -14,7 +14,19 @@ export function translateMessage(messages,message,values={}){
   return translated.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g,(token,key)=>Object.hasOwn(values,key)?String(values[key]):token);
 }
 /** Only for app feedback, never names, descriptions or other record content. */
+const feedbackPatterns=Object.freeze([
+  {expression:/^Too many code requests\. Try again in about ([1-9]\d{0,5}) minutes?\.$/,message:'Too many code requests. Try again in about {minutes} minutes.',parameter:'minutes'},
+  {expression:/^Please wait ([1-9]\d{0,5}) seconds before trying again\.$/,message:'Please wait {seconds} seconds before trying again.',parameter:'seconds'},
+  {expression:/^Too many attempts\. Try again in ([1-9]\d{0,5}) seconds\.$/,message:'Too many attempts. Try again in {seconds} seconds.',parameter:'seconds'},
+]);
+export const FEEDBACK_TEMPLATE_MESSAGES=Object.freeze(feedbackPatterns.map(pattern=>pattern.message));
 export function translateFeedback(messages,locale,message,fallback){
   const known=locale==='en'||(Object.hasOwn(messages,message.trim())&&typeof messages[message.trim()]==='string'&&messages[message.trim()].trim());
+  if(!known)for(const pattern of feedbackPatterns){
+    const match=pattern.expression.exec(message.trim());
+    if(match&&Object.hasOwn(messages,pattern.message)&&typeof messages[pattern.message]==='string'&&messages[pattern.message].trim()){
+      return translateMessage(messages,pattern.message,{[pattern.parameter]:match[1]});
+    }
+  }
   return translateMessage(messages,known?message:fallback);
 }

@@ -29,7 +29,7 @@ test('worldwide offsets preserve radius, valid coordinates and honest area label
  }
 });
 test('shipment wording keeps the same saved values and has both translations',()=>{
- assert.deepEqual(CAPACITY_LOAD_CHOICES,[['FTL','Full vehicle shipments only'],['PTL','Partial Shipments Only'],['BOTH','Partial or full vehicle shipments']]);
+ assert.deepEqual(CAPACITY_LOAD_CHOICES,[['FTL','Full vehicle shipments only'],['PTL','Partial shipments only'],['BOTH','Partial or full vehicle shipments']]);
  for(const [preference,label] of CAPACITY_LOAD_CHOICES)assert.equal(capacityLoadLabel(preference),label);
  const keys=[...CAPACITY_LOAD_CHOICES.flatMap(([preference,label])=>[label,capacityLoadExplanation(preference)]),
   'Choose which shipments you accept.','Shipments accepted','Vehicle availability',

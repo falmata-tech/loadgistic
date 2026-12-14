@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CalendarDays, Gauge, MapPinned, RefreshCw, Repeat2, Shield, Truck } from 'lucide-react';
 import { vehicleConfigurationImage } from '@/lib/vehicle-configurations';
+import {locationAreaLabel} from '@/lib/i18n/location-area-label.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {capacityCoverageLabel} from '@/lib/capacity-coverage-label.js';
 import {CapacityCoverageIndicators} from './capacity-coverage-indicators';
@@ -59,6 +60,9 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const [editSection,setEditSection]=React.useState(null as EditSection|null);
   const [reviewSignal,setReviewSignal]=React.useState(null as DriverSignal|null);
   const [planning,setPlanning]=React.useState(false);
+  const preferredScope=`${selectedId}:${expectedDriverId}`;
+  const [preferredDraft,setPreferredDraft]=React.useState(null as {scope:string;geometry:RegularSignal['geometry']}|null);
+  if(preferredDraft&&preferredDraft.scope!==preferredScope)setPreferredDraft(null);
   const [removedPreferredIds,setRemovedPreferredIds]=React.useState(()=>new Set<string>());
   const [busy,setBusy]=React.useState(false);
   const [notice,setNotice]=React.useState(null as {text:string;error?:boolean}|null);
@@ -102,10 +106,10 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   },[expectedDriverId]);
   React.useEffect(()=>{if(!notice)return;const timeout=window.setTimeout(()=>setNotice(null),4500);return()=>window.clearTimeout(timeout);},[notice]);
 
-  function close(){if(!busy){setPlanning(false);setEditSection(null);setReviewSignal(null);}}
-  function cancelEdit(){if(driverWorkspace&&reviewSignal&&!busy){setPlanning(false);setEditSection(null);}else close();}
+  function close(){if(!busy){setPlanning(false);setPreferredDraft(null);setEditSection(null);setReviewSignal(null);}}
+  function cancelEdit(){if(driverWorkspace&&reviewSignal&&!busy){setPlanning(false);setPreferredDraft(null);setEditSection(null);}else close();}
   function saved(message='Current capacity saved.'){
-    setBusy(false);setPlanning(false);setEditSection(null);setReviewSignal(null);setNotice({text:message});startSync(()=>router.refresh());
+    setBusy(false);setPlanning(false);setPreferredDraft(null);setEditSection(null);setReviewSignal(null);setNotice({text:message});startSync(()=>router.refresh());
   }
   if(!selectedVehicle)return <div className="empty-state"><Text message="No active vehicle is assigned to this account."/></div>;
   const setupFacts={assigned:Boolean(selectedVehicle.driver),source:capacityLocationSource(selectedVehicle.locationSelection),reported:Boolean(location),hasOffer:Boolean(selectedVehicle.dutyConfigured||current&&current.status!=='OFF_DUTY'),canPublish:true,ownsVehicle,drives:allowDeviceLocation};
@@ -117,6 +121,9 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
   const preferred=capacityCoverageLabel('preferred',regular?.geometry,regular?.geometry==='ROUTE'?regular.route_points:regular?.area_boundary);
   const regularArea=preferred==='Preferred area';
   const regularTitle=regularArea?'Preferred area':'Preferred route';
+  const preferredEditorTitle=editSection==='RECURRING'&&preferredDraft?.scope===preferredScope
+    ?preferredDraft.geometry==='RADIUS'?'Preferred area':'Preferred route'
+    :regularTitle;
   const regularValue=regularSignals[0]?(regularArea?'Area':'Route'):'None';
   const sharingValue=capacitySharingLabel(capacitySharingMode(current?.sharing_mode,current?.visibility));
   const sharingDisplay=t(sharingValue),regularDisplay=t(regularValue);
@@ -165,12 +172,12 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
           <Gauge aria-hidden="true"/><Text message="Set capacity"/>
         </button>:null}
       </div>}</div>
-      {location?<Localized as="section" copy={["aria-label"]} className={`capacity-location-dock${canReadPhone&&onDuty?'':' capacity-location-dock--source'}`} aria-label="Approximate vehicle location controls"><MapPinned aria-hidden="true"/><span className="capacity-location-dock-copy"><strong>{location.area||'Approximate location'}</strong>{driverWorkspace?<small className="capacity-saved-update">{reportedSource?<><Text message={reportedSource}/> · </>:null}{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</small>:<><small>{reportedSource?<Text message={reportedSource}/>:null}{reportedSource?' · ':''}{location.radius}<Text message=" km"/></small><small className="capacity-saved-update">{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</small></>}</span>{allowDeviceLocation?<Localized as="button" copy={["aria-label","title"]} type="button" className="capacity-radius-action" aria-haspopup="dialog" aria-label={driverWorkspace?"Approximate location radius":"Edit approximate location"} title="Edit approximate location" onClick={()=>openSignal('LOCATION')} disabled={!controlsReady||refreshing||syncing}>{location.radius}<Text message=" km"/></Localized>:<Link className="capacity-radius-action" href={`${returnTo}?view=location`} aria-label="Manage location source" title="Manage location source">{location.radius}<Text message=" km"/></Link>}{canReadPhone&&onDuty?<Localized as="button" copy={["aria-label","title"]} type="button" className="button secondary" onClick={()=>void refreshLocation()} disabled={!controlsReady||refreshing||syncing} aria-label="Refresh vehicle location" title="Refresh vehicle location"><RefreshCw aria-hidden="true"/><span>{refreshing?<Text message="Updating…"/>:<Text message="Refresh"/>}</span></Localized>:null}</Localized>:null}
+      {location?<Localized as="section" copy={["aria-label"]} className={`capacity-location-dock${canReadPhone&&onDuty?'':' capacity-location-dock--source'}`} aria-label="Approximate vehicle location controls"><MapPinned aria-hidden="true"/><span className="capacity-location-dock-copy"><strong>{locationAreaLabel(location.area||'',t)||t('Approximate location')}</strong>{driverWorkspace?<small className="capacity-saved-update">{reportedSource?<><Text message={reportedSource}/> · </>:null}{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</small>:<><small>{reportedSource?<Text message={reportedSource}/>:null}{reportedSource?' · ':''}{location.radius}<Text message=" km"/></small><small className="capacity-saved-update">{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</small></>}</span>{allowDeviceLocation?<Localized as="button" copy={["aria-label","title"]} type="button" className="capacity-radius-action" aria-haspopup="dialog" aria-label={driverWorkspace?"Approximate location radius":"Edit approximate location"} title="Edit approximate location" onClick={()=>openSignal('LOCATION')} disabled={!controlsReady||refreshing||syncing}>{location.radius}<Text message=" km"/></Localized>:<Link className="capacity-radius-action" href={`${returnTo}?view=location`} aria-label="Manage location source" title="Manage location source">{location.radius}<Text message=" km"/></Link>}{canReadPhone&&onDuty?<Localized as="button" copy={["aria-label","title"]} type="button" className="button secondary" onClick={()=>void refreshLocation()} disabled={!controlsReady||refreshing||syncing} aria-label="Refresh vehicle location" title="Refresh vehicle location"><RefreshCw aria-hidden="true"/><span>{refreshing?<Text message="Updating…"/>:<Text message="Refresh"/>}</span></Localized>:null}</Localized>:null}
       {notice?<div className={`capacity-location-toast ${notice.error?'warning':'success'}`} role={notice.error?'alert':'status'} data-testid="capacity-location-state"><FeedbackText message={notice.text} fallback={notice.error?"Vehicle location could not be saved.":"Your request was completed."}/></div>:null}
     </section>
     {expectedDriverId?<ProviderCargoSpacePhoto key={selectedId} vehicleId={selectedId} canUpload={canUploadPhoto} canRemove={canRemovePhoto}/>:null}
     {activeSignal?<CapacityEditDialog
-      title={activeSignal==='PLANNED'?'Planned route':activeSignal==='RECURRING'?regularTitle:activeSignal==='SHARING'&&driverWorkspace?'Who can see it?':editSection==='CAPACITY'&&planning?'Planned route':editorTitles[activeSignal]}
+      title={activeSignal==='PLANNED'?'Planned route':activeSignal==='RECURRING'?preferredEditorTitle:activeSignal==='SHARING'&&driverWorkspace?'Who can see it?':editSection==='CAPACITY'&&planning?'Planned route':editorTitles[activeSignal]}
       truck={truckLabel}
       busy={busy}
       onClose={close}
@@ -187,13 +194,13 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
             </>:null}
           </>:reviewSignal==='RECURRING'?regular?regularArea?<ul>{regular.area_boundary.map((point,index)=><li key={index}>{point.label}</li>)}</ul>
             :<RouteStops kind="regular" compact labels={regular.route_points.map(point=>point.label)}/>
-            :<p><Text message="No preferred route published."/></p>
+            :<p><Text message="No preferred route or area published."/></p>
           :reviewSignal==='LOCATION'?location?<>
-            <p className={driverStyles.reviewValue}>{location.area||t('Approximate location')}</p>
+            <p className={driverStyles.reviewValue}>{locationAreaLabel(location.area||'',t)||t('Approximate location')}</p>
             <p>{reportedSource?t(reportedSource)+' · ':''}<Text message="Within {distance} km" values={{distance:location.radius}}/></p>
             <p className="meta">{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</p>
           </>:<p><Text message="No driver location shared yet"/></p>
-          :<><p className={driverStyles.reviewValue}><Text message={sharingValue}/></p><p><Text message="Only the accounts you share with can see this vehicle."/></p></>}
+          :<><p className={driverStyles.reviewValue}><Text message={sharingValue}/></p><p><Text message="Only selected partners can see your private capacity and location updates."/></p></>}
         </section>
         <footer className="capacity-signal-dialog-footer">
           <button type="button" className="button secondary" onClick={close}><Text message="Close"/></button>
@@ -201,7 +208,7 @@ export function CapacityForm({vehicles,initialVehicleId,allowDeviceLocation=true
           {canEditReview?<button type="button" className="button" onClick={()=>setEditSection(reviewSignal as EditSection)}><Text message={reviewSignal==='CAPACITY'&&!current?'Set capacity':'Edit'}/></button>:null}
         </footer>
       </>:activeSignal==='PLANNED'?<TripPlanEditor key={`${selectedId}:${expectedDriverId}`} vehicle={selectedId} currentEndsAt={current?.journey_end_at} embedded onBusyChange={setBusy} onStart={()=>saved()} onDismiss={close} onCurrent={()=>{setReviewSignal('CAPACITY');setEditSection('CAPACITY');}}/>:
-      editSection==='RECURRING'?<><CapacityMarketPlanning key={`${selectedId}:${expectedDriverId}`} vehicleId={selectedId} expectedDriverId={expectedDriverId} preferredCoverage={scopedPreferredCoverage} returnTo={returnTo} onBusyChange={setBusy} onSaved={geometry=>saved(geometry==='RADIUS'?'Preferred area saved.':'Preferred route saved.')} onRemoved={id=>{setRemovedPreferredIds((previous:Set<string>)=>new Set([...previous,id]));startSync(()=>router.refresh());}} onCancel={cancelEdit}/><a className="button secondary small" href={'/app/company-page?vehicle='+encodeURIComponent(selectedId)+'#preferred-corridors'}><Text message="Manage preferred routes"/></a></>:editSection==='LOCATION'?<>
+      editSection==='RECURRING'?<><CapacityMarketPlanning key={preferredScope} vehicleId={selectedId} expectedDriverId={expectedDriverId} preferredCoverage={scopedPreferredCoverage} returnTo={returnTo} onGeometryChange={geometry=>setPreferredDraft({scope:preferredScope,geometry})} onBusyChange={setBusy} onSaved={geometry=>saved(geometry==='RADIUS'?'Preferred area saved.':'Preferred route saved.')} onRemoved={id=>{setRemovedPreferredIds((previous:Set<string>)=>new Set([...previous,id]));startSync(()=>router.refresh());}} onCancel={cancelEdit}/><a className="button secondary small" href={'/app/company-page?vehicle='+encodeURIComponent(selectedId)+'#preferred-corridors'}><Text message="Manage preferred routes"/></a></>:editSection==='LOCATION'?<>
 <DriverCapacityLocationEditor key={selectedId} vehicleId={selectedId} location={location} publishedSource={typeof fix.source==='string'?fix.source:null} onDuty={onDuty} onBusyChange={setBusy} onCancel={cancelEdit} onSaved={(_mode,value)=>{if(value)setLocalLocation({vehicleId:selectedId,value});else setLocalLocation(null);saved('Phone location selected.');}}/></>:<CapacitySignalEditor key={`${selectedId}:${expectedDriverId}`} locationSetup={setup||undefined} reviewEvent={awaitingReview?review.eventId:undefined} section={editSection} hasAssignedDriver={Boolean(selectedVehicle.driver)} vehicleId={selectedId} current={current} location={location} allowDeviceLocation={canReadPhone} onPlanningChange={setPlanning} onBusyChange={setBusy} onSaved={()=>saved()} onCancel={cancelEdit} onRecheck={()=>{setBusy(false);setPlanning(false);setEditSection(null);setReviewSignal(null);setNotice(null);startSync(()=>router.refresh());}}/>}
     </CapacityEditDialog>:null}
   </div>;

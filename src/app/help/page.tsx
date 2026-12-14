@@ -11,6 +11,6 @@ export default async function HelpPage(){
  return <><PublicHeader/><main className="public-app-page public-information-workspace"><header className="public-information-heading container">
   <h1><Text message="Support"/></h1>
   <p><Text message="Contact the Loadgistic team from your account."/></p>
-  <Link className="button" href={user?href:'/login?from=support'}><Text message={user?'Open dashboard support':'Sign in'}/></Link>
+  <Link className="button" href={user?href:'/login?from=support'}><Text message={user?'Open Support':'Sign in'}/></Link>
  </header></main></>;
 }

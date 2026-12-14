@@ -54,6 +54,18 @@ remain unchanged. Focused signup/driving-intent SQL and adapter checks pass with
 the reviewed source installed locally. Actual browser acceptance passes; owner visual
 approval and hosted rollout remain separate gates in `specs/TRACEABILITY.md`.
 
+### Scenario: a workspace or panel is waiting for its initial data
+
+Show neutral placeholder geometry for the expected records, map, form, chat,
+article or photo. Keep existing navigation and task controls available when
+their authority and state are already known. Pending decoration is hidden from
+assistive technology, the region has an accessible loading status, and motion
+respects the user's settings. Do not show empty results until the first read
+finishes. On failure, replace placeholders with the existing recovery action.
+Keep mounted maps and valid records during normal refresh where their existing
+access contract still allows them. Mutations continue to indicate progress on
+their own controls.
+
 ### Scenario: signup submitted
 
 Given an email-code identity was proved and has a valid short-lived signup handoff\

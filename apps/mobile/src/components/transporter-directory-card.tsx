@@ -68,8 +68,8 @@ export function DirectoryCard({provider,truck,handle,backTrail,close,returnToSea
  const showPrimary=Boolean(primaryHref),primaryLabel=truck?vehicleActionLabel:'Add to Network';
  const primaryIcon:IconName=truck?(vehicleActionLabel==='Start Tracking'?'tracking':'truck'):'network';
  const contactBesideTracking=Boolean(truck&&signedInTracking&&showPrimary&&publicProfile&&!provider.example);
- const signalNotice=provider.example?'This example vehicle is a preview. Your network shows live dispatch signals.':'Live dispatch signals are available in your network.';
- const actionDescription=provider.example?'Create your network to see live dispatch signals.':connectionMessage;
+ const signalNotice='Capacity, routes and reported locations are shared privately with selected partners.';
+ const actionDescription=provider.example?'Build your network to see the vehicle updates your partners share.':connectionMessage;
  const number=(n:number)=>n.toLocaleString(locale);
  const icon=(name:IconName,size=16,color:string=palette.muted)=><AppIcon name={name} size={size} color={color}/>;
  const vehicleNotice=truck?<View style={s.notice} testID="directory-connect-notice">{icon('info',16,palette.bluePressed)}<Text style={s.noticeLabel}>{t(!provider.example&&showPrimary?actionDescription:signalNotice)}</Text></View>:null;
@@ -96,7 +96,7 @@ export function DirectoryCard({provider,truck,handle,backTrail,close,returnToSea
  const providerFacts=(Boolean(provider.city)||documents.length>0||publicProfile)&&<View style={s.providerFacts} testID="directory-provider-facts">
     {!!provider.city&&<View style={s.city}>{icon('pin',15)}<Text style={s.cityText}>{t('Based in {city}',{city:provider.city})}</Text></View>}
     {documents.length>0&&<View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Reviewed provider documents')}</Text><View style={s.proofList}>{documents.map(label=><View key={label} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(label)}</Text></View>)}</View></View>}
-    {publicProfile&&<View style={s.metrics}>{stat(provider.history.brokers,'Connected brokers','users',true)}{stat(provider.history.deliveries,'Deliveries completed on Loadgistic','tracking')}</View>}
+    {publicProfile&&<View style={s.metrics}>{stat(provider.history.brokers,'Connected logistics providers','users',true)}{stat(provider.history.deliveries,'Deliveries completed on Loadgistic','tracking')}</View>}
    </View>;
  const card=<View accessibilityViewIsModal={expanded} style={[s.panel,expanded?s.expanded:paneWidth?[s.wide,{width:paneWidth}]:s.phone]} testID="directory-provider-card">
   {backTrail&&<View style={s.backTrail}>
@@ -105,11 +105,11 @@ export function DirectoryCard({provider,truck,handle,backTrail,close,returnToSea
   </View>}
   <View style={[s.head,truck&&s.vehicleHeader]}><View style={s.providerArt}><DirectoryMarkerArt group={[directoryEntryArt(provider,truck)]} compact/></View>
    <View style={s.identity}><Text style={s.kind}>{truck?provider.name:t(directoryProviderKind(provider))}</Text><Text accessibilityRole="header" style={s.name}>{truck?.name||provider.name}</Text>{(truck||provider.name!=='@'+provider.handle)&&<Text style={s.meta}>{truck?.number||'@'+provider.handle}</Text>}</View>
-   {(!paneWidth||expanded)&&<Pressable accessibilityRole="button" accessibilityLabel={t(expanded?'Collapse details':'Expand details')} accessibilityState={{expanded}} onPress={()=>setExpanded(!expanded)} style={s.dismiss}>{icon(expanded?'chevronDown':'chevronUp',20)}</Pressable>}
+   {(!paneWidth||expanded)&&<Pressable accessibilityRole="button" accessibilityLabel={t(expanded?'Collapse details':'Expand details')} accessibilityState={{expanded}} onPress={()=>setExpanded(!expanded)} style={[s.dismiss,!paneWidth&&!expanded&&s.compactDetailsAction]}>{icon(expanded?'chevronDown':'chevronUp',20)}{!paneWidth&&!expanded&&<Text style={s.compactDetailsLabel}>{t('Details')}</Text>}</Pressable>}
   </View>
-  <ScrollView ref={body} scrollEventThrottle={100} onScroll={e=>onScroll({scroll:e.nativeEvent.contentOffset.y})} style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+  <ScrollView ref={body} scrollEventThrottle={100} onScroll={e=>onScroll({scroll:e.nativeEvent.contentOffset.y})} style={[s.body,!paneWidth&&!expanded&&s.collapsedBody]} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
    {truck&&<View style={s.section}>
-    <View style={s.previewActions}>{([['location','Live location'],['route','Current route'],['calendar','Planned route']] as const).map(([name,label])=><View key={label} style={s.previewAction}>{icon(name,15,palette.bluePressed)}<Text style={s.previewLabel}>{t(label)}</Text></View>)}</View>
+    <View style={s.previewActions}>{([['location','Current Location'],['route','Current route'],['calendar','Planned route']] as const).map(([name,label])=><View key={label} style={s.previewAction}>{icon(name,15,palette.bluePressed)}<Text style={s.previewLabel}>{t(label)}</Text></View>)}</View>
     {!showPrimary&&vehicleNotice}
     {!handle&&contactBesideTracking&&link('/transporter?handle='+encodeURIComponent(provider.handle)+'&origin=directory','View transporter profile',false)}
    </View>}
@@ -127,7 +127,7 @@ export function DirectoryCard({provider,truck,handle,backTrail,close,returnToSea
    {truck&&directoryFacts(truck).length>0&&<View style={s.proofList}>{directoryFacts(truck).map(f=><View key={f} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(f)}</Text></View>)}</View>}
    {truck&&Boolean(handle)&&!showPrimary&&<DirectoryVehicleLink provider={provider} number={truck.number} onOpen={()=>openDestination(true)}/>}
    {!truck&&publicProfile&&Boolean(fleet||provider.trucks.length)&&<View style={s.section} testID="directory-fleet-list"><View style={s.fleetHeader}><Text accessibilityRole="header" style={s.sectionTitle}>{t(fleet?'Fleet vehicles':'Vehicle')}</Text>{fleet&&<Text style={s.meta}>{number(provider.trucks.length)}</Text>}</View>
-    {directoryVehicleRows(provider.trucks).map(v=><Pressable accessibilityRole="button" key={v.id} onPress={()=>choose(v.id)} style={s.vehicleRow}>
+    {directoryVehicleRows(provider.trucks).map(v=><Pressable accessibilityRole="button" key={v.id} onPress={()=>{if(!paneWidth)setExpanded(false);choose(v.id);}} style={s.vehicleRow}>
      <DirectoryMarkerArt group={[directoryEntryArt(provider,v)]} compact/><View style={s.vehicleText}><Text style={s.rowName}>{v.name}</Text><Text style={s.meta}>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</Text>{!directoryVehicleHasCoverage(v)&&<Text style={s.meta}>{t('No preferred route or area published.')}</Text>}</View>
      {directoryFacts(v).length>0&&<View accessible accessibilityLabel={t('Reviewed documents')}>{icon('shield',16,'#174c92')}</View>}{icon('next',16)}
     </Pressable>)}
@@ -159,6 +159,7 @@ const s=StyleSheet.create({
  vehicleHeader:{paddingVertical:7},
  providerArt:{width:45,height:45,borderRadius:10,backgroundColor:palette.canvas,alignItems:'center',justifyContent:'center',marginRight:4},
  identity:{flex:1,minWidth:0,gap:2},kind:{color:palette.bluePressed,fontSize:11,lineHeight:15,fontWeight:'700'},name:{color:palette.ink,fontSize:19,fontWeight:'800',lineHeight:24},
+ collapsedBody:{display:'none'},compactDetailsAction:{width:'auto',minWidth:72,paddingHorizontal:8,flexDirection:'row',gap:4},compactDetailsLabel:{fontSize:12,lineHeight:16,fontWeight:'700',color:palette.blue},
  dismiss:{width:44,height:44,borderRadius:9,backgroundColor:palette.canvas,alignItems:'center',justifyContent:'center'},body:{flexGrow:1,flexShrink:1,minHeight:0},bodyContent:{paddingVertical:13,paddingHorizontal:13,gap:12},
  providerFacts:{gap:9},
  city:{flexDirection:'row',alignItems:'center',gap:6},cityText:{color:palette.muted,fontSize:13,flexShrink:1},

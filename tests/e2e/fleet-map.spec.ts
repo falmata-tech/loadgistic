@@ -97,6 +97,7 @@ test('fleet list and map share filters, focus the same vehicle and hand off exac
  await expect(page.getByRole('dialog',{name:'Vehicles',exact:true}).getByRole('button').filter({hasText:vehicle.number})).toHaveCount(1);
  await page.keyboard.press('Escape');
  await page.getByRole('link',{name:'List',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.searchParams.has('layout')&&url.searchParams.get('vehicleQuery')===vehicle.number,{timeout:30000});
  await expect(page.getByRole('searchbox',{name:'Search vehicles'})).toHaveValue(vehicle.number);
  await expect(page.locator('main article').filter({hasText:vehicle.number})).toHaveCount(1);
  // A stale/foreign requested record must never silently select another vehicle.

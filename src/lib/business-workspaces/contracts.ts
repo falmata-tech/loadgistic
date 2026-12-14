@@ -20,7 +20,7 @@ export interface BusinessPendingInvitation {
 export interface BusinessWorkspaceDirectory {workspace:BusinessWorkspaceSummary;members:BusinessMember[];invitations:BusinessPendingInvitation[]}
 export interface BusinessPublicIdentity {id:string;name:string;handle:string;kind:BusinessKind;city:string|null}
 type BusinessOfficeCity={cityPlaceRef?:string|null;city?:string|null};
-export type BusinessCreateInput={name:string;handle:string;kind:BusinessKind}&BusinessOfficeCity;
+export type BusinessCreateInput={name:string;handle:string;kind:'LOGISTICS_PROVIDER'|'BROKER'}&BusinessOfficeCity;
 export type BusinessCommand =
  | ({action:'UPDATE_DETAILS';expectedVersion:number;name:string}&BusinessOfficeCity)
  | {action:'INVITE';expectedVersion:number;email:string;role:'ADMIN'|'STAFF';capacity:boolean;tracking:boolean}

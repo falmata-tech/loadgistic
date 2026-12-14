@@ -83,6 +83,13 @@ export function PublicCapacityFeed(props:FeedProps){
 function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,previewDispatchHref,profileMap=false,searchPath='/',apiPath='/api/public/capacity',ownSignalIds=[],onReset,search,profileResults}:FeedProps&{onReset:()=>void;search:ProfileSearchControls;profileResults:React.ReactNode}){
   const {t}=useTranslation();
   const {searchTerm,submittedSearch,drawerOpen,setDrawerOpen}=search;
+  const [narrowSearch,setNarrowSearch]=React.useState(false);
+  React.useEffect(()=>{
+    if(typeof window.matchMedia!=='function')return;
+    const media=window.matchMedia('(max-width: 760px)'),update=()=>setNarrowSearch(media.matches);
+    update();media.addEventListener('change',update);return()=>media.removeEventListener('change',update);
+  },[]);
+  const focusedSearch=drawerOpen&&narrowSearch;
   // A link to the current unfiltered URL does not navigate. Reset local drafts
   // and the map explicitly in that case; other clears use the new query key.
   function clearUnappliedFilters(){if(!Object.entries(query).some(([key,value])=>key!=='view'&&Boolean(value)))onReset();}
@@ -410,12 +417,12 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
   const searchControls=<form className="capacity-people-search-form" onSubmit={event=>{event.preventDefault();search.submit();}}><div className={searchStyles.field}>
     <label className="sr-only" htmlFor="capacity-market-search"><Text message="Search transporters"/></label><Search aria-hidden="true"/>
-    <Localized as="input" copy={["placeholder"]} ref={search.inputRef} id="capacity-market-search" type="search" name="q" maxLength={120} value={searchTerm} onChange={(event:React.ChangeEvent<HTMLInputElement>)=>search.change(event.target.value)} onCompositionStart={search.compositionStart} onCompositionEnd={(event:React.CompositionEvent<HTMLInputElement>)=>search.compositionEnd(event.currentTarget.value)} onKeyDown={search.preventComposedEnter} placeholder="Account name, manager or @handle"/>
+    <Localized as="input" copy={["placeholder"]} ref={search.inputRef} id="capacity-market-search" type="search" name="q" maxLength={120} value={searchTerm} onChange={(event:React.ChangeEvent<HTMLInputElement>)=>search.change(event.target.value)} onCompositionStart={search.compositionStart} onCompositionEnd={(event:React.CompositionEvent<HTMLInputElement>)=>search.compositionEnd(event.currentTarget.value)} onKeyDown={search.preventComposedEnter} placeholder="Name, manager or @username"/>
     <Localized as="button" copy={["aria-label"]} type="button" className={searchStyles.clear} aria-label="Clear search" disabled={!hasSearch} onClick={search.clear}><X aria-hidden="true"/></Localized>
     <Localized as="button" copy={["aria-label"]} type="submit" className={searchStyles.submit} aria-label="Search"><Search aria-hidden="true"/></Localized>
   </div></form>;
 
-  const mapSurface=<section id="capacity-map-view" className="public-map-shell">
+  const mapSurface=<section id="capacity-map-view" className="public-map-shell" inert={focusedSearch} aria-hidden={focusedSearch||undefined}>
     <div className="public-map-canvas">
       <PublicCapacityMap
         workspaceInspector={privateAccountMap||preview||profileMap}
@@ -549,21 +556,24 @@ function CapacityFeedState({initial,query,trackingAllowed=false,preview=false,pr
 
     <Localized as="aside" copy={["aria-label"]} ref={drawer} id="capacity-filter-drawer" className={`market-command-column capacity-filter-drawer capacity-people-drawer${drawerOpen?' is-open':''}`} aria-label="Transporter search" aria-hidden={!drawerOpen} inert={!drawerOpen} tabIndex={-1} onKeyDown={(event:React.KeyboardEvent<HTMLAnchorElement>)=>{if(event.key==='Escape'&&!event.defaultPrevented&&!filterOpen){event.preventDefault();closeDrawer();}}}>
       <header className="capacity-drawer-heading" onPointerDown={startSwipe} onPointerUp={event=>finishSwipe(event,true)} onPointerCancel={()=>{swipeStart.current=null;}}>
-        <div><h2><Text message="Transporter search"/></h2></div><Localized as="button" copy={["aria-label"]} type="button" aria-label="Close transporter search" onClick={closeDrawer}><PanelLeftClose aria-hidden="true"/></Localized>
+        <div><h2><Text message="Transporter search"/></h2></div><button type="button" data-testid="capacity-search-back" onClick={closeDrawer}><PanelLeftClose aria-hidden="true"/><span className="capacity-search-close-label"><Text message="Close transporter search"/></span><span className="capacity-search-back-label"><Text message="Back to map"/></span></button>
       </header>
       <div ref={resultsScroll} className="capacity-drawer-scroll">
         {searchControls}
-        <Localized as="section" copy={["aria-label"]} className="public-capacity-toolbar" aria-label="Capacity map location controls"><button type="button" className="button location-action" onClick={useMyLocation} disabled={locationState==='locating'}><LocateFixed aria-hidden="true"/>{locationActionLabel}</button><span className="public-location-note"><Text message="Your precise location remains on this device."/></span></Localized>
-        {locationNotice?<small className={`capacity-location-status ${locationState==='ready'?'ready':'attention'}`} role="status" data-testid="visitor-location-state">{locationNotice}</small>:null}
-        {submittedSearch===null?<p className="capacity-search-instruction"><Text message={searchTerm.trim()&&!transporterSearchQuery(searchTerm)?'Enter at least two characters.':'Search by account name, manager, @handle or city.'}/></p>:null}
+        {submittedSearch===null?<p className="capacity-search-instruction"><Text message={searchTerm.trim()&&!transporterSearchQuery(searchTerm)?'Enter at least two characters.':'Search by name, manager, @username or city.'}/></p>:null}
         {profileResults}
 
       </div>
 
     </Localized>
-    <div className="capacity-drawer-handle capacity-map-controls">
+    <div className="capacity-drawer-handle capacity-map-controls" inert={focusedSearch} aria-hidden={focusedSearch||undefined}>
       <Localized as="button" copy={["aria-label","title"]} ref={drawerTrigger} onPointerDown={(event:React.PointerEvent<HTMLButtonElement>)=>{swipeStart.current={x:event.clientX,y:event.clientY};swipeOpened.current=false;event.currentTarget.setPointerCapture(event.pointerId);}} onPointerUp={(event:React.PointerEvent<HTMLButtonElement>)=>finishSwipe(event,false)} onPointerCancel={()=>{swipeStart.current=null;swipeOpened.current=false;}} type="button" disabled={!controlsReady} aria-expanded={drawerOpen} aria-controls="capacity-filter-drawer" aria-label="Search transporters" title="Search transporters" onClick={()=>{if(swipeOpened.current){swipeOpened.current=false;return;}if(drawerOpen)closeDrawer();else if(selected)closeTruck();else openDrawer();}}><Search aria-hidden="true"/><Text message="Search"/></Localized>
       <Localized as="button" copy={["aria-label","title"]} type="button" className="capacity-filter-trigger" disabled={!controlsReady} aria-haspopup="dialog" aria-label="Vehicle filters" title="Vehicle filters" onClick={()=>setFilterOpen(true)}><SlidersHorizontal aria-hidden="true"/><Text message="Filter"/>{activeFilterCount?<span>{activeFilterCount}</span>:null}</Localized>
+      {!drawerOpen&&!selected&&<Localized as="section" copy={["aria-label"]} className="capacity-visitor-location" aria-label="Capacity map location controls">
+        <button type="button" className="location-action" onClick={useMyLocation} disabled={locationState==='locating'} aria-describedby="visitor-location-privacy"><LocateFixed aria-hidden="true"/><Text message={locationActionLabel}/></button>
+        <small id="visitor-location-privacy" className={locationState==='idle'?'sr-only':'visitor-location-privacy'}><Text message="Your precise location remains on this device."/></small>
+        {locationNotice?<small className={`visitor-location-status ${locationState==='ready'?'ready':'attention'}`} role="status" data-testid="visitor-location-state"><Text message={locationNotice}/></small>:null}
+      </Localized>}
     </div>
       {mapSurface}
     </div>;

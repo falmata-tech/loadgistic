@@ -17,6 +17,7 @@ import {type DriverLocation} from '@/lib/capacity-editor-client';
 import {useCapacityPhoneLocation} from '@/lib/use-capacity-phone-location';
 import {capacityPositionSourceLabel,locationSourceLabel} from '@/lib/location-source.js';
 import {availableSpacePercent,plannedSpaceSummary,routeReportTime} from '@/lib/capacity-space-estimate.js';
+import {locationAreaLabel} from '@/lib/i18n/location-area-label.js';
 import {localizedSavedUpdate} from '@/lib/i18n/update-label.js';
 import {PublicCapacityMap} from './public-capacity-map';
 import {CapacityLocationMap,type CapacityMapSignal} from './capacity-location-map';
@@ -76,7 +77,7 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
       <button type="button" disabled={!controlsReady||busy||refreshing} onClick={()=>openSignal('LOCATION')} aria-haspopup="dialog"><LocateFixed aria-hidden="true"/><span><Text message="Location"/></span></button>
     </Localized>
     <div className="capacity-summary-layout">{savedMap}</div>
-    {location?<div className={styles.locationLine}><LocateFixed aria-hidden="true"/><span>{location.area} · {reportedSource?<><Text message={reportedSource}/> · </>:null}{location.radius}<Text message=" km"/> · {localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</span></div>:null}
+    {location?<div className={styles.locationLine}><LocateFixed aria-hidden="true"/><span>{locationAreaLabel(location.area||'',t)||t('Approximate location')} · {reportedSource?<><Text message={reportedSource}/> · </>:null}{location.radius}<Text message=" km"/> · {localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</span></div>:null}
     {signal?<CapacityEditDialog
       title={signal==='DUTY'?'Duty status':signal==='LOCATION'?'Approximate location':signal==='RECURRING'?preferredLabel:signal==='PLANNED'?'Planned route':'Current capacity'}
       truck={`${truck.make} · ${truck.model}`}
@@ -89,9 +90,9 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
           {signal==='DUTY'?<>
             <StatusPill status={available?'AVAILABLE':'OFF_DUTY'}/>
             <p><Text message="Fleet-managed capacity"/></p>
-            {!readyForDuty?<p><Text message={!configured?'Ask your fleet owner to set up capacity before marking this vehicle Available.':phoneSelected?'Refresh your vehicle location before marking it Available.':'Choose GPS or Phone'}/></p>:null}
+            {!readyForDuty?<p><Text message={!configured?'Ask your fleet owner to set up capacity before going On Duty.':phoneSelected?'Refresh the vehicle location before going On Duty.':'Choose GPS or Phone'}/></p>:null}
           </>:signal==='LOCATION'?location?<>
-            <p className={styles.reviewValue}>{location.area||t('Approximate location')}</p>
+            <p className={styles.reviewValue}>{locationAreaLabel(location.area||'',t)||t('Approximate location')}</p>
             <p>{reportedSource?t(reportedSource)+' · ':''}<Text message="Within {distance} km" values={{distance:location.radius}}/></p>
             <p className="meta">{localizedSavedUpdate(location.updatedAt,t,'location',renderedAt)}</p>
           </>:<p><Text message="No driver location shared yet"/></p>
@@ -116,7 +117,7 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
           {signal==='DUTY'?<form action="/api/capacity/duty" method="post">
             <input type="hidden" name="vehicleId" value={truck.id}/>
             {!available?<><input type="hidden" name="onDuty" value="on"/><input type="hidden" name="locationArea" value={captured?.area||''}/><input type="hidden" name="approximateLat" value={captured?.lat??''}/><input type="hidden" name="approximateLng" value={captured?.lng??''}/><input type="hidden" name="locationPrecisionKm" value={captured?captured.radius:''}/><input type="hidden" name="locationSource" value={captured?'DEVICE_OBSCURED':''}/></>:null}
-            <button className="button" disabled={busy||refreshing||!readyForDuty}><Text message={available?'Off Duty':'Available'}/></button>
+            <button className="button" disabled={busy||refreshing||!readyForDuty}><Text message={available?'Go Off Duty':'Go On Duty'}/></button>
           </form>:signal==='LOCATION'?<button type="button" className="button" onClick={()=>setEditing(true)}><Text message="Edit"/></button>:null}
         </footer>
       </>}
@@ -126,12 +127,12 @@ function RestrictedAvailability({vehicles,latestByVehicle,preferredCoverage,canU
   </section>;
 }
 
-export function DriverCapacityHome({ review,vehicles, capacities, preferredCoverage, access, ownsFleet=false, canUploadPhoto, query, renderedAt }: { review?:import('@/lib/capacity-reviews').CapacityReview;vehicles: any[]; capacities: any[]; preferredCoverage:any[]; access:any; ownsFleet?:boolean; canUploadPhoto:boolean; query: Record<string,string|undefined>; renderedAt:number }) {
+export function DriverCapacityHome({ practice, review,vehicles, capacities, preferredCoverage, access, ownsFleet=false, canUploadPhoto, query, renderedAt }: { practice?:React.ReactNode;review?:import('@/lib/capacity-reviews').CapacityReview;vehicles: any[]; capacities: any[]; preferredCoverage:any[]; access:any; ownsFleet?:boolean; canUploadPhoto:boolean; query: Record<string,string|undefined>; renderedAt:number }) {
   const latestByVehicle = new Map<string,any>();
   for (const capacity of capacities) if (!latestByVehicle.has(capacity.vehicle_id)) latestByVehicle.set(capacity.vehicle_id,capacity);
   const vehicleOptions = vehicles.map(vehicle => ({ id:String(vehicle.id), label:String(vehicle.label), make:String(vehicle.make||''), model:String(vehicle.model||''), cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''), plate:String(vehicle.plate||''), platformNumber:String(vehicle.platform_number||''), driver:vehicle.assigned_driver||null, driverLocation:vehicle.driver_location||null, locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true, current:latestByVehicle.get(vehicle.id) || null }));
   const restricted=access?.kind==='COMPANY'&&!access.can_manage_capacity;
-  if(!vehicles.length)return <div className="page capacity-home-page"><section className="capacity-saved-summary driver-map-summary" style={{position:'relative'}}><PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/><section className="driver-empty-fleet" style={{position:'absolute',bottom:20,left:16,right:16,zIndex:450}}><Truck aria-hidden="true"/><div><h1><Text message="No vehicle assigned"/></h1><p><Text message={ownsFleet?'Choose the vehicle you drive under Manage vehicles.':'Ask your fleet owner to assign your vehicle.'}/></p></div>{ownsFleet?<Link className="button success" href="/app/home/vehicles?view=drivers"><Truck aria-hidden="true"/><Text message="Manage vehicles"/></Link>:null}</section></section></div>;
+  if(!vehicles.length)return <div className="page capacity-home-page"><section className="capacity-saved-summary driver-map-summary" style={{position:'relative'}}><PublicCapacityMap items={[]} viewer={null} selectedId={null} onSelect={()=>{}} onDeselect={()=>{}}/><section className="driver-empty-fleet" style={{position:'absolute',bottom:20,left:16,right:16,zIndex:450}}><Truck aria-hidden="true"/><div><h1><Text message="No vehicle assigned"/></h1><p><Text message={ownsFleet?'Choose the vehicle you drive under Manage vehicles.':'Ask your fleet owner to assign your vehicle.'}/></p></div>{ownsFleet?<Link className="button success" href="/app/home/vehicles?view=drivers"><Truck aria-hidden="true"/><Text message="Manage vehicles"/></Link>:null}{practice}</section></section></div>;
   return <div className="page capacity-home-page">
     <h1 className="sr-only"><Text message="Capacity management"/></h1>
     {query.error?<div className="alert error capacity-home-error" role="alert"><FeedbackText message={query.error} fallback="Could not load this page. Please try again."/></div>:null}

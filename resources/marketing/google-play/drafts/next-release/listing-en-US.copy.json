@@ -1,0 +1,9 @@
+{
+  "package": "com.loadgistic.app",
+  "locale": "en-US",
+  "appName": "Loadgistic",
+  "status": "draft_for_next_reviewed_release",
+  "shortDescription": "Find transport partners, share vehicle space and track agreed shipments",
+  "fullDescription": "Use Loadgistic to find transport partners, share available space privately and follow agreed shipments from pickup to delivery.\n\nLOGISTICS PROVIDERS\nFreight brokers, forwarders and third-party logistics teams can find transporters for customer loads. Compare fleet operators, owner-operators and independent drivers by service area, vehicles and reviewed documents. Connect with new transporters or invite ones you already work with. In Dispatch Vehicles, compare the space, routes and reported locations they choose to share. Confirm the available space and agree on the work directly with the transporter.\n\nSELF-MANAGED DRIVERS AND OWNER-OPERATORS\nList the truck or van you own or have permission to drive. Show where you work. Share available space and route updates with the businesses you choose. Update shipment progress and capture loading and unloading evidence from your phone.\n\nFLEET OPERATORS\nManage your trucks and vans, assign drivers and choose which vehicles each connected business can see. Follow shipment progress with your drivers and partners.\n\nTRACK AGREED SHIPMENTS\nFollow progress with status updates alone or agree to share location. A shipment owner can send customers an expiring Tracking link and separate code or give them the Tracking ID and code. Location updates depend on permissions, your device and connectivity. Transport and payment are arranged directly with your provider.\n\nAvailable in English, Amharic, Afaan Oromo and Somali.",
+  "releaseNotes": "Discovery and Dispatch Vehicles now explain how to find transport partners and compare the space they share. Account setup and About offer clearer guidance for logistics providers and transporters."
+}

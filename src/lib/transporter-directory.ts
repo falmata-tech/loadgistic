@@ -177,7 +177,7 @@ export function directoryFacts(truck:DirectoryTruck){
 export const directoryFilterLabels={
  operator:'Transporter type',base:'Base city or town',accountProof:'Reviewed provider documents',fleetSize:'Listed fleet size',
  from:'From',to:'To',equipment:'Vehicle types offered',
- brokers:'Connected brokers',deliveries:'Deliveries completed on Loadgistic'
+ brokers:'Connected logistics providers',deliveries:'Deliveries completed on Loadgistic'
 } as const;
 export type DirectoryFilterKey=keyof typeof directoryFilterLabels;
 export type DirectoryMultiFilterKey='accountProof'|'equipment';

@@ -11,10 +11,10 @@ import {useLanguage} from '../localization/provider';
 import {ActionLink} from './action-link';
 import {AppIcon} from './app-icon';
 import {ConfirmationButton} from './confirmation-button';
-import {Button,Card,Copy,ErrorText,Field,LoadingSpinner,palette} from './ui';
+import {Button,Card,Copy,ErrorText,Field,LoadingSkeleton,palette} from './ui';
 
 type ViewKind='FIND'|'CONNECTIONS';
-const kindLabels:Record<DirectoryAccount['kind'],string>={ORGANIZATION:'Transport Provider',PROVIDER_PROFILE:'Transport Provider',BUSINESS:'Shipper / broker',DRIVER:'Fleet driver'};
+const kindLabels:Record<DirectoryAccount['kind'],string>={ORGANIZATION:'Transport Provider',PROVIDER_PROFILE:'Transport Provider',BUSINESS:'Business account',DRIVER:'Fleet driver'};
 const statusLabels:Record<NonNullable<DirectoryAccount['statusBadge']>,string>={TRANSPORT_PROVIDER:'Transport Provider',FLEET_PROVIDER:'Fleet provider',OWNER_OPERATED:'Owner-operated',LICENSED_OPERATOR:'Licence holder',SELF_MANAGED:'Self-managed',ACCOUNT_MANAGED:'Account-managed',FLEET_DRIVER:'Fleet driver'};
 function errorMessage(problem:unknown){return problem instanceof Error?problem.message:'Could not load connections. Try again.';}
 export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQuery='',fromPartnersSheet=false,active:visible=true}:{initialQuery?:string;workspace?:PartnerWorkspace;view:ViewKind;onShareVehicles?:()=>void;fromPartnersSheet?:boolean;active?:boolean}){
@@ -76,10 +76,10 @@ export function AccountDirectoryNative({view,onShareVehicles,workspace,initialQu
   {view==='FIND'?<>
    <Field message="Find transport accounts" value={query} onChangeText={updateQuery} placeholder={t('Account name, first name or @handle')} autoCapitalize="none" autoCorrect={false} maxLength={120}/>
    {!!query&&<Button secondary message="Clear search" onPress={()=>updateQuery('')}/>}
-   {busy&&<LoadingSpinner/>}{!busy&&result&&!result.items.length&&<Copy message="No accounts match this search."/>}
+   {busy&&<LoadingSkeleton layout="list"/>}{!busy&&result&&!result.items.length&&<Copy message="No accounts match this search."/>}
    {result?.items.map(item=><Card key={`${item.kind}:${item.id}`}><View style={styles.head}><View style={styles.mark}><AppIcon name={item.kind==='BUSINESS'?'profile':item.kind==='DRIVER'?'user':'truck'} size={21} color={palette.blue}/></View><View style={styles.identity}><Text style={styles.kind}>{t(kindLabels[item.kind])}</Text><Text style={styles.name}>{item.name}</Text>{!!item.handle&&<Text style={styles.handle}>@{item.handle}</Text>}</View></View>{item.statusBadge&&item.statusBadge!=='TRANSPORT_PROVIDER'&&item.statusBadge!=='FLEET_DRIVER'?<View style={styles.badge}><Text style={styles.badgeText}>{t(statusLabels[item.statusBadge])}</Text></View>:null}{!!item.managerName&&<Copy>{t('Account manager')} · {item.managerName}</Copy>}{!!item.city&&<Copy>{item.city}</Copy>}{item.networkSize!==null&&<Copy>{t('Vehicles in network')} · {item.networkSize}</Copy>}{item.connectionStatus?<Copy message={item.connectionStatus==='ACCEPTED'?'Connected':'Request pending'}/>:workspace?.permissions.team===false?null:<Button message="Request connection" disabled={locked} onPress={()=>{void save({kind:item.kind,targetId:item.id});}}/>}</Card>)}
   </>:<>
-   {busy&&<LoadingSpinner/>}{!busy&&!error&&connectionPage?.total===0&&<Copy message="No connections"/>}
+   {busy&&<LoadingSkeleton layout="list"/>}{!busy&&!error&&connectionPage?.total===0&&<Copy message="No connections"/>}
    {active.map(item=><Card key={item.id}><View style={styles.head}><AppIcon name={item.account.kind==='BUSINESS'?'users':'truck'} size={23} color={palette.blue}/><View style={styles.identity}><Text style={styles.kind}>{t(item.status==='ACCEPTED'?'Connected':item.direction==='INCOMING'?'Incoming request':'Request sent')}</Text><Text style={styles.name}>{item.account.name}</Text>{!!item.account.handle&&<Text style={styles.handle}>@{item.account.handle}</Text>}</View></View>
     {item.canManage&&item.status==='PENDING'&&item.direction==='INCOMING'&&<><Button message="Accept" disabled={locked} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'ACCEPT'});}}/><Button secondary message="Decline" disabled={locked} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'DECLINE'});}}/></>}
     {item.canManage&&item.status==='PENDING'&&item.direction==='OUTGOING'&&<Button secondary message="Cancel request" disabled={locked} onPress={()=>{void save({action:'DECIDE',id:item.id,decision:'CANCEL'});}}/>}

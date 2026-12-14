@@ -104,7 +104,7 @@ function page(data){
   '@/components/demo-tracking-label':{DemoTrackingLabel:'DemoTrackingLabel'},'@/lib/demo-tracking-identity.js':demoTrackingIdentity,
   '@/components/tracking-proof-link':{TrackingProofLink:'Proof'},'@/components/tracking-map-data':{trackingMapData:mapData},
   '@/components/admin-record-documents':{AdminRecordDocuments:'RecordDocuments'},'@/components/admin-broker-work':{AdminBrokerWork:'BrokerWork'},'@/components/admin-account-overview':{AdminAccountOverviewView:'AccountOverview'},
-  '@/lib/platform-admin/account':{getAdminAccountOverview:async()=>null,getAdminRecordDocuments:async()=>null},'@/lib/admin-account-navigation.js':{adminAccountReturnPath:()=>null,adminOperationReturnPath:()=>null,adminOperationListReturnPath:()=>null},
+  '@/lib/platform-admin/account':{getAdminAccountOverview:async()=>null,getAdminRecordDocuments:async()=>null},'@/lib/admin-account-navigation.js':{adminAccountReturnPath:()=>null,adminOperationReturnPath:()=>null,adminOperationListReturnPath:()=>null,adminRelatedRecordReturnPath:()=>null},
   '@/lib/auth':{requireUser:async()=>actor},'@/lib/ui':{displayStatus:statusLabel},
   '@/lib/platform-admin.js':{hasPlatformPermission:()=>true,PLATFORM_PERMISSIONS:{OPERATIONS:'OPERATIONS'},getAdminOperationRecord:async()=>record},
   '@/lib/lifecycle.js':{getTrackingRecovery:async()=>({actions:[]}),adminTrackingLocation:async()=>data},'@/lib/provider-tracking.js':{listProviderTrackingAppeals:async()=>[]}

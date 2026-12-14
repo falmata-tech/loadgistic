@@ -1,6 +1,6 @@
 import {networkTrackingOrigin} from '../../../../src/lib/tracking-sessions/network-origin.js';
 import type {AccountSession} from '../session/contract';
-import {workspaceCapabilities} from './destinations.ts';
+import {hasWorkspace,workspaceCapabilities} from './destinations.ts';
 
 export const customerLinkUnavailable='/link-unavailable';
 export const customerLinkUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -59,7 +59,7 @@ export function customerAppLinkTask(value:unknown){
    params.set(session?'trackingSession':'trackingShipment',(session??shipment??'').toLowerCase());
    if(supportCase)params.set('trackingCase',supportCase.toLowerCase());
   }else if(!only('category')||keys.length&&category!=='GPS_SETUP')return '';
- }else if(!['/shipments','/documents'].includes(path)||keys.length)return '';
+ }else if(!['/shipments','/documents','/practice'].includes(path)||keys.length)return '';
  return path+(params.size?'?'+params:'');
 }
 
@@ -77,6 +77,10 @@ export function customerAppLinkDestination(session:AccountSession,value:unknown,
  if(session.state!=='ACTIVE')return '';
  const url=new URL(task,'https://loadgistic.com'),path=url.pathname;
  const choose=()=>allowWorkspaceChoice?customerAppLinkHref('/workspaces',task):customerLinkUnavailable;
+ if(path==='/practice'){
+  if(!hasWorkspace(session))return customerLinkUnavailable;
+  return ['DRIVER','TRANSPORTER'].includes(user.role)&&user.usernameChosen===false?'':task;
+ }
  if(path.startsWith('/business-')){
   const requested=url.searchParams.get('workspace');
   const fromRoute=path==='/business-tracking'&&url.searchParams.has('route');

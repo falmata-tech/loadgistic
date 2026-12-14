@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
-import {Download,Play} from 'lucide-react';
+import {Download,MonitorDown,Play} from 'lucide-react';
 import {androidTestingPath} from '@/lib/android-testing.js';
 import {Text,useTranslation} from './localization';
 import styles from './app-install.module.css';
@@ -41,7 +41,7 @@ export function GooglePlayLink({onOpen,current=false}:{onOpen?:()=>void;current?
  </a>;
 }
 
-export function AppInstall(){
+export function AppInstall({embedded=false}:{embedded?:boolean}={}){
  const [prompt,setPrompt]=React.useState(null as InstallPrompt|null);
  const [installed,setInstalled]=React.useState(false);
  const [apple,setApple]=React.useState(false);
@@ -66,8 +66,9 @@ export function AppInstall(){
   finally{setBusy(false);}
  }
 
- return <section className="public-information-heading container stack app-install-page" aria-busy={busy}>
-  <h1><Text message="Install Loadgistic"/></h1>
+ const Heading=embedded?'h2':'h1';
+ return <section className={embedded?styles.browserInstall:'public-information-heading container stack app-install-page'} aria-busy={busy}>
+  <header className={embedded?styles.optionHeading:undefined}>{embedded&&<span className={styles.optionIcon}><MonitorDown aria-hidden="true"/></span>}<Heading><Text message={embedded?'Install from your browser':'Install Loadgistic'}/></Heading></header>
   {installed?<p role="status"><Text message="Loadgistic is installed."/></p>:<>
    {prompt?<><p><Text message="Add Loadgistic to your device for quick access."/></p>
     <button type="button" className="button" onClick={()=>void install()}><Download aria-hidden="true"/><Text message="Install app"/></button></>:null}

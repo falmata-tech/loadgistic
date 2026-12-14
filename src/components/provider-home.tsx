@@ -9,6 +9,7 @@ import {providerHomeTab,providerHomeTabs,providerWorkspaceCapabilities} from '@/
 import {DriverCapacityHome} from './driver-capacity-home';
 import {FleetWorkspace} from './provider-fleet-workspace';
 import {TransporterDirectory} from './transporter-directory';
+import {PracticeEntry} from './practice-entry';
 import styles from './provider-home.module.css';
 
 type SearchParams=Record<string,string|string[]|undefined>;
@@ -32,7 +33,7 @@ export async function ProviderHome({requested,searchParams}:{requested?:'vehicle
   const [workspace,reviews]=await Promise.all([getProviderCapacityWorkspace(user),readCapacityReviews(user.id)]);
   const vehicles=workspace.vehicles.filter((vehicle:any)=>(!capabilities.currentDrivenVehicleId||vehicle.id===capabilities.currentDrivenVehicleId)&&vehicle.assigned_driver?.id===(capabilities.currentDriverId||user.id));
   const ids=new Set(vehicles.map((vehicle:any)=>vehicle.id));
-  body=<DriverCapacityHome review={reviews.find(review=>ids.has(review.vehicleId))} vehicles={plain(vehicles)} capacities={plain(workspace.capacities.filter((capacity:any)=>ids.has(capacity.vehicle_id)))} preferredCoverage={plain(workspace.preferredCoverage.filter((signal:any)=>ids.has(signal.vehicle_id)))} access={plain(workspace.access)} ownsFleet={capabilities.canManageFleet} canUploadPhoto={['DRIVER','TRANSPORTER'].includes(user.role)} query={query as Record<string,string|undefined>} renderedAt={Date.now()}/>;
+  body=<DriverCapacityHome practice={vehicles.length?null:<PracticeEntry actorId={user.id} source="driver"/>} review={reviews.find(review=>ids.has(review.vehicleId))} vehicles={plain(vehicles)} capacities={plain(workspace.capacities.filter((capacity:any)=>ids.has(capacity.vehicle_id)))} preferredCoverage={plain(workspace.preferredCoverage.filter((signal:any)=>ids.has(signal.vehicle_id)))} access={plain(workspace.access)} ownsFleet={capabilities.canManageFleet} canUploadPhoto={['DRIVER','TRANSPORTER'].includes(user.role)} query={query as Record<string,string|undefined>} renderedAt={Date.now()}/>;
  }else if(selected==='vehicles'){
   body=<FleetWorkspace searchParams={Promise.resolve(query as Record<string,string|undefined>)} basePath={tabPath.vehicles} embedded/>;
  }else{

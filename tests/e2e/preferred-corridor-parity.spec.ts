@@ -19,7 +19,7 @@ async function settledModal(page:import('playwright-core').Page,label:string){
 }
 async function expectRouteLegend(legend:import('playwright-core').Locator){
  await expect(legend.locator('.preferred-area')).toHaveText('Preferred area');
- await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route 1','Preferred route']);
+ await expect(legend.locator('.capacity-route-key')).toHaveText(['Current route','Planned route','Preferred route']);
 }
 async function openPreferredRoute(page:import('playwright-core').Page,signal:PreferredSignal,messages:Record<string,string>={}){
  const label=(text:string)=>messages[text]||text;

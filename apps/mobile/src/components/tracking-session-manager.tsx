@@ -1,3 +1,4 @@
+import {PracticeEntry} from './practice-entry';
 import {formatDeviceDate} from '../localization/device-date';
 import {trackingLocationCopy} from '../localization/location-copy';
 import {PartialLoadWarning} from './partial-load-warning';
@@ -19,7 +20,7 @@ import {trackingData,trackingSessionViewSchema,trackingSessionIssueSchema,tracki
 import {trackingSessionCreate,type TrackingSessionIssue} from '../../../../src/lib/tracking-sessions/contracts';
 import type {TrackingTripDraft} from '../../../../src/lib/tracking-sessions/network-origin.js';
 import {trackingLinkToken} from '../../../../src/lib/tracking-sessions/client';
-import {Button,Card,Copy,ErrorText,Field,LoadingSpinner,Title,palette} from './ui';
+import {Button,Card,Copy,ErrorText,Field,LoadingSpinner, LoadingSkeleton,Title,palette} from './ui';
 import {PlacePicker,emptyPlace} from './place-picker';
 import {DatePicker} from './date-picker';
 import {Choices} from './choices';
@@ -105,7 +106,7 @@ function TrackingSessionManagerView({sessionId,workspaceId,businesses=[],initial
   }
  }
  async function refresh(){if(await query.reloadConfirmed()){setUncertain(false);setError('');refreshFailures.current=0;nextRetryAt.current=0;}}
- if(!data)return <View style={{minHeight:240,gap:12}}><ErrorText message={query.error||(!query.loading?'Could not load Tracking. Please refresh and try again.':'')}/>{query.loading?<LoadingSpinner/>:<Button secondary message="Refresh Tracking" onPress={()=>void refresh()}/>}</View>;
+ if(!data)return <View style={{minHeight:240,gap:12}}><ErrorText message={query.error||(!query.loading?'Could not load Tracking. Please refresh and try again.':'')}/>{query.loading?<LoadingSkeleton/>:<Button secondary message="Refresh Tracking" onPress={()=>void refresh()}/>}</View>;
  const reported=data.state==='CONNECTED'&&data.tracking?.trackingMode==='LOCATION_AND_STATUS'?data.tracking.location:null;
  const location=reported?{longitude:reported.coordinate[0],latitude:reported.coordinate[1],radius:reported.radiusKm,area:reported.label,updatedAt:reported.updatedAt,source:reported.source,demo:reported.demo}:null;
  const locationCopy=location?trackingLocationCopy(location,t,locale):null;
@@ -225,8 +226,8 @@ function BusinessTrackingList({workspaceId,onCreate,onOpen}:BusinessTrackingSess
    </View>
   </View>}
   <ErrorText message={error}/>
-  {query.loading?<LoadingSpinner/>:<View style={{alignSelf:'flex-start'}}><Button compact secondary message="Refresh Tracking" busy={query.refreshing} onPress={()=>void query.reload()}/></View>}
-  {data&&!data.sessions.length&&<Copy message={reference?'No shipments match that reference.':'No Tracking sessions yet.'}/>}
+  {query.loading&&!query.data?<LoadingSkeleton layout="list"/>:<View style={{alignSelf:'flex-start'}}><Button compact secondary message="Refresh Tracking" busy={query.refreshing} onPress={()=>void query.reload()}/></View>}
+  {data&&!data.sessions.length&&<><Copy message={reference?'No shipments match that reference.':'No Tracking sessions yet.'}/>{!reference?<PracticeEntry/>:null}</>}
   {data?.sessions.map(session=><Button key={session.id} secondary label={`${session.brokerReference||session.reference} · ${session.cargoSummary} · ${t(trackingSessionStatusMessage(session))}`} onPress={()=>onOpen(session.id)}/>)}
   {data&&data.pageCount>1&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
    <Button compact secondary message="Previous" disabled={page===1||query.loading} onPress={()=>setPage(value=>value-1)}/>

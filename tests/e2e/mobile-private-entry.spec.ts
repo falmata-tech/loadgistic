@@ -1,4 +1,4 @@
-import {exercisePublicDirectoryFilters} from './directory-filter-helper';
+import {directoryResultsButton,exercisePublicDirectoryFilters,expandPhoneDirectoryDetails} from './directory-filter-helper';
 import {test,expect} from './browser-test';
 import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 const preview=process.env.EXPO_WEB_BASE_URL||'http://localhost:8084';
@@ -14,14 +14,16 @@ test('Expo discovery and private example map keep business signup reachable at p
   const filters=page.getByTestId('directory-filters');
   await directory.getByRole('button',{name:'Filters (1)',exact:true}).click();await expect(filters.getByRole('heading',{name:'Filters'})).toBeVisible();
   await filters.getByRole('button',{name:'Clear filters',exact:true}).click();
-  await filters.getByRole('button',{name:/^Show results \(/}).click();await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+  await filters.getByRole('button',{name:/^Show results \(/}).click();await directoryResultsButton(directory).click();
   await directory.getByRole('textbox',{name:'Search transporters'}).fill('abebe-owner-operator');await directory.getByRole('button',{name:'Abebe',exact:true}).click();
   await expect(directory.getByRole('link',{name:'View transporter profile'})).toHaveAttribute('href',/transporter\?handle=/);
   const add=directory.getByRole('link',{name:'Add to Network',exact:true});
   await expect(add).toHaveCount(1);
   await expect(add).toHaveAttribute('href','/account?from=capacity');
-  await expect(directory.getByText('Create your network to see live dispatch signals.',{exact:true})).toBeVisible();
-  await directory.getByTestId('directory-fleet-list').getByRole('button').first().click();
+  await expect(directory.getByText('Build your network to see the vehicle updates your partners share.',{exact:true})).toBeVisible();
+  const card=page.getByTestId('directory-provider-card');
+  await expandPhoneDirectoryDetails(card);
+  await card.getByTestId('directory-fleet-list').getByRole('button').first().click();
   const dispatch=directory.getByRole('link',{name:'Dispatch Vehicle',exact:true});
   const checkRestoredDispatch=async()=>{
    const retry=directory.getByRole('button',{name:'Retry',exact:true});
@@ -31,27 +33,31 @@ test('Expo discovery and private example map keep business signup reachable at p
   };
   await expect(dispatch).toHaveAttribute('href','/account?from=capacity');
   await expect(add).toHaveCount(0);
-  await expect(directory.getByText('Live location',{exact:true})).toBeInViewport();
   await page.screenshot({path:info.outputPath('expo-discovery-'+width+'.png')});
   const notice=directory.getByTestId('directory-connect-notice');
-  await expect(directory.getByRole('button',{name:'Live location',exact:true})).toHaveCount(0);
+  await expect(directory.getByRole('button',{name:'Current Location',exact:true})).toHaveCount(0);
   await expect(directory.getByRole('button',{name:'Planned route',exact:true})).toHaveCount(0);
   await expect(notice).toHaveCount(1);
   await expect(notice).toBeInViewport({ratio:1});
-  await expect(notice).toHaveText('This example vehicle is a preview. Your network shows live dispatch signals.');
+  await expect(notice).toHaveText('Capacity, routes and reported locations are shared privately with selected partners.');
+  const expand=directory.getByRole('button',{name:'Expand details',exact:true});
+  await expect(expand).toBeInViewport({ratio:1});
   if(width===320){
-   const expand=directory.getByRole('button',{name:'Expand details',exact:true});
-   await expect(expand).toBeInViewport({ratio:1});
    await page.screenshot({path:info.outputPath('expo-discovery-notice.png')});
-   await expand.click();
-   const collapse=page.getByRole('button',{name:'Collapse details',exact:true});
-   await expect(collapse).toBeInViewport({ratio:1});
-   await expect(page.getByText('Planned route',{exact:true})).toBeInViewport({ratio:1});
-   await page.screenshot({path:info.outputPath('expo-discovery-expanded-320.png')});
-   await collapse.click();
-   await expect(expand).toBeInViewport({ratio:1});
-   await expect(dispatch).toBeInViewport({ratio:1});
   }
+  await expand.click();
+  const collapse=card.getByRole('button',{name:'Collapse details',exact:true});
+  await expect(collapse).toBeInViewport({ratio:1});
+  await expect(card.getByText('Current Location',{exact:true})).toBeInViewport();
+  await expect(card.getByText('Planned route',{exact:true})).toBeInViewport({ratio:1});
+  await expect(card.getByRole('button',{name:'Current Location',exact:true})).toHaveCount(0);
+  await expect(card.getByRole('button',{name:'Planned route',exact:true})).toHaveCount(0);
+  if(width===320){
+   await page.screenshot({path:info.outputPath('expo-discovery-expanded-320.png')});
+  }
+  await collapse.click();
+  await expect(expand).toBeInViewport({ratio:1});
+  await expect(dispatch).toBeInViewport({ratio:1});
   if(width===390){
    const headings=await directory.getByTestId('directory-provider-card').getByRole('heading').allTextContents();
    await dispatch.click();
@@ -65,7 +71,6 @@ test('Expo discovery and private example map keep business signup reachable at p
    await page.goBack();
    await checkRestoredDispatch();
   }else await dispatch.click({trial:true});
-  const card=directory.getByTestId('directory-provider-card');
   await card.getByRole('button',{name:'Transporter details',exact:true}).click();
   await expect(card.getByRole('heading',{name:'Abebe',exact:true})).toBeVisible();
   await card.getByRole('button',{name:'Find transporters',exact:true}).click();

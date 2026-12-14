@@ -147,7 +147,7 @@ export function ProviderTrackingControls({trackingId,trackingMode,trackingSource
   async function submit(event:React.FormEvent<HTMLFormElement>){
     if(cameraStatus){
       event.preventDefault();
-      if(!proof){setError('Take a photo in the app before saving this update.');return;}
+      if(!proof){setError('Take a fresh photo to record loading or unloading.');return;}
       if(proofSubmission.current||refreshing||proofFailure?.refresh||proofFailure?.signIn)return;
       const form=event.currentTarget;
       const body=new FormData(form);

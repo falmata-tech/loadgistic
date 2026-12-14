@@ -49,11 +49,10 @@ test('selected truck feedback stays readable through location denial and refresh
     getCurrentPosition:(_success:unknown,failure:(error:object)=>void)=>failure({code:1,PERMISSION_DENIED:1,TIMEOUT:3,POSITION_UNAVAILABLE:2}),
   }}));
   await page.goto('/?view=private',{waitUntil:'domcontentloaded'});
-  await closeCapacityFilters(page);await selectVisibleVehicle(page);
-  await expect(capacityIdentity(page)).toBeVisible({timeout:30000});
-  await openCapacityFilters(page);await page.getByRole('button',{name:'Use my location',exact:true}).click();
+  await closeCapacityFilters(page);await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
-  await closeCapacityFilters(page);await selectVisibleVehicle(page);
+  await selectVisibleVehicle(page);await expect(capacityIdentity(page)).toBeVisible({timeout:30000});
+  await expect(page.getByTestId('visitor-location-state')).toHaveCount(0);
   const selectedTitle=await page.locator('.capacity-truck-map-marker.selected').getAttribute('aria-label');expect(selectedTitle).toBeTruthy();
   const captures=info.outputPath('map-feedback');
   mkdirSync(captures,{recursive:true});
@@ -103,16 +102,18 @@ test('selected truck feedback stays readable through location denial and refresh
     await retry.click();
     await page.mouse.move(0,0);
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:15000});
-    await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
+    await expect(page.getByTestId('visitor-location-state')).toHaveCount(0);
     await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveAttribute('aria-label',selectedTitle!);
     await assertReadableFeedback(page);
 
     await firstDetail.click();
     await page.getByRole('button',{name:'Close map signal details'}).click();
     await expect(capacityDetails(page)).toHaveCount(0);
-    await openCapacityFilters(page);
-    await expect(page.getByTestId('visitor-location-state')).toBeVisible();
-    // Closing restores the mounted results and the retained location feedback.
+    await closeCapacityFilters(page);
+    await page.getByRole('button',{name:'Back to map',exact:true}).click();
+    await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveCount(0);
+    await expect(page.getByTestId('visitor-location-state')).toContainText('Location permission is blocked');
+    // Leaving vehicle inspection restores the retained viewer-location feedback.
     await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:15000});
     await expect(page.locator('.public-feed-overlay')).toHaveCount(0);
   }finally{
@@ -155,4 +156,26 @@ test('an open Map key leaves the map clear during a viewport refresh',async({pag
     resume();
     await page.unroute(routePattern);
   }
+});
+
+
+test('visitor location returns after vehicle inspection without another location request',async({page},info)=>{
+ test.setTimeout(90000);
+ await page.addInitScript(()=>{const granted=location.hash==='#viewer-geo-granted';(window as any).__viewerGeoCalls=0;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success:any,failure:any){(window as any).__viewerGeoCalls++;if(granted)success({coords:{latitude:9.03,longitude:38.74,accuracy:10}});else failure({code:1,PERMISSION_DENIED:1});}}});});
+ for(const outcome of ['granted','denied']){
+  // A hash-only goto is same-document navigation and does not rerun init scripts.
+  await page.goto('about:blank');await page.goto('/?view=private#viewer-geo-'+outcome);await closeCapacityFilters(page);
+  expect(await page.evaluate(()=>(window as any).__viewerGeoCalls)).toBe(0);
+  await page.getByRole('button',{name:'Use my location',exact:true}).click();
+  const expected=outcome==='granted'?'Location updated':'Location permission is blocked';
+  await expect(page.getByTestId('visitor-location-state')).toContainText(expected);
+  await selectVisibleVehicle(page);await expect(capacityIdentity(page)).toBeVisible();
+  await expect(page.locator('.capacity-visitor-location')).toHaveCount(0);
+  const exit=page.getByRole('button',{name:'Back to map',exact:true});await exit.click({timeout:15000});
+  await expect(page.locator('.capacity-truck-map-marker.selected')).toHaveCount(0);
+  await expect(page.getByTestId('visitor-location-state')).toContainText(expected);
+  await expect(page.getByRole('button',{name:outcome==='granted'?'Refresh my location':'Retry location permission',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).__viewerGeoCalls)).toBe(1);
+  await page.screenshot({path:info.outputPath(`viewer-location-${outcome}-restored.png`),scale:'css'});
+ }
 });

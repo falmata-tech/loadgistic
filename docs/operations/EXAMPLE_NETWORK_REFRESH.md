@@ -42,9 +42,13 @@ in the protected release folder. Use the reviewed UTC timestamp and generation
 ID for every command in the same release. Refresh the evidence and review if
 the planned departures would already have passed at publication.
 
-The selected [generation compiler](../../scripts/prepare-hosted-example-generation.mjs)
-for corrective code 18 requires hosted ledger **345** for apply and scoped recovery,
-after the separately approved migration 345. The historical
+The [generation compiler](../../scripts/prepare-hosted-example-generation.mjs)
+for the clarity, private practice and logistics registration release requires hosted ledger **349** for
+apply and scoped recovery. Capture against that ledger after approved migrations
+346–349 and after managed reviewer test activity has closed. Practice records
+are display scenarios and do not join the approved marketplace example cohort.
+The previously reviewed Android 18 generation stays tied to ledger **345** in
+its preserved packet. The historical
 [corridor compiler](../../scripts/prepare-hosted-example-corridors.mjs) retains its
 **344** execution gate and **327** inspection baseline; it is outside this packet.
 Do not rebind or run it as part of the current generation. Historical packets

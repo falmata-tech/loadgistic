@@ -19,7 +19,7 @@ const text=tree=>tree==null||typeof tree==='boolean'?'':typeof tree==='string'||
 const settle=async()=>{for(let index=0;index<10;index++)await Promise.resolve();};
 const payload=(title,page=1)=>({items:[{key:title,kind:'COMPANY',title,handle:'matching-company',description:'Public freight service',city:'Adama',capacityId:'',matchingTrucks:2}],total:24,page,hasMore:page===1,configurations:[]});
 
-function harness({mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined}={}){
+function harness({width=390,mode='open',verified=true,initialQuery='',blocked=[],business=false,account=false,emptyMap=false,initialFilters,showModeSwitch=false,exampleView=false,session=undefined,onPartnerBack=undefined}={}){
  const currentSession=session===undefined?(mode==='private'?{state:'ACTIVE',user:{role:'CUSTOMER'}}:null):session;
  const hooks=[],effects=[];let cursor=0,effectIndex=0,dirty=false,now=0,nextTimer=0,tree,focusCallback,focusCleanup;
  const timers=new Map(),requests=[],mapLoads=[],navigations=[],routerCalls=[],backHandlers=new Set();
@@ -29,7 +29,7 @@ function harness({mode='open',verified=true,initialQuery='',blocked=[],business=
  const memo=(factory,deps)=>{const index=cursor++,previous=hooks[index];if(!previous||!same(previous.deps,deps))hooks[index]={value:factory(),deps};return hooks[index].value;};
  const react={useState(initial){const index=cursor++;if(!(index in hooks))hooks[index]=typeof initial==='function'?initial():initial;return[hooks[index],value=>{const next=typeof value==='function'?value(hooks[index]):value;if(!Object.is(next,hooks[index])){hooks[index]=next;dirty=true;}}];},useRef(initial){const index=cursor++;return hooks[index]||(hooks[index]={current:initial});},useMemo:memo,useCallback:(callback,deps)=>memo(()=>callback,deps),useEffect(create,deps){const index=effectIndex++,previous=effects[index];if(!previous||!same(previous.deps,deps))effects[index]={deps,create,cleanup:previous?.cleanup,pending:true};}};
  const node=(type,props,key)=>({type,props:props||{},key}),native=Object.fromEntries(['View','Text','ScrollView','Pressable','TextInput'].map(name=>[name,name]));
- native.StyleSheet={create:value=>value};native.Keyboard={dismiss(){}};
+ native.useWindowDimensions=()=>({width,height:844});native.Platform={OS:'android'};native.StyleSheet={create:value=>value,absoluteFill:{position:'absolute',top:0,right:0,bottom:0,left:0}};native.Keyboard={dismiss(){}};
  native.BackHandler={addEventListener:(event,handler)=>{assert.equal(event,'hardwareBackPress');backHandlers.add(handler);return{remove:()=>backHandlers.delete(handler)};}};
  const request=(path,signal,scope)=>new Promise((resolve,reject)=>{requests.push({path,signal,scope,resolve,reject});signal.addEventListener('abort',()=>reject(new Error('Aborted')),{once:true});});
  const visitor={ready:true,snapshot:{foreground:true,capacity:verified?{startedAt:1}:null},controller:{request:(scope,path,_options,signal)=>request(path,signal,scope),touch:async()=>{},clear:async()=>{}}};
@@ -41,14 +41,15 @@ function harness({mode='open',verified=true,initialQuery='',blocked=[],business=
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:0})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked})},'../localization/provider':{useLanguage:()=>({t:message=>message})},'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:currentSession,busy:false})},
   '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/app-link':{AppLink:'AppLink'},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},'../components/app-icon':{AppIcon:'AppIcon'},'../components/CapacityMap':{__esModule:true,default:'CapacityMap'},'../api/http':{apiOrigin:'http://local.test',apiRequest:(path,{signal})=>request(path,signal)},'../api/discovery':discovery,
   '../api/business-workspaces':{loadBusinessCapacity:business?loadBusiness:()=>{throw Error('business-only loader used by visitor Capacity');},loadAccountCapacity:account?loadAccount:()=>{throw Error('account-only loader used by visitor Capacity');}},'../api/response':{ApiError:class ApiError extends Error{}},'../hooks/foreground-refresh':{useForegroundRefresh:()=>{}},'../hooks/account-query':{useAccountQuery:()=>({data:null})},
-  '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{LoadingBar:'LoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
+  '../components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'../../../../src/lib/broker-saved-lanes.js':{savedLaneFilters},'../components/discovery-filters':{DiscoveryFilters:'DiscoveryFilters'},'../components/results-drawer':{ResultsDrawer:'ResultsDrawer'},'../../../../src/lib/vehicle-configurations':{VEHICLE_CONFIGURATIONS:[]},'../components/discovery-results':{DiscoveryResults:'DiscoveryResults'},'../components/loading-bar':{MapLoadingBar:'MapLoadingBar'},'../../../../src/lib/platform-copy.js':{capacityIntroduction},'../../../../src/lib/transporter-search.js':searchContract,'../api/public-capacity':{loadCapacity:load,loadSharedCapacity:load}
  };
- imports['../components/ui']={Title:'Title',Copy:'Copy',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
+ imports['../components/ui']={Title:'Title',Copy:'Copy',LoadingSkeleton:'LoadingSkeleton',palette:{blue:'#155eef',ink:'#0b1d3a',surface:'#fff',controlBorder:'#7b8da6',border:'#d7dfeb',borderSoft:'#e5eaf1',muted:'#526375'}};
+ imports['../components/practice-entry']={PracticeEntry:'PracticeEntry'};
  imports['../components/business-documents']={BusinessDocuments:'BusinessDocuments'};
  imports['../navigation/destinations']=navigation;
  imports['../map/capacity-refresh']=capacityRefresh;
  const source=ts.transpileModule(readFileSync(new URL('../src/screens/capacity.tsx',import.meta.url),'utf8')+'\nexports.TestCapacity=Capacity;',{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
- const exports={};new Function('require','exports','setTimeout','clearTimeout',source)(name=>{assert.ok(name in imports,'Unexpected dependency '+name);return imports[name];},exports,clock.setTimeout,clock.clearTimeout);
+ const exports={};new Function('require','exports','setTimeout','clearTimeout','requestAnimationFrame',source)(name=>{assert.ok(name in imports,'Unexpected dependency '+name);return imports[name];},exports,clock.setTimeout,clock.clearTimeout,callback=>callback());
  const props={initialQuery,onPartnerBack,initialMode:mode,initialFilters:initialFilters??{provider:'chosen-company',truck:truck.id,status:'EMPTY'},showModeSwitch,exampleView,...(business?{business:{workspaceId:'7c2cc023-fec4-418b-a594-9537ccffc34f',scopeKey:'synthetic-actor:synthetic-workspace',request:async()=>{}}}:{}),...(account?{account:{scopeKey:'synthetic-actor',request:async()=>{},networkHref:'/network'}}:{})};
  const render=()=>{for(let pass=0;pass<10;pass++){dirty=false;cursor=effectIndex=0;tree=exports.TestCapacity(props);for(const effect of effects)if(effect.pending){effect.pending=false;effect.cleanup?.();effect.cleanup=effect.create();}if(!dirty)return tree;}throw Error('Unsettled screen');};
  return{render,clock,requests,mapLoads,navigations,routerCalls,visitor,backHandlerCount:()=>backHandlers.size,pressBack:()=>[...backHandlers].at(-1)?.()??false,blur:()=>focusCleanup?.(),focus:()=>{focusCleanup=focusCallback?.();},close(){for(const effect of effects)effect.cleanup?.();}};
@@ -151,11 +152,11 @@ test('a selected account with restrictive private vehicle filters offers filter 
 test('private filtered, provider-account and public empty maps keep their separate outcomes',async()=>{
  for(const options of [
   {mode:'private',business:true,emptyMap:true,initialFilters:{status:'EMPTY'},message:'No matching available vehicles.',action:null},
-  {mode:'private',account:true,emptyMap:true,initialFilters:{},message:'No vehicles are shared with this account yet.',action:'Open Network'},
+  {mode:'private',account:true,emptyMap:true,initialFilters:{},message:'No vehicles are shared with this account yet.',action:'Manage partners'},
   {mode:'open',emptyMap:true,initialFilters:{},message:'No matching available vehicles.',action:null}
  ]){
   const view=harness(options);try{view.render();await settle();const tree=view.render();assert.ok(text(tree).includes(options.message));
-   const action=find(tree,node=>node.type==='Pressable'&&['Find transporters','Open Network'].includes(text(node)));
+   const action=find(tree,node=>node.type==='Pressable'&&['Find transporters','Manage partners'].includes(text(node)));
    assert.equal(action?text(action):null,options.action);if(options.action){action.props.onPress();assert.deepEqual(view.navigations,['/network']);}
   }finally{view.close();}
  }
@@ -300,5 +301,20 @@ test('partner Dispatch returns to its source after closing an open search first'
   view.blur();
   view.render();
   assert.equal(view.pressBack(),false);
+ }finally{view.close();}
+});
+
+for(const width of [320,1024])test(`native ${width}px search isolates only a covered map and restores its accessibility`,async()=>{
+ const view=harness({width});try{
+  let tree=view.render();await settle();tree=view.render();const items=map(tree).props.items;
+  open(tree);tree=view.render();
+  let surface=find(tree,node=>node.props.testID==='dispatch-map-surface');
+  assert.equal(surface.props.accessibilityElementsHidden,width<690);
+  assert.equal(surface.props['aria-hidden'],width<690||undefined);
+  assert.equal(surface.props.importantForAccessibility,width<690?'no-hide-descendants':'auto');
+  assert.equal(surface.props.pointerEvents,width<690?'none':'auto');
+  assert.equal(map(tree).props.items,items,'the map and loaded rows survive the focused search');
+  find(tree,node=>node.type==='ResultsDrawer').props.onClose();tree=view.render();
+  surface=find(tree,node=>node.props.testID==='dispatch-map-surface');assert.equal(surface.props.accessibilityElementsHidden,false);assert.equal(surface.props.pointerEvents,'auto');
  }finally{view.close();}
 });

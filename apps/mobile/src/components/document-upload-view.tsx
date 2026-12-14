@@ -5,7 +5,7 @@ import {useLanguage} from '../localization/provider';
 import {Button,Copy,Page,Title,palette} from './ui';
 
 export function DocumentUploadView({title,subject,cancel,busy=false,onClose,children}:PropsWithChildren<{
- title:'Submit a document'|'Submit business licence';subject?:string;cancel:'Cancel'|'Cancel submission';busy?:boolean;onClose:()=>void;
+ title:'Submit document'|'Submit business licence';subject?:string;cancel:'Cancel'|'Cancel submission';busy?:boolean;onClose:()=>void;
 }>){
  const {t}=useLanguage();
  return <Modal visible animationType="none" onRequestClose={onClose}>

@@ -17,7 +17,7 @@ function screen(path, ports) {
     const parsed = ts.createSourceFile(path, readFileSync(new URL(path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const source = ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed, parsed.statements.filter(node => !ts.isImportDeclaration(node))));
     const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText, exports = {};
-    const values = { React, ...hooks, ApiError, useLanguage: () => ({ t: message => message }), useFocusEffect() { }, useCallback: value => value, StyleSheet: { create: value => value }, palette: {}, ...Object.fromEntries(['View', 'Text', 'Pressable', 'Copy', 'Button', 'ErrorText', 'ConfirmationButton', 'AppIcon', 'Field', 'LoadingSpinner'].map(key => [key, key])), ...ports };
+    const values = { React, ...hooks, ApiError, useLanguage: () => ({ t: message => message }), useFocusEffect() { }, useCallback: value => value, StyleSheet: { create: value => value }, palette: {}, ...Object.fromEntries(['View', 'Text', 'Pressable', 'Copy', 'Button', 'ErrorText', 'ConfirmationButton', 'AppIcon', 'Field', 'LoadingSpinner','LoadingSkeleton'].map(key => [key, key])), ...ports };
     new Function(...Object.keys(values), 'exports', code)(...Object.values(values), exports);
     return (component, props) => { si = ri = 0; return exports[component](props); };
 }

@@ -126,11 +126,11 @@ test('providers and Company drivers save private account phones even with limite
         await form.getByLabel('Account phone').fill('+251900123457');
         let unblock!:()=>void;
         const held=new Promise<void>(resolve=>{unblock=resolve;});
-        const dropBeforeWrite=async(route:import('playwright-core').Route)=>{
+        const timeoutBeforeWrite=async(route:import('playwright-core').Route)=>{
           if(route.request().method()==='GET'){await route.continue();return;}
-          await held;await route.abort();
+          await held;await route.fulfill({status:408,json:{error:'Request timeout'}});
         };
-        await page.route(endpoint,dropBeforeWrite);
+        await page.route(endpoint,timeoutBeforeWrite);
         try{
           await form.getByRole('button',{name:'Save account details'}).click();
           await expect(form.getByLabel('Account phone')).toBeDisabled();
@@ -145,7 +145,7 @@ test('providers and Company drivers save private account phones even with limite
         await expect(form.getByText('The saved details differ from your draft.',{exact:true})).toBeVisible();
         await expect(form.getByLabel('Account phone')).toHaveValue('+251900123457');
         await form.getByRole('button',{name:'Resume draft'}).click();
-        await page.unroute(endpoint,dropBeforeWrite);
+        await page.unroute(endpoint,timeoutBeforeWrite);
         expect((await service.from('profiles').select('phone').eq('id',identity.id).single()).data?.phone).toBe('+251900123456');
 
         let delivered=0;
@@ -157,7 +157,7 @@ test('providers and Company drivers save private account phones even with limite
         await page.route(endpoint,dropAfterWrite);
         await form.getByRole('button',{name:'Save account details'}).click();
         await form.getByRole('button',{name:'Check saved details'}).click();
-        await expect(form.getByRole('status')).toHaveText('Account details saved.');
+        await expect(form.getByRole('status')).toHaveText('Your saved details match this draft.');
         await page.unroute(endpoint,dropAfterWrite);
         expect(delivered).toBe(1);
         expect((await service.from('profiles').select('phone').eq('id',identity.id).single()).data?.phone).toBe('+251900123457');
@@ -227,10 +227,10 @@ test('a verified broker chooses only the business username and opens the private
   expect(before.error).toBeNull();expect(before.data.username_chosen).toBe(false);
   await page.goto('/signup?audience=BUSINESS');
   await expect(page).toHaveURL(url=>url.pathname==='/workspaces'&&url.searchParams.get('start')==='business');
-  await expect(page.getByRole('heading',{name:'Create a freight broker or enterprise workspace'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Create a logistics workspace'})).toBeVisible();
   await expect(page.getByRole('textbox',{name:'Username',exact:true})).toHaveCount(0);
-  await page.getByLabel('Account name',{exact:true}).fill('Synthetic Freight Desk');
-  const field=page.getByRole('textbox',{name:'Workspace username',exact:true});
+  await page.getByLabel('Business name',{exact:true}).fill('Synthetic Freight Desk');
+  const field=page.getByRole('textbox',{name:'Business username',exact:true});
   await field.fill('sheger-freight-network-01');
   let createPosts=0;
   page.on('request',request=>{if(new URL(request.url()).pathname==='/api/business-workspaces'&&request.method()==='POST')createPosts++;});
@@ -246,7 +246,7 @@ test('a verified broker chooses only the business username and opens the private
   const identityAfterConflict=await db.rpc('user_username_state',{actor_user_id:id});expect(identityAfterConflict.error).toBeNull();
   expect(identityAfterConflict.data).toMatchObject({username:before.data.username,username_chosen:before.data.username_chosen});
   await page.getByRole('button',{name:'Resume draft',exact:true}).click();
-  await expect(page.getByLabel('Account name',{exact:true})).toHaveValue('Synthetic Freight Desk');
+  await expect(page.getByLabel('Business name',{exact:true})).toHaveValue('Synthetic Freight Desk');
   await expect(field).toHaveValue('sheger-freight-network-01');await expect(field).toBeEnabled();
   await field.fill('@'+handle.toUpperCase());await expect(field).toHaveValue(handle);
   const saving=page.waitForResponse(r=>r.url().endsWith('/api/business-workspaces')&&r.request().method()==='POST');
@@ -260,7 +260,7 @@ test('a verified broker chooses only the business username and opens the private
   await expect(privateNetwork).toBeVisible();
   await expect(privateNetwork).toContainText('Submit all three business documents for review to activate your network.');
   await expect(privateNetwork).not.toContainText('Submit your freight broker licence to activate your network.');
-  await privateNetwork.getByRole('button',{name:'Submit a document',exact:true}).click();
+  await privateNetwork.getByRole('button',{name:'Submit document',exact:true}).click();
   const upload=page.getByRole('dialog',{name:'Business documents',exact:true});
   // This entry-only fixture has no private owner name yet. Choose the business
   // licence explicitly; missing-name recovery for Owner ID is a separate task.
@@ -296,12 +296,12 @@ test('a verified broker chooses only the business username and opens the private
   });
   await businessAccount.getByRole('button',{name:'Edit workspace details'}).click();
   const edit=page.getByRole('dialog',{name:'Edit workspace details'});
-  await edit.getByLabel('Account name').fill('Updated Synthetic Freight Desk');
+  await edit.getByLabel('Business name').fill('Updated Synthetic Freight Desk');
   await edit.getByRole('button',{name:'Save changes'}).click();
   await expect(edit.getByRole('alert')).toHaveText('This workspace changed. Refresh before saving.');
   await expect(edit.getByRole('button',{name:'Save changes'})).toBeDisabled();
   await edit.getByRole('button',{name:'Refresh',exact:true}).click();
-  await expect(edit.getByLabel('Account name')).toHaveValue('Updated Synthetic Freight Desk');
+  await expect(edit.getByLabel('Business name')).toHaveValue('Updated Synthetic Freight Desk');
   await expect(edit.getByRole('button',{name:'Save changes'})).toBeEnabled();
   await edit.getByRole('button',{name:'Save changes'}).click();
   await expect(edit).toHaveCount(0);

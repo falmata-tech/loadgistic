@@ -1,6 +1,56 @@
 # Loadgistic handoff for the dedicated marketing agent
 
-Baseline refreshed December 10, 2026. The published website uses `81a4b086` (Netlify deploy `6b1ac3d4ffda0dd0e856c1e4`, ready and locked) and the Discover Transporters and Dispatch Vehicles labels below. Android 1.4.1/code 17 is available on Internal; selected Closed Alpha testers in Ethiopia and the United States still receive 1.4.0/code 16. A corrective code 18 batch is being prepared and is not yet released. Check [release progress](../PROGRESS.md) and the actual Play-installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
+Local December 13 full-copy extension is under review; it is not live or in the
+installed Android release. Use **@username**, **Current route**, **Planned route**
+and **Manage partners** consistently. Future space is a transporter's estimate,
+not a confirmed booking or loaded cargo. **Email verified** confirms email only.
+**Submit document** sends evidence for review; it does not approve it. **On Duty**
+does not mean a vehicle has free space. Discovery exposes basic public profiles
+and preferred coverage; operational capacity and reported locations are private.
+Consult the [full review](FULL_EXPERIENCE_AUDIT_20261213.md) before recording the
+changed screens. Existing public positioning and release evidence remain below.
+
+On first use, both clients ask the signed-in person to accept the current
+content rules before sharing. A failed policy read offers Retry; a failed save
+retains their checked agreement. Native acceptance stays disabled until the
+current account's policy is loaded. Sign out and account deletion remain
+available without accepting. Capture these as ordinary recovery states, never
+as document approval or a completed transporter registration.
+
+Username guidance distinguishes business usernames (3–60 English letters,
+numbers, underscores or hyphens) from personal/provider usernames (2–64).
+Names remain multilingual. A copied leading @ is normalized before the web
+input length cap, preserving the full valid username. These are existing
+identifier rules; the local copy/UI repair does not rename any account.
+
+Local December 13 extension: polished sign-in, a conventional stake-body vehicle
+scene, clearer browser/Android installation choices and phone Map/Results tasks
+are locally qualified with directory migration 347. These are **not on live web or
+Android 18**. The current [readiness review](READINESS_REVIEW_20261213.md) and
+[asset provenance](MARKETING_ASSETS.md) identify active previews and superseded
+art. Film only the actual reviewed source/version; generated art is illustrative,
+not customer footage or a fabricated app interface. Phone results and full
+provider details now open by choice, with a compact selection on the map.
+Dispatch's viewer-location action belongs to exploring the map; it reappears
+with its saved feedback after leaving a selected vehicle. During inspection,
+show the vehicle's own location and route controls. Verified transporter setup
+keeps the focused setup form without a redundant guest Sign in action.
+
+Local December 12 addition: the About/signup narrative and reviewed coordination
+art are prepared on the clarity branch, **not released**. About now explains
+partner discovery, private dispatch, fleet/driver coordination and agreed
+Tracking through the Logistics providers and Transporters tabs. The benefits, privacy notes and setup
+requirements come from `src/lib/platform-copy.js`. Use
+[the local review](ABOUT_SIGNUP_REVIEW_20261212.md) to distinguish previews from
+live screenshots. Marketing art must pass the full-image and rendered-crop
+review in AGENTS.md; show actual app captures for Loadgistic interfaces, never
+invented UI, fake verification badges or unsupported performance claims.
+
+Baseline reconciled December 12, 2026. The December 11 closeout records main/live `5cd7025e` (Netlify deploy `6b1b9e5b7976673aee4d6cb9`, ready and locked) and schema 345. Android 1.4.2/code 18 is available on Internal; a refreshed Play Console check on December 12 also confirms it is available to selected Closed Alpha testers. The release retains Ethiopia and the United States and the existing tester list. Check [release progress](../PROGRESS.md) and the actual installed version before filming. Capacity and marketplace data simulators are stopped; existing examples remain illustrative, and phone/GPS simulation is separate. Use this handbook as a walkthrough and shot list. The running screen and its saved result are the source for the final script.
+
+The [December 12 clarity review](CLARITY_REVIEW_20261212.md) is a separate local batch. Its new recovery presentation, wording and migration 346 are not part of the released binary or website. Dated local-qualification notes below retain their original evidence limits; use the current baseline above to establish release status.
+
+In that local clarity candidate, **En route** names the same shipment stage on web and Expo. Restoring a retired vehicle returns it to Draft. If its saved vehicle details reopen, use **Back to vehicles**, then **Active vehicles** to return to the roster; this return action stays available after the last retired vehicle is restored. A failed read after a saved change keeps its draft or reason for review. Use **Refresh** to load the saved result without repeating the action.
 
 **For the marketing agent.** Read this guide for product, access and capture context. The owner’s campaign brief supplies the actual assignment, desired deliverables and distribution. Learn the audience’s work in the app before writing a script. Use the walkthroughs to reproduce the relevant scene in the correct role, then show the owner what the scene can support.
 
@@ -11,12 +61,19 @@ is the source for the submitted discovery, fleet-management, private-capacity
 and dispatch narrative. The branded network graphic is an illustration; the
 four phone screenshots show real Android UI. Google Play Console confirms the
 listing update published December 10; tester-facing propagation remains unconfirmed.
-The four selected screenshots retain their code 16 capture provenance. Internal17
-is a separate app release; keep Closed 16 and any future18 distinct in filming
-notes. See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
+The four selected screenshots retain their code 16 capture provenance. The
+installed code 18 release passed a separate screen-parity check; do not relabel
+the original captures. Recheck affected screens before any later publication.
+See the [listing readback](PLAY_LISTING_REVIEW_20261210.md).
+
+The [candidate Play copy](../../resources/marketing/google-play/drafts/next-release/listing-en-US.copy.json)
+uses the same audience split as About. Check the current installed candidate
+before promoting this draft. The Dispatch preview heading and description
+changed, so its older screenshot needs a current installed-app capture.
 
 
-### Returning-phone recovery — corrective code 18 is not yet released
+
+### Returning-phone recovery — released in code 18
 
 Play 17 identity and one private notification delivery/tray/tap check passed.
 Fresh QA17 background GPS, current-route cargo and Loading/Unloading camera
@@ -25,17 +82,18 @@ returning-phone login on Play 17 could not reconnect after an earlier device
 replacement. It is an ordinary-user recovery defect, not a QA-only problem;
 do not advertise Play 17 background reporting as fully accepted.
 
-The corrective batch prepares a focused **Connect this phone** confirmation and
+The corrective release adds a focused **Connect this phone** confirmation and
 short blue recovery banner with retry, plus a narrow database history fix.
 Automatic/background startup cannot silently replace another phone. Source,
-permission, consent, privacy and Tracking rules remain. Do not film this local
-recovery flow as live until the exact API/database and installed code 18 release
-are qualified. No code 18 version bump, completed build, CI or upload is claimed.
+permission, consent, privacy and Tracking rules remain. The exact Play-installed
+code 18 passed returning-phone recovery, normal logout/re-login, background
+privacy, the approved private notification delivery and camera/private-preview
+acceptance recorded in the release closeout. It is a different binary from 17.
 
 Keep the published descriptions and four accurate screenshots, with new parity
-review where screens change; do not relabel old captures. Intended delivery is
-qualified web/API/database first, Internal 18 update/re-login/reconnect checks,
-then the same bundle to Closed Alpha. Preserve Ethiopia/US, the roster and
+review where screens change; do not relabel old captures. Delivery completed
+with qualified web/API/database first, Internal 18 acceptance and the same
+bundle on Closed Alpha. Preserve Ethiopia/US, the roster and
 continuous Closed enrollment. Emulator tests do not establish physical reception,
 battery life or OEM behavior. The example-only marketing staff role stays deferred.
 
@@ -44,18 +102,24 @@ battery life or OEM behavior. The example-only marketing staff role stays deferr
 
 **Plan freight with your transporters. Keep your customers informed.**
 
-Loadgistic helps licensed freight brokers and enterprise shipping teams discover transport providers, build a private network, see which partner vehicles have space on the routes they need, and follow shipments once the parties agree on the work. Fleet operators and independent drivers share updates with the partners they choose. At each handoff, show who acts, what the next person learns, and what stays private.
+Loadgistic helps logistics providers find transporters, compare the space
+partners share privately and follow agreed shipments. For self-managed drivers,
+owner-operators and fleet operators, it gives them a place to show where they
+work and share updates with the businesses they choose. Lead with the audience’s
+job and show how it plays out on screen. For a broker, forwarder or 3PL, start
+with covering a customer load. For a transporter, start with showing where they
+work or finding the right vehicle in their fleet.
 
 | Audience | Their work | A concrete outcome to show |
 | --- | --- | --- |
-| Licensed freight broker | Find a vehicle for a customer shipment or make better use of a regular corridor. | Find a trusted partner’s vehicle with reported space, confirm fit, and start Tracking for the agreed shipment. |
-| Enterprise shipping team | Coordinate repeat shipments with several transport providers and keep colleagues informed. | Build a private network, give team members the access they need, and monitor shipment progress together. |
+| Logistics provider | Arrange freight for clients as a broker, forwarder or third-party logistics team. | Find a partner’s vehicle with reported space, agree on the work, and share shipment progress with a client. |
 | Fleet operator | Manage vehicles, assign drivers, and set who can see what. | Assign one driver to a vehicle, confirm readiness, share that vehicle with a partner, and review shipment progress. |
-| Independent driver | Manage their own vehicle, advertise the routes they serve, and update partners from their phone. | Report space for a journey, publish a preferred corridor, and update an accepted shipment. |
+| Self-managed driver | Run a vehicle they have permission to use and manage their own work. | Show the preferred area or route, then share space for a current trip with a selected partner. |
+| Owner-operator | Run a vehicle they own or are financing. | Show their vehicle and service area, share trip updates and follow delivery with the shipment owner. |
 | Employed fleet driver | Drive the vehicle the fleet assigned and update the work they are allowed to handle. | Open the assigned vehicle, share the selected location source, and record loading or unloading for the assigned shipment. |
 | Recipient or customer | Follow one shipment the owner shared. | Verify access and see permitted progress without seeing the dispatch network. |
 
-Private collaboration is the story. Use **Transport Network**, **Discover Transporters**, **Dispatch Vehicles**, **Tracking**, and **Vehicle capacity profile** where the app uses them. In general copy use **vehicle**, **fleet operator**, **independent driver**, **transport provider**, and **shipment owner**. Keep specific configuration names such as **Medium Box Truck** and **Heavy Rigid Stake Body Truck** when describing a vehicle. Use “self-managed driver” or “owner-operator” when an internal distinction matters. Keep campaign stories region-neutral unless the brief calls for a local campaign. City names from the actual map can remain in a real demo. Use full weekday and month on date overlays, a 12-hour clock with clear AM or PM, and the displayed time zone when relevant. Review English, Afaan Oromo, Amharic, and Somali text in the actual layout.
+Private collaboration is the story. Use **Transport Network**, **Discover Transporters**, **Dispatch Vehicles**, **Tracking**, and **Vehicle capacity profile** where the app uses them. Speak to **Logistics providers** and **Transporters**. Name the equipment accurately, such as a cargo van, pickup or **Medium Box Truck**. Use **vehicle** for controls and records shared by all configurations. Existing enterprise workspaces can appear in compatibility walkthroughs. Keep campaign stories region-neutral unless the brief calls for a local campaign. City names from the actual map can remain in a real demo. Use full weekday and month on date overlays, a 12-hour clock with clear AM or PM, and the displayed time zone when relevant. Review English, Afaan Oromo, Amharic, and Somali in the actual layout.
 
 Loadgistic provides discovery, permissioned capacity information, and tracking. Space is the transporter’s estimate, not a fit or booking guarantee. Tracking follows an agreement. Public capacity is an example preview. The live product does not run a public load board, match or sell loads automatically, collect freight payment, hold escrow, handle claims or insure shipments. Verify rollout evidence before advertising native push, background phone tracking, physical trackers or any connected external service. A document badge covers that specific current reviewed evidence.
 
@@ -82,6 +146,14 @@ accounts** in Account and carries the choice across Discover, Dispatch, Featured
 and partner lists. Leave examples visible when rehearsing a populated fixture.
 Active Tracking and existing connections keep their saved state. Confirm the
 control in the actual capture target before recording it.
+
+**Practice workspace** is a private, read-only introduction for a signed-in
+customer. Its sample partners, vehicles and Tracking records are separate from
+the managed example accounts in Discover and Dispatch. Use **Hide practice
+examples** to remove its prompts from normal work and reopen it from Account to
+show them again. Practice is appropriate for illustrating what a saved record
+looks like. Use a qualified local test account for demonstrations of publishing,
+sharing, dispatching or updating a shipment.
 
 Open `/login` or **Sign in**, enter the selected fixture’s local email, request the code, open the matching new message in Mailpit, then enter that code in the app. The code is newly issued each time. Use normal email sign-in. The optional local fixture-password path is behind an explicit development flag and is unnecessary for filming. The maintained setup also supports alternate alias mappings. If a listed address fails, verify the local fixture mapping or create a scoped synthetic account rather than retrying different real identities.
 
@@ -126,11 +198,36 @@ to. Verify publication before describing these local changes as live.
 
 ### 1. Public discovery and product entry
 
-The public desktop Discover tab opens with **Discover transporters and their vehicles. Build your private dispatch network.** Its supporting text is: “Explore fleet operators, independent drivers and owner-operators—their vehicles, service areas and reviewed documents. Connect to see the capacity, availability, routes and locations they share with you—so you can choose the right vehicle for each load and keep your customers moving.” Discovery introduces potential partners and their published service coverage; private dispatch helps an authorized business work with the operational information those partners choose to share.
+The local release candidate opens public desktop Discovery with **Find
+transporters for the freight you move**. Visitors compare fleet operators,
+owner-operators and independent drivers by published equipment and service
+coverage. A connection makes it possible for a transporter to share selected
+operational information with an eligible business.
 
-The public Dispatch preview opens with **Dispatch the right vehicle for your customers**. Its supporting text is: “See what your private dispatch network could look like. Explore vehicle space, routes and reported locations on this example map, then sign in to connect your transporters and build yours.” Use the existing **Sign in** entry or selected-vehicle **Dispatch Vehicle** action; do not add a second competing signup call to action.
+The public Dispatch preview opens with **Find space for your next load**. The
+intro labels the map as an example and invites the visitor to sign in to build
+their own dispatch network. Use the existing **Sign in** entry or selected
+**Dispatch Vehicle** action. Actual dispatch depends on the partner’s shared
+estimate and their agreement on the work.
 
-About tells the same deeper story on web and Android through three audience tabs. Brokers and enterprises move from finding partners through business verification, private team dispatch and current versus future space estimates, then agreed Tracking, customer links and shipment-specific Support. Independent drivers and owner-operators describe their coverage, choose customers and sharing, keep current space/photos separate from one future reserved estimate, control phone or compatible GPS location precision, and report shipment progress and fresh handover proof. Fleet operators organize a roster or map, assign drivers and permissions, set operation and vehicle coverage, manage selected or exclusive customer sharing, and coordinate vehicle signals and shipment handover. Optional profile-document reviews build trust; additional vehicles require the separate ownership or operating-authority review. Business networks require current approved owner ID, business licence and location proof.
+Say **truck** in a truck story or for equipment that is a truck. Use **trucks
+and vans** to introduce the mixed freight fleet, and name the real configuration
+when it matters, such as **Box Truck**, **Cargo Van** or **Pickup**. Choose
+**vehicle** for a group or action that applies to every configuration, including
+**Dispatch Vehicles**, **Add vehicle**, filters, counts and identifiers.
+
+About gives logistics providers and transporters their own sections on web and
+Android. Logistics providers include freight brokers, forwarders and 3PL teams
+coordinating customer freight. Show them how to find partners, evaluate shared
+space before agreeing on work, and follow each shipment. Under Transporters,
+choose **Self-managed drivers**, **Owner-operators** or **Fleet operators**.
+A self-managed driver shows where they work and chooses who sees their updates.
+An owner-operator lists a truck or van they own and shares space on planned work.
+A fleet operator manages vehicles and drivers and chooses what each connected
+business sees. These stories use the same transporter account setup and the
+existing vehicle-use evidence. Use the correct current business verification
+requirements for access to private dispatch. Existing enterprise accounts and
+shipment recipients remain supported in the product.
 
 About has no inline install buttons. Installation is a navigation task: use the desktop rail or the phone **More** menu for **Get it on Google Play**. Keep future-route space framed as an estimate, confirm load details with the transporter, and describe reviewed documents as information for assessing a provider. Compatible GPS setup is assisted; browser availability does not promise native background tracking or notification behavior.
 
@@ -194,6 +291,15 @@ For a brokerage repeating a search, apply the route, provider, capacity or proof
 | Edit provider profile | Web `/app/company-page`; mobile owner Account → `/profile`. | Update public description, branding/media, base, contact publication and published portfolio within the normal forms. Inspect as a visitor. Do not treat private profile fields or documents as public assets. |
 | Run an independent driver day | Home → open a saved **Current capacity**, preferred coverage, or **Location** signal → **Edit** → save → reopen the signal on the map. Open **Tracking** for shipment updates and proof. | Use an independent provider who is also the current driver. **Who can see it?** explains the private audience. The approximate location area uses the same translucent blue outline and fill as Dispatch Vehicles. Use **Network** for partner permissions and **Manage vehicles** from the desktop navigation or mobile More menu when the role supports it. |
 | Run an employed driver day | Driver Home → open the assigned vehicle’s permitted signal → review → edit or confirm duty → **Tracking** → exact assigned shipment. | Show the saved result that the fleet manager or business can see. The fleet account retains publication, profile and team management. A driver without Capacity publishing authority uses **Duty status** and can have separate Tracking permission. |
+
+For a disconnected-phone training scenario, have the assigned driver refresh
+the approximate location in the browser and show the new update time. Confirm
+that the chosen shipment receives the location under its existing Tracking
+agreement before showing that update to a viewer.
+
+For a preferred-route recovery demonstration, show the selected cities and
+vehicle scope still in the web profile editor. After refreshing an uncertain
+save, wait for the latest-routes confirmation before using **Resume draft**.
 
 After a Loading or similar relevant event, follow the **Review available space** task if present. Capture the task reaching the fleet manager when the driver cannot edit Capacity, or reaching the independent driver directly. The transporter confirms the new estimate. The app does not calculate remaining space from the shipment status alone.
 
@@ -350,7 +456,8 @@ For the coordinated 1.4.0 release, confirm the installed app version before
 recording photo evidence. Android 1.3.2 cannot complete the new capture-challenge
 workflow after the backend upgrade. During a Play review gap, use the tested web
 camera flow; do not imply that refreshing the old app enables it. Pilot drivers
-must install the available Closed 1.4.0 release before live operations. Internal
+must install the current available Closed release (1.4.2/code 18 at this review)
+before live operations. Internal
 allowlisting does not automatically enroll or update a Closed tester. This
 compatibility finding follows the old client and new server source; it is not a
 claim that every old-client workflow was retested on an installed device.
@@ -403,14 +510,20 @@ Capture no raw credentials, codes, invites, customer phone numbers, private file
 When workspace creation, document submission or starting Support cannot confirm
 the saved result, use the screen's refresh/check action before repeating the
 write. The draft stays available while the app checks for the saved record.
+For an interrupted web Support reply, open the saved conversation in a separate
+tab while keeping the original draft. In Account details, a matching readback
+confirms that the latest saved information agrees with the draft.
+When recording a past chat on mobile, use **Back to past chats** to return to
+its history page. In Admin Records, Back from a related detail first restores
+the originating record and then its searched inventory.
 Changing a document category clears its old attachment and details; select new
 evidence for the new category. These recovery states are useful for training
 pieces, but do not describe them as new transport services.
 
 The business document uploader names the selected business and its `@username`.
-The December 6 local candidate requires all three current business reviews for
+The released business activation policy requires all three current business reviews for
 brokers and enterprise shippers, while transporter document reviews remain
-optional. This policy is not a claim that the held candidate is already live.
+optional. The additional-Live-vehicle authority safeguard is separate.
 Existing agreed Tracking and Support stay accessible while documents are updated.
 Keep that identity visible when explaining which workspace is being verified.
 

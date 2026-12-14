@@ -47,7 +47,7 @@ test('Capacity basemap fills the preview workspace without a footer action',asyn
     await page.getByRole('button',{name:'Search transporters',exact:true}).click();
     await expect(page.locator('#capacity-market-search')).toBeVisible();
     await clearTouchTargets(page,'.capacity-people-drawer .capacity-people-search-form button,.capacity-people-drawer .capacity-drawer-heading button');
-    await page.getByRole('button',{name:'Close transporter search',exact:true}).click();
+    await page.getByRole('button',{name:width<=760?'Back to map':'Close transporter search',exact:true}).click();
     await expect(page.getByRole('button',{name:'Need help with transport?',exact:true})).toHaveCount(0);
     await expect(page.locator('.public-assistance-dock,.public-chat-dialog')).toHaveCount(0);
     await page.screenshot({path:info.outputPath(`capacity-full-map-${width}.png`),scale:'css'});

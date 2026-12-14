@@ -8,7 +8,7 @@ import {useAccountQuery} from '../hooks/account-query';
 import {formatDeviceDate} from '../localization/device-date';
 import {useLanguage} from '../localization/provider';
 import {useAccount} from '../session/provider';
-import {Button,Copy,ErrorText,LoadingSpinner,palette} from './ui';
+import {Button,Copy,ErrorText,LoadingSkeleton,palette} from './ui';
 import {WorkspaceTaskHeader} from './workspace-task';
 
 const labels:Record<TrackingActivityView['events'][number]['kind'],string>={
@@ -68,7 +68,7 @@ function TrackingActivityPanel({path,reference,close,recordError}:{path:string;r
   <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
    <ErrorText message={error}/>
    {recordError&&<Copy message="Some tracking activity could not be recorded."/>}
-   {query.loading&&<LoadingSpinner/>}
+   {query.loading&&!query.data&&<LoadingSkeleton layout="list"/>}
    {events?.length===0&&<Copy message="No recent tracking activity."/>}
    {events?.map(event=><View key={event.id} style={styles.event}>
     <Text style={styles.label}>{t(labels[event.kind])}</Text>

@@ -18,6 +18,29 @@ export const palette = {
   successSoft: '#eaf1ff',
 };
 export function LoadingSpinner(props: ActivityIndicatorProps) { const {t}=useLanguage();return <ActivityIndicator {...props} accessibilityLabel={t(props.accessibilityLabel||'Loading…')} color={props.color ?? palette.blue} />; }
+
+export function LoadingSkeleton({accessibilityLabel='Loading…',layout='detail'}:{
+  accessibilityLabel?:string;
+  layout?:'list'|'detail'|'map';
+}) {
+  const {t}=useLanguage();
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={t(accessibilityLabel)} accessibilityState={{busy:true}} aria-busy>
+    <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.skeleton}>
+      {layout==='map'?<View style={styles.skeletonMap}/>:null}
+      {layout==='list'?[0,1,2].map(row=><View key={row} style={styles.skeletonRow}>
+        <View style={styles.skeletonIcon}/><View style={styles.skeletonLines}>
+          <View style={[styles.skeletonLine,styles.skeletonTitleLine]}/>
+          <View style={[styles.skeletonLine,styles.skeletonShortLine]}/>
+        </View>
+      </View>):<View style={styles.skeletonDetail}>
+        <View style={[styles.skeletonLine,styles.skeletonTitleLine]}/>
+        <View style={styles.skeletonLine}/>
+        <View style={[styles.skeletonLine,styles.skeletonShortLine]}/>
+      </View>}
+    </View>
+  </View>;
+}
+
 export function Page({ children,embedded=false,...scroll }: PropsWithChildren<{embedded?:boolean}&Pick<ScrollViewProps,'onLayout'|'onScroll'|'scrollEventThrottle'>>) { return embedded?<View style={{gap:16}}>{children}</View>:<ScrollView {...scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page}>{children}</ScrollView>; }
 export function Title({ children,message }: AppCopy) { const {t}=useLanguage();return <Text accessibilityRole="header" style={styles.title}>{message===undefined?children:t(message)}</Text>; }
 export function Copy({ children,message }: AppCopy) { const {t}=useLanguage();return <Text style={styles.copy}>{message===undefined?children:t(message)}</Text>; }
@@ -45,6 +68,15 @@ export function Button({label,message,onPress,busy=false,disabled=false,secondar
 }
 export function ErrorText({ message }: { message: string }) { const {t}=useLanguage();return message ? <Text accessibilityRole="alert" style={styles.error}>{t(message)}</Text> : null; }
 const styles = StyleSheet.create({
+  skeleton:{gap:8},
+  skeletonRow:{minHeight:64,flexDirection:'row',alignItems:'center',gap:12,padding:12,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:palette.surface},
+  skeletonDetail:{gap:10,padding:16,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:palette.surface},
+  skeletonMap:{height:196,borderWidth:1,borderColor:palette.borderSoft,borderRadius:10,backgroundColor:'#e1e7ef'},
+  skeletonIcon:{height:32,width:32,borderRadius:8,backgroundColor:'#e1e7ef'},
+  skeletonLines:{gap:7,flex:1},
+  skeletonLine:{height:10,borderRadius:4,backgroundColor:'#e1e7ef'},
+  skeletonTitleLine:{width:'64%',height:14},
+  skeletonShortLine:{width:'46%'},
   page:{padding:20,gap:16,paddingBottom:40,flexGrow:1,backgroundColor:palette.canvas},
   title:{fontSize:26,lineHeight:32,fontWeight:'800',color:palette.ink},
   copy:{fontSize:15,lineHeight:23,color:palette.muted},

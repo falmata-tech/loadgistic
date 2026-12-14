@@ -70,7 +70,15 @@ export async function listSupabaseVerificationRequests(user,options={}){
   const {data,error}=await client.rpc('managed_provider_authority_review_context',{actor_user_id:user.id,requested_request_ids:ids});
   if(error)throw managedError('SUPABASE_VERIFICATION_REVIEW_CONTEXT_FAILED',error);
   const byRequest=new Map((data||[]).map(item=>[item.requestId,item]));
-  return {...result,items:result.items.map(item=>({...item,authority_context:byRequest.get(item.id)||null}))};
+  const businessIds=[...new Set(result.items.filter(item=>item.subject_type==='BUSINESS_WORKSPACE'&&item.verification_type==='BUSINESS_LICENSE').map(item=>item.subject_id))];
+  const registrations=new Map(await Promise.all(businessIds.map(async workspaceId=>{
+    const registration=await client.rpc('business_logistics_provider_registration',{target_workspace_id:workspaceId});
+    return [workspaceId,registration.error?null:registration.data===true];
+  })));
+  return {...result,items:result.items.map(item=>({...item,
+    authority_context:byRequest.get(item.id)||null,
+    ...(registrations.has(item.subject_id)?{logistics_registration:registrations.get(item.subject_id)}:{})
+  }))};
 }
 
 export async function reviewSupabaseVerification(user,id,status,note=''){

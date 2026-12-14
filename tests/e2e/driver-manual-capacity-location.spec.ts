@@ -109,8 +109,8 @@ test('retired selection stays unselected with owner lock until the assigned driv
   expect((await refreshed).ok()).toBe(true);
   await expect(refresh).toHaveCount(0);
   await page.getByRole('button',{name:'Duty status',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Available',exact:true})).toBeEnabled();
-  await Promise.all([page.waitForURL(url=>url.pathname==='/app/home'&&url.searchParams.get('success')==='Vehicle is On Duty.',{waitUntil:'domcontentloaded',timeout:30_000}),page.getByRole('button',{name:'Available',exact:true}).click()]);
+  await expect(page.getByRole('button',{name:'Go On Duty',exact:true})).toBeEnabled();
+  await Promise.all([page.waitForURL(url=>url.pathname==='/app/home'&&url.searchParams.get('success')==='Vehicle is On Duty.',{waitUntil:'domcontentloaded',timeout:30_000}),page.getByRole('button',{name:'Go On Duty',exact:true}).click()]);
   expect(new URL(page.url()).searchParams.get('success')).toBe('Vehicle is On Duty.');
   await expect(page.locator('.capacity-summary-map-header')).toContainText('Available space',{timeout:15_000});
   const capacity=checked(await db.from('capacities').select('location_source,location_updated_at,availability_geometry,current_route_points_json').eq('vehicle_id',vehicles[0]).order('updated_at',{ascending:false}).limit(1).single());expect(capacity.location_source).toBe('DEVICE_OBSCURED');expect(Number.isFinite(Date.parse(capacity.location_updated_at))).toBe(true);

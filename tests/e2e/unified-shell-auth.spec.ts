@@ -67,7 +67,7 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  }
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
  await header.locator('summary[aria-label="Account"]').click();
- await header.getByRole('button',{name:'Log out'}).click();
+ await header.getByRole('button',{name:'Sign out'}).click();
  await expect(page).toHaveURL(url=>url.pathname==='/',{timeout:30_000});
  await expect(header.getByRole('link',{name:'Sign in'})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'Site navigation'}).getByRole('link',{name:'Network',exact:true})).toHaveCount(0);

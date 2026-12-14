@@ -24,7 +24,7 @@ function page({admin=false,actor=null,authError=null,capacityError=null,workspac
   '@/lib/account-username.js':{usernameOnboardingUrl},'@/lib/auth-flow.js':{localAuthInboxUrl:()=>null},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/public-site-identity':{PublicSiteIdentity:'PublicSiteIdentity'},
   'next/link':{__esModule:true,default:'Link'},'@/components/invite-transporter':{InviteTransporter:'Invite'},'@/lib/network-return-intent.js':networkReturn,'@/lib/partner-workspace.js':{managePartnersHref},'@/components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'@/lib/broker-saved-lanes.js':{savedLaneFilters},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'Feed'},'@/components/private-capacity-entry':{PrivateCapacityEntry:'PrivateEntry'},'@/lib/platform-copy.js':{capacityIntroduction:{}},'@/lib/capacity-filter-values.js':filters,
   '@/lib/seo.js':{publicPageMetadata:()=>({})},'next/navigation':{notFound:()=>{throw new Error('SYNTHETIC_NOT_FOUND');},redirect:path=>{throw new Error(`SYNTHETIC_REDIRECT:${path}`);}},
-  '@/components/business-documents':{BusinessDocuments:'BusinessDocuments'},
+  '@/components/practice-entry':{PracticeEntry:'PracticeEntry'},'@/components/business-documents':{BusinessDocuments:'BusinessDocuments'},
   'lucide-react':{Network:'Network'},'@/components/page-header':{PageHeader:'Header'}
  };
  const exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports, name);return imports[name];},exports);

@@ -24,7 +24,7 @@ export async function POST(request:NextRequest) {
     if((json||expectedAccountId)&&expectedAccountId!==user.id)throw new Error('FORBIDDEN');
     const file=form.get('file');
     await submitVerification(user,{subjectType:text(form,'subjectType'),subjectId:text(form,'subjectId'),verificationType:text(form,'verificationType'),relatedVehicleId:text(form,'relatedVehicleId'),expiresOn:text(form,'expiresOn'),documentName:text(form,'documentName')},file&&typeof file!=='string'?file:null);
-    return json?reply({ok:true,returnTo}):redirectWith(request,returnTo,'success','Verification submitted for review.');
+    return json?reply({ok:true,returnTo}):redirectWith(request,returnTo,'success','Document submitted for review.');
   } catch(error) {
     const message=errorMessage(error);
     if(!json)return redirectWith(request,returnTo,'error',message);

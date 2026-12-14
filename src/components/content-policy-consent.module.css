@@ -1,0 +1,19 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  color: var(--ink);
+  background: var(--surface);
+}
+.dialog > div { gap: 12px; }
+.dialog h2 { margin: 0; font-size: 1.4rem; line-height: 1.2; letter-spacing: -.02em; }
+.dialog p { margin: 0; font-size: .875rem; line-height: 1.55; }
+.dialog :global(.button) { min-height: 44px; white-space: normal; text-align: center; }
+.dialog :global(.support-terms-consent) { min-height: 44px; font-size: .875rem; line-height: 1.5; }
+.dialog :global(.support-terms-links) { flex-wrap: wrap; gap: 10px 20px; }
+.dialog :global(.support-terms-links) a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 420px) { .dialog { padding: 16px; } }

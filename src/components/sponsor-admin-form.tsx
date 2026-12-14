@@ -28,6 +28,6 @@ export function SponsorAdminForm({featureDate,candidates,placement}:{featureDate
     </>:<div className="form-group sponsor-provider"><label htmlFor="sponsor-provider"><Text message="Transporter"/></label><select id="sponsor-provider" name="providerKey" required defaultValue={placement?.provider_key||""}><option value="" disabled><Text message="Choose reviewed transporter"/></option>{candidates.map(item=><option key={item.provider_key} value={item.provider_key}>{item.name} · {item.base_place}</option>)}</select></div>}
     <div className="sponsor-dates"><div className="form-group"><label htmlFor="sponsor-start"><Text message="Starts"/></label><DatePicker id="sponsor-start" name="startsOn"  defaultValue={placement?.starts_on||featureDate} required/></div>
     <div className="form-group"><label htmlFor="sponsor-end"><Text message="Ends"/></label><DatePicker id="sponsor-end" name="endsOn"  defaultValue={placement?.ends_on||featureDate} required/></div></div>
-    <button className="button" name="command" value="SAVE_SPONSOR"><BadgeDollarSign aria-hidden="true"/><Text message="Save"/></button>
+    <button className="button" name="command" value="SAVE_SPONSOR"><BadgeDollarSign aria-hidden="true"/><Text message="Save sponsor"/></button>
   </form>;
 }

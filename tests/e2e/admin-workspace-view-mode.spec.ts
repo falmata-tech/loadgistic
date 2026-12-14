@@ -22,7 +22,7 @@ test('Featured and GPS administration start in view mode and explicit tasks canc
    await page.getByRole('textbox',{name:'Find transport provider'}).fill('BlueLine');
    await page.getByRole('button',{name:'Search',exact:true}).click();
    await page.getByRole('navigation',{name:'Transport providers'}).getByRole('link',{name:'BlueLine Transport PLC'}).click();
-   await page.getByRole('button',{name:'Add GPS device',exact:true}).click();const device=page.getByRole('dialog',{name:'Add GPS device',exact:true});await expect(device.getByRole('combobox',{name:'Demo GPS fixture',exact:true})).toBeVisible();await capture(`gps-registration-task-${width}.png`);await device.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.locator('input[name=imei]')).toHaveCount(0);evidence.gpsCancelRestoredView=true;
+   await page.getByRole('button',{name:'Add GPS device',exact:true}).click();const device=page.getByRole('dialog',{name:'Add GPS device',exact:true});await expect(device.getByRole('combobox',{name:'Configured example GPS device',exact:true})).toBeVisible();await capture(`gps-registration-task-${width}.png`);await device.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.locator('input[name=imei]')).toHaveCount(0);evidence.gpsCancelRestoredView=true;
    evidence.widths.push(width);
   }
   expect(evidence.domainWrites).toBe(0);expect(evidence.errors).toEqual([]);

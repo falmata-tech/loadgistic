@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
  try { const user = await mobileActor(request), body=await mobileBody(request);
   if(row(body).action==='LOADGISTIC')return retiredPlatformCapacityResponse();
-  if(row(body).action==='GRANT'||row(body).action==='NAME')throw new MobileError(410,'EMAIL_CAPACITY_RETIRED','Share with a shipper or broker account in Network.');
+  if(row(body).action==='GRANT'||row(body).action==='NAME')throw new MobileError(410,'EMAIL_CAPACITY_RETIRED','Share with a shipper or broker account in Manage partners.');
   const parsed = command.safeParse(body);
   if (!parsed.success) throw new MobileError(400, 'INVALID_INPUT', 'Check the sharing action.');
   const input = parsed.data;

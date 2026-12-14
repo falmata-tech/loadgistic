@@ -4,7 +4,7 @@ import {router} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
 import {useLanguage} from '../localization/provider';
-import { Button, Copy, ErrorText, Field, palette, LoadingSpinner } from './ui';
+import { Button, Copy, ErrorText, Field, palette, LoadingSkeleton } from './ui';
 import {Choices} from './choices';
 import {DocumentUploadView} from './document-upload-view';
 import {DatePicker} from './date-picker';
@@ -22,7 +22,7 @@ export function BusinessDocuments({workspaceId,canManage,summary=false,verificat
  const required=verificationRequired||activation,review=required&&data?businessVerificationReview(data):null;
  const ready=Boolean(activation&&review?.approved&&!query.error&&!invalid&&!query.loading&&!query.refreshing);
  useEffect(()=>{if(ready)void onApproved?.();},[ready,onApproved]);
- return <View style={[styles.panel,activation&&styles.activation]}><ErrorText message={query.error||invalid}/>{query.loading&&<LoadingSpinner/>}
+ return <View style={[styles.panel,activation&&styles.activation]}><ErrorText message={query.error||invalid}/>{query.loading&&!query.data&&<LoadingSkeleton layout="list"/>}
   {activation&&<Text accessibilityRole="header" style={styles.heading}>{t('Activate your dispatch network')}</Text>}
   {!!data&&!summary&&<View style={styles.identity}><Text style={styles.name}>{data.name}</Text><Text style={styles.handle}>@{data.handle}</Text></View>}
   {review?<View accessibilityLiveRegion="polite" style={styles.checklist}><Text accessibilityRole="header" style={styles.label}>{t('Required business documents')}</Text>{review.requirements.map(item=><View key={item.type} testID={`business-document-${item.type}`} style={styles.requirement}>
@@ -75,9 +75,9 @@ function Submit({data,reload}:{data:BusinessDocumentsView;reload:()=>Promise<boo
   setOpen(false);setType('');setName('');setExpiry('');selection.setFile(null);setError('');
  }
  if(!open)return <View style={{gap:12}}><ErrorText message={error}/>{!!notice&&<Copy>{notice}</Copy>}
-  {allowed.length||readback?<Button message="Submit a document" onPress={()=>{setOpen(true);setNotice('');}}/>:<Copy message="No documents to submit"/>}
+  {allowed.length||readback?<Button message="Submit document" onPress={()=>{setOpen(true);setNotice('');}}/>:<Copy message="No documents to submit"/>}
  </View>;
- return <DocumentUploadView title="Submit a document" subject={[data.name,data.handle?'@'+data.handle:''].filter(Boolean).join(' · ')} cancel="Cancel" busy={busy} onClose={close}>
+ return <DocumentUploadView title="Submit document" subject={[data.name,data.handle?'@'+data.handle:''].filter(Boolean).join(' · ')} cancel="Cancel" busy={busy} onClose={close}>
   <ErrorText message={error}/>
   {readback?<Button secondary message={readback==='SAVED'?'Reload saved change':'Refresh documents'} busy={busy} onPress={()=>{void submit();}}/>:<>
    <Copy message="Document type"/><Choices value={type} options={allowed.map(id=>({id,label:t(businessDocumentLabel(id))}))} onChange={changeType} disabled={busy}/>

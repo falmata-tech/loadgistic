@@ -1306,3 +1306,34 @@ Native uses the same job names, a fixed task-return header and one scrollable
 active task. Its existing provider email/appeal capabilities remain intact;
 absence of review/dispute in the native provider response does not authorize a
 new feature or fake parity.
+
+## Provider status and appeal recovery — December 12
+
+Given an assigned provider saves a Tracking status or asks the team to review
+unloading approval\
+When the server acknowledges the command but the following authorized shipment
+read fails or remains pending\
+Then preserve the note, appeal reason and current staged proof until the read
+is confirmed, show the acknowledged checkpoint, and block another transition\
+And Refresh shipment retries only the read, without reposting a status, proof
+or appeal. Successful readback restores the actual stage/history before the
+focused task closes or its draft is cleared.
+
+Lost, malformed and timeout acknowledgments remain uncertain: readback does not
+turn a coincidentally matching record into a claimed submission. An explicit
+Resume draft follows a successful read before another write. Authority denial
+on read removes the old protected shipment, while existing camera expiry,
+assignment, foreground, privacy and server transition guards remain unchanged.
+Location-only sampling keeps its separate cadence and response contract.
+Regression coverage uses the actual screen and query hook in
+`apps/mobile/tests/provider-shipment-refresh.test.mjs`, including retained
+camera proof and 403 readback. It does not substitute for saved database outcomes
+or installed camera/background acceptance.
+
+Provider shipment creation also requires a selected canonical identifier for an
+optional passing city when its field contains text. An unselected typed label
+keeps the draft, explains that the stop must be selected or cleared, and sends
+no command. Choosing a result submits that exact identifier; clearing the field
+deliberately omits the optional stop. This matches the existing web provider
+endpoint and Tracking-session create contract; it adds no route permission or
+server-side field.

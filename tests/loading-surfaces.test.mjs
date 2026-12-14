@@ -22,14 +22,13 @@ const loading=component('../src/components/loading-state.tsx',{'./localization':
 const render=element=>renderToStaticMarkup(element);
 
 test('pending map and record routes reserve a neutral surface before the identity shell resolves',()=>{
-  for(const pathname of['/','/app/home','/app/home/market','/app/fleet','/admin','/support',null]){
+  for(const [pathname,kind] of [['/','map'],['/app/home','map'],['/app/home/market','map'],['/app/fleet','records'],['/admin','records'],['/support','records'],['/signup','form'],['/about','article'],[null,'records']]){
     const {RouteLoading}=component('../src/components/route-loading.tsx',{
       'next/navigation':{usePathname:()=>pathname},'./loading-state':loading
     });
     const html=render(React.createElement(RouteLoading));
-    const map=['/','/app/home','/app/home/market'].includes(pathname);
-    assert.match(html,new RegExp(`data-loading-surface="${map?'map':'records'}"`));
-    assert.equal(html.includes('skeleton-map-canvas'),map);
+    assert.match(html,new RegExp(`data-loading-surface="${kind}"`));
+    assert.equal(html.includes('skeleton-map-canvas'),kind==='map');
     assert.equal((html.match(/role="status"/g)||[]).length,1);
     assert.match(html,/aria-busy="true"/);
     assert.doesNotMatch(html,/<(?:a|button|input|select)\b|public-header|account-name/,
@@ -38,7 +37,7 @@ test('pending map and record routes reserve a neutral surface before the identit
 });
 
 test('surface decoration is hidden and every pending task has one concise status',()=>{
-  for(const kind of['map','records','form','chat']){
+  for(const kind of['map','records','form','chat','article','media']){
     const html=render(React.createElement(loading.SurfaceSkeleton,{kind,label:'Loading workspace'}));
     assert.equal((html.match(/role="status"/g)||[]).length,1);
     assert.match(html,/<span class="sr-only" role="status">Loading workspace<\/span>/);

@@ -1,3 +1,4 @@
+import {normalizePersonalName} from '../../../src/lib/personal-identity.js';
 import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
 import {addTransporterToNetworkHref,nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
 import {customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask} from '../src/navigation/customer-app-link.ts';
@@ -15,17 +16,17 @@ function renderer(){
  const stores=new Map();let slots=[],cursor=0;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const hooks={useState:initial=>{const state=slots,index=cursor++;if(!(index in state))state[index]=typeof initial==='function'?initial():initial;return[state[index],value=>{state[index]=typeof value==='function'?value(state[index]):value;}];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useMemo:compute=>compute(),useCallback:value=>value,useEffect(){}};
- function compile(path,values){values={nativeNetworkDestination,withNetworkReturn,networkReturnIntent,privatePartnersHref,customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask,...values};const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
+ function compile(path,values){values={PracticeLink:'PracticeLink',nativeNetworkDestination,withNetworkReturn,networkReturnIntent,privatePartnersHref,customerAppLinkDestination,customerAppLinkHref,customerAppLinkTask,...values};const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};const args={React,...hooks,...values};new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const id=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(id)||[];stores.set(id,slots);cursor=0;return resolve(tree.type(tree.props),`${id}/content`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
  return{compile,render:(component,props={})=>resolve(React.createElement(component,props))};
 }
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const find=(tree,type,match=()=>true)=>nodes(tree).find(node=>node.type===type&&match(node));
 const settle=async()=>{for(let index=0;index<8;index++)await Promise.resolve();};
-const nativeComponents=Object.fromEntries(['ProviderCorridors','ActivityIndicator','LoadingSpinner','Redirect','Page','Title','Copy','Card','Button','ErrorText','View','Text','Pressable','Image','Field','Security','Profile','WorkspaceSection','WorkspaceFact','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceTaskPane','WorkspaceAction','AppIcon','PublicImage','PublicCardImage','FilePicker','Switch'].map(name=>[name,name]));
+const nativeComponents=Object.fromEntries(['ProviderCorridors','ActivityIndicator','LoadingSpinner','LoadingSkeleton','Redirect','Page','Title','Copy','Card','Button','ErrorText','View','Text','Pressable','Image','Field','Security','Profile','WorkspaceSection','WorkspaceFact','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceTaskPane','WorkspaceAction','AppIcon','PublicImage','PublicCardImage','FilePicker','Switch'].map(name=>[name,name]));
 const native={...nativeComponents,ExampleVisibilitySetting:'ExampleVisibilitySetting',useLocalSearchParams:()=>({})};
 class ApiError extends Error{constructor(status){super('Synthetic access response');this.status=status;}}
-const common={...native,useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',PlacePicker:'PlacePicker',emptyPlace:()=>({placeRef:'',label:''}),useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
+const common={...native,normalizePersonalName,useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',PlacePicker:'PlacePicker',emptyPlace:()=>({placeRef:'',label:''}),useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
 
 test('native onboarding submits structured private identity and one Transport Provider category',async()=>{
  const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider',username:'abdi-deliveries',usernameChosen:true}},request:async(path,body)=>{requests.push({path,body});},reload:async()=>account.session};
@@ -47,7 +48,7 @@ test('saved native fleet join retries only the session read after a stale refres
  const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account,useEffect:callback=>callback()}).default;view.render(screen);await settle();let tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Join fleet').props.onPress();await settle();account.busy=true;view.render(screen);account.busy=false;tree=view.render(screen);assert.equal(find(tree,'Button',node=>node.props.message==='Join fleet'),undefined);assert.ok(find(tree,'Copy',node=>node.props.message==='Your fleet membership is saved. Try again to open your workspace.'));find(tree,'Button',node=>node.props.message==='Try again').props.onPress();await settle();assert.deepEqual(writes,[{path:'/api/mobile/invitations',body:{invitationId:'invitation'}}]);assert.equal(reads,2);
 });
 function details(role='DRIVER',data={name:'Retained Historical Full Name',firstName:'Retained',lastName:'',phone:'0911000000',email:'local@example.test',publicCallbackPhone:'0922000000'},userExtra={}){
- const view=renderer(),requests=[];let focused=false,reloaded=0;const account={session:{user:{id:'local-account',role,...userExtra}},request:async(path,body)=>{if(body)requests.push({path,body});return data;},reload:async()=>{reloaded++;}};
+ const view=renderer(),requests=[];let focused=false,reloaded=0;const account={session:{user:{id:'local-account',role,...userExtra}},request:async(path,body)=>{if(!body)return data;requests.push({path,body});data={...data,...body};return {ok:true};},reload:async()=>{reloaded++;}};
  const screen=view.compile('../src/screens/account-details.tsx',{...common,useAccount:()=>account,useFocusEffect:callback=>{if(!focused){focused=true;callback();}}}).default;
  return{render:()=>{const tree=view.render(screen),edit=find(tree,'Button',node=>node.props.message==='Edit account details');if(edit){edit.props.onPress();return view.render(screen);}return tree;},requests,reloaded:()=>reloaded};
 }
@@ -57,6 +58,53 @@ test('native account keeps historical full name private, never infers surname, a
 });
 test('native company account has no Driver public callback control or command key',async()=>{
  const view=details('TRANSPORTER');view.render();await settle();const tree=view.render();assert.equal(find(tree,'Field',node=>node.props.message==='Public contact phone'),undefined);assert.equal(find(tree,'Copy',node=>node.props.message==='Your first name is shown publicly.'),undefined);find(tree,'Button',node=>node.props.message==='Save changes').props.onPress();await settle();assert.deepEqual(view.requests[0].body,{firstName:'Retained',lastName:'',phone:'0911000000'});
+});
+test('native account retries only an authoritative read after an acknowledged save and retains the draft during failure',async()=>{
+ const view=renderer(),writes=[];
+ let focused=false,failedRead=false;
+ let saved={name:'Current Name',firstName:'Current',lastName:'Name',phone:'0911000000',email:'review@example.test'};
+ const account={session:{user:{id:'review',role:'DRIVER'}},request:async(_path,body)=>{
+  if(body){writes.push(body);saved={...saved,...body};failedRead=true;return {ok:true};}
+  if(failedRead)throw new ApiError(503);
+  return saved;
+ },reload:async()=>{}};
+ const screen=view.compile('../src/screens/account-details.tsx',{...common,useAccount:()=>account,useFocusEffect:callback=>{if(!focused){focused=true;callback();}}}).default;
+ const render=()=>view.render(screen),button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ render();await settle();
+ button(render(),'Edit account details').props.onPress();
+ find(render(),'Field',node=>node.props.message==='Phone number').props.onChangeText('0911222222');
+ button(render(),'Save changes').props.onPress();await settle();
+ let tree=render();
+ assert.equal(button(tree,'Save changes'),undefined);
+ assert.equal(button(tree,'Cancel').props.disabled,true);
+ assert.equal(find(tree,'Field',node=>node.props.message==='Phone number').props.value,'0911222222');
+ assert.equal(find(tree,'ErrorText').props.message,'Your change was saved. Reload to see the latest details.');
+ failedRead=false;
+ button(tree,'Check saved details').props.onPress();await settle();
+ tree=render();
+ assert.equal(writes.length,1);
+ assert.equal(find(tree,'WorkspaceFact',node=>node.props.message==='Phone number').props.value,'0911222222');
+ assert.ok(find(tree,'Copy',node=>node.props.message==='Account details saved.'));
+});
+test('native account checks matching saved details after response loss without claiming that submission succeeded',async()=>{
+ const view=renderer(),writes=[];
+ let focused=false;
+ let saved={name:'Current Name',firstName:'Current',lastName:'Name',phone:'0911000000',email:'review@example.test'};
+ const account={session:{user:{id:'review',role:'DRIVER'}},request:async(_path,body)=>{
+  if(body){writes.push(body);saved={...saved,...body};throw new ApiError(0);}
+  return saved;
+ },reload:async()=>{}};
+ const screen=view.compile('../src/screens/account-details.tsx',{...common,useAccount:()=>account,useFocusEffect:callback=>{if(!focused){focused=true;callback();}}}).default;
+ const render=()=>view.render(screen),button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ render();await settle();
+ button(render(),'Edit account details').props.onPress();
+ find(render(),'Field',node=>node.props.message==='Phone number').props.onChangeText('0911222222');
+ button(render(),'Save changes').props.onPress();await settle();
+ assert.equal(button(render(),'Save changes'),undefined);
+ button(render(),'Check saved details').props.onPress();await settle();
+ assert.equal(writes.length,1);
+ assert.ok(find(render(),'Copy',node=>node.props.message==='Your saved details match this draft.'));
+ assert.equal(find(render(),'Copy',node=>node.props.message==='Account details saved.'),undefined);
 });
 test('native Driver name edits omit an untouched public callback instead of re-publishing a stale phone',async()=>{
  const view=details();view.render();await settle();let tree=view.render();find(tree,'Field',node=>node.props.message==='First name').props.onChangeText('Explicit Compound');tree=view.render();find(tree,'Button',node=>node.props.message==='Save changes').props.onPress();await settle();assert.deepEqual(view.requests[0].body,{firstName:'Explicit Compound',lastName:'',phone:'0911000000'});
@@ -376,8 +424,8 @@ test('creating a brokerage opens Add partners in the selected new workspace unle
   const account={busy:false,session:{state:'ONBOARDING',user:{id,role:'DRIVER',usernameChosen:false}},request:async(path,body)=>{writes.push({path,body});return {id:w};},reload:async()=>({state:'ACTIVE',user:{id,role:'CUSTOMER',usernameChosen:false,selectedBusinessWorkspace:{id:w,permissions:{capacity:true}}}})};
   const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,Choices:'Choices',useAccount:()=>account,useAccountQuery:path=>({data:path==='/api/business-workspaces'?{actorId:id,selectedWorkspaceId:null,workspaces:[],invitations:[]}:null,loading:false,error:''}),parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
   let tree=view.render(screen,{startBusiness:true,continuation});
-  find(tree,'Field',n=>n.props.message==='Account name').props.onChangeText('Example broker');
-  find(tree,'Field',n=>n.props.message==='Workspace username').props.onChangeText('@Example-Broker');
+  find(tree,'Field',n=>n.props.message==='Business name').props.onChangeText('Example broker');
+  find(tree,'Field',n=>n.props.message==='Business username').props.onChangeText('@Example-Broker');
   const city=find(tree,'PlacePicker',n=>n.props.label==='Office city');assert.equal(city.props.scope,'city');
   city.props.onChange({placeRef:'builtin:adama',label:'Adama, Ethiopia'});
   tree=view.render(screen,{startBusiness:true,continuation});
@@ -403,8 +451,8 @@ test('a lost workspace creation response reconciles the owned handle before retr
   const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,Choices:'Choices',useAccount:()=>account,parseBusinessContext,router:{replace:href=>destinations.push(href)},useAccountQuery:()=>({data:null,loading:false,error:'',reload:async()=>{}})}).default;
   const render=()=>view.render(screen,{startBusiness:true});
   const button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
-  find(render(),'Field',node=>node.props.message==='Account name').props.onChangeText('Created broker');
-  find(render(),'Field',node=>node.props.message==='Workspace username').props.onChangeText('@created-broker');
+  find(render(),'Field',node=>node.props.message==='Business name').props.onChangeText('Created broker');
+  find(render(),'Field',node=>node.props.message==='Business username').props.onChangeText('@created-broker');
   button(render(),'Create workspace').props.onPress();await settle();
   assert.equal(button(render(),'Create workspace'),undefined);
   button(render(),'Refresh').props.onPress();await settle();
@@ -415,11 +463,27 @@ test('a lost workspace creation response reconciles the owned handle before retr
   else{
    assert.deepEqual(destinations,[]);
    if(['ABSENT','NOT_OWNER'].includes(outcome)){
-    assert.equal(find(recovered,'Field',node=>node.props.message==='Account name').props.value,'Created broker');
-    assert.equal(find(recovered,'Field',node=>node.props.message==='Workspace username').props.value,'@created-broker');
+    assert.equal(find(recovered,'Field',node=>node.props.message==='Business name').props.value,'Created broker');
+    assert.equal(find(recovered,'Field',node=>node.props.message==='Business username').props.value,'@created-broker');
     assert.ok(button(recovered,'Create workspace'));
    }else if(outcome==='FOREIGN')assert.ok(button(recovered,'Refresh'));
    else assert.equal(button(recovered,'Create workspace'),undefined,'A different selected workspace returns to the workspace list.');
   }
+ }
+});
+
+
+test('native business username keeps the displayed @ prefix within the canonical 3–60 limit',()=>{
+ const view=renderer(),id='16000000-0000-4000-8000-000000000001';
+ const account={busy:false,session:{state:'ONBOARDING',user:{id,role:'DRIVER',usernameChosen:false}},request:async()=>{throw Error('NO_WRITE_EXPECTED');}};
+ const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,Choices:'Choices',useAccount:()=>account,useAccountQuery:()=>({data:null,loading:false,error:''}),parseBusinessContext,router:{replace(){}}}).default;
+ const render=()=>view.render(screen,{startBusiness:true});
+ find(render(),'Field',node=>node.props.message==='Business name').props.onChangeText('የአካባቢ ድርጅት');
+ for(const length of [2,3,60,61]){
+  find(render(),'Field',node=>node.props.message==='Business username').props.onChangeText('@'+'A'.repeat(length));
+  const tree=render(),field=find(tree,'Field',node=>node.props.message==='Business username');
+  assert.equal(field.props.maxLength,61);assert.equal(field.props.value,'@'+'a'.repeat(length));
+  assert.equal(find(tree,'Button',node=>node.props.message==='Create workspace').props.disabled,!(length===3||length===60));
+  assert.ok(find(tree,'Copy',node=>node.props.message==='Use 3–60 English letters, numbers, underscores or hyphens. Start with a letter or number.'));
  }
 });

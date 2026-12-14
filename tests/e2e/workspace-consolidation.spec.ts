@@ -61,8 +61,8 @@ test('Independent Account groups saved details, profile edits and documents with
   const documents=page.locator('#documents');
   await expect(documents).toBeVisible({timeout:30000});
   const ownerDocuments=documents.locator('[data-subject-kind=PROVIDER_PROFILE]');await expect(ownerDocuments).toHaveCount(1);
-  await ownerDocuments.getByRole('button',{name:'Submit verification',exact:true}).click();
-  const verification=page.getByRole('dialog',{name:'Submit verification',exact:true});
+  await ownerDocuments.getByRole('button',{name:'Submit document',exact:true}).click();
+  const verification=page.getByRole('dialog',{name:'Submit document',exact:true});
   await expect(verification.locator('form[action="/api/verifications"]')).toBeVisible();
   await expect(verification.locator('input[name=subjectId]')).toHaveValue(actor.provider_profile_id);
   await expect(verification.locator('input[name=returnTo]')).toHaveValue('/app/more?tab=documents#documents');

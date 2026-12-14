@@ -8,7 +8,7 @@ export function capacityLoadPreference(status, acceptsFull, acceptsPartial) {
 }
 
 export const CAPACITY_LOAD_CHOICES = [
-  ['FTL', 'Full vehicle shipments only'], ['PTL', 'Partial Shipments Only'], ['BOTH', 'Partial or full vehicle shipments'],
+  ['FTL', 'Full vehicle shipments only'], ['PTL', 'Partial shipments only'], ['BOTH', 'Partial or full vehicle shipments'],
 ];
 
 export function capacityLoadLabel(preference) {

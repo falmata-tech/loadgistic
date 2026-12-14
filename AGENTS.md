@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps fleets and independent drivers share vehicle capacity privately with enterprises and licensed freight brokers. Discover Transporters lists eligible transport providers by default and shows full profile details where published. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Eligible signed-in shipment owners discover or invite transporters, and transporters choose which vehicles to share. Transport Providers and shipment owners use private Tracking for agreed work. Keep this positioning concise in product copy. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps logistics providers find transporters, see the vehicle space their partners share privately and follow agreed shipments. The acquisition audiences are **Logistics providers** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (self-managed drivers, owner-operators and fleet operators). Keep existing enterprise and recipient account access, relationships and tracking history. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Discover Transporters lists eligible transporters and published profile details. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
 
 Owner decision December 8: keep the Capacity and marketplace/profile data
 simulators stopped in hosted production. The related business-sharing, team,
@@ -109,6 +109,11 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   navigation. A wide split view can keep the list in its own pane. On phones,
   show either the list or the active task. Restore the source row, filters, and
   page on return.
+- On phone maps, keep the map as the starting view. Open full results or search
+  when requested; selecting a marker shows a compact identity/action preview.
+  Make fuller details an explicit choice. Back restores the map, selection,
+  camera and committed filters. Keep the wide-screen results pane when useful;
+  do not stack its complete contents below a phone map by default.
 - Use an accessible dialog for one bounded decision, preview, or edit. Keep the
   title and close control reachable, contain keyboard focus, restore it on close,
   and retain unsaved inputs through a recoverable failure. When a dialog opens
@@ -119,6 +124,8 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   with realistic data at phone and desktop widths. Verify that the active task
   starts where the user can see it and that unrelated lists, empty states, and
   forms disappear. Apply this to any adjacent workflow using the changed UI.
+  For overlapping map controls, verify the painted hit target and a real click;
+  visibility and an in-viewport bounding box do not prove the action is reachable.
 - For a platform-wide review, inventory the web and Expo route files, including
   hidden entry points, nested tasks, aliases, and recovery states. Record source
   coverage, the browser journeys actually exercised, and the Android checks that
@@ -241,6 +248,14 @@ Before major authentication, authorization, workflow, public-data, file, schema,
 
 ## Test maintenance and efficient daily work
 
+- Journal exact owned fixture identities before UI waits. A whole-test timeout
+  or closed page must not prevent independent cleanup and absence readback.
+  Preserve the primary failure separately from cleanup errors; recover only
+  the journaled fixture after fresh ownership/reference checks, never a sweep.
+- When a responsive task boundary changes, audit every caller of its shared
+  test helpers for hidden or inert controls as well as renamed labels. Exercise
+  the real visible return action before reaching the next task's controls.
+
 - Repo-scoped skills in `.agents/skills` keep detailed procedures task-specific:
   `loadgistic-engineering` for everyday changes/setup housekeeping,
   `loadgistic-ui-ux` for task-centered UI, navigation and localization work,
@@ -254,6 +269,12 @@ Before major authentication, authorization, workflow, public-data, file, schema,
   stack-specific loop. Update affected tests/fixtures with behavior changes,
   including gated cases; resolve known findings together before another full CI.
   Preserve real denial, persistence and recovery checks.
+- On this Mac, actual Chrome and loopback integration checks require the tool's
+  authorized local-network/process access. Reuse the verified launch command and
+  project ports from the latest evidence before a long run. A sandbox EPERM or
+  Chromium crash before page interaction is an environment failure; correct the
+  launch once before expanding the test matrix. Keep that failed launch distinct
+  from product assertions, and never skip socket/SMTP checks to obtain a pass.
 - Before pushing behavior or UI changes, map every changed contract to its tests
   and shared fixtures. Search for old labels, route and identity formats, roles,
   dialogs, map selectors, palettes and layout assumptions across web, phone,
@@ -324,6 +345,19 @@ Before major authentication, authorization, workflow, public-data, file, schema,
     only sanitized status/count evidence; never print mailbox bodies, OTPs,
     callback secrets, tokens, or customer contact data.
 
+
+## Marketing graphics quality
+
+Inspect every new or changed graphic before accepting it, including generated
+artwork, screenshots, composite images and store assets. Review the full image
+and its actual desktop and phone crops. Reject malformed anatomy, impossible
+vehicle bodies or wheels, unsupported loads, incorrect device orientation,
+artifacts, garbled text, invented interfaces and unearned verification or
+performance claims. A plausible thumbnail is not enough. Keep people, cargo and
+devices legible at the size used; do not hide defects behind cropping or overlays.
+Use real product captures for depicted Loadgistic interfaces. Keep an asset
+provenance and review record, and inspect the in-page result after optimization.
+Graphics must support the person's task and the actual product narrative.
 
 ## Visual review during implementation
 

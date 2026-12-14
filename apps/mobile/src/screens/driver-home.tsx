@@ -1,3 +1,4 @@
+import {PracticeEntry} from '../components/practice-entry';
 import {localizedSavedUpdate} from '../../../../src/lib/i18n/update-label.js';
 import {capacityCoverageLabel} from '../../../../src/lib/capacity-coverage-label.js';
 import {capacitySharingLabel,capacitySharingMode} from '../../../../src/lib/capacity-sharing';
@@ -17,7 +18,7 @@ import {workspaceCapabilities} from '../navigation/destinations';
 import {currentDrivingTruck} from '../navigation/current-driving-pair';
 import {AppIcon,type IconName} from '../components/app-icon';
 import {AppLink} from '../components/app-link';
-import { Button, Copy, ErrorText, palette, LoadingSpinner } from '../components/ui';
+import { Button, Copy, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import {capacityStatusPresentation} from '../theme/capacity-status-presentation';
 import {TrackingMap} from '../components/tracking-map';
 import type {TrackingArea} from '../location/tracking-area';
@@ -55,7 +56,7 @@ export function DriverHome({active=true}:{active?:boolean}){
   {truck?<HomeTruck reviewEvent={data?.reviews?.find(task=>task.vehicleId===truck.id)?.eventId} key={`${truck.id}:${truck.driverId}`} truck={truck} canPublish={!!data?.canPublish} canRegular={capabilities.ownsProviderAccount} refresh={reload} confirmRefresh={reloadConfirmed} loadError={error} assignmentPending={assignmentPending}/>:<>
    <View testID="driver-home-map" style={styles.map}><EmptyMap/></View>
    <View style={styles.empty}>
-    {!!error?<><ErrorText message={t(error)}/><Button message="Refresh" onPress={()=>{void reload();}}/></>:!data?<LoadingSpinner accessibilityLabel={t('Loading vehicle capacity')}/>:<>{!capabilities.canManageFleet?<Copy message="Ask your fleet owner to assign your vehicle."/>:<><Copy message="Choose the vehicle you drive under Manage vehicles."/><AppLink href="/account?tab=vehicles" message="Manage vehicles" style={styles.link}/></>}</>}
+    {!!error?<><ErrorText message={t(error)}/><Button message="Refresh" onPress={()=>{void reload();}}/></>:!data?<LoadingSkeleton layout="map" accessibilityLabel={t('Loading vehicle capacity')}/>:<>{!capabilities.canManageFleet?<Copy message="Ask your fleet owner to assign your vehicle."/>:<><Copy message="Choose the vehicle you drive under Manage vehicles."/><AppLink href="/account?tab=vehicles" message="Manage vehicles" style={styles.link}/></>}<PracticeEntry/></>}
    </View>
   </>}
  </View>;
@@ -171,7 +172,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
      </View>
      {isEditor&&section==='CAPACITY'?<CapacityEditor persistentActions scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section={canPublish&&truck.location?'CAPACITY':'HOME'} showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={changeBusy} onSaved={saved} onCancel={close}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.editor}>
       {section==='PHOTO'&&<CargoSpacePhoto vehicleId={truck.id} assignedDriverId={truck.driverId} canRemove={canRegular} inSheet onBusyChange={changeBusy}/>}
-      {isEditor&&section==='REGULAR'&&canEditRegular&&<RegularService embedded startEditing vehicleId={truck.id} expectedDriverId={truck.driverId} onBusy={changeBusy} onSaved={saved}/>}
+      {isEditor&&section==='REGULAR'&&canEditRegular&&<RegularService embedded startEditing vehicleId={truck.id} expectedDriverId={truck.driverId} confirmRefresh={confirmRefresh} onBusy={changeBusy} onSaved={saved}/>}
       {isEditor&&section==='LOCATION'&&truck.canSetPhoneLocation&&<DriverLocationEditor truck={truck} onBusy={changeBusy} onSaved={saved}/>}
       {section==='PLANNED'&&canPlan&&<TripPlanEditor vehicle={truck.id} currentEndsAt={current?.journeyEndAt} open showHeading={false} showClose={false} onOpenChange={close} onCurrent={()=>{setSignal({section:'CAPACITY',preferredIndex:0});edit();}} onBusy={changeBusy} onStart={saved} onUpdate={refresh}/>}
       {section==='PLANNED'&&!canPlan&&reviewItinerary?.map((route,index)=>{
@@ -199,7 +200,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
        <Button message={canPublish?(current?'Edit current capacity':'Set capacity'):'Update duty status'} onPress={edit}/>
       </>}
       {!isEditor&&section==='REGULAR'&&<>
-       {preferred?<Copy>{preferred.places.map(place=>place.label).join(preferred.kind==='ROUTE'?' ↔ ':' · ')}</Copy>:<Copy message="No preferred route published."/>}
+       {preferred?<Copy>{preferred.places.map(place=>place.label).join(preferred.kind==='ROUTE'?' ↔ ':' · ')}</Copy>:<Copy message="No preferred route or area published."/>}
        {canEditRegular&&<Button message={preferred?.kind==='RADIUS'?'Edit preferred area':preferred?'Edit preferred route':'Add preferred route'} onPress={edit}/>}
       </>}
       {!isEditor&&section==='LOCATION'&&<>
@@ -216,7 +217,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
        {truck.canSetPhoneLocation&&<Button secondary={canQuickLocate} message="Edit location source" onPress={edit}/>}
       </>}
       {section==='SHARING'&&<>
-       <View style={styles.readout}><Text style={styles.readoutTitle}>{current&&current.status!=='OFF_DUTY'?t(capacitySharingLabel(capacitySharingMode(current.sharingMode))):status}</Text><Copy message="Only the accounts you share with can see this vehicle."/></View>
+       <View style={styles.readout}><Text style={styles.readoutTitle}>{current&&current.status!=='OFF_DUTY'?t(capacitySharingLabel(capacitySharingMode(current.sharingMode))):status}</Text><Copy message="Only selected partners can see your private capacity and location updates."/></View>
        {canRegular&&<AppLink href="/network" message="Manage vehicle sharing" style={styles.link} onPress={close}/>}
       </>}
      </ScrollView>}

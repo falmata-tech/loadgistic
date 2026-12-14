@@ -307,3 +307,21 @@
   .filterFields { grid-template-columns: minmax(0,1fr); }
   .filterActions :global(.button) { padding-inline: 10px; }
 }
+
+/* Phone maps and result tasks are deliberate alternatives; keep the map mounted. */
+.phoneOnly { display: none; }
+.wideCloseLabel { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@container (max-width: 670px) {
+ .stage { position: relative; }
+ .inspecting .canvas, .groupOpen .canvas { flex: 1; }
+ .resultsMode > .canvas { visibility: hidden; }
+ .resultsMode > .panel { position: absolute; inset: 0; z-index: 6; max-height: none; border: 0; }
+ .phoneOnly { display: inline; }
+ .wideOnly, .wideCloseLabel { display: none; }
+ .head .dismiss { display: flex; align-items: center; justify-content: center; width: auto; padding-inline: 10px; gap: 5px; font-size: 12px; }
+ .panel:not(.expanded):has(.cardHead) { flex: 0 0 auto; }
+ .panel:not(.expanded) > .cardBody { display: none; }
+ .panel:not(.expanded) .expand { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 68px; padding-inline: 8px; }
+ .panel:not(.expanded) .expand span { font-size: 12px; line-height: 16px; }
+ .expanded .phoneOnly { display: none; }
+}

@@ -3,8 +3,9 @@ import {StyleSheet,Text,View} from 'react-native';
 import {AppIcon} from './app-icon';
 import {MAX_UPCOMING_ROUTES,ROUTE_LIMIT_MESSAGE,tripPlanPath,tripLegInput,startTripCommand,validSpaceEstimate,plannedTripScheduleError,type TripPlan} from '../../../../src/lib/trip-plan';
 import {useTripTimeReached} from '../../../../src/lib/use-trip-time-reached';
-import {routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
+import {plannedSpaceSummary,routeReportTime} from '../../../../src/lib/capacity-space-estimate.js';
 import {capacityTripSummary} from '../../../../src/lib/capacity-trip-summary.js';
+import {CAPACITY_LOAD_CHOICES} from '../../../../src/lib/capacity-load-preferences.js';
 import {capacityJourneyInput} from '../../../../src/lib/capacity-journey.js';
 import {useAccount} from '../session/provider';
 import {ApiError} from '../api/response';
@@ -13,7 +14,7 @@ import {Cities} from './cities';
 import {emptyPlace,type Place} from './place-picker';
 import {JourneyTimeFields} from './journey-time-fields';
 import {Switch} from './branded-switch';
-import {Button,Copy,ErrorText,Field,LoadingSpinner,palette,Title} from './ui';
+import {Button,Copy,ErrorText,Field,LoadingSkeleton,palette,Title} from './ui';
 
 export function TripPlanEditor({vehicle,currentEndsAt,open,showHeading=true,showClose=true,onOpenChange,onCurrent,onBusy,onUpdate,onStart}:{vehicle:string;currentEndsAt?:string|null;open:boolean;showHeading?:boolean;showClose?:boolean;onOpenChange:(open:boolean)=>void;onCurrent?:()=>void;onBusy?:(busy:boolean)=>void;onUpdate?:()=>void;onStart:()=>void}){
  const {request}=useAccount(),{t,locale}=useLanguage();
@@ -72,11 +73,11 @@ export function TripPlanEditor({vehicle,currentEndsAt,open,showHeading=true,show
  if(!open)return <Button secondary message="Planned route" onPress={()=>onOpenChange(true)}/>;
  return <View style={styles.content}>{showHeading?<Title message={plan&&plan.legs.length>1?'Planned routes':'Planned route'}/>:null}<ErrorText message={error||(checkRequired?'Refresh to check your saved routes before trying again.':'')}/>
  {(!!error||checkRequired)&&<Button secondary message="Refresh" busy={busy} onPress={()=>void refresh()}/>}
- {!plan&&!error&&<LoadingSpinner/>}
+ {!plan&&!error&&<LoadingSkeleton/>}
  {plan&&index===null&&!starting&&<>
   {plan.primary.length>1&&<View style={[styles.route,styles.current]}>
    <View style={styles.labelRow}><AppIcon name="pin" color={palette.blue} size={16}/><Text style={styles.label}>{t('Current route')}</Text></View>
-   <Text style={styles.routeName}>{plan.primary.map(p=>p.label).join(' → ')}</Text>
+   <Text style={styles.routeName}>{plan.primary[0].label} → {plan.primary[plan.primary.length-1].label}</Text>
    {currentEnded?<Copy message="Expected arrival has passed. Update your arrival time if you are still on this route."/>:null}
    <Button secondary message={currentEnded?'Continue current route':'Edit current route'} onPress={onCurrent??(()=>onOpenChange(false))}/>
   </View>}
@@ -85,7 +86,7 @@ export function TripPlanEditor({vehicle,currentEndsAt,open,showHeading=true,show
    <Text style={styles.routeName}>{leg.route_points.map(p=>p.label).join(' → ')}</Text>
    <View style={styles.labelRow}><AppIcon name="calendar" size={15}/><Text style={styles.meta}>{capacityTripSummary({current:false,number:i+1,points:leg.route_points,starts:leg.starts,ends:leg.ends,space:leg.reserved,locale,t}).when}</Text></View>
    <View style={styles.estimate}>
-    <Text style={styles.label}>{leg.reserved==null?t('Reservation estimate not reported'):t('About {reserved}% reserved · {free}% expected free',{reserved:leg.reserved,free:100-leg.reserved})}</Text>
+    <Text style={styles.label}>{plannedSpaceSummary(leg.reserved,t)}</Text>
     {leg.reserved!=null&&<View style={styles.track}><View style={[styles.available,{width:`${100-leg.reserved}%`}]}/></View>}
    </View>
    <Text style={styles.meta}>{t(leg.inquiries?'Open to freight inquiries':'Route information only')}</Text>
@@ -97,15 +98,15 @@ export function TripPlanEditor({vehicle,currentEndsAt,open,showHeading=true,show
   </View>)}
   {plan.legs.length<MAX_UPCOMING_ROUTES?<Button secondary message="Add planned route" onPress={()=>edit(plan.legs.length)}/>:<Copy>{plan.needsPlanReview?t('Review saved routes and remove one to keep a single planned route.'):t(ROUTE_LIMIT_MESSAGE)}</Copy>}
  </>}
- {plan&&startingLeg&&<><Copy>{startingLeg.route_points.map(p=>p.label).join(' → ')}</Copy>
+ {plan&&startingLeg&&<><Copy>{startingLeg.route_points[0].label} → {startingLeg.route_points[startingLeg.route_points.length-1].label}</Copy>
  {startingLeg.starts?<Copy>{t('Scheduled departure: {time} EAT',{time:routeReportTime(startingLeg.starts,locale)})}</Copy>:null}
  <Field message="Space available now (%)" keyboardType="number-pad" value={free} onChangeText={setFree} maxLength={3} placeholder="0–100"/>
  <Copy message="This estimate replaces the current capacity on your network map."/>
- {free==='100'&&<><Copy message="Accepted loads"/><Button secondary={loadType!=='FTL'} message="Full truckload" onPress={()=>setLoadType('FTL')}/><Button secondary={loadType!=='PTL'} message="Partial load" onPress={()=>setLoadType('PTL')}/><Button secondary={loadType!=='BOTH'} message="Both" onPress={()=>setLoadType('BOTH')}/></>}
+ {free==='100'&&<><Copy message="Shipments accepted"/>{CAPACITY_LOAD_CHOICES.map(([value,label])=><Button key={value} secondary={loadType!==value} label={t(label)} onPress={()=>setLoadType(value)}/>)}</>}
  <Button message="Confirm and start route" disabled={busy||checkRequired||!validSpaceEstimate(free)||(free==='100'&&!loadType)} onPress={()=>void refresh(startTripCommand(plan,starting,free,loadType))}/>
  <Button secondary message="Cancel" disabled={busy} onPress={()=>setStarting('')}/></>}
  {index!==null&&<><Cities items={points} onChange={setPoints} minimum={2} label="Route city" busy={busy}/><JourneyTimeFields departure={starts} onDeparture={setStarts} arrival={ends} onArrival={setEnds} disabled={busy}/><ErrorText message={scheduleError?t(scheduleError):''}/>
- <Field message="Estimated space reserved (%)" keyboardType="number-pad" value={reserved} onChangeText={setReserved} maxLength={3} placeholder="0–100"/><Copy message="Leave blank if unknown. Update your estimate whenever plans change."/>
+ <Field message="Estimated space taken (%)" keyboardType="number-pad" value={reserved} onChangeText={setReserved} maxLength={3} placeholder="0–100"/><Copy message="Estimate the space already agreed for this future route. Leave blank if unknown."/>
  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Switch accessibilityLabel={t('Open to freight inquiries')} value={inquiries} onValueChange={setInquiries} disabled={busy}/><Copy message="Open to freight inquiries"/></View>
  <Button message="Save planned route" disabled={busy||checkRequired||(reserved!==''&&!validSpaceEstimate(reserved))||!!scheduleError||points.some(p=>!p.placeRef)} onPress={()=>save()}/><Button secondary disabled={busy} message="Cancel" onPress={()=>setIndex(null)}/>{plan&&index<plan.legs.length&&<Button secondary disabled={busy||checkRequired} message={remove===index?'Confirm removal':'Remove'} onPress={()=>remove===index?save(index):setRemove(index)}/>}</>}
  {showClose?<Button secondary message="Close" disabled={busy} onPress={()=>{onOpenChange(false);setIndex(null);}}/>:null}</View>;

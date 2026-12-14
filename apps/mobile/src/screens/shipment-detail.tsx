@@ -19,7 +19,7 @@ import { currentTrackingLocation, statusLabel, type TrackingDetail } from '../ap
 import { ApiError } from '../api/response';
 import { captureCapacityLocation } from '../location/capture';
 import { privacyRadii } from '../location/privacy';
-import { Page, Title, Copy, Card, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
+import { Page, Title, Copy, Card, Field, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import { Choices } from '../components/choices';
 import {TrackingWorkspace} from '../components/tracking-workspace';
 import {TrackingPartnerForm} from '../components/tracking-partner-form';
@@ -35,17 +35,19 @@ type ShipmentPanel='OVERVIEW'|'DETAILS'|'LOCATION'|'OWNER'|'AGREEMENT'|'HISTORY'
 export default function ShipmentDetail() {
  const params = useLocalSearchParams<{ id?: string }>(), id = typeof params.id === 'string' ? params.id : '';
  const account = useAccount(), query = useAccountQuery<TrackingDetail>(`/api/mobile/shipments/${encodeURIComponent(id)}`);
- if (account.busy) return <Page><LoadingSpinner /></Page>;
+ if (account.busy) return <Page><LoadingSkeleton layout="detail" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
- return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} data={query.data} reload={query.reload} refresh={query.refresh}/><ErrorText message={query.error}/></View>:<Page><ErrorText message={query.error}/>{!query.error&&<LoadingSpinner accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
+ return query.data?<View style={{flex:1}}><Shipment key={account.session.user.id+id} data={query.data} reload={query.reload} confirmRefresh={query.reloadConfirmed} refresh={query.refresh}/><ErrorText message={query.error}/></View>:<Page><ErrorText message={query.error}/>{!query.error&&<LoadingSkeleton accessibilityLabel="Loading shipment"/>}<Button secondary message="Refresh shipment" onPress={()=>void query.reload()} busy={query.loading}/></Page>;
 }
-function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail; reload: () => Promise<void>;refresh:()=>Promise<void> }) {
+function Shipment({ data:receivedData, reload,confirmRefresh,refresh }: { data: TrackingDetail; reload: () => Promise<void>;confirmRefresh:()=>Promise<boolean>;refresh:()=>Promise<void> }) {
  const data={...receivedData,location:currentTrackingLocation(receivedData.location)};
  const {t,locale}=useLanguage();
  const issueProof = useFileSelection(),[cameraProof,setCameraProof]=useState<ShipmentPhotoProof|null>(null);
  const account = useAccount(), [choice, setChoice] = useState({stage:data.status,value:''}), [note, setNote] = useState(''),[appealReason,setAppealReason]=useState('');
+ const mutation=useRef<{kind:'STATUS'|'APPEAL';state:'COMMITTED'|'UNKNOWN'}|null>(null);
+ const [checkpoint,setCheckpoint]=useState<'COMMITTED'|'UNKNOWN'|null>(null),[checked,setChecked]=useState(false);
  const activityRecordError=useTrackingActivityOpen({shipmentId:data.id,ready:true});
- if(choice.stage!==data.status){setChoice({stage:data.status,value:''});setNote('');setCameraProof(null);issueProof.setFile(null);}
+ if(choice.stage!==data.status&&!checkpoint){setChoice({stage:data.status,value:''});setNote('');setCameraProof(null);issueProof.setFile(null);}
  const selected=choice.stage===data.status?choice.value:'';
  const setSelected=(value:string)=>{setChoice({stage:data.status,value});setCameraProof(null);issueProof.setFile(null);setError('');};
  const cameraStatus=selected==='LOADING'||selected==='UNLOADING'?selected:null;
@@ -53,16 +55,16 @@ function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail;
  const [showUpdate,setShowUpdate]=useState(false);
  const [panel,setPanel]=useState<ShipmentPanel>('OVERVIEW'),[relatedBusy,setRelatedBusy]=useState(false),relatedLock=useRef(false);
  const relatedChanged=useCallback((value:boolean)=>{relatedLock.current=value;setRelatedBusy(value);},[]);
- const openTask=(value:ShipmentPanel)=>{if(!lock.current&&!relatedLock.current)setPanel(value);};
+ const openTask=(value:ShipmentPanel)=>{if(!lock.current&&!relatedLock.current&&!mutation.current)setPanel(value);};
  const editingUpdate=showUpdate&&data.nextStatuses.length>0;
  const [radius, setRadius] = useState(String(Math.min(10,data.location?.radius || 10))), [busy, setBusy] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [feedbackAt, setFeedbackAt] = useState('STATUS');
  // Read owner decisions while this record is visible; never interrupt a draft,
  // camera task or related write. This does not send a status/location update.
- useForegroundRefresh(refresh,trackingShipmentActiveStatus(data.status)&&!showUpdate&&!busy&&!relatedBusy,TRACKING_SESSION_REFRESH_INTERVAL_MS);
+ useForegroundRefresh(refresh,trackingShipmentActiveStatus(data.status)&&!showUpdate&&!busy&&!relatedBusy&&!checkpoint,TRACKING_SESSION_REFRESH_INTERVAL_MS);
  const active = useRef(false), generation = useRef(0), lastAttempt = useRef(0), autoUpdate = useRef<() => void>(() => undefined);
  const clearIssueProof=issueProof.setFile;
  const closeUpdate=useCallback(()=>{
-  if(lock.current)return;
+  if(lock.current||mutation.current)return;
   setShowUpdate(false);setChoice({stage:data.status,value:''});setNote('');setCameraProof(null);clearIssueProof(null);setError('');
  },[data.status,clearIssueProof]);
  useFocusEffect(useCallback(() => { active.current = true; return () => { active.current = false; generation.current++; setCameraProof(null); }; }, [setCameraProof]));
@@ -78,7 +80,7 @@ function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail;
  const validChoice=selectable.includes(selected);
  const recovery=data.status==='ISSUE'?trackingIssueRecovery(data.events.map(event=>event.status),selectable):null;
  async function save(action: 'STATUS' | 'LOCATION') {
-  if (lock.current || (action === 'LOCATION' && (!usesPhone || !data.canLocate)) ||
+  if (lock.current || mutation.current || (action === 'LOCATION' && (!usesPhone || !data.canLocate)) ||
       (action === 'STATUS' && travelStep && !data.canLocate)) return;
   setFeedbackAt(action);
   if (action === 'STATUS' && (!validChoice || selected === 'ISSUE' && !note.trim())) { setError('Choose an available step. Add a note when reporting an issue.'); return; }
@@ -90,14 +92,20 @@ function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail;
    if (!visible(version)) return;
    const body = action === 'STATUS' ? { action, nextStatus: selected, note, ...(location ? { location } : {}), ...(cameraStatus&&cameraProof?{proofCaptureId:cameraProof.id}:{}) } : { action, location };
    const file=action==='STATUS'?(cameraStatus?cameraProof?.file:selected==='ISSUE'?issueProof.file:null):null;
-   const result = await account.request(`/api/mobile/shipments/${data.id}`, file ? uploadBody(body,file) : body) as { recorded?: boolean; reason?: string };
+   if(action==='STATUS'){mutation.current={kind:'STATUS',state:'UNKNOWN'};setCheckpoint('UNKNOWN');setChecked(false);}
+   const result = await account.request(`/api/mobile/shipments/${data.id}`, file ? uploadBody(body,file) : body) as { ok?:boolean;recorded?: boolean; reason?: string };
    if (!visible(version)) return;
-   setMessage(action === 'LOCATION' ? trackingLocationResult(result) === 'waiting' ? 'Your recent location is still current. You can update it again shortly.' : 'Approximate location saved.' : 'Status saved.');
-   if (action === 'STATUS') { setSelected(''); setNote(''); setShowUpdate(false); }
-   await reload();
+   if(action==='STATUS'){
+    if(result?.ok!==true)throw Error('Could not confirm the change. Refresh before retrying.');
+    mutation.current={kind:'STATUS',state:'COMMITTED'};setCheckpoint('COMMITTED');await readPending();
+   }else{
+    setMessage(trackingLocationResult(result)==='waiting'?'Your recent location is still current. You can update it again shortly.':'Approximate location saved.');await reload();
+   }
   } catch (error) {
    if(!visible(version))return;
-   if(cameraStatus&&error instanceof ApiError&&['TRACKING_PROOF_CAPTURE_REQUIRED','TRACKING_PROOF_CAPTURE_EXPIRED','TRACKING_PROOF_CAPTURE_CHANGED'].includes(error.code)){
+   if(mutation.current?.state!=='COMMITTED'&&error instanceof ApiError&&[400,401,403,404,409,410,422,429].includes(error.status)){mutation.current=null;setCheckpoint(null);}
+   if(mutation.current?.state==='COMMITTED')setError('Your change is saved. Refresh to load the updated details.');
+   else if(cameraStatus&&error instanceof ApiError&&['TRACKING_PROOF_CAPTURE_REQUIRED','TRACKING_PROOF_CAPTURE_EXPIRED','TRACKING_PROOF_CAPTURE_CHANGED'].includes(error.code)){
     setCameraProof(null);setError(t(error.message));
    }else setError(`${error instanceof Error ? error.message : 'Could not confirm the update.'} Refresh the shipment to check its saved state before trying again.`);
   }
@@ -113,32 +121,58 @@ function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail;
   const listener = AppState.addEventListener('change', state => { if (state === 'active') autoUpdate.current(); });
   return () => { clearInterval(interval); listener.remove(); };
  }, []));
- async function appeal(){if(lock.current)return;lock.current=true;setBusy(true);setFeedbackAt('APPEAL');setError('');setMessage('');try{await account.request(`/api/mobile/shipments/${data.id}/appeal`,{reason:appealReason});await reload();setAppealReason('');setMessage('Your appeal is saved. The team can review this shipment and its proof.');}catch(error){setError(error instanceof Error?error.message:'Could not confirm the appeal. Refresh before trying again.');}finally{lock.current=false;setBusy(false);}}
- const feedback = <><ErrorText message={error} />{!!message && <Copy>{t(message)}</Copy>}</>;
- const updateTask=editingUpdate&&<Modal visible animationType="slide" onRequestClose={closeUpdate}><SafeAreaView accessibilityViewIsModal style={{flex:1,backgroundColor:palette.canvas}}><Page><WorkspaceTaskHeader title={t(validChoice?statusLabel(selected):'Tracking update')} subtitle={data.code} backMessage={validChoice?'Tracking update':'Overview'} disabled={busy} onBack={()=>{if(lock.current)return;if(validChoice)setSelected('');else closeUpdate();}}/><Card>
+ async function readPending(){
+  if(!await confirmRefresh())throw Error('Your change is saved. Refresh to load the updated details.');
+  if(!active.current)return;
+  if(mutation.current?.state==='COMMITTED'){
+   const kind=mutation.current.kind;mutation.current=null;setCheckpoint(null);setChecked(false);
+   if(kind==='STATUS'){setSelected('');setNote('');setCameraProof(null);issueProof.setFile(null);setShowUpdate(false);setMessage('Status saved.');}
+   else{setAppealReason('');setMessage('Your appeal is saved. The team can review this shipment and its proof.');}
+  }else setChecked(true);
+ }
+ async function refreshPending(){
+  if(lock.current)return;lock.current=true;setBusy(true);setError('');
+  try{await readPending();}catch{if(active.current)setError(mutation.current?.state==='COMMITTED'?'Your change is saved. Refresh to load the updated details.':'Could not confirm the change. Refresh before retrying.');}
+  finally{lock.current=false;setBusy(false);}
+ }
+ async function appeal(){
+  if(lock.current||mutation.current)return;lock.current=true;setBusy(true);setFeedbackAt('APPEAL');setError('');setMessage('');setChecked(false);
+  try{
+   mutation.current={kind:'APPEAL',state:'UNKNOWN'};setCheckpoint('UNKNOWN');
+   const result=await account.request(`/api/mobile/shipments/${data.id}/appeal`,{reason:appealReason}) as {ok?:boolean};
+   if(result?.ok!==true)throw Error('Could not confirm the appeal. Refresh before trying again.');
+   mutation.current={kind:'APPEAL',state:'COMMITTED'};setCheckpoint('COMMITTED');await readPending();
+  }catch(error){
+   if(mutation.current?.state!=='COMMITTED'&&error instanceof ApiError&&[400,401,403,404,409,410,422,429].includes(error.status)){mutation.current=null;setCheckpoint(null);}
+   if(active.current)setError(mutation.current?.state==='COMMITTED'?'Your change is saved. Refresh to load the updated details.':error instanceof Error?error.message:'Could not confirm the appeal. Refresh before trying again.');
+  }finally{lock.current=false;setBusy(false);}
+ }
+
+ const feedback = <><ErrorText message={error} />{!!message && <Copy>{t(message)}</Copy>}{checkpoint&&<Button secondary message="Refresh shipment" busy={busy} onPress={()=>void refreshPending()}/>}{checkpoint==='UNKNOWN'&&checked&&<Button secondary message="Resume draft" disabled={busy} onPress={()=>{mutation.current=null;setCheckpoint(null);setChecked(false);setError('');}}/>}</>;
+ const updateTask=editingUpdate&&<Modal visible animationType="slide" onRequestClose={closeUpdate}><SafeAreaView accessibilityViewIsModal style={{flex:1,backgroundColor:palette.canvas}}><Page><WorkspaceTaskHeader title={t(validChoice?statusLabel(selected):'Tracking update')} subtitle={data.code} backMessage={validChoice?'Tracking update':'Overview'} disabled={busy||Boolean(checkpoint)} onBack={()=>{if(lock.current||mutation.current)return;if(validChoice)setSelected('');else closeUpdate();}}/><Card>
    {data.route.length>2&&<Copy message="Loading and unloading proof apply to the whole shipment."/>}
    {!data.canLocate&&data.nextStatuses.some(status=>status==='LOADING'||status==='UNLOADING')&&<Copy message="The assigned driver takes the photo and saves the step."/>}
    {!validChoice&&TRACKING_JOURNEY.filter(status=>data.nextStatuses.includes(status)).map(status => {
     const hint=!selectable.includes(status)?'Assigned Driver only':recovery?.last===status?'Last confirmed':recovery?.recommended===status?'Next':null;
-    const label=t(statusLabel(status)),disabled=busy||!selectable.includes(status);
+    const label=t(statusLabel(status)),disabled=busy||Boolean(checkpoint)||!selectable.includes(status);
     return <Pressable key={status} accessibilityRole="radio" accessibilityLabel={hint?`${label}. ${t(hint)}`:label} accessibilityState={{ checked: selected === status, disabled }} disabled={disabled} onPress={() => setSelected(status)} style={{ padding: 14, minHeight: 60, gap:4, borderWidth: 1, borderRadius: 12, borderColor: selected === status ? palette.blue : palette.border, backgroundColor: selected === status ? '#eaf1ff' : '#fff' }}><Text style={{ color: palette.ink, fontSize: 16, fontWeight: '600' }}>{selected === status ? '● ' : ''}{label}</Text>{hint&&<Copy>{t(hint)}</Copy>}</Pressable>;
    })}
-   {!validChoice&&data.nextStatuses.includes('ISSUE') && <Button secondary message="Report an issue" busy={busy} onPress={() => setSelected('ISSUE')} />}
-   {validChoice && <><Field label={t(selected === 'ISSUE' ? 'What happened? (required)' : 'Update note (optional)')} value={note} onChangeText={setNote} maxLength={1000} multiline editable={!busy} />
+   {!validChoice&&data.nextStatuses.includes('ISSUE') && <Button secondary message="Report an issue" busy={busy} disabled={Boolean(checkpoint)} onPress={() => setSelected('ISSUE')} />}
+   {validChoice && <><Field label={t(selected === 'ISSUE' ? 'What happened? (required)' : 'Update note (optional)')} value={note} onChangeText={setNote} maxLength={1000} multiline editable={!busy&&!checkpoint} />
     {travelStep && !usesPhone && !data.canLocate && <Copy message="Assigned Driver only"/>}
     {needsLocation && <Copy>{t(data.canLocate ? 'Saving this travel step also shares your approximate phone location.' : 'The assigned driver must save this travel step from their phone.')}</Copy>}
-    {cameraStatus&&<><Copy message={cameraProof?'Photo ready':'Fresh photo required'}/><ShipmentProofCamera key={cameraStatus} shipmentId={data.id} status={cameraStatus} proof={cameraProof} onChange={setCameraProof} disabled={busy}/></>}
-    {selected==='ISSUE'&&<><Copy message="Photo proof (optional)"/><FilePicker imagesOnly file={issueProof.file} onChange={issueProof.setFile} disabled={busy}/></>}
-    <Button label={t('Save: {status}',{status:t(statusLabel(selected))})} busy={busy} disabled={travelStep&&!data.canLocate||Boolean(cameraStatus&&!cameraProof)} onPress={() => { void save('STATUS'); }} /></>}
+    {cameraStatus&&<><Copy message={cameraProof?'Photo ready':'Fresh photo required'}/><ShipmentProofCamera key={cameraStatus} shipmentId={data.id} status={cameraStatus} proof={cameraProof} onChange={setCameraProof} disabled={busy||Boolean(checkpoint)}/></>}
+    {selected==='ISSUE'&&<><Copy message="Photo proof (optional)"/><FilePicker imagesOnly file={issueProof.file} onChange={issueProof.setFile} disabled={busy||Boolean(checkpoint)}/></>}
+    <Button label={t('Save: {status}',{status:t(statusLabel(selected))})} busy={busy} disabled={Boolean(checkpoint)||travelStep&&!data.canLocate||Boolean(cameraStatus&&!cameraProof)} onPress={() => { void save('STATUS'); }} /></>}
    {feedbackAt === 'STATUS' && feedback}
   </Card></Page></SafeAreaView></Modal>;
- const blocked=busy||relatedBusy;
- const leave=()=>{if(lock.current||relatedLock.current)return;if(router.canGoBack())router.back();else router.replace('/shipments');};
+ const blocked=busy||relatedBusy||Boolean(checkpoint);
+ const leave=()=>{if(lock.current||relatedLock.current||mutation.current)return;if(router.canGoBack())router.back();else router.replace('/shipments');};
  const overview=()=>openTask('OVERVIEW');
  const completion=data.status==='UNLOADING'||['COMPLETED','CANCELLED'].includes(data.status)||Boolean(data.appeals?.length)||data.deliveries.some(item=>item.status!=='SENT');
  const controls=<View style={{gap:10}}>
   <WorkspaceTaskHeader title={data.code} backMessage="Tracking" disabled={blocked} onBack={leave}/>
-  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{data.nextStatuses.length>0&&<Button compact message="Tracking update" busy={busy} onPress={()=>{if(lock.current)return;setError('');setMessage('');setFeedbackAt('STATUS');setShowUpdate(true);}}/>}<Button compact secondary message="Refresh shipment" onPress={()=>void reload()} busy={busy}/></View>
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{data.nextStatuses.length>0&&<Button compact message="Tracking update" busy={busy} onPress={()=>{if(lock.current||mutation.current)return;setError('');setMessage('');setFeedbackAt('STATUS');setShowUpdate(true);}}/>}<Button compact secondary message="Refresh shipment" onPress={()=>void(checkpoint?refreshPending():reload())} busy={busy}/></View>
   {feedbackAt==='STATUS'&&!!message&&<Copy>{t(message)}</Copy>}
  </View>;
  const actions=<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button compact secondary message="Shipment details" disabled={blocked} onPress={()=>openTask('DETAILS')}/><Button compact secondary message="Shipment progress" disabled={blocked} onPress={()=>openTask('HISTORY')}/>{completion&&<Button compact secondary message="Completion record" disabled={blocked} onPress={()=>openTask('COMPLETION')}/>}</View>;
@@ -169,7 +203,7 @@ function Shipment({ data:receivedData, reload,refresh }: { data: TrackingDetail;
    {data.events.map(event=><View key={event.id} style={{gap:5,paddingVertical:10,borderBottomWidth:1,borderColor:palette.borderSoft}}><Text style={{fontWeight:'700',color:palette.ink}}>{t(statusLabel(event.status))}</Text><Copy>{formatDeviceDate(event.createdAt,locale)}</Copy>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="event"/>}{!!event.note&&<Copy>{event.note}</Copy>}{event.hasProof&&<>{event.proofCaptureVerification==='CAMERA_ONLY'&&<Copy message="Taken in app"/>}<PrivateFile label={t(isDemoTrackingShipment(data.id)?demoTrackingLabel('proof'):'View photo proof')} load={()=>account.request(`/api/mobile/shipments/${data.id}/proof/${event.id}`)}/></>}</View>)}
   </TrackingDetailTask>
   <TrackingDetailTask active={panel==='COMPLETION'} title="Completion record" reference={data.code} disabled={blocked} onBack={overview}>
-   {data.status==='UNLOADING'&&<><Title message="Waiting for shipment owner approval"/>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="approval"/>}<Copy message="The shipment owner can approve unloading from their tracking page. If approval is delayed or disputed, ask our team to review."/>{data.canLocate&&!data.appeals?.some(item=>item.status==='OPEN')&&<><Field message="Explain the approval problem" value={appealReason} onChangeText={setAppealReason} multiline maxLength={1000} editable={!busy}/><Button message="Ask the team to review" busy={busy} disabled={appealReason.trim().length<5} onPress={()=>void appeal()}/></>}</>}
+   {data.status==='UNLOADING'&&<><Title message="Waiting for shipment owner approval"/>{isDemoTrackingShipment(data.id)&&<TrackingDemoLabel kind="approval"/>}<Copy message="The shipment owner can approve unloading from their tracking page. If approval is delayed or disputed, ask our team to review."/>{data.canLocate&&!data.appeals?.some(item=>item.status==='OPEN')&&<><Field message="Explain the approval problem" value={appealReason} onChangeText={setAppealReason} multiline maxLength={1000} editable={!busy&&!checkpoint}/><Button message="Ask the team to review" busy={busy} disabled={Boolean(checkpoint)||appealReason.trim().length<5} onPress={()=>void appeal()}/></>}</>}
    {data.appeals?.map(item=><View key={item.id} style={{gap:6}}><Copy>{item.reason} · {t(item.status)}</Copy>{!!item.resolutionNote&&<Copy>{item.resolutionNote}</Copy>}</View>)}
    {data.deliveries.length>0&&<WorkspaceFact message="Email updates" value={t(data.deliveries.some(item=>item.status==='FAILED')?'Delivery failed':data.deliveries.some(item=>item.status!=='SENT')?'Pending':'Sent')}/>}
    {feedbackAt==='APPEAL'&&feedback}

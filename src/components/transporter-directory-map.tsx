@@ -3,7 +3,7 @@ import React from 'react';
 import {useRouter} from 'next/navigation';
 import {MapContainer,Polygon,Polyline,useMap,useMapEvents} from 'react-leaflet';
 import L from 'leaflet';
-import {ChevronDown,ChevronRight,Search,SlidersHorizontal,X} from 'lucide-react';
+import {ChevronDown,ChevronLeft,ChevronRight,Search,SlidersHorizontal,X} from 'lucide-react';
 import {MapCalloutMarker} from './map-marker-callout-leaflet';
 import {directoryClusterZoom,directoryGroupFocusZoom} from '@/lib/directory-cluster-zoom.js';
 import {directoryCalloutLayout,directoryMarkerDimensions} from '@/lib/directory-callout-layout.js';
@@ -15,7 +15,7 @@ import {browserDiscoveryExampleVisibility,useDiscoveryExampleVisibility} from '@
 import {businessRequest} from './business-workspace-choice';
 import {DirectoryCard} from './transporter-directory-card';
 import {BaseMapTiles} from './base-map-tiles';
-import {LoadingIndicator} from './loading-state';
+import {LoadingIndicator,SurfaceSkeleton} from './loading-state';
 import {Text,useTranslation} from './localization';
 import {useBlockedProviders} from './content-safety';
 import {capacityLeafletPaint} from '@/lib/capacity-route-style.js';
@@ -178,7 +178,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  const filterOpen=draft!==null;
  const filterTrigger=React.useRef(null as HTMLButtonElement|null),filterClose=React.useRef(null as HTMLButtonElement|null);
  const filterDialog=React.useRef(null as HTMLDialogElement|null);
- const searchInput=React.useRef(null as HTMLInputElement|null);
+ const searchInput=React.useRef(null as HTMLInputElement|null),resultsTrigger=React.useRef(null as HTMLButtonElement|null);
  const filterPanel=React.useId(),filterTitle=React.useId();
  const closeFilters=()=>setDraft(null);
  React.useEffect(()=>{
@@ -246,18 +246,18 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToProvider(provider.handle))nav.back();}
  function returnToDirectory(){setDraft(null);nav.back(true);}
  function closeCard(){nav.back();}
- function closeChooser(){if(clusterKeys.length)nav.back();else setList(false);}
+ function closeChooser(){if(clusterKeys.length)nav.back();else setList(false);requestAnimationFrame(()=>resultsTrigger.current?.focus({preventScroll:true}));}
  const chooserOpen=list||cluster.length>0;
  const inspecting=chooserOpen||Boolean(provider);
  const overview=!handle&&!inspecting;
  const showingResults=list||overview;
- return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={[styles.stage,inspecting?styles.inspecting:'',cluster.length?styles.groupOpen:''].join(' ')}><div className={styles.canvas}>
+ return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={[styles.stage,inspecting?styles.inspecting:'',cluster.length?styles.groupOpen:'',chooserOpen?styles.resultsMode:''].join(' ')}><div className={styles.canvas}>
   <MapContainer center={[9,39.5]} zoom={5} zoomControl={false} className={styles.map}><BaseMapTiles/><MapZoomControls position="bottomright"/><Camera points={frame} restore={nav.restored.camera} remember={nav.remember}/>
    <DirectoryPins key={provider?.handle||''} onDrill={nav.beginClusterZoom} onExpanded={setHasSeparatePins} groups={groups} activeGroup={cluster} providerKey={provider?.handle} selectedKey={truck?.id||(!handle?provider?.handle:undefined)} onChoose={(group,camera)=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key),camera);}}/>
    {areas.map((area,i)=><Polygon key={truck?.id+'area'+i} positions={area.map(s=>[s.point[1],s.point[0]])} pathOptions={{...capacityLeafletPaint('regular'),fillOpacity:.12}}/>)}
    {routes.map((route,i)=><Polyline key={truck?.id+'route'+i} positions={route.map(s=>[s.point[1],s.point[0]])} pathOptions={{...capacityLeafletPaint('regular')}}/>)}
   </MapContainer>
-  {!handle&&!provider&&<div className={styles.tools} data-directory-tools><button type="button" className={styles.find} onClick={()=>{setList(!list);setDraft(null);}} aria-expanded={list}><Search size={18}/><Text message="Find transporters"/></button><button ref={filterTrigger} type="button" className={styles.find} aria-haspopup="dialog" aria-controls={filterOpen?filterPanel:undefined} aria-expanded={filterOpen} onClick={()=>filterOpen?closeFilters():setDraft(filters)}><SlidersHorizontal size={17}/><Text message="Filters"/>{count?' ('+count+')':''}</button></div>}
+  {!handle&&!provider&&<div className={styles.tools} data-directory-tools><button ref={resultsTrigger} type="button" className={styles.find} onClick={()=>{setList(!list);setDraft(null);}} aria-expanded={list}><Search size={18}/><span className={styles.wideOnly}><Text message="Find transporters"/></span><span className={styles.phoneOnly}><Text message="Results"/></span></button><button ref={filterTrigger} type="button" className={styles.find} aria-haspopup="dialog" aria-controls={filterOpen?filterPanel:undefined} aria-expanded={filterOpen} onClick={()=>filterOpen?closeFilters():setDraft(filters)}><SlidersHorizontal size={17}/><Text message="Filters"/>{count?' ('+count+')':''}</button></div>}
   {!busy&&!error&&pool.length>0&&!mapPool.length&&!list&&<div className={`${styles.status} ${styles.mapEmptyStatus}`}><Text message="No accounts match this search."/> <button className="button secondary small" type="button" onClick={()=>setFilters(emptyDirectoryFilters)}><Text message="Clear filters"/></button></div>}
   {busy?<LoadingIndicator className="map-loading-indicator" label="Loading map"/>:
    (error||!pool.length)&&<div className={styles.status} role="status"><Text message={error?'Could not load transporters.':'No transporters are listed here yet.'}/>{error&&<>{providers.length>0&&<small><Text message="Showing previous results."/></small>}<button className="button secondary small" type="button" onClick={()=>{setBusy(true);setRetry((n:number)=>n+1);}}><Text message="Retry"/></button></>}</div>}
@@ -280,16 +280,16 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
     {group.label==='Preferred coverage'&&filterControl('equipment')}
    </fieldset>)}
    </div>
-   <footer className={styles.filterActions}><button className="button secondary" type="button" onClick={()=>setDraft(emptyDirectoryFilters)}><Text message="Clear filters"/></button><button type="button" className="button" onClick={()=>{setFilters(draft);closeFilters();}}>{t('Show results')} ({draftCount.toLocaleString(locale)})</button></footer>
+   <footer className={styles.filterActions}><button className="button secondary" type="button" onClick={()=>setDraft(emptyDirectoryFilters)}><Text message="Clear filters"/></button><button type="button" className="button" onClick={()=>{setFilters(draft);closeFilters();}}>{t('Show results')}{!busy&&!error?' ('+draftCount.toLocaleString(locale)+')':''}</button></footer>
   </dialog>}
   {(chooserOpen||overview)&&<section className={[styles.panel,overview?styles.overviewPanel:''].join(' ')} aria-label={t(showingResults?'Find transporters':'Transporter details')}>
    <div className={styles.head}>
     <strong>{showingResults?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</strong>
-    {!overview&&<button className={styles.dismiss} aria-label={t('Close')} onClick={closeChooser}><X size={18}/></button>}
+    {!overview&&<button className={styles.dismiss} onClick={closeChooser}><X className={styles.wideOnly} size={18} aria-hidden="true"/><ChevronLeft className={styles.phoneOnly} size={18} aria-hidden="true"/><span className={styles.wideCloseLabel}><Text message="Close"/></span><span className={styles.phoneOnly}><Text message="Back to map"/></span></button>}
    </div>
    {showingResults&&<div className={styles.searchField}>
     <Search size={17} aria-hidden="true"/>
-    <input ref={searchInput} className={styles.searchInput} aria-label={t('Search transporters')} placeholder={t('Name, @handle, city or vehicle type')} value={query} onChange={e=>setQuery(e.target.value)}/>
+    <input ref={searchInput} className={styles.searchInput} aria-label={t('Search transporters')} placeholder={t('Name, @username, city or vehicle type')} value={query} onChange={e=>setQuery(e.target.value)}/>
    </div>}
    <div className={styles.results} ref={listScroll} onScroll={e=>nav.remember({scroll:e.currentTarget.scrollTop})}>
     {showingResults?visible.map(p=>
@@ -303,9 +303,9 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
       <span className={styles.rowMarker}><DirectoryRowArt marker={m}/>{hasSeparatePins&&<span className={styles.pinIndex} aria-hidden="true">{index+1}</span>}</span><span className={styles.vehicleText}><strong>{provider&&m.truck?m.truck.name:m.provider.name}</strong><small>{provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryProviderKind(m.provider)),m.truck)}</small></span><ChevronRight size={16} aria-hidden="true"/>
      </button>
     )}
-    {showingResults&&!visible.length&&<div className={styles.emptyResults}><Text message={busy?'Loading map':error&&!providers.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.'}/>
+    {showingResults&&!visible.length&&(busy?<SurfaceSkeleton compact label="Loading transport providers…"/>:<div className={styles.emptyResults}><Text message={error&&!providers.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.'}/>
      {!busy&&pool.length>0&&(query?<button type="button" className="button secondary small" onClick={()=>{setQuery('');searchInput.current?.focus();}}><Text message="Clear search"/></button>:count>0?<button type="button" className="button secondary small" onClick={()=>setFilters(emptyDirectoryFilters)}><Text message="Clear filters"/></button>:null)}
-    </div>}
+    </div>)}
    </div>
   </section>}
   {!list&&!cluster.length&&provider&&<DirectoryCard workspaceId={workspaceId} provider={provider} truck={truck} handle={handle} viewerHandle={viewerHandle} business={business} signedIn={signedIn} canRequestConnection={canRequestConnection} canStartTracking={canStartTracking} backTrail={nav.backTrail(directoryFleet(provider))} close={closeCard} returnToSearch={returnToDirectory} choose={chooseTruck} onProfile={nav.checkpoint} initialScroll={nav.restored.scroll} onScroll={nav.remember}/>}

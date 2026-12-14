@@ -10,7 +10,8 @@ function load(path,ports){const exports={};new Function('require','exports',ts.t
 const summary={id:workspace,name:'Synthetic cargo business',handle:'synthetic-cargo',kind:'SHIPPER',city:null,version:1,actorId:actor,actorRole:'CUSTOMER',membershipRole:'STAFF',membershipRevision:1,permissions:{capacity:true,tracking:false,team:false,owner:false}};
 test('business inputs reject client authority, unsupported roles, ambiguous permissions and hidden fields',()=>{
  assert.deepEqual(domain.businessCreation({name:' Test cargo ',handle:'TEST-cargo',kind:'BROKER'}),{name:'Test cargo',handle:'test-cargo',kind:'BROKER',city:null});
- for(const input of [null,[],{name:'Test',handle:'test',kind:'SUPPORT'},{name:'Test',handle:'test',kind:'SHIPPER',ownerId:actor},{name:'Test',handle:'test',kind:'SHIPPER',city:'a\nb'}])assert.throws(()=>domain.businessCreation(input),/INVALID_BUSINESS_INPUT/);
+ assert.throws(()=>domain.businessCreation({name:'Test',handle:'test',kind:'SHIPPER'}),/LOGISTICS_PROVIDER_SIGNUP_ONLY/);
+ for(const input of [null,[],{name:'Test',handle:'test',kind:'SUPPORT'},{name:'Test',handle:'test',kind:'LOGISTICS_PROVIDER',ownerId:actor},{name:'Test',handle:'test',kind:'LOGISTICS_PROVIDER',city:'a\nb'}])assert.throws(()=>domain.businessCreation(input),/INVALID_BUSINESS_INPUT/);
  assert.deepEqual(domain.businessCommand({action:'INVITE',expectedVersion:2,email:' Person+Test@Example.test ',role:'STAFF',capacity:true,tracking:false}),{action:'INVITE',expectedVersion:2,email:'person+test@example.test',role:'STAFF',capacity:true,tracking:false});
  for(const extra of [{actorId:other},{workspaceId:other},{allowLocation:true},{team:true}])assert.throws(()=>domain.businessCommand({action:'LEAVE',expectedVersion:2,...extra}),/INVALID_BUSINESS_INPUT/);
  for(const input of [{action:'INVITE',expectedVersion:1,email:'a@example.test',role:'OWNER',capacity:true,tracking:true},{action:'INVITE',expectedVersion:1,email:'a@example.test',role:'STAFF',capacity:'true',tracking:false},{action:'ARCHIVE',expectedVersion:'1'},{action:'REMOVE_MEMBER',expectedVersion:1,userId:'not-a-uuid'},{action:'UPDATE_DETAILS',expectedVersion:1,name:'Cargo',city:'',email:'hidden@example.test'}])assert.throws(()=>domain.businessCommand(input),/INVALID_BUSINESS_INPUT/);
@@ -28,6 +29,10 @@ test('Supabase adapter repeats exact actor/workspace binding and rejects foreign
  const {supabaseBusinessWorkspacePort}=load('src/lib/business-workspaces/supabase.ts',{'zod':require('zod'),'../supabase-adapter.js':{createSupabaseAdminClient:()=>{throw Error('NO_IMPLICIT_DATABASE');}},'./domain.js':domain});
  let data=summary,error=null;const calls=[];const port=supabaseBusinessWorkspacePort({rpc:async(name,args)=>{calls.push([name,args]);return {data,error};}});
  assert.deepEqual(await port.select(actor,workspace),summary);assert.deepEqual(calls[0],['business_workspace_select',{actor_user_id:actor,target_workspace_id:workspace}]);
+ const registration=domain.businessCreation({name:' Freight team ',handle:'FREIGHT-TEAM',kind:'LOGISTICS_PROVIDER'});
+ data={...summary,name:registration.name,handle:registration.handle,kind:'BROKER',membershipRole:'OWNER'};
+ assert.equal((await port.create(actor,registration)).kind,'BROKER');
+ assert.deepEqual(calls.at(-1),['logistics_workspace_create',{actor_user_id:actor,command:registration}]);
  data={...summary,actorId:other};await assert.rejects(port.select(actor,workspace),/BUSINESS_UNAVAILABLE/);
  data={...summary,id:other};await assert.rejects(port.select(actor,workspace),/BUSINESS_UNAVAILABLE/);
  data={...summary,privateEmail:'hidden@example.test'};await assert.rejects(port.select(actor,workspace),/BUSINESS_UNAVAILABLE/);

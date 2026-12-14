@@ -109,7 +109,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await verifyNewEmail(page,ownerEmail);
     const signupIdentity=await service.from('profiles').select('id').eq('email',ownerEmail).single();expect(signupIdentity.error).toBeNull();owned.ownerId=signupIdentity.data!.id;evidence();
     await expect(page.getByRole('heading',{name:'Choose your account',exact:true})).toBeVisible();
-    await page.getByRole('link',{name:'Continue as Transport Provider',exact:true}).click();
+    await page.getByRole('link',{name:'Continue as a transporter',exact:true}).click();
     await choosePersonalUsername(page,'fleet-owner-'+suffix,'/apply');
     await acceptContentRules(page);
     await expect(page.getByTestId('provider-details-form')).toBeVisible();
@@ -237,8 +237,8 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
       await driverPage.getByRole('button',{name:'Duty status',exact:true}).click();
       const duty=driverPage.getByRole('dialog',{name:'Duty status',exact:true});
       await expect(duty.getByText('Fleet-managed capacity',{exact:true})).toBeVisible();
-      await expect(duty.getByText('Ask your fleet owner to set up capacity before marking this vehicle Available.',{exact:true})).toBeVisible();
-      await expect(duty.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
+      await expect(duty.getByText('Ask your fleet owner to set up capacity before going On Duty.',{exact:true})).toBeVisible();
+      await expect(duty.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
       await duty.getByRole('button',{name:'Close',exact:true}).click();
       const denied=await driverPage.request.post('/api/capacity',{headers:{Accept:'application/json'},form:{vehicleId:truckId,status:'OFF_DUTY'}});
       expect(denied.status()).toBe(400);expect(await denied.json()).toEqual({error:'You do not have permission to perform that action.'});
@@ -406,8 +406,8 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await firstLocation.getByRole('button',{name:'Edit',exact:true}).click();
     expect(await driverPage.evaluate(()=>(window as any).locationReads)).toBe(0);
     await expect(firstLocation.getByRole('button',{name:'Use my phone',exact:true})).toHaveAttribute('aria-pressed','true');
-    await expect(firstLocation.getByText('Phone location can be shared when this vehicle is Available.',{exact:true})).toBeVisible();
-    await firstLocation.getByLabel('Shared location accuracy').selectOption('10');
+    await expect(firstLocation.getByText('Phone location can be shared when this vehicle is On Duty.',{exact:true})).toBeVisible();
+    await firstLocation.getByLabel('Location privacy radius').selectOption('10');
     const firstLocationSave=driverPage.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST');
     await firstLocation.getByRole('button',{name:'Save location',exact:true}).click();
     expect((await firstLocationSave).status()).toBe(200);await expect(firstLocation).toHaveCount(0);
@@ -452,8 +452,8 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await offDuty.click();
     await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Off Duty');
     await dutyAction.click();
-    await expect(dutyDialog.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
-    await expect(driverPage.getByText('Refresh your vehicle location before marking it Available.')).toBeVisible();
+    await expect(dutyDialog.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
+    await expect(driverPage.getByText('Refresh the vehicle location before going On Duty.')).toBeVisible();
     await dutyDialog.getByRole('button',{name:'Close',exact:true}).click();
     await driverPage.getByRole('button',{name:'Location',exact:true}).click();
     const renewedLocation=driverPage.getByRole('dialog',{name:'Approximate location',exact:true});
@@ -462,8 +462,8 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await renewedLocation.getByRole('button',{name:'Save location',exact:true}).click();
     expect((await renewedSave).status()).toBe(200);await expect(renewedLocation).toHaveCount(0);
     await dutyAction.click();
-    await expect(dutyDialog.getByRole('button',{name:'Available',exact:true})).toBeEnabled();
-    await dutyDialog.getByRole('button',{name:'Available',exact:true}).click();
+    await expect(dutyDialog.getByRole('button',{name:'Go On Duty',exact:true})).toBeEnabled();
+    await dutyDialog.getByRole('button',{name:'Go On Duty',exact:true}).click();
     await expect(dutyAction).toBeEnabled();
     await expect(driverPage.locator('.capacity-summary-map-header')).toContainText('Available space');
     await driverPage.screenshot({path:info.outputPath('owner-managed-duty-restored.png'),fullPage:true});
@@ -563,7 +563,7 @@ for(const useBasis of ['OWNED','PERMISSION']){
    await verifyNewEmail(page,email);
    workflowStage='CREATE_WORKSPACE';
    await expect(page.getByRole('heading',{name:'Choose your account',exact:true})).toBeVisible();
-   await page.getByRole('link',{name:'Continue as Transport Provider',exact:true}).click();
+   await page.getByRole('link',{name:'Continue as a transporter',exact:true}).click();
    await choosePersonalUsername(page,'independent-'+suffix,'/apply');
    await acceptContentRules(page);
    await expect(page.locator('input[name="applicationType"]')).toHaveValue('TRANSPORT_PROVIDER');

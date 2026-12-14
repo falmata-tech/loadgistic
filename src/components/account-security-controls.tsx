@@ -33,7 +33,7 @@ export function AccountSecurityControls({blockers,available,pendingEmail}:{block
  return <Localized as="section" copy={["aria-label"]} className="card stack" aria-label="Account security" aria-busy={busy}><h2><Text message="Account security"/></h2>
   {!available?<p role="status"><Text message="Account security changes are temporarily unavailable."/></p>:<>
   {stage==='CURRENT_EMAIL'&&operation?<form className="stack" aria-busy={busy} onSubmit={event=>{event.preventDefault();void send('confirm',operation,String(new FormData(event.currentTarget).get('code')||''));}}>
-   <p><Text message="Verify your current login email before "/>{operation.action==='EMAIL'?<Text message="changing your email"/>:<Text message="deactivating access"/>}.</p>
+   <p><Text message={operation.action==='EMAIL'?'Enter the code sent to your current sign-in email to change your email.':'Enter the code sent to your current sign-in email to deactivate this account.'}/></p>
    <label><Text message="Current email code"/><input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required disabled={busy}/></label>
    <button className="button" disabled={busy}>{busy?<Text message="Checking…"/>:<Text message="Verify current email"/>}</button>
    <button type="button" className="button secondary" disabled={busy} onClick={()=>{setStage('REQUEST');setOperation(null);setError('');}}><Text message="Start again"/></button>

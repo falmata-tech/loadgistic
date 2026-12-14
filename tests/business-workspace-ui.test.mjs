@@ -1,3 +1,4 @@
+import * as usernameInput from '../src/lib/username-input.js';
 import * as networkReturn from '../src/lib/network-return-intent.js';
 import {browserRequest} from '../src/lib/browser-request.ts';
 import test from 'node:test';
@@ -14,10 +15,12 @@ function harness(file,name,props,{respond,respondCommand}={}){
  let cursor=0;const state=[],effects=[],requests=[],destinations=[];
  const element=(type,props,key)=>({type,key,props:props||{}});
  const react={useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>state[index]=typeof value==='function'?value(state[index]):value]},useRef(value){const index=cursor++;if(!(index in state))state[index]={current:value};return state[index]},useEffect(effect){effects.push(effect)}};
- const imports={'@/lib/browser-request':{browserRequest},'@/lib/network-return-intent.js':networkReturn,'react/jsx-runtime':{jsx:element,jsxs:element},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'a'},'next/navigation':{useRouter:()=>({push:path=>destinations.push(path),replace:path=>destinations.push(path),refresh:()=>destinations.push('REFRESH')})},'./localization':{Text:'Text',useTranslation:()=>({t:message=>message})},'./example-visibility-setting':{ExampleVisibilitySetting:'ExampleVisibilitySetting'},'./account-details-form':{AccountDetailsForm:'AccountDetailsForm'},'./business-documents':{BusinessDocuments:'BusinessDocuments'},'./record-task-dialog':{RecordTaskDialog:'RecordTaskDialog'},'./business-workspace.module.css':{__esModule:true,default:{}},'./business-workspace-choice':{businessRequest:async(path,body)=>{requests.push({path,body});return respondCommand?respondCommand(path,body):{workspaceId:workspace.id,action:body.action,version:workspace.version+1,delivery:'SENT'};}}};
+ const imports={'@/lib/username-input.js':usernameInput,'@/lib/browser-request':{browserRequest},'@/lib/network-return-intent.js':networkReturn,'react/jsx-runtime':{jsx:element,jsxs:element},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'a'},'next/navigation':{useRouter:()=>({push:path=>destinations.push(path),replace:path=>destinations.push(path),refresh:()=>destinations.push('REFRESH')})},'./localization':{Text:'Text',useTranslation:()=>({t:message=>message})},'./example-visibility-setting':{ExampleVisibilitySetting:'ExampleVisibilitySetting'},'./account-details-form':{AccountDetailsForm:'AccountDetailsForm'},'./business-documents':{BusinessDocuments:'BusinessDocuments'},'./record-task-dialog':{RecordTaskDialog:'RecordTaskDialog'},'./business-workspace.module.css':{__esModule:true,default:{}},'./business-workspace-choice':{businessRequest:async(path,body)=>{requests.push({path,body});return respondCommand?respondCommand(path,body):{workspaceId:workspace.id,action:body.action,version:workspace.version+1,delivery:'SENT'};}}};
  imports['lucide-react']=new Proxy({},{get:(_,key)=>key});
  imports['@/lib/privacy/content-policy-intent.js']={contentConsentForActor};
+ imports['./content-policy-consent.module.css']={__esModule:true,default:{dialog:'dialog'}};
  imports['./ethiopia-place-input']={EthiopiaPlaceInput:'EthiopiaPlaceInput'};
+ imports['./loading-state']={SurfaceSkeleton:'SurfaceSkeleton'};
  function load(path){const compiled=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name]},exports);return exports;}
  const city=load('src/components/business-workspace-choice.tsx');
  Object.assign(imports['./business-workspace-choice'],{BusinessOfficeCityInput:city.BusinessOfficeCityInput,businessOfficeCity:city.businessOfficeCity});
@@ -26,7 +29,7 @@ function harness(file,name,props,{respond,respondCommand}={}){
  globalThis.fetch=async(path,options)=>{requests.push({path,options});return respond?respond(path,options):{ok:true,json:async()=>{
   if(options?.method!=='POST')return directory;
   const command=JSON.parse(options.body);
-  return command.action==='SELECT'&&command.workspaceId===null?{selectedWorkspaceId:null}:command.action==='CREATE'?{...workspace,name:command.name,handle:command.handle,kind:command.kind}:{id:workspace.id};
+  return command.action==='SELECT'&&command.workspaceId===null?{selectedWorkspaceId:null}:command.action==='CREATE'?{...workspace,name:command.name,handle:command.handle,kind:'BROKER'}:{id:workspace.id};
  }};};
  globalThis.FormData=class{constructor(values){this.values=values}get(key){return this.values[key]??null}};
  return{requests,destinations,effects,render(){cursor=0;effects.length=0;return nodes(exports[name](props));},restore(){globalThis.fetch=priorFetch;globalThis.FormData=priorForm;}};
@@ -199,7 +202,7 @@ test('workspace creation replaces the memberships and invitations until Cancel r
   assert.equal(action(tree),undefined);
   const heading=tree.find(node=>node.type==='h2');
   heading.props.ref.current={focus:()=>focus.push('heading')};h.effects[0]();
-  assert.ok(message(heading,'Create a freight broker or enterprise workspace'));
+  assert.ok(message(heading,'Create a logistics workspace'));
   tree.find(node=>node.type==='button'&&message(node,'Cancel')).props.onClick();tree=h.render();
   action(tree).props.ref.current={focus:()=>focus.push('create')};h.effects[0]();
   assert.deepEqual(focus,['heading','create']);
@@ -222,7 +225,7 @@ test('new broker opens Dispatch activation without opening partner discovery',as
  try{
   h.render().find(node=>node.type==='form'&&node.props.onSubmit).props.onSubmit({preventDefault(){},currentTarget:{name:'Trial broker',handle:'trial-broker',kind:'BROKER'}});
   await new Promise(resolve=>setTimeout(resolve,0));
-  assert.deepEqual(JSON.parse(h.requests[0].options.body),{action:'CREATE',name:'Trial broker',handle:'trial-broker',kind:'BROKER',cityPlaceRef:null});
+  assert.deepEqual(JSON.parse(h.requests[0].options.body),{action:'CREATE',name:'Trial broker',handle:'trial-broker',kind:'LOGISTICS_PROVIDER',cityPlaceRef:null});
   assert.deepEqual(h.destinations,['/?view=private&workspace='+workspace.id]);
  }finally{h.restore();}
 });
@@ -290,7 +293,7 @@ test('office editing blocks unselected city text, saves a reference and preserve
 test('workspace admin can manage staff but cannot promote or manage another admin',()=>{
  const adminDirectory={...directory,workspace:{...workspace,membershipRole:'ADMIN',permissions:{...workspace.permissions,owner:false}},members:[...directory.members,{userId:'44444444-4444-4444-8444-444444444444',firstName:'Other admin',role:'ADMIN',active:true,revision:1,capacity:true,tracking:true}]};
  const h=harness('src/components/business-account.tsx','BusinessAccount',{initial:adminDirectory,name:'Admin',email:'admin@example.test'});
- try{let tree=h.render();assert.equal(tree.filter(node=>node.type==='button'&&message(node,'Manage')).length,1);
+ try{let tree=h.render();assert.equal(tree.filter(node=>node.type==='button'&&message(node,'Edit access')).length,1);
   tree.find(node=>node.type==='button'&&message(node,'Invite teammate')).props.onClick();tree=h.render();
   assert.deepEqual(tree.filter(node=>node.type==='option').map(node=>node.props.value),['STAFF']);
  }finally{h.restore();}
@@ -300,14 +303,14 @@ test('workspace admin can manage staff but cannot promote or manage another admi
 test('erased teammates remain visible as former members without management actions',()=>{
  const erased={...directory,members:[directory.members[0],{...directory.members[1],firstName:'Former team member',email:undefined,active:false,capacity:false,tracking:false,erased:true}]};
  const h=harness('src/components/business-account.tsx','BusinessAccount',{initial:erased,name:'Owner',email:'owner@example.test'});
- try{const tree=h.render();assert.ok(tree.some(node=>message(node,'Former team member')));assert.equal(tree.some(node=>node.type==='button'&&message(node,'Manage')),false);assert.equal(tree.some(node=>message(node,'Suspended')),false);}
+ try{const tree=h.render();assert.ok(tree.some(node=>message(node,'Former team member')));assert.equal(tree.some(node=>node.type==='button'&&message(node,'Edit access')),false);assert.equal(tree.some(node=>message(node,'Suspended')),false);}
  finally{h.restore();}
 });
 
 test('shipper/broker document tasks preserve private review and expose history as a focused sibling',()=>{
  const web=readFileSync('src/components/business-documents.tsx','utf8'),native=readFileSync('apps/mobile/src/components/business-documents.tsx','utf8'),history=readFileSync('apps/mobile/src/components/submitted-documents.tsx','utf8');
  for(const [path,source] of [['web',web],['Expo',native]]){
-  for(const label of ['Optional verification','Documents are private and reviewed by Loadgistic administrators.','Submit a document','Open private document'])assert.ok(source.includes(label),`${path} must retain ${label}`);
+  for(const label of ['Optional verification','Documents are private and reviewed by Loadgistic administrators.','Submit document','Open private document'])assert.ok(source.includes(label),`${path} must retain ${label}`);
   assert.ok(!source.includes('Fees are paid offline.'),`${path} must not restore the removed fee paragraph`);
  }
  assert.ok(web.includes('Submitted documents'));assert.ok(native.includes('SubmittedDocuments'));assert.ok(history.includes('Submitted documents'));
@@ -323,8 +326,8 @@ test('demand-side labels distinguish Shippers/brokers from receivers across navi
  const adminDetail=readFileSync('src/app/admin/operations/[view]/[id]/page.tsx','utf8');
  const documents=readFileSync('src/app/app/more/page.tsx','utf8');
  const vehicleDetails=readFileSync('src/components/map-truck-details.tsx','utf8');
- assert.match(choice,/value:'SHIPPER',label:'Enterprise'/);
- assert.match(choice,/value:'BROKER',label:'Freight broker'/);
+ assert.match(choice,/kind:'LOGISTICS_PROVIDER'/);
+ assert.doesNotMatch(choice,/value:'SHIPPER'/);
  assert.doesNotMatch(choice,/value:'RECEIVER'/);
  assert.match(navigation,/href:'\/app\/network',label:'Manage partners'/);
  assert.match(account,/message="Workspace details"/);
@@ -385,4 +388,19 @@ test('workspace CREATE HTTP 408 reconciles only owned saved context without auto
    else{assert.equal(button(tree,'Resume draft'),undefined);assert.ok(button(tree,'Refresh'));}
   }finally{h.restore();}
  }
+});
+
+
+test('business username input matches the canonical 3–60 limit without restricting business names',()=>{
+ const h=harness('src/components/business-workspace-choice.tsx','BusinessWorkspaceChoice',{actorId:actor,workspaces:[],invitations:[],providerAvailable:false,canCreateProvider:false,startBusiness:true});
+ try{
+  const tree=h.render(),input=tree.find(node=>node.type==='input'&&node.props.name==='handle');
+  assert.equal(input.props.minLength,3);assert.equal(input.props.maxLength,60);
+  const allowed=new RegExp('^(?:'+input.props.pattern+')$');
+  for(const length of [2,3,60,61])assert.equal(allowed.test('a'.repeat(length)),length===3||length===60);
+  for(const value of ['abc','3ab','a_b','a-b'])assert.equal(allowed.test(value),true);
+  for(const value of ['_ab','አበበ'])assert.equal(allowed.test(value),false);
+  assert.ok(tree.some(node=>message(node,'Use 3–60 English letters, numbers, underscores or hyphens. Start with a letter or number.')));
+  assert.equal(tree.find(node=>node.type==='input'&&node.props.name==='name').props.pattern,undefined);
+ }finally{h.restore();}
 });

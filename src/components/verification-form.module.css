@@ -1,0 +1,4 @@
+.documentTypes label{flex:1 1 100%;min-width:0;font-weight:600}
+.documentTypes input[type="radio"]{width:18px;height:18px;min-height:18px;flex:none;margin:0;padding:0;accent-color:var(--blue)}
+.documentTypes p{margin:0;line-height:1.45}
+.subjectIdentity{display:grid;gap:4px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:7px;background:var(--blue-soft);overflow-wrap:anywhere}

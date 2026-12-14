@@ -114,19 +114,19 @@ test('Play reviewer owner and teammate use one private business workspace throug
   // A provider with no current business workspace enters the creation flow.
   await owner.goto('/workspaces');
   await expect(owner.getByText('Your workspaces',{exact:true})).toBeVisible();
-  await owner.getByRole('button',{name:/Freight broker or enterprise/}).click();
-  await owner.getByLabel('Account name',{exact:true}).fill(`Play review ${nonce}`);
-  await owner.getByLabel('Workspace username',{exact:true}).fill(`play-review-${nonce}`);
-  await owner.getByRole('radio',{name:'Enterprise',exact:true}).click();
+  await owner.getByRole('button',{name:/Logistics provider/}).click();
+  await owner.getByLabel('Business name',{exact:true}).fill(`Play review ${nonce}`);
+  await owner.getByLabel('Business username',{exact:true}).fill(`play-review-${nonce}`);
   const createdResponse=owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
   await owner.getByRole('button',{name:'Create workspace',exact:true}).click();
-  expect((await createdResponse).status()).toBe(201);
+  const creation=await createdResponse;expect(creation.status()).toBe(201);
+  expect(creation.request().postDataJSON()?.kind).toBe('LOGISTICS_PROVIDER');
   const [workspaceId,privateFlag]=localSql(`select id||'|'||review_workspace from public.business_workspaces where handle='play-review-${nonce}'`).split('|');
   expect(workspaceId).toMatch(/^[0-9a-f-]{36}$/);
   created.workspace=workspaceId;evidence.ownerCreated=true;evidence.privateFlag=privateFlag==='true';
-  // A new enterprise retains Tracking access while its new Dispatch access
-  // awaits the ordinary three-document review, including for private reviewers.
-  await expect(owner).toHaveURL(/\/business-tracking$/,{timeout:30_000});
+  // The new workspace reaches Dispatch activation while the ordinary required
+  // documents are still awaiting review, including for private reviewers.
+  await expect(owner).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&url.searchParams.get('workspace')===workspaceId,{timeout:30_000});
   const unverifiedCapacity=await owner.request.get(`${directApi||preview}/api/business-workspaces/${workspaceId}/capacity/discovery`,{headers:{Authorization:`Bearer ${ownerToken}`}});
   expect(unverifiedCapacity.status()).toBe(403);
   expect(evidence.privateFlag).toBe(true);

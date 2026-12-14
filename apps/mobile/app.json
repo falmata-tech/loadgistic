@@ -2,7 +2,7 @@
   "expo": {
     "name": "Loadgistic",
     "slug": "loadgistic",
-    "version": "1.4.2",
+    "version": "1.4.3",
     "orientation": "portrait",
     "icon": "./assets/loadgistic-icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.loadgistic.app",
-      "versionCode": 18,
+      "versionCode": 19,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1d3a"
@@ -168,6 +168,11 @@
               "scheme": "https",
               "host": "loadgistic.com",
               "path": "/app/business/account"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/app/practice"
             },
             {
               "scheme": "https",

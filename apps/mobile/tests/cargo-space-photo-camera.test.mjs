@@ -33,7 +33,7 @@ function cameraScreen(platform,{granted=true,summary={currentRoute:activeRoute,p
   if(path==='/api/capacity/cargo-space-photos'){if(uploadError)throw uploadError;return {};}
   throw Error('Unexpected API request');
  }};
- const hosts=Object.fromEntries(['AppState','Image','Modal','SafeAreaView','View','Text','Button','Copy','ErrorText','LoadingSpinner','Page','Title','WorkspaceSection','CargoPhotoBrowserCamera'].map(name=>[name,name]));
+ const hosts=Object.fromEntries(['AppState','Image','Modal','SafeAreaView','View','Text','Button','Copy','ErrorText','LoadingSpinner','LoadingSkeleton','Page','Title','WorkspaceSection','CargoPhotoBrowserCamera'].map(name=>[name,name]));
  const args={routeReportTime,React,...hooks,...hosts,AppState:{currentState:'active'},Platform:{OS:platform},
   requestNativeCameraPermission:async()=>{if(!(await ImagePicker.requestCameraPermissionsAsync()).granted)throw Error('Allow camera access to take a photo.');},
   takeNativeCameraPhoto:async()=>{const result=await ImagePicker.launchCameraAsync({exif:false});return result.canceled?null:{uri:result.assets[0].uri,name:'camera-photo.jpg',type:'image/jpeg',size:1024};},

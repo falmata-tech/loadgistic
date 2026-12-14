@@ -270,7 +270,7 @@ test('phone route pickers and compact signal sheets fit their contents while sch
  press(buttons[0]);back(inspect('Current Location',true));
  press(buttons[1]);back(inspect('Current route',true));
  press(buttons[2]);inspect('Planned routes',true);
- press(row('planned-routes-list',0));back(inspect('Scheduled trip 1',false));
+ press(row('planned-routes-list',0));back(inspect('Planned route 1',false));
  back(inspect('Planned routes',true));
  press(buttons[3]);
  for(const [index,title] of ['Preferred route','Preferred area'].entries()){
@@ -311,7 +311,7 @@ test('a native map tap resolves the nearest displayed route instead of the first
  await new Promise(resolve=>setImmediate(resolve));
  f.render();
  assert.equal(stopped,true);
- assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Fully reserved')));
+ assert.ok(nodes(f.tree).some(({node})=>node.text?.includes('Estimated space available: 0%')));
 });
 
 test('the selected vehicle confines photos to the current route and restores the matching planned trip parent',()=>{
@@ -360,12 +360,12 @@ test('the selected vehicle confines photos to the current route and restores the
  press(/^Planned routes$/);assert.ok(schedule());assert.equal(photo(),undefined);
  const rows=nodes(schedule()).map(({node})=>node).filter(node=>node.type==='Pressable');
  assert.equal(rows.length,2);assert.match(rows[0].props.accessibilityLabel,/A → B.*Matches filters/);assert.doesNotMatch(rows[1].props.accessibilityLabel,/Matches filters/);
- press(/^Scheduled trip 1/);assert.equal(photo(),undefined);
+ press(/^Planned route 1/);assert.equal(photo(),undefined);
  assert.equal(all().find(node=>node.type==='AppLink'&&node.props.message==='Start Tracking').props.href,`/business-tracking?workspace=${workspace}&vehicle=LG-VEH-A01&vehicleId=${vehicleId}&route=${first.routeId}`);
  assert.equal(all().filter(node=>node.type==='CapacityTruckContact').length,1);
- assert.ok(all().some(node=>node.text?.includes('Fully reserved')));assert.ok(!all().some(node=>node.type==='PartialLoadWarning'));
+ assert.ok(all().some(node=>node.text?.includes('Estimated space available: 0%')));assert.ok(!all().some(node=>node.type==='PartialLoadWarning'));
  update([second,first]);assert.equal(photo(),undefined);
- hardwareBack();assert.ok(schedule());press(/^Scheduled trip 2/);assert.equal(photo(),undefined);
+ hardwareBack();assert.ok(schedule());press(/^Planned route 2/);assert.equal(photo(),undefined);
  update([second]);assert.equal(schedule(),undefined);assert.equal(photo(),undefined);
  assert.ok(all().some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Planned route'));
  assert.equal(all().some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Planned routes'),false);

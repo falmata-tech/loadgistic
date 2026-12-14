@@ -1,7 +1,18 @@
-import type {Page} from 'playwright-core';
+import type {Locator,Page} from 'playwright-core';
 import {expect} from './browser-test';
 
-const publicFacets=['Transporter type','Base city or town','Reviewed provider documents','Listed fleet size','From','To','Connected brokers','Deliveries completed on Loadgistic','Vehicle types offered'];
+const publicFacets=['Transporter type','Base city or town','Reviewed provider documents','Listed fleet size','From','To','Connected logistics providers','Deliveries completed on Loadgistic','Vehicle types offered'];
+
+export function directoryResultsButton(directory:Locator){
+ return directory.locator('[data-directory-tools],[data-testid="directory-map-toolbar"]').getByRole('button',{name:/^(Results|Find transporters)$/});
+}
+
+export async function expandPhoneDirectoryDetails(card:Locator,translate=(message:string)=>message){
+ await expect(card).toBeVisible();
+ if(await card.getByText(translate('Details'),{exact:true}).isVisible()){
+  await card.getByRole('button',{name:translate('Expand details'),exact:true}).click();
+ }
+}
 
 export async function exercisePublicDirectoryFilters(page:Page,native=false){
  const directory=page.getByTestId('transporter-directory');

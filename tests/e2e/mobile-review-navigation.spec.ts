@@ -83,7 +83,7 @@ test('review login keeps one shell across provider Home, Network and public capa
   await expect(page).toHaveURL(url=>url.pathname==='/account'&&url.searchParams.get('tab')==='market'&&url.searchParams.get('q')==='Adama'&&url.searchParams.get('provider')===provider);
   await expect(page.getByTestId('provider-home-market').filter({visible:true})).toBeVisible({timeout:30_000});
   const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});await expect(search).toHaveValue('Adama');
-  await directory.getByRole('button',{name:'Close',exact:true}).click();
+  await directory.getByRole('button',{name:'Back to map',exact:true}).click();
   await page.getByRole('tab',{name:'Home',exact:true}).click();
   await expect(page.getByTestId('provider-home-capacity').filter({visible:true})).toBeVisible();
   await expect(page.getByRole('tab',{name:'Home',exact:true})).toHaveAttribute('aria-selected','true');

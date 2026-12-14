@@ -56,10 +56,17 @@ export default async function InstallPage({searchParams}:{searchParams:Promise<I
  const androidTesting=view===androidTestingView;
  return <><PublicHeader androidTesting={androidTesting}/><main className="public-app-page public-information-workspace app-install-workspace">
   {androidTesting?<AndroidTestingRequest status={status}/>:<>
-   <AppInstall/>
-   <div className={`container app-install-page ${styles.installOptions}`}>
-    <GooglePlayLink/>
-    <Link className="button secondary" href="/"><Text message="Home"/></Link>
+   <div className={`container ${styles.installWorkspace}`}>
+    <header className={styles.installIntroduction}><h1><Text message="Install Loadgistic"/></h1><p><Text message="Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today."/></p></header>
+    <div className={styles.platformOptions}>
+     <AppInstall embedded/>
+     <section className={styles.androidInstall}>
+      <header className={styles.optionHeading}><span className={styles.optionIcon}><Smartphone aria-hidden="true"/></span><h2><Text message="Join the Loadgistic Android beta"/></h2></header>
+      <p><Text message="We’re inviting up to 100 testers to try Loadgistic on Android. Help us refine vehicle updates, dispatch and shipment tracking before public release."/></p>
+      <GooglePlayLink/>
+     </section>
+    </div>
+    <Link className={styles.installBack} href="/"><ArrowLeft aria-hidden="true" size={17}/><Text message="Continue in browser"/></Link>
    </div>
   </>}
  </main></>;

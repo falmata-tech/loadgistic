@@ -2,7 +2,7 @@
 // authority for every private response. Never derive the public origin from Host.
 export const PUBLIC_SITE_ORIGIN='https://loadgistic.com';
 export const PUBLIC_SITEMAP_PATHS=Object.freeze(['/','/about','/featured','/install','/privacy','/terms']);
-export const PLATFORM_DESCRIPTION='Find transporters, build your private capacity network, and follow agreed shipments. Freight collaboration for brokers, enterprises and transport providers.';
+export const PLATFORM_DESCRIPTION='Freight coordination for logistics providers, drivers and fleets. Find transport partners, share available space privately and follow agreed shipments.';
 export const SOCIAL_IMAGE=Object.freeze({url:'/social-preview.png',width:1200,height:630,alt:'Loadgistic — Keep freight moving. Keep partners in sync.'});
 const privatePaths=['app','admin','support','track','shared-capacity','login','apply','signup','username','join-fleet','workspaces','delete-account','help','brokerage','api'];
 

@@ -17,7 +17,7 @@ const text=tree=>tree==null||typeof tree==='boolean'?'':typeof tree==='string'||
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 const settle=async()=>{for(let index=0;index<8;index++)await Promise.resolve();};
 
-function harness(name){
+function harness(name,{phone=false}={}){
  const states=[],refs=[],effects=[],memos=[];let stateIndex,refIndex,effectIndex,memoIndex,dirty=false,now=0,nextTimer=0;
  const timers=new Map(),requests=[];
  const clock={setTimeout(callback,delay){const id=++nextTimer;timers.set(id,{callback,at:now+delay});return id;},clearTimeout:id=>timers.delete(id),advance(delta){const end=now+delta;for(;;){const next=[...timers].filter(([,timer])=>timer.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;now=next[1].at;timers.delete(next[0]);next[1].callback();}now=end;}};
@@ -42,7 +42,7 @@ function harness(name){
  };
  const source=readFileSync(new URL(`../src/components/${name}.tsx`,import.meta.url),'utf8');
  const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
- const browser={addEventListener(){},removeEventListener(){},setTimeout:clock.setTimeout,setInterval:()=>0,clearInterval(){},isSecureContext:true};
+ const browser={matchMedia:()=>({matches:phone,addEventListener(){},removeEventListener(){}}),addEventListener(){},removeEventListener(){},setTimeout:clock.setTimeout,setInterval:()=>0,clearInterval(){},isSecureContext:true};
  const document={visibilityState:'visible',addEventListener(){},removeEventListener(){}};
  const exports={};new Function('require','exports','window','document',compiled)(key=>{assert.ok(key in imports,'Unexpected dependency '+key);return imports[key];},exports,browser,document);
  let props,tree,childKey,hasChild=false;
@@ -119,7 +119,7 @@ test('composition suppresses lookup and immediate submission consumes its delaye
   let prevented=false;input(tree).props.onKeyDown({key:'Enter',nativeEvent:{isComposing:true},preventDefault(){prevented=true;}});assert.equal(prevented,true);
   input(tree).props.onCompositionEnd({currentTarget:{value:'አዲ'}});tree=view.render();submit(tree);tree=view.render();const current=results(tree);assert.equal(current.props.query.q,'አዲ');
   view.clock.advance(500);tree=view.render();assert.equal(results(tree).key,current.key);
-  find(tree,'Localized',node=>node.props['aria-label']==='Close transporter search').props.onClick();tree=view.render();assert.equal(results(tree),undefined);view.clock.advance(500);tree=view.render();assert.equal(results(tree),undefined);
+  find(tree,'button',node=>node.props['data-testid']==='capacity-search-back').props.onClick();tree=view.render();assert.equal(results(tree),undefined);view.clock.advance(500);tree=view.render();assert.equal(results(tree),undefined);
  }finally{view.close();}
 });
 
@@ -249,12 +249,54 @@ test('Dispatch coverage switches between area and route and clears incompatible 
   assert.equal(find(tree,'input',node=>node.props.name==='geometry').props.value,'RADIUS');assert.equal(find(area,'Place').props.placeRefName,'currentAreaPlaceRef');assert.equal(find(route,'Place').props.defaultPlaceRef,'');
   assert.ok(!find(tree,'Place',node=>node.props.placeRefName==='truckCityPlaceRef'));assert.ok(!find(tree,'Options',node=>['status','stopOption','freshness','locationSource'].includes(node.props.name)));
   mode('Route').props.onClick();tree=view.render();assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='geometry').props.value,'ROUTE');
-  scope().props.onChange({target:{value:'PLANNED'}});tree=view.render();assert.equal(mode('Area'),undefined);assert.equal(find(tree,'Options',node=>node.props.name==='status').props.options[1][1],'Partly reserved');assert.equal(find(tree,'DispatchProviderFilter').props.value,'partner-a,partner-b');
+  scope().props.onChange({target:{value:'PLANNED'}});tree=view.render();assert.equal(mode('Area'),undefined);assert.equal(find(tree,'Options',node=>node.props.name==='status').props.options[1][1],'Some space available (estimate)');assert.equal(find(tree,'DispatchProviderFilter').props.value,'partner-a,partner-b');
  }finally{view.close();}
 });
 test('web preview starts with a route, and retains existing area deep links',()=>{
  const view=harness('public-capacity-feed');try{
   let tree=view.render({...feedProps,query:{}});assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='ROUTE').props.disabled,false);assert.ok(!find(tree,'details',node=>node.props['data-filter-section']==='location').props.open);
   tree=view.render({...feedProps,query:{currentAreaPlaceRef:'area',currentArea:'Adama'}});assert.equal(find(tree,'fieldset',node=>node.props['data-query-shape']==='AREA').props.disabled,false);assert.ok(!find(tree,'DispatchProviderFilter'));
+ }finally{view.close();}
+});
+
+
+test('the rendered vehicle exit keeps the map while explicit Search restores the saved draft',()=>{
+ const view=harness('public-capacity-feed');try{
+  let tree=view.render(feedProps);const original=find(tree,'Map').props.items;
+  find(tree,'Map').props.onDeselect();tree=view.render();
+  const drawer=()=>find(tree,'Localized',node=>node.props.id==='capacity-filter-drawer');
+  assert.equal(drawer().props['aria-hidden'],true,'the rendered Back to map handler leaves search closed');
+  assert.equal(find(tree,'Map').props.selectedId,null);
+  assert.equal(find(tree,'Map').props.items,original,'changing view does not replace the loaded map collection');
+  find(tree,'Map').props.onSelect('truck-1');tree=view.render();open(tree);tree=view.render();
+  assert.equal(drawer().props['aria-hidden'],false,'Search is an explicit request even with a selected vehicle');
+  edit(tree,'Saved query');tree=view.render();
+  find(tree,'button',node=>node.props['data-testid']==='capacity-search-back').props.onClick();tree=view.render();
+  assert.equal(drawer().props['aria-hidden'],true);
+  open(tree);tree=view.render();assert.equal(input(tree).props.value,'Saved query','Back to map keeps the search draft');
+ }finally{view.close();}
+});
+
+for(const phone of [true,false])test(`web ${phone?'phone':'wide'} search isolates only covered map controls and restores them on close`,()=>{
+ const view=harness('public-capacity-feed',{phone});try{
+  let tree=view.render(feedProps);const items=find(tree,'Map').props.items;
+  open(tree);tree=view.render();
+  const surface=find(tree,'section',node=>node.props.id==='capacity-map-view');
+  const toolbar=find(tree,'div',node=>node.props.className==='capacity-drawer-handle capacity-map-controls');
+  assert.equal(surface.props.inert,phone);assert.equal(toolbar.props.inert,phone);
+  assert.equal(surface.props['aria-hidden'],phone||undefined);
+  assert.equal(find(tree,'Map').props.items,items,'accessibility isolation keeps the map mounted with its loaded collection');
+  find(tree,'button',node=>node.props['data-testid']==='capacity-search-back').props.onClick();tree=view.render();
+  assert.equal(find(tree,'section',node=>node.props.id==='capacity-map-view').props.inert,false);
+ }finally{view.close();}
+});
+
+test('vehicle inspection temporarily hides visitor exploration without remounting its map',()=>{
+ const view=harness('public-capacity-feed');try{
+  let tree=view.render({...feedProps,query:{status:'EMPTY'}});const items=find(tree,'Map').props.items;
+  const viewerGroup=()=>find(tree,'Localized',node=>node.props.className==='capacity-visitor-location');
+  assert.ok(viewerGroup());find(tree,'Map').props.onSelect('truck-1');tree=view.render();
+  assert.equal(viewerGroup(),undefined);assert.equal(find(tree,'Map').props.items,items);
+  find(tree,'Map').props.onDeselect();tree=view.render();assert.ok(viewerGroup());
  }finally{view.close();}
 });

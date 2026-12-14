@@ -1,5 +1,6 @@
 import {formatDeviceDate} from '../localization/device-date';
 import { useRef, useState } from 'react';
+import {ApiError} from '../api/response';
 import { Modal,ScrollView,View } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Switch} from './branded-switch';
@@ -24,9 +25,33 @@ export function VehicleLifecycle({ id, retired = false, reload }: { id: string; 
  const {t}=useLanguage();
  const [confirmed,setConfirmed]=useState(false);
  const account = useAccount(), lock = useRef(false), [open, setOpen] = useState(false), [reason, setReason] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
- async function save() { if (lock.current||!confirmed) return; lock.current = true; setBusy(true); setError(''); try { await account.request('/api/mobile/fleet', { action: 'LIFECYCLE', vehicleId: id, active: retired, reason, confirm: true }); await reload(); setOpen(false);setConfirmed(false); } catch (error) { setError(error instanceof Error ? error.message : 'Could not confirm this change.'); } finally { lock.current = false; setBusy(false); } }
+ const [checkpoint,setCheckpoint]=useState<'COMMITTED'|'UNKNOWN'|null>(null),[checked,setChecked]=useState(false);
+ const pending=useRef<'COMMITTED'|'UNKNOWN'|null>(null);
+ async function readback(){
+  await reload();
+  if(pending.current==='COMMITTED'){pending.current=null;setCheckpoint(null);setOpen(false);setConfirmed(false);}
+  else setChecked(true);
+ }
+ async function checkSaved(){
+  if(lock.current)return;lock.current=true;setBusy(true);setError('');
+  try{await readback();}catch{setError(pending.current==='COMMITTED'?'Your change is saved. Refresh to load the updated details.':'Could not confirm the change. Refresh before retrying.');}
+  finally{lock.current=false;setBusy(false);}
+ }
+ async function save() {
+  if(lock.current||pending.current||!confirmed)return;lock.current=true;setBusy(true);setError('');setChecked(false);
+  try{
+   pending.current='UNKNOWN';setCheckpoint('UNKNOWN');
+   const result=await account.request('/api/mobile/fleet',{action:'LIFECYCLE',vehicleId:id,active:retired,reason,confirm:true});
+   if(!result||typeof result!=='object'||(result as {ok?:unknown}).ok!==true)throw Error('Could not confirm the change. Refresh before retrying.');
+   pending.current='COMMITTED';setCheckpoint('COMMITTED');await readback();
+  }catch(error){
+   if(pending.current!=='COMMITTED'&&error instanceof ApiError&&[400,401,403,404,409,410,422,429].includes(error.status)){pending.current=null;setCheckpoint(null);}
+   setError(pending.current==='COMMITTED'?'Your change is saved. Refresh to load the updated details.':error instanceof Error?error.message:'Could not confirm this change.');
+  }finally{lock.current=false;setBusy(false);}
+ }
+
  const label = retired ? 'Restore vehicle' : 'Retire vehicle';
- return <View style={{ gap: 10 }}>{!open?<Button secondary label={t(label)} disabled={busy} onPress={() => {setReason('');setConfirmed(false);setOpen(true);}} />:<Card><Copy message={retired ? 'Restored vehicles return to Draft. Assign a driver, then choose Go live.' : 'Remove the vehicle from active work while retaining its history. Active Tracking must be resolved first.'}/><Field message="Reason for vehicle change" value={reason} onChangeText={setReason} maxLength={500} editable={!busy} /><ErrorText message={error} /><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Switch accessibilityLabel={t('I confirm this vehicle change.')} value={confirmed} onValueChange={setConfirmed} disabled={busy}/><View style={{flex:1}}><Copy message="I confirm this vehicle change."/></View></View><Button message="Confirm" busy={busy} disabled={reason.trim().length < 5||!confirmed} onPress={() => {void save();}} /><Button secondary message="Cancel" busy={busy} onPress={()=>{setOpen(false);setConfirmed(false);setReason('');}}/></Card>}</View>;
+ return <View style={{ gap: 10 }}>{!open?<Button secondary label={t(label)} disabled={busy} onPress={() => {setReason('');setConfirmed(false);setOpen(true);}} />:<Card><Copy message={retired ? 'Restored vehicles return to Draft. Assign a driver, then choose Go live.' : 'Remove the vehicle from active work while retaining its history. Active Tracking must be resolved first.'}/><Field message="Reason for vehicle change" value={reason} onChangeText={setReason} maxLength={500} editable={!busy&&!checkpoint} /><ErrorText message={error} /><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Switch accessibilityLabel={t('I confirm this vehicle change.')} value={confirmed} onValueChange={setConfirmed} disabled={busy||Boolean(checkpoint)}/><View style={{flex:1}}><Copy message="I confirm this vehicle change."/></View></View><Button message="Confirm" busy={busy} disabled={Boolean(checkpoint)||reason.trim().length < 5||!confirmed} onPress={() => {void save();}} />{checkpoint&&<Button secondary message="Refresh" busy={busy} onPress={()=>{void checkSaved();}}/>}{checkpoint==='UNKNOWN'&&checked&&<Button secondary message="Resume draft" disabled={busy} onPress={()=>{pending.current=null;setCheckpoint(null);setChecked(false);setError('');}}/>}<Button secondary message="Cancel" busy={busy} disabled={Boolean(checkpoint)} onPress={()=>{setOpen(false);setConfirmed(false);setReason('');}}/></Card>}</View>;
 }
 export function DriverContact({ driver, reload }: { driver: { id: string; name: string; phone: string }; reload: () => Promise<void> }) {
  const account = useAccount(), lock = useRef(false), [open, setOpen] = useState(false), [name, setName] = useState(driver.name), [phone, setPhone] = useState(driver.phone), [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -40,6 +65,31 @@ export function TrailerSetup({ configuration, configurations, supported, onChang
 export function FleetInvitation({ item, reload }: { item: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }; reload: () => Promise<void> }) {
  const {t,locale}=useLanguage();
  const account = useAccount(), lock = useRef(false), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('');
- async function save(operation: 'SEND' | 'CANCEL') { if (lock.current) return; lock.current = true; setBusy(true); setError(''); try { const result = await account.request('/api/mobile/fleet', { action: 'INVITATION', invitationId: item.id, operation }) as { delivery?: string }; setMessage(result.delivery === 'sent' ? 'Invitation email sent.' : result.delivery === 'recent' ? 'An invitation was sent recently. Try again later.' : result.delivery === 'failed' ? 'Email delivery failed. The invitation is retained; you can retry.' : 'Invitation cancelled.'); await reload(); } catch (error) { setError(error instanceof Error ? error.message : 'Could not confirm this change.'); } finally { lock.current = false; setBusy(false); } }
- return <Card><Title>{item.name}</Title><Copy>{item.email}</Copy><Copy>{t('Invitation expires {date}',{date:formatDeviceDate(item.expiresAt,locale,false)})}</Copy><ErrorText message={error} />{!!message && <Copy>{t(message)}</Copy>}<Button secondary message="Send invitation email" busy={busy} onPress={() => { void save('SEND'); }} /><ConfirmationButton message="Cancel invitation" busy={busy} title="Cancel invitation?" detail="This driver will no longer be able to accept it." cancel="Keep invitation" confirm="Cancel invitation" onConfirm={()=>{void save('CANCEL');}}/></Card>;
+ const [checkpoint,setCheckpoint]=useState<'COMMITTED'|'UNKNOWN'|null>(null),[checked,setChecked]=useState(false);
+ const pending=useRef<{state:'COMMITTED'|'UNKNOWN';message:string}|null>(null);
+ async function readback(){
+  await reload();
+  if(pending.current?.state==='COMMITTED'){setMessage(pending.current.message);pending.current=null;setCheckpoint(null);setChecked(false);}
+  else setChecked(true);
+ }
+ async function checkSaved(){
+  if(lock.current)return;lock.current=true;setBusy(true);setError('');
+  try{await readback();}catch{setError(pending.current?.state==='COMMITTED'?'Your change is saved. Refresh to load the updated details.':'Could not confirm the change. Refresh before retrying.');}
+  finally{lock.current=false;setBusy(false);}
+ }
+ async function save(operation:'SEND'|'CANCEL'){
+  if(lock.current||pending.current)return;lock.current=true;setBusy(true);setError('');setMessage('');setChecked(false);
+  try{
+   pending.current={state:'UNKNOWN',message:''};setCheckpoint('UNKNOWN');
+   const result=await account.request('/api/mobile/fleet',{action:'INVITATION',invitationId:item.id,operation}) as {ok?:boolean;delivery?:string};
+   if(result?.ok!==true||operation==='SEND'&&!['sent','recent','failed'].includes(result.delivery||''))throw Error('Could not confirm the change. Refresh before retrying.');
+   const message=operation==='CANCEL'?'Invitation cancelled.':result.delivery==='sent'?'Invitation email sent.':result.delivery==='recent'?'An invitation was sent recently. Try again later.':'Email delivery failed. The invitation is retained; you can retry.';
+   pending.current={state:'COMMITTED',message};setCheckpoint('COMMITTED');await readback();
+  }catch(error){
+   if(pending.current?.state!=='COMMITTED'&&error instanceof ApiError&&[400,401,403,404,409,410,422,429].includes(error.status)){pending.current=null;setCheckpoint(null);}
+   setError(pending.current?.state==='COMMITTED'?'Your change is saved. Refresh to load the updated details.':error instanceof Error?error.message:'Could not confirm this change.');
+  }finally{lock.current=false;setBusy(false);}
+ }
+
+ return <Card><Title>{item.name}</Title><Copy>{item.email}</Copy><Copy>{t('Invitation expires {date}',{date:formatDeviceDate(item.expiresAt,locale,false)})}</Copy><ErrorText message={error} />{checkpoint&&<Button secondary message="Refresh" busy={busy} onPress={()=>{void checkSaved();}}/>}{checkpoint==='UNKNOWN'&&checked&&<Button secondary message="Resume draft" disabled={busy} onPress={()=>{pending.current=null;setCheckpoint(null);setChecked(false);setError('');}}/>}{!!message && <Copy>{t(message)}</Copy>}<Button secondary message="Send invitation email" busy={busy} disabled={Boolean(checkpoint)} onPress={() => { void save('SEND'); }} /><ConfirmationButton message="Cancel invitation" busy={busy} disabled={Boolean(checkpoint)} title="Cancel invitation?" detail="This driver will no longer be able to accept it." cancel="Keep invitation" confirm="Cancel invitation" onConfirm={()=>{void save('CANCEL');}}/></Card>;
 }

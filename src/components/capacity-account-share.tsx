@@ -22,10 +22,10 @@ export function CapacityAccountShare({vehicleId,connections,grants}:{vehicleId:s
   }catch(problem){setError(problem instanceof Error?problem.message:t('Could not save changes.'));setBusy(false);}
  }
  return <div className={styles.form} aria-busy={busy}>
-  <p className={styles.note}><ShieldCheck aria-hidden="true"/><Text message="Only connected shippers and brokers can receive this vehicle."/></p>
+  <p className={styles.note}><ShieldCheck aria-hidden="true"/><Text message="Only connected businesses can see these vehicle updates."/></p>
   {available.length?<><label><Text message="Share with connection"/><select value={selected} onChange={event=>{setSelected(event.target.value);setExclusive(false);}} disabled={busy}><option value="">{t('Choose a connection')}</option>{available.map(item=><option value={item.id} key={item.id}>{item.account.name}{item.account.handle?` · @${item.account.handle}`:''}</option>)}</select></label>
    <label className={styles.exclusiveChoice}><input type="checkbox" checked={exclusive} onChange={event=>setExclusive(event.target.checked)} disabled={!selected||busy}/><span><strong><Text message="Share only with this workspace"/></strong><small><Text message="They’ll see an exclusive badge. Turn this off before sharing with another workspace."/></small></span></label>
-   <button className="button small" type="button" disabled={!selected||busy} onClick={()=>{void save();}}><Text message={busy?'Saving…':'Share vehicle'}/></button></>:<p className="meta"><Text message="Connect with an account in Network before sharing this vehicle."/></p>}
+   <button className="button small" type="button" disabled={!selected||busy} onClick={()=>{void save();}}><Text message={busy?'Saving…':'Share vehicle'}/></button></>:<p className="meta"><Text message="Connect with a business in Manage partners before sharing this vehicle."/></p>}
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
  </div>;
 }
@@ -64,5 +64,5 @@ export function RemoveAccountCapacityShare({grant,vehicleId}:{grant:AccountVehic
    location.assign(networkVehicleHref(vehicleId,t('Capacity access removed.')));
   }catch(problem){setError(problem instanceof Error?problem.message:t('Could not save changes.'));setBusy(false);}
  }
- return <WorkspaceTaskDialog title="Remove capacity access?" triggerLabel="Remove" triggerClassName="button secondary small"><p><Text message="This account will no longer see this vehicle in Shared capacity."/></p><button type="button" className="button danger" aria-busy={busy} disabled={busy} onClick={()=>{void remove();}}><Text message="Remove access"/></button>{error?<p role="alert" className="alert error">{t(error)}</p>:null}</WorkspaceTaskDialog>;
+ return <WorkspaceTaskDialog title="Remove capacity access?" triggerLabel="Remove" triggerClassName="button secondary small"><p><Text message="This account will no longer see this vehicle on its private map."/></p><button type="button" className="button danger" aria-busy={busy} disabled={busy} onClick={()=>{void remove();}}><Text message="Remove access"/></button>{error?<p role="alert" className="alert error">{t(error)}</p>:null}</WorkspaceTaskDialog>;
 }

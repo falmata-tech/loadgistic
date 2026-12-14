@@ -116,7 +116,7 @@
 .teamRow { display:grid; grid-template-columns:minmax(180px,1.25fr) minmax(140px,1fr) 85px auto auto; align-items:center; gap:16px; padding:18px 0; border-top:1px solid var(--line); }
 .teamIdentity { display:flex; gap:10px; align-items:center; min-width:0; }
 .teamIdentity > div { display:grid; gap:5px; min-width:0; }
-.teamIdentity strong { font-size:.92rem; }
+.teamIdentity strong { font-size:.92rem; overflow-wrap:anywhere; }
 .teamIdentity small { color:var(--muted); font-size:.78rem; overflow-wrap:anywhere; }
 .teamResponsibilities { display:flex; flex-wrap:wrap; gap:5px 10px; color:var(--muted); font-size:.77rem; line-height:1.4; }
 .teamWorkload { display:grid; gap:4px; font-size:.86rem; }
@@ -175,10 +175,10 @@
  .featuredReadRoster li { flex-wrap:wrap; gap:10px; }
  .featuredReadRoster time { margin-left:34px; }
  .teamRow { grid-template-columns:minmax(0,1fr) auto; gap:12px; }
- .teamIdentity { grid-column:1; }
- .teamResponsibilities { grid-column:1/-1; grid-row:2; }
+ .teamIdentity { grid-column:1/-1; grid-row:1; }
+ .teamResponsibilities { grid-column:1; grid-row:2; }
  .teamWorkload { grid-column:1; grid-row:3; }
- .teamRow > :global(.status) { grid-column:2; grid-row:1; }
+ .teamRow > :global(.status) { grid-column:2; grid-row:2; justify-self:end; }
  .teamRow > :global(button) { grid-column:2; grid-row:3; }
  .requestIdentity { flex-wrap:wrap; }
  .workspace { padding:14px 12px 70px; }
@@ -197,7 +197,7 @@
  .rowActions > :global(.button) { justify-content:center; }
  .workspace :global(.admin-record-links) { display:flex; }
  .workspace :global(.admin-record-links .button) { width:auto; flex:1 1 140px; }
- .workspace :global(.admin-support-heading) { align-items:start; }
+ .workspace :global(.admin-support-heading) { align-items:start; flex-wrap:wrap; gap:12px; }
  .workspace :global(.admin-support-queue),.workspace :global(.admin-support-team) { padding:14px; }
  .workspace :global(.support-agent-list summary) { grid-template-columns:auto minmax(0,1fr) auto; gap:8px; padding:12px; }
  .workspace :global(.support-agent-list summary > .status) { grid-column:2/-1; justify-self:start; }
@@ -214,4 +214,9 @@
  .workspace :global(.featured-admin-picker),.workspace :global(.featured-event-settings),.workspace :global(.featured-sponsor-admin) { padding:12px; }
  .staffQueue :global(.support-tabs a) { gap:6px; padding:8px 10px; font-size:.8rem; }
  .staffQueue :global(.transport-request-card) { padding:14px; }
+}
+@media(max-width:420px) {
+ .teamWorkload { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
+ .teamWorkload small { flex:1 1 140px; }
+ .teamRow > :global(button) { grid-column:1/-1; grid-row:4; justify-self:start; max-width:100%; white-space:normal; }
 }

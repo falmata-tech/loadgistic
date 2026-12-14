@@ -13,8 +13,10 @@ export function MapWorkspaceSkeleton({label='Loading capacity workspace'}:{label
   </Localized>;
 }
 
-export function SurfaceSkeleton({kind='records',label='Loading content',className=''}:{kind?:'records'|'map'|'form'|'chat';label?:string;className?:string}){
-  return <Localized as="section" copy={["aria-label"]} className={`surface-skeleton skeleton-${kind} ${className}`} aria-busy="true" aria-label={label}>
+export type SkeletonKind = 'records' | 'map' | 'form' | 'chat' | 'article' | 'media';
+
+export function SurfaceSkeleton({kind='records',label='Loading content',className='',compact=false}:{kind?:SkeletonKind;label?:string;className?:string;compact?:boolean}){
+  return <Localized as="section" copy={["aria-label"]} className={`surface-skeleton skeleton-${kind}${compact?' skeleton-compact':''} ${className}`} aria-busy="true" aria-label={label}>
     <span className="sr-only" role="status"><Text message={label}/></span>
     <div className="skeleton-decoration" aria-hidden="true">
       {kind==='map'?<>
@@ -24,9 +26,13 @@ export function SurfaceSkeleton({kind='records',label='Loading content',classNam
           <g className="skeleton-map-markers"><circle cx="230" cy="205" r="18"/><circle cx="540" cy="255" r="18"/><circle cx="360" cy="370" r="14"/></g>
         </svg>
         <div className="skeleton-map-zoom"><i/><i/></div><div className="skeleton-map-key"><i/><i/><i/></div>
-      </>:<>
+      </>:kind==='media'?<div className="skeleton-media-frame"><i/></div>:kind==='article'?<>
         <div className="skeleton-heading"><i/><i/></div>
-        <div className="skeleton-items">{Array.from({length:kind==='chat'?3:kind==='form'?4:6},(_,index)=><div className="skeleton-item" key={index}><i/><span><i/><i/></span></div>)}</div>
+        <div className="skeleton-paragraph"><i/><i/><i/></div>
+        <div className="skeleton-paragraph"><i/><i/><i/></div>
+      </>:<>
+        {!compact&&<div className="skeleton-heading"><i/><i/></div>}
+        <div className="skeleton-items">{Array.from({length:compact||kind==='chat'?3:kind==='form'?4:6},(_,index)=><div className="skeleton-item" key={index}><i/><span><i/><i/></span></div>)}</div>
       </>}
     </div>
   </Localized>;

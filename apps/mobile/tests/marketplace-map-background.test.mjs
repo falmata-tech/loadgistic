@@ -28,7 +28,7 @@ function renderer(){
   const source=readFileSync(new URL(path,import.meta.url),'utf8');
   const compiled=ts.transpileModule(`${source}\n${extra}`,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
   const imports={'../localization/device-date':{formatDeviceDate},react:hooks,'react/jsx-runtime':{jsx:node,jsxs:node},...dependencies},exports={};
-  new Function('require','exports',compiled)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports);
+  new Function('require','exports','requestAnimationFrame',compiled)(name=>{assert.ok(name in imports,`unexpected dependency ${name}`);return imports[name];},exports,callback=>callback());
   return exports;
  }
  function resolve(tree,path='root'){
@@ -54,9 +54,10 @@ const style=node=>{
  return Object.assign({},...[value].flat().filter(Boolean));
 };
 const language={useLanguage:()=>({t:message=>message})};
-const ui=Object.fromEntries(['Page','Title','Copy','Card','Button','ErrorText','Field','LoadingSpinner'].map(name=>[name,name]));
+const ui=Object.fromEntries(['Page','Title','Copy','Card','Button','ErrorText','Field','LoadingSpinner','LoadingSkeleton'].map(name=>[name,name]));
 ui.palette={blue:'#155eef',blueSoft:'#eaf1ff',success:'#155eef',successSoft:'#eaf1ff',muted:'#526375',borderSoft:'#e5eaf1',canvas:'#f3f5f7'};
 const native=Object.fromEntries(['ActivityIndicator','View','Text','ScrollView','Pressable','TextInput','Image','KeyboardAvoidingView'].map(name=>[name,name]));
+native.useWindowDimensions=()=>({width:390,height:844});native.Platform={OS:'android'};
 native.StyleSheet={create:value=>value,absoluteFill:{position:'absolute',top:0,left:0,right:0,bottom:0}};
 const settle=async()=>{for(let index=0;index<5;index++)await Promise.resolve();};
 
@@ -122,7 +123,7 @@ test('checking an exact-session resume and background pause retain the neutral m
 function capacityScreen(){
  const render=renderer(),visitor={ready:true,snapshot:{foreground:true,capacity:null},controller:{touch:async()=>{},request:async()=>{},clear:async()=>{}}};
  const screen=render.compile('../src/screens/capacity.tsx',{
-  '../components/transporter-directory':{TransporterDirectory:'Directory'},
+  '../components/transporter-directory':{TransporterDirectory:'Directory'},'../components/practice-entry':{PracticeEntry:'PracticeEntry'},
   'react-native':{...native,Keyboard:{dismiss(){}}},'expo-router':{Link:'Link',useLocalSearchParams:()=>({view:'private'}),useFocusEffect:()=>{}},
   '../session/chat-alert-provider':{useChatUpdates:()=>({transportUnreadCount:2})},'../hooks/content-blocks':{useBlockedProviders:()=>({blocked:[]})},
   '../localization/provider':language,'../session/visitor-provider':{useVisitor:()=>visitor},'../session/provider':{useAccount:()=>({session:null,busy:false})},'../components/visitor-access':{VisitorAccess:'VisitorAccess'},
@@ -161,10 +162,10 @@ test('Capacity keeps the map full height with search and vehicle filters after t
  assert.equal(style(find(tree,item=>item.props.testID==='capacity-map-workspace')).flex,1);
 });
 
-test('the actual results drawer accepts a bottom inset while preserving its default',()=>{
- const render=renderer();
+test('the actual results drawer focuses phone search and preserves wide insets and close sequencing',()=>{
+ const render=renderer();let width=1024;
  const drawer=render.compile('../src/components/results-drawer.tsx',{
-  'react-native':{...native,Animated:{View:'AnimatedView',Value:class{constructor(value){this.value=value;}},timing:()=>({start(){},stop(){}})}},
+  'react-native':{...native,useWindowDimensions:()=>({width,height:844}),Animated:{View:'AnimatedView',Value:class{constructor(value){this.value=value;}},timing:()=>({start(){},stop(){}})}},
   './ui':{palette:{border:'#cbd5e1',ink:'#0b1d3a'}},'../components/ui':{palette:{blue:'#155eef',blueSoft:'#eaf1ff',success:'#155eef',successSoft:'#eaf1ff',muted:'#526375',borderSoft:'#e5eaf1',canvas:'#f3f5f7'}},'./app-icon':{AppIcon:'AppIcon'},'../localization/provider':language
  });
  const configured=()=>drawer.ResultsDrawer({bottom:112,onClose(){}});
@@ -174,6 +175,14 @@ test('the actual results drawer accepts a bottom inset while preserving its defa
  const tree=render.render(regular),close=find(tree,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Close transporter search');
  assert.ok(find(tree,item=>item.type==='Text'&&item.props.children==='Transporter search'));
  assert.ok(style(close).minHeight>=44&&style(close).minWidth>=44);
+ width=320;
+ const phone=render.render(configured),phonePanel=style(find(phone,item=>item.type==='AnimatedView'));
+ assert.deepEqual([phonePanel.top,phonePanel.left,phonePanel.bottom,phonePanel.width,phonePanel.maxWidth,phonePanel.borderRadius],[0,0,0,'100%',undefined,0]);
+ const back=find(phone,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Back to map');
+ assert.ok(back,'phone search has an explicit return to its retained map');
+ assert.ok(find(back,item=>item.type==='Text'&&item.props.children==='Back to map'));
+ assert.equal(find(phone,item=>item.type==='Pressable'&&item.props.accessibilityLabel==='Close transporter search'),undefined);
+ assert.ok(style(back).minHeight>=44&&style(back).minWidth>=44);
  let closing=0,closed=0;
  const dismissing=()=>drawer.ResultsDrawer({onClosing:()=>closing++,onClose:()=>closed++});
  find(render.render(dismissing),item=>item.type==='Pressable').props.onPress();

@@ -15,3 +15,8 @@ div.policyGrid > section > p {
 .contact a {
   overflow-wrap: anywhere;
 }
+
+.policyGrid > section > p {
+  font-size: .875rem;
+  line-height: 1.6;
+}

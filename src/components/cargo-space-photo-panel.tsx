@@ -5,6 +5,7 @@ import React from 'react';
 import {Camera,ChevronDown} from 'lucide-react';
 import {Text,useTranslation} from './localization';
 import {ProofCamera} from './proof-camera';
+import {SurfaceSkeleton} from './loading-state';
 
 type Photo={id:string;vehicleId:string;receivedAt:string;source:'CAMERA'|'UPLOAD';contentPath:string;captureVerification?:'NEAR_REPORTED_LOCATION'|'CAMERA_ONLY'|null};
 type PhotoRequest={id:string;status:string;requestedAt:string};
@@ -58,7 +59,7 @@ function PrivatePhoto({photo}:{photo:Photo}){
   </div>
   {open?<div id={region} ref={image} className="cargo-photo-image" aria-busy={!loaded&&!failed}>
    {failed?<p role="alert" className="meta"><Text message="This photo cannot be opened."/></p>:<>
-    {!loaded?<p role="status" className="meta"><Text message="Loading photo"/></p>:null}
+    {!loaded?<SurfaceSkeleton kind="media" label="Loading photo"/>:null}
     <img hidden={!loaded} src={photo.contentPath} alt={t('Cargo space photo')} referrerPolicy="no-referrer" onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)}/>
    </>}
   </div>:null}
@@ -78,7 +79,7 @@ function ProviderCurrentPhoto({vehicleId,canUpload,canRemove,expectedRouteId}:{v
   <div className="cargo-photo-panel-body">
    {matches&&route&&summary.state?
     <ProviderPhotoControls key={route.id} {...{vehicleId,canUpload,canRemove,route}} photo={summary.state.photo} refresh={summary.refresh}/>:
-    summary.loading?<p role="status" className="meta"><Text message="Loading photo"/></p>:
+    summary.loading?<SurfaceSkeleton compact label="Loading photo"/>:
     summary.failure!==null||expectedRouteId?
      <div className="cargo-photo-retry"><p role="alert" className="meta"><Text message={summary.failure===409||summary.failure===null?'The current route changed. Refresh the vehicle and try again.':'Cargo space photo is unavailable.'}/></p><button type="button" className="button secondary" onClick={()=>void summary.refresh()}><Text message="Try again"/></button></div>:
      <p className="meta"><Text message="Cargo space photos are available on the current route."/></p>}
@@ -143,7 +144,7 @@ export function BusinessCargoSpacePhoto({workspaceId,vehicleId,routeId}:{workspa
  return <section className="cargo-photo-panel cargo-photo-inline" aria-label={t('Current trip photo')}>
   <h4><Camera aria-hidden="true"/><Text message="Current trip photo"/></h4>
   <div className="cargo-photo-panel-body" aria-busy={loading||busy}>
-   {!state&&loading?<p role="status" className="meta"><Text message="Loading photo"/></p>:null}
+   {!state&&loading?<SurfaceSkeleton compact label="Loading photo"/>:null}
    {failure!==null?<div className="cargo-photo-retry"><p role="alert" className="meta"><Text message={failure===409?'The current route changed. Refresh the vehicle and try again.':'Cargo space photo is unavailable.'}/></p><button type="button" className="button secondary" onClick={()=>void refresh()}><Text message="Try again"/></button></div>:null}
    {currentRoute&&state?.photo?<PrivatePhoto key={state.photo.id} photo={state.photo}/>:currentRoute?<p className="meta"><Text message="No photo yet"/></p>:null}
    {currentRoute?<div className="cargo-photo-actions">{pending?<><span className="status yellow" role="status"><Text message="Photo requested"/></span><button type="button" className="button secondary" disabled={loading} onClick={()=>void refresh()}><Text message="Refresh"/></button></>:<button type="button" className="button secondary" disabled={busy||loading} onClick={()=>void requestPhoto()}><Text message={state?.photo?'Request new photo':'Request photo'}/></button>}</div>:null}

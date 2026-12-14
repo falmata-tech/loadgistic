@@ -2,6 +2,8 @@ node_modules/
 .next/
 .next-dev/
 .next-dev-*/
+.next-clarity-*/
+.next-full-experience-*/
 .next-e2e/
 .next-mobile-preview/
 .next-upload-audit/

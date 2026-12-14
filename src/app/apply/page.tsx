@@ -53,7 +53,7 @@ export default async function ApplyPage({
   }
 
   return <>
-    <PublicHeader/>
+    <PublicHeader user={null} hideSignInAction/>
     <PublicAuthShell
       variant="signup"
       taskKicker={<Text message="Transporter setup"/>}
@@ -61,14 +61,15 @@ export default async function ApplyPage({
       description={<Text message="Add vehicles and drivers from your workspace."/>}
       contextKicker={<Text message="Build your presence"/>}
       contextTitle={<Text message="Help customers plan and track their freight"/>}
-      contextDescription={<Text message="Manage your vehicles and drivers, then share available space with brokers and shipping teams. Give customers private tracking once the work is agreed."/>}
-      contextNoteTitle={<Text message="Identity confirmed"/>}
+      contextDescription={<Text message="Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers."/>}
+      contextNoteTitle={<Text message="Email verified"/>}
       contextNote={<Text message="Your account remains inactive until this short transporter setup is complete."/>}
-      footerNote={<Text message="Creating an account does not mark any Driver, vehicle, or document as reviewed."/>}
+      footerNote={<Text message="Creating an account does not mean that a driver, vehicle or document has been reviewed."/>}
       feedback={<Flash error={query.error} success={query.success}/>}
     >
-      <ProviderSignupDetailsForm username={username}/>
-      <ContentPolicyConsent actorId={identityId}/>
+      <ContentPolicyConsent actorId={identityId}>
+        <ProviderSignupDetailsForm username={username}/>
+      </ContentPolicyConsent>
     </PublicAuthShell>
   </>;
 }

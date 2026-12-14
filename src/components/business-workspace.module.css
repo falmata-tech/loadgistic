@@ -42,3 +42,9 @@
 .personalTask dt{font-size:.8rem;color:var(--muted);margin-bottom:4px}
 .personalTask dd{font-weight:650;margin:0;overflow-wrap:anywhere}
 @media(max-width:540px){.team .member{grid-template-columns:24px minmax(0,1fr)}.team .memberMain{grid-column:2}.memberActions{grid-column:2;justify-content:flex-start}.team .memberActions :global(.button){min-height:44px}.team .memberMain small{line-height:1.45}}
+/* Focused task headings must leave room for translated titles and Close on phones. */
+.dialog .sectionHeading h2{flex:1;min-width:0;font-size:1.125rem;line-height:1.35;overflow-wrap:anywhere}
+.dialog .sectionHeading>:global(.icon-button){flex:0 0 44px;min-width:44px;min-height:44px}
+.createForm .sectionHeading{align-items:flex-start;flex-wrap:wrap}
+.createForm .sectionHeading h2{flex:1 1 220px;min-width:0;margin:0;overflow-wrap:anywhere}
+.createForm .sectionHeading>:global(.button){flex:0 0 auto;min-height:44px;min-width:44px;white-space:normal}

@@ -108,7 +108,7 @@ test('partial space estimate appears only with report provenance and translates 
 });
 test('an Empty vehicle shows its saved shipment preference in every supported language',()=>{
  const preferences=[
-  [false,true,'Partial Shipments Only'],
+  [false,true,'Partial shipments only'],
   [true,false,'Full vehicle shipments only'],
   [true,true,'Partial or full vehicle shipments'],
  ];

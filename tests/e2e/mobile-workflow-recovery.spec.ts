@@ -69,7 +69,7 @@ test('mobile business documents isolate type and reconcile a lost committed resp
     try {
         await page.goto('/business-account?'+new URLSearchParams({workspace:owned.workspace.id,view:'documents'}));
         await expect(page.getByRole('button', { name: 'Back to account', exact: true })).toBeVisible();
-        await page.getByRole('button', { name: 'Submit a document', exact: true }).click();
+        await page.getByRole('button', { name: 'Submit document', exact: true }).click();
         await page.getByRole('radio', { name: 'Business owner National ID', exact: true }).click();
         await page.getByRole('textbox', { name: 'Document name', exact: true }).fill('Old identity draft');
         const bytes = await sharp({ create: { width: 128, height: 96, channels: 3, background: '#155eef' } }).png().toBuffer();
@@ -125,7 +125,7 @@ test('mobile workspace conflict shows authoritative fields and requires reopenin
         await page.goto('/business-account');
         await page.getByRole('button', { name: 'Workspace details', exact: true }).click();
         await page.getByRole('button', { name: 'Edit workspace details', exact: true }).click();
-        await page.getByRole('textbox', { name: 'Account name', exact: true }).fill('Stale draft');
+        await page.getByRole('textbox', { name: 'Business name', exact: true }).fill('Stale draft');
         const directory = checked(await owned.db.rpc('business_workspace_directory', { actor_user_id: owned.actor.id, target_workspace_id: owned.workspace.id }));
         checked(await owned.db.rpc('business_workspace_command', { actor_user_id: owned.actor.id, target_workspace_id: owned.workspace.id, command: { action: 'UPDATE_DETAILS', expectedVersion: directory.workspace.version, name: 'Authoritative current name', cityPlaceRef: 'builtin:adama' } }));
         page.on('request', request => { if (new URL(request.url()).pathname === endpoint && request.method() === 'POST')
@@ -135,9 +135,9 @@ test('mobile workspace conflict shows authoritative fields and requires reopenin
         await expect(page.getByRole('button', { name: 'Back to account', exact: true })).toBeDisabled();
         await page.getByRole('button', { name: 'Refresh', exact: true }).filter({ visible: true }).click();
         await expect(page.getByText('Workspace details changed while you were editing. Review the latest details and reopen the form.', { exact: true })).toBeVisible();
-        await expect(page.getByRole('textbox', { name: 'Account name', exact: true })).toHaveCount(0);
+        await expect(page.getByRole('textbox', { name: 'Business name', exact: true })).toHaveCount(0);
         await page.getByRole('button', { name: 'Edit workspace details', exact: true }).click();
-        await expect(page.getByRole('textbox', { name: 'Account name', exact: true })).toHaveValue('Authoritative current name');
+        await expect(page.getByRole('textbox', { name: 'Business name', exact: true })).toHaveValue('Authoritative current name');
         await expect(page.getByRole('button', { name: 'Adama, Ethiopia', exact: true })).toBeVisible();
         expect(posts).toBe(1);
         await page.screenshot({ path: info.outputPath('native-workspace-conflict-320.png') });
@@ -152,8 +152,8 @@ test('mobile workspace creation recovers the exact committed workspace after a l
     let posts = 0;
     try {
         await page.goto('/workspaces?start=business');
-        await page.getByRole('textbox', { name: 'Account name', exact: true }).fill('Expo second created');
-        await page.getByRole('textbox', { name: 'Workspace username', exact: true }).fill(owned.handle);
+        await page.getByRole('textbox', { name: 'Business name', exact: true }).fill('Expo second created');
+        await page.getByRole('textbox', { name: 'Business username', exact: true }).fill(owned.handle);
         const lost = async (route: any) => { if (route.request().method() !== 'POST') {
             await route.continue();
             return;
@@ -209,6 +209,51 @@ test('mobile new Support chat recovers one committed conversation after response
         await owned.cleanup();
     }
 });
+test('mobile Past chats returns to its history page', async ({page},info) => {
+    test.skip(info.project.name !== 'mobile-chromium', 'The native history journey is exercised once on the phone project.');
+    const owned = await fixture(page, false);
+    const conversations = Array.from({length:11}, (_,index) => {
+        const updated = new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString();
+        return {id:randomUUID(), customer_user_id:owned.actor.id, category:'ACCOUNT', status:'CLOSED', personal_request:true,
+            created_at:updated, updated_at:updated, last_message_at:updated, closed_at:updated};
+    });
+    const oldest = conversations[0], message = 'Previous account conversation on page two';
+    try {
+        checked(await owned.db.from('support_conversations').insert(conversations));
+        checked(await owned.db.from('support_messages').insert({conversation_id:oldest.id, sender_user_id:owned.actor.id, body:message, created_at:oldest.created_at}));
+        const readHistory = (number: string) => page.waitForResponse(response => {
+            const url=new URL(response.url());
+            return url.pathname==='/api/mobile/support'&&url.searchParams.get('page')===number&&response.request().method()==='GET';
+        },{timeout:30000});
+        const firstRead=readHistory('1');
+        await page.goto('/support',{waitUntil:'domcontentloaded'});
+        const firstResponse=await firstRead;
+        expect(firstResponse.status()).toBe(200);
+        const firstPage=await firstResponse.json();
+        expect(firstPage).toMatchObject({page:1,pageCount:2});
+        expect(firstPage.history).toHaveLength(10);
+        await expect(page.getByText('Page 1 of 2',{exact:true})).toBeVisible();
+        const nextRead=readHistory('2');
+        await page.getByRole('button',{name:'Next chats',exact:true}).click();
+        const nextResponse=await nextRead;
+        expect(nextResponse.status()).toBe(200);
+        expect(await nextResponse.json()).toMatchObject({page:2,pageCount:2,history:[{id:oldest.id}]});
+        await expect(page.getByText('Page 2 of 2',{exact:true})).toBeVisible();
+        await page.getByRole('link',{name:'View past chat',exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname==='/support-chat'&&url.searchParams.get('id')===oldest.id&&url.searchParams.get('page')==='2');
+        await expect(page.getByText(message,{exact:true}).filter({visible:true})).toBeVisible();
+        await page.getByRole('link',{name:'Back to past chats',exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname==='/support'&&url.searchParams.get('page')==='2');
+        await expect(page.getByText('Page 2 of 2',{exact:true}).filter({visible:true})).toBeVisible();
+        await expect(page.getByText(message,{exact:true}).filter({visible:true})).toBeVisible();
+        await page.getByRole('link',{name:'View past chat',exact:true}).click();
+        await page.getByRole('link',{name:'Return to Support to start a new chat',exact:true}).click();
+        await expect(page).toHaveURL(url=>url.pathname==='/support'&&!url.searchParams.has('page'));
+        await expect(page.getByText('Page 1 of 2',{exact:true}).filter({visible:true})).toBeVisible();
+    } finally {
+        await owned.cleanup();
+    }
+});
 test('mobile vehicle sharing holds unknown decisions and rereads the exact saved grants', async ({ page }, info) => {
     test.skip(info.project.name !== 'mobile-chromium', 'The native recovery journey is exercised once on the phone project.');
     await expoFixtureLogin(page, 'owner-01@providers.loadgistic.test');
@@ -248,21 +293,19 @@ test('mobile uninterrupted browser creates workspace, submits evidence and opens
     const owned = await fixture(page, false);
     try {
         await page.goto('/workspaces?start=business');
-        await page.getByRole('textbox', { name: 'Account name', exact: true }).fill('Expo second normal');
-        await page.getByRole('textbox', { name: 'Workspace username', exact: true }).fill(owned.handle);
-        await page.getByRole('radio', { name: 'Enterprise', exact: true }).click();
+        await page.getByRole('textbox', { name: 'Business name', exact: true }).fill('Expo second normal');
+        await page.getByRole('textbox', { name: 'Business username', exact: true }).fill(owned.handle);
         const created = page.waitForResponse(response => new URL(response.url()).pathname === '/api/business-workspaces' && response.request().method() === 'POST');
         await page.getByRole('button', { name: 'Create workspace', exact: true }).click();
         const result = await created;
         expect(result.status()).toBe(201);
         const saved = await result.json();
         expect(saved.handle).toBe(owned.handle);
-        // New business workspaces retain Tracking while the three required
-        // business documents are awaiting submission/review.
-        await expect(page).toHaveURL(/\/business-tracking$/);
+        expect(result.request().postDataJSON()?.kind).toBe('LOGISTICS_PROVIDER');
+        await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='private'&&url.searchParams.get('workspace')===saved.id);
         await page.goto('/business-account');
         await page.getByRole('button', { name: 'Documents', exact: true }).click();
-        await page.getByRole('button', { name: 'Submit a document', exact: true }).click();
+        await page.getByRole('button', { name: 'Submit document', exact: true }).click();
         await page.getByRole('radio', { name: 'Business location proof', exact: true }).click();
         await page.getByRole('textbox', { name: 'Document name', exact: true }).fill('Uninterrupted address evidence');
         const bytes = await sharp({ create: { width: 128, height: 96, channels: 3, background: '#155eef' } }).png().toBuffer();

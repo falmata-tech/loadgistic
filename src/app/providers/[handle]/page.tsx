@@ -120,7 +120,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
           <div className="provider-profile-facts">
             {isCompany&&provider.city?<span><MapPin aria-hidden="true"/>{provider.city}</span>:null}
             <span><Truck aria-hidden="true"/>{provider.fleet_page.total===1?<Text message="{count} active vehicle" values={{count:1}}/>:<Text message="{count} active vehicles" values={{count:provider.fleet_page.total}}/>}</span>
-            {provider.directory_history?<><span><Text message="Connected brokers"/> · {provider.directory_history.brokers}</span><span><Text message="Deliveries completed on Loadgistic"/> · {provider.directory_history.deliveries}</span></>:null}
+            {provider.directory_history?<><span><Text message="Connected logistics providers"/> · {provider.directory_history.brokers}</span><span><Text message="Deliveries completed on Loadgistic"/> · {provider.directory_history.deliveries}</span></>:null}
             {provider.manager_name?<span><Text message="Account manager"/> · {provider.manager_name}</span>:null}
             <span><FileCheck2 aria-hidden="true"/><Text message="{count} reviewed documents" values={{count:(provider.verification_badges||[]).filter((badge:{verified:boolean})=>badge.verified).length}}/></span>
             {provider.review_count>0?<span><Star aria-hidden="true"/> {provider.average_rating} / 5 · <Text message={exampleProfile?(provider.review_count===1?'Based on 1 shipment rating.':'Based on the latest {count} shipment ratings.'):(provider.review_count===1?'Based on 1 verified shipment rating.':'Based on the latest {count} verified shipment ratings.')} values={{count:provider.review_count}}/></span>:null}

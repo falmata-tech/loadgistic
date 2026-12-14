@@ -38,7 +38,7 @@ export function providerSignupIntentDigest(token){
 }
 
 export function normalizeProviderSignupInput(input={}){
-  let identity;try{identity=normalizePublicAccountIdentity(input);}catch(error){return {ok:false,error:error.message==='INVALID_ACCOUNT_HANDLE'?'Use 2–64 lowercase letters, numbers, underscores or hyphens for your handle.':'Enter a public account name and handle.'};}
+  let identity;try{identity=normalizePublicAccountIdentity(input);}catch(error){return {ok:false,error:error.message==='INVALID_ACCOUNT_HANDLE'?'Use 2–64 lowercase letters, numbers, underscores or hyphens for your username.':'Enter a public name and username.'};}
   const structured=Object.hasOwn(input,'firstName')||Object.hasOwn(input,'lastName');
   const firstName=structured?normalizePersonalName(input.firstName):null;
   const lastName=structured?normalizePersonalName(input.lastName??''):null;

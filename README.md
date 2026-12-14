@@ -5,12 +5,13 @@ Start with the [current product brief](docs/PRODUCT_MASTER_PROMPT.md),
 [feature/test index](specs/TRACEABILITY.md). Dated evidence stays in their linked
 historical records; it is not another set of current instructions.
 
-Loadgistic helps Transport Providers share vehicle capacity, routes and
-availability with brokers, shippers and receivers. Visitors can explore public
-Capacity without an account. Providers share private Capacity with registered
-shipper/broker accounts and their permitted teams. Public-link Tracking retains
-separate verified-email access; an email address alone does not grant private
-Capacity. Provider fleets support GPS, phone and manually reported locations.
+Loadgistic helps logistics providers find transporters, compare the vehicle
+space partners share privately and follow agreed shipments. Transporters include
+self-managed drivers, owner-operators and fleet operators. Visitors can browse
+published transporter profiles and explore a sample dispatch network. Real
+capacity is shared with selected business partners and their authorized teams.
+Guest Tracking uses an expiring link and separate code. Current vehicle reports
+use the selected phone or compatible GPS source.
 
 Transport agreements are made directly between the parties. Optional document
 review and agreed-shipment Tracking have separate permissions and privacy rules.

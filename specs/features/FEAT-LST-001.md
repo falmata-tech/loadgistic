@@ -11,6 +11,24 @@ rollout: Keep deterministic ordering and existing authorization; page sizes may 
 
 # Bounded lists
 
+## Public directory query cost
+
+### Scenario: reserved handles do not multiply public directory authority reads
+
+Given public provider discovery has hundreds of private, retired or renamed handle reservations\
+When a visitor requests a directory page or an exact current handle\
+Then cheap current-handle and public-visibility predicates run before the existing provider authority projection\
+And owner confirmation, account activity, suspension, moderation and reviewer exclusions still use that unchanged authority projection\
+And every eligible ordinary or example provider remains reachable in the same ordered pages of at most 40\
+And reserved aliases and private providers do not appear, and direct anonymous/authenticated RPC access stays denied.
+
+Migration `347_directory_candidate_prefilter.sql` changes only the directory
+routine's candidate selection. Its guarded inverse restores the exact previous
+body and privileges. `tests/sql/directory-candidate-prefilter.sql` compares every
+field and ordering against that original body across multiple pages, current and
+retired handles, ordinary providers and denied owners. Local query timings are
+diagnostic evidence, not a production concurrency or capacity guarantee.
+
 ## Owner correction — 2026-09-21 (local repair; visual review required)
 
 The audit introduced unapproved square markers, an intermediate Show trucks

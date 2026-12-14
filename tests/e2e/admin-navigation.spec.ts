@@ -142,6 +142,21 @@ test('every current Operations inventory opens a real bounded record detail',asy
       if(view==='TRACKING')await auditOpenShipmentTask(page,'Record details');
       await expect(detail.locator('.admin-operation-record-card')).toBeVisible({timeout:20000});
       if(view!=='TRACKING')await expect(detail.locator('.admin-operation-record-card').getByRole('heading',{name:'Record details'})).toBeVisible();
+      if(view==='CAPACITY'){
+        const card=detail.locator('.admin-operation-record-card');
+        const coverage=card.locator('dl > div').filter({has:page.getByText('Coverage',{exact:true})});
+        await expect(coverage.locator('dd')).toHaveText(/^(Current route|Area|Not recorded)$/);
+        await expect(card.getByText('Planned coverage',{exact:true})).toHaveCount(0);
+        const vehicleLink=card.getByRole('link',{name:'Open vehicle',exact:true});
+        const vehicleUrl=new URL((await vehicleLink.getAttribute('href'))!,page.url());
+        expect(vehicleUrl.searchParams.get('returnTo')).toBe(destination.pathname+destination.search);
+        await vehicleLink.click();
+        await expect(page).toHaveURL(vehicleUrl.href);
+        const backToReport=detail.getByRole('link',{name:'Back',exact:true});
+        await expect(backToReport).toHaveAttribute('href',destination.pathname+destination.search);
+        await backToReport.click();
+        await expect(page).toHaveURL(matchesDestination);
+      }
     }
     if(view==='TRACKING'){
       await page.getByRole('dialog',{name:'Record details',exact:true}).getByRole('button',{name:'Overview',exact:true}).click();

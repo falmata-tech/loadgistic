@@ -4,7 +4,7 @@ import { AccountDeletion } from '../components/account-deletion';
 import { Link, Redirect } from 'expo-router';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
-import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSpinner } from '../components/ui';
+import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import {WorkspaceAction,WorkspaceFact} from '../components/workspace-task';
 import {useLanguage} from '../localization/provider';
 type Operation = { action: 'EMAIL'; email: string } | { action: 'DEACTIVATE'; confirm: 'DEACTIVATE' };
@@ -20,7 +20,7 @@ const blockers: Record<string, { text: string; path: '/shipments' | '/fleet' | '
 };
 export default function AccountSecurityScreen({embedded=false}:{embedded?:boolean}={}) {
  const account = useAccount();
- if (account.busy) return <Page embedded={embedded}><LoadingSpinner /></Page>;
+ if (account.busy) return <Page embedded={embedded}><LoadingSkeleton layout="detail" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  return <SecurityControls key={account.session.user.id} embedded={embedded} />;
 }

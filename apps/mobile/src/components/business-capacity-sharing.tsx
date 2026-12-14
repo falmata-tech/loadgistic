@@ -38,7 +38,7 @@ export function BusinessCapacitySharing({grants,reload,onLock,blocked=false}:{gr
 
  if(!grants.length)return null;
  return <View style={styles.section}>
-  <Text style={styles.heading}>{t('Shipper / broker access')}</Text>
+  <Text style={styles.heading}>{t('Business access')}</Text>
   {grants.map(grant=><View key={grant.id} style={styles.business}>
    <AppIcon name="profile" color={palette.blue}/>
    <View style={styles.identity}>

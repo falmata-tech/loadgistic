@@ -27,9 +27,9 @@ test('verification keeps a rejected document with its subject and clears it on t
     await page.goto('/app/verification?view=submit');
     const form=page.locator('form[action="/api/verifications"]');
     const subject=form.getByLabel('Profile, driver, or vehicle');
-    const type=form.getByLabel('Verification type');
+    const type=form.getByLabel('Document type');
     const title=form.getByLabel('Document name');
-    const upload=form.getByLabel('Verification document');
+    const upload=form.getByLabel('Document file');
     const submit=form.getByRole('button',{name:'Submit for review',exact:true});
     await expect(subject).toBeEnabled();
     await subject.selectOption(`ORGANIZATION:${owner.organization_id}`);
@@ -47,7 +47,11 @@ test('verification keeps a rejected document with its subject and clears it on t
     await type.selectOption('VEHICLE_OWNERSHIP');
     await title.fill(name);
     await upload.setInputFiles(invalid);
-    await submit.click();
+    const [rejected]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==='/api/verifications'&&response.request().method()==='POST'),
+      submit.click(),
+    ]);
+    expect(rejected.status()).toBe(400);
     await expect(form.getByRole('alert')).toHaveText('The file contents do not match the selected file type.');
     await expect(form.getByRole('alert')).toBeInViewport({ratio:1});
     await expect(title).toHaveValue(name);

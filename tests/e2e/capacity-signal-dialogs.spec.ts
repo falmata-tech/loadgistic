@@ -116,7 +116,7 @@ test('focused capacity dialogs keep map, discard drafts, save preferences and re
   dialog=page.getByRole('dialog',{name:'Who can see it?',exact:true});
   await expect(dialog.getByRole('button',{name:'Empty',exact:true})).toHaveCount(0);
   await expect(dialog.getByRole('radio')).toHaveCount(0);
-  const privateNotice=dialog.getByText('Only the accounts you share with can see this vehicle.',{exact:true});
+  const privateNotice=dialog.getByText('Only selected partners can see your private capacity and location updates.',{exact:true});
   await expect(privateNotice).toBeVisible();
   await expect(dialog.getByRole('link',{name:'Manage vehicle sharing',exact:true})).toHaveAttribute('href','/app/network');
   await expect(dialog.locator('input[name=sharingMode]')).toHaveCount(0);
@@ -227,13 +227,13 @@ test('regular service and location edit in bounded dialogs with real saves',asyn
   await location.getByRole('button',{name:'Edit',exact:true}).click();
   // The source read may take several seconds on a freshly started local API.
   await expect(location.getByRole('combobox')).toHaveCount(1,{timeout:20000});
-  const originalRadius=await location.getByLabel('Shared location accuracy').inputValue();
+  const originalRadius=await location.getByLabel('Location privacy radius').inputValue();
   const nextRadius=originalRadius==='10'?'5':'10';
-  await location.getByLabel('Shared location accuracy').selectOption(nextRadius);
+  await location.getByLabel('Location privacy radius').selectOption(nextRadius);
   await location.getByRole('button',{name:'Cancel'}).click();
   await location.getByRole('button',{name:'Edit',exact:true}).click();
-  await expect(location.getByLabel('Shared location accuracy')).toHaveValue(originalRadius,{timeout:20_000});
-  await location.getByLabel('Shared location accuracy').selectOption(nextRadius);
+  await expect(location.getByLabel('Location privacy radius')).toHaveValue(originalRadius,{timeout:20_000});
+  await location.getByLabel('Location privacy radius').selectOption(nextRadius);
   const response=page.waitForResponse((response:any)=>response.url().endsWith('/api/capacity/location'));
   await location.getByRole('button',{name:'Save location'}).click();
   expect((await response).ok()).toBe(true);
@@ -434,12 +434,12 @@ test('transporter continues a current route or starts its one planned route and 
     await expect(dialog.getByText('Journey arrival must be after departure.',{exact:true})).toBeVisible();
     await expect(dialog.getByRole('button',{name:'Save planned route'})).toBeDisabled();
     await chooseTime('Arrival (EAT)','1','PM');
-    await dialog.getByLabel('Estimated space reserved (%)').fill('100');
+    await dialog.getByLabel('Estimated space taken (%)').fill('100');
     await dialog.getByRole('checkbox',{name:'Open to freight inquiries'}).check();
     await commitTrip('Save planned route');
     await expect(dialog.getByRole('button',{name:'Add planned route'})).toHaveCount(0);
     await expect(dialog.getByText('You can save one planned route. Start or remove it before adding another.')).toBeVisible();
-    await expect(dialog.getByText('About 100% reserved · 0% expected free')).toBeVisible();
+    await expect(dialog.getByText('Estimated space available: 0%')).toBeVisible();
     const dated=dialog.locator('.trip-route-date').filter({hasText:'9:00 AM'});
     await expect(dated).toContainText(calendarDay(scheduledDay,'en').weekday);
     await expect(dated).toContainText('1:00 PM EAT');

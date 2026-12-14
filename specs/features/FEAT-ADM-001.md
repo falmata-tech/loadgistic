@@ -62,6 +62,7 @@ When they select a user, workspace, truck, Driver, Tracking session, Capacity si
 Then a real record-detail route opens inside the administrator shell\
 And it identifies the selected record, its owning workspace or provider, current state, and only the related operational facts needed to investigate it\
 And Tracking detail includes its bounded status-event timeline\
+And a Capacity signal identifies route-based coverage as the current route, independently of upcoming plans and preferred routes\
 And the detail offers a clear return to the same inventory type without relying on a fake link or browser-only state\
 And mutations remain separate explicit controls rather than making the whole row destructive.
 
@@ -69,6 +70,7 @@ Given a permitted workspace or vehicle is opened from a searched or paged invent
 When staff opens a document page or saves a correction\
 Then the current record and its applicable document page remain open\
 And the Back action restores the selected inventory, search, and page\
+And opening a related record from the detail keeps a Back action to the originating record and its searched inventory\
 And malformed or unrelated return paths fall back to the permitted inventory.
 
 Given an administrator opens a company Driver record\
@@ -425,7 +427,7 @@ restores adapters/presentation while preserving review decisions and audit histo
 Given authorized platform staff, Needs attention shows overdue document reviews,
 waiting Support, failed Tracking invitations and eligible deletion cases according
 to each current responsibility. The review queue uses the existing write paths.
-A document More info or Reject command requires written guidance at the server.
+A document Request more information or Reject command requires written guidance at the server.
 
 Given Customers and Operations authority, a customer's account can show the
 bounded Tracking summary for their current broker or shipper workspace membership.

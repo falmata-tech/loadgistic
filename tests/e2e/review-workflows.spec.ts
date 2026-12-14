@@ -90,7 +90,7 @@ test('document reviews persist notes and context; each truck excludes its pendin
     const upload=page.locator('form[action="/api/verifications"]');
     await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toBeVisible();
     await expect(upload).toHaveCount(0);
-    await verificationNavigation.getByRole('link',{name:'Submit verification',exact:true}).click();
+    await verificationNavigation.getByRole('link',{name:'Submit document',exact:true}).click();
     await expect(page).toHaveURL(/view=submit/, {timeout:30000});
     await expect(upload).toBeVisible({timeout:30000});
     await expect(page.getByRole('heading',{name:'Badge status',exact:true})).toHaveCount(0);
@@ -110,17 +110,17 @@ test('document reviews persist notes and context; each truck excludes its pendin
         await page.route(pattern,async(route:any)=>{await scriptsReady;await route.continue();});
         try{
           await page.goto(`/app/verification?truck=${vehicles[index]}`,{waitUntil:'commit'});
-          await expect(page.getByLabel('Verification type',{exact:true})).toBeDisabled();
+          await expect(page.getByLabel('Document type',{exact:true})).toBeDisabled();
           await expect(page.getByLabel('Profile, driver, or vehicle',{exact:true})).toBeDisabled();
         }finally{releaseScripts();}
       }else await page.goto(`/app/verification?truck=${vehicles[index]}`);
-      await page.getByLabel('Verification type',{exact:true}).selectOption('VEHICLE_AUTHORIZATION');
-      await expect(page.getByLabel('Verification type',{exact:true})).toHaveValue('VEHICLE_AUTHORIZATION');
+      await page.getByLabel('Document type',{exact:true}).selectOption('VEHICLE_AUTHORIZATION');
+      await expect(page.getByLabel('Document type',{exact:true})).toHaveValue('VEHICLE_AUTHORIZATION');
       await expect(page.getByLabel('Profile, driver, or vehicle',{exact:true})).toHaveValue(`VEHICLE:${vehicles[index]}`);
       await expect(page.locator('input[name=relatedVehicleId]')).toHaveValue(vehicles[index]);
       await chooseDate(page,'Permission expires',new Date(Date.now()+60*86400000).toISOString().slice(0,10));
       await page.getByLabel('Document name',{exact:true}).fill(`${marker}-${index}`);
-      await page.getByLabel('Verification document',{exact:true}).setInputFiles({name:'synthetic-authorization.png',mimeType:'image/png',buffer:bytes});
+      await page.getByLabel('Document file',{exact:true}).setInputFiles({name:'synthetic-authorization.png',mimeType:'image/png',buffer:bytes});
       await page.getByRole('button',{name:'Submit for review',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Document submitted for review.'})).toBeVisible();
       expect(new URL(page.url()).searchParams.get('view')).toBe('submit');
       expect(new URL(page.url()).searchParams.get('truck')).toBe(vehicles[index]);
@@ -134,9 +134,9 @@ test('document reviews persist notes and context; each truck excludes its pendin
       await expect(page.getByText(`${marker}-${index}`,{exact:true})).toBeVisible();
       await expect(upload).toHaveCount(0);
       await page.goto(`/app/verification?truck=${vehicles[index]}`);
-      await expect(page.getByLabel('Verification type',{exact:true})).toBeEnabled();
-      await expect(page.getByLabel('Verification type',{exact:true}).locator('option[value=VEHICLE_AUTHORIZATION]')).toHaveCount(0);
-      await expect(page.getByLabel('Verification type',{exact:true}).locator('option[value=VEHICLE_OWNERSHIP]')).toHaveCount(1);
+      await expect(page.getByLabel('Document type',{exact:true})).toBeEnabled();
+      await expect(page.getByLabel('Document type',{exact:true}).locator('option[value=VEHICLE_AUTHORIZATION]')).toHaveCount(0);
+      await expect(page.getByLabel('Document type',{exact:true}).locator('option[value=VEHICLE_OWNERSHIP]')).toHaveCount(1);
       await page.screenshot({path:info.outputPath(`pending-document-${index}.png`),fullPage:true});
       let review=await openReview(admin.page,'documents',stored.id,marker);
       const reviewDialog=admin.page.getByRole('dialog',{name:'Review document',exact:true});
@@ -147,7 +147,7 @@ test('document reviews persist notes and context; each truck excludes its pendin
       expect((await guest.request.get(href)).status()).toBe(401);
       await review.row.getByRole('button',{name:'Review document',exact:true}).click();await expect(reviewDialog).toBeVisible();await expect(review.form).toBeVisible();
       if(index===1){
-        await review.form.getByLabel('Review note').fill('Please confirm the truck details.');await review.form.getByRole('button',{name:'More info',exact:true}).click();
+        await review.form.getByLabel('Review note').fill('Please confirm the truck details.');await review.form.getByRole('button',{name:'Request more information',exact:true}).click();
         expectContext(admin.page,'documents',marker,'PENDING');
         expect(checked(await service.from('verification_requests').select('status,review_note').eq('id',stored.id).single())).toMatchObject({status:'MORE_INFO',review_note:'Please confirm the truck details.'});
         review=await openReview(admin.page,'documents',stored.id,marker,'MORE_INFO');

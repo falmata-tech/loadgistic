@@ -28,9 +28,9 @@ export function inventoryFixedMessages(sources){
  const file=ts.createSourceFile(name,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
  const visit=node=>{
   if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==='t'&&node.arguments[0]&&ts.isStringLiteral(node.arguments[0]))add(messages,node.arguments[0].text,file,node);
-  if((ts.isJsxSelfClosingElement(node)||ts.isJsxOpeningElement(node))&&['Title','Copy','Field','Button','AppLink','ActionLink','ConfirmationButton','WorkspaceFact','WorkspaceAction','WorkspaceTaskHeader','WorkspaceTabs','PlacePicker','LoadingBar','LoadingSpinner','Switch'].includes(node.tagName.getText(file)))for(const attr of node.attributes.properties){
+  if((ts.isJsxSelfClosingElement(node)||ts.isJsxOpeningElement(node))&&['Title','Copy','Field','Button','AppLink','ActionLink','ConfirmationButton','WorkspaceFact','WorkspaceAction','WorkspaceTaskHeader','WorkspaceTabs','PlacePicker','LoadingBar','LoadingSpinner','LoadingSkeleton','Switch'].includes(node.tagName.getText(file)))for(const attr of node.attributes.properties){
    const tag=node.tagName.getText(file);
-   const copyAttributes=tag==='ConfirmationButton'?['message','title','detail','cancel','confirm']:tag==='WorkspaceTaskHeader'?['backMessage']:tag==='WorkspaceAction'?['message','detail']:tag==='PlacePicker'||tag==='LoadingBar'?['label']:tag==='LoadingSpinner'||tag==='Switch'?['accessibilityLabel']:['message'];
+   const copyAttributes=tag==='ConfirmationButton'?['message','title','detail','cancel','confirm']:tag==='WorkspaceTaskHeader'?['backMessage']:tag==='WorkspaceAction'?['message','detail']:tag==='PlacePicker'||tag==='LoadingBar'?['label']:tag==='LoadingSpinner'||tag==='LoadingSkeleton'||tag==='Switch'?['accessibilityLabel']:['message'];
    // Tab names are fixed copy; title/subtitle/fact values remain raw user data.
    if(tag==='WorkspaceTabs'&&ts.isJsxAttribute(attr)&&attr.name.getText(file)==='items'&&attr.initializer&&ts.isJsxExpression(attr.initializer)){
     const tabCopy=child=>{if(ts.isPropertyAssignment(child)&&child.name.getText(file)==='message'&&ts.isStringLiteral(child.initializer))add(messages,child.initializer.text,file,child);ts.forEachChild(child,tabCopy);};

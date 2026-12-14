@@ -100,7 +100,7 @@ test('the Expo screen saves GPS travel with no foreground phone capture or manua
   },'\nexport {Shipment as TravelTestView};');
   const data={id:'fixture',code:'LGX-ABCDEF12',status:nextStatus==='TO_PICKUP'?'CREATED':'LOADING',mode:'LOCATION_AND_STATUS',locationSource:'GPS',canLocate:true,
    location:null,nextStatuses:[nextStatus],cargo:'Test',route:[],events:[],recipients:[],deliveries:[],appeals:[]};
-  const draw=()=>render(source.TravelTestView,{data,reload:async()=>{},refresh});
+  const draw=()=>render(source.TravelTestView,{data,reload:async()=>{},confirmRefresh:async()=>true,refresh});
   let workspace=nodes(draw()).find(n=>n.type==='TrackingWorkspace');
   assert.ok(!labels(workspace).includes('Share current location'));
   nodes(workspace.props.overviewActions).find(n=>n.props.message==='Shipment details').props.onPress();

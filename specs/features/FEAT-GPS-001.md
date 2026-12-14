@@ -77,6 +77,15 @@ And the source revision, configured shared accuracy, fresh capture and Tracking 
 And when the phone reconnects but the location cannot be shared, the editor reports that outcome and a retry uses normal registration\
 And the driver is told to check active Tracking shipments after connecting.
 
+### Scenario: a browser fix follows a disconnected phone
+
+Given the assigned driver previously reported a fix from a registered native phone\
+When that phone disconnects and the driver refreshes the vehicle location in the browser\
+Then the fresh approximate coordinates use the browser report's update time without inheriting the previous phone's proof\
+And Tracking may use the new fix only under its existing assignment, timing and matching-radius rules\
+And a connected phone still blocks unbound replacement, while a valid native report retains its own observation and binding\
+And prior shipment events and phone report receipts retain their original provenance.
+
 Changed contracts: LocationSourceProjection and Capacity source filters expose
 only GPS/MOBILE, with null for unselected; current Manual coordinates are not
 public discovery or near/viewport anchors. No new source-write API is needed:

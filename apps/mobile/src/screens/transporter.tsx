@@ -15,7 +15,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {WorkspaceTaskHeader} from '../components/workspace-task';
 import { usePublicQuery } from '../hooks/public-query';
 import type { PublicProvider } from '../api/public-content';
-import { Page, Copy, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
+import { Page, Copy, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import { PublicBadges,ExternalButton } from '../components/public-details';
 import {PublicCard,PublicCardHeading,PublicCardImage} from '../components/public-card';
 import {useAccount} from '../session/provider';
@@ -78,7 +78,7 @@ function Profile({handle,truck,vehicle,vehicleRequested,origin}:{handle:string;t
   <AppLink replace href={withNetworkReturn('/workspaces',intent)} message="Switch workspace"/>
  </>:<AppLink replace href={withNetworkReturn('/account?from=capacity',intent)} message="Sign in"/>}</View>:null;
  const privateVehicle=!account.busy&&Boolean(intent)&&vehicleRequested&&!!(vehicle||truck)&&session?.state==='ACTIVE'&&session.user.role==='CUSTOMER'&&session.user.selectedBusinessWorkspace?.permissions.capacity===true;
- const publicProfile=<><ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSpinner accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
+ const publicProfile=<><ErrorText message={query.error}/>{query.loading&&!provider&&<LoadingSkeleton accessibilityLabel="Loading transporter"/>}{!!query.error&&<Button message="Try again" onPress={()=>{void query.reload();}}/>}
  {provider&&<ContentSafety handle={provider.handle}>
  <PublicCard>
   <View style={styles.main}>
@@ -87,7 +87,7 @@ function Profile({handle,truck,vehicle,vehicleRequested,origin}:{handle:string;t
     <View style={styles.identityText}><Text style={styles.kind}>{t('Transport Provider')}</Text><Text accessibilityRole="header" style={styles.title}>{provider.accountName||provider.name}</Text><View style={styles.identityMeta}><Text style={styles.caption}>@{provider.handle}</Text>{provider.exampleAccount&&<Text style={[styles.caption,styles.exampleLabel]}>{t('Example profile')}</Text>}</View>{!!provider.city&&<Text style={styles.caption}>{provider.city}</Text>}</View>
    </View>
    <View style={styles.glance}><Text style={styles.caption}>{t('Reviewed provider documents')} · {provider.badges.filter(badge=>badge.reviewed).length}</Text><Text style={styles.rating}>{provider.reviewCount>0?`★ ${provider.averageRating} / 5 · ${provider.reviewCount}`:t(provider.exampleAccount?'No shipment ratings yet.':'No verified shipment reviews yet.')}</Text></View>
-   {provider.directoryHistory&&<View style={styles.glance}><Text style={styles.caption}>{t('Connected brokers')} · {provider.directoryHistory.brokers}</Text><Text style={styles.caption}>{t('Deliveries completed on Loadgistic')} · {provider.directoryHistory.deliveries}</Text></View>}
+   {provider.directoryHistory&&<View style={styles.glance}><Text style={styles.caption}>{t('Connected logistics providers')} · {provider.directoryHistory.brokers}</Text><Text style={styles.caption}>{t('Deliveries completed on Loadgistic')} · {provider.directoryHistory.deliveries}</Text></View>}
    {!intent&&networkHref?<ActionLink href={networkHref} icon="network" message="Add to Network" push/>:null}
    {hasContacts&&<View style={styles.contacts}>{!!provider.contacts.phone&&<View style={styles.contact}><ExternalButton label={t('Call transporter')} url={`tel:${provider.contacts.phone}`}/></View>}<View style={styles.contact}><Button secondary message="Public contact details" onPress={()=>setTask('CONTACTS')}/></View></View>}
   </View>

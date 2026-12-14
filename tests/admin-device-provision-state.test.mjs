@@ -26,7 +26,7 @@ test('missing gateways show a named unavailable type and deny manual submit desp
   const app=runtime(),tree=app.render({demoFixtures:[{imei:'fictional',ready:true,linked:false,label:'Configured earlier'}]});
   assert.equal(mode(tree).props.disabled,true);
   assert.equal(mode(tree).props.value,'DEMO');
-  assert.deepEqual(all(mode(tree),'option').map(item=>item.props.children),['Demo GPS device']);
+  assert.deepEqual(all(mode(tree),'option').map(item=>item.props.children),['Example GPS device']);
   assert.equal(save(tree).props.disabled,true);
   assert.equal(all(tree,'p').filter(item=>item.props.role==='status').length,1);
   await tree.props.onSubmit({preventDefault(){}});assert.equal(app.writes,0);

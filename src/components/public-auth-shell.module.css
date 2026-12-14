@@ -1,0 +1,214 @@
+.signupStory {
+  grid-area: context;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  padding: clamp(28px, 4vw, 44px);
+  border-inline-end: 1px solid var(--line);
+  background: linear-gradient(150deg, var(--blue-soft), var(--surface));
+}
+
+.signupStory h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(1.9rem, 3.1vw, 2.8rem);
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+
+.signupStory p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.illustration {
+  aspect-ratio: 5 / 4;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background-color: var(--blue-soft);
+}
+
+@media (min-width: 900px) {
+  .illustration {
+    background-image: url('/marketing/transport-partnerships-v2.webp');
+    background-position: center;
+    background-size: cover;
+  }
+}
+
+.signupTask :global(.auth-task-header) {
+  margin-bottom: 18px;
+}
+
+.signupTask :global(.auth-task-content) {
+  gap: 12px;
+}
+
+.signupTask :global(.auth-task-footer) {
+  margin-top: 18px;
+  padding-top: 12px;
+}
+
+.signupTask :global(.signup-audience) label {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 18px;
+  align-items: start;
+  gap: 9px;
+  padding: 10px 12px;
+}
+
+.signupTask :global(.signup-audience) label > input {
+  grid-area: 1 / 3;
+  align-self: center;
+}
+
+.signupTask :global(.signup-audience) label:focus-within {
+  outline: none;
+}
+
+.signupTask :global(.signup-audience) label:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.signupTask :global(.signup-choice-icon) {
+  grid-area: 1 / 1;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.signupTask :global(.signup-audience) label:has(input:checked) :global(.signup-choice-icon) {
+  background: var(--surface);
+}
+
+.signupTask :global(.signup-choice-copy) {
+  grid-area: 1 / 2;
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.signupTask :global(.signup-choice-benefit) {
+  display: none;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.signupTask :global(.signup-audience) label:has(input:checked) :global(.signup-choice-benefit) {
+  display: block;
+}
+
+.signupTask :global(.signup-verified-actions) > div {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px 10px;
+}
+
+.signupTask :global(.signup-verified-actions) :global(.signup-choice-icon) {
+  grid-area: auto;
+}
+
+.signupTask :global(.signup-verified-actions) p {
+  margin: 4px 0 0;
+}
+
+.signupTask :global(.signup-verified-actions) :global(.button) {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 899px) {
+  .signupStory { display: none; }
+}
+
+@media (max-width: 620px) {
+  .signupTask :global(.auth-task-header) > span { display: none; }
+  .signupTask :global(.auth-task-header) h1 { margin-top: 0; }
+  .signupTask :global(.auth-task-header) p { font-size: .86rem; }
+  .signupTask :global(.signup-audience) label { padding: 9px; }
+  .signupTask :global(.auth-switch-link) { margin-block: 0; }
+}
+
+:global(.auth-access-shell.login) .signInTask :global(.auth-task-header) {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-areas: 'mark context' 'mark title' 'mark description';
+  column-gap: 13px;
+  row-gap: 4px;
+  margin-bottom: 20px;
+}
+
+.signInTask .signInMark {
+  grid-area: mark;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.signInTask :global(.auth-task-header) > span:not(.signInMark) { grid-area: context; }
+
+:global(.auth-access-shell.login) .signInTask :global(.auth-task-header) h1 {
+  grid-area: title;
+  min-width: 0;
+  margin: 0;
+}
+
+.signInTask :global(.auth-task-header) p {
+  grid-area: description;
+  overflow-wrap: anywhere;
+}
+
+:global(.auth-access-shell.login) .signInTask :global(.auth-task-content) { gap: 12px; }
+
+.signInTask :global(.auth-sign-in-guidance) {
+  display: grid;
+  gap: 2px;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+}
+
+.signInTask :global(.auth-switch-link) { margin: 0; }
+
+.signInTask :global(.auth-switch-link) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--blue);
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.signInTask :global(.auth-driver-hint) { margin: 0 0 8px; }
+
+.signInTask :global(.auth-sign-in-reset) {
+  justify-content: center;
+  color: var(--blue);
+  text-align: center;
+  white-space: normal;
+}
+
+.signInTask :global(#account-code) { font-variant-numeric: tabular-nums; }
+
+:global(.auth-access-shell.login) .signInTask :global(.auth-task-footer) {
+  margin-top: 14px;
+  padding-top: 8px;
+}

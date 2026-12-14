@@ -1,4 +1,5 @@
-import { Page, Title, Copy, Button, ErrorText, LoadingSpinner } from '../components/ui';
+import {PracticeLink} from '../components/practice-entry';
+import { Page, Title, Copy, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import {useRef,useState} from 'react';
 import { View } from 'react-native';
 import {Switch} from '../components/branded-switch';
@@ -23,7 +24,7 @@ const sections:Record<AccountSection,{message:string;icon:IconName}>={
 export default function AccountSettings(){
  const account=useAccount(),{t}=useLanguage();
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[task,setTask]=useState('');
- if(account.busy)return <Page><LoadingSpinner/></Page>;
+ if(account.busy)return <Page><LoadingSkeleton layout="detail"/></Page>;
  if(!hasWorkspace(account.session))return <Redirect href="/account"/>;
  if(account.session!.user.role==='CUSTOMER')return <Redirect href="/business-account"/>;
  const capabilities=workspaceCapabilities(account.session);
@@ -42,7 +43,7 @@ export default function AccountSettings(){
   {capabilities.drivesTruck&&<WorkspaceTaskPane active={task==='PHOTO'}><DriverPhoto embedded/></WorkspaceTaskPane>}
   {account.session!.access?.granted&&<WorkspaceTaskPane active={task==='DOCUMENTS'}><Documents embedded scope={{kind:'ACCOUNT',includeDriver:capabilities.drivesTruck,driverId:capabilities.drivesTruck?account.session!.user.id:undefined,includeOwner:capabilities.ownsProviderAccount}}/></WorkspaceTaskPane>}
   {!current&&Boolean(account.session!.user.businessWorkspaces?.length)&&<WorkspaceAction message="Switch workspace" icon="network" onPress={()=>router.push('/workspaces')}/>}
-  {!current&&<><ErrorText message={error}/><Button secondary message="Sign out" busy={busy} onPress={()=>{void signOut();}}/></>}
+  {!current&&<><PracticeLink/><ErrorText message={error}/><Button secondary message="Sign out" busy={busy} onPress={()=>{void signOut();}}/></>}
  </Page>;
 
 }
