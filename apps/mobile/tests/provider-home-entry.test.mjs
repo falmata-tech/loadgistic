@@ -759,6 +759,14 @@ test('actual Home controls return from an explicit directory to default work',()
  }
 });
 
+test('the practice task leaves Back to its own labelled control',()=>{
+ for(const path of ['/practice','/shipment-detail']){
+  const view=runtime({path}),shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
+  const back=find(view.render(shell),'Pressable',node=>node.props.accessibilityLabel==='Back');
+  assert.equal(Boolean(back),path==='/shipment-detail');
+ }
+});
+
 test('the top Sign in button keeps the capacity return only from the private preview',()=>{
  for(const [params,href] of [[{view:'private'},'/account?from=capacity'],[{view:'directory'},'/account']]){
   const view=runtime({session:null,path:'/',params});
