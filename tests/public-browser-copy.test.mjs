@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as testing from '../src/lib/android-testing.js';
+import {platformAbout} from '../src/lib/platform-copy.js';
 import {loadEffectiveWebCatalogs} from '../scripts/lib/effective-i18n-catalogs.mjs';
 
 const copy='Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today.';
@@ -35,9 +36,11 @@ test('browser availability and beta application copy are localized in all suppor
 
 test('About keeps installation in shared navigation and presents only its audience and policy workspace',()=>{
  const code=ts.transpileModule(readFileSync('src/app/about/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,exports={};
- const ports={'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'@/lib/seo.js':{publicPageMetadata:args=>args},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/about-audiences':{AboutAudiences:'AboutAudiences'}};
+ const ports={'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'@/lib/seo.js':{publicPageMetadata:args=>args},'@/lib/platform-copy.js':{platformAbout},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/about-audiences':{AboutAudiences:'AboutAudiences'}};
  new Function('require','exports',code)(path=>{assert.ok(path in ports,'Unexpected About dependency '+path);return ports[path];},exports);
  const all=nodes(exports.default()),main=all.find(row=>row.type==='main');assert.ok(main);assert.deepEqual(nodes(main).slice(1).map(row=>row.type),['AboutAudiences']);
  assert.equal(all.filter(row=>row.type==='PublicHeader').length,1,'The ordinary navigation remains available');
+ assert.equal(exports.metadata.title,platformAbout.title);
+ assert.equal(exports.metadata.description,platformAbout.body);
  assert.doesNotMatch(readFileSync('apps/mobile/src/screens/about.tsx','utf8'),/GooglePlayLink|AppInstallLink|android-testing|Get it on Google Play|Install to desktop/);
 });
