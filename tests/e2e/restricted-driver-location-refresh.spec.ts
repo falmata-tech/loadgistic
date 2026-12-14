@@ -186,7 +186,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await page.screenshot({path:info.outputPath('restricted-driver-automatic-phone.png')});
   journal('VERIFYING_OFF_DUTY');
   await home.getByRole('button',{name:'Duty status',exact:true}).click();const duty=page.getByRole('dialog',{name:'Duty status',exact:true});
-  const off=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/duty'&&response.request().method()==='POST');await duty.getByRole('button',{name:'Off Duty',exact:true}).click();expect((await off).status()).toBe(303);
+  const off=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/duty'&&response.request().method()==='POST');await duty.getByRole('button',{name:'Go Off Duty',exact:true}).click();expect((await off).status()).toBe(303);
   journal('OFF_DUTY_SAVED');
   await expect(home.locator('.capacity-summary-map-header')).toContainText('Off Duty');
   const offRows=nonLocation(await rows());await page.clock.fastForward(660000);expect(automatic).toHaveLength(3);expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(0);expect(nonLocation(await rows())).toEqual(offRows);

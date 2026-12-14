@@ -51,7 +51,7 @@ test('an Off Duty fleet driver saves a private phone fix before the owner publis
     expect(published).toMatchObject({updated_by:owner.id,market_status:'EMPTY',location_precision_km:10,location_lat:fix.latitude,location_lng:fix.longitude});
     await page.reload();
     await page.getByRole('button',{name:'Duty status',exact:true}).click();
-    await expect(page.getByRole('dialog').getByRole('button',{name:'Off Duty',exact:true})).toBeEnabled();
+    await expect(duty.getByRole('button',{name:'Go Off Duty',exact:true})).toBeEnabled();
   }finally{
     await context.close();
     if(vehicleId){checked(await db.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await db.from('telematics_location_sources').delete().eq('vehicle_id',vehicleId));checked(await db.from('driver_vehicle_assignments').delete().eq('vehicle_id',vehicleId));}

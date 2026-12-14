@@ -81,7 +81,7 @@ test('Transport Provider publishes one unreviewed truck, manages document review
   await openOwnTruck(truckId);await page.getByRole('link',{name:'Documents',exact:true}).click();if(!edit)return page.locator('#truck-documents');await page.getByRole('button',{name:'Submit document',exact:true}).click();return page.getByRole('dialog',{name:'Submit document',exact:true});
  }
  async function submitProof(truckId:string,name:string){
-  const documents=await openDocuments(truckId);await documents.locator('select[name="verificationType"]').selectOption('VEHICLE_OWNERSHIP');await documents.getByLabel('Document name',{exact:true}).fill(name);
+  const documents=await openDocuments(truckId);await documents.getByRole('radio',{name:'Vehicle ownership',exact:true}).check();await documents.getByLabel('Document name',{exact:true}).fill(name);
   await documents.locator('input[name="file"]').setInputFiles({name:'synthetic-ownership.png',mimeType:'image/png',buffer:readFileSync('public/icon-192.png')});await documents.getByRole('button',{name:'Submit for review',exact:true}).click({noWaitAfter:true});await expect(page.locator('.alert.success')).toBeVisible();
   const request=checked(await service.from('verification_requests').select('id,storage_path,status').eq('submitted_by',owned.ownerId).eq('subject_id',truckId).eq('document_name',name).single());owned.requestIds.push(request.id);owned.paths.push(request.storage_path.replace('supabase://verification/',''));manifest();expect(request.status).toBe('PENDING');return request;
  }

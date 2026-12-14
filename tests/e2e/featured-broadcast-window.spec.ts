@@ -28,7 +28,7 @@ test('eight showcases reserve four mentions and manual times persist through pub
   expect(result.status()).toBe(303);
   expect(new URL(result.headers().location,result.url()).searchParams.get('error')).toBeNull();
   await expect(page.getByText(message,{exact:true})).toBeVisible();
-  if(button!=='Save')await page.getByRole('link',{name:'Edit programme',exact:true}).click();
+  if(button!=='Save sponsor')await page.getByRole('link',{name:'Edit programme',exact:true}).click();
  }
  try{
   const identity=checked(await service.auth.admin.getUserById(admin.id)).user,link=checked(await service.auth.admin.generateLink({type:'magiclink',email:identity.email!})),url=process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -83,7 +83,7 @@ test('eight showcases reserve four mentions and manual times persist through pub
   await page.getByLabel('Short description',{exact:true}).fill('Synthetic local sponsor for timetable verification.');
   await page.getByLabel('Website (optional)',{exact:true}).fill('https://example.test');
   await page.locator('.featured-sponsor-form').screenshot({path:info.outputPath('sponsor-save-form.png')});
-  await save('Save','Sponsored placement saved.');
+  await save('Save sponsor','Sponsored placement saved.');
   const sponsored=await getDailyFeaturedProviders(date);
   expect(sponsored.schedule.entries.filter((e:any)=>e.type==='PROGRAMME_BREAK').every((e:any)=>e.label===`Sponsor · Broadcast sponsor ${suffix}`)).toBe(true);
   await expect(page.locator('#sponsors').getByText(`Broadcast sponsor ${suffix}`,{exact:true})).toBeVisible();

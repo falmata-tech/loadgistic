@@ -4533,3 +4533,8 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .capacity-map-controls .capacity-visitor-location span{padding:0;border-radius:0;background:none;font-size:inherit}
 .capacity-visitor-location .visitor-location-privacy,.capacity-visitor-location .visitor-location-status{display:block;max-width:calc(100% - 64px);box-sizing:border-box;margin:0;padding:5px 7px;background:#fffffff5;border:1px solid #d7dfeb;border-radius:6px;color:#0b1d3a;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
 .capacity-visitor-location .visitor-location-status.ready{color:#155eef}
+
+@media (min-width:761px) and (max-height:450px){
+ .capacity-map-controls .capacity-visitor-location{flex-basis:auto;width:auto}
+ .capacity-map-controls .capacity-visitor-location .location-action{max-width:none}
+}

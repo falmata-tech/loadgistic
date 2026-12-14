@@ -477,7 +477,7 @@ test('administrator can review and publish an ordered daily provider-account ros
   await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('link',{name:'Sponsors',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Sponsors'})).toBeVisible();
   const sponsorDialog=page.getByRole('dialog',{name:'Schedule sponsor'});
-  await expect(sponsorDialog.getByRole('button',{name:'Save',exact:true})).toBeVisible();
+  await expect(sponsorDialog.getByRole('button',{name:'Save sponsor',exact:true})).toBeVisible();
   await sponsorDialog.getByRole('button',{name:'Cancel',exact:true}).click();
   // Sponsors is a focused workspace. Return through its canonical programme
   // breadcrumb before choosing the day whose roster this case will publish.

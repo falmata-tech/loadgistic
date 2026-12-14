@@ -28,15 +28,22 @@ test('truck document alternatives submit private evidence and show only its revi
   await expect(page.getByTestId('email-code-form')).toBeVisible({timeout:15000});await page.getByLabel('Six-digit code',{exact:true}).fill(await localMailpitNumericCode(actor.email,since,'Your Loadgistic sign-in code'));
   await page.getByRole('button',{name:'Continue',exact:true}).click();await page.waitForURL(/\/app\/home/);
   await page.goto(`/app/fleet/${truckId}?view=documents`);await page.getByRole('button',{name:'Submit document',exact:true}).click();
-  const subject=page.locator('select[id$="-verification-subject"]'),type=page.locator('select[name=verificationType]');
-  await expect(subject).toBeEnabled();await expect(subject).toHaveValue(`VEHICLE:${truckId}`);
-  await expect(type.locator('option')).toHaveCount(3);await expect(type.locator('option[value=VEHICLE_OPERATING_LICENSE]')).toHaveCount(1);await type.selectOption('VEHICLE_AUTHORIZATION');
+  const formFields=page.locator('form[action="/api/verifications"]');
+  const subject=formFields.getByRole('group',{name:'Profile, driver, or vehicle',exact:true});
+  const permission=formFields.locator('input[name=verificationType][value=VEHICLE_AUTHORIZATION]');
+  const type=page.locator('select[name=verificationType]');
+  await expect(subject).toBeVisible();await expect(subject).toContainText('Home Account');
+  await expect(formFields.locator('input[name=subjectType]')).toHaveValue('VEHICLE');
+  await expect(formFields.locator('input[name=subjectId]')).toHaveValue(truckId);
+  await expect(formFields.getByRole('radio')).toHaveCount(3);
+  await expect(formFields.getByRole('radio',{name:'Vehicle operating licence',exact:true})).toBeEnabled();
+  await permission.check();
   await expect(page.locator('input[name=relatedVehicleId]')).toHaveValue(truckId);await chooseDate(page,'Permission expires',new Date(Date.now()+60*86400000).toISOString().slice(0,10));
   await page.getByLabel('Document name',{exact:true}).fill('Home');
   // A user's truck make/model and document title match English UI words deliberately.
   // They must remain unchanged when the interface language switches.
-  await page.locator('.language-picker select').selectOption('am');await expect(subject.locator('option:checked')).toContainText('Home Account');
-  await expect(page.locator('input[name=documentName]')).toHaveValue('Home');await expect(type).toHaveValue('VEHICLE_AUTHORIZATION');
+  await page.locator('.language-picker select').selectOption('am');await expect(subject).toContainText('Home Account');
+  await expect(page.locator('input[name=documentName]')).toHaveValue('Home');await expect(permission).toBeChecked();
   await page.locator('.language-picker select').selectOption('en');
   await page.locator('input[name=file]').setInputFiles({name:'permission.png',mimeType:'image/png',buffer:readFileSync('public/icon-192.png')});
   await page.screenshot({path:info.outputPath('truck-permission-form.png'),fullPage:true});

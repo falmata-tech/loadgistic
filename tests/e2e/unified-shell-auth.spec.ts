@@ -1,6 +1,7 @@
 import {test,expect} from './browser-test';
 import {auditProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
+import {writeFileSync} from 'node:fs';
 
 test('one shell gains account navigation after sign-in and returns to Capacity after sign-out',async({page},info)=>{
  test.setTimeout(120_000);
@@ -24,7 +25,9 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page.getByRole('radio',{name:'Plan freight with your transporters'})).toBeVisible();
  await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toBeVisible();
  const service=localAuditService(),actor=await auditProvider(service,'shell-nav');
+ let workflowError:unknown;
  try{
+ writeFileSync(info.outputPath('owned-shell-fixture.private.json'),JSON.stringify({actorId:actor.id,providerId:actor.provider_profile_id}),{mode:0o600});
  await localSupportLogin(page,actor.id);
  await page.goto('/');
  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&!url.search,{timeout:30_000});
@@ -74,9 +77,18 @@ test('one shell gains account navigation after sign-in and returns to Capacity a
  await expect(page.getByRole('navigation',{name:'Capacity views'}).getByRole('link',{name:'Dispatch Vehicles',exact:true})).toBeVisible();
  await expect(visitorNavigation.getByRole('link',{name:'Track',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('unified-shell-signed-out.png')});
+ }catch(error){
+  workflowError=error;
+  throw error;
  }finally{
-  await page.goto('about:blank');
-  checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
-  checked(await service.auth.admin.deleteUser(actor.id));
+  await page.close().catch(()=>{info.annotations.push({type:'browser-cleanup',description:'Page was unavailable during fixture cleanup.'});});
+  try{
+   checked(await service.from('audit_logs').delete().eq('actor_user_id',actor.id));
+   checked(await service.auth.admin.deleteUser(actor.id));
+   expect(checked(await service.from('profiles').select('id').eq('id',actor.id))).toHaveLength(0);
+  }catch(cleanupError){
+   if(workflowError)throw new AggregateError([workflowError,cleanupError],'Shell workflow and fixture cleanup failed');
+   throw cleanupError;
+  }
  }
 });

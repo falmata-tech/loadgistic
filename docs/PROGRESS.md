@@ -10,6 +10,16 @@ practice isolation and release readiness have separate owners for review. The
 previous local qualification is evidence for its recorded working tree. Review
 and qualify changed source, data and Android packaging before publishing.
 
+PR 64 adds the logistics signup, private practice workspace and loading states.
+The first CI run exposed browser assertions that still used former controls and
+two short-viewport layout defects. The focused replays passed on the repaired
+controls, including document review, partner invitations, sign-out and fleet
+duty. The installed Android review found a warm signup link could show the
+previously selected role. The fix retains the email draft and the destination
+of an already requested code. Qualify and install the updated Android bundle
+before using it for Play testing. Discovery and Dispatch need fresh Play-store
+captures from that installed bundle.
+
 ## December 13 — full text and visual inventory review
 
 The owner requested another platform-wide review of every app-owned text and

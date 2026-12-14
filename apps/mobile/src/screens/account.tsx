@@ -22,6 +22,9 @@ import { useAccountQuery } from '../hooks/account-query';
 import { useAccount } from '../session/provider';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton, palette } from '../components/ui';
 import {signupBenefits} from '../../../../src/lib/platform-copy.js';
+type AuthMode = 'LOGIN'|'SIGNUP';
+type SignupAudience = 'PROVIDER'|'BUSINESS';
+type AuthHandoff = {token:string;mode:AuthMode;audience:SignupAudience;from?:string;continuation?:string};
 const message = (error: unknown) => error instanceof Error ? error.message : 'Please try again.';
 function loginContinuation(session:AccountSession,from:unknown,continuation?:unknown){
  if(from==='app-link')return customerAppLinkDestination(session,continuation);
@@ -35,7 +38,7 @@ function loginContinuation(session:AccountSession,from:unknown,continuation?:unk
  if(from==='tracking'&&(session.user.selectedBusinessWorkspace?.permissions.tracking||hasPersonalTrackingAccount(session)))return '/business-tracking';
  return '';
 }
-function completedSignInDestination(session:AccountSession,mode:'LOGIN'|'SIGNUP',audience:'BUSINESS'|'PROVIDER',from:unknown,continuation:unknown){
+function completedSignInDestination(session:AccountSession,mode:AuthMode,audience:SignupAudience,from:unknown,continuation:unknown){
  const target=mode==='SIGNUP'&&audience==='PROVIDER'&&from==='capacity'?'':loginContinuation(session,from,continuation);
  if(target)return target;
  if(from==='app-link'&&customerAppLinkTask(continuation)&&(session.state==='JOIN_FLEET'||session.state==='ACTIVE'))return customerAppLinkHref('/account',continuation);
@@ -83,13 +86,20 @@ function ProviderHomeScreen({requested,capabilities,market}:{requested?:string;c
 function HomePane({active,children}:{active:boolean;children:React.ReactNode}){
  return <View style={{flex:1,display:active?'flex':'none'}} aria-hidden={!active} accessibilityElementsHidden={!active} importantForAccessibility={active?'auto':'no-hide-descendants'}>{children}</View>;
 }
-export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
+export function AuthEntry({mode}:{mode:AuthMode}) {
  const {t}=useLanguage();
   const account = useAccount();
   const path=usePathname();
-  const {setup,from,continue:continuation}=useLocalSearchParams<{setup?:string;from?:string;continue?:string}>();
-  const [audience,setAudience]=useState<'PROVIDER'|'BUSINESS'>(setup==='business'||from==='workspaces'?'BUSINESS':'PROVIDER');
-  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [handoff, setHandoff] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const {setup,from:routeFrom,continue:routeContinuation}=useLocalSearchParams<{setup?:string;from?:string;continue?:string}>();
+  const requestedAudience:SignupAudience|undefined=setup==='business'||routeFrom==='workspaces'?'BUSINESS':setup==='provider'?'PROVIDER':undefined;
+  const [selection,setSelection]=useState({setup,routeFrom,routeContinuation,audience:requestedAudience??'PROVIDER'});
+  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [handoff, setHandoff] = useState<AuthHandoff|null>(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const applyRoute=mode==='SIGNUP'&&!busy&&!handoff&&
+   (selection.setup!==setup||selection.routeFrom!==routeFrom||selection.routeContinuation!==routeContinuation);
+  const audience=applyRoute&&requestedAudience?requestedAudience:selection.audience;
+  if(applyRoute)setSelection({setup,routeFrom,routeContinuation,audience});
+  const from=handoff?handoff.from:routeFrom;
+  const continuation=handoff?handoff.continuation:routeContinuation;
   const lock=useRef(false);
   const attempt = async (run:()=>Promise<void>) => {
    if(lock.current)return;
@@ -100,10 +110,15 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
    finally{lock.current=false;setBusy(false);}
   };
   const submit = () => attempt(async()=>{
-   if(!handoff){setHandoff(await account.requestCode(email.trim()));return;}
-   const next=await account.verifyCode(handoff,code.trim());
+   if(!handoff){
+    const destination={mode,audience,from,continuation};
+    const token=await account.requestCode(email.trim());
+    setHandoff({token,...destination});
+    return;
+   }
+   const next=await account.verifyCode(handoff.token,code.trim());
    if(!next)throw new Error('Sign-in could not be confirmed. Please try again.');
-   const target=completedSignInDestination(next,mode,audience,from,continuation);
+   const target=completedSignInDestination(next,handoff.mode,handoff.audience,handoff.from,handoff.continuation);
    if(target!==path)router.replace(target);
   });
   const accountError=mode==='SIGNUP'&&account.restoreRequiresSignIn&&!account.cleanupRequired?'':account.error;
@@ -125,7 +140,7 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
       ['PROVIDER','Manage vehicles and share capacity','Transport Provider workspace','truck',signupBenefits.provider[2]],
     ] as const).map(([value,label,detail,icon,benefit])=>{
       const selected=audience===value;
-      return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(label)} accessibilityHint={t(detail)} aria-checked={selected} accessibilityState={{checked:selected}} onPress={()=>setAudience(value)} style={{flexDirection:'row',alignItems:'center',gap:9,minHeight:60,padding:10,borderWidth:1,borderColor:selected?palette.blue:palette.border,borderRadius:10,backgroundColor:selected?palette.blueSoft:palette.surface}}>
+      return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(label)} accessibilityHint={t(detail)} aria-checked={selected} accessibilityState={{checked:selected,disabled:busy}} disabled={busy} onPress={()=>setSelection(current=>({...current,audience:value}))} style={{flexDirection:'row',alignItems:'center',gap:9,minHeight:60,padding:10,borderWidth:1,borderColor:selected?palette.blue:palette.border,borderRadius:10,backgroundColor:selected?palette.blueSoft:palette.surface}}>
         <View style={{width:34,height:34,alignSelf:'flex-start',alignItems:'center',justifyContent:'center',backgroundColor:selected?palette.surface:palette.blueSoft,borderRadius:8}}><AppIcon name={icon} color={palette.blue} size={20}/></View>
         <View style={{flex:1,gap:3}}><Text style={{color:palette.ink,fontSize:15,lineHeight:20,fontWeight:'700'}}>{t(label)}</Text><Text style={{color:palette.muted,fontSize:12,lineHeight:16}}>{t(detail)}</Text>{selected?<Text style={{color:palette.ink,fontSize:12,lineHeight:17}}>{t(benefit)}</Text>:null}</View>
         {selected?<AppIcon name="check" color={palette.blue} size={18}/>:<View style={{width:18,height:18,borderRadius:9,borderWidth:1.5,borderColor:palette.controlBorder}}/>}
@@ -134,7 +149,7 @@ export function AuthEntry({mode}:{mode:'LOGIN'|'SIGNUP'}) {
     {!handoff ? <Field message="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!busy} onSubmitEditing={submit} /> : <><Field message="Sign-in code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} editable={!busy} onSubmitEditing={submit} /><Copy message="Codes expire after ten minutes and can be used once."/></>}
     <Button label={t(handoff ? 'Sign in' : 'Send code')} onPress={submit} busy={busy} />
     {mode==='SIGNUP'&&!handoff?<AppLink href="/about" message="See how Loadgistic works" style={{minHeight:44,paddingVertical:12,color:palette.blue}}/>:null}
-    {!!handoff && <Button secondary compact={signIn} message="Use another email or resend" onPress={() => { setHandoff(''); setCode(''); setError(''); }} busy={busy} />}
+    {!!handoff && <Button secondary compact={signIn} message="Use another email or resend" onPress={() => { setHandoff(null); setCode(''); setError(''); }} busy={busy} />}
     {signIn?<>
       {!handoff?<Text style={{color:palette.muted,fontSize:13,lineHeight:19}}>{t('Your email code signs you in securely. No password needed.')}</Text>:null}
       <View style={{flexDirection:'row',gap:4,flexWrap:'wrap',alignItems:'center',borderTopWidth:1,borderColor:palette.borderSoft}}>

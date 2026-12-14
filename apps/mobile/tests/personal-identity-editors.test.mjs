@@ -217,12 +217,82 @@ test('a committed native public-identity save retries authoritative reading with
 });
 
 
-function authEntry({mode='LOGIN',params={},session={state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:'broker'}}},accountFeedback={},requestError}={}){
- const view=renderer(),destinations=[],requests=[];
- const account={error:'',...accountFeedback,requestCode:async email=>{requests.push(email);if(requestError)throw requestError;return'synthetic-handoff';},verifyCode:async()=>session};
- const screen=view.compile('../src/screens/account.tsx',{...common,AppLink:'AppLink',useAccount:()=>account,usePathname:()=>'/account',useLocalSearchParams:()=>params,router:{replace:href=>destinations.push(href)},businessHome:()=>'/business',signupBenefits:{provider:[],business:[]}}).AuthEntry;
- return{render:()=>view.render(screen,{mode}),destinations,requests};
+function authEntry({mode='LOGIN',params={},session={state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:'broker'}}},accountFeedback={},requestError,requestGate}={}){
+ const view=renderer(),destinations=[],requests=[],verifications=[];
+ const account={error:'',...accountFeedback,requestCode:async email=>{requests.push(email);if(requestError)throw requestError;if(requestGate)await requestGate;return'synthetic-handoff';},verifyCode:async(token,code)=>{verifications.push({token,code});return session;}};
+ const screen=view.compile('../src/screens/account.tsx',{...common,AppLink:'AppLink',useAccount:()=>account,usePathname:()=>mode==='SIGNUP'?'/signup':'/account',useLocalSearchParams:()=>params,router:{replace:href=>destinations.push(href)},businessHome:()=>'/business',signupBenefits:{provider:[],business:[]}}).AuthEntry;
+ return{render:()=>view.render(screen,{mode}),destinations,requests,verifications};
 }
+const signupRadio=(tree,audience)=>find(tree,'Pressable',node=>node.props.accessibilityRole==='radio'&&
+ node.props.accessibilityLabel===(audience==='BUSINESS'?'Plan freight with your transporters':'Manage vehicles and share capacity'));
+const signupSelection=(tree)=>signupRadio(tree,'BUSINESS').props.accessibilityState.checked?'BUSINESS':'PROVIDER';
+const authField=(tree,message)=>find(tree,'Field',node=>node.props.message===message);
+const authButton=(tree,label)=>find(tree,'Button',node=>node.props.label===label);
+
+test('native signup follows a changed explicit warm audience while preserving the draft and manual choice',()=>{
+ for(const [params,expected] of [[{},'PROVIDER'],[{setup:'business'},'BUSINESS'],[{setup:'provider'},'PROVIDER'],[{from:'workspaces'},'BUSINESS']]){
+  const cold=authEntry({mode:'SIGNUP',params});
+  assert.equal(signupSelection(cold.render()),expected);
+  assert.deepEqual(cold.requests,[]);
+ }
+ const params={setup:'provider'},view=authEntry({mode:'SIGNUP',params});
+ authField(view.render(),'Email').props.onChangeText('draft@example.test');
+ params.setup='business';
+ assert.equal(signupSelection(view.render()),'BUSINESS');
+ assert.equal(authField(view.render(),'Email').props.value,'draft@example.test');
+ signupRadio(view.render(),'PROVIDER').props.onPress();
+ assert.equal(signupSelection(view.render()),'PROVIDER','Renders of the same route should respect manual choice');
+ params.continue='/@second-fleet?vehicle=LG-VEH-F0201';
+ assert.equal(signupSelection(view.render()),'BUSINESS','A new explicit signup destination may use its requested audience');
+ delete params.setup;
+ assert.equal(signupSelection(view.render()),'BUSINESS','A plain signup route should not replace the current choice');
+ params.setup='provider';
+ assert.equal(signupSelection(view.render()),'PROVIDER');
+ assert.equal(authField(view.render(),'Email').props.value,'draft@example.test');
+ assert.deepEqual(view.requests,[]);
+ assert.deepEqual(view.verifications,[]);
+});
+
+test('native signup keeps the original role and continuation across a new link during an email code request or handoff',async()=>{
+ const original='/@first-fleet?vehicle=LG-VEH-F0103',later='/@second-fleet?vehicle=LG-VEH-F0201';
+ for(const initial of ['business','provider']){
+  let completeSend;
+  const requestGate=new Promise(resolve=>{completeSend=resolve;});
+  const params={setup:initial,from:'capacity',continue:original};
+  const session={state:'ACTIVE',user:{role:'CUSTOMER',selectedBusinessWorkspace:{id:'broker',permissions:{capacity:true}}}};
+  const view=authEntry({mode:'SIGNUP',params,session,requestGate});
+  authField(view.render(),'Email').props.onChangeText('draft@example.test');
+  const sending=authButton(view.render(),'Send code').props.onPress();
+  Object.assign(params,{setup:initial==='business'?'provider':'business',continue:later});
+  assert.equal(signupRadio(view.render(),'PROVIDER').props.disabled,true);
+  completeSend();await sending;
+  const enteredCode=view.render();
+  assert.equal(authField(enteredCode,'Email'),undefined);
+  authField(enteredCode,'Sign-in code').props.onChangeText('123456');
+  Object.assign(params,{continue:'/another-route',from:'workspaces'});
+  assert.equal(authField(view.render(),'Sign-in code').props.value,'123456');
+  assert.deepEqual(view.requests,['draft@example.test']);
+  assert.deepEqual(view.verifications,[]);
+  await authButton(view.render(),'Sign in').props.onPress();
+  assert.deepEqual(view.verifications,[{token:'synthetic-handoff',code:'123456'}]);
+  assert.deepEqual(view.destinations,initial==='business'?['/transporter?handle=first-fleet&vehicle=LG-VEH-F0103']:['/business']);
+ }
+});
+
+test('native signup can explicitly restart after a warm link without automatically sending a code',async()=>{
+ const params={setup:'provider'},view=authEntry({mode:'SIGNUP',params});
+ authField(view.render(),'Email').props.onChangeText('draft@example.test');
+ await authButton(view.render(),'Send code').props.onPress();
+ params.setup='business';
+ authField(view.render(),'Sign-in code').props.onChangeText('123456');
+ find(view.render(),'Button',node=>node.props.message==='Use another email or resend').props.onPress();
+ assert.equal(signupSelection(view.render()),'BUSINESS');
+ assert.equal(authField(view.render(),'Email').props.value,'draft@example.test');
+ assert.equal(authField(view.render(),'Sign-in code'),undefined);
+ assert.deepEqual(view.requests,['draft@example.test']);
+ assert.deepEqual(view.verifications,[]);
+});
+
 test('the email code resumes a protected shipment with the reloaded workspace, or asks the user to switch',async()=>{
  const id='16000000-0000-4000-8000-000000000001',w='16000000-0000-4000-8000-000000000002';
  const workspace={id:w,permissions:{tracking:true,capacity:false}},task=`/business-shipment?id=${id}&workspace=${w}`;

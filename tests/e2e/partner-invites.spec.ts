@@ -121,7 +121,7 @@ test('partner links survive sign-in and make only the confirmed workspace connec
   await expect(receiver.getByRole('status').filter({hasText:'Connected'})).toBeVisible();
   expect(checked(await service.from('account_connections').select('status').eq('requester_id',workspace)).map((row:{status:string})=>row.status)).toEqual(['ACCEPTED']);
 
-  await receiver.getByRole('link',{name:'Manage partners',exact:true}).click();
+  await receiver.getByTestId('auth-access-shell').getByRole('link',{name:'Manage partners',exact:true}).click();
   await receiver.getByRole('button',{name:'Invite a logistics provider',exact:true}).click();
   const ask=await getLink(receiver,user.email);
   await page.goto(ask,{waitUntil:'domcontentloaded'});

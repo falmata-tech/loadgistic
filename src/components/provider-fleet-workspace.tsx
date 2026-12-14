@@ -91,10 +91,14 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
     </Localized>:null;
  const addAction=view==='trucks'?<Link className="button success small" href="/app/fleet/new"><Plus aria-hidden="true"/><Text message="Add vehicle"/></Link>:
   view==='drivers'&&!selectedDriver?<Link className="button success small" href={'/app/fleet/drivers/new?returnTo='+encodeURIComponent(returnTo)}><Plus aria-hidden="true"/><Text message="Add driver"/></Link>:null;
+ const showPractice=view==='trucks'&&!allVehicles.length&&!archived&&!filteredByRoster;
+ const actions=<div className={styles.headerActions}>
+  {showPractice?<PracticeEntry actorId={user.id} source="fleet"/>:null}
+  {addAction}
+ </div>;
  return <div className={'page '+styles.page}>
-  {embedded?<div className={styles.embeddedActions}>{addAction}</div>:<PageHeader icon={Truck} title={<Text message="Manage vehicles"/>} action={addAction}/>}
+  {embedded?actions:<PageHeader icon={Truck} title={<Text message="Manage vehicles"/>} action={addAction?actions:null}/>}
   <Flash error={query.error} success={query.success}/>
-  {view==='trucks'&&!allVehicles.length&&!archived&&!filteredByRoster?<PracticeEntry actorId={user.id} source="fleet"/>:null}
   <Localized as="nav" copy={['aria-label']} className={[styles.tabs,styles.vehicleTabs].join(' ')} aria-label="Manage vehicles">
    <Link href={href({view:'trucks',vehicle:undefined})} aria-current={view==='trucks'?'page':undefined}><Truck aria-hidden="true"/><span className={styles.tabLabel}><Text message="Vehicles"/><span className={styles.tabCount}>{allVehicles.length}</span></span></Link>
    <Link href={href({view:'drivers'})} aria-current={view==='drivers'?'page':undefined}><UserRound aria-hidden="true"/><span className={styles.tabLabel}><Text message="Drivers"/><span className={styles.tabCount}>{driverResult.total}</span></span></Link>

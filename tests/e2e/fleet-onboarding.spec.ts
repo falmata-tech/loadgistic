@@ -440,7 +440,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await driverPage.reload();
     const dutyAction=driverPage.getByRole('button',{name:'Duty status',exact:true});
     const dutyDialog=driverPage.getByRole('dialog',{name:'Duty status',exact:true});
-    const offDuty=dutyDialog.getByRole('button',{name:'Off Duty',exact:true});
+    const offDuty=dutyDialog.getByRole('button',{name:'Go Off Duty',exact:true});
     await dutyAction.scrollIntoViewIfNeeded();
     if(info.project.name.includes('mobile')){
       const action=await dutyAction.boundingBox(),navigation=await driverPage.getByRole('navigation',{name:'Mobile navigation'}).boundingBox();

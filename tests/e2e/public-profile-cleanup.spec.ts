@@ -36,7 +36,9 @@ test('native transporter profile opens public vehicle details from its scoped di
     await expect(map.locator('.maplibregl-canvas')).toHaveAttribute('data-profile-task-retained','same-provider');
     await expect(map.locator('.maplibregl-canvas')).toBeVisible();
     const card=map.getByTestId('directory-provider-card');
-    await card.getByRole('button').filter({hasText:truck.number}).click();
+    await card.getByRole('button',{name:'Expand details',exact:true}).click();
+    const fleetList=page.getByTestId('directory-provider-card').getByTestId('directory-fleet-list');
+    await fleetList.getByRole('button').filter({hasText:truck.number}).click();
     await expect(card).toContainText(truck.number);
     await expect(card.getByRole('button',{name:'Fleet vehicles'})).toBeVisible();
     await expect(card.getByText('Vehicle and driver',{exact:true})).toHaveCount(0);

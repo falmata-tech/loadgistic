@@ -47,14 +47,17 @@ async function cleanupBusiness(db:any,id:string,email:string,handle:string,onPha
   or exists(select 1 from public.business_workspace_invitations where workspace_id=ws) then raise exception 'ENTRY_FIXTURE_REFERENCES_CHANGED';end if;
  for ref in select c.conrelid::regclass relation,a.attname column_name from pg_constraint c join pg_attribute a on a.attrelid=c.conrelid and a.attnum=c.conkey[1]
   where c.contype='f' and c.confrelid='public.business_workspaces'::regclass and cardinality(c.conkey)=1
-   and c.conrelid not in('public.business_workspace_members'::regclass,'public.business_workspace_audit'::regclass,'public.business_workspace_selections'::regclass) loop
+   and c.conrelid not in('public.business_workspace_members'::regclass,'public.business_workspace_audit'::regclass,'public.business_workspace_selections'::regclass)
+   and not(c.conrelid='loadgistic_identity.logistics_provider_registrations'::regclass and a.attname='workspace_id' and c.confdeltype='c') loop
   execute format('select count(*) from %s where %I=$1',ref.relation,ref.column_name) into n using ws;
   if n<>0 then raise exception 'ENTRY_UNEXPECTED_WORKSPACE_REFERENCE';end if;
  end loop;
  delete from public.business_workspace_selections where workspace_id=ws and actor_user_id='${id}';
  delete from public.business_workspace_audit where workspace_id=ws and actor_user_id='${id}';
  delete from public.business_workspace_members where workspace_id=ws and user_id='${id}';
- delete from public.business_workspaces where id=ws and handle='${handle}';end loop;
+ delete from public.business_workspaces where id=ws and handle='${handle}';
+ if exists(select 1 from loadgistic_identity.logistics_provider_registrations where workspace_id=ws) then raise exception 'ENTRY_LOGISTICS_REGISTRATION_REMAINS';end if;
+ end loop;
  delete from public.provider_signup_intents where auth_user_id='${id}';delete from public.audit_logs where actor_user_id='${id}';end $scope$;commit;`;
  execFileSync('docker',['exec',localDatabase(),'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-c',sql],{timeout:20000,stdio:'pipe'});
  onPhase?.('DB_COMMITTED');

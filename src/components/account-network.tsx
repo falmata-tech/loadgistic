@@ -39,6 +39,10 @@ export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity
  const paused=!verified||busy||saving;
  function reload(){setVerified(false);setVersion((value:number)=>value+1);}
  function clearRecords(){setResults(null);setConnections(null);setConnectionPage(null);setConfirmId('');}
+ function refreshWorkspace(){
+  // Let the already submitted sign-out form finish its navigation.
+  if(!document.querySelector('form[data-signing-out]'))router.refresh();
+ }
  React.useEffect(()=>{
   if(view==='VEHICLES'||saving||view==='FIND'&&canBrowseBusinesses)return;
   if(view==='FIND'&&!query.trim()){setResults(null);setBusy(false);return;}
@@ -49,7 +53,7 @@ export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity
     const url=view==='FIND'?`/api/account-directory?${new URLSearchParams({q:query.trim(),page:String(page)})}`:`/api/account-connections?page=${connectionRequestedPage}`;
     const response=await fetch(partnerApiPath(url,workspace),{cache:'no-store',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
     if(!current||lock.current)return;
-    if(accessLost(response.status)){clearRecords();router.refresh();}
+    if(accessLost(response.status)){clearRecords();refreshWorkspace();}
     const value=await response.json().catch(()=>null);
     if(!current||lock.current)return;
     if(!response.ok)throw Error(responseError(value));
@@ -81,7 +85,7 @@ export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity
   lock.current=true;setSaving(true);setVerified(false);setError('');setWriteError('');setNotice('');
   try{
    const response=await fetch(partnerApiPath('/api/account-connections',workspace),{method,cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
-   if(accessLost(response.status)){clearRecords();router.refresh();}
+   if(accessLost(response.status)){clearRecords();refreshWorkspace();}
    const value=await response.json().catch(()=>null);
    if(!response.ok){
     setWriteError(response.status<500?responseError(value):'The saved change could not be confirmed. Refresh before trying again.');
@@ -93,7 +97,7 @@ export function AccountNetwork({children,canShareVehicles,canViewPrivateCapacity
    setConfirmId('');setSaving(false);lock.current=false;reload();
    // A lost response may follow a committed accept/revoke. Re-read the
    // server-owned sharing recipients as well as this connection page.
-   if(canShareVehicles&&method==='PATCH')router.refresh();
+   if(canShareVehicles&&method==='PATCH')refreshWorkspace();
   }
  }
  const active=connections?.filter((item:AccountConnection)=>['PENDING','ACCEPTED'].includes(item.status))??[];

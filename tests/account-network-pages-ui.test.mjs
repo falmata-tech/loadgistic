@@ -16,7 +16,7 @@ function harness(props={canShareVehicles:false,canViewPrivateCapacity:true,initi
  const react={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),useState:value=>{const i=cursor++;if(!(i in slots))slots[i]=value;return[slots[i],next=>slots[i]=typeof next==='function'?next(slots[i]):next];},useRef:value=>{const i=cursor++;return slots[i]||(slots[i]={current:value});},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((value,j)=>!Object.is(value,old.deps[j]))){slots[i]={deps};queue.push(()=>{old?.cleanup?.();slots[i].cleanup=fn();});}}};
  const sourceFile='src/components/account-network.tsx',parsed=ts.createSourceFile(sourceFile,readFileSync(sourceFile,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText,exports={};
  const window={get location(){return {href:url.href}},history:{state:{__NA:true},replaceState:(data,_title,href)=>{history.push(data);url=new URL(href);}},addEventListener(){},removeEventListener(){}};
- const ports={SurfaceSkeleton:"SurfaceSkeleton",React:react,useRouter:()=>({refresh(){refreshes.push(true);}}),useSearchParams:()=>new URLSearchParams(url.search),useTranslation:()=>({t:value=>value}),BusinessDirectory:'BusinessDirectory',Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',DisclosureSummary:'DisclosureSummary',TrackingDetailDialog:'TrackingDetailDialog',Link:'Link',Building2:'Building2',Check:'Check',MapPinned:'MapPinned',Search:'Search',Truck:'Truck',UserRound:'UserRound',X:'X',partnerApiPath,accountConnectionPageSchema,networkTrackingHref:()=>'/app/business/tracking',styles:{},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){}},window,fetch:async(path,options)=>{calls.push({path,options});return port.read(path,options);}};
+ const ports={SurfaceSkeleton:"SurfaceSkeleton",React:react,useRouter:()=>({refresh(){refreshes.push(true);}}),useSearchParams:()=>new URLSearchParams(url.search),useTranslation:()=>({t:value=>value}),BusinessDirectory:'BusinessDirectory',Text:'Text',FeedbackText:'FeedbackText',Localized:'Localized',DisclosureSummary:'DisclosureSummary',TrackingDetailDialog:'TrackingDetailDialog',Link:'Link',Building2:'Building2',Check:'Check',MapPinned:'MapPinned',Search:'Search',Truck:'Truck',UserRound:'UserRound',X:'X',partnerApiPath,accountConnectionPageSchema,networkTrackingHref:()=>'/app/business/tracking',styles:{},document:{visibilityState:'visible',addEventListener(){},removeEventListener(){},querySelector(selector){assert.equal(selector,'form[data-signing-out]');return port.signingOut?{}:null;}},window,fetch:async(path,options)=>{calls.push({path,options});return port.read(path,options);}};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  return {calls,history,refreshes,port,render(){cursor=0;const tree=exports.AccountNetwork(props);queue.splice(0).forEach(fn=>fn());return tree;},unmount(){for(const slot of slots)slot?.cleanup?.();},url:()=>url};
 }
@@ -34,6 +34,31 @@ test('connection pagination rejects truncated or wrong-sized readback rather tha
 });
 test('an authoritative permission denial clears the prior partner snapshot on retry',async()=>{
  const h=harness();let tree=await ready(h);assert.equal(nodes(tree).filter(node=>node.type==='article').length,8);h.port.read=async()=>({ok:false,status:403,json:async()=>({error:{message:'Denied'}})});button(tree,'Next').props.onClick();h.render();await settled();tree=h.render();assert.equal(nodes(tree).filter(node=>node.type==='article').length,0);assert.ok(button(tree,'Retry'));h.unmount();
+});
+
+test('a late denial clears private rows without competing with an already submitted logout',async()=>{
+ const h=harness({canShareVehicles:true,canViewPrivateCapacity:false,initialView:'CONNECTIONS'});
+ let tree=await ready(h);
+ assert.equal(nodes(tree).filter(node=>node.type==='article').length,8);
+ let finishRead;
+ const pending=new Promise(resolve=>{finishRead=resolve;});
+ h.port.read=()=>pending;
+ button(tree,'Connections').props.onClick();
+ h.render();await settled();
+ assert.equal(h.calls.length,2);
+ h.port.signingOut=true;
+ finishRead({ok:false,status:401,json:async()=>({error:{message:'Sign in again.'}})});
+ await settled();tree=h.render();
+ assert.equal(nodes(tree).filter(node=>node.type==='article').length,0);
+ assert.equal(h.refreshes.length,0);
+ assert.ok(button(tree,'Retry'));
+
+ h.port.signingOut=false;
+ button(tree,'Retry').props.onClick();
+ h.render();await settled();
+ assert.equal(h.calls.length,3);
+ assert.equal(h.refreshes.length,1);
+ h.unmount();
 });
 
 test('uncertain provider acceptance refreshes server-owned sharing choices without resending',async()=>{
