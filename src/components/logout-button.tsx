@@ -7,7 +7,7 @@ import { LogOut } from 'lucide-react';
 
 export function LogoutButton({compact=false}:{compact?:boolean}){
   const [working,setWorking]=React.useState(false);
-  const form=React.useRef<HTMLFormElement>(null);
+  const form=React.useRef(null as HTMLFormElement|null);
   React.useEffect(()=>{
     function restore(event:PageTransitionEvent){
       if(!event.persisted)return;
