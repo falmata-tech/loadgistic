@@ -135,9 +135,10 @@ test('native fleet opens only the requested vehicle in the authorized fleet resp
  find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);
  assert.equal(find(tree,'WorkspaceTabs').props.value,'TRUCKS');
  params.id=other;tree=view.render(screen);
- assert.equal(find(tree,'Title').props.message,'This link cannot be opened');
+ assert.equal(find(tree,'Copy').props.message,'This link cannot be opened');
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.backMessage,'Back to vehicles');
  assert.equal(find(tree,'Documents'),undefined);
- assert.ok(requests.every(path=>path==='/api/mobile/fleet?driverPage=1&retiredPage=1'));
+ assert.deepEqual(requests,[`/api/mobile/fleet?view=vehicle&id=${id}`,'/api/mobile/fleet?view=vehicles&truckPage=1',`/api/mobile/fleet?view=vehicle&id=${other}`]);
 });
 test('native fleet adds one financed Draft and refreshes the roster after a lost readback',async()=>{
  const view=runtime(),writes=[];let confirmed=false,reads=0;
@@ -238,7 +239,7 @@ test('web personal-provider fleet lists multiple trucks and opens self-assignmen
  let detailError='NOT_FOUND';
  let retired={items:[],page:1,pageCount:1,total:0};
  const view=runtime(),user={id:'owner',active:true,role:'DRIVER',provider_profile_id:'profile',provider_operating_model:'OWNER_OPERATOR'},vehicles=[{id:'one',make:'Make',model:'One',publication_status:'DRAFT'},{id:'two',make:'Make',model:'Two',publication_status:'DRAFT'}];
- const screen=view.compile('src/components/provider-fleet-workspace.tsx',{requireUser:async()=>user,canManageProviderVehicles:()=>true,getProviderPublication:async()=>publication,getVerificationCenter:async()=>({subjects:[]}),retiredVehiclePage:async()=>retired,pendingFleetInvitations:async()=>[],fleetReturnPath:value=>value,getProviderCapacityWorkspace:async()=>({vehicles,capacities:[]}),getFleetDriverPage:async()=>({items:[{id:'owner',is_owner:true,name:'Owner',assigned_vehicle_id:'one',can_manage_capacity:true,can_manage_tracking:true}],page:1,pageCount:1,total:1}),getFleetDriver:async()=>{throw Error(detailError);},paginateResults,selectedCapacityLocation,relativeTime:()=>'',vehicleConfigurationImage:()=>'/truck.jpg',ProviderPublicationNotice:'ProviderPublicationNotice',PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationBadges:'VerificationBadges',StatusPill:'StatusPill',FleetInvitations:'FleetInvitations',FleetDriverContact:'FleetDriverContact',SubjectDocuments:'SubjectDocuments',VehicleLifecycleControl:'VehicleLifecycleControl',WorkspaceTaskDialog:'WorkspaceTaskDialog',List:'List',MapIcon:'Map',FleetDispatchMap:'FleetDispatchMap',readOwnerFleetMap:async()=>[],Truck:'Truck',Eye:'Eye',KeyRound:'KeyRound',Plus:'Plus',Save:'Save',UserRound:'UserRound',Satellite:'Satellite',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Check:'Check',redirect(){throw Error('Unexpected single-truck redirect');}}).FleetWorkspace;
+ const screen=view.compile('src/components/provider-fleet-workspace.tsx',{requireUser:async()=>user,canManageProviderVehicles:()=>true,getProviderPublication:async()=>publication,getVerificationCenter:async()=>({subjects:[]}),retiredVehiclePage:async()=>retired,pendingFleetInvitations:async()=>[],fleetReturnPath:value=>value,getProviderCapacityWorkspace:async()=>{throw Error('Fleet list unexpectedly read the map workspace');},getFleetVehiclePage:async(_user,options)=>{const matching=vehicles.filter(v=>(!options.vehicleId||v.id===options.vehicleId)&&(!options.filters?.query||v.model.includes(options.filters.query))&&(!options.filters?.publication||v.publication_status===options.filters.publication));return {...paginateResults(matching,options),activeTotal:vehicles.length,capacities:[]};},getFleetDriverPage:async()=>({items:[{id:'owner',is_owner:true,name:'Owner',assigned_vehicle_id:'one',can_manage_capacity:true,can_manage_tracking:true}],page:1,pageCount:1,total:1}),getFleetDriver:async()=>{throw Error(detailError);},paginateResults,selectedCapacityLocation,relativeTime:()=>'',vehicleConfigurationImage:()=>'/truck.jpg',ProviderPublicationNotice:'ProviderPublicationNotice',PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationBadges:'VerificationBadges',StatusPill:'StatusPill',FleetInvitations:'FleetInvitations',FleetDriverContact:'FleetDriverContact',FleetVehicleChoices:'FleetVehicleChoices',Search:'Search',SubjectDocuments:'SubjectDocuments',VehicleLifecycleControl:'VehicleLifecycleControl',WorkspaceTaskDialog:'WorkspaceTaskDialog',List:'List',MapIcon:'Map',FleetDispatchMap:'FleetDispatchMap',readOwnerFleetMap:async()=>[],Truck:'Truck',Eye:'Eye',KeyRound:'KeyRound',Plus:'Plus',Save:'Save',UserRound:'UserRound',Satellite:'Satellite',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Check:'Check',redirect(){throw Error('Unexpected single-truck redirect');}}).FleetWorkspace;
  let tree=await screen({searchParams:Promise.resolve({})});assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.match(/^\/app\/fleet\/(one|two)$/)).length,2);assert.equal(find(tree,'form'),undefined,'opening Fleet shows trucks, not editable driver forms');assert.equal(find(tree,'Text',node=>node.props.message==='Retired trucks'),undefined,'an empty retired-truck section is omitted');
  tree=await screen({searchParams:Promise.resolve({vehicleQuery:'Two',publication:'DRAFT'})});assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.startsWith('/app/fleet/two?')).length,1);assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.startsWith('/app/fleet/one')).length,0);
  tree=await screen({searchParams:Promise.resolve({view:'drivers'})});assert.equal(find(tree,'form'),undefined,'the driver list is read-first');assert.equal(find(tree,'FleetInvitations').props.showAdd,false,'the contextual header owns the only Add driver action');
@@ -391,6 +392,30 @@ test('native fleet defaults to List and Map uses the same scoped filtered roster
  find(tree,'WorkspaceTaskHeader').props.onBack();tree=render();map=find(tree,'FleetDispatchMap');
  assert.equal(map.props.initialCamera,lastCamera);assert.deepEqual(map.props.vehicles,[{id:'hino'}]);
  map.props.onTracking('hino');assert.deepEqual(calls,[{pathname:'/shipments',params:{fleetVehicle:'hino'}}]);
+});
+
+test('native fleet requests the next roster page and returns to it after a focused vehicle read',()=>{
+ const view=runtime(),paths=[];
+ const account={session:{state:'ACTIVE',user:{id:'owner',role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true},access:{granted:true}}};
+ const first={id:'11111111-1111-4111-8111-111111111111',make:'Isuzu',model:'First',configuration:'Box'},last={id:'22222222-2222-4222-8222-222222222222',make:'Isuzu',model:'Last',configuration:'Box'};
+ const base={mapAvailable:true,canManage:true,canAddTruck:true,activeTotal:13,vehiclePageCount:2,drivers:[],retired:[],invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
+ const screen=view.compile('apps/mobile/src/screens/fleet.tsx',{
+  TruckAuthorityBadges:'TruckAuthorityBadges',TruckPublicationControl:'TruckPublicationControl',
+  useAccount:()=>account,useAccountQuery:path=>{
+   paths.push(path);const vehiclePage=path.includes('truckPage=2')?2:1;
+   const vehicles=path.includes('view=vehicle&id=')||vehiclePage===2?[last]:[first];
+   return {data:{...base,vehicles,vehiclePage},error:'',reloadConfirmed:async()=>true};
+  },
+ }).default;
+ let tree=view.render(screen);
+ find(tree,'Button',node=>node.props.message==='Next page').props.onPress();tree=view.render(screen);
+ assert.equal(paths.at(-1),'/api/mobile/fleet?view=vehicles&truckPage=2');
+ assert.equal(find(tree,'Button',node=>node.props.message==='Next page').props.disabled,true);
+ find(tree,'Pressable',node=>node.props.accessibilityLabel.startsWith('Manage vehicle: Isuzu Last')).props.onPress();tree=view.render(screen);
+ assert.equal(paths.at(-1),`/api/mobile/fleet?view=vehicle&id=${last.id}`);
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.title,'Isuzu Last');
+ find(tree,'WorkspaceTaskHeader').props.onBack();view.render(screen);
+ assert.equal(paths.at(-1),'/api/mobile/fleet?view=vehicles&truckPage=2');
 });
 
 test('restricted web employees review duty before confirming it, without a capacity editor',()=>{

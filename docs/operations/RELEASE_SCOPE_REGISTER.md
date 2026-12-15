@@ -1,5 +1,40 @@
 # Release scope and decisions
 
+## December 15 — Discovery layout, example controls and pilot release
+
+On desktop, keep the map around two thirds of the Discovery workspace and
+align the result, overview and vehicle panels with the map. On phone, keep
+Results and Details as deliberate steps. Preserve filters, camera and selection
+on return. The full transporter profile has its own embedded map layout.
+
+Keep private Practice and marketplace profiles independently dismissible.
+Practice is an illustration tied to the current role and creates no operational
+data. Hiding example profiles changes browsing preferences while preserving
+existing relationships and records.
+
+Release the accumulated candidate with migrations 346–363, the exact reviewed
+managed example refresh and the private Play reviewer continuity check. Verify
+the existing production cohort before writing. An isolated preflight found 76
+managed fleet examples and two private reviewer vehicles without the authority
+required by the new projection. Use the exact example-fleet enrollment for
+public previews. The authorized Play reviewers can use the existing private
+vehicles to exercise synthetic shipments without adding ownership badges. The
+normal authority rules govern real shipment work. Submitted Android code and the shared
+listing must agree. Use the existing Internal and Closed Alpha cohorts and keep
+Ethiopia and the United States on Closed Alpha.
+
+Load the active fleet and assignment results a page at a time in PostgreSQL.
+Web and Android keep the full roster count without sending the full rows to
+the list. Use bounded personal/provider Request history on web and bounded
+business document history in the current clients. Keep authorization and
+exact document readback across every page. Preserve handset compatibility
+through the existing API defaults during rollout.
+
+Public transporter profiles show the published story and video poster. Long
+stories have a short excerpt and a focused full-story action. Playback is
+explicit and closes back to the poster. Account documents and detailed ratings
+stay in their own tasks.
+
 ## December 14 — transporter and vehicle details in Discovery
 
 The transporter overview contains the base city, reviewed account documents,

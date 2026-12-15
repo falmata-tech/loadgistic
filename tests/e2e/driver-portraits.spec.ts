@@ -56,6 +56,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
   let networkContext:any=null,viewer:Awaited<ReturnType<typeof privateCapacityViewer>>|null=null;
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Addis_Ababa',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const driverName=`Portrait${suffix}`;
+  const companyStory='Road freight across regional routes. Our fleet serves farms, distributors, and local businesses. We arrange scheduled pickups, share expected vehicle availability, and keep customers informed from collection through delivery. Call our office to talk through the route and requirements for your next load.';
   const dir=path.resolve('artifacts/driver-portraits-2026-09-14');mkdirSync(dir,{recursive:true});
   async function identity(role:string,name:string){
     const email=`portrait-${role.toLowerCase()}-${suffix}@loadgistic.local`;
@@ -81,7 +82,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
       providerId=checked(await service.from('provider_profiles').insert({user_id:actorId,business_name:`Portrait Provider ${suffix}`,handle:`portrait-${suffix}`,city:base.city,city_place_ref:base.city_place_ref}).select('id').single()).id;
     }
     const scope=orgId?{organization_id:orgId}:{provider_profile_id:providerId};
-    companyPageId=checked(await service.from('company_pages').insert({...scope,base_region_code:region,published:kind!=='company',contact_phone:'+251911111111',show_contact_phone:true,headline:kind==='company'?'Regional road freight':'PRIVATE-PERSONAL-HEADLINE',about:kind==='company'?'Road freight across regional routes.':'PRIVATE-PERSONAL-ABOUT',contact_email:`portrait-office-${suffix}@example.invalid`,show_contact_email:true}).select('id').single()).id;
+    companyPageId=checked(await service.from('company_pages').insert({...scope,base_region_code:region,published:kind!=='company',contact_phone:'+251911111111',show_contact_phone:true,headline:kind==='company'?'Regional road freight':'PRIVATE-PERSONAL-HEADLINE',about:kind==='company'?companyStory:'PRIVATE-PERSONAL-ABOUT',contact_email:`portrait-office-${suffix}@example.invalid`,show_contact_email:true}).select('id').single()).id;
     if(kind==='company'){
       await page.goto('/app/more');let business=await openBusiness(page);
       async function submitTransporterImage(label:string){
@@ -197,10 +198,13 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     if(kind==='company'){
       await expect(providerIdentity.locator('img')).toHaveAttribute('alt',`Portrait Fleet ${suffix} transporter profile`);
       await expect.poll(()=>providerIdentity.locator('img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
-      await auditOpenRecordTask(publicPage,'About this transporter','About');
+      const story=publicPage.locator('.provider-profile-about');
+      await expect(story.getByRole('heading',{name:'About this transporter',exact:true})).toBeVisible();
+      await expect(story.locator('p')).toHaveText(/^Road freight across regional routes\..+…$/);
+      await auditOpenRecordTask(publicPage,'About this transporter','Read full story');
       const about=publicPage.getByRole('dialog',{name:'About this transporter',exact:true});
       await expect(about.getByRole('heading',{name:'About this transporter',exact:true})).toBeVisible();
-      await expect(about.getByText('Road freight across regional routes.',{exact:true})).toBeVisible();
+      await expect(about.getByText(companyStory,{exact:true})).toBeVisible();
       await about.getByRole('button',{name:'Close',exact:true}).click();
       await expect(publicPage.locator('#provider-contacts').getByRole('link',{name:/Email/})).toHaveAttribute('href',`mailto:portrait-office-${suffix}@example.invalid`);
     }else{

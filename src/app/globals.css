@@ -4392,6 +4392,8 @@ body:has(>main.unified-capacity-workspace) .public-assistance-dock,body:has(>mai
 .profile-cover-poster,.profile-cover-player,.profile-cover-feedback {position:absolute;inset:0;display:block;width:100%;height:100%;padding:0;border:0}
 .profile-cover-poster {cursor:pointer;background:transparent}
 .profile-cover-poster:focus-visible {outline:3px solid white;outline-offset:-5px}
+.profile-cover-close {position:absolute;z-index:1;inset-block-start:6px;inset-inline-end:6px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #fff8;border-radius:9px;background:#122941ed;color:#fff;cursor:pointer}
+.profile-cover-close:focus-visible {outline:2px solid #fff;outline-offset:2px}
 .profile-cover img {display:block;width:100%;height:100%;object-fit:cover}
 .profile-cover-play,.profile-cover-status {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;background:#122941ed;color:white}
 .profile-cover-play {width:56px;height:56px;border-radius:50%}

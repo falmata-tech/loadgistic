@@ -136,6 +136,7 @@ export default function TransporterDirectoryMap(props:DirectoryMapProps){
 
 function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=false,canRequestConnection=false,canStartTracking=false,hideExamples=false,initialQuery='',workspaceId,discoveryWorkspace}:DirectoryMapProps){
  const {t,locale}=useTranslation(),{blocked}=useBlockedProviders();
+ const connectionWorkspaceId=discoveryWorkspace?.id,connectionRevision=discoveryWorkspace?.membershipRevision;
  const router=useRouter(),[refreshing,startRefresh]=React.useTransition();
  const examples=useDiscoveryExampleVisibility(signedIn?hideExamples:undefined,browserDiscoveryExampleVisibility,async hidden=>{
   const response=await businessRequest('/api/account/example-visibility',{hideExamples:hidden});
@@ -149,6 +150,8 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  const listScroll=React.useRef(null as HTMLDivElement|null);
  React.useLayoutEffect(()=>{if(listScroll.current)listScroll.current.scrollTop=nav.restored.scroll;},[nav.restored,providers,list]);
  React.useEffect(()=>{
+  const connectionScope=connectionWorkspaceId&&connectionRevision!==undefined
+   ?{id:connectionWorkspaceId,membershipRevision:connectionRevision}:undefined;
   let inFlight:AbortController|undefined;
   async function load(){
    inFlight?.abort();
@@ -161,7 +164,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
    }
    try{
     const rows=await boundedDiscoveryRead(controller,()=>readTransporterDiscovery(handle,path=>read(path,'omit') as Promise<DirectoryPage>,
-     discoveryWorkspace,path=>read(path,'same-origin')));
+     connectionScope,path=>read(path,'same-origin')));
     if(inFlight===controller){setProviders(rows);setError(false);}
    }catch(failure){
     if(inFlight===controller){
@@ -173,7 +176,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
   const refresh=()=>{if(!document.hidden)void load();};
   void load();document.addEventListener('visibilitychange',refresh);
   return()=>{const previous=inFlight;inFlight=undefined;previous?.abort();document.removeEventListener('visibilitychange',refresh);};
- },[handle,retry,discoveryWorkspace]);
+ },[handle,retry,connectionWorkspaceId,connectionRevision]);
  const [draft,setDraft]=React.useState(null as DirectoryFilters|null);
  const filterOpen=draft!==null;
  const filterTrigger=React.useRef(null as HTMLButtonElement|null),filterClose=React.useRef(null as HTMLButtonElement|null);

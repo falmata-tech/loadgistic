@@ -19,9 +19,13 @@ test('practice shows the relevant record set and schedules tomorrow in local ope
  const title=profile=>practiceSections(profile).map(section=>section.title);
  assert.deepEqual(title({role:'SUPPORT'}),[]);
  assert.deepEqual(title({role:'RECEIVER'}),['Tracking']);
+ assert.deepEqual(title({role:'CUSTOMER',workspaceKind:'RECEIVER'}),['Tracking']);
  assert.deepEqual(title({role:'DRIVER'}),['My capacity','Tracking']);
+ assert.deepEqual(title({role:'DRIVER',drives:false}),['Tracking']);
+ assert.deepEqual(title({role:'TRANSPORTER',fleet:false,drives:false}),['Tracking']);
  assert.deepEqual(title({role:'TRANSPORTER',fleet:true}),['Manage vehicles','Tracking']);
- assert.deepEqual(title({role:'CUSTOMER',broker:true}),['Manage partners','Dispatch Vehicles','Tracking','Saved lanes']);
+ assert.deepEqual(title({role:'CUSTOMER',workspaceKind:'BROKER'}),['Manage partners','Dispatch Vehicles','Tracking','Saved lanes']);
+ assert.deepEqual(title({role:'CUSTOMER',workspaceKind:'SHIPPER'}),['Manage partners','Dispatch Vehicles','Tracking']);
  assert.equal(practiceSections({role:'DRIVER',fleet:true,operatingModel:'OWNER_OPERATOR'})[0].records.length,1);
  assert.equal(practiceSections({role:'TRANSPORTER',fleet:true,operatingModel:'FLEET_TRANSPORTER'})[0].records.length,2);
  assert.equal(practiceDeparture(Date.parse('2026-12-31T21:00:00Z')),'2027-01-02T06:00:00.000Z');

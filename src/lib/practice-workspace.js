@@ -34,19 +34,22 @@ const session={title:'Adama → Dire Dawa',facts:[
  {label:'Delivery',name:'Dire Dawa'}
 ],events:['Tracking started','Loading','En route']};
 
-/** @param {{role:string,fleet?:boolean,drives?:boolean,broker?:boolean,operatingModel?:string|null}} profile @returns {PracticeSection[]} */
+/** @param {{role:string,fleet?:boolean,drives?:boolean,workspaceKind?:string|null,operatingModel?:string|null}} profile @returns {PracticeSection[]} */
 export function practiceSections(profile){
+ if(profile.role==='SHIPPER'||profile.role==='RECEIVER'||profile.role==='CUSTOMER'&&profile.workspaceKind==='RECEIVER'){
+  return [{title:'Tracking',records:[session]}];
+ }
  if(profile.role==='CUSTOMER')return [
   {title:'Manage partners',records:[{title:share,facts:[{label:'Account type',message:'Multi Fleet Operator'},{label:'Based in',name:'Addis Ababa'},{label:'Shared vehicles',count:2}]}]},
   {title:'Dispatch Vehicles',records:[truck,van]},
   {title:'Tracking',records:[session]},
-  ...(profile.broker?[{title:'Saved lanes',records:[{title:outbound,facts:[{label:'Preferred route',name:outbound}]}]}]:[])
+  ...(profile.workspaceKind==='BROKER'?[{title:'Saved lanes',records:[{title:outbound,facts:[{label:'Preferred route',name:outbound}]}]}]:[])
  ];
- if(profile.role==='SHIPPER'||profile.role==='RECEIVER')return [{title:'Tracking',records:[session]}];
  if(!['DRIVER','TRANSPORTER'].includes(profile.role))return [];
+ const drives=profile.drives??profile.role==='DRIVER';
  return [
   ...(profile.fleet?[{title:'Manage vehicles',records:profile.operatingModel==='FLEET_TRANSPORTER'?[truck,van]:[truck]}]:[]),
-  ...(profile.drives||!profile.fleet?[{title:'My capacity',records:[truck]}]:[]),
+  ...(drives?[{title:'My capacity',records:[truck]}]:[]),
   {title:'Tracking',records:[session]}
  ];
 }

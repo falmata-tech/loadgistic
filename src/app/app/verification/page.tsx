@@ -5,7 +5,7 @@ import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {Localized,Text} from '@/components/localization';
 import { requireUser } from '@/lib/auth';
-import { getVerificationCenter } from '@/lib/verification.js';
+import { getVerificationCenter, listMyVerificationHistory } from '@/lib/verification.js';
 import { paginateResults } from '@/lib/pagination.js';
 import { PageHeader } from '@/components/page-header';
 import { Flash } from '@/components/flash';
@@ -38,11 +38,12 @@ export default async function VerificationPage({searchParams}:{searchParams:Prom
   const user=await requireUser(['SHIPPER','RECEIVER','TRANSPORTER','DRIVER']);
   const query=await searchParams;
   const location=verificationWorkspaceLocation(query);
-  const center:any=await getVerificationCenter(user);
   const activeView=location.view;
-  const subjectResult=activeView==='status'?paginateResults(center.subjects,{page:location.subjectPage,pageSize:10}):null;
-  const requestResult=activeView==='history'?paginateResults(center.requests,{page:location.requestPage,pageSize:10}):null;
-  const subjects=location.truck?center.subjects.filter((subject:any)=>subject.subject_type==='VEHICLE'&&subject.subject_id===location.truck):center.subjects;
+  const requestResult=activeView==='history'?await listMyVerificationHistory(user,{page:location.requestPage,pageSize:10}):null;
+  const center=activeView==='history'?null:await getVerificationCenter(user);
+  const allSubjects=center?.subjects||[];
+  const subjectResult=activeView==='status'?paginateResults(allSubjects,{page:location.subjectPage,pageSize:10}):null;
+  const subjects=location.truck?allSubjects.filter((subject:any)=>subject.subject_type==='VEHICLE'&&subject.subject_id===location.truck):allSubjects;
   const unavailableTruck=activeView==='submit'&&Boolean(query.truck)&&(!location.truck||!subjects.length);
   const formSubjects=activeView==='submit'&&!unavailableTruck?subjects.map((subject:any)=>({
     subject_type:String(subject.subject_type),

@@ -48,7 +48,7 @@ begin
  where public.capacity_example_account(null,p.id) and exists(select 1 from public.vehicles v where v.provider_profile_id=p.id and v.publication_status='LIVE') limit 1;
  select row into strict original from public.transporter_directory_page('',account_handle) row;
  if original->'example' is distinct from 'true'::jsonb then raise exception 'MISSING_EXAMPLE_PROVENANCE';end if;
- if original-array['handle','name','city','base','company','trucks','history','example','providerDocuments','serviceRoutes','hasPublicProfile']<>'{}'::jsonb then raise exception 'EXTRA_DIRECTORY_FIELDS';end if;
+ if original-array['handle','name','city','base','company','trucks','history','example','providerDocuments','serviceRoutes','hasPublicProfile','operatingModel']<>'{}'::jsonb then raise exception 'EXTRA_DIRECTORY_FIELDS';end if;
  if original->'hasPublicProfile' is distinct from 'true'::jsonb then raise exception 'PUBLISHED_PROFILE_LINK_MISSING';end if;
  if jsonb_typeof(original->'providerDocuments')<>'array' or jsonb_typeof(original->'serviceRoutes')<>'array' then raise exception 'INVALID_PROVIDER_SERVICE_FACTS';end if;
  if exists(select from jsonb_array_elements_text(original->'providerDocuments') d where d not in('IDENTITY','DRIVER_IDENTITY')) then raise exception 'PRIVATE_PROVIDER_DOCUMENT_EXPOSED';end if;

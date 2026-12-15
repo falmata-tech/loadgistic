@@ -32,12 +32,20 @@ active business workspace. A route-based Tracking request requires the vehicle
 and route to be shared with that workspace. Sample actions point to the user's
 own workspace, and a public preview requests only public data.
 
+Desktop Discovery gives the map most of the workspace and aligns its results,
+transporter and vehicle panels to the same edges. Compact layouts keep the map
+and provide explicit Results or Details actions.
+
 Discover filters open over the map and current results, keeping the workspace
 visible behind a light backdrop. The dialog keeps a draft until the user applies it. Closing the dialog
 discards the draft and returns focus to the trigger. Clearing a search leaves
 the committed filters intact. The directory preserves the last visible results
 and selection after a temporary refresh failure within the same scope. A
 permission denial clears the results, and a scope change starts a clean read.
+Public Discovery retrieves up to twelve provider records per cursor request.
+The map follows the cursor across the eligible directory so coverage and filters
+include later pages. Exact handle links use the same visibility rules.
+
 Discover's example-visibility control stays available when examples are hidden
 or the search is empty. Guests keep a device preference for Discover. Signed-in
 users update their existing account preference for example visibility.

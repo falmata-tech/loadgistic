@@ -21,6 +21,16 @@ under the same vehicle IDs, with its existing grants, assignments and proof.
 
 # Fleet driver access
 
+## Owner roster pages
+
+The active fleet list reads ten vehicles on web and twelve in the Android
+client per page. Search, publication and reported-space filters match across
+the owner’s fleet before PostgreSQL selects the page. Assignment searches
+return lightweight vehicle options. Opening a vehicle resolves its exact
+authorized record, including one outside the current page. The full active
+count governs tabs and the Self-Managed Driver vehicle slot. List views do not
+load the map’s detailed projection.
+
 October20 local correction: FEAT-SHR-001 / NR-60 requires the same employer-scope,
 capacity permission and current assignment for employed drivers of both personal
 providers and organizations. Migration180 repairs the older sharing predicate;

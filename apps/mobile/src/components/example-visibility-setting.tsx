@@ -1,21 +1,23 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {View} from 'react-native';
 import {Switch} from './branded-switch';
 import {Copy,ErrorText} from './ui';
 import {useAccount} from '../session/provider';
 
 export function ExampleVisibilitySetting(){
- const account=useAccount();
+ const account=useAccount(),userId=account.session?.user.id;
  const [busy,setBusy]=useState(false),[failed,setFailed]=useState(false);
+ const flight=useRef(false);
  async function save(hidden:boolean){
-  setBusy(true);setFailed(false);
+  if(!userId||flight.current)return;
+  flight.current=true;setBusy(true);setFailed(false);
   try{
    const result=await account.request('/api/account/example-visibility',{hideExamples:hidden}) as {hideExamples?:boolean}|null;
    if(result?.hideExamples!==hidden)throw Error('Unconfirmed setting');
    const session=await account.reload();
-   if(!session||Boolean(session.user.hideExamples)!==hidden)throw Error('Unconfirmed session');
+   if(session?.user.id!==userId||Boolean(session.user.hideExamples)!==hidden)throw Error('Unconfirmed session');
   }catch{setFailed(true);}
-  finally{setBusy(false);}
+  finally{flight.current=false;setBusy(false);}
  }
  return <View style={{gap:5}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>

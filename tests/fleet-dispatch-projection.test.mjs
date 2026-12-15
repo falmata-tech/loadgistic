@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import {z} from 'zod';
 import {canManageProviderVehicles,canManageProviderFleet} from '../src/lib/fleet.js';
+import {fleetRosterFilters} from '../src/lib/fleet-roster.js';
 import {fleetMapRefreshResult,projectFleetMap} from '../src/lib/fleet-map.js';
 import {readOwnerFleetMap} from '../src/lib/fleet-map-server.js';
 
@@ -197,4 +199,54 @@ test('mobile fleet API includes Dispatch only for exact owners and keeps ordinar
  fleet=await read();
  assert.equal(fleet.singleTruck,false);
  assert.equal(fleet.canAddTruck,true);
+});
+
+test('focused mobile fleet pages read only the requested fleet task',async()=>{
+ let actor={...independent,provider_operating_model:'SELF_MANAGED_DRIVER'},removed=false;
+ const calls=[],truckId='11111111-1111-4111-8111-111111111111',driverId='22222222-2222-4222-8222-222222222222';
+ const fleet={vehicles:[{...baseVehicle,id:truckId}],capacities:[{...baseCapacity,vehicle_id:truckId}]};
+ const driver={id:driverId,name:'Driver',assigned_vehicle_id:truckId,assigned_vehicles:'Owned Isuzu'};
+ class MobileError extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code;}}
+ const route=routeHarness('src/app/api/mobile/fleet/route.ts',{
+  z,MobileError,mobileActor:async()=>actor,mobileFailure:error=>Response.json({error:error.message},{status:error.status??500}),
+  mobileJson:data=>Response.json(data,{headers:{'Cache-Control':'private, no-store'}}),fleetRosterFilters,
+  getProviderCapacityWorkspace:async()=>{calls.push(['workspace']);return fleet;},
+  getFleetVehiclePage:async(currentActor,options)=>{assert.equal(currentActor,actor);calls.push(['vehicles',options]);return {items:fleet.vehicles,capacities:fleet.capacities,page:options.page,pageCount:4,total:44,activeTotal:81};},
+  getFleetDriverPage:async(currentActor,options)=>{assert.equal(currentActor,actor);calls.push(['drivers',options]);return {items:[driver],page:options.page,pageCount:3};},
+  getFleetDriver:async(currentActor,id)=>{assert.equal(currentActor,actor);calls.push(['driver',id]);if(removed)throw Error('NOT_FOUND');return driver;},
+  pendingFleetInvitations:async()=>{calls.push(['invitations']);return [];},
+  retiredVehiclePage:async(currentActor,page,size)=>{assert.equal(currentActor,actor);calls.push(['retired',page,size]);return {items:[{id:truckId,model:'Retired NPR'}],page,pageCount:2};},
+  readOwnerFleetMap:async()=>{calls.push(['map']);return [];},
+  canManageProviderVehicles,canManageProviderFleet,VEHICLE_CONFIGURATIONS:[],profileVehicleNumber:value=>value,vehicleConfigurationImage:()=>null,
+ });
+ const request=params=>route.GET(new Request(`http://localhost:3100/api/mobile/fleet?${params}`));
+ const read=async params=>{const response=await request(params);assert.equal(response.status,200,params);assert.equal(response.headers.get('Cache-Control'),'private, no-store');return response.json();};
+ const page=await read('view=vehicles&truckPage=2&vehicleQuery=Isuzu&publication=LIVE&space=REPORTED');
+ assert.deepEqual(calls.splice(0),[['vehicles',{page:2,pageSize:12,filters:{query:'Isuzu',publication:'LIVE',space:'REPORTED'}}],['retired',1,1]]);
+ assert.deepEqual({page:page.vehiclePage,pages:page.vehiclePageCount,activeTotal:page.activeTotal,canAdd:page.canAddTruck},{page:2,pages:4,activeTotal:81,canAdd:false});
+ assert.equal(page.vehicles[0].capacityStatus,'PARTIAL');assert.equal(page.dispatch,undefined);
+ assert.equal(page.hasRetiredVehicles,true);assert.deepEqual(page.retired,[]);
+
+ const choices=await read('view=choices&truckPage=3&vehicleQuery=NPR&publication=DRAFT');
+ assert.deepEqual(calls.splice(0),[['vehicles',{page:3,pageSize:10,filters:{query:'NPR',publication:'',space:''},optionsOnly:true}]]);
+ assert.deepEqual(choices.choices,[{id:truckId,make:'Isuzu',model:'NPR',platformNumber:'LG-VEH-0012',plate:'P-1234'}]);
+ const roster=await read('view=drivers&driverPage=3');
+ assert.deepEqual(calls.splice(0),[['drivers',{page:3,pageSize:10}],['invitations']]);
+ assert.deepEqual(roster.vehicles,[]);assert.equal(roster.drivers[0].assignedVehicle,undefined);
+ const detail=await read(`view=driver&id=${driverId}`);
+ assert.deepEqual(calls.splice(0),[['driver',driverId]]);assert.equal(detail.drivers[0].assignedVehicle,'Owned Isuzu');
+ removed=true;
+ assert.deepEqual((await read(`view=driver&id=${driverId}`)).drivers,[]);
+ assert.deepEqual(calls.splice(0),[['driver',driverId]]);
+ await read(`view=vehicle&id=${truckId}`);
+ assert.deepEqual(calls.splice(0),[['vehicles',{vehicleId:truckId,page:1,pageSize:1,filters:{query:'',publication:'',space:''}}]]);
+ const retired=await read('view=archive&retiredPage=2');
+ assert.deepEqual(calls.splice(0),[['vehicles',{page:1,pageSize:1,filters:{query:'',publication:'',space:''},optionsOnly:true}],['retired',2,undefined]]);
+ assert.equal(retired.retiredPage,2);assert.deepEqual(retired.vehicles,[]);
+ await read('view=devices');assert.deepEqual(calls.splice(0),[]);
+ await read('view=map');assert.deepEqual(calls.splice(0),[['workspace'],['retired',1,1],['map']]);
+ assert.equal((await request('view=vehicle&id=invalid')).status,400);assert.deepEqual(calls.splice(0),[]);
+ actor=employee;
+ for(const view of ['vehicles','map','archive','drivers','driver','vehicle','devices','choices'])assert.equal((await request(`view=${view}`)).status,403);
+ assert.deepEqual(calls,[]);
 });

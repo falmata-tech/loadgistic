@@ -17,9 +17,9 @@ begin
  (owner_id,owner_id||'@example.test',now(),'{}','{}'),(foreign_owner,foreign_owner||'@example.test',now(),'{}','{}'),
  (employee,employee||'@example.test',now(),'{}','{}');
  update profiles set active=true,role='DRIVER',drives_truck=true where id in(owner_id,foreign_owner);
- insert into provider_profiles(id,user_id,business_name,handle) values
- (provider,owner_id,'Synthetic authority recovery','recovery-'||owner_id),
- (foreign_provider,foreign_owner,'Synthetic foreign authority','recovery-'||foreign_owner);
+ insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type) values
+ (provider,owner_id,'Synthetic authority recovery','recovery-'||owner_id,'OWNER_OPERATOR'),
+ (foreign_provider,foreign_owner,'Synthetic foreign authority','recovery-'||foreign_owner,'SELF_MANAGED_DRIVER');
  perform accept_content_policy(owner_id,'2026-10-09');perform accept_content_policy(foreign_owner,'2026-10-09');
  perform fleet_register_driver(owner_id,employee,jsonb_build_object('name','Synthetic recovery employee','email',employee||'@example.test','phone','+251900000148'));
  perform accept_content_policy(employee,'2026-10-09');

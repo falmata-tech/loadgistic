@@ -12,6 +12,8 @@ import {browserRequest} from '../src/lib/browser-request.ts';
 import {normalizePersonalName} from '../src/lib/personal-identity.js';
 import * as transporterKinds from '../src/lib/transporter-kind.js';
 import * as transporterSignupChoices from '../src/lib/transporter-signup-choices.js';
+import {coverPosterPath} from '../src/lib/provider-cover-video.js';
+import {providerStory} from '../src/lib/provider-story.js';
 
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 function view(path,extra={}){
@@ -73,11 +75,11 @@ test('web identity image keeps company/person blanks distinct and failed photos 
  tree=runtime.render('PublicIdentityImage',{kind:'person',label:'Driver',path:photo.props.src});assert.equal(nodes(tree).some(node=>node.type==='img'),false);assert.ok(nodes(tree).some(node=>node.type==='UserRound'));
 });
 function profilePorts(provider){
- return {'@/components/record-task-dialog':{RecordTaskDialog:'RecordTaskDialog'},'@/components/provider-profile-record.module.css':{default:{}},'@/lib/account-username.js':username,'@/lib/identity/business-context.js':businessContext,'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');},redirect(path){throw Error('REDIRECT '+path);}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
+ return {'@/lib/provider-story.js':{providerStory},'@/lib/provider-cover-video.js':{coverPosterPath},'@/components/record-task-dialog':{RecordTaskDialog:'RecordTaskDialog'},'@/components/provider-profile-record.module.css':{default:{}},'@/lib/account-username.js':username,'@/lib/identity/business-context.js':businessContext,'@/components/profile-origin-navigation':{ProfileReturnLink:'ProfileReturnLink'},'@/components/map-truck-details':{MapTruckDetails:'MapTruckDetails'},'@/lib/business-capacity/supabase':{},'@/lib/capacity-market.js':{},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'PublicCapacityFeed'},'next/navigation':{notFound(){throw Error('NOT_FOUND');},redirect(path){throw Error('REDIRECT '+path);}},'next/link':{__esModule:true,default:'Link'},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/truck-authority':{ProviderTruckSummary:'ProviderTruckSummary'},'@/components/provider-intro-video':{ProviderIntroVideo:'ProviderIntroVideo'},'@/components/verification-badges':{VerificationBadges:'VerificationBadges'},'@/components/content-safety':{ContentSafety:'ContentSafety'},'@/components/public-identity-image':{PublicIdentityImage:'PublicIdentityImage'},'@/lib/public-provider.js':{getPublicProvider:async()=>provider}};
 }
 
-test('public personal profiles omit legacy extra contacts and About while company business information stays available in focused tasks',async()=>{
- const provider={provider_kind:'SELF_MANAGED_DRIVER',provider_kind_label:'Independent driver',name:'Public first name',handle:'existing-handle',headline:'PRIVATE-HEADLINE',about:'PRIVATE-ABOUT',contact_phone:'+251911000002',contact_whatsapp:'+251911000003',contact_email:'personal@example.test',contact_website:'https://personal.example.test',youtube_video_id:'private-video',city:'City',fleet_page:{total:0,page:1,pageSize:12,pageCount:1},reviews:[],review_count:0,verification_badges:[]};
+test('public personal profiles keep private legacy facts out while fleets display their story and cover video',async()=>{
+ const provider={provider_kind:'SELF_MANAGED_DRIVER',provider_kind_label:'Independent driver',name:'Public first name',handle:'existing-handle',headline:'PRIVATE-HEADLINE',about:'PRIVATE-ABOUT',contact_phone:'+251911000002',contact_whatsapp:'+251911000003',contact_email:'personal@example.test',contact_website:'https://personal.example.test',youtube_video_id:'abc123Def45',city:'City',fleet_page:{total:0,page:1,pageSize:12,pageCount:1},reviews:[],review_count:0,verification_badges:[]};
  const ports=profilePorts(provider);
  const runtime=view('src/app/providers/[handle]/page.tsx',{
   ...ports,'@/lib/auth':{getCurrentUser:async()=>null}
@@ -95,11 +97,21 @@ test('public personal profiles omit legacy extra contacts and About while compan
  assert.equal(maps[0].props.handle,provider.handle);
  assert.ok(!nodes(tree).some(node=>node.props.className==='provider-fleet-disclosure'));
  const tasks=nodes(tree).filter(node=>node.type==='RecordTaskDialog');
- assert.ok(JSON.stringify(tasks.find(node=>node.props.title==='About this transporter')).includes(provider.about));
+ assert.ok(JSON.stringify(nodes(tree).find(node=>node.props.className?.startsWith('provider-profile-about '))).includes(provider.about));
+ assert.ok(!tasks.some(node=>node.props.triggerLabel==='Read full story'));
  assert.ok(nodes(tasks.find(node=>node.props.title==='Account documents')).some(node=>node.type==='Text'&&node.props.message==='No reviewed account documents yet.'));
- assert.equal(tasks.find(node=>node.props.title==='Cover video').props.keepMounted,false);
+ assert.equal(nodes(tree).find(node=>node.type==='ProviderIntroVideo').props.videoId,provider.youtube_video_id);
 
  for(const value of [provider.headline,provider.about,provider.contact_whatsapp.replace(/\D/g,''),provider.contact_email,provider.contact_website,provider.youtube_video_id])assert.ok(serialized.includes(value),'Company field removed: '+value);
+ provider.about=('ከተማ እና ጭነት Road freight across our established service area. '.repeat(8)+'\n\nThe full story preserves this last paragraph.').trim();
+ tree=await runtime.render('default',props);
+ const story=nodes(tree).find(node=>node.props.className?.startsWith('provider-profile-about '));
+ const preview=nodes(story).find(node=>node.type==='p').props.children;
+ assert.ok(preview.endsWith('…')&&Array.from(preview).length<=221);
+ const full=nodes(story).find(node=>node.type==='RecordTaskDialog');
+ assert.equal(full.props.triggerLabel,'Read full story');
+ assert.equal(full.props.keepMounted,false);
+ assert.equal(full.props.children.props.children,provider.about);
 });
 test('web signup separates chosen public identity from private manager details and driving choice',()=>{
  const runtime=view('src/components/provider-signup-details-form.tsx');let tree=runtime.render('ProviderSignupDetailsForm',{});

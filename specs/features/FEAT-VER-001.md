@@ -34,9 +34,10 @@ page context where available.
 Given an existing link opens submission for a vehicle, show its authorized
 document choices directly. A missing or unauthorized vehicle cannot open a
 submission for a different record. Return to the scoped submission after save
-or failure and surface the result there. History shows saved requests and
-their existing authorized document links. Submission, review, and file
-authorization retain their current server controls.
+or failure and surface the result there. Web Request history reads ten saved
+requests submitted by the signed-in account at a time and keeps the current
+document links. Each page has a stable newest-first order. Submission, review,
+and file authorization retain their current server controls.
 
 Given a staged verification document, changing its subject, document type,
 or related vehicle clears the file, name, and expiry together. A definitive
@@ -118,6 +119,12 @@ category remains eligible, the owner can deliberately resume the retained draft
 after reviewing that history. An ineligible category stays excluded, and a failed
 read cannot unlock another write. Exact workspace ownership and private file
 permissions remain server enforced.
+
+Business document overview reads the review evidence for the three required
+documents and, after an acknowledged web upload, its exact receipt. Submitted
+documents fetches ten records at a time on web and mobile. Closing history
+returns the next visit to the latest submissions. Older Android builds can
+still use the original document response during upgrade.
 
 Trust document and rating decisions show the request context and full-width
 note above their deliberate decision actions. Sponsor scheduling keeps both
@@ -279,7 +286,7 @@ historic evidence retains its original subject and private access boundary.
 
 Given a workspace or administrator has many verification requests\
 When request history or the review queue changes page\
-Then only one bounded server page is rendered\
+Then the server reads a bounded page of authorized rows and renders that page\
 And every matching request remains reachable without exposing private documents to another workspace.
 
 ### Scenario: owner submits supported evidence

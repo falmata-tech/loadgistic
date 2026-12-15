@@ -44,10 +44,11 @@ export async function setVehicleLifecycle(user,id,value){
  if(!parsed.success)throw new Error('INVALID_LIFECYCLE_COMMAND');
  return rpc('set_vehicle_lifecycle',{actor_user_id:user.id,target_vehicle_id:uuid.parse(id),desired_active:parsed.data.active,reason:parsed.data.reason});
 }
-export async function retiredVehiclePage(user,page=1){
+export async function retiredVehiclePage(user,page=1,pageSize=10){
  const number=Number(page);const current=Number.isSafeInteger(number)&&number>0?number:1;
- const result=await rpc('retired_provider_vehicle_page',{actor_user_id:user.id,requested_offset:(Math.min(current,1000000)-1)*10,requested_limit:10});
- return {...result,page:current,pageCount:Math.max(1,Math.ceil(result.total/10))};
+ const limit=Number.isSafeInteger(pageSize)&&pageSize>=1&&pageSize<=10?pageSize:10;
+ const result=await rpc('retired_provider_vehicle_page',{actor_user_id:user.id,requested_offset:(Math.min(current,1000000)-1)*limit,requested_limit:limit});
+ return {...result,page:current,pageCount:Math.max(1,Math.ceil(result.total/limit))};
 }
 
 export async function adminTrackingLocation(user,id){

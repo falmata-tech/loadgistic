@@ -13,7 +13,7 @@ export default async function PracticePage({searchParams}:{searchParams:Promise<
  const workspace=user.selected_business_workspace;
  if(user.role==='CUSTOMER'&&!workspace)redirect('/workspaces');
  const hidden=await ownPracticePreference(user.id).catch(()=>null);
- const profile={role:user.role,fleet:capabilities.canManageFleet,drives:capabilities.drivesTruck,broker:workspace?.kind==='BROKER',operatingModel:user.provider_operating_model};
+ const profile={role:user.role,fleet:capabilities.canManageFleet,drives:capabilities.drivesTruck,workspaceKind:workspace?.kind,operatingModel:user.provider_operating_model};
  const {from}=await searchParams;
  const returnTo=user.role==='CUSTOMER'?(from==='dispatch'?'/?view=private':'/app/business/account'):
   ['SHIPPER','RECEIVER'].includes(user.role)?'/app/tracking':

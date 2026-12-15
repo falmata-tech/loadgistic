@@ -1,17 +1,27 @@
 .page :global(.provider-site-hero-grid){display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.page :global(.provider-site-hero-grid).withCover{grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);gap:clamp(12px,2vw,24px)}
 .page :global(.provider-profile-heading){gap:12px}
-.page :global(.provider-profile-headline){margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.page :global(.provider-profile-headline){margin:0}
 .page :global(.provider-profile-facts){gap:7px 15px}
 .page :global(.provider-profile-actions){margin:0}
 .page :global(.provider-site-content){padding-top:12px}
-.tasks{display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.story{min-width:0;max-width:52ch;display:grid;gap:4px;justify-items:start}
+.story h2{margin:0;color:var(--ink);font-size:1rem;line-height:1.35}
+.page .story p{font-size:.88rem;line-height:1.55}
+.readStory{min-height:44px;padding:3px 0;border:0;background:none;color:var(--blue-dark);font:inherit;font-size:.85rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:start}
+.cover{min-width:0;align-self:start}
+.cover :global(.profile-cover){min-height:0}
+.tasks{grid-column:1/-1;display:flex;align-items:stretch;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:12px}
 .tasks>:global(.button){min-height:44px;gap:7px;white-space:normal;justify-content:flex-start;text-align:start}
 .tasks>:global(.button)>svg{width:18px;height:18px;flex:none}
 .about{margin:0;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){
+ .page :global(.provider-site-hero-grid).withCover{grid-template-columns:minmax(0,1fr);gap:12px}
+}
 @media(max-width:540px){
  .page :global(.provider-site-hero){padding:13px}
  .page :global(.provider-profile-facts){font-size:.77rem;line-height:1.4;gap:6px 10px}
  .page :global(.provider-site-identity h1){font-size:1.35rem}
- .tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,80px),1fr));gap:6px;padding-top:10px}
- .tasks>:global(.button){flex-direction:column;align-items:flex-start;gap:5px;font-size:.74rem;line-height:1.3;padding:9px 7px;min-width:0}
+ .tasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:10px}
+ .tasks>:global(.button){gap:5px;font-size:.74rem;line-height:1.3;padding:7px;min-width:0}
 }

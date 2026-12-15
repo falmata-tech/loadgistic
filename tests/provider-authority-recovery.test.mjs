@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {projectVerificationSubject} from '../src/lib/verification-summary.js';
-import {getSupabaseVerificationCenter} from '../src/lib/verification/supabase.js';
+import {getSupabaseVerificationCenter,listSupabaseMyVerificationHistory} from '../src/lib/verification/supabase.js';
 import {emptyTruckAuthority} from '../src/lib/provider-authority-contract.js';
 
 const uuid=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -81,4 +81,35 @@ test('verification authority enrichment rejects foreign truck IDs and avoids rea
  await withRpc(name=>{
   assert.equal(name,'managed_verification_center');return {body:{subjects:[{subject_type:'DRIVER',subject_id:uuid(1),verification_types:['IDENTITY']}],requests:[]}};
  },async calls=>{await getSupabaseVerificationCenter({id:uuid(1000)});assert.equal(calls.length,1);});
+});
+
+test('verification history loads one bounded page without the subject center or an authority lookup',async()=>{
+ const actor=uuid(10),item={id:uuid(11),document_name:'Synthetic proof',status:'APPROVED'};
+ await withRpc((name,body)=>{
+  assert.equal(name,'managed_verification_history_page');
+  assert.deepEqual(body,{actor_user_id:actor,requested_offset:10,requested_limit:10});
+  return {body:[{payload:item,total_count:11}]};
+ },async calls=>{
+  const result=await listSupabaseMyVerificationHistory({id:actor},{page:'2',pageSize:10});
+  assert.deepEqual(result,{items:[item],total:11,page:2,pageSize:10,pageCount:2});
+  assert.equal(calls.length,1);
+ });
+});
+
+test('verification history recovers a stale page once and keeps authorization failures closed',async()=>{
+ const actor=uuid(10),item={id:uuid(11),document_name:'Synthetic proof'};
+ await withRpc((name,body)=>{
+  assert.equal(name,'managed_verification_history_page');
+  assert.equal(body.actor_user_id,actor);
+  assert.equal(body.requested_limit,50);
+  return {body:body.requested_offset?[]:[{payload:item,total_count:1}]};
+ },async calls=>{
+  const result=await listSupabaseMyVerificationHistory({id:actor},{page:9,pageSize:500});
+  assert.deepEqual(result,{items:[item],total:1,page:1,pageSize:50,pageCount:1});
+  assert.deepEqual(calls.map(({body})=>body.requested_offset),[400,0]);
+ });
+ await withRpc(()=>({status:400,body:{message:'FORBIDDEN'}}),async calls=>{
+  await assert.rejects(()=>listSupabaseMyVerificationHistory({id:actor},{page:9}),/^Error: FORBIDDEN$/);
+  assert.equal(calls.length,1);
+ });
 });

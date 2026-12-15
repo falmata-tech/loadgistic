@@ -4,15 +4,14 @@ import {redirect} from 'next/navigation';
 import {ArrowLeft,ArrowRight,Check,Eye,List,Map as MapIcon,KeyRound,Plus,Satellite,Save,Search,Truck,UserRound} from 'lucide-react';
 import {Text,Localized} from '@/components/localization';
 import {requireUser} from '@/lib/auth';
-import {canManageProviderVehicles,getFleetDriverPage,getFleetDriver} from '@/lib/fleet.js';
+import {canManageProviderVehicles,getFleetDriverPage,getFleetDriver,getFleetVehiclePage} from '@/lib/fleet.js';
 import {pendingFleetInvitations} from '@/lib/fleet-driver-management';
 import {fleetReturnPath} from '@/lib/fleet-navigation.js';
-import {fleetRosterFilters,fleetRosterParams,fleetVehicleMatches} from '@/lib/fleet-roster.js';
+import {fleetRosterFilters,fleetRosterParams} from '@/lib/fleet-roster.js';
 import {getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
 import {getVerificationCenter} from '@/lib/verification.js';
 import {retiredVehiclePage} from '@/lib/lifecycle.js';
 import {selectedCapacityLocation} from '@/lib/capacity-location-selection.js';
-import {paginateResults} from '@/lib/pagination.js';
 import {DisplayDate} from '@/components/display-date';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
 import {FleetInvitations,FleetDriverContact} from '@/components/fleet-driver-tools';
@@ -28,6 +27,7 @@ import {FleetDevices} from './fleet-devices';
 import {FleetDispatchMap} from './fleet-dispatch-map';
 import {readOwnerFleetMap} from '@/lib/fleet-map-server.js';
 import {PracticeEntry} from './practice-entry';
+import {FleetVehicleChoices} from './fleet-vehicle-choices';
 import styles from './provider-fleet-workspace.module.css';
 
 export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedded=false}:{searchParams:Promise<Record<string,string|undefined>>;basePath?:string;embedded?:boolean}){
@@ -37,21 +37,26 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
  // Older assignment links retain their exact context without opening every editor.
  const view=query.view==='devices'?'devices':query.view==='drivers'||query.driver||query.vehicle?'drivers':'trucks';
  const driverTask=query.task==='documents'?'documents':query.task==='contact'?'contact':'assignment';
- const [retired,capacityWorkspace,driverResult]=await Promise.all([
-  retiredVehiclePage(user,Number(query.retiredPage||1)),
-  getProviderCapacityWorkspace(user),getFleetDriverPage(user,{page:query.driverPage,pageSize:10})
+ const [retired,driverResult]=await Promise.all([
+  view==='trucks'&&query.scope==='retired'?retiredVehiclePage(user,Number(query.retiredPage||1)):retiredVehiclePage(user,1,1),
+  getFleetDriverPage(user,{page:view==='drivers'?query.driverPage:1,pageSize:view==='drivers'?10:1})
  ]);
- const allVehicles:any[]=capacityWorkspace.vehicles;
- const singleTruckOccupied=user.provider_operating_model==='SELF_MANAGED_DRIVER'&&allVehicles.length>0;
- const latest=new Map();for(const item of capacityWorkspace.capacities)if(!latest.has(item.vehicle_id))latest.set(item.vehicle_id,item);
+ const archived=query.scope==='retired'&&retired.total>0;
+ const layout=query.layout==='map'&&!archived?'map':'list';
  const roster=fleetRosterFilters({query:query.vehicleQuery,publication:query.publication,space:query.space});
  const filteredByRoster=Boolean(roster.query||roster.publication||roster.space);
- const filtered=allVehicles.filter(vehicle=>fleetVehicleMatches({number:vehicle.platform_number,plate:vehicle.plate,
-  make:vehicle.make,model:vehicle.model,driver:vehicle.assigned_driver?.name,publication:vehicle.publication_status,
-  capacityStatus:latest.get(vehicle.id)?.status},roster));
- const vehicleResult:any=paginateResults(filtered,{page:query.truckPage,pageSize:10});
+ const showVehicleRows=view==='trucks'&&!archived&&layout==='list';
+ const targetId=view==='drivers'&&typeof query.vehicle==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(query.vehicle)?query.vehicle:null;
+ const [vehicleResult,capacityWorkspace,targetVehicleResult]=await Promise.all([
+  getFleetVehiclePage(user,showVehicleRows?{page:query.truckPage,pageSize:10,filters:roster}:{pageSize:1,optionsOnly:true}),
+  view==='trucks'&&layout==='map'?getProviderCapacityWorkspace(user):null,
+  targetId?getFleetVehiclePage(user,{vehicleId:targetId,pageSize:1,optionsOnly:true}):null
+ ]);
+ const activeTotal=vehicleResult.activeTotal;
+ const singleTruckOccupied=user.provider_operating_model==='SELF_MANAGED_DRIVER'&&activeTotal>0;
+ const latest=new Map(vehicleResult.capacities.map((item:{vehicle_id:string})=>[item.vehicle_id,item]));
  const vehicles:any[]=vehicleResult.items,drivers:any[]=driverResult.items;
- const targetVehicle=allVehicles.find(vehicle=>vehicle.id===query.vehicle);
+ const targetVehicle=targetVehicleResult?.items[0];
  let selectedDriver=drivers.find(driver=>driver.id===query.driver);
  if(query.driver&&!selectedDriver){
   try{selectedDriver=await getFleetDriver(user,query.driver);}
@@ -61,9 +66,13 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
    return <div className={'page '+styles.page}><PageHeader icon={Truck} title={<Text message="Manage vehicles"/>}/><p className="alert error" role="alert"><Text message={unavailable?'This driver is no longer available in your fleet.':'Unable to load driver details. Try again.'}/></p><Link className="button secondary" href={`${basePath}?view=drivers`}><ArrowLeft aria-hidden="true"/><Text message="Drivers"/></Link></div>;
   }
  }
- const archived=query.scope==='retired'&&retired.total>0;
- const layout=query.layout==='map'&&!archived?'map':'list';
- const fleetMap=view==='trucks'&&layout==='map'?await readOwnerFleetMap(user,capacityWorkspace):[];
+ const fleetMap=capacityWorkspace?await readOwnerFleetMap(user,capacityWorkspace):[];
+ const assignVehicleId=targetVehicle?.id||selectedDriver?.assigned_vehicle_id||'';
+ const choicePage=selectedDriver&&driverTask==='assignment'?await getFleetVehiclePage(user,{pageSize:10,optionsOnly:true}):null;
+ const assignedChoice=assignVehicleId&&choicePage
+  ?choicePage.items.find((vehicle:{id:string})=>vehicle.id===assignVehicleId)
+    ??(await getFleetVehiclePage(user,{vehicleId:assignVehicleId,pageSize:1,optionsOnly:true})).items[0]
+  :null;
  const baseQuery={layout:layout==='map'?'map':undefined,mapVehicle:query.mapVehicle,truckPage:query.truckPage,driverPage:query.driverPage,vehicle:query.vehicle,
   vehicleQuery:roster.query||undefined,publication:roster.publication||undefined,space:roster.space||undefined};
  const href=(next:Record<string,string|undefined>)=>{
@@ -81,7 +90,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
   view==='drivers'?pendingFleetInvitations(user.id):Promise.resolve([]),
   view==='drivers'&&selectedDriver&&driverTask==='documents'?getVerificationCenter(user):Promise.resolve(null)
  ]);
- const rosterFilter=!archived&&(allVehicles.length>1||filteredByRoster)?<Localized key={JSON.stringify(roster)+layout} as="form" method="get" action={basePath} copy={['aria-label']} aria-label="Filter fleet vehicles" className={styles.rosterFilters}>
+ const rosterFilter=!archived&&(activeTotal>1||filteredByRoster)?<Localized key={JSON.stringify(roster)+layout} as="form" method="get" action={basePath} copy={['aria-label']} aria-label="Filter fleet vehicles" className={styles.rosterFilters}>
      <input type="hidden" name="view" value="trucks"/><input type="hidden" name="layout" value={layout}/>
      <label className="form-group"><Text message="Search vehicles"/><Localized as="input" copy={['placeholder']} type="search" name="vehicleQuery" placeholder="Number, model, driver" defaultValue={roster.query} maxLength={80}/></label>
      <label className="form-group"><Text message="Publication status"/><select name="publication" defaultValue={roster.publication}><option value=""><Text message="Any"/></option><option value="LIVE"><Text message="Live"/></option><option value="DRAFT"><Text message="Draft"/></option></select></label>
@@ -90,7 +99,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
     </Localized>:null;
  const addAction=view==='trucks'&&!singleTruckOccupied?<Link className="button success small" href="/app/fleet/new"><Plus aria-hidden="true"/><Text message="Add vehicle"/></Link>:
   view==='drivers'&&!selectedDriver?<Link className="button success small" href={'/app/fleet/drivers/new?returnTo='+encodeURIComponent(returnTo)}><Plus aria-hidden="true"/><Text message="Add driver"/></Link>:null;
- const showPractice=view==='trucks'&&!allVehicles.length&&!archived&&!filteredByRoster;
+ const showPractice=view==='trucks'&&!activeTotal&&!archived&&!filteredByRoster;
  const actions=showPractice||addAction?<div className={styles.headerActions}>
   {showPractice?<PracticeEntry actorId={user.id} source="fleet"/>:null}
   {addAction}
@@ -99,13 +108,13 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
   {embedded?actions:<PageHeader icon={Truck} title={<Text message="Manage vehicles"/>} action={actions}/>}
   <Flash error={query.error} success={query.success}/>
   <Localized as="nav" copy={['aria-label']} className={[styles.tabs,styles.vehicleTabs].join(' ')} aria-label="Manage vehicles">
-   <Link href={href({view:'trucks',vehicle:undefined})} aria-current={view==='trucks'?'page':undefined}><Truck aria-hidden="true"/><span className={styles.tabLabel}><Text message="Vehicles"/><span className={styles.tabCount}>{allVehicles.length}</span></span></Link>
+   <Link href={href({view:'trucks',vehicle:undefined})} aria-current={view==='trucks'?'page':undefined}><Truck aria-hidden="true"/><span className={styles.tabLabel}><Text message="Vehicles"/><span className={styles.tabCount}>{activeTotal}</span></span></Link>
    <Link href={href({view:'drivers'})} aria-current={view==='drivers'?'page':undefined}><UserRound aria-hidden="true"/><span className={styles.tabLabel}><Text message="Drivers"/><span className={styles.tabCount}>{driverResult.total}</span></span></Link>
    <Link href={href({view:'devices',vehicle:undefined})} aria-current={view==='devices'?'page':undefined}><Satellite aria-hidden="true"/><span className={styles.tabLabel}><Text message="GPS devices"/></span></Link>
   </Localized>
   {view==='trucks'?<>
    {singleTruckOccupied?<p className="permission-note"><Text message="Retire your active vehicle before adding or restoring another one."/></p>:null}
-   {retired.total>0?<div className={styles.scope}><Link href={href({view:'trucks',scope:undefined})} aria-current={!archived?'page':undefined}><Text message="Active"/> · {allVehicles.length}</Link><Link href={href({view:'trucks',scope:'retired'})} aria-current={archived?'page':undefined}><Text message="Retired vehicles"/> · {retired.total}</Link></div>:null}
+   {retired.total>0?<div className={styles.scope}><Link href={href({view:'trucks',scope:undefined})} aria-current={!archived?'page':undefined}><Text message="Active"/> · {activeTotal}</Link><Link href={href({view:'trucks',scope:'retired'})} aria-current={archived?'page':undefined}><Text message="Retired vehicles"/> · {retired.total}</Link></div>:null}
    <Localized as="section" copy={['aria-label']} className={[styles.surface,layout==='map'?styles.mapSurface:''].join(' ')} aria-label={archived?'Retired vehicles':'Vehicles'}>
     {!archived?<div className={styles.layoutToolbar}><Localized as="nav" copy={['aria-label']} aria-label="View"><Link className="button secondary small" href={href({layout:undefined,mapVehicle:undefined})} aria-current={layout==='list'?'page':undefined}><List aria-hidden="true"/><Text message="List"/></Link><Link className="button secondary small" href={href({layout:'map'})} aria-current={layout==='map'?'page':undefined}><MapIcon aria-hidden="true"/><Text message="Map"/></Link></Localized>{layout==='map'&&rosterFilter?<WorkspaceTaskDialog title="Filter fleet vehicles" triggerLabel="Filter" icon={<Search aria-hidden="true"/>}>{rosterFilter}</WorkspaceTaskDialog>:null}</div>:null}
     {layout==='list'?rosterFilter:null}
@@ -120,7 +129,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
        <div className={styles.states}><span className={'status '+(vehicle.publication_status==='LIVE'?'verified':'expired')}><Text message={vehicle.publication_status==='LIVE'?'Live':'Draft'}/></span>{cap?<StatusPill status={cap.status}/>:null}{vehicle.publication_status==='LIVE'&&vehicle.authority?.externallyShareable===false?<span className="meta"><Text message="Private vehicle"/></span>:null}</div>
        <Link href={vehicleHref(vehicle.id)} className="button secondary small"><Eye aria-hidden="true"/><Text message="View vehicle"/></Link>
       </article>;
-     })}</div>:<div className={styles.empty}><Truck aria-hidden="true"/><h2><Text message={allVehicles.length?'No vehicles match your filters.':'No vehicles added yet.'}/></h2>{!allVehicles.length?<p><Text message="Add the first vehicle before publishing capacity or starting Tracking."/></p>:null}</div>}
+     })}</div>:<div className={styles.empty}><Truck aria-hidden="true"/><h2><Text message={activeTotal?'No vehicles match your filters.':'No vehicles added yet.'}/></h2>{!activeTotal?<p><Text message="Add the first vehicle before publishing capacity or starting Tracking."/></p>:null}</div>}
     {(archived?retired:vehicleResult).pageCount>1?<Pagination path={basePath} query={{...baseQuery,view:'trucks',scope:archived?'retired':undefined}} page={(archived?retired:vehicleResult).page} pageCount={(archived?retired:vehicleResult).pageCount} total={(archived?retired:vehicleResult).total} pageParam={archived?'retiredPage':'truckPage'}/>:null}
     </>}
    </Localized>
@@ -134,7 +143,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
     {driverTask==='documents'?verification?<SubjectDocuments accountId={user.id} center={verification} kind="DRIVER" id={selectedDriver.id} returnTo={returnTo} readOnly/>:null:driverTask==='contact'?!selectedDriver.is_owner?<FleetDriverContact id={selectedDriver.id} name={selectedDriver.name} phone={selectedDriver.phone} returnTo={returnTo}/>:null:<>
      <div className={styles.sectionHeading}><h3><Text message="Assigned vehicle"/></h3><WorkspaceTaskDialog title="Assigned vehicle" triggerLabel="Edit assignment"><form action={'/api/fleet/drivers/'+selectedDriver.id+'/permissions'} method="post" className="stack">
       <input type="hidden" name="returnTo" value={returnVehicle}/>
-      <div className="form-group"><label htmlFor={'driver-truck-'+selectedDriver.id}><Text message="Vehicle"/></label><select id={'driver-truck-'+selectedDriver.id} name="vehicleId" defaultValue={targetVehicle?.id||selectedDriver.assigned_vehicle_id||''}><option value=""><Text message="No vehicle assigned"/></option>{allVehicles.map(vehicle=><option value={vehicle.id} key={vehicle.id}>{vehicle.platform_number} · {vehicle.make} {vehicle.model}</option>)}</select></div>
+     {choicePage&&<FleetVehicleChoices key={selectedDriver.id+':'+assignVehicleId} id={'driver-truck-'+selectedDriver.id} initial={choicePage} selected={assignedChoice??null}/>}
       {selectedDriver.is_owner?<><input type="hidden" name="canManageCapacity" value="on"/><input type="hidden" name="canManageTracking" value="on"/></>:<fieldset className={styles.permissions}><legend><Text message="Allowed work"/></legend><label><input type="checkbox" name="canManageCapacity" defaultChecked={Boolean(selectedDriver.can_manage_capacity)}/><Text message="Capacity updates"/></label><label><input type="checkbox" name="canManageTracking" defaultChecked={Boolean(selectedDriver.can_manage_tracking)}/><Text message="Tracking updates"/></label><p className="meta"><Text message="Duty control remains available for an assigned vehicle."/></p></fieldset>}
       <button className="button success"><Save aria-hidden="true"/><Text message="Save driver"/></button>
      </form></WorkspaceTaskDialog></div>

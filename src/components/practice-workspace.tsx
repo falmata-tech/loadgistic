@@ -6,6 +6,7 @@ import {useRouter} from 'next/navigation';
 import {ArrowLeft,BookOpen} from 'lucide-react';
 import {confirmPracticePreference,practiceDeparture,practiceSections,type PracticeFact} from '@/lib/practice-workspace.js';
 import {browserRequest} from '@/lib/browser-request';
+import {useConfirmedVisibility} from '@/lib/use-discovery-example-visibility';
 import { businessRequest } from './business-workspace-choice';
 import {Localized,Text} from './localization';
 import {PageHeader} from './page-header';
@@ -29,7 +30,8 @@ function FactValue({fact,now}:{fact:PracticeFact;now:number}){
 
 export function PracticeWorkspace({profile,initialHidden,returnTo,now}:{profile:Parameters<typeof practiceSections>[0];initialHidden:boolean|null;returnTo:string;now:number}){
  const router=useRouter();
- const [hidden,setHidden]=React.useState(initialHidden),[sectionIndex,setSectionIndex]=React.useState(0),[busy,setBusy]=React.useState(false),[failed,setFailed]=React.useState(false);
+ const {value:hidden,confirm}=useConfirmedVisibility(initialHidden);
+ const [sectionIndex,setSectionIndex]=React.useState(0),[busy,setBusy]=React.useState(false),[failed,setFailed]=React.useState(false);
  const flight=React.useRef(false);
  const sections=practiceSections(profile),section=sections[sectionIndex];
  async function update(next?:boolean){
@@ -38,7 +40,7 @@ export function PracticeWorkspace({profile,initialHidden,returnTo,now}:{profile:
   try{
    const saved=next===undefined?(await readPreference()).hidden:
     await confirmPracticePreference(next,()=>businessRequest(path,{hidden:next}),readPreference);
-   setHidden(saved);setSectionIndex(0);router.refresh();
+   confirm(saved);setSectionIndex(0);router.refresh();
   }catch{setFailed(true);}
   finally{flight.current=false;setBusy(false);}
  }

@@ -1,4 +1,5 @@
 import {createSupabaseAdminClient} from '../supabase-adapter.js';
+import {fleetRosterFilters} from '../fleet-roster.js';
 
 const VEHICLE_ERRORS=[
   'SINGLE_TRUCK_LIMIT','TRUCK_CHANGED','TRUCK_CHANGE_CONFIRMATION_REQUIRED','TRUCK_CHANGE_REQUIRED','INVALID_VEHICLE_USE_BASIS','TRUCK_HAS_ACTIVE_TRACKING',
@@ -11,6 +12,29 @@ const VEHICLE_ERRORS=[
 function vehicleError(error){
   const message=String(error?.message||'');
   return new Error(VEHICLE_ERRORS.find(code=>message.includes(code))||'SUPABASE_VEHICLE_CREATE_FAILED',{cause:error});
+}
+
+export async function getSupabaseFleetVehiclePage(user,options={}){
+  const {query,publication,space}=fleetRosterFilters(options.filters);
+  const requestedPage=Number(options.page),requestedSize=Number(options.pageSize);
+  const client=createSupabaseAdminClient();
+  const {data,error}=await client.rpc('fleet_vehicle_page',{
+    actor_user_id:user.id,
+    requested_page:Number.isSafeInteger(requestedPage)&&requestedPage>=1&&requestedPage<=100000?requestedPage:1,
+    requested_limit:Number.isSafeInteger(requestedSize)&&requestedSize>=1?Math.min(30,requestedSize):10,
+    search_text:query,publication_filter:publication,reported_only:space==='REPORTED',
+    exact_vehicle_id:options.vehicleId??null,options_only:options.optionsOnly===true
+  });
+  if(error){
+    const code=String(error?.message||'');
+    throw new Error(VEHICLE_ERRORS.find(value=>code.includes(value))||'SUPABASE_FLEET_VEHICLE_PAGE_FAILED',{cause:error});
+  }
+  if(!Array.isArray(data?.items)||!Number.isSafeInteger(data.activeTotal)||!Number.isSafeInteger(data.total))
+    throw new Error('SUPABASE_FLEET_VEHICLE_PAGE_FAILED');
+  if(options.optionsOnly||!data.items.length)return {...data,capacities:[]};
+  const items=data.items.map(({capacity,...vehicle})=>({...vehicle,
+    external_sharing_permitted:vehicle.authority?.externallyShareable}));
+  return {...data,items,capacities:data.items.flatMap(vehicle=>vehicle.capacity?[vehicle.capacity]:[])};
 }
 
 export async function createSupabaseProviderVehicle(user,input={}){

@@ -4,8 +4,8 @@ import {SurfaceSkeleton} from './loading-state';
 import React from 'react';
 import {ArrowLeft,CheckCircle2,Clock3,FileCheck2,History,Plus,X} from 'lucide-react';
 import {useRouter} from 'next/navigation';
-import type {BusinessDocumentsView,BusinessDocumentType,BusinessDocumentRequest} from '@/lib/business-directory/contracts';
-import {businessDocumentLabel,businessDocumentRequestState,businessVerificationReview,parseBusinessDocuments} from '@/lib/business-directory/client-contract.js';
+import type {BusinessDocumentsView,BusinessDocumentType,BusinessDocumentHistory} from '@/lib/business-directory/contracts';
+import {businessDocumentLabel,businessDocumentRequestState,businessVerificationReview,parseBusinessDocumentHistory,parseBusinessDocuments} from '@/lib/business-directory/client-contract.js';
 import {BusinessDocumentBadges} from './business-directory';
 import {DatePicker} from './date-picker';
 import {todayDate} from '@/lib/date-calendar';
@@ -18,6 +18,8 @@ export function BusinessDocuments({workspaceId,canManage,activation=false,verifi
  const [data,setData]=React.useState(null as BusinessDocumentsView|null),[open,setOpen]=React.useState(false),[panel,setPanel]=React.useState('overview' as 'overview'|'submit'|'history'),[error,setError]=React.useState(''),[busy,setBusy]=React.useState(false),[committed,setCommitted]=React.useState(false),[notice,setNotice]=React.useState('');
  const [hasDraft,setHasDraft]=React.useState(false);
  const [choice,setChoice]=React.useState(''),[revision,setRevision]:[number,(value:number|((previous:number)=>number))=>void]=React.useState(0),[uncertain,setUncertain]=React.useState(false),[reviewed,setReviewed]=React.useState(false);
+ const [historyPage,setHistoryPage]=React.useState(1),[historyRefresh,setHistoryRefresh]=React.useState(0);
+ const [pageResult,setPageResult]=React.useState(null as BusinessDocumentHistory|null),[historyError,setHistoryError]=React.useState(false);
  const submitting=panel==='submit',history=panel==='history';
  const current=React.useRef('');current.current=`${workspaceId}:${canManage}`;
  const attempt=React.useRef(null as {type:string;acknowledgedId?:string}|null);
@@ -30,16 +32,31 @@ export function BusinessDocuments({workspaceId,canManage,activation=false,verifi
  const ownerNameMissing=verificationType==='IDENTITY'&&!data?.managerName?.trim();
  async function refresh(signal?:AbortSignal){
   const scope=`${workspaceId}:${canManage}`;
-  const {response,data:value}=await browserRequest<unknown>(`/api/business-workspaces/${workspaceId}/documents`,{cache:'no-store',signal},20000);
+  const query=new URLSearchParams({view:'summary'});
+  if(attempt.current?.acknowledgedId)query.set('receipt',attempt.current.acknowledgedId);
+  const {response,data:value}=await browserRequest<unknown>(`/api/business-workspaces/${workspaceId}/documents?${query}`,{cache:'no-store',signal},20000);
   if(signal?.aborted||current.current!==scope)return null;
   if(!response.ok){if([401,403,404,410].includes(response.status)){setData(null);setRevision(value=>value+1);setOpen(false);setPanel('overview');setHasDraft(false);setCommitted(false);setUncertain(false);attempt.current=null;router.refresh();}throw new Error('Could not load workspace details. Please try again.');}
   const next=parseBusinessDocuments(value,workspaceId,canManage);setData(next);return next;
  }
  React.useEffect(()=>{const controller=new AbortController();setData(null);setError('');void refresh(controller.signal).catch(problem=>{if(!controller.signal.aborted)setError(problem.message);});return()=>controller.abort();},[workspaceId,canManage]);
+ React.useEffect(()=>{
+  if(!open||!history||!canManage||committed)return;
+  const controller=new AbortController();
+  const {signal}=controller;
+  void browserRequest<unknown>(`/api/business-workspaces/${workspaceId}/documents?view=history&page=${historyPage}`,{cache:'no-store',signal},20000).then(({response,data:value})=>{
+   if(signal.aborted)return;
+   if([401,403,404,410].includes(response.status)){setPageResult(null);setData(null);setOpen(false);setPanel('overview');router.refresh();return;}
+   if(!response.ok)throw new Error();
+   setPageResult(parseBusinessDocumentHistory(value,workspaceId,historyPage));
+  }).catch(()=>{if(!signal.aborted)setHistoryError(true);});
+  return()=>controller.abort();
+ },[open,history,canManage,committed,workspaceId,historyPage,historyRefresh]);
  React.useEffect(()=>{const element=dialog.current;if(open&&!element?.open)element?.showModal();else if(!open&&element?.open)element.close();return()=>{if(element?.open)element.close();};},[open]);
  React.useEffect(()=>{if(activation&&verification?.approved)router.refresh();},[activation,verification?.approved,router]);
  async function reload(){if(lock.current)return;lock.current=true;setBusy(true);setError('');try{
   const saved=await refresh();if(!saved)return;
+  if(history)loadHistory(1);
   if(committed){if(!attempt.current?.acknowledgedId||!saved.requests.some(request=>request.id===attempt.current?.acknowledgedId&&request.type===attempt.current?.type)){setError('Could not confirm submission. Check your documents before sending it again.');return;}setHasDraft(false);setPanel('overview');setCommitted(false);setUncertain(false);setReviewed(false);setRevision(value=>value+1);attempt.current=null;if(activation)setOpen(false);else setNotice('Document submitted for review.');}
   else if(uncertain){
    // Another tab can submit different bytes with the same name/type/expiry.
@@ -74,15 +91,17 @@ export function BusinessDocuments({workspaceId,canManage,activation=false,verifi
    setRevision(value=>value+1);attempt.current=null;
   }catch(problem){if(writeStarted){setUncertain(true);setReviewed(false);setError('Could not confirm submission. Check your documents before sending it again.');}else setError((problem as Error).message);}finally{lock.current=false;setBusy(false);}
  }
- function close(){if(!busy&&!committed){dialog.current?.close();setOpen(false);if(!uncertain)setError('');setNotice('');}}
+ function close(){if(!busy&&!committed){dialog.current?.close();setOpen(false);if(history)setPanel('overview');if(!uncertain)setError('');setNotice('');}}
  const reloadLabel=activation?'Check review status':'Refresh documents';
  const requirements=verification?<ul className={styles.requirements} aria-label={t('Required business documents')}>{verification.requirements.map(item=><li key={item.type}>
   {item.label==='Approved'?<CheckCircle2 aria-hidden="true"/>:item.label==='Awaiting review'?<Clock3 aria-hidden="true"/>:<FileCheck2 aria-hidden="true"/>}
   <strong>{t(businessDocumentLabel(item.type))}</strong><span className={styles.requirementState} data-reviewed={item.label==='Approved'}>{t(!canManage&&item.label==='Required'?'Not reviewed':item.label)}</span>
  </li>)}</ul>:null;
  function beginSubmission(){if(!hasDraft){setChoice(allowedTypes[0]||'');setHasDraft(true);}setPanel('submit');setError('');setOpen(true);}
- function showHistory(){setPanel('history');setOpen(true);}
+ function loadHistory(page:number){setPageResult(null);setHistoryError(false);setHistoryPage(page);setHistoryRefresh((value:number)=>value+1);}
+ function showHistory(){loadHistory(1);setPanel('history');setOpen(true);}
  function overview(){if(busy||committed)return;setPanel('overview');}
+ const historyResult=pageResult?.workspaceId===workspaceId&&pageResult.page===historyPage?pageResult:null;
  return <section className={activation?`card ${styles.activationCard}`:styles.documentCard}>
   <div className={styles.heading}>
    {activation?<h2><Text message="Activate your dispatch network"/></h2>:<h3><Text message="Documents"/></h3>}
@@ -107,7 +126,14 @@ export function BusinessDocuments({workspaceId,canManage,activation=false,verifi
     {!uncertain?<button type="button" className="button secondary" onClick={showHistory}><History aria-hidden="true"/><Text message="Submitted documents"/></button>:null}
    </div>:null}
    {hasDraft&&!committed?<form hidden={!submitting} onSubmit={event=>void submit(event)} className={styles.body}><label><Text message="Document type"/><select name="verificationType" value={verificationType} required disabled={busy||uncertain} onChange={event=>{setChoice(event.target.value);setRevision(value=>value+1);setError('');}}>{allowedTypes.map((type:BusinessDocumentType)=><option key={type} value={type}><Text message={businessDocumentLabel(type)}/></option>)}</select></label>{selectedReview?.request?.note?<p className={styles.feedback}>{selectedReview.request.note}</p>:null}{ownerNameMissing?<div className={styles.feedback}><p><Text message="Add your first name in Account details before submitting your National ID."/></p><a className="button secondary small" href="/app/business/account?edit=personal#business-documents"><Text message="Edit account details"/></a></div>:null}<React.Fragment key={`${workspaceId}:${verificationType}:${revision}`}><label><Text message="Document name"/><input name="documentName" defaultValue={required?t(businessDocumentLabel(verificationType)):undefined} required maxLength={150} disabled={busy||uncertain}/></label><label><Text message="Expires on (optional)"/><DatePicker name="expiresOn" min={todayDate(new Date(),'Africa/Addis_Ababa')} timeZone="Africa/Addis_Ababa" disabled={busy||uncertain}/></label><label><Text message="Choose file"/><input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required disabled={busy||uncertain||ownerNameMissing}/></label></React.Fragment><p className="meta"><Text message="JPG, PNG, WebP or PDF"/> · <Text message="Up to 4 MB"/></p><div className={styles.actions}><button type="submit" className="button" disabled={busy||uncertain||ownerNameMissing}><Text message={busy?'Saving…':'Send for review'}/></button><button type="button" className="button secondary" disabled={busy} onClick={()=>{setPanel('overview');if(!uncertain){setHasDraft(false);setRevision(value=>value+1);attempt.current=null;setError('');}}}><Text message="Cancel"/></button></div></form>:null}
-   {history&&!committed?<div className={styles.history}><h3><Text message="Submitted documents"/></h3>{data?.requests.length?data.requests.map((request:BusinessDocumentRequest)=><article key={request.id} className={styles.request}><h4>{request.name}</h4><p><Text message={businessDocumentLabel(request.type)}/> · <Text message={businessDocumentRequestState(request)}/></p>{request.note?<p>{request.note}</p>:null}{request.hasFile?<a className="button secondary small" href={`/api/files/verification/${request.id}`} target="_blank" rel="noreferrer"><Text message="Open private document"/></a>:null}</article>):<p className="meta"><Text message="No submitted documents"/></p>}</div>:null}
+   {history&&!committed?<section className={styles.history} aria-busy={!historyResult&&!historyError}>
+    <h3><Text message="Submitted documents"/></h3>
+    {(historyPage>1||historyResult?.hasNext||!historyResult&&pageResult?.workspaceId===workspaceId)?<Localized as="nav" copy={['aria-label']} className={styles.pager} aria-label="Submitted documents">
+     <button type="button" className="button secondary small" disabled={historyPage===1} onClick={()=>{setHistoryError(false);setHistoryPage(historyPage-1);}}><Text message="Previous"/></button>
+     <button type="button" className="button secondary small" disabled={!historyResult?.hasNext} onClick={()=>{setHistoryError(false);setHistoryPage(historyPage+1);}}><Text message="Next"/></button>
+    </Localized>:null}
+    {historyError?<div role="alert"><p><Text message="Could not load workspace details. Please try again."/></p><button type="button" className="button secondary small" onClick={()=>loadHistory(historyPage)}><Text message="Try again"/></button></div>:!historyResult?<SurfaceSkeleton compact label="Loading documents…"/>:historyResult.requests.length?historyResult.requests.map((request:BusinessDocumentHistory['requests'][number])=><article key={request.id} className={styles.request}><h4>{request.name}</h4><p><Text message={businessDocumentLabel(request.type)}/> · <Text message={businessDocumentRequestState(request)}/></p>{request.note?<p>{request.note}</p>:null}{request.hasFile?<a className="button secondary small" href={`/api/files/verification/${request.id}`} target="_blank" rel="noreferrer"><Text message="Open private document"/></a>:null}</article>):<p className="meta"><Text message="No submitted documents"/></p>}
+   </section>:null}
    </div></dialog>:null}
  </section>;
 }

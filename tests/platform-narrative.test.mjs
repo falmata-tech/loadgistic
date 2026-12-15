@@ -106,8 +106,9 @@ test('customer-facing app and campaign copy excludes implementation and priority
   assert.equal(candidate.package,listing.package);
   assert.equal(candidate.appName,listing.appName);
   assert.ok(candidate.shortDescription.length<=80&&candidate.fullDescription.length<=4000&&candidate.releaseNotes.length<=500);
-  assert.match(candidate.fullDescription,/LOGISTICS PROVIDERS.*SELF-MANAGED DRIVERS AND OWNER-OPERATORS.*FLEET OPERATORS.*TRACK AGREED SHIPMENTS/s);
-  assert.match(candidate.fullDescription,/space, routes and reported locations they choose to share.*agree on the work directly.*status updates alone or agree to share location/s);
+  for(const claim of [/logistics providers/i,/self-managed drivers/i,/owner-operators/i,/fleet operators/i,
+    /reported locations your partners choose to share/,/agree on the work/,/status updates without location tracking/,
+    /private practice records/])assert.match(candidate.fullDescription,claim);
   const customerFields=[...Object.values(capacityIntroduction),listing.releaseNotes.text,...aboutMessages(),listing.appName,listing.shortDescription,listing.fullDescription,candidate.shortDescription,candidate.fullDescription,candidate.releaseNotes,...listing.phoneScreenshots.map(row=>row.title),campaign.profileBio,...campaign.formats.flatMap(row=>[...row.headline,row.status]),...Object.values(campaign.captions).flatMap(row=>Object.values(row))];
   const internalNote=/capacity, routes and availability first|tracking after agreement\.|tracking is secondary|owner approval|release gates|FEAT-[A-Z]|source commit|implementation plan/i;
   for(const text of customerFields){assert.doesNotMatch(text,internalNote);assert.doesNotMatch(text,/example (network|truck|capacity)|open market|public capacity/i);}

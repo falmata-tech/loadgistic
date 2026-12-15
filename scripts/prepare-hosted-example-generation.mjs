@@ -190,9 +190,9 @@ function checkedBefore(plan,receipt){
   return {...entry,before:r,intent:digest([plan.version,plan.asOf,plan.releaseId,entry])};
  });
 }
-// Capture and execute this release after the complete transition through 357.
+// Capture and execute this release after the complete transition through 363.
 // Earlier packets remain in protected release receipts; never broaden this guard.
-const requiredSchema=357;
+const requiredSchema=363;
 const hashState=alias=>stateDigest(`jsonb_build_array(${alias}.report_digest,${alias}.protected_digest,${alias}.catalog,${alias}.trip,${alias}.preview)`);
 const scopeCompare=(alias,entry)=>`(${alias}.vehicle_id,${alias}.organization_id,${alias}.profile_id,${alias}.owner_id,${alias}.driver_id,${alias}.assignment_id,${alias}.audience,${alias}.active,${alias}.publication_status::text,${alias}.status,${alias}.sharing_mode,${alias}.report_visibility,${alias}.available_percent,${alias}.location_precision_km)
  is not distinct from ((${entry}#>>'{ids,vehicle}')::uuid,(${entry}#>>'{ids,organization}')::uuid,(${entry}#>>'{ids,profile}')::uuid,(${entry}#>>'{ids,owner}')::uuid,
@@ -342,7 +342,8 @@ ${restore?'':`
 do $qualification$ declare blocked integer;begin
  select count(*) into blocked from release_work w
  where not(w.entry->>'skip')::boolean and w.journal is null and w.status in('EMPTY','PARTIAL')
-   and not public.provider_vehicle_discovery_allows(w.vehicle_id);
+   and not (public.provider_vehicle_discovery_allows(w.vehicle_id)
+     or (w.audience='STANDARD' and loadgistic_identity.example_fleet_preview_allows(w.vehicle_id)));
  if blocked>0 then raise exception 'EXAMPLE_PUBLICATION_REQUIRED (% managed vehicles)',blocked;end if;
 end $qualification$;`}
 ${operations}

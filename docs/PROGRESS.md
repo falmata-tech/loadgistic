@@ -1,5 +1,24 @@
 # Current work and release status
 
+## December 15 — bounded lists and transporter profiles
+
+Fleet vehicle rows and assignment choices use a bounded owner-scoped database
+page. Web Verification Request history reads ten rows with stable links and
+browser Back. Tracking lists, partner lists and older support messages already
+use bounded reads. Discovery retrieves up to twelve transporters per database
+request. Its map follows every cursor to preserve coverage and filter results. The public transporter profile shows a
+short bio and the cover-video poster when published. The video starts when
+selected and a longer bio can be opened in full.
+
+## December 15 — Discovery alignment and release qualification
+
+The desktop Discovery map uses more of the workspace. At 1280 px the active
+map grew from 586 to 701 px, and the list, transporter overview and selected
+vehicle share their side panel alignment. Phone layouts keep the map and their
+explicit Results and Details controls. Private Practice and marketplace example
+visibility remain separate account choices. See the current
+[release scope](operations/RELEASE_SCOPE_REGISTER.md) for the hosted steps.
+
 ## December 14 — one active vehicle for Self-Managed Driver
 
 Self-managed accounts have one active vehicle slot. Retiring the current

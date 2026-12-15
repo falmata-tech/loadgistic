@@ -1,8 +1,8 @@
 -- Carry the stored transporter model through existing authorized reads.
 begin;
-select pg_advisory_xact_lock(8030353);
 set local lock_timeout='5s';
 set local statement_timeout='30s';
+select pg_advisory_xact_lock(8030353);
 
 do $migration$
 declare patch record; definition text;

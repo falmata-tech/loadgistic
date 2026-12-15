@@ -15,6 +15,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {coverEmbedUrl,coverPlayerOrigin,coverPlayerPermissions,coverPlayerResult,coverPlayerSubscription,coverPosterPath,exampleCover} from '../../../src/lib/provider-cover-video.js';
+import {providerStory} from '../../../src/lib/provider-story.js';
 import {featuredTikTokPresentation} from '../../../src/lib/featured-tiktok-presentation.js';
 import {featuredClock,featuredRange,featuredRangeLabel} from '../../../src/lib/featured-time-presentation.js';
 import {FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline} from '../../../src/lib/featured-heading-presentation.js';
@@ -72,7 +73,7 @@ test('selected directory contacts use only published links and discard a reply a
   if(vehicleAction.length)assert.equal(vehicleAction[0].children[0].props.accessibilityLabel,'Call transporter');
  }
 });
-function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
+function screen(path,query,extra={}){return compile(path,{...host,...presentation,useAccount:()=>({busy:false,session:null}),coverPosterPath,providerStory,CoverVideoPlayer:'CoverVideoPlayer',useWindowDimensions:()=>({width:390,height:844}),ProviderFleetMap:'ProviderFleetMap',FeaturedSponsors:'FeaturedSponsors',ImageBackground:'ImageBackground',Page:'Page',Copy:props=>React.createElement('Text',{},props.message||props.children),Button:'Button',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',ActivityIndicator:'ActivityIndicator',ExternalButton:'ExternalButton',PublicBadges:'PublicBadges',ContentSafety:'ContentSafety',usePublicQuery:()=>({data:query,error:'',loading:false,refresh(){},reload(){}}),useForegroundRefresh(){},useFocusEffect(){},useBlockedProviders:()=>({blocked:[]}),parseFeatured:value=>value,programmeState:()=> 'Finished',...extra});}
 
 test('public card actions retain destinations and full touch targets, with bounded media',()=>{
  const tree=presentation.PublicCardAction({href:{pathname:'/',params:{provider:'long-company'}},message:'View available trucks',icon:'truck'}),all=nodes(tree),link=all.find(node=>node.type==='Link'),target=all.find(node=>node.type==='Pressable');
@@ -127,7 +128,7 @@ test('Featured waits for the saved visibility preference before choosing the fee
 });
 
 const publicProvider={
- handle:'long-company',name:'A long commercial transporter name',image:'/portrait.jpg',
+ handle:'long-company',name:'A long commercial transporter name',image:'/portrait.jpg',isCompany:true,
  kind:'Independent transporter',city:'Adama',headline:'Freight services',
  contacts:{phone:'000',whatsapp:'111',email:'public@example.test',website:'https://example.test'},
  about:'Public provider description',services:'Road freight',badges:[{type:'IDENTITY',reviewed:true}],
@@ -135,7 +136,7 @@ const publicProvider={
  fleet:{total:1,page:1,pages:1},trucks:[{number:'TRK1',name:'Toyota Hiace',driver:'Public Driver',phone:'222'}]
 };
 
-test('transporter profile puts the scoped vehicle map before separate public information tasks',()=>{
+test('transporter profile puts the visible story with the account and opens documents and ratings separately',()=>{
  const translated=[],paths=[];let task='';
  const component=screen('../src/screens/transporter.tsx',publicProvider,{
   useLocalSearchParams:()=>({handle:publicProvider.handle}),useState:()=>[task,next=>{task=next;}],
@@ -144,11 +145,13 @@ test('transporter profile puts the scoped vehicle map before separate public inf
  }).default;
  let all=nodes(component()),text=renderedText(component());assert.ok(paths.every(path=>path==='/api/mobile/public/providers/long-company?view=map'));
  assert.deepEqual(all.filter(node=>node.type==='ProviderFleetMap').map(node=>node.props.handle),[publicProvider.handle]);assert.equal(all.filter(node=>node.props?.testID==='profile-fleet-map').length,1);
- assert.ok(text.includes(publicProvider.name)&&text.includes('Adama'));assert.ok(!text.includes(publicProvider.about));assert.equal(all.filter(node=>node.type==='PublicBadges').length,0);assert.deepEqual(all.filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000']);
+ assert.ok(text.includes(publicProvider.name)&&text.includes('Adama'));assert.ok(text.includes(publicProvider.about));assert.equal(all.filter(node=>node.type==='PublicBadges').length,0);assert.deepEqual(all.filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000']);
+ assert.ok(all.findIndex(node=>node.props?.testID==='profile-story')<all.findIndex(node=>node.props?.testID==='profile-fleet-map'));
+ assert.ok(!text.includes('Read full story'));
  all.find(node=>node.type==='Button'&&node.props.message==='Public contact details').props.onPress();all=nodes(component());const contact=all.find(node=>node.type==='Modal');assert.deepEqual(nodes(contact).filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000','https://wa.me/111','mailto:public@example.test','https://example.test']);
- contact.props.onRequestClose();all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='About this transporter').props.onPress();text=renderedText(component());assert.ok(text.includes(publicProvider.about));assert.ok(text.includes('Based on 1 verified shipment rating.'));assert.ok(!text.includes('Original customer note /reference'));nodes(component()).find(node=>node.type==='WorkspaceTaskHeader').props.onBack();
+ contact.props.onRequestClose();all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='Shipment ratings').props.onPress();text=renderedText(component());assert.ok(text.includes(publicProvider.about));assert.ok(text.includes('Based on 1 verified shipment rating.'));assert.ok(!text.includes('Original customer note /reference'));nodes(component()).find(node=>node.type==='WorkspaceTaskHeader').props.onBack();
  all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='Account documents').props.onPress();all=nodes(component());assert.equal(all.filter(node=>node.type==='PublicBadges').length,1);assert.equal(all.filter(node=>node.type==='ContentSafety').length,1);
- for(const key of ['Transporter','Call transporter','WhatsApp','Email transporter','Website','Based on 1 verified shipment rating.'])assert.ok(translated.includes(key),key+' is app-owned copy');
+ for(const key of ['Multi Fleet Operator','Call transporter','WhatsApp','Email transporter','Website','Based on 1 verified shipment rating.'])assert.ok(translated.includes(key),key+' is app-owned copy');
  for(const value of [publicProvider.name,publicProvider.about,publicProvider.headline,'Original customer note /reference',publicProvider.city])assert.ok(!translated.includes(value),value+' remains record content');
 });
 
@@ -162,7 +165,7 @@ test('transporter profiles render the saved account type even without vehicles',
 
 test('transporter cover starts on its poster and plays in the profile on demand',()=>{
  let stage='poster';
- const {CoverVideo}=compile('../src/screens/transporter.tsx',{...host,CoverVideoPlayer:'CoverVideoPlayer',ImageBackground:'ImageBackground',Button:'Button',Copy:'Copy',ExternalButton:'ExternalButton',ActivityIndicator:'ActivityIndicator',useState:()=>[stage,next=>{stage=next;}],useEffect:()=>{}},'\nexport {CoverVideo};');
+ const {CoverVideo}=compile('../src/screens/transporter.tsx',{...host,CoverVideoPlayer:'CoverVideoPlayer',ImageBackground:'ImageBackground',Button:'Button',Copy:'Copy',ExternalButton:'ExternalButton',ActivityIndicator:'ActivityIndicator',useState:()=>[stage,next=>{stage=next;}],useEffect:()=>{},useFocusEffect(){}},'\nexport {CoverVideo};');
  const component=()=>CoverVideo({videoId:exampleCover.id,poster:exampleCover.poster,wide:false});
  let tree=component(),all=nodes(tree);
  assert.equal(all.find(node=>node.type==='ImageBackground').props.source.uri,exampleCover.poster);
@@ -193,6 +196,10 @@ test('transporter cover starts on its poster and plays in the profile on demand'
  assert.ok(!all.some(node=>node.type==='ImageBackground'||node.type==='Link'));
  assert.ok(!all.some(node=>node.props?.testID==='provider-fleet-disclosure'));
  assert.ok(!renderedText(tree).includes('Original customer note /reference'),'written feedback stays with the shipment');
+ all.find(node=>node.props?.accessibilityLabel==='Close video').props.onPress();
+ all=nodes(component());
+ assert.ok(!all.some(node=>node.type==='CoverVideoPlayer'));
+ assert.ok(all.some(node=>node.props?.accessibilityLabel==='Play cover video'));
 });
 
 test('native cover player isolates the YouTube frame and supports inline and fullscreen playback',()=>{

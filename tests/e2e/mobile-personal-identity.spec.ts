@@ -161,12 +161,8 @@ test('Expo personal account edits and separate profile and Driver photos preserv
    await page.goto(`${preview}/transporter?handle=native-identity-${actor.suffix}`);
    const identity=page.getByTestId('public-summary-card').getByRole('heading',{name:chosenAccountName,exact:true});
    await expect(identity).toBeVisible({timeout:30_000});
-   await page.getByRole('button',{name:'About this transporter',exact:true}).click();
-   const publicAbout=page.getByRole('dialog');
-   await expect(publicAbout.getByText('Account manager · Abdi Ali',{exact:true})).toBeVisible();
+   await expect(page.getByTestId('public-summary-card').getByText('Account manager · Abdi Ali',{exact:true})).toBeVisible();
    for(const hidden of ['PrivateFather141','+12025550141','Private historic','private-history141'])expect(await page.content()).not.toContain(hidden);
-   await publicAbout.getByRole('button',{name:'Transporter profile',exact:true}).click();
-   await expect(publicAbout).toHaveCount(0);
    await expect(identity).toBeVisible();
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
    await page.screenshot({path:info.outputPath('native-personal-profile-blank-icons-390.png'),scale:'css'});

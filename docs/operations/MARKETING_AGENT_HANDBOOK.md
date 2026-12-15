@@ -180,10 +180,11 @@ Studio and Supabase operations belong in a verified disposable local project or 
 
 Web paths below are route references. Prefer visible controls so the recording also exercises selection, return links, and permission checks. The same mobile workflows can open a sheet or full-screen detail instead of the side panel. Where screen paths or actions differ by account, confirm the current visible control. Bracketed identifiers come from the synthetic record you opened.
 
-**Held local layout update, December 6.** Capture one task at a time. A public
-transporter profile now leads with identity, published facts and its vehicle
-map. Use **About**, **Account documents** and **Cover video** for their focused
-views; close the video before returning to the map. Inside a fleet's profile,
+**Held local layout update.** Capture one task at a time. A public transporter
+profile leads with identity and published facts. A published story is readable
+on the profile, with **Read full story** when it exceeds the preview. Select the
+video poster to play it, or use **Close video** to return to the poster. Open
+**Account documents** and **Shipment ratings** for their details. Inside a fleet's profile,
 the vehicle list precedes its preferred coverage. The discovery card retains
 the provider research facts. These views do not expose private dispatch signals.
 On business **Account**, use **Team** for members and invitations, and **Your
@@ -203,6 +204,11 @@ transporters for the freight you move**. Visitors compare fleet operators,
 owner-operators and independent drivers by published equipment and service
 coverage. A connection makes it possible for a transporter to share selected
 operational information with an eligible business.
+
+For desktop footage, keep the wider map and its aligned results panel in view.
+Select a transporter, pick a vehicle, and use the transporter’s name above
+the vehicle to return to its overview. For phone footage, show the explicit
+Results and Details controls and the return to the same map.
 
 The public Dispatch preview opens with **Find space for your next load**. The
 intro labels the map as an example and invites the visitor to sign in to build
@@ -283,7 +289,7 @@ For a brokerage repeating a search, apply the route, provider, capacity or proof
 | --- | --- | --- |
 | Fleet Home and register a vehicle | Web `/app/home`, then **Manage vehicles** at `/app/home/vehicles` and add vehicle. Expo Home `/account?tab=vehicles` or `/fleet`. | Open the list, start a Draft, select configuration, plate and allowed relationship, save, and open the vehicle record. Use the public-facing `LG-VEH-…` identity where shown. Search by vehicle number, plate, model or assigned driver. Filter Live or Draft, or select **Reported space only** to see vehicles with a saved Empty or Partial report. Return to the same part of the fleet after reviewing a vehicle. Draft, assigned, reviewed and Live are distinct states. One vehicle can go Live unreviewed. Additional Live vehicles need the exact qualifying authority evidence. |
 | Driver assignment and delegated access | Web Manage vehicles → Drivers (`/app/home/vehicles?view=drivers`). Mobile Fleet → Drivers. | Invite an existing login or new driver through the actual invitation flow. Assign a vehicle, set separate Capacity and Tracking permissions, and save. Sign in as the driver to show their visible vehicle and actions. Use an unassigned or restricted synthetic user to record the empty and permission-denied experience. |
-| Vehicle details and verification | Web `/app/fleet/[id]`, inspect Details, Documents and Location source. Mobile Fleet record, Documents `/documents`. | Explain vehicle details, current assignment, publication state and document labels. Select the exact subject and document type before attaching a fictional file. On web, changing the selection clears the staged document. Submit, review locally as Trust staff or Admin, and return as owner to read the saved decision in Request history. Include a pending or expired case for how-to videos. |
+| Vehicle details and verification | Web `/app/fleet/[id]`, inspect Details, Documents and Location source. Mobile Fleet record, Documents `/documents`. | Explain vehicle details, current assignment, publication state and document labels. Select the exact subject and document type before attaching a fictional file. On web, changing the selection clears the staged document. Submit, review locally as Trust staff or Admin, and return as owner to read the saved decision in Request history. The web history shows ten submitted requests per page, newest first. Include a pending or expired case for how-to videos. |
 | Choose Phone or GPS | From the vehicle’s Location source panel and driver’s My capacity controls. Mobile `/manage-capacity?vehicleId=[id]` where applicable. | Show source selection, first saved update, privacy radius, availability or stale status. GPS setup goes through a registered device and approved assignment/service. Phone reporting requires the current assigned driver and permissions. Use a known simulator for staged motion and label it in the footage. A new source applies to new reports. Historical Manual records are retained. |
 | Publish a capacity update | Web **My capacity** or `/app/capacity-update/[vehicleId]`. Mobile Home `/account?tab=capacity` → Manage capacity. | Show On Duty or Off Duty and Empty, Partial or Full where appropriate. Choose work-route stops and a dated journey, estimated space, load preferences and optional allowed pickup/drop patterns. Add or edit the upcoming plan and its estimated reserved space. Open the capacity photo from the current route. Loading and unloading evidence belongs to the shipment in Tracking. Confirm publication to the intended audience, then view it from the allowed buyer account. Location evidence and audience checks can affect publication. |
 | Set regular coverage | Provider profile/coverage editor via `/app/company-page`; mobile `/regular-service` or the related provider profile editor. | Set multiple preferred corridors where the form supports it, and scope a fleet corridor to all or selected vehicles. Check selection on the public directory. Preserve separate current and planned work routes. |

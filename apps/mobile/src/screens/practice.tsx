@@ -26,7 +26,7 @@ export default function PracticeScreen(){
  if(account.busy)return <Page><LoadingSkeleton layout="detail"/></Page>;
  if(!session||!hasWorkspace(session))return <Redirect href="/account"/>;
  const capabilities=workspaceCapabilities(session),workspace=session.user.selectedBusinessWorkspace;
- return <Practice key={`${session.user.id}:${workspace?.id||session.user.role}`} profile={{role:session.user.role,fleet:capabilities.canManageFleet,drives:capabilities.drivesTruck,broker:workspace?.kind==='BROKER',operatingModel:session.user.operatingModel}}/>;
+ return <Practice key={`${session.user.id}:${workspace?.id||session.user.role}`} profile={{role:session.user.role,fleet:capabilities.canManageFleet,drives:capabilities.drivesTruck,workspaceKind:workspace?.kind,operatingModel:session.user.operatingModel}}/>;
 }
 
 function Practice({profile}:{profile:Parameters<typeof practiceSections>[0]}){
@@ -44,10 +44,10 @@ function Practice({profile}:{profile:Parameters<typeof practiceSections>[0]}){
   if(flight.current)return;
   flight.current=true;setSaving(true);setFailed(false);
   try{
-   await confirmPracticePreference(next,
+   const hidden=await confirmPracticePreference(next,
     async()=>await account.request(practicePreferencePath,{hidden:next}) as {hidden?:boolean}|null,
     async()=>await account.request(practicePreferencePath) as {hidden?:boolean}|null);
-   if(!await query.reloadConfirmed())throw Error('Practice preference unconfirmed');
+   query.replaceConfirmed({hidden});
    setSectionIndex(0);
   }catch{setFailed(true);}
   finally{flight.current=false;setSaving(false);}

@@ -103,11 +103,9 @@ test('language control remains separate from phone map filters and account actio
 test('profile headings and filter distances translate without rewriting transporter content',async({page}:{page:import('playwright-core').Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(120000);await page.goto('/@rift-valley-haulage-02');
  const name=await page.locator('.provider-site-identity h1').innerText();
- await auditOpenRecordTask(page,'About this transporter','About');
  const aboutPanel=page.locator('.provider-profile-about');
  await expect(aboutPanel).toBeVisible();
  const about=await aboutPanel.locator('p').first().innerText();
- await page.getByRole('dialog',{name:'About this transporter',exact:true}).getByRole('button',{name:'Transporter profile',exact:true}).click();
  const picker=page.locator('.language-picker select');
  for(const [locale] of languages){
   const messages=locale==='en'?{}:JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
@@ -117,8 +115,8 @@ test('profile headings and filter distances translate without rewriting transpor
   await expect(page.locator('.provider-site-identity h1')).toHaveText(name);
   await expect(page.locator('.provider-handle')).toHaveText(t('Multi Fleet Operator'));
   await auditOpenRecordTask(page,'Account documents');const documents=page.getByRole('dialog',{name:t('Account documents'),exact:true});await expect(documents.getByRole('heading',{name:t('Account documents'),exact:true})).toBeVisible();await documents.getByRole('button',{name:t('Transporter profile'),exact:true}).click();
-  await auditOpenRecordTask(page,'About this transporter','About');const providerDetails=page.getByRole('dialog',{name:t('About this transporter'),exact:true});await expect(providerDetails.getByRole('heading',{name:t('Shipment ratings'),exact:true})).toBeVisible();
-  await expect(aboutPanel).toContainText(about);await providerDetails.getByRole('button',{name:t('Transporter profile'),exact:true}).click();
+  await expect(aboutPanel.getByRole('heading',{name:t('About this transporter'),exact:true})).toBeVisible();await expect(aboutPanel).toContainText(about);
+  await auditOpenRecordTask(page,'Shipment ratings');const ratings=page.getByRole('dialog',{name:t('Shipment ratings'),exact:true});await expect(ratings.getByRole('heading',{name:t('Shipment ratings'),exact:true})).toBeVisible();await ratings.getByRole('button',{name:t('Transporter profile'),exact:true}).click();
   await expect(page.locator('.provider-services,.provider-corridor-list,.provider-microsite-safety')).toHaveCount(0);
   const providerMap=page.getByTestId('transporter-directory');
   await expect(providerMap.locator('.leaflet-container')).toBeVisible();

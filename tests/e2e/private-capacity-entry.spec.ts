@@ -21,10 +21,20 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const isPhone=info.project.name==='mobile-chromium';
  const isAlongsideMap=async(panel:Locator)=>{
   const [mapBox,panelBox]=await Promise.all([map.boundingBox(),panel.boundingBox()]);
-  return Boolean(mapBox&&panelBox&&panelBox.x>=mapBox.x+mapBox.width-1&&panelBox.width>=mapBox.width*.65);
+  if(!mapBox||!panelBox)return false;
+  return Math.abs(panelBox.x-mapBox.x-mapBox.width)<=1&&Math.abs(panelBox.y-mapBox.y)<=1
+   &&Math.abs(panelBox.height-mapBox.height)<=1&&panelBox.width>=303&&panelBox.width<=401
+   &&mapBox.width>panelBox.width*1.65;
  };
  if(isPhone)await expect(results).toBeHidden();
- else await expect.poll(()=>isAlongsideMap(results)).toBe(true);
+ else{
+  await expect.poll(()=>isAlongsideMap(results)).toBe(true);
+  const [mapBox,listBox,toolbarStart,searchBox]=await Promise.all([
+   map.boundingBox(),results.boundingBox(),directoryResultsButton(view).boundingBox(),
+   results.getByRole('textbox',{name:'Search transporters',exact:true}).boundingBox()
+  ]);
+  expect(Math.abs((toolbarStart!.x-mapBox!.x)-(searchBox!.x-listBox!.x))).toBeLessThanOrEqual(1);
+ }
  await expect(page.getByRole('link',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-current','page');
  await page.screenshot({path:info.outputPath('all-transporters.png')});
  await view.getByRole('button',{name:'Filters',exact:true}).click();
@@ -53,6 +63,13 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  const addProvider=card.getByRole('link',{name:'Add to Network',exact:true});
  const providerLogin=networkLoginHref(networkProviderIntent(provider!.example?null:provider!.handle));
  await expect(addProvider).toHaveAttribute('href',providerLogin);
+ if(!isPhone){
+  const [profileAction,networkAction]=await Promise.all([
+   card.getByRole('link',{name:'View transporter profile',exact:true}).boundingBox(),addProvider.boundingBox()
+  ]);
+  expect(Math.abs(profileAction!.width-networkAction!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(profileAction!.height-networkAction!.height)).toBeLessThanOrEqual(1);
+ }
  const aboveActions=async (target:Locator,action:Locator)=>{
   const item=await target.boundingBox(),footer=await action.boundingBox();
   return Boolean(item&&footer&&item.y+item.height<=footer.y+1);

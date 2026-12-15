@@ -121,7 +121,7 @@
 
 .panel {
   display: flex;
-  flex: 0 0 clamp(320px, 44%, 520px);
+  flex: 0 0 clamp(304px, 33%, 400px);
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -278,6 +278,16 @@
 .detailDialog::backdrop { background: #2336588c; }
 .detailDialog .expanded { width: 100%; height: min(610px, calc(100dvh - 16px)); border: 0; }
 .detailDialog .expand { display: grid; }
+
+@container (width > 670px) {
+  .workspace:not(.embedded) > .stage { --directory-gutter: 14px; }
+  .workspace:not(.embedded) > .stage .tools { inset-inline: var(--directory-gutter); }
+  .workspace:not(.embedded) > .stage > .panel > :is(.head, .cardHead, .cardBody, .cardActions) { padding-inline: var(--directory-gutter); }
+  .workspace:not(.embedded) > .stage .head { min-height: 68px; }
+  .workspace:not(.embedded) > .stage .searchField { margin-inline: var(--directory-gutter); }
+  .workspace:not(.embedded) > .stage .results { padding-inline: calc(var(--directory-gutter) - 8px); }
+  .workspace:not(.embedded) > .stage .actionLinks:has(.profileAction) > :is(.profileAction, .networkAction) { flex: 1; }
+}
 
 @container (max-width: 670px) {
   .mapEmptyStatus { display: block; }

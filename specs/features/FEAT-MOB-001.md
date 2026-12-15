@@ -943,8 +943,11 @@ Then strict actor-bound commands reuse existing services; company drivers and
 unrelated providers cannot acquire owner authority. Retiring/restoring requires a
 reason and explicit confirmation, retains history and respects active Tracking
 locks. Removing a driver requires confirmation and terminates assignments/access.
-Owner screens reload persisted data, expose paginated retired trucks and existing
-legacy invitations, and keep submitted email separate from editable driver contacts.
+Owner screens reload persisted data, page active vehicles, retired vehicles and
+drivers on the server, and open individual records separately. Active vehicle
+search and filters apply across the entire roster. The assignment picker pages
+its vehicle choices and the fleet map loads when opened. Owners can still manage
+existing invitations. Submitted email remains separate from editable driver contacts.
 
 ## Native private documents and shipment proofs
 

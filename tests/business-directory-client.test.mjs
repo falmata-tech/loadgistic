@@ -90,6 +90,7 @@ test('web documents are read-first; Cancel writes nothing and a committed upload
   tree=view.render('BusinessDocuments',{workspaceId,canManage:true});find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Submit document')).props.onClick();tree=view.render('BusinessDocuments',{workspaceId,canManage:true});
   find(tree,'form').props.onSubmit({preventDefault(){},currentTarget:new Map([['verificationType','BUSINESS_LICENSE'],['documentName','Current license'],['file',new File(['proof'],'license.pdf',{type:'application/pdf'})]])});await settle();
   const post=calls.find(call=>call.method==='POST');assert.ok(post);assert.deepEqual(JSON.parse(post.body.get('command')),{verificationType:'BUSINESS_LICENSE',documentName:'Current license',expiresOn:''});assert.equal(post.body.get('command').includes('subject'),false);
+  assert.deepEqual(Object.fromEntries(new URL(calls.at(-1).path,'http://localhost').searchParams),{view:'summary',receipt:requestId});
   tree=view.render('BusinessDocuments',{workspaceId,canManage:true});assert.equal(find(tree,'form'),undefined);assert.ok(find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Reload saved change')));
   failRead=false;find(tree,'button',node=>find(node,'Text',n=>n.props.message==='Reload saved change')).props.onClick();await settle();assert.equal(calls.filter(call=>call.method==='POST').length,1);
  }finally{globalThis.fetch=previousFetch;globalThis.FormData=previousData;}
@@ -195,6 +196,28 @@ test('native team receives only safe badges, and foreign or owner-only metadata 
  let view=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(documents(false),account,selection,async()=>true)),tree=view.render('BusinessDocuments',{workspaceId,canManage:false,summary:true});assert.ok(find(tree,'BusinessDocumentBadges'));assert.equal(find(tree,'PrivateFile'),undefined);assert.equal(nodes(tree).some(n=>typeof n.type==='function'&&n.type.name==='Submit'),false);
  const malformed=documents(false);malformed.requests.push(request());view=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(malformed,account,selection,async()=>true));tree=view.render('BusinessDocuments',{workspaceId,canManage:false,summary:true});assert.equal(find(tree,'BusinessDocumentBadges'),undefined);assert.ok(find(tree,'ErrorText',n=>n.props.message==='Could not load workspace details. Please try again.'));assert.equal(JSON.stringify(tree).includes('license.pdf'),false);
 });
+test('native business verification reads the overview before opening its bounded history',()=>{
+ const account={request:async()=>{throw Error('no file expected');}},paths=[];
+ const ports=nativePorts(documents(),account,{file:null,setFile(){}},async()=>true);
+ const first=Array.from({length:10},(_,index)=>({...request(),id:requestId.slice(0,-2)+String(index).padStart(2,'0'),name:`Proof ${index}`}));
+ ports['../hooks/account-query']={useAccountQuery:path=>{
+  const query=new URL(path,'http://localhost').searchParams,page=Number(query.get('page'));
+  paths.push(query.toString());
+  const data=page?{workspaceId,page,hasNext:page===1,requests:page===1?first:[{...request(),name:'Older proof'}]}:documents();
+  return {data,error:'',loading:false};
+ }};
+ const view=runtime('apps/mobile/src/components/business-documents.tsx',ports);
+ const overview=view.render('BusinessDocuments',{workspaceId,canManage:true});
+ assert.deepEqual(paths,['view=summary']);
+ const task=find(overview,'SubmittedDocuments').props.children;
+ const current=view.renderComponent(task.type,task.props);
+ assert.ok(find(current,'Text',node=>node.props.children==='Proof 0'));
+ find(current,'Button',node=>node.props.message==='Next').props.onPress();
+ const older=view.renderComponent(task.type,task.props);
+ assert.equal(find(older,'Text',node=>node.props.children==='Proof 0'),undefined);
+ assert.ok(find(older,'Text',node=>node.props.children==='Older proof'));
+ assert.deepEqual(paths,['view=summary','view=history&page=1','view=history&page=2']);
+});
 test('native business activation displays all requirements and keeps every allowed upload category',()=>{
  const value=documents(),selection={file:null,setFile(file){this.file=file;}},view=runtime('apps/mobile/src/components/business-documents.tsx',nativePorts(value,{},selection,async()=>true)),props={workspaceId,canManage:true,verificationRequired:true,activation:true};
  let tree=view.render('BusinessDocuments',props);for(const type of contract.businessDocumentTypes)assert.ok(find(tree,'Text',node=>node.props.children===contract.businessDocumentLabel(type)));
@@ -224,6 +247,44 @@ test('web document history is a focused sibling and Close keeps the current file
   button(tree,'Submitted documents').props.onClick();tree=view.render('BusinessDocuments',props);assert.ok(find(tree,'h3',node=>find(node,'Text',text=>text.props.message==='Submitted documents')));assert.equal(find(tree,'form').props.hidden,true);
   button(tree,'Business documents').props.onClick();tree=view.render('BusinessDocuments',props);button(tree,'Resume draft').props.onClick();tree=view.render('BusinessDocuments',props);assert.equal(find(tree,'form').props.hidden,false);
   button(tree,'Cancel').props.onClick();tree=view.render('BusinessDocuments',props);assert.equal(find(tree,'form'),undefined);
+ }finally{globalThis.fetch=previous;}
+});
+
+test('business document history fetches a page only when opened and returns to the first page on reopen',async()=>{
+ const previous=globalThis.fetch,calls=[];
+ const first=Array.from({length:10},(_,index)=>({...request(),id:requestId.slice(0,-2)+String(index).padStart(2,'0'),name:`Proof ${index}`}));
+ const older={...request(),id:requestId.slice(0,-2)+'10',name:'Older proof'};
+ globalThis.fetch=async path=>{
+  const query=new URL(path,'http://localhost').searchParams;
+  const page=Number(query.get('page'));
+  calls.push(query.toString());
+  return {ok:true,json:async()=>page?{workspaceId,page,hasNext:page===1,requests:page===1?first:[older]}:documents()};
+ };
+ const props={workspaceId,canManage:true},button=(tree,label)=>find(tree,'button',node=>find(node,'Text',copy=>copy.props.message===label));
+ const view=runtime('src/components/business-documents.tsx'),render=()=>view.render('BusinessDocuments',props);
+ const load=async()=>{render();view.flush();await settle();return render();};
+ try{
+  const account=await load();
+  assert.deepEqual(calls,['view=summary']);
+  button(account,'Manage documents').props.onClick();
+  button(render(),'Submitted documents').props.onClick();
+  assert.equal(nodes(await load()).filter(node=>node.type==='article').length,10);
+  button(render(),'Next').props.onClick();
+  const second=await load();
+  assert.ok(find(second,'h4',node=>node.props.children==='Older proof'));
+  assert.equal(button(second,'Next').props.disabled,true);
+  button(second,'Previous').props.onClick();
+  const again=await load();
+  assert.ok(find(again,'h4',node=>node.props.children==='Proof 0'));
+  button(again,'Next').props.onClick();
+  find(await load(),'Localized',node=>node.props['aria-label']==='Close').props.onClick();
+  await load();
+  button(render(),'Manage documents').props.onClick();
+  button(render(),'Submitted documents').props.onClick();
+  assert.ok(find(await load(),'h4',node=>node.props.children==='Proof 0'));
+  assert.deepEqual(calls,['view=summary','view=history&page=1','view=history&page=2','view=history&page=1','view=history&page=2','view=history&page=1']);
+  assert.throws(()=>contract.parseBusinessDocumentHistory({workspaceId,page:2,hasNext:true,requests:[older]},workspaceId,2));
+  assert.throws(()=>contract.parseBusinessDocumentHistory({workspaceId,page:2,hasNext:false,requests:[{...older,subjectId:older.id}]},workspaceId,2));
  }finally{globalThis.fetch=previous;}
 });
 

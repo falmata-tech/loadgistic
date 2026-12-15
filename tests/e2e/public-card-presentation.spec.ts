@@ -5,6 +5,7 @@ import {translateMessage} from '../../src/lib/i18n/core';
 import {workflowRows} from '../../apps/mobile/src/localization/workflow-messages';
 import {availableSpacePercent} from '../../src/lib/capacity-space-estimate.js';
 import {FEATURED_PUBLIC_HEADING} from '../../src/lib/featured-heading-presentation.js';
+import {transporterKindLabel} from '../../src/lib/transporter-kind.js';
 const preview='http://127.0.0.1:8084';
 async function bounded(page:Page,target:Locator){const box=await target.boundingBox(),viewport=page.viewportSize()!;expect(box).not.toBeNull();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(viewport.width+.5);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
 async function featuredTimesStayOnOneLine(times:Locator){return times.evaluateAll(nodes=>nodes.every(node=>{const range=document.createRange();range.selectNodeContents(node);const rects=[...range.getClientRects()].filter(rect=>rect.width>0);return /^\d{1,2}:\d{2} (?:AM|PM)–\d{1,2}:\d{2} (?:AM|PM) EAT$/.test(node.textContent||'')&&rects.length===1&&rects[0].width<=node.clientWidth+1;}));}
@@ -59,9 +60,8 @@ test('native Featured account and transporter cards retain real facts and destin
   const provider=await test.step(`public card: PROVIDER_PROJECTION_GET width=${width}`,async()=>{const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}?view=map`);expect(providerResponse.ok()).toBe(true);const value=await providerResponse.json();expect(value.trucks).toEqual([]);return value;});await expect(page.getByRole('heading',{name:provider.name,exact:true})).toBeVisible({timeout:30_000});await bounded(page,page.getByRole('heading',{name:provider.name,exact:true}));
   await expect(page.getByText('Example profile',{exact:true})).toHaveCount(provider.exampleAccount?1:0);
   if(provider.exampleAccount&&provider.youtubeId){
-   await page.getByRole('button',{name:'Cover video',exact:true}).click();
    await expect(page.getByRole('button',{name:'Play cover video',exact:true})).toBeVisible();
-   await page.getByRole('button',{name:'Transporter profile',exact:true}).click();
+   await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(0);
    await page.getByRole('link',{name:'Add to Network',exact:true}).click({trial:true});
   }
   if(!provider.exampleAccount&&Object.values(provider.contacts).some(Boolean)){
@@ -235,15 +235,20 @@ test('native card labels translate in Amharic and Oromo while public record cont
   const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();
   const summary=page.getByTestId('public-summary-card');
   const identity=summary.getByRole('heading',{name:provider.name,exact:true});await expect(identity).toBeVisible({timeout:30_000});await bounded(page,identity);
-  await expect(identity.locator('..').getByText(t('Transport Provider'),{exact:true})).toBeVisible();await expect(identity.locator('..').getByText('@'+provider.handle,{exact:true})).toBeVisible();
+  const kind=transporterKindLabel(provider.operatingModel??(provider.isCompany?'FLEET_TRANSPORTER':null));
+  await expect(identity.locator('..').getByText(t(kind),{exact:true})).toBeVisible();await expect(identity.locator('..').getByText('@'+provider.handle,{exact:true})).toBeVisible();
   await expect(page.getByTestId('profile-fleet-map')).toBeVisible();
-  // Record copy and all public contact choices retain their original values
-  // inside the compact profile's explicit related tasks.
-  await page.getByRole('button',{name:t('About this transporter'),exact:true}).click();const about=page.getByRole('dialog');
-  await expect(about.getByRole('heading',{name:t('About this transporter'),exact:true})).toBeVisible();
-  if(provider.headline)await expect(about.getByText(provider.headline,{exact:true})).toBeVisible();
-  if(provider.about)await expect(about.getByText(provider.about,{exact:true})).toBeVisible();
-  await about.getByRole('button',{name:t('Transporter profile'),exact:true}).click();await expect(about).toHaveCount(0);await expect(identity).toBeVisible();
+  // Published record text retains its original values beside translated labels.
+  if(provider.isCompany&&provider.headline)await expect(summary.getByText(provider.headline,{exact:true})).toBeVisible();
+  if(provider.isCompany&&provider.about){
+   await expect(page.getByTestId('profile-story').getByRole('heading',{name:t('About this transporter'),exact:true})).toBeVisible();
+   const read=page.getByRole('button',{name:t('Read full story'),exact:true});
+   if(await read.count()){
+    await read.click();const about=page.getByRole('dialog');
+    await expect(about.getByText(provider.about,{exact:true})).toBeVisible();
+    await about.getByRole('button',{name:t('Transporter profile'),exact:true}).click();await expect(about).toHaveCount(0);
+   }else await expect(page.getByTestId('profile-story').getByText(provider.about,{exact:true})).toBeVisible();
+  }
   const contactLabels=[['phone','Call transporter'],['whatsapp','WhatsApp'],['email','Email transporter'],['website','Website']] as const;
   const hasContacts=Object.values(provider.contacts).some(Boolean);
   expect(await summary.getByRole('button',{name:t('Call transporter'),exact:true}).count()).toBe(provider.contacts.phone?1:0);

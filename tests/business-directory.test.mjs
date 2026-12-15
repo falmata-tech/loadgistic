@@ -69,7 +69,7 @@ function httpHarness(){
  const client={auth:{getUser:async()=>{calls.push('identity');return{data:{user:verified?{id:actor,email:'synthetic@example.test',email_confirmed_at:'2026-10-18',app_metadata:{}}:null},error:null};}}};
  const directoryHttp=load('src/lib/business-directory/http.ts',{'./domain.js':domain,'../business-workspaces/http':http});
  const ports={zod:{z},'@/lib/business-workspaces/http':http,'@/lib/business-directory/domain.js':domain,'@/lib/business-directory/http':directoryHttp,
-  '@/lib/business-directory/supabase':{supabaseBusinessDirectoryPort:()=>({search:async(id,q,page)=>{calls.push(['search',id,q,page]);return{items:[],total:0,page,pageSize:12,pageCount:1};},documents:async(id,workspaceId)=>{calls.push(['preflight',id,workspaceId]);return{canManage,subjects:[{allowedTypes:subjects}]};}})},
+  '@/lib/business-directory/supabase':{supabaseBusinessDirectoryPort:()=>({search:async(id,q,page)=>{calls.push(['search',id,q,page]);return{items:[],total:0,page,pageSize:12,pageCount:1};},documents:async(id,workspaceId,summary)=>{calls.push(['preflight',id,workspaceId,summary]);return{canManage,subjects:[{allowedTypes:subjects}]};},documentHistory:async(id,workspaceId,page)=>{calls.push(['history',id,workspaceId,page]);return{workspaceId,page,hasNext:false,requests:[]};}})},
   '@/lib/mobile/file-contract.js':{readMobileMultipart:async()=>{calls.push('multipart');if(uploadError)throw Error(uploadError);return{command,file:{name:'proof.pdf',type:'application/pdf',size:10}};}},
   '@/lib/verification/supabase.js':{submitSupabaseVerification:async(user,input,file)=>{calls.push(['submit',user,input,file]);return requestId;}}
  };
@@ -78,6 +78,21 @@ function httpHarness(){
 }
 const request=(path,method='GET',headers={})=>new Request(`http://localhost${path}`,{method,headers});
 const context=(workspaceId=workspace)=>({params:Promise.resolve({workspaceId})});
+test('business document API keeps the legacy shape and validates bounded read intents',async()=>{
+ const h=httpHarness(),path=`/api/business-workspaces/${workspace}/documents`;
+ for(const query of ['?view=history&page=0','?view=history&page=10000','?view=history&receipt='+requestId,'?view=summary&page=2','?view=summary&receipt=broken','?view=summary&view=history','?actorId='+foreign]){
+  assert.equal((await h.documents.GET(request(path+query),context())).status,400);
+ }
+ assert.equal(h.calls.some(call=>Array.isArray(call)),false);
+ assert.equal((await h.documents.GET(request(path),context())).status,200);
+ assert.deepEqual(h.calls.at(-1),['preflight',actor,workspace,undefined]);
+ assert.equal((await h.documents.GET(request(path+'?view=summary&receipt='+requestId),context())).status,200);
+ assert.deepEqual(h.calls.at(-1),['preflight',actor,workspace,{receiptId:requestId}]);
+ const history=await h.documents.GET(request(path+'?view=history&page=2'),context());
+ assert.equal(history.status,200);
+ assert.equal(history.headers.get('cache-control'),'private, no-store');
+ assert.deepEqual(h.calls.at(-1),['history',actor,workspace,2]);
+});
 test('directory GET refuses unknown/duplicate params and never accepts a client actor',async()=>{
  const h=httpHarness();for(const query of ['?actorId='+foreign,'?q=a&q=b','?page=1&page=2','?role=ADMIN','?page=0'])assert.equal((await h.directory.GET(request('/api/business-directory'+query))).status,400);
  assert.equal(h.calls.some(call=>Array.isArray(call)&&call[0]==='search'),false);
@@ -87,7 +102,7 @@ test('directory GET refuses unknown/duplicate params and never accepts a client 
 test('document commands authorize owner before multipart/storage and derive exact actor/subject from verified context',async()=>{
  const h=httpHarness(),url=`/api/business-workspaces/${workspace}/documents`;
  h.config({canManage:false});assert.equal((await h.documents.POST(request(url,'POST'),context())).status,403);assert.equal(h.calls.includes('multipart'),false);assert.equal(h.calls.some(call=>Array.isArray(call)&&call[0]==='submit'),false);
- h.config({canManage:true});h.calls.length=0;assert.equal((await h.documents.POST(request(url,'POST'),context())).status,200);assert.deepEqual(h.calls.slice(0,3),['identity',['preflight',actor,workspace],'multipart']);
+ h.config({canManage:true});h.calls.length=0;assert.equal((await h.documents.POST(request(url,'POST'),context())).status,200);assert.deepEqual(h.calls.slice(0,3),['identity',['preflight',actor,workspace,{}],'multipart']);
  assert.deepEqual(h.calls[3],['submit',{id:actor},{subjectType:'BUSINESS_WORKSPACE',subjectId:workspace,verificationType:'IDENTITY',documentName:'National ID',expiresOn:''},{name:'proof.pdf',type:'application/pdf',size:10}]);
  const before=h.calls.length;assert.equal((await h.documents.GET(request(url),context('bad-workspace'))).status,400);assert.equal(h.calls.length,before+1);
  h.config({limit:false});assert.equal((await h.documents.POST(request(url,'POST'),context())).status,429);

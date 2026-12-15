@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useAccount } from '../session/provider';
 import {ApiError} from '../api/response';
@@ -9,6 +9,11 @@ export function useAccountQuery<T>(path: string, requestBody?: object) {
   const account = useAccount(), request = account.request, userId = account.session?.user.id;
   const key = `${userId || ''}:${path}:${requestBody?JSON.stringify(requestBody):''}`, sequence = useRef(0);
   const [state, setState] = useState<{ key: string; data: T | null; error: string; loading: boolean }>({ key: '', data: null, error: '', loading: true });
+  const activeKey=useRef<string|null>(null);
+  useLayoutEffect(()=>{
+    activeKey.current=key;
+    return ()=>{activeKey.current=null;};
+  },[key]);
   const read = useCallback(async (quiet = false) => {
     if (!userId) return false;
     const generation = ++sequence.current;
@@ -28,7 +33,12 @@ export function useAccountQuery<T>(path: string, requestBody?: object) {
   const refreshConfirmed = useCallback(() => read(true), [read]);
   const refresh = useCallback(async () => {await refreshConfirmed();}, [refreshConfirmed]);
   const reloadConfirmed=useCallback(()=>read(),[read]);
+  const replaceConfirmed=useCallback((data:T)=>{
+    if(!userId||activeKey.current!==key)return;
+    sequence.current++;
+    setState({key,data,error:'',loading:false});
+  },[key,userId]);
   useFocusEffect(useCallback(() => { void read(); return () => { sequence.current++; }; }, [read]));
   const data=state.key === key ? state.data : null, pending=state.key !== key || state.loading;
-  return { data, error: state.key === key ? state.error : '', loading: pending && data === null, refreshing: pending && data !== null, reload, refresh, reloadConfirmed, refreshConfirmed };
+  return { data, error: state.key === key ? state.error : '', loading: pending && data === null, refreshing: pending && data !== null, reload, refresh, reloadConfirmed, refreshConfirmed, replaceConfirmed };
 }

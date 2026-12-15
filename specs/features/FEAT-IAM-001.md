@@ -71,7 +71,10 @@ Active customer accounts can open a practice workspace with roles and records
 relevant to the work they do. A new fleet workspace can see a small fleet,
 assignments and a shipment. A driver can see a capacity report and an upcoming
 route. Brokers and enterprises can see a partner, the vehicles shared with them
-and shipment progress. Personal shipment owners and recipients can see Tracking.
+and shipment progress. Tracking-only recipients see shipment progress, including
+when selected through a legacy business workspace. Personal shipment owners can
+also see Tracking. A transporter without driving or fleet permissions does not
+see sample capacity cards.
 
 Practice is an isolated, read-only view. Its examples have no usable vehicle,
 partner, shipment or location identifiers and cannot be saved, contacted, searched

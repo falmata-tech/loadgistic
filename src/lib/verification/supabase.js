@@ -56,6 +56,17 @@ export async function getSupabaseVerificationFile(user,id){
   return data?{...data,file_path:data.storage_path}:null;
 }
 
+export async function listSupabaseMyVerificationHistory(user,options={}){
+  const client=createSupabaseAdminClient();
+  return readWindowedPage(async(offset,limit)=>{
+    const {data,error}=await client.rpc('managed_verification_history_page',{
+      actor_user_id:user.id,requested_offset:offset,requested_limit:limit
+    });
+    if(error)throw managedError('SUPABASE_VERIFICATION_HISTORY_FAILED',error);
+    return data||[];
+  },options);
+}
+
 export async function listSupabaseVerificationRequests(user,options={}){
   const client=createSupabaseAdminClient();
   const result=await readWindowedPage(async(offset,limit)=>{

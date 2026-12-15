@@ -38,7 +38,7 @@ export async function ProviderHome({requested,searchParams}:{requested?:'vehicle
   body=<FleetWorkspace searchParams={Promise.resolve(query as Record<string,string|undefined>)} basePath={tabPath.vehicles} embedded/>;
  }else{
   const initialQuery=typeof query.q==='string'?query.q.trim().slice(0,100):'';
-  body=<TransporterDirectory viewerHandle={user.username} hideExamples={user.hide_examples} key={initialQuery} initialQuery={initialQuery} signedIn/>;
+  body=<TransporterDirectory viewerHandle={user.username} hideExamples={user.hide_examples} key={JSON.stringify([user.id,initialQuery])} initialQuery={initialQuery} signedIn/>;
  }
  return <div className={styles.home} data-view={selected} data-testid="provider-home">
   {selected==='market'&&tabs.length>0?<Localized as="nav" copy={['aria-label']} aria-label="Home views" className={styles.tabs}>{tabs.map(tab=><Link key={tab.id} href={tabPath[tab.id]}><Text message={tab.label}/></Link>)}</Localized>:null}

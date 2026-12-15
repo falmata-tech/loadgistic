@@ -71,6 +71,10 @@ declare
  origin_ref text;
  destination_ref text;
  capacity_command jsonb;
+ directory jsonb;
+ first_vehicle jsonb;
+ trip jsonb;
+ preview jsonb;
  vehicle_command constant jsonb :=
    '{"make":"Isuzu","model":"Synthetic fleet","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}';
  source_metadata constant jsonb := '{"fixture_source":"loadgistic-production-pilot-v1"}';
@@ -103,33 +107,64 @@ begin
  if (public.provider_vehicle_authority_state(vehicle_a)->>'qualifiesProvider')::boolean
    or exists(select 1 from public.current_provider_vehicle_authority_rows where organization_id=fleet_id)
  then raise exception 'EXAMPLE_ENROLLMENT_GRANTED_AUTHORITY';end if;
- perform public.set_provider_vehicle_publication(owner_id,vehicle_c,'LIVE');
- if public.provider_vehicle_discovery_allows(vehicle_c) then raise exception 'UNLISTED_VEHICLE_BYPASSED_PROOF';end if;
+ insert into public.company_pages(organization_id,published,account_name) values(fleet_id,true,'Synthetic example fleet');
+ select entry into strict directory from public.transporter_directory_page('',('example-fleet-'||left(fleet_id::text,8))) entry;
+ select entry into strict first_vehicle from jsonb_array_elements(directory->'trucks') entry where entry->>'id'=vehicle_a::text;
+ if directory->>'example' is distinct from 'true' or jsonb_array_length(directory->'trucks')<>2
+  or not first_vehicle @> '{"ownership":false,"licence":false,"permission":false}'::jsonb
+  or public.public_provider_page_details(fleet_id,null)->>'directory_truck_count' is distinct from '2'
+  or public.public_provider_vehicle_visible(vehicle_a)
+ then raise exception 'EXAMPLE_PUBLIC_PROFILE_PREVIEW_CHANGED';end if;
 
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object(
    'driver_user_id',owner_id,'vehicle_id',vehicle_a,'can_manage_capacity',true,'can_manage_tracking',true));
  select id into strict origin_ref from public.place_catalog where normalized_name='addis ababa' limit 1;
  select id into strict destination_ref from public.place_catalog where normalized_name='adama' limit 1;
- capacity_command:=jsonb_build_object('vehicle_id',vehicle_a,'status','EMPTY','visibility','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
+ capacity_command:=jsonb_build_object('vehicle_id',vehicle_a,'status','EMPTY','visibility','PUBLIC','sharing_mode','PUBLIC',
+  'availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20);
  perform public.publish_provider_capacity(owner_id,capacity_command);
+ trip:=public.vehicle_trip_workspace(owner_id,vehicle_a);
+ trip:=public.vehicle_trip_workspace(owner_id,vehicle_a,trip||jsonb_build_object('legs',jsonb_build_array(jsonb_build_object(
+  'points',capacity_command->'current_route_places','inquiries',false,'reserved',0,
+  'starts',now()+interval '2 days','ends',now()+interval '3 days'))));
+ insert into public.example_capacity_route_previews(vehicle_id,organization_id,assignment_id,driver_id,plan_revision,legs)
+ values(vehicle_a,fleet_id,(trip->>'assignment')::uuid,owner_id,(trip->>'revision')::int,trip->'legs');
+ select payload into strict preview from public.public_capacity_page(jsonb_build_object('vehicle_ids',jsonb_build_array(vehicle_a),'example_itineraries',true));
+ if not public.capacity_example_account(fleet_id,null) or preview->>'example_itinerary' is distinct from 'true'
+  or jsonb_array_length(preview->'planned_legs') is distinct from 1
+ then raise exception 'EXAMPLE_DISPATCH_PREVIEW_CHANGED';end if;
+ perform public.set_provider_capacity_sharing(owner_id,vehicle_a,'PRIVATE');
+ if exists(select from public.example_market_vehicle_ids() as exposed where exposed.vehicle_id=vehicle_a)
+  or exists(select from public.authored_example_route_snapshots() as exposed where exposed.vehicle_id=vehicle_a)
+ then raise exception 'PRIVATE_EXAMPLE_CAPACITY_PREVIEW_EXPOSED';end if;
+ perform public.set_provider_vehicle_publication(owner_id,vehicle_c,'LIVE');
+ if public.provider_vehicle_discovery_allows(vehicle_c) or loadgistic_identity.example_fleet_preview_allows(vehicle_a)
+  or loadgistic_identity.example_fleet_preview_allows(vehicle_c) then raise exception 'UNLISTED_VEHICLE_BYPASSED_PROOF';end if;
+
+ perform public.publish_provider_capacity(owner_id,capacity_command||'{"visibility":"PRIVATE","sharing_mode":"PRIVATE"}'::jsonb);
  if public.capacity_sharing_mode(vehicle_a) <> 'PRIVATE' then raise exception 'EXAMPLE_ENROLLMENT_CHANGED_SHARING';end if;
 
  if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'UNLISTED_LIVE_VEHICLE_ALLOWED';end if;
  update public.vehicles set publication_status='DRAFT' where id=vehicle_c;
+ update public.organizations set public_visibility='PRIVATE' where id=fleet_id;
+ if loadgistic_identity.example_fleet_preview_allows(vehicle_a) then raise exception 'PRIVATE_PROFILE_PREVIEW_ALLOWED';end if;
+ update public.organizations set public_visibility='PUBLIC' where id=fleet_id;
  update public.organizations set content_hidden=true where id=fleet_id;
- if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'HIDDEN_EXAMPLE_FLEET_ALLOWED';end if;
+ if loadgistic_identity.example_fleet_preview_allows(vehicle_a) then raise exception 'HIDDEN_EXAMPLE_FLEET_ALLOWED';end if;
  update public.organizations set content_hidden=false,review_workspace=true where id=fleet_id;
- if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'REVIEW_EXAMPLE_FLEET_ALLOWED';end if;
+ if loadgistic_identity.example_fleet_preview_allows(vehicle_a) then raise exception 'REVIEW_EXAMPLE_FLEET_ALLOWED';end if;
  update public.organizations set review_workspace=false where id=fleet_id;
  delete from public.organization_members where organization_id=fleet_id and user_id=owner_id;
  insert into public.organization_members(user_id,organization_id,membership_role) values(replacement_owner,fleet_id,'OWNER');
- if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'REPLACEMENT_OWNER_INHERITED_EXAMPLE_ENROLLMENT';end if;
+ if loadgistic_identity.example_fleet_preview_allows(vehicle_a) then raise exception 'REPLACEMENT_OWNER_INHERITED_EXAMPLE_ENROLLMENT';end if;
  if exists (
   select 1 from unnest(array['anon','authenticated','service_role']) role_name
   where has_table_privilege(role_name,'loadgistic_identity.example_fleet_vehicles','SELECT,INSERT,UPDATE,DELETE')
     or has_function_privilege(role_name,'loadgistic_identity.example_fleet_can_publish(uuid)','EXECUTE')
+    or has_function_privilege(role_name,'loadgistic_identity.example_fleet_preview_allows(uuid)','EXECUTE')
  ) then raise exception 'APPLICATION_ROLE_CAN_MANAGE_EXAMPLE_ENROLLMENT';end if;
+ raise notice 'PASS: public sample rows preserve a real proof denial and obey preview scope and privacy';
 end $example_fleet$;
 rollback;

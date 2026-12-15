@@ -12,16 +12,16 @@ declare definition text; source text; before_source text; start_at integer; end_
  marker constant text:='), providers as materialized (';
 begin
  select pg_get_functiondef(oid),prosrc into strict definition,source
- from pg_proc where oid='public.transporter_directory_page(text,text)'::regprocedure;
+ from pg_proc where oid='public.transporter_directory_page(text,text,integer)'::regprocedure;
  -- Both bodies include current account model and vehicle authority output.
  -- Only the original candidate prefilter differs between the two.
- if encode(sha256(convert_to(source,'UTF8')),'hex')<>'391edba4362f6866811075912d52d511c6b8a460e7d23580dbd16bb26048245f'
+ if encode(sha256(convert_to(source,'UTF8')),'hex')<>'affc2114e9f050f591ecf16b078d6f6e4cf163dce9131c0bcb2d75dd6deae307'
  then raise exception 'DIRECTORY347_TEST_REQUIRES_INSTALLED_MIGRATION';end if;
  start_at:=strpos(source,'with provider_candidates as materialized (');end_at:=strpos(source,marker);
  if start_at=0 or end_at<=start_at then raise exception 'DIRECTORY347_TEST_BASELINE_DRIFT';end if;
  before_source:=left(source,start_at-1)||'with providers as materialized ('||substring(source from end_at+length(marker));
  before_source:=replace(before_source,'from provider_candidates ledger cross join lateral','from public.account_public_handles ledger cross join lateral');
- if encode(sha256(convert_to(before_source,'UTF8')),'hex')<>'f513d21362f5eaa9a0e87cfb1c96d68d1da93ffafd193f3f60e1c4d3c0eb3447'
+ if encode(sha256(convert_to(before_source,'UTF8')),'hex')<>'f4580bff1524282fe6861c0447d7c6475dc3641cdd6a445247b942cd1ea124bb'
  then raise exception 'DIRECTORY347_TEST_ORIGINAL_SOURCE_DRIFT';end if;
  definition:=replace(definition,source,before_source);
  definition:=replace(definition,'FUNCTION public.transporter_directory_page(','FUNCTION pg_temp.directory_before347(');
@@ -83,7 +83,7 @@ begin
   select coalesce(jsonb_agg(value order by n),'[]'::jsonb) into current_rows
    from public.transporter_directory_page(cursor_handle,'') with ordinality as q(value,n);
   select coalesce(jsonb_agg(value order by n),'[]'::jsonb) into prior_rows
-   from pg_temp.directory_before347(cursor_handle,'') with ordinality as q(value,n);
+   from pg_temp.directory_before347(cursor_handle,'',40) with ordinality as q(value,n);
   if current_rows is distinct from prior_rows then raise exception 'DIRECTORY347_PAGE_FIELDS_OR_ORDER_CHANGED';end if;
   exit when jsonb_array_length(current_rows)=0;
   if jsonb_array_length(current_rows)>40 then raise exception 'DIRECTORY347_PAGE_LIMIT_CHANGED';end if;
@@ -102,6 +102,32 @@ begin
  raise notice 'DIRECTORY347_RESULT pages=% fixtures=89 eligible=81 private_stale_reservations=251 complete=true parity=true',pages;
 end $parity$;
 
+do $bounded$
+declare cursor_handle text; row jsonb; rows_in_page integer; pages integer:=0;
+ seen text[]:=array[]::text[]; expected text[];
+begin
+ select cursor_start into strict cursor_handle from directory347_cohort;
+ select array_agg(handle order by handle) into expected from directory347_fixtures where eligible;
+ loop
+  rows_in_page:=0;
+  for row in select * from public.transporter_directory_page(cursor_handle,'',12) loop
+   if row->>'handle'<=cursor_handle then raise exception 'DISCOVERY_PAGE_CURSOR_REGRESSED';end if;
+   cursor_handle:=row->>'handle';
+   if cursor_handle=any(expected) then seen:=array_append(seen,cursor_handle);end if;
+   rows_in_page:=rows_in_page+1;
+  end loop;
+  if rows_in_page>12 then raise exception 'DISCOVERY_PAGE_CAP_EXCEEDED';end if;
+  exit when rows_in_page<12;
+  pages:=pages+1;
+  if pages>20 then raise exception 'DISCOVERY_PAGING_DID_NOT_TERMINATE';end if;
+ end loop;
+ if seen is distinct from expected then raise exception 'DISCOVERY_PAGE_DROPPED_ELIGIBLE_PROVIDER';end if;
+ if has_function_privilege('anon','public.transporter_directory_page(text,text,integer)','execute')
+  or has_function_privilege('authenticated','public.transporter_directory_page(text,text,integer)','execute')
+  or not has_function_privilege('service_role','public.transporter_directory_page(text,text,integer)','execute')
+ then raise exception 'DISCOVERY_PAGE_WRONG_ROLE';end if;
+end $bounded$;
+
 do $targeted$
 declare fixture record; current_rows jsonb; prior_rows jsonb; role_name text;
 begin
@@ -111,8 +137,8 @@ begin
   where not f.eligible or f.handle in (c.cursor_start||'public-001-current',
    c.cursor_start||'public-041',c.cursor_start||'public-081')
  loop
-  select coalesce(jsonb_agg(value),'[]'::jsonb) into current_rows from public.transporter_directory_page('',fixture.handle) value;
-  select coalesce(jsonb_agg(value),'[]'::jsonb) into prior_rows from pg_temp.directory_before347('',fixture.handle) value;
+  select coalesce(jsonb_agg(value),'[]'::jsonb) into current_rows from public.transporter_directory_page('',fixture.handle,12) value;
+  select coalesce(jsonb_agg(value),'[]'::jsonb) into prior_rows from pg_temp.directory_before347('',fixture.handle,12) value;
   if current_rows is distinct from prior_rows or jsonb_array_length(current_rows)<>(case when fixture.eligible then 1 else 0 end)
    then raise exception 'DIRECTORY347_EXACT_HANDLE_AUTHORITY_CHANGED';end if;
  end loop;

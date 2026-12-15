@@ -648,24 +648,29 @@ async function featuredExampleMapHref(candidate){
 export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideExamples=false}={}){
   const featureDate=String(date||'');const theme=FEATURED_PROVIDER_DAY;const sponsorGroup=regionalExpoGroupForDate(featureDate);
   const client=createSupabaseAdminClient();
-  const [dayResult,providerRows]=await Promise.all([
+  const [dayResult,{data:placements,error:placementError}]=await Promise.all([
     client.from('featured_provider_days').select('id,feature_date,expo_group_key,public_headline,public_introduction,tiktok_url,tiktok_broadcast_status,schedule_mode,schedule_config_json,manual_schedule_json,target_count,status').eq('feature_date',featureDate).eq('status','PUBLISHED').maybeSingle(),
-    readFeaturedRows(()=>client.rpc('public_featured_provider_candidates',{requested_region_codes:PROVIDER_REGIONS.map(region=>region.code)}),
-      'SUPABASE_PUBLIC_FEATURED_FAILED')
+    client.from('sponsor_placements').select('sponsor_id,position,artwork_key').eq('expo_group_key',sponsorGroup.key).eq('active',true).lte('starts_on',featureDate).gte('ends_on',featureDate).order('position').limit(5)
   ]);
   if(dayResult.error)throw new Error('SUPABASE_PUBLIC_FEATURED_FAILED',{cause:dayResult.error});
-  const providers=providerRows.map(row=>decorateFeaturedCandidate(row.payload||row));
-  const providerByKey=new Map(providers.map(provider=>[featuredProviderKey(provider),provider]));
-  const {data:placements,error:placementError}=await client.from('sponsor_placements').select('sponsor_id,position,artwork_key').eq('expo_group_key',sponsorGroup.key).eq('active',true).lte('starts_on',featureDate).gte('ends_on',featureDate).order('position').limit(5);
   if(placementError)throw new Error('SUPABASE_PUBLIC_SPONSORS_FAILED',{cause:placementError});
-  const sponsorIds=(placements||[]).map(item=>item.sponsor_id);const sponsorResult=sponsorIds.length?await client.from('sponsors').select('id,sponsor_kind,provider_organization_id,provider_profile_id,business_name,description,website_url,phone').in('id',sponsorIds).eq('active',true):{data:[],error:null};
+  const day=dayResult.data,sponsorIds=(placements||[]).map(item=>item.sponsor_id);
+  const [sponsorResult,slotsResult]=await Promise.all([
+    sponsorIds.length?client.from('sponsors').select('id,sponsor_kind,provider_organization_id,provider_profile_id,business_name,description,website_url,phone').in('id',sponsorIds).eq('active',true):{data:[],error:null},
+    day?client.from('featured_provider_slots').select('slot_position,provider_organization_id,provider_profile_id,vehicle_id,driver_user_id').eq('day_id',day.id).order('slot_position'):{data:[],error:null}
+  ]);
   if(sponsorResult.error)throw new Error('SUPABASE_PUBLIC_SPONSORS_FAILED',{cause:sponsorResult.error});
-  const sponsorById=new Map((sponsorResult.data||[]).map(sponsor=>[sponsor.id,sponsor]));const sponsoredProviders=[];
-  const day=dayResult.data;
-  const slotsResult=day?await client.from('featured_provider_slots').select('slot_position,provider_organization_id,provider_profile_id,vehicle_id,driver_user_id').eq('day_id',day.id).order('slot_position'):{data:[],error:null};
   if(slotsResult.error)throw new Error('SUPABASE_PUBLIC_FEATURED_SLOTS_FAILED',{cause:slotsResult.error});
   const slots=slotsResult.data||[];
-  const exampleScope=hideExamples?[...slots,...[...sponsorById.values()].filter(sponsor=>sponsor.sponsor_kind==='TRANSPORTER')]:slots;
+  const sponsors=sponsorResult.data||[],transporterSponsors=sponsors.filter(sponsor=>sponsor.sponsor_kind==='TRANSPORTER');
+  const sponsorById=new Map(sponsors.map(sponsor=>[sponsor.id,sponsor]));const sponsoredProviders=[];
+  const providerRows=slots.length||transporterSponsors.length
+    ?await readFeaturedRows(()=>client.rpc('public_featured_provider_candidates',{requested_region_codes:PROVIDER_REGIONS.map(region=>region.code)}),
+      'SUPABASE_PUBLIC_FEATURED_FAILED')
+    :[];
+  const providers=providerRows.map(row=>decorateFeaturedCandidate(row.payload||row));
+  const providerByKey=new Map(providers.map(provider=>[featuredProviderKey(provider),provider]));
+  const exampleScope=hideExamples?[...slots,...transporterSponsors]:slots;
   const exampleKeys=await exampleFeaturedProviderKeys(client,exampleScope,providerByKey);
   const hiddenKeys=hideExamples?exampleKeys:new Set();
   const exampleMaps=new Map(hideExamples?[]:await Promise.all([...exampleKeys].map(async key=>[

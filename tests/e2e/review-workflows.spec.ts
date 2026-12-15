@@ -254,8 +254,8 @@ test('independent content holds survive rating decisions and revoked Trust canno
     for(const privateValue of [...reviewIds,noteA,noteB,controlNote])expect(JSON.stringify(data)).not.toContain(privateValue);
     operation='PUBLIC_PAGE_NAVIGATION';const document=await page.goto(`/providers/${handle}`,{waitUntil:'domcontentloaded'});expect(document?.status()).toBe(200);
     operation='PUBLIC_VISIBLE_RATING';
-    await auditOpenRecordTask(page,'About this transporter','About');
-    const about=page.getByRole('dialog',{name:'About this transporter',exact:true});
+    await auditOpenRecordTask(page,'Verified shipment reviews','Shipment ratings');
+    const about=page.getByRole('dialog',{name:'Verified shipment reviews',exact:true});
     await expect(about.getByRole('heading',{name:'Verified shipment reviews',exact:true})).toBeVisible();
     const summary=about.locator('.provider-profile-rating');
     await expect(summary.locator('strong')).toHaveText(`${average} / 5`);

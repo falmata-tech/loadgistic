@@ -39,6 +39,7 @@ declare owner_a uuid:=gen_random_uuid();owner_b uuid:=gen_random_uuid();provider
  fixture_label text;fixture_owner uuid;fact_kind text;review_status text;category text;truck uuid;source_id uuid;
  source_a uuid;source_b uuid;permission_source uuid;licence_source uuid;permission_review uuid;licence_review uuid;
  context_a text;context_b text;source_revision text;command jsonb;valid_command jsonb;context jsonb;
+ expected_history uuid[];first_history_page uuid[];last_history_page uuid[];
  today date:=(now() at time zone 'Africa/Addis_Ababa')::date;source_expiry date;expiry_value text;staff_state text;
 begin
  actor_ids:=array[owner_a,owner_b,staff_id];source_expiry:=today+30;
@@ -89,6 +90,28 @@ begin
  select f.source_id into strict source_b from authority_command_fixture f where f.label='swap-b';
  select f.source_id into strict permission_source from authority_command_fixture f where f.label='permission';
  select f.source_id into strict licence_source from authority_command_fixture f where f.label='licence';
+
+ select array_agg(r.id order by r.submitted_at desc,r.id) into expected_history from public.verification_requests r where r.submitted_by=owner_a;
+ select array_agg((p.payload->>'id')::uuid order by p.position) into first_history_page
+  from public.managed_verification_history_page(owner_a,0,2) with ordinality p(payload,total_count,position)
+  where p.total_count=3 and not (p.payload ?| array['storage_path','file_path','submitted_by','reviewer_name','original_name']);
+ select array_agg((p.payload->>'id')::uuid order by p.position) into last_history_page
+  from public.managed_verification_history_page(owner_a,2,2) with ordinality p(payload,total_count,position)
+  where p.total_count=3;
+ if cardinality(first_history_page) is distinct from 2 or cardinality(last_history_page) is distinct from 1
+  or (first_history_page||last_history_page) is distinct from expected_history
+  or exists(select 1 from public.managed_verification_history_page(owner_a,3,2))
+  or exists(select 1 from public.managed_verification_history_page(owner_b,0,50) p where (p.payload->>'id')::uuid=any(expected_history))
+ then raise exception 'MANAGED_VERIFICATION_HISTORY_PAGE_SCOPE_OR_ORDER_CHANGED';end if;
+ if has_function_privilege('anon','public.managed_verification_history_page(uuid,integer,integer)','EXECUTE')
+  or has_function_privilege('authenticated','public.managed_verification_history_page(uuid,integer,integer)','EXECUTE')
+  or not has_function_privilege('service_role','public.managed_verification_history_page(uuid,integer,integer)','EXECUTE')
+ then raise exception 'MANAGED_VERIFICATION_HISTORY_PAGE_WRONG_EXECUTE_SCOPE';end if;
+ begin
+  perform public.managed_verification_history_page(staff_id,0,2);
+  raise exception 'STAFF_ROLE_ENTERED_PERSONAL_VERIFICATION_HISTORY';
+ exception when raise_exception then if sqlerrm<>'FORBIDDEN' then raise;end if;end;
+
  context_a:=public.managed_provider_authority_review_context(staff_id,array[source_a])->0->>'contextRevision';
  context_b:=public.managed_provider_authority_review_context(staff_id,array[source_b])->0->>'contextRevision';
  if context_a is null or context_b is null or context_a=context_b then raise exception 'DISTINCT_APPROVED_SOURCE_CONTEXTS_REQUIRED';end if;

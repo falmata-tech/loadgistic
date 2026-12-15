@@ -45,6 +45,7 @@ export function TransporterDirectory(props:TransporterDirectoryProps){
 
 function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryWorkspace}:TransporterDirectoryProps){
  const focused=useIsFocused(),{request,session,reload,busy:restoringAccount}=useAccount();
+ const connectionWorkspaceId=discoveryWorkspace?.id,connectionRevision=discoveryWorkspace?.membershipRevision;
  const examples=useDiscoveryExampleVisibility(session?session.user.hideExamples===true:undefined,guestExampleVisibility,async hidden=>{
   const result=await request('/api/account/example-visibility',{hideExamples:hidden}) as {hideExamples?:boolean}|null;
   if(result?.hideExamples!==hidden)throw Error('Unconfirmed preference');
@@ -66,6 +67,8 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
  const wide=workspaceWidth>=690;
  const paneWidth=wide?Math.min(450,Math.round(workspaceWidth*.43)):undefined;
  useFocusEffect(useCallback(()=>{
+  const connectionScope=connectionWorkspaceId&&connectionRevision!==undefined
+   ?{id:connectionWorkspaceId,membershipRevision:connectionRevision}:undefined;
   resume();
   let inFlight:AbortController|undefined;
   const load=async()=>{
@@ -77,7 +80,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
      const result=await fetch(apiOrigin+path,{signal:ctrl.signal,credentials:'omit',cache:'no-store'});
      if(!result.ok)throw new DiscoveryReadError(result.status);
      return result.json();
-    },discoveryWorkspace,path=>readMobileDiscoveryConnections(path,request)));
+    },connectionScope,path=>readMobileDiscoveryConnections(path,request)));
     if(inFlight===ctrl){setRows(items);setState('ready');}
    }catch(failure){
     if(inFlight===ctrl){
@@ -88,9 +91,9 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   };
   retryLoad.current=()=>void load();
   void load();
-  const subscription=AppState.addEventListener('change',state=>{if(state==='active'&&discoveryWorkspace)void load();});
+  const subscription=AppState.addEventListener('change',state=>{if(state==='active'&&connectionScope)void load();});
   return()=>{retryLoad.current=null;const previous=inFlight;inFlight=undefined;previous?.abort();subscription.remove();};
- },[handle,resume,discoveryWorkspace,request]));
+ },[handle,resume,connectionWorkspaceId,connectionRevision,request]));
  const [draft,setDraft]=useState<DirectoryFilters|null>(null),[field,setField]=useState<DirectoryFilterKey|null>(null);
  const filterOpen=draft!==null;
  const filterTrigger=useRef<View>(null),resultsTrigger=useRef<View>(null),search=useRef<TextInput>(null),filterWasOpen=useRef(false);

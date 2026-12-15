@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {loadFeaturedTruckCandidates,readFeaturedRows} from '../src/lib/featured-truck-candidates.js';
 
 function fixture(count, failTable='') {
@@ -100,4 +101,45 @@ test('the Featured editor loads eligible vehicles without running public map pro
  assert.deepEqual(rows.map(row=>row.vehicle_id),f.tables.vehicles.map(vehicle=>vehicle.id));
  assert.ok(rows.every(row=>row.eligible&&row.regular_signal===null&&!row.public_capacity_available));
  assert.ok(f.requests.every(request=>request.table!=='regular_signals'&&request.table!=='capacities'));
+});
+
+test('the public Featured programme reads provider candidates only when a slot or transporter placement can use them',async()=>{
+ const source=readFileSync(new URL('../src/lib/repository/supabase.js',import.meta.url),'utf8');
+ const entry=source.match(/export (async function getSupabaseDailyFeaturedTrucks\([^]*?\n\})/)?.[1];
+ assert.ok(entry);
+ const date='2026-12-15';
+ for(const kind of [null,'ADVERTISER','TRANSPORTER','SLOT']){
+  const calls=[];
+  const sponsor={id:'sponsor',sponsor_kind:kind,business_name:'Sample advertiser'};
+  const rows={
+   featured_provider_days:kind==='SLOT'?{id:'day'}:null,
+   featured_provider_slots:kind==='SLOT'?[{provider_profile_id:'profile'}]:[],
+   sponsor_placements:kind==='ADVERTISER'||kind==='TRANSPORTER'?[{sponsor_id:sponsor.id}]:[],
+   sponsors:[sponsor],
+  };
+  const client={
+   from(table){
+    const query={then(resolve){return Promise.resolve({data:rows[table],error:null}).then(resolve);}};
+    for(const method of ['select','eq','lte','gte','order','limit','maybeSingle','in'])query[method]=()=>query;
+    return query;
+   },
+   rpc(name){
+    calls.push(name);
+    return {range:async()=>({data:[],error:null})};
+   },
+  };
+  const schedule={config:{},entries:[]};
+  const dependencies={
+   FEATURED_PROVIDER_DAY:{label:'Featured'},PROVIDER_REGIONS:[],DEFAULT_FEATURED_SCHEDULE_CONFIG:{},
+   createSupabaseAdminClient:()=>client,regionalExpoGroupForDate:()=>({key:'region'}),readFeaturedRows,
+   featuredProviderKey:row=>row.provider_profile_id,
+   exampleFeaturedProviderKeys:async()=>new Set(),buildFeaturedDaySchedule:()=>schedule,
+   featuredSchedule:()=>schedule,assignFeaturedSponsors:value=>value,
+  };
+  const read=new Function(...Object.keys(dependencies),entry+'\nreturn getSupabaseDailyFeaturedTrucks;')(...Object.values(dependencies));
+  const result=await read(date,{hideExamples:true});
+  assert.deepEqual(calls,kind==='TRANSPORTER'||kind==='SLOT'?['public_featured_provider_candidates']:[],kind);
+  assert.equal(result.sponsored_providers.length,kind==='ADVERTISER'?1:0,kind);
+  assert.equal(result.published,kind==='SLOT',kind);
+ }
 });
