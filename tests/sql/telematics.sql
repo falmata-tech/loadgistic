@@ -37,7 +37,7 @@ do $test$
 declare owner_id uuid:=gen_random_uuid();other_owner uuid:=gen_random_uuid();employee uuid:=gen_random_uuid();admin_id uuid:=gen_random_uuid();
  org_id uuid:=gen_random_uuid();other_org uuid:=gen_random_uuid();gateway_id uuid:=gen_random_uuid();real_gateway uuid:=gen_random_uuid();
  digest text:=encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex');real_digest text:=encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex');
- truck uuid;other_truck uuid;replacement uuid;device uuid;real_device uuid;revision text;selection_revision text;capacity_id uuid;
+ truck uuid;other_truck uuid;replacement uuid;device uuid;real_device uuid;revision text;selection_revision text;capacity_id uuid;ownership_request uuid;
  result jsonb;command jsonb;fix jsonb;rows jsonb;job jsonb;step jsonb;engine_command jsonb;published jsonb;old_assignment uuid;nearby_place jsonb;
  stamp timestamptz;nonce uuid:=gen_random_uuid();location_time timestamptz;broker_actor uuid:=gen_random_uuid();broker_workspace uuid;connection_id uuid;
 begin
@@ -79,6 +79,18 @@ begin
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.76,'location_precision_km',20,
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',(select id from place_catalog where name='Sebeta' limit 1)),jsonb_build_object('place_ref',(select id from place_catalog where name='Alem Gena' limit 1))));
  capacity_id:=publish_provider_capacity(owner_id,command);
+ if provider_vehicle_discovery_allows(truck)
+  or exists(select 1 from public_capacity_page(jsonb_build_object('capacity_id',capacity_id)))
+ then raise exception 'UNREVIEWED_GPS_VEHICLE_VISIBLE';end if;
+ ownership_request:=public.submit_managed_verification(owner_id,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',truck,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic ownership','storage_path','supabase://verification/verification/telematics-'||truck||'.pdf',
+  'original_name','synthetic.pdf','mime_type','application/pdf'));
+ perform public.review_managed_verification(admin_id,ownership_request,'APPROVED','Synthetic ownership document reviewed.');
+ perform public.confirm_provider_vehicle_authority(admin_id,ownership_request,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Matched ownership to the exact GPS vehicle.',
+  'context_revision',public.managed_provider_authority_review_context(admin_id,array[ownership_request])->0->>'contextRevision'));
+ if not provider_vehicle_discovery_allows(truck) then raise exception 'REVIEWED_GPS_VEHICLE_REMAINS_PRIVATE';end if;
  perform register_telematics_gateway(admin_id,gateway_id,'Synthetic test gateway',digest,true);
  perform register_telematics_gateway(admin_id,real_gateway,'Unverified real test gateway',real_digest,false);
  command:=jsonb_build_object('gatewayId',gateway_id,'gatewayDeviceId',151,'imei','990000000000151','protocol','gt06','protocolDeviceId','990000000000151',

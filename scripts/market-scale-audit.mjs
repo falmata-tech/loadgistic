@@ -16,6 +16,8 @@ if(!Number.isInteger(requested)||requested<5000||requested>10000){
 // happens after every timed gate so instrumentation cannot improve or slow a result.
 const diagnostics=process.env.MARKET_SCALE_DIAGNOSTICS||'';
 const fixtureVehiclePrefix='LG-VEH-SCALE-';
+const fixtureReviewerEmail='scale-reviewer@loadgistic.example.invalid';
+const fixtureProofPrefix='synthetic/scale-vehicle-authority/';
 const overviewQuery=`'${JSON.stringify({q:fixtureVehiclePrefix.toLowerCase(),viewport:[38,8,40,10]})}'::jsonb`;
 const planQueries={
  overview:['public_capacity_clusters',overviewQuery],
@@ -114,13 +116,47 @@ begin
 end $fixture$;
 
 insert into public.vehicles(
-  id,organization_id,label,category,make,model,cargo_configuration,plate,active,platform_number,publication_status
+  id,organization_id,label,category,make,model,cargo_configuration,plate,use_basis,active,platform_number,publication_status
 )
 select
   md5('loadgistic-scale-vehicle-'||series)::uuid,owner.organization_id,
   'Scale truck '||series,'Cargo van','Scale','Local','Cargo van',
-  'SCALE-'||lpad(series::text,5,'0'),true,'${fixtureVehiclePrefix}'||lpad(series::text,5,'0'),'LIVE'
+  'SCALE-'||lpad(series::text,5,'0'),'OWNED',true,'${fixtureVehiclePrefix}'||lpad(series::text,5,'0'),'LIVE'
 from generate_series(1,:scale_count) series cross join scale_owner owner;
+
+do $unreviewed$
+begin
+ if public.provider_vehicle_discovery_allows(md5('loadgistic-scale-vehicle-1')::uuid)
+ then raise exception 'SCALE_UNREVIEWED_FLEET_VEHICLE_EXPOSED';end if;
+end $unreviewed$;
+
+-- The bulk workload measures the real per-vehicle proof predicate. These exact
+-- synthetic reviews are isolated to generated trucks and the outer rollback.
+insert into auth.users(id,email,raw_user_meta_data)
+ values(md5('${fixtureReviewerEmail}')::uuid,'${fixtureReviewerEmail}','{}');
+update public.profiles set role='ADMIN',active=true where id=md5('${fixtureReviewerEmail}')::uuid;
+
+with scale_proofs as (
+ insert into public.verification_requests(subject_type,subject_id,verification_type,document_name,
+  storage_path,original_name,mime_type,status,submitted_by,reviewed_by,reviewed_at)
+ select 'VEHICLE',vehicle.id,'VEHICLE_OWNERSHIP','Synthetic scale-test ownership',
+  '${fixtureProofPrefix}'||vehicle.id,'synthetic.pdf','application/pdf','APPROVED',owner.owner_user_id,
+  md5('${fixtureReviewerEmail}')::uuid,now()
+ from generate_series(1,:scale_count) series cross join scale_owner owner
+ join public.vehicles vehicle on vehicle.id=md5('loadgistic-scale-vehicle-'||series)::uuid
+ returning id,subject_id
+)
+insert into public.provider_vehicle_authority_reviews(source_request_id,vehicle_id,vehicle_identity_digest,
+ organization_id,fact_kind,reviewed_by,review_note)
+select proof.id,vehicle.id,public.provider_vehicle_authority_identity(vehicle),vehicle.organization_id,
+ 'OWNERSHIP',md5('${fixtureReviewerEmail}')::uuid,'Synthetic exact ownership for the rollback-only scale test.'
+from scale_proofs proof join public.vehicles vehicle on vehicle.id=proof.subject_id;
+
+do $reviewed$
+begin
+ if not public.provider_vehicle_discovery_allows(md5('loadgistic-scale-vehicle-1')::uuid)
+ then raise exception 'SCALE_REVIEWED_FLEET_VEHICLE_HIDDEN';end if;
+end $reviewed$;
 
 insert into public.vehicle_capacity_sharing(vehicle_id,mode)
 select md5('loadgistic-scale-vehicle-'||series)::uuid,'PUBLIC'
@@ -178,6 +214,8 @@ analyze public.drivers;
 analyze public.organization_members;
 analyze public.driver_vehicle_assignments;
 analyze public.vehicle_capacity_sharing;
+analyze public.verification_requests;
+analyze public.provider_vehicle_authority_reviews;
 
 create temporary table scale_timing_failures(message text) on commit drop;
 create temporary table scale_audit_cursor(stamp timestamptz,id uuid) on commit drop;
@@ -392,6 +430,10 @@ select 'LOADGISTIC_SCALE_REMAINING='||count(*)
 from public.vehicles where platform_number like '${fixtureVehiclePrefix}%';
 select 'LOADGISTIC_SCALE_DRIVERS_REMAINING='||count(*)
 from auth.users where email like 'scale-driver-%@example.invalid';
+select 'LOADGISTIC_SCALE_PROOFS_REMAINING='||count(*)
+from public.verification_requests where storage_path like '${fixtureProofPrefix}%';
+select 'LOADGISTIC_SCALE_REVIEWER_REMAINING='||count(*)
+from auth.users where email='${fixtureReviewerEmail}';
 
 \if :scale_timing_failed
 do $$ begin raise exception 'SCALE_TIMING_LIMIT_EXCEEDED';end $$;
@@ -415,13 +457,15 @@ if(diagnostics){
 }
 for(const line of combined.split(/\r?\n/).filter(line=>line.includes('LOADGISTIC_DIRECTORY_SCALE_')||line.includes('LOADGISTIC_EXAMPLE_FUTURE_PREVIEW')))process.stdout.write(line.trim()+'\n');
 if(result.status!==0){
- const timings=combined.split(/\r?\n/).filter(line=>/^(?:SCALE_.*TOO_SLOW|LOADGISTIC_SCALE_(?:DRIVERS_)?REMAINING=|NOTICE: +LOADGISTIC_(?:OVERVIEW|UNSCOPED_SCALE|SCALE)_RESULT)/.test(line));
+ const timings=combined.split(/\r?\n/).filter(line=>/^(?:SCALE_.*TOO_SLOW|LOADGISTIC_SCALE_(?:(?:DRIVERS|PROOFS|REVIEWER)_)?REMAINING=|NOTICE: +LOADGISTIC_(?:OVERVIEW|UNSCOPED_SCALE|SCALE)_RESULT)/.test(line));
  throw new Error(`POSTGRES_SCALE_AUDIT_FAILED:\n${timings.join('\n')}\n${(result.stderr||'').split(/\r?\n/).filter(line=>/^(ERROR|FATAL|CONTEXT):/.test(line)).slice(-5).join('\n')||result.error?.code||result.signal||result.status}`);
 }
 if(!/LOADGISTIC_SCALE_RESULT/.test(combined))throw new Error('POSTGRES_SCALE_RESULT_MISSING');
 if(!/LOADGISTIC_UNSCOPED_SCALE_RESULT/.test(combined))throw new Error('POSTGRES_UNSCOPED_SCALE_RESULT_MISSING');
 if(!/LOADGISTIC_SCALE_REMAINING=0/.test(combined))throw new Error('POSTGRES_SCALE_ROLLBACK_FAILED');
 if(!/LOADGISTIC_SCALE_DRIVERS_REMAINING=0/.test(combined))throw new Error('POSTGRES_SCALE_DRIVER_ROLLBACK_FAILED');
+if(!/LOADGISTIC_SCALE_PROOFS_REMAINING=0/.test(combined))throw new Error('POSTGRES_SCALE_PROOF_ROLLBACK_FAILED');
+if(!/LOADGISTIC_SCALE_REVIEWER_REMAINING=0/.test(combined))throw new Error('POSTGRES_SCALE_REVIEWER_ROLLBACK_FAILED');
 const planStart=combined.indexOf('[\n');
 if(planStart>=0){
  const planEnd=combined.indexOf('\n]',planStart);

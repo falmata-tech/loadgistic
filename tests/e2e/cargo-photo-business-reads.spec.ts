@@ -7,6 +7,7 @@ import {createAuditUser,acceptAuditContentPolicy,auditDeleteVehicles,auditFleetP
 import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {localSupportLogin} from './provider-support-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
+import {localFleetPublication} from './provider-publication-helper';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
@@ -204,6 +205,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
  const providerCallback='+12025550181',driverCallback='+12025550182',privatePhone='+12025550183';
  const owned:Owned={providerId:'',organizationId:'',driverId:'',vehicleId:'',ownerId:'',staffId:'',workspaceId:'',connectionId:'',grantId:'',photoId:''};
  const contexts:BrowserContext[]=[],businessContexts:BrowserContext[]=[];let primary:unknown=null,cleanup:unknown=null;
+ let publication:ReturnType<typeof localFleetPublication>|undefined;
  let lastWorkflowStage='SETUP';
  const manifest=()=>{if(!['CLEANUP','CLEAN','CLEANUP_FAILED'].includes(stage))lastWorkflowStage=stage;writeFileSync(info.outputPath('cargo-photo-owned.json'),JSON.stringify({nonce,stage,lastWorkflowStage,owned},null,2),{mode:0o600});};
  let stage='SETUP';manifest();
@@ -211,6 +213,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   extraHTTPHeaders:{'x-forwarded-for':`127.0.0.${240+contexts.length}`}});contexts.push(context);return context.newPage();};
  try{
   const provider=await auditFleetProvider(db,'photo-read');owned.providerId=provider.id;owned.organizationId=provider.organization_id;manifest();
+  publication=localFleetPublication(db,provider);
   owned.ownerId=checked(await createAuditUser(db,{email:`photo-owner-${nonce}@loadgistic.local`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Photo owner',full_name:'Photo owner'}).eq('id',owned.ownerId));
   owned.staffId=checked(await createAuditUser(db,{email:`photo-staff-${nonce}@loadgistic.local`,email_confirm:true})).user.id;manifest();
@@ -226,6 +229,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   checked(await db.from('company_pages').update({published:true,contact_phone:providerCallback,show_contact_phone:true}).eq('organization_id',owned.organizationId));
   const vehicle=await createProviderVehicle(provider,{useBasis:'OWNED',make:'Isuzu',model:'Photo test',plate:`PIC-${nonce}`,
    cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false});owned.vehicleId=vehicle.id;manifest();
+  await publication.confirmOwnership(owned.vehicleId);
   owned.driverId=checked(await createAuditUser(db,{email:`photo-driver-${nonce}@loadgistic.local`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'DRIVER',active:true,first_name:'Photo driver',full_name:'Photo driver',phone:privatePhone,public_callback_phone_configured:true}).eq('id',owned.driverId));
   checked(await db.from('organization_members').insert({organization_id:owned.organizationId,user_id:owned.driverId,membership_role:'DRIVER'}));
@@ -541,6 +545,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   try{
    await deleteExactPhotos(db,owned);
    await deleteExactBroker(db,owned,nonce);
+   await publication?.cleanup();
    if(owned.vehicleId){
     const capacities=checked(await db.from('capacities').select('id').eq('vehicle_id',owned.vehicleId));
     for(const capacity of capacities)checked(await db.from('audit_logs').delete().eq('entity_id',capacity.id));

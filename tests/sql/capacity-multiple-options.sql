@@ -72,16 +72,16 @@ begin
     where driver_user_id=actor and vehicle_id=truck and active;
   select id into strict setup_capacity from capacities where vehicle_id=truck and market_status='OFF_DUTY'
     order by updated_at desc,id desc limit 1;
-  if ordinal_value=1 then
-   authority_source:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck,
-     'verification_type','VEHICLE_OWNERSHIP','document_name','Synthetic multi-filter title',
-     'storage_path','supabase://verification/verification/multi-filter-title.pdf','original_name','title.pdf','mime_type','application/pdf'));
-   perform review_managed_verification(admin_id,authority_source,'APPROVED','Reviewed synthetic multi-filter title.');
-   context_revision:=managed_provider_authority_review_context(admin_id,array[authority_source])->0->>'contextRevision';
-   perform confirm_provider_vehicle_authority(admin_id,authority_source,jsonb_build_object('fact_kind','OWNERSHIP',
-     'review_note','Matched exact synthetic multi-filter fleet.','context_revision',context_revision));
-  end if;
   perform set_provider_vehicle_publication(owner_id,truck,'LIVE');
+  perform pg_temp.assert_multi(not provider_vehicle_discovery_allows(truck),'OTHER_VEHICLE_AUTHORITY_GRANTED_PUBLIC_ACCESS');
+  authority_source:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck,
+    'verification_type','VEHICLE_OWNERSHIP','document_name','Synthetic multi-filter title',
+    'storage_path','supabase://verification/verification/multi-filter-title-'||truck||'.pdf','original_name','title.pdf','mime_type','application/pdf'));
+  perform review_managed_verification(admin_id,authority_source,'APPROVED','Reviewed synthetic multi-filter title.');
+  context_revision:=managed_provider_authority_review_context(admin_id,array[authority_source])->0->>'contextRevision';
+  perform confirm_provider_vehicle_authority(admin_id,authority_source,jsonb_build_object('fact_kind','OWNERSHIP',
+    'review_note','Matched ownership to the exact multi-filter vehicle.','context_revision',context_revision));
+  perform pg_temp.assert_multi(provider_vehicle_discovery_allows(truck),'REVIEWED_VEHICLE_PUBLIC_ACCESS_MISSING');
   perform refresh_provider_capacity_location(actor,jsonb_build_object('vehicle_id',truck,'approximate_lat',9,'approximate_lng',38,'location_precision_km',20));
   cap:=publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',truck,'status',case when ordinal_value%3=0 then 'PARTIAL' else 'EMPTY' end,
     'accepted_loads',case when ordinal_value%3=0 then 'PTL' else 'FTL' end,'availability_geometry','ROUTE','location_source','PRESERVE_DRIVER',

@@ -25,7 +25,7 @@ function localService(cleanupDeadline:()=>number){
 function checked(result:any){expect(result.error).toBeNull();return result.data;}
 function batches<T>(values:T[]):T[][]{return Array.from({length:Math.ceil(values.length/40)},(_,index)=>values.slice(index*40,(index+1)*40));}
 for(const kind of ['large','company','single'])test(`public ${kind} profile uses one map and its public fleet API reaches every truck`,async({page}:{page:any},info:any)=>{
-  test.setTimeout(150000);let cleanupDeadline=0;const service=localService(()=>cleanupDeadline);const suffix=randomUUID().slice(0,8);const handle=`paging-${suffix}`;
+  test.setTimeout(kind==='large'?300000:150000);let cleanupDeadline=0;const service=localService(()=>cleanupDeadline);const suffix=randomUUID().slice(0,8);const handle=`paging-${suffix}`;
   const count=kind==='large'?105:kind==='single'?1:13;let actor='';let provider='';let org='';let vehicles:any[]=[];const driverIds:string[]=[];
   const requestIds:string[]=[],reviewIds:string[]=[],invitationIds:string[]=[],proofIds:string[]=[],proofPaths:string[]=[];const driverByTruck=new Map<string,string>();
   let stage='SETUP',failedStage:string|null=null,cleanupStage='NOT_STARTED',cleanupFailedStage:string|null=null,cleanup=false;
@@ -53,25 +53,35 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     checked(await service.rpc('accept_content_policy',{actor_user_id:actor,policy_version:'2026-10-09'}));
     const region=checked(await service.from('company_pages').select('base_region_code').not('base_region_code','is',null).limit(1).single()).base_region_code;
     checked(await service.from('company_pages').insert({...scope,published:true,directory_listed:true,base_region_code:region,contact_phone:'+251911111111',show_contact_phone:true,contact_email:'hidden-business@example.invalid',show_contact_email:false,contact_whatsapp:'PRIVATE-WHATSAPP',show_contact_whatsapp:false,contact_website:'https://private-website.invalid',show_contact_website:false}));
-    checkpoint('CREATE_TRUCKS');vehicles=checked(await service.from('vehicles').insert(Array.from({length:count+1},(_,index)=>({...scope,platform_number:`LG-VEH-PG-${suffix}-${String(index+1).padStart(3,'0')}`,label:'Synthetic paging truck',category:'TRUCK',make:'Test',model:'Paging',cargo_configuration:'Heavy rigid',plate:`PRIVATE-PLATE-${suffix}`,active:index<count,use_basis:'OWNED'}))).select('id,platform_number,active').order('platform_number'));manifest();
-    const activeVehicles=vehicles.filter(vehicle=>vehicle.active);expect(activeVehicles).toHaveLength(count);
-    // Deliberately reviewed fictional evidence qualifies only this owned test
-    // workspace. A generic Approved upload must not unlock the other trucks.
-    const qualifiedVehicle=activeVehicles[Math.min(99,count-1)];
-    checkpoint('QUALIFY_OWN_TRUCK');const proofId=randomUUID(),proofPath=`verification/synthetic-private-paging-proof/${actor}/${proofId}.pdf`;
-    // Record the exact intended object before upload so an ambiguous failure is
-    // recoverable without searching the bucket or retaining private paths.
-    proofIds.push(proofId);proofPaths.push(proofPath);manifest();
-    checked(await service.storage.from('verification').upload(proofPath,fictionalOwnershipPdf({owner_user_id:'Synthetic paging provider',vehicle_id:qualifiedVehicle.platform_number}),{contentType:'application/pdf',upsert:false}));
-    const sourceId=checked(await service.rpc('submit_managed_verification',{actor_user_id:actor,command:{subject_type:'VEHICLE',subject_id:qualifiedVehicle.id,
-      verification_type:'VEHICLE_OWNERSHIP',document_name:'FICTIONAL synthetic paging evidence',storage_path:`supabase://verification/${proofPath}`,original_name:'fictional-ownership.pdf',mime_type:'application/pdf'}}));requestIds.push(sourceId);manifest();
+    checkpoint('CREATE_TRUCKS');vehicles=checked(await service.from('vehicles').insert(Array.from({length:count+(org?2:1)},(_,index)=>({...scope,platform_number:`LG-VEH-PG-${suffix}-${String(index+1).padStart(3,'0')}`,label:'Synthetic paging truck',category:'TRUCK',make:'Test',model:'Paging',cargo_configuration:'Heavy rigid',plate:`PRIVATE-PLATE-${suffix}`,active:index!==count,use_basis:'OWNED'}))).select('id,platform_number,active').order('platform_number'));manifest();
+    const activeVehicles=vehicles.slice(0,count);expect(activeVehicles.every(vehicle=>vehicle.active)).toBe(true);
+    const unreviewedVehicle=vehicles[count+1];
+    // Qualify the exact vehicle in each public row. Keep a separate live
+    // vehicle without proof to exercise the external visibility boundary.
+    checkpoint('QUALIFY_OWN_VEHICLES');
     const reviewer=checked(await service.from('profiles').select('id').eq('role','ADMIN').eq('active',true).limit(1).single());
-    checked(await service.rpc('review_managed_verification',{actor_user_id:reviewer.id,request_id:sourceId,review_status:'APPROVED',review_note:'Fictional local paging fixture only.'}));
+    const vehicleBySource=new Map<string,string>();
+    for(const vehicle of activeVehicles){
+      const proofId=randomUUID(),proofPath=`verification/synthetic-private-paging-proof/${actor}/${proofId}.pdf`;
+      proofIds.push(proofId);proofPaths.push(proofPath);manifest();
+      checked(await service.storage.from('verification').upload(proofPath,fictionalOwnershipPdf({owner_user_id:'Synthetic paging provider',vehicle_id:vehicle.platform_number}),{contentType:'application/pdf',upsert:false}));
+      const sourceId=checked(await service.rpc('submit_managed_verification',{actor_user_id:actor,command:{subject_type:'VEHICLE',subject_id:vehicle.id,
+        verification_type:'VEHICLE_OWNERSHIP',document_name:'FICTIONAL synthetic paging evidence',storage_path:`supabase://verification/${proofPath}`,original_name:'fictional-ownership.pdf',mime_type:'application/pdf'}}));
+      requestIds.push(sourceId);vehicleBySource.set(sourceId,vehicle.id);manifest();
+      checked(await service.rpc('review_managed_verification',{actor_user_id:reviewer.id,request_id:sourceId,review_status:'APPROVED',review_note:'Fictional local paging fixture only.'}));
+    }
     expect(checked(await service.rpc('managed_provider_publication_eligibility',{actor_user_id:actor})).qualifyingTruckCount).toBe(0);
-    const reviewContext=checked(await service.rpc('managed_provider_authority_review_context',{actor_user_id:reviewer.id,requested_request_ids:[sourceId]}));
-    reviewIds.push(checked(await service.rpc('confirm_provider_vehicle_authority',{actor_user_id:reviewer.id,request_id:sourceId,command:{fact_kind:'OWNERSHIP',review_note:'Matched the exact fictional paging provider and truck.',context_revision:reviewContext[0].contextRevision}})));manifest();
+    for(const sourceBatch of batches(requestIds)){
+      const reviewContext=checked(await service.rpc('managed_provider_authority_review_context',{actor_user_id:reviewer.id,requested_request_ids:sourceBatch}));
+      expect(reviewContext).toHaveLength(sourceBatch.length);
+      for(const context of reviewContext){
+        expect(context.vehicleId).toBe(vehicleBySource.get(context.requestId));
+        reviewIds.push(checked(await service.rpc('confirm_provider_vehicle_authority',{actor_user_id:reviewer.id,request_id:context.requestId,command:{fact_kind:'OWNERSHIP',review_note:'Matched the exact fictional paging provider and vehicle.',context_revision:context.contextRevision}})));manifest();
+      }
+    }
+    expect(checked(await service.rpc('managed_provider_publication_eligibility',{actor_user_id:actor})).qualifyingTruckCount).toBe(count);
     checkpoint('PUBLISH_OWN_TRUCKS');
-    for(const vehicle of activeVehicles)checked(await service.rpc('set_provider_vehicle_publication',{actor_user_id:actor,target_vehicle_id:vehicle.id,requested_state:'LIVE'}));
+    for(const vehicle of vehicles.filter(vehicle=>vehicle.active))checked(await service.rpc('set_provider_vehicle_publication',{actor_user_id:actor,target_vehicle_id:vehicle.id,requested_state:'LIVE'}));
     expect(checked(await service.from('vehicles').select('publication_status').eq('id',vehicles[count].id).single()).publication_status).toBe('DRAFT');
     checked(await service.from('profile_routes').insert({...scope,origin:'Regular origin',destination:'Regular destination',geometry:'ROUTE',route_points_json:[{label:'Regular origin',lat:9.03,lng:38.74},{label:'Regular destination',lat:8.75,lng:38.99}]}));
     checkpoint('ASSIGN_OWN_DRIVERS');if(org){
@@ -142,6 +152,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
       }
     }
     expect([...seen.keys()].sort()).toEqual(activeVehicles.map(vehicle=>vehicle.platform_number).sort());
+    if(unreviewedVehicle)expect(seen.has(unreviewedVehicle.platform_number)).toBe(false);
     for(const truck of seen.values())expect(truck.capacity).toBeNull();
     const overflow=await readPage('999999');
     expect(overflow.fleet.page).toBe(pages);

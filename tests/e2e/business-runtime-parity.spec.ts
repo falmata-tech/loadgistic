@@ -15,6 +15,7 @@ import {capacityDetails,capacityIdentity,chooseCapacityOptions,chooseTruckConfig
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
+import {localFleetPublication} from './provider-publication-helper';
 
 
 // Ordinary disposable accounts prove the real Network path. Play-review
@@ -265,6 +266,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
  const record=()=>writeFileSync(info.outputPath('business-runtime-parity.json'),JSON.stringify(proof,null,2),{mode:0o600});
  const manifest=()=>writeFileSync(info.outputPath('business-runtime-owned.json'),JSON.stringify(owned,null,2),{mode:0o600});
  const contexts:BrowserContext[]=[];let initialFailure:unknown=null,cleanupFailure:unknown=null;
+ let publication:ReturnType<typeof localFleetPublication>|undefined;
  const localIpBase=120+Number.parseInt(nonce.slice(0,2),16)%50;
  const phone=async(baseURL:string)=>{
   const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,
@@ -279,6 +281,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   expect(await preview.json()).toMatchObject({error:{code:'INVALID_INPUT'}});
   proof.stage='SYNTHETIC_IDENTITIES';record();
   const provider=await auditFleetProvider(service,'broker-parity');
+  publication=localFleetPublication(service,provider);
   owned.providerId=provider.id;owned.organizationId=provider.organization_id;manifest();
   owned.ownerId=await createCustomer(service,ownerEmail,'Journey owner');manifest();
   owned.staffId=await createCustomer(service,staffEmail,'Journey staff');manifest();
@@ -295,6 +298,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
   expect(checked(await service.rpc('set_provider_driving_mode',{actor_user_id:owned.providerId,requested_drives_truck:true}))).toBe(true);
   await updateFleetDriverAccess(provider,owned.providerId,{vehicleId:owned.vehicleId,canManageCapacity:true,canManageTracking:true});
   await setProviderVehiclePublication(provider,owned.vehicleId,'LIVE');
+  await publication.confirmOwnership(owned.vehicleId);
   const route=[await place('addis ababa'),await place('adama'),await place('dire dawa')];
   await publishProviderCapacity(provider,{vehicleId:owned.vehicleId,status:'PARTIAL',availablePercent:40,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',
    visibility:'PRIVATE',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,
@@ -618,6 +622,7 @@ test('broker owner and staff find one connected vehicle and shipment on phone we
     checked(await service.from('provider_shipments').delete().eq('id',owned.shipmentId));
    }
    if(owned.workspaceId){cleanupLocalBusinessWorkspace(owned,`journey-broker-${nonce}`);manifest();}
+   await publication?.cleanup();
    if(owned.vehicleId){
     checked(await service.from('audit_logs').delete().eq('entity_id',owned.vehicleId));
     checked(await auditDeleteVehicles(service,'id',owned.vehicleId));
@@ -765,12 +770,14 @@ test('a private broker sees current space and the reserved estimate on the match
  const service=localAuditService(),nonce=randomUUID().slice(0,8);
  const owned={workspaceId:'',ownerId:'',staffId:'',providerId:'',organizationId:'',connectionId:'',grantId:'',vehicleId:''};
  let corridorId='';
+ let publication:ReturnType<typeof localFleetPublication>|undefined;
  const handle='journey-broker-'+nonce;
  const place=async(name:string)=>checked(await service.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id as string;
  const {localSupportLogin}=await import('./provider-support-helper');
  try{
   await page.setViewportSize(info.project.name==='mobile-chromium'?{width:320,height:700}:{width:1280,height:850});
   const provider=await auditFleetProvider(service,'map-routes');
+  publication=localFleetPublication(service,provider);
   owned.providerId=provider.id;owned.organizationId=provider.organization_id;
   checked(await service.from('company_pages').update({published:true}).eq('organization_id',owned.organizationId));
   owned.ownerId=await createCustomer(service,'map-routes-'+nonce+'@loadgistic.local','Route broker');owned.staffId=owned.ownerId;
@@ -798,7 +805,10 @@ test('a private broker sees current space and the reserved estimate on the match
   corridorId=checked(await service.rpc('manage_transporter_corridor',{actor_user_id:provider.id,command:{action:'ADD',points:points(a,b),vehicles:[vehicle.id]}}));
   owned.connectionId=checked(await service.rpc('request_account_connection',{actor_user_id:owned.ownerId,target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;
   checked(await service.rpc('decide_account_connection',{actor_user_id:provider.id,target_connection_id:owned.connectionId,decision:'ACCEPT'}));
-  owned.grantId=checked(await service.rpc('grant_account_capacity_access',{actor_user_id:provider.id,target_connection_id:owned.connectionId,target_vehicle_id:vehicle.id})).id;
+  const grantCommand={actor_user_id:provider.id,target_connection_id:owned.connectionId,target_vehicle_id:vehicle.id};
+  expect((await service.rpc('grant_account_capacity_access',grantCommand)).error?.message).toBe('PROVIDER_VERIFICATION_REQUIRED');
+  await publication.confirmOwnership(vehicle.id);
+  owned.grantId=checked(await service.rpc('grant_account_capacity_access',grantCommand)).id;
   const read=await page.request.get(endpoint+'?routeScope=PLANNED&status=FULL');expect(read.ok()).toBe(true);
   const [item]=(await read.json()).items;
   expect(item?.vehicle_id).toBe(vehicle.id);expect(item.matched_routes).toEqual([item.planned_legs[0].route_id]);
@@ -1014,6 +1024,7 @@ test('a private broker sees current space and the reserved estimate on the match
   writeFileSync(info.outputPath('private-route-fixture.json'),JSON.stringify({handle,corridorId,...owned}),{mode:0o600});
   if(corridorId)checked(await service.from('profile_routes').delete().eq('id',corridorId).eq('created_by',owned.providerId).eq('organization_id',owned.organizationId));
   if(owned.workspaceId)cleanupLocalBusinessWorkspace(owned,handle);
+  await publication?.cleanup();
   if(owned.vehicleId){checked(await service.from('audit_logs').delete().eq('entity_id',owned.vehicleId));checked(await auditDeleteVehicles(service,'id',owned.vehicleId));}
   for(const id of [owned.ownerId,owned.providerId].filter(Boolean)){checked(await service.from('audit_logs').delete().eq('actor_user_id',id));checked(await service.auth.admin.deleteUser(id));}
   if(owned.organizationId)checked(await service.from('organizations').delete().eq('id',owned.organizationId));

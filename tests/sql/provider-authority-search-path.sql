@@ -75,9 +75,9 @@ begin
   (reviewer,'authority-path-'||reviewer||'@example.test',pg_catalog.now(),'{}','{}'),
   (foreign_owner,'authority-path-'||foreign_owner||'@example.test',pg_catalog.now(),'{}','{}');
  update public.profiles set role='DRIVER',active=true,drives_truck=false where id in(owner_id,foreign_owner);
- insert into public.provider_profiles(id,user_id,business_name,handle)
- values(provider,owner_id,'Synthetic search-path provider','authority-path-'||owner_id),
-  (foreign_provider,foreign_owner,'Synthetic foreign search-path provider','authority-path-'||foreign_owner);
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider,owner_id,'Synthetic search-path provider','authority-path-'||owner_id,'OWNER_OPERATOR'),
+  (foreign_provider,foreign_owner,'Synthetic foreign search-path provider','authority-path-'||foreign_owner,'OWNER_OPERATOR');
  perform public.accept_content_policy(owner_id,'2026-10-09');
  perform public.accept_content_policy(foreign_owner,'2026-10-09');
  update public.profiles set role='SUPPORT',active=true where id=reviewer;

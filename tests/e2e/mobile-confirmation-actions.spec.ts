@@ -8,6 +8,7 @@ import {writeFileSync} from 'node:fs';
 import {createAuditUser,auditFleetProvider,auditDeleteVehicles,checked,localAuditService} from './audit-helpers';
 import {approveLocalBusinessDocuments} from './business-verification-helper';
 import {localMailpitNumericCode} from './mailpit-helper';
+import {localFleetPublication} from './provider-publication-helper';
 import {addFleetDriver,inviteFleetDriver} from '../../src/lib/fleet-driver-management';
 import {createProviderVehicle,updateFleetDriverAccess} from '../../src/lib/fleet.js';
 import {setProviderVehiclePublication} from '../../src/lib/provider-authority.js';
@@ -53,12 +54,14 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
  test.setTimeout(180_000);await context.setExtraHTTPHeaders({'x-forwarded-for':'127.0.0.229'});
  const db=localAuditService(),nonce=randomUUID(),actor=await auditFleetProvider(db,'native-confirm');
  const owned={ownerId:actor.id,organizationId:actor.organization_id,driverId:'',vehicleId:'',invitationId:'',shipmentId:'',grantId:'',brokerId:'',brokerWorkspaceId:'',connectionId:''};
+ const publication=localFleetPublication(db,actor);
  const mutations:string[]=[],errors:string[]=[],checks:Record<string,boolean>={};let stage='SETUP',cleanup=false,primaryError:unknown=null;
  const evidence=()=>writeFileSync(info.outputPath('confirmation-evidence.json'),JSON.stringify({stage,checks,cleanup,pageErrors:errors.length,hostedChanges:false},null,2)+'\n',{mode:0o600});
  const manifest=()=>writeFileSync(info.outputPath('confirmation-owned-fixtures.json'),JSON.stringify(owned,null,2)+'\n',{mode:0o600});manifest();
  registerNativeTrackingCleanup(async()=>{
   if(owned.shipmentId){checked(await db.from('provider_tracking_recoveries').delete().eq('shipment_id',owned.shipmentId));checked(await db.from('access_email_deliveries').delete().eq('entity_id',owned.shipmentId));checked(await db.from('audit_logs').delete().eq('entity_id',owned.shipmentId));checked(await db.from('provider_shipments').delete().eq('id',owned.shipmentId));}
   if(owned.brokerWorkspaceId)removeLocalBrokerFixture(owned.brokerWorkspaceId,owned.connectionId);
+  await publication.cleanup();
   if(owned.vehicleId){checked(await db.from('audit_logs').delete().eq('entity_id',owned.vehicleId));checked(await auditDeleteVehicles(db,'id',owned.vehicleId));}
   if(owned.brokerId){checked(await db.from('audit_logs').delete().eq('actor_user_id',owned.brokerId));await removeSyntheticUser(db,owned.brokerId);}
   checked(await db.from('audit_logs').delete().eq('actor_user_id',actor.id));
@@ -108,6 +111,7 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   stage='SETUP_TRUCK';evidence();owned.vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Isuzu',model:'Confirmation test',plate:`TEST-${actor.suffix}`,cargoConfiguration:'Mini Box Truck',trailerInterchangeable:false})).id;manifest();
   stage='SETUP_ASSIGNMENT';evidence();await updateFleetDriverAccess(actor,actor.id,{vehicleId:owned.vehicleId,canManageCapacity:true,canManageTracking:true});
   stage='SETUP_PUBLICATION';evidence();await setProviderVehiclePublication(actor,owned.vehicleId,'LIVE');
+  await publication.confirmOwnership(owned.vehicleId);
   stage='SETUP_GRANT';evidence();
   owned.brokerId=checked(await createAuditUser(db,{email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic'}).eq('id',owned.brokerId));

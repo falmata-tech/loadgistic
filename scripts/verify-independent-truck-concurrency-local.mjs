@@ -3,15 +3,15 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 
-// FEAT-FLT/VER-001 / ADR-079: adding Draft trucks is not publication. The first
-// unreviewed Live slot and explicit driver assignments must serialize correctly.
+// FEAT-FLT/VER-001: operational Live transitions and driver assignment serialize.
+// External sharing separately requires exact reviewed vehicle authority.
 assert.match(readFileSync(new URL('../supabase/config.toml',import.meta.url),'utf8'),/^project_id\s*=\s*"loadgistic-local"/m);
 const container='supabase_db_loadgistic-local';
 const database=process.env.LOADGISTIC_TEST_DATABASE||(process.env.CI==='true'?'postgres':'');
 assert.ok(/^loadgistic_provider_[a-z0-9_]+$/.test(database)||database==='postgres'&&process.env.CI==='true',
  'Use LOADGISTIC_TEST_DATABASE for an isolated provider clone; postgres is allowed only in ephemeral CI');
-const actor=randomUUID(),provider=randomUUID(),driverA=randomUUID(),driverB=randomUUID();
-const actors=[actor,driverA,driverB],literal=value=>"'"+String(value).replaceAll("'","''")+"'";
+const actor=randomUUID(),provider=randomUUID(),driverA=randomUUID(),driverB=randomUUID(),reviewer=randomUUID();
+const actors=[actor,driverA,driverB,reviewer],literal=value=>"'"+String(value).replaceAll("'","''")+"'";
 const ids=actors.map(literal).join(','),json=value=>literal(JSON.stringify(value))+'::jsonb';
 const fixture={make:'Toyota',model:'Concurrent fleet fixture',cargo_configuration:'Pickup truck',use_basis:'OWNED'};
 const activeSessions=new Set();
@@ -91,7 +91,9 @@ try{
  insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data)values
  ${actors.map(id=>`(${literal(id)},${literal('fleet-race-'+id+'@example.test')},now(),'{}','{}')`).join(',')};
  update public.profiles set role='DRIVER',active=true,drives_truck=false where id=${literal(actor)};
- insert into public.provider_profiles(id,user_id,business_name,handle)values(${literal(provider)},${literal(actor)},'Disposable fleet concurrency fixture',${literal('fleet-race-'+actor)});
+ update public.profiles set role='ADMIN',active=true where id=${literal(reviewer)};
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(${literal(provider)},${literal(actor)},'Disposable fleet concurrency fixture',${literal('fleet-race-'+actor)},'OWNER_OPERATOR');
  select public.accept_content_policy(${literal(actor)},'2026-10-09');
  select public.fleet_register_driver(${literal(actor)},${literal(driverA)},${json({name:'Synthetic Driver A',phone:'+251900000146',email:'fleet-race-'+driverA+'@example.test'})});
  select public.fleet_register_driver(${literal(actor)},${literal(driverB)},${json({name:'Synthetic Driver B',phone:'+251900000147',email:'fleet-race-'+driverB+'@example.test'})});commit;`);
@@ -104,13 +106,14 @@ try{
  const trucks=JSON.parse(await checked(`select jsonb_agg(id order by id)from public.vehicles where provider_profile_id=${literal(provider)}and active;`));
  assert.equal(trucks.length,2);for(const id of trucks)assert.match(id,/^[0-9a-f-]{36}$/);
  console.log('PASS: two waiting concurrent additions both create Draft trucks without assigning a driver');
- stage='concurrent first unreviewed Live slot';
+ stage='concurrent operational Live transitions';
  const publications=await race(`select public.set_provider_vehicle_publication(${literal(actor)},${literal(trucks[0])},'LIVE')`,
   `select public.set_provider_vehicle_publication(${literal(actor)},${literal(trucks[1])},'LIVE')`);
- assert.equal(publications.filter(result=>result.code===0).length,1);
- assert.equal(publications.filter(result=>result.code!==0&&/ERROR:\s+PROVIDER_VERIFICATION_REQUIRED/.test(result.error)).length,1);
- assert.equal(await checked(`select count(*)filter(where publication_status='LIVE')||':'||count(*)filter(where publication_status='DRAFT')from public.vehicles where provider_profile_id=${literal(provider)}and active;`),'1:1');
- console.log('PASS: two waiting first-Live commands yield exactly one Live truck and one current-verification denial');
+ assert.equal(publications.filter(result=>result.code===0).length,2);
+ assert.equal(await checked(`select count(*) filter(where publication_status='LIVE')||':'||
+  count(*) filter(where public.provider_vehicle_discovery_allows(id))
+  from public.vehicles where provider_profile_id=${literal(provider)} and active;`),'2:0');
+ console.log('PASS: both waiting commands make trucks operational, and both remain externally hidden');
  stage='one driver assigned concurrently to two trucks';
  assert.equal((await race(access(driverA,trucks[0]),access(driverA,trucks[1]))).filter(result=>result.code===0).length,2);
  assert.equal(await checked(`select count(*)||':'||count(*)filter(where active)from public.driver_vehicle_assignments where driver_user_id=${literal(driverA)};`),'2:1');
@@ -123,6 +126,16 @@ try{
  assert.equal(await checked(`select not exists(select 1 from public.driver_vehicle_assignments where active and driver_user_id in(${ids})group by driver_user_id having count(*)>1)
   and not exists(select 1 from public.driver_vehicle_assignments where active and vehicle_id in(${trucks.map(literal).join(',')})group by vehicle_id having count(*)>1);`),'t');
  console.log('PASS: concurrent driver changes leave one current driver per truck and preserve prior pair history');
+ stage='exact approved authority';
+ const proof=await checked(`select public.submit_managed_verification(${literal(actor)},${json({subject_type:'VEHICLE',subject_id:trucks[0],verification_type:'VEHICLE_OWNERSHIP',document_name:'Disposable concurrency proof',storage_path:'supabase://verification/verification/fleet-race-'+trucks[0]+'.pdf',original_name:'synthetic.pdf',mime_type:'application/pdf'})});`);
+ assert.match(proof,/^[0-9a-f-]{36}$/);
+ await checked(`select public.review_managed_verification(${literal(reviewer)},${literal(proof)},'APPROVED','Synthetic ownership document reviewed.');`);
+ assert.equal(await checked(`select public.provider_vehicle_discovery_allows(${literal(trucks[0])}) or public.provider_vehicle_discovery_allows(${literal(trucks[1])});`),'f');
+ await checked(`select public.confirm_provider_vehicle_authority(${literal(reviewer)},${literal(proof)},jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Synthetic exact vehicle authority confirmed.',
+  'context_revision',public.managed_provider_authority_review_context(${literal(reviewer)},array[${literal(proof)}::uuid])->0->>'contextRevision'));`);
+ assert.equal(await checked(`select public.provider_vehicle_discovery_allows(${literal(trucks[0])}) and not public.provider_vehicle_discovery_allows(${literal(trucks[1])});`),'t');
+ console.log('PASS: exact reviewed authority makes only its own Live truck externally shareable');
 }catch(error){console.error(`FAIL: ${stage} (${error instanceof Error?error.name:'unknown'})`);process.exitCode=1;}
 finally{
  if(targetVerified&&fixtureStarted){

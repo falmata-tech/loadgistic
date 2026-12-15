@@ -2,6 +2,7 @@ import {focusedBrowserEvidence} from '../../scripts/lib/focused-browser-evidence
 import {auditOpenRecordTask} from './audit-helpers';
 import {capacityIdentity} from './capacity-drawer-helper';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
+import {localFleetPublication} from './provider-publication-helper';
 import {createAuditUser,auditDeleteVehicles} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {test,expect} from './browser-test';
@@ -54,6 +55,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
   const visitor=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize()||undefined});
   const publicPage=await visitor.newPage();
   let networkContext:any=null,viewer:Awaited<ReturnType<typeof privateCapacityViewer>>|null=null;
+  let publication:ReturnType<typeof localFleetPublication>|undefined;
   const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Addis_Ababa',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const driverName=`Portrait${suffix}`;
   const companyStory='Road freight across regional routes. Our fleet serves farms, distributors, and local businesses. We arrange scheduled pickups, share expected vehicle availability, and keep customers informed from collection through delivery. Call our office to talk through the route and requirements for your next load.';
@@ -121,9 +123,13 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     const theme=FEATURED_PROVIDER_DAY;
     checked(await service.rpc('accept_content_policy',{actor_user_id:ownerId,policy_version:'2026-10-09'}));
     if(!orgId)checked(await service.rpc('set_provider_driving_mode',{actor_user_id:actorId,requested_drives_truck:true}));
-    vehicleId=checked(await service.from('vehicles').insert({...scope,label:`Portrait test ${suffix}`,category:'TRUCK',make:'Test',model:'Portrait',cargo_configuration:'Mini Box Truck',plate:`PHOTO-${suffix}`,active:true}).select('id').single()).id;
+    vehicleId=checked(await service.from('vehicles').insert({...scope,label:`Portrait test ${suffix}`,category:'TRUCK',make:'Test',model:'Portrait',cargo_configuration:'Mini Box Truck',plate:`PHOTO-${suffix}`,active:true,use_basis:'OWNED'}).select('id').single()).id;
     checked(await service.rpc('update_fleet_driver_access',{actor_user_id:ownerId,command:{driver_user_id:actorId,vehicle_id:vehicleId,can_manage_capacity:true,can_manage_tracking:true}}));
     checked(await service.rpc('set_provider_vehicle_publication',{actor_user_id:ownerId,target_vehicle_id:vehicleId,requested_state:'LIVE'}));
+    if(orgId){
+      publication=localFleetPublication(service,{id:ownerId});
+      await publication.confirmOwnership(vehicleId);
+    }
     // Explicit synthetic eligibility evidence for this test provider only; no real proof is implied.
     const evidence=orgId?['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']:['IDENTITY','DRIVER_IDENTITY','VEHICLE_OWNERSHIP'];
     checked(await service.from('verification_requests').insert(evidence.map(verification_type=>({
@@ -294,6 +300,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     if(originalSlot)checked(await service.from('featured_provider_slots').update(originalSlot).eq('id',slotId));
     else if(slotId)checked(await service.from('featured_provider_slots').delete().eq('id',slotId));
     if(ownedDay)checked(await service.from('featured_provider_days').delete().eq('id',ownedDay));
+    await publication?.cleanup();
     if(actorId){
       const uploads=checked(await service.from('driver_portrait_uploads').select('file_path').eq('user_id',actorId));
       for(const row of uploads)await removePrivateUpload(row.file_path);

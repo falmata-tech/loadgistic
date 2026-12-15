@@ -104,6 +104,7 @@ do $published$
 declare
  owner_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();broker_id uuid:=gen_random_uuid();foreign_id uuid:=gen_random_uuid();
  organization_id uuid:=gen_random_uuid();vehicle_id uuid;workspace_id uuid;connection_id uuid;grant_id uuid;capacity_id uuid;route_id uuid;
+ reviewer uuid;source_id uuid;
  digest text:=encode(gen_random_bytes(32),'hex');query jsonb;profile_query jsonb;preferred_query jsonb;preferred_payload jsonb;
  area_places jsonb;route_places jsonb;route_first jsonb;local_route_first jsonb;local_route_last jsonb;
 begin
@@ -120,7 +121,7 @@ begin
  perform accept_content_policy(owner_id,'2026-10-09');
  perform fleet_register_driver(owner_id,driver_id,jsonb_build_object('name','Synthetic offer driver','email','offer-driver-'||driver_id||'@example.invalid','phone','+251900000001'));
  perform accept_content_policy(driver_id,'2026-10-09');
- vehicle_id:=(create_provider_vehicle(owner_id,'{"make":"Isuzu","model":"Synthetic offers","plate":"OFFER-211","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
+ vehicle_id:=(create_provider_vehicle(owner_id,'{"make":"Isuzu","model":"Synthetic offers","plate":"OFFER-211","cargo_configuration":"Mini Box Truck","use_basis":"PERMISSION"}')->>'id')::uuid;
  perform update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',driver_id,'vehicle_id',vehicle_id,'can_manage_capacity',true,'can_manage_tracking',true));
  update driver_vehicle_assignments assignment set assigned_at=now()-interval '3 days'
   where assignment.vehicle_id=fixture.vehicle_id and assignment.driver_user_id=fixture.driver_id and assignment.active;
@@ -139,6 +140,21 @@ begin
 
  connection_id:=(request_account_connection(broker_id,'ORGANIZATION',organization_id)->>'id')::uuid;
  perform decide_account_connection(owner_id,connection_id,'ACCEPT');
+ begin
+  perform grant_account_capacity_access(owner_id,connection_id,vehicle_id);
+  raise exception 'UNREVIEWED_OFFER_TRUCK_SHARED';
+ exception when raise_exception then if sqlerrm<>'PROVIDER_VERIFICATION_REQUIRED' then raise;end if;end;
+ select id into strict reviewer from profiles where role='ADMIN' and active limit 1;
+ -- Permission makes the fixture eligible while the ownership-document filter
+ -- still correctly excludes it in the matching assertions below.
+ source_id:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',vehicle_id,
+  'verification_type','VEHICLE_AUTHORIZATION','document_name','Synthetic offer truck permission',
+  'storage_path','supabase://verification/verification/offer-'||vehicle_id||'-permission.pdf',
+  'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30));
+ perform review_managed_verification(reviewer,source_id,'APPROVED','Synthetic offer permission document checked.');
+ perform confirm_provider_vehicle_authority(reviewer,source_id,jsonb_build_object('fact_kind','PERMISSION',
+  'review_note','Synthetic exact offer truck permission checked.','expires_on',current_date+30,
+  'context_revision',managed_provider_authority_review_context(reviewer,array[source_id])->0->>'contextRevision'));
  grant_id:=(grant_account_capacity_access(owner_id,connection_id,vehicle_id)->>'id')::uuid;
  area_places:='[{"place_ref":"builtin:holeta"},{"place_ref":"builtin:sebeta"},{"place_ref":"builtin:bishoftu"},{"place_ref":"builtin:sululta"}]';
  route_places:='[{"place_ref":"builtin:harar"},{"place_ref":"builtin:jigjiga"}]';
