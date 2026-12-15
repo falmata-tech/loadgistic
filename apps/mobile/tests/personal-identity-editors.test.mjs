@@ -1,3 +1,4 @@
+import {providerStory} from '../../../src/lib/provider-story.js';
 import {normalizePersonalName} from '../../../src/lib/personal-identity.js';
 import {privatePartnersHref} from '../../../src/lib/partner-workspace.js';
 import {addTransporterToNetworkHref,nativeNetworkDestination,withNetworkReturn} from '../src/navigation/network-return.ts';
@@ -155,7 +156,7 @@ test('public portrait fallback is an honest person or company icon rather than t
 });
 test('native provider profiles display company artwork and leave driver artwork to map details',()=>{
  const view=renderer(),provider={name:'Public company',image:'/company-logo.jpg',isCompany:true,handle:'company',kind:'Fleet transporter',contacts:{},badges:[],reviews:[],fleet:{total:1,page:1,pages:1},trucks:[{number:'TRK1',name:'Public truck',configuration:'Cargo van',image:'/truck.jpg',driver:'Public first name',driverKind:'Company driver',portrait:'/driver-photo.jpg',phone:'',driverBadges:[],truckBadges:[]}]};
- const screen=view.compile('../src/screens/transporter.tsx',{...common,addTransporterToNetworkHref,ActionLink:'ActionLink',PublicCard:'PublicCard',PublicCardAction:'PublicCardAction',PublicCardFact:'PublicCardFact',PublicCardHeading:'PublicCardHeading',PublicBadges:'PublicBadges',ExternalButton:'ExternalButton',ContentSafety:'ContentSafety',ProviderFleetMap:'ProviderFleetMap',useWindowDimensions:()=>({width:390,height:844}),useLocalSearchParams:()=>({handle:'company'}),usePublicQuery:()=>({data:provider,error:'',loading:false})}).default;
+ const screen=view.compile('../src/screens/transporter.tsx',{...common,providerStory,addTransporterToNetworkHref,ActionLink:'ActionLink',PublicCard:'PublicCard',PublicCardAction:'PublicCardAction',PublicCardFact:'PublicCardFact',PublicCardHeading:'PublicCardHeading',PublicBadges:'PublicBadges',ExternalButton:'ExternalButton',ContentSafety:'ContentSafety',ProviderFleetMap:'ProviderFleetMap',useWindowDimensions:()=>({width:390,height:844}),useLocalSearchParams:()=>({handle:'company'}),usePublicQuery:()=>({data:provider,error:'',loading:false})}).default;
  const images=nodes(view.render(screen)).filter(node=>node.type==='PublicCardImage');assert.deepEqual(images.map(node=>({path:node.props.path,identity:node.props.identity})),[{path:'/company-logo.jpg',identity:'company'}]);
 });
 test('personal Profile keeps registration base, photo and publication without republishing legacy business extras',async()=>{

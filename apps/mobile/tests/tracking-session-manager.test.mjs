@@ -25,6 +25,7 @@ function screen(){
  }};
  const account={session:{user:{id:'local-user'}},request:async(path,body,options)=>{calls.push({path,body,options});return port.request(path,body,options);}};
  const hooks={useState:initial=>{const index=cursor++;if(!(index in slots))slots[index]=typeof initial==='function'?initial():initial;return[slots[index],value=>slots[index]=typeof value==='function'?value(slots[index]):value];},useRef:initial=>{const index=cursor++;return slots[index]||(slots[index]={current:initial});},useCallback:(callback,deps)=>{const index=cursor++,old=slots[index];if(!old||deps.some((value,i)=>!Object.is(value,old.deps[i])))slots[index]={deps,callback};return slots[index].callback;},useEffect:(fn,deps)=>{const index=cursor++,old=slots[index];if(!old||deps.some((value,i)=>!Object.is(value,old.deps[i]))){slots[index]={deps};queued.push(()=>{old?.cleanup?.();slots[index].cleanup=fn();});}}};
+ hooks.useLayoutEffect=hooks.useEffect;
  hooks.useMemo=(compute,deps)=>{
   const index=cursor++,previous=slots[index];
   if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i])))slots[index]={deps,value:compute()};

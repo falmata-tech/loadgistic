@@ -19,6 +19,7 @@ function screen(){
   useCallback(callback,deps){const index=cursor++,old=slots[index];if(!old||deps.some((value,i)=>!Object.is(value,old.deps[i])))slots[index]={deps,callback};return slots[index].callback;},
   useEffect(fn,deps){const index=cursor++,saved=slots,old=saved[index];if(!old||!deps||deps.some((value,i)=>!Object.is(value,old.deps?.[i]))){saved[index]={deps};queued.push(()=>{old?.cleanup?.();saved[index].cleanup=fn();});}}
  };
+ hooks.useLayoutEffect=hooks.useEffect;
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const AppState={currentState:'active',addEventListener(_name,fn){listeners.add(fn);return{remove:()=>listeners.delete(fn)};}};
  const hosts=Object.fromEntries(['View','Text','Modal','Pressable','SafeAreaView','Page','Copy','Card','Field','Button','ErrorText','LoadingSpinner','LoadingSkeleton','Title','AppLink','Choices','PrivateFile','FilePicker','ShipmentProofCamera','TrackingWorkspace','TrackingPartnerForm','TrackingShipmentLinks','TrackingActivityButton','TrackingDemoLabel','WorkspaceAction','WorkspaceFact','WorkspaceTaskHeader','WorkspaceTaskPane','TrackingDetailTask'].map(name=>[name,name]));
