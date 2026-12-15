@@ -363,11 +363,24 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(reassigned.getByLabel('Vehicle',{exact:true})).toHaveValue(secondId);
     await reassigned.getByLabel('Capacity updates',{exact:true}).uncheck();
     await reassigned.getByLabel('Tracking updates',{exact:true}).uncheck();
+    const reassignReturn=new URL(await reassigned.locator('input[name="returnTo"]').inputValue(),page.url());
+    expect(reassignReturn.pathname).toBe(secondPath);
+    expect(reassignReturn.searchParams.get('view')).toBe('details');
+    const reassignPosted=page.waitForResponse(response=>response.request().method()==='POST'&&new URL(response.url()).pathname===`/api/fleet/drivers/${identity.data!.id}/permissions`);
     await reassigned.getByRole('button',{name:'Save driver',exact:true}).click();
-    await showVehicleDetails(page);
+    expect((await reassignPosted).status()).toBe(303);
+    await expect(page).toHaveURL(url=>url.pathname===reassignReturn.pathname&&url.searchParams.has('success')&&!url.searchParams.has('error')&&[...reassignReturn.searchParams].every(([key,value])=>url.searchParams.get(key)===value));
     await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(driverName);
+    const reassignedVehicle=await service.from('driver_vehicle_assignments').select('vehicle_id').eq('driver_user_id',identity.data!.id).eq('active',true).single();
+    expect(reassignedVehicle.error).toBeNull();expect(reassignedVehicle.data?.vehicle_id).toBe(secondId);
     // Move the original vehicle to Draft after reassignment, preserving its pair history.
-    await page.goto(truckPath+'?view=details');
+    const originalDetails=truckPath+'?view=details';
+    expect((await page.goto(originalDetails,{waitUntil:'domcontentloaded'}))?.ok()).toBe(true);
+    await expect(page).toHaveURL(new URL(originalDetails,page.url()).href);
+    await expect(page.getByRole('heading',{name:'Isuzu Corrected mini',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText('No driver assigned');
+    const original=await service.from('vehicles').select('publication_status').eq('id',truckId).single();
+    expect(original.error).toBeNull();expect(original.data?.publication_status).toBe('LIVE');
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeEnabled();
     diagnosticVehicleId=truckId;publicationObserved=true;
