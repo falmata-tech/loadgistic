@@ -7,9 +7,10 @@ select pg_advisory_xact_lock(8030359);
 
 create function loadgistic_identity.private_play_review_vehicle_allows(target_vehicle_id uuid)
 returns boolean language sql stable set search_path=pg_catalog,pg_temp as $$
- select exists(
+ -- Keep the private-review joins out of public and partner-wide reads.
+ select case when exists(select 1 from public.vehicle_capacity_sharing sharing
+  where sharing.vehicle_id=target_vehicle_id and sharing.mode='PRIVATE') then exists(
   select 1 from public.vehicles v
-  join public.vehicle_capacity_sharing sharing on sharing.vehicle_id=v.id and sharing.mode='PRIVATE'
   join public.app_review_accounts owner on owner.enabled and
    (owner.organization_id,owner.provider_profile_id) is not distinct from (v.organization_id,v.provider_profile_id)
   join public.app_review_accounts driver on driver.enabled and driver.user_id=public.capacity_active_driver_id(v.id) and
@@ -21,7 +22,7 @@ returns boolean language sql stable set search_path=pg_catalog,pg_temp as $$
     select 1 from public.organization_members m where m.organization_id=v.organization_id
      and m.user_id=owner.user_id and m.membership_role='OWNER'
    ))
- );
+ ) else false end
 $$;
 revoke all on function loadgistic_identity.private_play_review_vehicle_allows(uuid)
  from public,anon,authenticated,service_role;

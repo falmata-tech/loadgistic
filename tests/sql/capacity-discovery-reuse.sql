@@ -63,7 +63,7 @@ begin
     'current_route_places',local_route_places,
     'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,
     'location_precision_km',5,'sharing_mode','PUBLIC'));
-   -- A valid saved point outside the viewport leaves the matching Planned route to
+   -- A valid saved point outside the viewport leaves the matching current route to
    -- supply the anchor, while respecting the installed public-live contract.
    update public.capacities set location_lat=9.35,location_lng=42.1 where id=capacity;
   elsif n=4 then
@@ -86,7 +86,7 @@ end $fixture$;
 
 -- Preserve the original214 reference and legacy rows. Only the expected
 -- reference adopts228's retired-point suppression; count/order/cursor and
--- one-anchor-per-vehicle assertions below still compare the complete output.
+-- anchor reuse assertions below still compare the complete output.
 do $expected228$
 declare definition text;old_text text;new_text text;
 begin
@@ -212,13 +212,15 @@ begin
  with recursive nodes(node) as (
   select inner_plan->0->'Plan'
   union all select child from nodes cross join lateral jsonb_array_elements(coalesce(node->'Plans','[]')) child
- ) select node into strict anchor_plan from nodes where node->>'Subplan Name'='CTE locations';
+ ) select node into strict anchor_plan from nodes where node->>'Subplan Name'='CTE anchors';
  select coalesce(sum((length(value)-length(replace(value,'capacity_viewport_anchor(','')))
    /length('capacity_viewport_anchor(')),0) into anchor_expressions
   from jsonb_array_elements_text(anchor_plan->'Output');
  anchor_evaluations:=(anchor_plan->>'Actual Rows')::bigint*(anchor_plan->>'Actual Loops')::bigint;
- if anchor_expressions<>1 or anchor_evaluations is distinct from 3
-  then raise exception 'DISCOVERY214_ANCHOR_NOT_ONCE_PER_ELIGIBLE_VEHICLE: % / %',anchor_expressions,anchor_evaluations;end if;
+ -- The two masked Manual reports share an anchor calculation. The visible
+ -- Mobile report has a different input and still anchors to its current route.
+ if anchor_expressions<>1 or anchor_evaluations is distinct from 2
+  then raise exception 'DISCOVERY214_ANCHOR_NOT_ONCE_PER_VISIBLE_GEOMETRY: % / %',anchor_expressions,anchor_evaluations;end if;
  new_search:=public.capacity_search_results_public_fast(jsonb_build_object('vehicle_ids',ids,'q','reuse214'),1);
  if (new_search->>'total')::integer is distinct from 4 or jsonb_array_length(new_search->'items') is distinct from 4
   or exists(select 1 from jsonb_array_elements(new_search->'items') item

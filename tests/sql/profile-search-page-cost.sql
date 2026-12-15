@@ -11,7 +11,7 @@ begin
   -- Both producers filter the saved report's device evidence. Only the full
   -- map row includes the explicitly authored example source in its output.
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'2e59ad70d568dce738b89cabaa297244'
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_profile_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'d70dda747d08c0b935a20079a01a3bf2'
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_profile_rows(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'89c221cb29ef124b3d41177322df58b2'
   then raise exception 'CURRENT_ACCOUNT_REFERENCE_SOURCE_DRIFT';end if;
  definition:=pg_get_functiondef('public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure);
  anchor:='public.capacity_search_public_profile_rows(';

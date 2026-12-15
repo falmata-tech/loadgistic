@@ -32,8 +32,8 @@ then repeat the checks affected by an update. Use the
 - [ ] On Android, install the exact candidate from Play. Confirm
   `adb shell pm get-app-links com.loadgistic.app` reports the canonical host
   as verified. Fetch `/.well-known/assetlinks.json` directly over HTTPS and
-  compare its certificate with **Play app signing**. A local upload-signed or
-  locally signed APK cannot qualify that certificate match.
+  compare its certificate with **Play app signing**. Use the Play-installed
+  copy for the device check so the installed signing certificate matches.
 - [ ] Tap actual links from a browser, email or messaging app. Try the home
   map, public provider, partner invitation, customer Tracking unlock, and
   signed-in fleet and Tracking records. Exercise cold and warm starts,
