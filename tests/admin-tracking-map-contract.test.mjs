@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {z} from 'zod';
+import * as transporterKind from '../src/lib/transporter-kind.js';
 import * as trackingMap from '../src/lib/tracking-map.js';
 import {trackingRecoveryActions,statusLabel} from '../src/lib/domain.js';
 import {canManageProviderFleet} from '../src/lib/fleet.js';
@@ -96,6 +97,7 @@ function page(data){
  const simple=new Proxy({},{get:(_target,key)=>key});
  const record={id:shipmentId,view:'TRACKING',code:'SYNTHETIC-TRACKING',operational_status:'TO_PICKUP',origin:'Saved pickup',destination:'Saved delivery',events:[{id:'synthetic-event',status:'TO_PICKUP',note:'Saved event',created_at:location.updated_at}]};
  return load('src/app/admin/operations/[view]/[id]/page.tsx',{
+  '@/lib/transporter-kind.js':transporterKind,
   '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:element,jsxs:element},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,
   'next/navigation':{redirect:()=>{throw Error('DENIED');},notFound:()=>{throw Error('MISSING');}},
   '@/app/admin/admin-presentation.module.css':{__esModule:true,default:simple},'@/components/localization':{Text:'Text',Localized:'Localized'},'@/components/record-task-dialog':{RecordTaskDialog:'RecordTask'},'@/components/admin-tracking-detail.module.css':{__esModule:true,default:simple},

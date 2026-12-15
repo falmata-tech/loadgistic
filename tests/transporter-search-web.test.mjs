@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import * as transporterKind from '../src/lib/transporter-kind.js';
 import * as searchContract from '../src/lib/transporter-search.js';
 import * as filterPresentation from '../src/lib/capacity-filter-presentation.ts';
 import {privatePhotoFilterAvailable} from '../src/lib/business-capacity/photo-filter.js';
@@ -29,7 +30,7 @@ function harness(name,{phone=false}={}){
  const node=(type,props,key)=>({type,props:props||{},key}),simple=new Proxy({},{get:(_target,key)=>key});
  const imports={'./profile-origin-navigation':{returnedFromProfile:()=>null},'@/lib/capacity-journey.js':journey,react:{__esModule:true,default:react},'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'next/link':{__esModule:true,default:'Link'},'next/form':{__esModule:true,default:'form'},'lucide-react':simple,
   '@/components/localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./localization':{Text:'Text',Localized:'Localized',useTranslation:()=>({t:message=>message})},'./content-safety':{useBlockedProviders:()=>({blocked:[]})},
-  '@/lib/transporter-search.js':searchContract,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
+  '@/lib/transporter-search.js':searchContract,'@/lib/transporter-kind.js':transporterKind,'@/lib/capacity-filter-presentation':filterPresentation,'./transporter-search.module.css':{__esModule:true,default:simple},
   '@/lib/business-capacity/photo-filter.js':{privatePhotoFilterAvailable},
   '@/lib/tracking-sessions/network-origin.js':{networkTrackingHref},
   '@/lib/vehicle-number.js':{matchesProfileVehicle,profileVehicleNumber},
@@ -74,7 +75,7 @@ test('provider cards lead with chosen account identity without legacy category s
   let tree=view.render({query:{q:'Meron'},view:'open',searchPath:'/'});
   view.requests[0].resolve({ok:true,json:async()=>({items:[{key:'provider',kind:'OWNER_OPERATOR',accountName:'Blue Road',managerName:'Meron',title:'Legacy first name',handle:'blue-road',matching_trucks:1,owner:'PRIVATE-FATHER-NAME',city:'Adama'}],total:1,hasMore:false})});await settle();tree=view.render();
   assert.equal(text(find(tree,'h3')),'Blue Road');assert.equal(text(find(tree,'span',node=>node.props.className==='capacity-result-identifier')).replace(/\s+/g,''),'@blue-road');assert.ok(text(tree).includes('Account manager'));assert.ok(text(tree).includes('Meron'));assert.ok(!text(tree).includes('PRIVATE-FATHER-NAME'));
-  const card=find(tree,'article');assert.equal(card.props.className,'capacity-result-card');assert.ok(!text(tree).includes('Owner-operator'));assert.ok(text(tree).includes('Transport Provider'));
+  const card=find(tree,'article');assert.equal(card.props.className,'capacity-result-card');assert.ok(!text(tree).includes('Owner-operator'));assert.ok(text(tree).includes('Single Owner Operator'));
   assert.ok(text(card).includes('{count} vehicles'));assert.ok(!text(card).includes('{count} matching vehicles'));
  }finally{view.close();}
 });
@@ -83,7 +84,7 @@ test('provider result links the account and all matching vehicles without a driv
  const view=harness('capacity-search-results');try{
   let tree=view.render({query:{q:'Blue Road'},view:'open',searchPath:'/'});
   view.requests[0].resolve({ok:true,json:async()=>({items:[{key:'provider',kind:'COMPANY',accountName:'Blue Road',managerName:'Meron',title:'Blue Road',handle:'blue-road',capacity_id:null,matching_trucks:2}],total:1,hasMore:false})});await settle();tree=view.render();
-  assert.equal(text(find(tree,'h3')),'Blue Road');assert.ok(text(tree).includes('Transport Provider'));assert.ok(!text(tree).includes('Dawit'));
+  assert.equal(text(find(tree,'h3')),'Blue Road');assert.ok(text(tree).includes('Multi Fleet Operator'));assert.ok(!text(tree).includes('Dawit'));
   const map=new URL(find(tree,'Link',node=>text(node).includes('Show vehicles on map')).props.href,'http://localhost');assert.equal(map.searchParams.get('provider'),'blue-road');assert.equal(map.searchParams.has('truck'),false);
   assert.equal(find(tree,'a',node=>text(node)==='Profile').props.href,'/@blue-road');
  }finally{view.close();}

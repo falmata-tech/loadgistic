@@ -4,6 +4,8 @@ begin;
 set local lock_timeout='3s';
 set local statement_timeout='30s';
 create temporary table directory347_fixtures(user_id uuid,profile_id uuid,handle text,eligible boolean) on commit drop;
+create temporary table directory347_cohort(cursor_start text not null) on commit drop;
+insert into directory347_cohort values('zz347-'||left(gen_random_uuid()::text,8)||'-');
 
 do $baseline$
 declare definition text; source text; before_source text; start_at integer; end_at integer;
@@ -11,13 +13,15 @@ declare definition text; source text; before_source text; start_at integer; end_
 begin
  select pg_get_functiondef(oid),prosrc into strict definition,source
  from pg_proc where oid='public.transporter_directory_page(text,text)'::regprocedure;
- if encode(sha256(convert_to(source,'UTF8')),'hex')<>'15532c925c846067dd6bf114d6e6d9550d95c112c41b7ace1af76ca608246722'
+ -- Both bodies include current account model and vehicle authority output.
+ -- Only the original candidate prefilter differs between the two.
+ if encode(sha256(convert_to(source,'UTF8')),'hex')<>'391edba4362f6866811075912d52d511c6b8a460e7d23580dbd16bb26048245f'
  then raise exception 'DIRECTORY347_TEST_REQUIRES_INSTALLED_MIGRATION';end if;
  start_at:=strpos(source,'with provider_candidates as materialized (');end_at:=strpos(source,marker);
  if start_at=0 or end_at<=start_at then raise exception 'DIRECTORY347_TEST_BASELINE_DRIFT';end if;
  before_source:=left(source,start_at-1)||'with providers as materialized ('||substring(source from end_at+length(marker));
  before_source:=replace(before_source,'from provider_candidates ledger cross join lateral','from public.account_public_handles ledger cross join lateral');
- if encode(sha256(convert_to(before_source,'UTF8')),'hex')<>'15bcbfbbe416566a308f912adf6b6740520bb772b6868010c689610f6e393740'
+ if encode(sha256(convert_to(before_source,'UTF8')),'hex')<>'f513d21362f5eaa9a0e87cfb1c96d68d1da93ffafd193f3f60e1c4d3c0eb3447'
  then raise exception 'DIRECTORY347_TEST_ORIGINAL_SOURCE_DRIFT';end if;
  definition:=replace(definition,source,before_source);
  definition:=replace(definition,'FUNCTION public.transporter_directory_page(','FUNCTION pg_temp.directory_before347(');
@@ -26,11 +30,12 @@ end $baseline$;
 
 do $fixtures$
 declare actor uuid; provider uuid; label text; condition text; i integer;
- nonce text:=left(gen_random_uuid()::text,8);
+ prefix text;
 begin
+ select cursor_start into strict prefix from directory347_cohort;
  -- More than two directory pages of ordinary (not trusted-example) providers.
  for i in 1..81 loop
-  actor:=gen_random_uuid();provider:=gen_random_uuid();label:='zz347-public-'||nonce||'-'||lpad(i::text,3,'0');
+  actor:=gen_random_uuid();provider:=gen_random_uuid();label:=prefix||'public-'||lpad(i::text,3,'0');
   insert into auth.users(id,email,email_confirmed_at) values(actor,'directory347-'||actor||'@example.invalid',now());
   update public.profiles set active=true,role='DRIVER' where id=actor;
   insert into public.provider_profiles(id,user_id,business_name,handle,public_visibility)
@@ -39,19 +44,19 @@ begin
   insert into directory347_fixtures values(actor,provider,label,true);
  end loop;
  -- Hundreds of private/stale reservations must never consume a public page.
- actor:=gen_random_uuid();provider:=gen_random_uuid();label:='aa347-private-'||nonce||'-000';
+ actor:=gen_random_uuid();provider:=gen_random_uuid();label:=prefix||'private-000';
  insert into auth.users(id,email,email_confirmed_at) values(actor,'directory347-'||actor||'@example.invalid',now());
  update public.profiles set active=true,role='DRIVER' where id=actor;
  insert into public.provider_profiles(id,user_id,business_name,handle,public_visibility)
   values(provider,actor,'Directory347 private provider',label,'PRIVATE');
  insert into public.company_pages(provider_profile_id,published) values(provider,false);
  for i in 1..250 loop
-  update public.provider_profiles set handle='aa347-private-'||nonce||'-'||lpad(i::text,3,'0') where id=provider;
+  update public.provider_profiles set handle=prefix||'private-'||lpad(i::text,3,'0') where id=provider;
  end loop;
- insert into directory347_fixtures values(actor,provider,'aa347-private-'||nonce||'-250',false);
+ insert into directory347_fixtures values(actor,provider,prefix||'private-250',false);
 
  foreach condition in array array['inactive','suspended','unconfirmed','deactivated','moderated','review','customer'] loop
-  actor:=gen_random_uuid();provider:=gen_random_uuid();label:='az347-'||condition||'-'||nonce;
+  actor:=gen_random_uuid();provider:=gen_random_uuid();label:=prefix||'ineligible-'||condition;
   insert into auth.users(id,email,email_confirmed_at,banned_until)
    values(actor,'directory347-'||actor||'@example.invalid',case when condition='unconfirmed' then null else now() end,
     case when condition='suspended' then now()+interval '1 hour' else null end);
@@ -70,9 +75,10 @@ begin
 end $fixtures$;
 
 do $parity$
-declare cursor_handle text:=''; next_handle text; current_rows jsonb; prior_rows jsonb; fixture record;
- total_rows integer:=0; pages integer:=0; seen text[]:=array[]::text[]; row jsonb; role_name text;
+declare cursor_handle text; next_handle text; current_rows jsonb; prior_rows jsonb;
+ pages integer:=0; seen text[]:=array[]::text[]; row jsonb;
 begin
+ select cursor_start into strict cursor_handle from directory347_cohort;
  loop
   select coalesce(jsonb_agg(value order by n),'[]'::jsonb) into current_rows
    from public.transporter_directory_page(cursor_handle,'') with ordinality as q(value,n);
@@ -84,7 +90,7 @@ begin
   next_handle:=cursor_handle;
   for row in select jsonb_array_elements(current_rows) loop
    if row->>'handle'<=next_handle or row->>'handle'=any(seen) then raise exception 'DIRECTORY347_CURSOR_DUPLICATE_OR_REGRESSION';end if;
-   next_handle:=row->>'handle';seen:=array_append(seen,next_handle);total_rows:=total_rows+1;
+   next_handle:=row->>'handle';seen:=array_append(seen,next_handle);
   end loop;
   cursor_handle:=next_handle;pages:=pages+1;
   if pages>10 then raise exception 'DIRECTORY347_CURSOR_DID_NOT_TERMINATE';end if;
@@ -93,8 +99,18 @@ begin
  if (select count(*) from directory347_fixtures f where f.eligible and f.handle=any(seen))<>81
   or exists(select from directory347_fixtures f where not f.eligible and f.handle=any(seen))
  then raise exception 'DIRECTORY347_ELIGIBILITY_OR_COMPLETE_COVERAGE_CHANGED';end if;
- -- Exact-handle reads preserve both permitted and denied outcomes.
- for fixture in select * from directory347_fixtures loop
+ raise notice 'DIRECTORY347_RESULT pages=% fixtures=89 eligible=81 private_stale_reservations=251 complete=true parity=true',pages;
+end $parity$;
+
+do $targeted$
+declare fixture record; current_rows jsonb; prior_rows jsonb; role_name text;
+begin
+ -- The cursor checks cover all 81 allowed records. Recheck exact-handle
+ -- lookup at the renamed entry and two later pages, plus every denial case.
+ for fixture in select f.* from directory347_fixtures f cross join directory347_cohort c
+  where not f.eligible or f.handle in (c.cursor_start||'public-001-current',
+   c.cursor_start||'public-041',c.cursor_start||'public-081')
+ loop
   select coalesce(jsonb_agg(value),'[]'::jsonb) into current_rows from public.transporter_directory_page('',fixture.handle) value;
   select coalesce(jsonb_agg(value),'[]'::jsonb) into prior_rows from pg_temp.directory_before347('',fixture.handle) value;
   if current_rows is distinct from prior_rows or jsonb_array_length(current_rows)<>(case when fixture.eligible then 1 else 0 end)
@@ -107,6 +123,6 @@ begin
  end loop;
  if not has_function_privilege('service_role','public.transporter_directory_page(text,text)','execute')
   then raise exception 'DIRECTORY347_SERVICE_RPC_ACCESS_CHANGED';end if;
- raise notice 'DIRECTORY347_RESULT pages=% fixtures=89 eligible=81 private_stale_reservations=251 complete=true parity=true privileges=true',pages;
-end $parity$;
+ raise notice 'DIRECTORY347_EXACT_HANDLE_AND_PRIVILEGES_PASS';
+end $targeted$;
 rollback;

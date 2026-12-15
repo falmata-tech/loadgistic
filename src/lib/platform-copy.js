@@ -1,7 +1,7 @@
 // Shared app-owned copy. Do not translate transporter records or recipient names.
 export const capacityIntroduction = Object.freeze({
   title: 'Find transporters for the freight you move',
-  webDescription: 'Compare fleet operators, owner-operators and independent drivers by where they work and what they drive. Connect to see the space, routes and locations they share with you.',
+  webDescription: 'Compare Multi Fleet Operators, Single Owner Operators and Self-Managed Drivers by where they work and what they drive. Connect to see the space, routes and locations they share with you.',
   privateTitle: 'Dispatch Vehicles',
   privatePreviewTitle: 'Find space for your next load',
   privatePreviewDescription: 'Explore this example map to see how partners share space, routes and reported locations. Sign in to build your own dispatch network.',
@@ -22,7 +22,7 @@ export const signupBenefits = Object.freeze({
 
 const independentDriver = {
   id: 'individual',
-  label: 'Self-managed drivers',
+  label: 'Self-Managed Driver',
   heading: 'Show where you work. Choose who sees your updates.',
   summary: 'List the truck or van you drive with permission. Share space and route updates with the businesses you choose.',
   factIcons: ['search', 'shield', 'route', 'tracking'],
@@ -33,7 +33,7 @@ const independentDriver = {
     ['Send progress updates for agreed loads', 'Agree on Tracking, report progress and capture fresh loading and unloading evidence. Open Support from the shipment when you need help.'],
   ],
   details: 'Discovery shows your preferred coverage, not your private capacity or current location. Use phone location or get help connecting compatible GPS, and choose the precision shared with partners. Estimated space for a future trip does not mean cargo has been loaded.',
-  requirements: 'Start with a vehicle you own or have permission to operate. National ID, business licence and location reviews are encouraged, not required. To activate more vehicles, complete an ownership or operating-authority review.',
+  requirements: 'Start with a vehicle you own or have permission to operate. National ID, business licence and location reviews are encouraged, not required. Each additional vehicle needs its own verified proof of ownership or permission before you can share it.',
   action: 'Create a provider account',
   href: '/signup?audience=PROVIDER',
 };
@@ -94,13 +94,14 @@ export const platformAbout = Object.freeze({
     {
       ...independentDriver,
       id: 'owner',
-      label: 'Owner-operators',
+      label: 'Single Owner Operator',
       heading: 'Put your own truck or van to work',
       summary: 'Show where you operate, connect with logistics providers and share available space on the trips you plan.',
+      requirements: 'Keep your vehicle in your workspace while its ownership or permission documents are under review. You can share it once that proof is verified.',
     },
     {
       "id": "company",
-      "label": "Fleet operators",
+      "label": "Multi Fleet Operator",
       "heading": "Manage your trucks and vans in one place",
       "summary": "Assign drivers, review space across your fleet and decide which vehicles each partner can see.",
       "factIcons": [
@@ -128,7 +129,7 @@ export const platformAbout = Object.freeze({
         ]
       ],
       "details": "Set preferred routes for the fleet; individual vehicles can have their own preferred route or area. Keep current space separate from the space estimate for one future trip. Use phone location or assisted compatible GPS setup, choose location precision and contact Support from the shipment.",
-      "requirements": "National ID, business licence and location reviews are optional ways to build trust. To activate additional vehicles, first complete the qualifying ownership or operating-authority review.",
+      "requirements": "Each vehicle needs verified proof of ownership or permission before it can appear in Discovery or be shared with a partner. National ID, business licence and location reviews are optional.",
       "action": "Create a provider account",
       "href": "/signup?audience=PROVIDER"
     }

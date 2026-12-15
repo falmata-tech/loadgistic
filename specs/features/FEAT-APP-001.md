@@ -3,7 +3,7 @@ id: FEAT-APP-001
 title: Immediate transport-provider signup
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-MOB-001, FEAT-SUP-001, FEAT-GST-001, FEAT-TRK-001]
 problem: Transport providers need low-friction operating accounts while capacity seekers should browse and track without being forced to register.
-behavior: A public user first proves a numeric email-code identity. An active identity enters its authorized workspace; an eligible new identity creates a Transport Provider workspace with personal details, optional business presentation and a functional driving choice. Every provider owner may add multiple Draft trucks; publishing follows FEAT-FLT-001's single unreviewed truck and qualified-fleet rules. Ownership, financing or permission is recorded on each truck, never inferred from signup. The workspace, draft public page and approved signup record are provisioned atomically without a plan or subscription. Capacity-seeker, password and employee-Driver self-signup are absent.
+behavior: A public user first proves a numeric email-code identity. An active identity enters its authorized workspace; an eligible new identity creates a Transport Provider workspace with personal details, optional business presentation and a functional driving choice. Signup records Multi Fleet Operator, Single Owner Operator or Self-Managed Driver. Provider owners may manage Draft vehicles and report on Live vehicles privately. External access follows the exact review policy in FEAT-FLT-001. Signup establishes an account type. Vehicle proof is reviewed independently. The workspace, draft public page and approved signup record are provisioned atomically without a plan or subscription. Capacity-seeker, password and employee-Driver self-signup are absent.
 contracts: [SignupIdentityHandoff, SignupIntent, SignupOperatingModel, ManagedIdentityProof, SignupRecord, WorkspaceProvisioner]
 observability: [signup_audit, workspace_provisioned, rate_limit_outcome]
 rollout: Add the managed signup-intent table, inactive Auth-profile bootstrap, transactional provisioning command additively. Keep signup disabled if email verification, callback or database is unavailable. Roll back by disabling new signup initiation and allowing already provisioned accounts to keep signing in; never reactivate Production passwords or delete completed signup records.
@@ -30,7 +30,7 @@ selected business Home through the server, so a Tracking-only teammate is not
 sent to a Capacity page they cannot use. This is local implementation evidence;
 owner visual approval and hosted rollout remain separate.
 
-## October 14 one public provider name — implemented locally
+## October 14 one public provider name — superseded by December 14
 
 All provider owners display Transport Provider. Public signup no longer asks
 users to choose Company versus Independent/Owner-operator as a credibility label.
@@ -90,25 +90,15 @@ Then an active identity enters its server-authorized role workspace without seei
 And a new or signup-eligible inactive provider identity sees one concise provider-details step in the same account-access shell\
 And that step retains a direct way back to the Truck Market.
 
-### Scenario: signup offers only provider accounts
+### Scenario: signup records the type of Transporter
 
-Given an applicant opens the application form\
-When they choose an account type\
-Then Fleet transporter and Independent driver are the two account choices\
-And Fleet transporter describes a transport company or fleet\
-And Independent driver describes a person driving one truck they own, rent or use with permission\
-And ownership/permission is chosen on truck registration, not as a separate account type\
-And each choice remains fully readable, selectable, and visibly focused with a keyboard at supported phone, desktop, and reflow widths\
-And Company driver is not a public signup choice because the employing fleet creates and identifies that account\
-And a capacity seeker is directed to browse capacity or track a shipment without an account\
-And no Business or additional provider category is available.
-
-Given someone selects Independent driver during web or mobile signup\
-When personal details are entered\
-Then no separate transporter business-name field is requested\
-And selecting Fleet transporter shows its required business-name field\
-And switching choices preserves the company's draft without submitting that
-company-only value for an Independent driver.
+Given an eligible person selects Transporters after verifying email
+When they complete the transporter setup
+Then the form requires Multi Fleet Operator, Single Owner Operator or Self-Managed Driver
+And the choices explain which vehicles need approved proof before sharing
+And fleet signup collects a workspace name, its own public username and whether the owner drives
+And personal signup keeps the person's provider identity and retains their name draft when switching choices
+And a fleet employee uses the existing verified invitation and assignment path.
 
 ### Scenario: background workspace activity cannot interrupt signup or joining
 
@@ -141,12 +131,12 @@ And a different identity cannot inherit the first person's saved-transition stat
 
 ### Scenario: signup provisions the right workspace
 
-Given a supported provider account type\
-When signup succeeds\
-Then a Fleet Transporter receives a transporter organization workspace\
-And an Independent driver receives the canonical SELF_MANAGED_DRIVER model and independent provider profile\
-And legacy OWNER_OPERATOR signup inputs are compatible aliases without different capabilities\
-And no identity, license, driver, or truck verification is inferred from signup.
+Given a supported provider account type
+When signup succeeds
+Then a Multi Fleet Operator receives a transporter organization workspace
+And either personal type receives a personal-provider workspace with its selected model
+And a legacy personal request continues through the compatible self-managed path
+And staff reviews apply independently to provider identity and vehicle documents.
 
 ### Scenario: signup intent is short-lived and private
 
@@ -188,8 +178,7 @@ And a disabled historical plan cannot block signup.
 ## Contract ownership
 
 Existing independent accounts retain Auth IDs, provider links, handles and historical
-signup/document/shipment/capacity records. Both display Independent driver. No
-company-driver, fleet or staff identity is converted. FEAT-FLT-001 defines authority.
+signup, document, shipment and capacity records. The saved type supplies the account label. Employees retain their assigned-driver role. FEAT-FLT-001 defines vehicle authority.
 
 - Inbound adapter: `/apply`, `/api/applications`, `/api/applications/google`, `/api/applications/email-otp/*`, and the fixed managed-auth callback
 - Application service: provider signup-intent and completion commands

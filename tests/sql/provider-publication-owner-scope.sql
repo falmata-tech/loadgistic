@@ -1,4 +1,4 @@
--- FEAT-VER/FLT/PLY-001: a free Live slot never creates owner authority.
+-- FEAT-VER/FLT/PLY-001: owner controls, fixture provenance and vehicle visibility.
 -- Synthetic identities, real commands and rollback-only execution.
 begin;
 create function pg_temp.publication_scope_denied(command text,expected text) returns void language plpgsql as $$
@@ -91,20 +91,20 @@ begin
  update public.vehicles set publication_status='LIVE' where id in(vehicle_a,vehicle_b);
  insert into loadgistic_identity.example_fleet_vehicles values
  (vehicle_a,fleet_id,owner_id,'loadgistic-production-pilot-v1');
- if public.provider_scope_can_publish(fleet_id,null) then raise exception 'PARTIAL_EXAMPLE_FLEET_ALLOWED';end if;
+ if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'PARTIAL_EXAMPLE_FLEET_ENROLLED';end if;
  insert into loadgistic_identity.example_fleet_vehicles values
  (vehicle_b,fleet_id,owner_id,'loadgistic-production-pilot-v1');
- if public.provider_scope_can_publish(fleet_id,null) then raise exception 'USER_METADATA_ENROLLED_EXAMPLE_FLEET';end if;
+ if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'USER_METADATA_ENROLLED_EXAMPLE_FLEET';end if;
  update auth.users set raw_app_meta_data=source_metadata where id=owner_id;
- if not public.provider_scope_can_publish(fleet_id,null)
-   or not public.provider_vehicle_discovery_allows(vehicle_a) or not public.provider_vehicle_discovery_allows(vehicle_b)
+ if not loadgistic_identity.example_fleet_can_publish(fleet_id) or not public.provider_scope_can_publish(fleet_id,null)
+   or public.provider_vehicle_discovery_allows(vehicle_a) or public.provider_vehicle_discovery_allows(vehicle_b)
    or public.provider_vehicle_discovery_allows(vehicle_c)
- then raise exception 'MANAGED_EXAMPLE_FLEET_NOT_DISCOVERABLE';end if;
+ then raise exception 'MANAGED_EXAMPLE_ENROLLMENT_BYPASSED_VEHICLE_PROOF';end if;
  if (public.provider_vehicle_authority_state(vehicle_a)->>'qualifiesProvider')::boolean
    or exists(select 1 from public.current_provider_vehicle_authority_rows where organization_id=fleet_id)
  then raise exception 'EXAMPLE_ENROLLMENT_GRANTED_AUTHORITY';end if;
- perform pg_temp.publication_scope_denied(
-   format('select public.set_provider_vehicle_publication(%L,%L,%L)',owner_id,vehicle_c,'LIVE'),'PROVIDER_VERIFICATION_REQUIRED');
+ perform public.set_provider_vehicle_publication(owner_id,vehicle_c,'LIVE');
+ if public.provider_vehicle_discovery_allows(vehicle_c) then raise exception 'UNLISTED_VEHICLE_BYPASSED_PROOF';end if;
 
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object(
    'driver_user_id',owner_id,'vehicle_id',vehicle_a,'can_manage_capacity',true,'can_manage_tracking',true));
@@ -116,17 +116,16 @@ begin
  perform public.publish_provider_capacity(owner_id,capacity_command);
  if public.capacity_sharing_mode(vehicle_a) <> 'PRIVATE' then raise exception 'EXAMPLE_ENROLLMENT_CHANGED_SHARING';end if;
 
- update public.vehicles set publication_status='LIVE' where id=vehicle_c;
- if public.provider_scope_can_publish(fleet_id,null) then raise exception 'UNLISTED_LIVE_VEHICLE_ALLOWED';end if;
+ if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'UNLISTED_LIVE_VEHICLE_ALLOWED';end if;
  update public.vehicles set publication_status='DRAFT' where id=vehicle_c;
  update public.organizations set content_hidden=true where id=fleet_id;
- if public.provider_scope_can_publish(fleet_id,null) then raise exception 'HIDDEN_EXAMPLE_FLEET_ALLOWED';end if;
+ if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'HIDDEN_EXAMPLE_FLEET_ALLOWED';end if;
  update public.organizations set content_hidden=false,review_workspace=true where id=fleet_id;
- if public.provider_scope_can_publish(fleet_id,null) then raise exception 'REVIEW_EXAMPLE_FLEET_ALLOWED';end if;
+ if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'REVIEW_EXAMPLE_FLEET_ALLOWED';end if;
  update public.organizations set review_workspace=false where id=fleet_id;
  delete from public.organization_members where organization_id=fleet_id and user_id=owner_id;
  insert into public.organization_members(user_id,organization_id,membership_role) values(replacement_owner,fleet_id,'OWNER');
- if public.provider_scope_can_publish(fleet_id,null) then raise exception 'REPLACEMENT_OWNER_INHERITED_EXAMPLE_ENROLLMENT';end if;
+ if loadgistic_identity.example_fleet_can_publish(fleet_id) then raise exception 'REPLACEMENT_OWNER_INHERITED_EXAMPLE_ENROLLMENT';end if;
  if exists (
   select 1 from unnest(array['anon','authenticated','service_role']) role_name
   where has_table_privilege(role_name,'loadgistic_identity.example_fleet_vehicles','SELECT,INSERT,UPDATE,DELETE')

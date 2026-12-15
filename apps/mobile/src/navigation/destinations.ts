@@ -2,6 +2,7 @@ import type {AccountSession} from '../session/contract';
 import {initialCapacityIdentity} from '../api/discovery.ts';
 import {transporterSearchQuery} from '../../../../src/lib/transporter-search.js';
 import {providerHomeTab} from '../../../../src/lib/provider-workspace.js';
+import {transporterKindLabel} from '../../../../src/lib/transporter-kind.js';
 
 export type Destination={href:string;label:string;icon:'map'|'route'|'users'|'info'|'home'|'truck'|'network'|'help'|'more'|'user'|'documents'|'tracking'|'featured'|'billing'|'profile'|'location'|'shield'};
 // Mirrors the web's PublicMobileNav and AppShell. This is display policy only.
@@ -51,8 +52,8 @@ export function workspaceRoleLabel(session:AccountSession|null):string{
  if(!hasWorkspace(session))return '';
  if(hasPersonalTrackingAccount(session))return session!.user.role==='SHIPPER'?'Shipper':'Receiver';
  if(session!.user.role==='CUSTOMER')return session!.user.selectedBusinessWorkspace?.membershipRole==='OWNER'?'Owner':session!.user.selectedBusinessWorkspace?.membershipRole==='ADMIN'?'Workspace admin':'Team member';
- if(session!.user.operatingModel==='COMPANY_DRIVER')return 'Fleet driver';
- return 'Transport Provider';
+ const {user}=session!;
+ return transporterKindLabel(user.operatingModel||(user.role==='DRIVER'&&!workspaceCapabilities(session).ownsProviderAccount?'DRIVER':null));
 }
 export function isWorkspace(path:string,session:AccountSession|null){return hasPersonalTrackingAccount(session)?(businessTrackingPaths.has(path)||['/account','/account-settings','/account-details','/account-security','/workspaces','/practice','/support','/support-chat'].includes(path)):hasWorkspace(session)&&workspacePaths.has(path);}
 export function workspaceDestinations(session:AccountSession|null):Destination[]{

@@ -1,5 +1,13 @@
 # Current work and release status
 
+## December 14 — transporter type and vehicle authority
+
+Transporter signup and account views now distinguish Multi Fleet Operator,
+Single Owner Operator and Self-Managed Driver. Fleet employees use assigned
+Driver access. Vehicle proof now governs external visibility per vehicle.
+See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) for legacy
+accounts, existing Tracking and hosted example follow-up.
+
 ## December 14 — logistics accounts and phone map groups
 
 The local candidate retires new standalone shipper and receiver business

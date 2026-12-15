@@ -26,9 +26,11 @@ import {providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import styles from '@/components/account-workspace.module.css';
 
-const roleLabels:Record<string,string>={TRANSPORTER:'Transport Provider',DRIVER:'Transport Provider',ADMIN:'Platform administrator'};
+import {transporterKindLabel} from '@/lib/transporter-kind.js';
+
+const roleLabels:Record<string,string>={ADMIN:'Platform administrator',SUPPORT:'Platform staff'};
 function accountRoleLabel(user:Awaited<ReturnType<typeof requireUser>>){
-  return user.provider_operating_model==='COMPANY_DRIVER'?'Fleet driver':roleLabels[user.role]||user.role;
+  return roleLabels[user.role]||transporterKindLabel(user.provider_operating_model??user.role);
 }
 function Fact({label,children}:{label:string;children:React.ReactNode}){
   return <div className={styles.fact}><dt><Text message={label}/></dt><dd>{children||<Text message="Not set"/>}</dd></div>;

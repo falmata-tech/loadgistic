@@ -37,7 +37,7 @@ const session={title:'Adama → Dire Dawa',facts:[
 /** @param {{role:string,fleet?:boolean,drives?:boolean,broker?:boolean,operatingModel?:string|null}} profile @returns {PracticeSection[]} */
 export function practiceSections(profile){
  if(profile.role==='CUSTOMER')return [
-  {title:'Manage partners',records:[{title:share,facts:[{label:'Account type',message:'Fleet operator'},{label:'Based in',name:'Addis Ababa'},{label:'Shared vehicles',count:2}]}]},
+  {title:'Manage partners',records:[{title:share,facts:[{label:'Account type',message:'Multi Fleet Operator'},{label:'Based in',name:'Addis Ababa'},{label:'Shared vehicles',count:2}]}]},
   {title:'Dispatch Vehicles',records:[truck,van]},
   {title:'Tracking',records:[session]},
   ...(profile.broker?[{title:'Saved lanes',records:[{title:outbound,facts:[{label:'Preferred route',name:outbound}]}]}]:[])

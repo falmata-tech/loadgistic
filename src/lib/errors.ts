@@ -62,7 +62,7 @@ const messages: Record<string,string> = {
   INVALID_DRIVING_MODE:'Choose whether you drive a vehicle.',
   DRIVER_ASSIGNED:'Unassign your current vehicle before switching to fleet-only work.',
   DRIVING_MODE_UPDATE_FAILED:'We could not confirm your driving preference. Refresh and try again.',
-  PROVIDER_VERIFICATION_REQUIRED:'One vehicle can go live without reviewed documents. Verify ownership or an eligible operating licence before taking more vehicles live.',
+  PROVIDER_VERIFICATION_REQUIRED:'Verify ownership or permission to use this vehicle before sharing it.',
   TRUCK_NOT_LIVE:'This vehicle is still a draft. Its provider needs to choose Go live before sharing capacity.',
   LOCATION_SOURCE_PENDING:'The selected GPS device needs a new location before capacity can be shared. Check its connection or choose another location source in Fleet.',
   PROVIDER_AUTHORITY_UNAVAILABLE:'We could not check the vehicle verification right now. Refresh and try again.',

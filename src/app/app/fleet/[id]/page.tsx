@@ -17,8 +17,7 @@ import {VehicleLifecycleControl} from '@/components/lifecycle-controls';
 import {getVerificationCenter} from '@/lib/verification.js';
 import {SubjectDocuments} from '@/components/subject-documents';
 import {TruckDetailsEditor} from '@/components/truck-details-editor';
-import {getProviderPublication} from '@/lib/provider-authority.js';
-import {TruckAuthorityBadges,TruckPublicationControl,ProviderPublicationNotice} from '@/components/truck-authority';
+import {TruckAuthorityBadges,TruckPublicationControl,VehicleSharingNotice} from '@/components/truck-authority';
 import {TruckLocationSource} from '@/components/fleet-devices';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {vehicleConfigurationImage} from '@/lib/vehicle-configurations';
@@ -33,7 +32,7 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
  if(!vehicle)notFound();
  const view=['details','documents','location'].includes(query.view||'')?query.view:'signals';
  const verification=view==='documents'?await getVerificationCenter(user):null;
- const publication=view==='details'||view==='signals'?await getProviderPublication(user):null;
+ const sharingRestricted=vehicle.publication_status==='LIVE'&&vehicle.authority?.externallyShareable===false;
  const current:any=workspace.capacities.find((item:any)=>item.vehicle_id===id);
  const option={id:String(vehicle.id),label:String(vehicle.label),make:String(vehicle.make||''),model:String(vehicle.model||''),cargoConfiguration:String(vehicle.cargo_configuration||vehicle.category||''),plate:String(vehicle.plate||''),platformNumber:String(vehicle.platform_number||''),driver:vehicle.assigned_driver||null,driverLocation:vehicle.driver_location||null,locationSelection:vehicle.location_selection,dutyConfigured:vehicle.duty_configuration_available===true,current:current?JSON.parse(JSON.stringify(current)):null};
  const selfAssigned=vehicle.assigned_driver?.id===user.id;
@@ -60,7 +59,7 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
    <Link href={vehicleHref('location')} aria-current={view==='location'?'page':undefined}><MapPin aria-hidden="true"/><Text message="Location source"/></Link>
   </Localized>
   {view==='signals'?<>
-   {publication?<ProviderPublicationNotice publication={publication}/>:null}
+   <VehicleSharingNotice hidden={sharingRestricted} documentsHref={vehicleHref('documents')}/>
    <section className={'capacity-home-page fleet-truck-capacity-workspace '+styles.signalMap}><CapacityForm ownsVehicle review={reviews.find(review=>review.vehicleId===id)} vehicles={[option]} initialVehicleId={id} allowDeviceLocation={selfAssigned} lockVehicleSelection showTruckIdentity={false} preferredCoverage={JSON.parse(JSON.stringify(workspace.preferredCoverage))} returnTo={vehicleHref('signals')} canManagePreferredCoverage canUploadPhoto={selfAssigned} canRemovePhoto renderedAt={Date.now()}/></section>
   </>:null}
   {view==='details'?<>
@@ -70,7 +69,8 @@ export default async function FleetTruckPage({params,searchParams}:{params:Promi
     <TruckAuthorityBadges authority={vehicle.authority}/>
     {vehicle.trailer_interchangeable?<div className={styles.sectionHeading}><div><h3><Text message="Attached trailer"/></h3><p className="meta"><Text message={vehicle.cargo_configuration}/></p></div><WorkspaceTaskDialog title="Attached trailer" triggerLabel="Update trailer"><form className="stack" action={'/api/fleet/vehicles/'+id+'/trailer'} method="post"><input type="hidden" name="returnTo" value={vehicleHref('details')}/><label htmlFor="attached-trailer"><Text message="Currently attached trailer"/><select id="attached-trailer" name="cargoConfiguration" defaultValue={vehicle.cargo_configuration}>{(vehicle.supported_trailer_configurations||[]).map((configuration:string)=><option key={configuration} value={configuration}><Text message={configuration}/></option>)}</select></label><button className="button success"><RefreshCw aria-hidden="true"/><Text message="Update trailer"/></button></form></WorkspaceTaskDialog></div>:null}
    </section>
-   {publication?<TruckPublicationControl vehicleId={id} state={vehicle.publication_status} publication={publication} returnTo={vehicleHref('details')}/>:null}
+   <VehicleSharingNotice hidden={sharingRestricted} documentsHref={vehicleHref('documents')}/>
+   <TruckPublicationControl vehicleId={id} state={vehicle.publication_status} returnTo={vehicleHref('details')}/>
    <section className={styles.lifecycle}><div><h3><Text message="Retire vehicle"/></h3><p><Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/></p></div><VehicleLifecycleControl id={id} returnTo={vehicleHref('details')}/></section>
   </>:null}
   {view==='documents'&&verification?<section className={styles.surface} id="truck-documents"><SubjectDocuments accountId={user.id} center={verification} kind="VEHICLE" id={id} returnTo={vehicleHref('documents')} readOnly/></section>:null}

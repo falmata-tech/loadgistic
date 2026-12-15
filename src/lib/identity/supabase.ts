@@ -3,7 +3,6 @@ import {withBusinessContext} from './business-context.js';
 import {supabaseBusinessWorkspacePort} from '../business-workspaces/supabase';
 import {BusinessWorkspaceError} from '../business-workspaces/domain.js';
 import type {BusinessWorkspaceSummary,BusinessInvitation} from '../business-workspaces/contracts';
-import {independentOperatingModel} from '../independent-driver.js';
 import {isExampleAccountMetadata} from './example-account.js';
 
 export type WorkspaceSubscription = {
@@ -88,7 +87,7 @@ export async function getManagedCurrentUser(client:SupabaseClient,authUser:{id:s
   const {data,error}=await client.rpc('current_user_projection');
   if(error)throw new Error('MANAGED_IDENTITY_PROJECTION_FAILED',{cause:error});
   if(!isManagedCurrentUser(data)||data.id!==authUser.id)return null;
-  const base={...data,exampleAccount:isExampleAccountMetadata(authUser.app_metadata),provider_operating_model:independentOperatingModel(data.provider_operating_model) as ManagedCurrentUser['provider_operating_model']};
+  const base={...data,exampleAccount:isExampleAccountMetadata(authUser.app_metadata)};
   if(['ADMIN','SUPPORT'].includes(base.role))return withBusinessContext(base,null);
   try{return withBusinessContext(base,await supabaseBusinessWorkspacePort().context(base.id));}
   catch(error){

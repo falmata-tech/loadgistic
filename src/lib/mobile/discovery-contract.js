@@ -32,7 +32,7 @@ const text=v=>typeof v==='string'?v:'';
 export function discoveryProfiles(result) {
  if (result.filterError) throw new Error('INVALID_DISCOVERY_FILTER');
  return { items:(result.items||[]).filter(row=>kinds.has(row.kind)&&row.matching_trucks>0).map(row=>({
-  accountName:text(row.accountName||row.owner||row.title),managerName:text(row.managerName),key:text(row.key), kind:row.kind==='OWNER_OPERATOR'?'SELF_MANAGED_DRIVER':row.kind,title:text(row.title),description:text(row.description),
+  accountName:text(row.accountName||row.owner||row.title),managerName:text(row.managerName),key:text(row.key),kind:row.kind,title:text(row.title),description:text(row.description),
   handle:text(row.handle),city:text(row.city),matchingTrucks:row.matching_trucks,
   capacityId:'',
  })), total:result.total,page:result.page,pageSize:result.pageSize,hasMore:result.hasMore };

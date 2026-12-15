@@ -634,6 +634,18 @@ legend { font-weight:800; padding:0 7px; }
 .signup-role strong,.signup-role span { display:block; }
 .signup-role span { color:var(--muted); font-size:.78rem; font-weight:650; }
 .signup-role:has(input:checked) { border-color:var(--blue); background:var(--blue-soft); color:var(--blue-dark); }
+.provider-setup-form .transporter-type-picker { display:grid; gap:8px; margin:0; padding:0; border:0; min-inline-size:0; }
+.transporter-type-picker legend { margin-bottom:8px; font-weight:750; }
+.transporter-type-option { position:relative; display:grid; grid-template-columns:20px minmax(0,1fr); align-items:start; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; cursor:pointer; }
+.transporter-type-option:has(input:checked) { border-color:var(--blue); background:var(--blue-soft); }
+.transporter-type-option:has(input:focus-visible) { outline:2px solid var(--blue); outline-offset:2px; }
+.transporter-type-option input { position:absolute; inset:0; inline-size:100%; block-size:100%; margin:0; opacity:0; cursor:pointer; }
+.transporter-type-option strong,.transporter-type-option small { display:block; }
+.transporter-type-option small { margin-top:2px; color:var(--muted); font-weight:500; line-height:1.45; }
+.transporter-type-choice { display:grid; place-items:center; inline-size:20px; block-size:20px; border:1px solid var(--line); border-radius:50%; background:white; }
+.transporter-type-choice svg { inline-size:14px; block-size:14px; visibility:hidden; }
+.transporter-type-option:has(input:checked) .transporter-type-choice { border-color:var(--blue); color:var(--blue); }
+.transporter-type-option:has(input:checked) .transporter-type-choice svg { visibility:visible; }
 .auth-back { display:inline-flex; align-items:center; gap:7px; min-height:44px; margin-top:14px; color:var(--blue-dark); font-weight:750; }
 .auth-back svg { width:18px; height:18px; }
 .mobile-account-menu summary::-webkit-details-marker { display:none; }

@@ -50,12 +50,12 @@ test('signup benefits match the actual two account jobs across web and native',(
 
 test('the public network tabs explain discovery and dispatch and About explains each audience’s work',()=>{
   assert.match(capacityIntroduction.title,/find transporters.*freight/i);
-  assert.match(capacityIntroduction.webDescription,/compare fleet operators, owner-operators and independent drivers.*connect to see.*they share with you/i);
+  assert.match(capacityIntroduction.webDescription,/compare multi fleet operators, single owner operators and self-managed drivers.*connect to see.*they share with you/i);
   assert.match(capacityIntroduction.privatePreviewTitle,/space.*next load/i);
   assert.match(capacityIntroduction.privatePreviewDescription,/example map.*reported locations.*sign in.*your own dispatch network/i);
   assert.match(platformAbout.body,/transport partners.*available space privately.*agreed shipments.*delivery/i);
   assert.deepEqual(platformAbout.sections.map(section=>section.label),['Logistics providers','Transporters']);
-  assert.deepEqual(platformAbout.audiences.slice(1).map(audience=>audience.label),['Self-managed drivers','Owner-operators','Fleet operators']);
+  assert.deepEqual(platformAbout.audiences.slice(1).map(audience=>audience.label),['Self-Managed Driver','Single Owner Operator','Multi Fleet Operator']);
   // Benefits stay skimmable; operational conditions belong in their focused details.
   for(const audience of platformAbout.audiences){
     assert.equal(audience.facts.length,4);
@@ -81,13 +81,13 @@ test('the public network tabs explain discovery and dispatch and About explains 
   assert.match(benefits(individual),/current route.*fresh cargo-space photo.*one future planned route.*space estimate/i);
   assert.match(benefits(individual),/Tracking.*fresh loading and unloading evidence.*Support/i);
   assert.match(individual.details,/Discovery.*preferred coverage.*not your private capacity or current location.*phone location.*help connecting compatible GPS.*precision.*Estimated space for a future trip does not mean cargo has been loaded/i);
-  assert.match(individual.requirements,/own or have permission.*National ID, business licence and location reviews.*encouraged, not required.*activate more vehicles.*ownership or operating-authority review/i);
+  assert.match(individual.requirements,/own or have permission.*National ID, business licence and location reviews.*encouraged, not required.*additional vehicle.*verified proof of ownership or permission/i);
   assert.match(benefits(fleet),/list and map views.*filter vehicles.*assigned driver and location source/i);
   assert.match(benefits(fleet),/Assign drivers.*capacity and Tracking permissions/i);
   assert.match(benefits(fleet),/each vehicle.*exclusive access.*withdraw sharing/i);
   assert.match(benefits(fleet),/drivers and shipment owners.*fresh handover evidence.*owner.*unloading confirmation/i);
   assert.match(fleet.details,/preferred routes for the fleet.*individual vehicles.*preferred route or area.*current space separate from the space estimate for one future trip.*phone location or assisted compatible GPS.*precision.*Support/i);
-  assert.match(fleet.requirements,/National ID, business licence and location reviews are optional.*additional vehicles.*ownership or operating-authority review/i);
+  assert.match(fleet.requirements,/Each vehicle needs verified proof.*before it can appear.*or be shared.*National ID, business licence and location reviews are optional/i);
   for(const entry of platformAbout.audiences.slice(1))assert.equal(entry.href,'/signup?audience=PROVIDER');
   const copy=JSON.stringify([capacityIntroduction,platformAbout]);
   assert.doesNotMatch(copy,/paid subscription|guaranteed availability|automatic alerts|\bour fleet\b/i);

@@ -7,7 +7,7 @@ import {WorkspaceTabs,WorkspaceTaskHeader,WorkspaceFact,WorkspaceTaskPane} from 
 import {workspaceCapabilities} from '../navigation/destinations';
 import {customerFleetSelection,customerLinkUuid} from '../navigation/customer-app-link';
 import {fleetDriverEditorKey} from '../navigation/current-driving-pair';
-import {ProviderPublicationNotice,TruckAuthorityBadges,TruckPublicationControl,type ProviderPublication} from '../components/truck-authority';
+import {TruckAuthorityBadges,TruckPublicationControl} from '../components/truck-authority';
 import CapacityManagement from '../screens/manage-capacity';
 import Documents from '../screens/documents';
 import { TruckControls, VehicleLifecycle, DriverContact, TrailerSetup, FleetInvitation, type ManagedTruck } from '../components/fleet-management';
@@ -24,9 +24,9 @@ import { Page, Card, Title, Copy, Field, Button, ErrorText, palette, LoadingSkel
 import {AppIcon} from '../components/app-icon';
 import {FleetDevices,TruckLocationSource} from '../components/fleet-devices';
 import {FleetDispatchMap,type FleetMapCamera} from '../components/fleet-dispatch-map';
-type Truck = ManagedTruck&{capacityStatus?:string|null;sharingMode?:string|null};
+type Truck = ManagedTruck&{capacityStatus?:string|null;sharingMode?:string|null;externallyShareable?:boolean};
 type Driver = { isOwner:boolean; id: string; name: string; email: string; phone: string; vehicleId: string; canManageCapacity: boolean; canManageTracking: boolean };
-type Fleet = { publication:ProviderPublication;currentDriverId:string|null;currentDrivenVehicleId:string|null;canAddTruck:boolean;retired: { id: string; label: string }[]; retiredPage: number; retiredPageCount: number; invitations: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }[]; canManage: boolean; canManageDrivers: boolean; vehicles: Truck[]; dispatch?:FleetMapVehicle[]; drivers: Driver[]; configurations: { name: string; image: string }[]; driverPage: number; driverPageCount: number };
+type Fleet = {currentDriverId:string|null;currentDrivenVehicleId:string|null;canAddTruck:boolean;retired: { id: string; label: string }[]; retiredPage: number; retiredPageCount: number; invitations: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }[]; canManage: boolean; canManageDrivers: boolean; vehicles: Truck[]; dispatch?:FleetMapVehicle[]; drivers: Driver[]; configurations: { name: string; image: string }[]; driverPage: number; driverPageCount: number };
 export default function FleetScreen({embeddedHome=false,active=true}:{embeddedHome?:boolean;active?:boolean}={}) {
  const account=useAccount();
  const {id,view}=useLocalSearchParams<{id?:string;view?:string}>();
@@ -135,7 +135,7 @@ function TruckWorkspace({truck,data,reload,loadError,initialTab='SIGNALS',onBack
  const [tab,setTab]=useState(initialTab==='LOCATION'&&!data.canManage?'SIGNALS':initialTab),[blocked,setBlocked]=useState(false),{t}=useLanguage();
  return <><WorkspaceTaskHeader title={`${truck.make} ${truck.model}`} subtitle={[truck.platformNumber||truck.plate,t(truck.configuration)].filter(Boolean).join(' · ')} backMessage="Back to vehicles" hardwareBack disabled={blocked} onBack={()=>{if(!blocked)onBack();}}/><ErrorText message={loadError}/><WorkspaceTabs value={tab} items={[{id:'SIGNALS',message:'Capacity'},{id:'DETAILS',message:'Details'},{id:'DOCUMENTS',message:'Documents'},...(data.canManage?[{id:'LOCATION',message:'Location source'}]:[])]} onChange={setTab}/>
   <WorkspaceTaskPane active={tab==='SIGNALS'}><CapacityManagement embedded vehicleId={truck.id} active={tab==='SIGNALS'}/></WorkspaceTaskPane>
-  <WorkspaceTaskPane active={tab==='DETAILS'}><Card><WorkspaceFact message="Driver" value={truck.driver||t('No driver assigned')}/><WorkspaceFact message="Vehicle type" value={t(truck.configuration)}/><WorkspaceFact message="Plate" value={truck.plate}/><TruckAuthorityBadges authority={truck.authority}/>{data.publication&&<TruckPublicationControl vehicleId={truck.id} state={truck.publicationState} publication={data.publication} onSaved={reload}/>}</Card>{data.canManage&&<><TruckControls truck={truck} configurations={data.configurations} reload={reload} onReadbackPending={setBlocked}/>{data.publication&&!data.publication.canPublish&&<ProviderPublicationNotice publication={data.publication}/>}</>}</WorkspaceTaskPane>
+  <WorkspaceTaskPane active={tab==='DETAILS'}><Card><WorkspaceFact message="Driver" value={truck.driver||t('No driver assigned')}/><WorkspaceFact message="Vehicle type" value={t(truck.configuration)}/><WorkspaceFact message="Plate" value={truck.plate}/><TruckAuthorityBadges authority={truck.authority}/>{data.canManage&&<TruckPublicationControl vehicleId={truck.id} state={truck.publicationState} externallyShareable={truck.externallyShareable??truck.authority?.externallyShareable} openDocuments={()=>setTab('DOCUMENTS')} onSaved={reload}/>}</Card>{data.canManage&&<TruckControls truck={truck} configurations={data.configurations} reload={reload} onReadbackPending={setBlocked}/>}</WorkspaceTaskPane>
   <WorkspaceTaskPane active={tab==='DOCUMENTS'}><Documents embedded scope={{kind:'ENTITY',subjectKind:'VEHICLE',id:truck.id}}/></WorkspaceTaskPane>
   {data.canManage&&<WorkspaceTaskPane active={tab==='LOCATION'}><TruckLocationSource vehicleId={truck.id}/></WorkspaceTaskPane>}
  </>;

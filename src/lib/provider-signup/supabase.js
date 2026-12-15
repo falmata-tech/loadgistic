@@ -11,7 +11,7 @@ function signupError(error){
 export async function prepareSupabaseProviderSignup(input,tokenDigest,expiresAt){
   const client=createSupabaseAdminClient();
   const structured=Object.hasOwn(input,'firstName');
-  const args=structured?{requested_token_digest:tokenDigest,requested_expires_at:expiresAt,command:{...(Object.hasOwn(input,'accountName')?{accountName:input.accountName,handle:input.handle}:{}),firstName:input.firstName,lastName:input.lastName,businessName:input.businessName,phone:input.phone,applicationType:input.applicationType,notes:input.notes||'',...(Object.hasOwn(input,'drivesTruck')?{drivesTruck:input.drivesTruck}:{}),...(Object.hasOwn(input,'publicCallbackPhone')?{publicCallbackPhone:input.publicCallbackPhone}:{})}}:{
+  const args=structured?{requested_token_digest:tokenDigest,requested_expires_at:expiresAt,command:{...(Object.hasOwn(input,'accountName')?{accountName:input.accountName,handle:input.handle}:{}),firstName:input.firstName,lastName:input.lastName,businessName:input.businessName,phone:input.phone,applicationType:input.applicationType,notes:input.notes||'',...(Object.hasOwn(input,'transporterType')?{transporterType:input.transporterType}:{}),...(Object.hasOwn(input,'drivesTruck')?{drivesTruck:input.drivesTruck}:{}),...(Object.hasOwn(input,'publicCallbackPhone')?{publicCallbackPhone:input.publicCallbackPhone}:{})}}:{
     requested_token_digest:tokenDigest,
     requested_full_name:input.name,
     requested_business_name:input.businessName,

@@ -24,7 +24,7 @@ test('signed-in Discover restores its map position and committed work after a Di
   if(narrow)await returnToPhoneMap(directory);
   await directory.getByRole('button',{name:'Filters',exact:true}).click();
   const filters=directory.getByTestId('directory-filters');
-  await filters.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+  await filters.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
   await filters.getByRole('button',{name:/^Show results/}).click();
   if(narrow)await openPhoneResults(directory);
   await expect(provider).toBeVisible();
@@ -211,7 +211,7 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    expect(destination!.x).toBeGreaterThan(origin!.x+origin!.width);
    expect(Math.abs(destination!.y-origin!.y)).toBeLessThanOrEqual(2);
    await page.screenshot({path:info.outputPath('directory-filter-dialog.png'),scale:'css'});
-   await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+   await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
    await expect(panel.getByRole('button',{name:'Show results (1)',exact:true})).toBeVisible();
    if(narrow){
     await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
@@ -221,7 +221,7 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
   }else{
    await expect(page.getByRole('dialog').filter({has:panel})).toBeVisible();
    await panel.getByRole('button',{name:'Transporter type · Any',exact:true}).click();
-   await panel.getByRole('button',{name:'Fleet operator',exact:true}).click();
+   await panel.getByRole('button',{name:'Multi Fleet Operator',exact:true}).click();
   }
   const apply=panel.getByRole('button',{name:/^Show results/});
   await expect(apply).toBeInViewport();
@@ -237,7 +237,7 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    await trigger.click();
    const field=panel.getByRole('combobox',{name:'Transporter type',exact:true});
    await expect(field).toHaveValue('');
-   await field.selectOption('Independent driver');
+   await field.selectOption('Self-Managed Driver');
    await expect(panel.getByRole('button',{name:'Show results (0)',exact:true})).toBeVisible();
    const bounds=(await panel.boundingBox())!;
    await page.mouse.click(bounds.x/2,bounds.y+bounds.height/2);

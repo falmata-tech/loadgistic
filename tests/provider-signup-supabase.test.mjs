@@ -33,7 +33,7 @@ test('managed signup has two canonical models and accepts the former owner-opera
   assert.match(page,/ProviderSignupDetailsForm/);assert.match(detailsForm,/provider-details-form/i);
 });
 
-test('public signup cannot provision a fleet organization before review',async()=>{
+test('public signup supports explicit transporter categories while keeping old payloads compatible',async()=>{
   const {normalizePublicProviderSignupInput,FLEET_REVIEW_REQUIRED}=await import('../src/lib/provider-signup.js');
   const publicInput={firstName:'Aster',lastName:'Bekele',phone:'+251911000000'};
   for(const details of [
@@ -47,6 +47,18 @@ test('public signup cannot provision a fleet organization before review',async()
     {applicationType:'OWNER_OPERATOR'},
     {applicationType:'SELF_MANAGED_DRIVER'}
   ])assert.equal(normalizePublicProviderSignupInput({...publicInput,...details}).input?.applicationType,'SELF_MANAGED_DRIVER');
+  const explicit={...publicInput,applicationType:'TRANSPORT_PROVIDER',accountName:'Aster Transport',handle:'aster-transport',drivesTruck:false};
+  for(const transporterType of ['FLEET_TRANSPORTER','OWNER_OPERATOR','SELF_MANAGED_DRIVER']){
+    const result=normalizePublicProviderSignupInput({...explicit,transporterType});
+    assert.equal(result.ok,true);
+    assert.equal(result.input.transporterType,transporterType);
+    assert.equal(result.input.applicationType,transporterType==='FLEET_TRANSPORTER'?'TRANSPORT_COMPANY':transporterType);
+    assert.equal(result.input.drivesTruck,transporterType!=='FLEET_TRANSPORTER');
+  }
+  for(const transporterType of ['','COMPANY_DRIVER','TRANSPORT_COMPANY',null,[],true])
+    assert.deepEqual(normalizePublicProviderSignupInput({...explicit,transporterType}),{ok:false,error:'Choose your transporter type.'});
+  assert.equal(normalizePublicProviderSignupInput({...explicit,applicationType:'OWNER_OPERATOR',transporterType:'OWNER_OPERATOR'}).ok,false);
+  assert.equal(normalizePublicProviderSignupInput({...publicInput,applicationType:'TRANSPORT_PROVIDER',transporterType:'OWNER_OPERATOR',drivesTruck:true}).ok,false);
   for(const entry of [route,fs.readFileSync('src/app/api/mobile/onboarding/route.ts','utf8')]){
     assert.match(entry,/normalizePublicProviderSignupInput\(/);
     assert.ok(entry.indexOf('normalizePublicProviderSignupInput(')<entry.indexOf('await prepareManagedProviderSignup('));

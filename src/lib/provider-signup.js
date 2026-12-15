@@ -2,11 +2,13 @@ import {createSessionToken,privateContactDigest,verifySessionToken} from './secu
 import {normalizePublicAccountIdentity} from './provider-public-identity.js';
 import {independentOperatingModel} from './independent-driver.js';
 import {normalizePersonalName} from './personal-identity.js';
+import {TRANSPORTER_KINDS} from './transporter-kind.js';
 
 export const MANAGED_SIGNUP_COOKIE='lg_provider_signup';
 export const MANAGED_SIGNUP_MAX_AGE_SECONDS=15*60;
 export const MANAGED_SIGNUP_ERROR='We could not create the transporter account. Please try again.';
-export const FLEET_REVIEW_REQUIRED='Fleet accounts require review. Use your transporter account to submit business documents, then contact Loadgistic Support.';
+export const FLEET_REVIEW_REQUIRED='Choose Multi Fleet Operator during signup on the website or in the latest app.';
+export const FLEET_PUBLIC_USERNAME_REQUIRED='Choose a public username for your fleet that differs from your personal username.';
 
 const ACCOUNT_TYPES=new Set(['TRANSPORT_COMPANY','OWNER_OPERATOR','SELF_MANAGED_DRIVER']);
 
@@ -45,10 +47,16 @@ export function normalizeProviderSignupInput(input={}){
   const name=structured?[firstName,lastName].filter(Boolean).join(' '):String(input.name||'').trim();
   const requestedType=String(input.applicationType||'').trim().toUpperCase();
   const unified=requestedType==='TRANSPORT_PROVIDER';
+  const explicitType=Object.hasOwn(input,'transporterType');
+  const transporterType=input.transporterType;
+  if(explicitType&&(!unified||!TRANSPORTER_KINDS.includes(transporterType)))return {ok:false,error:'Choose your transporter type.'};
   if(unified&&(!structured||typeof input.drivesTruck!=='boolean'||(input.businessName!==undefined&&typeof input.businessName!=='string')))return {ok:false,error:'Check your provider details and driving choice.'};
-  // Business presentation is optional; legacy persistence anchors stay intact.
-  const applicationType=unified?(!identity.accountName&&String(input.businessName||'').trim()?'TRANSPORT_COMPANY':'SELF_MANAGED_DRIVER'):requestedType;
-  const businessName=(unified&&identity.accountName?'':String(input.businessName||'').trim())||(structured&&applicationType!=='TRANSPORT_COMPANY'?firstName:'');
+  if(explicitType&&!identity.accountName)return {ok:false,error:'Enter a public name and username.'};
+  // Keep the old payload accepted while mobile users update their app.
+  const legacyType=unified?(!identity.accountName&&String(input.businessName||'').trim()?'TRANSPORT_COMPANY':'SELF_MANAGED_DRIVER'):requestedType;
+  const applicationType=explicitType?(transporterType==='FLEET_TRANSPORTER'?'TRANSPORT_COMPANY':transporterType):independentOperatingModel(legacyType);
+  const businessName=explicitType&&applicationType==='TRANSPORT_COMPANY'?identity.accountName:
+    (unified&&identity.accountName?'':String(input.businessName||'').trim())||(structured&&applicationType!=='TRANSPORT_COMPANY'?firstName:'');
   const phone=String(input.phone||'').trim();
   const notes=String(input.notes||'').trim().slice(0,1000);
   if(structured&&(!firstName||typeof input.firstName!=='string'||(input.lastName!==undefined&&typeof input.lastName!=='string')||firstName.length>100||lastName.length>100||name.length>100||/[\x00-\x1f\x7f]/.test(name)))return {ok:false,error:'Enter your first name and optional last or father name.'};
@@ -58,12 +66,13 @@ export function normalizeProviderSignupInput(input={}){
   if(!ACCOUNT_TYPES.has(applicationType))return {ok:false,error:'Choose how you operate.'};
   const callback=Object.hasOwn(input,'publicCallbackPhone')?input.publicCallbackPhone:undefined;
   if(callback!==undefined&&(!structured||applicationType==='TRANSPORT_COMPANY'||typeof callback!=='string'||callback.trim().length>32||(callback.trim()!==''&&(!/^[0-9+() .-]+$/.test(callback.trim())||callback.replace(/\D/g,'').length<7))))return {ok:false,error:'Enter a valid public phone number.'};
-  return {ok:true,input:{...identity,name,businessName,phone,applicationType:independentOperatingModel(applicationType),notes,...(structured?{firstName,lastName}:{}),...(unified?{drivesTruck:input.drivesTruck}:{}),...(callback!==undefined?{publicCallbackPhone:callback.trim()}:{})}};
+  const drivesTruck=explicitType&&transporterType!=='FLEET_TRANSPORTER'||input.drivesTruck;
+  return {ok:true,input:{...identity,name,businessName,phone,applicationType,notes,...(structured?{firstName,lastName}:{}),...(unified?{drivesTruck}:{}),...(explicitType?{transporterType}:{}),...(callback!==undefined?{publicCallbackPhone:callback.trim()}:{})}};
 }
 
 export function normalizePublicProviderSignupInput(input){
   const result=normalizeProviderSignupInput(input);
-  if(result.ok&&result.input?.applicationType==='TRANSPORT_COMPANY')return {ok:false,error:FLEET_REVIEW_REQUIRED};
+  if(result.ok&&result.input?.applicationType==='TRANSPORT_COMPANY'&&result.input.transporterType!=='FLEET_TRANSPORTER')return {ok:false,error:FLEET_REVIEW_REQUIRED};
   return result;
 }
 

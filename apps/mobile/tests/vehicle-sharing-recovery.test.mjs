@@ -56,6 +56,26 @@ for (const kind of ['ACCOUNT', 'BUSINESS'])
         assert.equal(reads, 2);
         assert.equal(find(view(), 'ConfirmationButton', node => node.props.message === 'Remove').props.disabled, false);
     });
+
+test('a private vehicle cannot offer a new share and can revoke its paused grant', async () => {
+    const writes = [];
+    const render = screen('../src/components/account-vehicle-sharing.tsx', {
+        useAccount: () => ({ request: async (_path, body) => { writes.push(body); } }),
+    });
+    const props = { vehicleId: 'vehicle', legacyEmailSharing: false, externallyShareable: false, grants: [], reload: async () => true };
+    let tree = render('AccountVehicleSharing', props);
+    assert.equal(button(tree, 'Share with connection'), undefined);
+    const paused = { ...props, grants: [{ id: 'grant', connectionId: 'connection', revision: 2, name: 'Scoped partner', effective: false }] };
+    tree = render('AccountVehicleSharing', paused);
+    button(tree, 'Manage vehicle sharing').props.onPress();
+    tree = render('AccountVehicleSharing', paused);
+    assert.equal(button(tree, 'Share vehicle'), undefined);
+    assert.equal(find(tree, 'ConfirmationButton', node => node.props.message === 'Make exclusive'), undefined);
+    find(tree, 'ConfirmationButton', node => node.props.message === 'Remove').props.onConfirm();
+    await settle();
+    assert.deepEqual(writes, [{ action: 'REVOKE', grantId: 'grant', revision: 2 }]);
+    assert.ok(button(render('AccountVehicleSharing', { ...props, externallyShareable: true }), 'Share with connection'));
+});
 for (const kind of ['ACCOUNT', 'BUSINESS'])
     test(kind + ' acknowledged vehicle share retries only its read', async () => {
         let writes = 0, reads = 0;

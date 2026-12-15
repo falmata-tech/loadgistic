@@ -1,6 +1,7 @@
 import {DisplayDate} from '@/components/display-date';
 import Link from 'next/link';
 import {ArrowLeft,Building2,ExternalLink,FileCheck,Headphones,PackageCheck,Satellite,Truck,UserRound} from 'lucide-react';
+import {transporterKindLabel} from '@/lib/transporter-kind.js';
 import type {AdminAccountOverview} from '@/lib/platform-admin/account';
 import {adminAccountReturnPath,adminAccountTask,adminOperationListReturnPath} from '@/lib/admin-account-navigation.js';
 import {Text,Localized} from './localization';
@@ -40,7 +41,7 @@ export function AdminAccountOverviewView({data,actions,usernames={},task:request
  const selectedTask=tasks.find(item=>item.id===task),available=task==='overview'||selectedTask?.permitted;
  const active=available?task:'overview';
  return <div className={styles.accountView}>
-  <PageHeader icon={UserRound} title={account.name} subtitle={employee?<Text message="Fleet driver"/>:provider?<Text message={provider.isTransportProvider?'Transport Provider':'Business account'}/>:<Text message={account.role==='ADMIN'?'Administrator':account.role==='SUPPORT'?'Team member':'Account'}/>} action={<Link href={backHref} className="button secondary small"><ArrowLeft aria-hidden="true"/><Text message="Accounts"/></Link>}/>
+  <PageHeader icon={UserRound} title={account.name} subtitle={employee?<Text message="Fleet driver"/>:provider?<Text message={provider.isTransportProvider?transporterKindLabel(provider.operatingModel):'Business account'}/>:<Text message={account.role==='ADMIN'?'Administrator':account.role==='SUPPORT'?'Team member':'Account'}/>} action={<Link href={backHref} className="button secondary small"><ArrowLeft aria-hidden="true"/><Text message="Accounts"/></Link>}/>
   <Localized as="nav" copy={['aria-label']} className={styles.breadcrumb} aria-label="Breadcrumb"><Link href={backHref}><Text message="Accounts"/></Link><span aria-hidden="true">/</span>{active==='overview'?<strong>{account.name}</strong>:<><Link href={taskHref('overview')}>{account.name}</Link><span aria-hidden="true">/</span><strong><Text message={selectedTask?.label||'Overview'}/></strong></>}</Localized>
   {active!=='overview'&&provider?<section className={styles.taskContext}><div><strong>{provider?.name||account.name}</strong>{provider?<span><Text message={provider.relationship==='OWNER'?'Account owner':employee?'Fleet driver':'Member'}/></span>:null}</div><StatusPill status={account.active?'ACTIVE':'SUSPENDED'}/></section>:null}
   {!available?<p className={styles.unavailable}><Text message="This selection is no longer available in this workspace."/></p>:null}

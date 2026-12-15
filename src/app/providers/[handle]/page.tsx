@@ -33,7 +33,7 @@ export async function generateMetadata({params,searchParams}:{params:Promise<{ha
   if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(normalized))return privatePageMetadata('Page not found');
   const provider=await publicProfile(normalized);
   if(!provider)return privatePageMetadata('Page not found');
-  return publicPageMetadata({path:`/@${provider.handle}`,title:`${provider.account_name} (@${provider.handle}) · Transport Provider`,description:`Explore ${provider.account_name} on Loadgistic. See published service coverage, vehicle types and reviewed account information, then connect to build your transport network.`,query,excluded:provider.account_is_demo===true});
+  return publicPageMetadata({path:`/@${provider.handle}`,title:`${provider.account_name} (@${provider.handle}) · ${provider.provider_kind_label}`,description:`Explore ${provider.account_name} on Loadgistic. See published service coverage, vehicle types and reviewed account information, then connect to build your transport network.`,query,excluded:provider.account_is_demo===true});
 }
 
 export default async function ProviderPage({params,searchParams}:{params:Promise<{handle:string}>;searchParams:Promise<Record<string,string|undefined>>}){
@@ -111,7 +111,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
           <div className="provider-profile-heading">
             <PublicIdentityImage className="provider-site-mark provider-profile-image" path={provider.profile_image_url} kind={isCompany?"company":"person"} label={isCompany?`${provider.name} transporter profile`:provider.name}/>
             <div className="provider-site-identity">
-              <span className="provider-handle"><Text message="Transport Provider"/></span>
+              <span className="provider-handle"><Text message={provider.provider_kind_label}/></span>
               <h1>{provider.account_name||provider.name}</h1>
               <p className="provider-profile-identity-meta"><span>@{provider.handle}</span>{exampleProfile&&<span className="provider-profile-example-label"><Text message="Example profile"/></span>}</p>
             </div>
@@ -119,7 +119,7 @@ export default async function ProviderPage({params,searchParams}:{params:Promise
           {isCompany&&provider.headline?<p className="provider-profile-headline">{provider.headline}</p>:null}
           <div className="provider-profile-facts">
             {isCompany&&provider.city?<span><MapPin aria-hidden="true"/>{provider.city}</span>:null}
-            <span><Truck aria-hidden="true"/>{provider.fleet_page.total===1?<Text message="{count} active vehicle" values={{count:1}}/>:<Text message="{count} active vehicles" values={{count:provider.fleet_page.total}}/>}</span>
+            <span><Truck aria-hidden="true"/>{provider.fleet_page.total===1?<Text message="{count} listed vehicle" values={{count:1}}/>:<Text message="{count} listed vehicles" values={{count:provider.fleet_page.total}}/>}</span>
             {provider.directory_history?<><span><Text message="Connected logistics providers"/> · {provider.directory_history.brokers}</span><span><Text message="Deliveries completed on Loadgistic"/> · {provider.directory_history.deliveries}</span></>:null}
             {provider.manager_name?<span><Text message="Account manager"/> · {provider.manager_name}</span>:null}
             <span><FileCheck2 aria-hidden="true"/><Text message="{count} reviewed documents" values={{count:(provider.verification_badges||[]).filter((badge:{verified:boolean})=>badge.verified).length}}/></span>

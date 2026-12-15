@@ -10,6 +10,8 @@ import * as businessContext from '../src/lib/identity/business-context.js';
 import * as username from '../src/lib/account-username.js';
 import {browserRequest} from '../src/lib/browser-request.ts';
 import {normalizePersonalName} from '../src/lib/personal-identity.js';
+import * as transporterKinds from '../src/lib/transporter-kind.js';
+import * as transporterSignupChoices from '../src/lib/transporter-signup-choices.js';
 
 const nodes=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(nodes):[value,...nodes(value.props?.children)];
 function view(path,extra={}){
@@ -20,6 +22,8 @@ function view(path,extra={}){
  ports['@/lib/network-return-intent.js']=networkReturn;
  ports['@/lib/browser-request']={browserRequest};
  ports['@/lib/personal-identity.js']={normalizePersonalName};
+ ports['@/lib/transporter-kind.js']=transporterKinds;
+ ports['@/lib/transporter-signup-choices.js']=transporterSignupChoices;
  ports['./localization']={useTranslation:()=>({t:message=>message})};
  const code=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const exports={};new Function('require','exports',code)(key=>{assert.ok(key in ports,'Unexpected import '+key);return ports[key];},exports);
@@ -100,11 +104,15 @@ test('public personal profiles omit legacy extra contacts and About while compan
 test('web signup separates chosen public identity from private manager details and driving choice',()=>{
  const runtime=view('src/components/provider-signup-details-form.tsx');let tree=runtime.render('ProviderSignupDetailsForm',{});
  const fields=()=>new Map(nodes(tree).filter(node=>node.type==='input').map(node=>[node.props.name,node.props]));
+ const choices=()=>nodes(tree).filter(node=>node.type==='input'&&node.props.name==='transporterType');
  assert.equal(fields().get('applicationType').value,'TRANSPORT_PROVIDER');assert.equal(fields().get('accountName').required,true);assert.equal(fields().get('accountName').autoComplete,'nickname');assert.equal(fields().get('handle').required,true);assert.equal(fields().get('handle').autoComplete,'username');assert.equal(fields().has('businessName'),false);assert.equal(fields().has('managerName'),false);
- assert.equal(fields().get('drivesTruck').type,'checkbox');assert.equal(fields().get('drivesTruck').disabled,true);
+ assert.equal(fields().has('drivesTruck'),false);
  assert.equal(fields().get('handle').pattern,String.raw`[a-z0-9][a-z0-9_\-]{1,63}`);assert.equal(fields().get('lastName').required,undefined);
- assert.equal(nodes(tree).some(node=>node.type==='input'&&node.props.type==='radio'),false,'Company and personal accounts are not competing provider categories');
- runtime.hydrate();tree=runtime.render('ProviderSignupDetailsForm',{});assert.equal(fields().get('drivesTruck').disabled,false);
+ assert.deepEqual(choices().map(node=>node.props.value),['FLEET_TRANSPORTER','OWNER_OPERATOR','SELF_MANAGED_DRIVER']);
+ assert.ok(choices().every(node=>node.props.required&&node.props.disabled&&!node.props.checked));
+ runtime.hydrate();tree=runtime.render('ProviderSignupDetailsForm',{});
+ choices()[0].props.onChange({currentTarget:{}});tree=runtime.render('ProviderSignupDetailsForm',{});assert.equal(fields().get('drivesTruck').disabled,false);
+ choices()[1].props.onChange({currentTarget:{}});tree=runtime.render('ProviderSignupDetailsForm',{});assert.equal(fields().has('drivesTruck'),false);
  for(const key of ['firstName','lastName','phone'])assert.ok(fields().has(key));const form=nodes(tree).find(node=>node.type==='form');assert.equal(form.props.action,'/api/applications');assert.equal(form.props.method,'post');
 });
 test('public account identity and private manager fields remain editable before hydration',()=>{

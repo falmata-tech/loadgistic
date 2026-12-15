@@ -1,3 +1,4 @@
+import {transporterKindLabel} from '../../../../src/lib/transporter-kind.js';
 import {networkVehicleIntent} from '../../../../src/lib/network-return-intent.js';
 import {addTransporterToNetworkHref,withNetworkReturn} from '../navigation/network-return';
 import {AppLink} from '../components/app-link';
@@ -84,10 +85,10 @@ function Profile({handle,truck,vehicle,vehicleRequested,origin}:{handle:string;t
   <View style={styles.main}>
    <View style={styles.identity}>
     <PublicCardImage path={provider.image} label={provider.accountName||provider.name} portrait identity={provider.isCompany?'company':'person'}/>
-    <View style={styles.identityText}><Text style={styles.kind}>{t('Transport Provider')}</Text><Text accessibilityRole="header" style={styles.title}>{provider.accountName||provider.name}</Text><View style={styles.identityMeta}><Text style={styles.caption}>@{provider.handle}</Text>{provider.exampleAccount&&<Text style={[styles.caption,styles.exampleLabel]}>{t('Example profile')}</Text>}</View>{!!provider.city&&<Text style={styles.caption}>{provider.city}</Text>}</View>
+    <View style={styles.identityText}><Text style={styles.kind}>{t(transporterKindLabel(provider.operatingModel??(provider.isCompany?'FLEET_TRANSPORTER':null)))}</Text><Text accessibilityRole="header" style={styles.title}>{provider.accountName||provider.name}</Text><View style={styles.identityMeta}><Text style={styles.caption}>@{provider.handle}</Text>{provider.exampleAccount&&<Text style={[styles.caption,styles.exampleLabel]}>{t('Example profile')}</Text>}</View>{!!provider.city&&<Text style={styles.caption}>{provider.city}</Text>}</View>
    </View>
-   <View style={styles.glance}><Text style={styles.caption}>{t('Reviewed provider documents')} · {provider.badges.filter(badge=>badge.reviewed).length}</Text><Text style={styles.rating}>{provider.reviewCount>0?`★ ${provider.averageRating} / 5 · ${provider.reviewCount}`:t(provider.exampleAccount?'No shipment ratings yet.':'No verified shipment reviews yet.')}</Text></View>
-   {provider.directoryHistory&&<View style={styles.glance}><Text style={styles.caption}>{t('Connected logistics providers')} · {provider.directoryHistory.brokers}</Text><Text style={styles.caption}>{t('Deliveries completed on Loadgistic')} · {provider.directoryHistory.deliveries}</Text></View>}
+   <View style={styles.glance}><Text style={styles.caption}>{t('Reviewed provider documents')}{'\u00a0·\u00a0'}{provider.badges.filter(badge=>badge.reviewed).length}</Text><Text style={styles.rating}>{provider.reviewCount>0?`★ ${provider.averageRating} / 5 · ${provider.reviewCount}`:t(provider.exampleAccount?'No shipment ratings yet.':'No verified shipment reviews yet.')}</Text></View>
+   {provider.directoryHistory&&<View style={styles.glance}><Text style={styles.caption}>{t('Connected logistics providers')}{'\u00a0·\u00a0'}{provider.directoryHistory.brokers}</Text><Text style={styles.caption}>{t('Deliveries completed on Loadgistic')}{'\u00a0·\u00a0'}{provider.directoryHistory.deliveries}</Text></View>}
    {!intent&&networkHref?<ActionLink href={networkHref} icon="network" message="Add to Network" push/>:null}
    {hasContacts&&<View style={styles.contacts}>{!!provider.contacts.phone&&<View style={styles.contact}><ExternalButton label={t('Call transporter')} url={`tel:${provider.contacts.phone}`}/></View>}<View style={styles.contact}><Button secondary message="Public contact details" onPress={()=>setTask('CONTACTS')}/></View></View>}
   </View>

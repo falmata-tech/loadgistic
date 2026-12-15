@@ -14,6 +14,7 @@ do $test$
 declare provider_owner uuid:=gen_random_uuid();fleet_owner uuid:=gen_random_uuid();business_owner uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();driver_id uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();
  provider_id uuid:=gen_random_uuid();workspace_fixture_id uuid:=gen_random_uuid();org_id uuid:=gen_random_uuid();vehicle_fixture_id uuid:=gen_random_uuid();
  alternate_workspace uuid:=gen_random_uuid();other_relation uuid;connection_id uuid;request_result jsonb;provider_page jsonb;driver_connection uuid;vehicle_grant jsonb;
+ authority_request uuid;authority_reviewer uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
   (provider_owner,'provider-'||provider_owner||'@example.invalid',now(),'{}'),
@@ -47,7 +48,17 @@ begin
  insert into company_pages(organization_id,published) values(org_id,true);
  insert into organization_members(user_id,organization_id,membership_role) values
   (fleet_owner,org_id,'OWNER'),(driver_id,org_id,'DRIVER');
- insert into vehicles(id,organization_id,label,category,active) values(vehicle_fixture_id,org_id,'Synthetic vehicle','TRUCK',true);
+ insert into vehicles(id,organization_id,label,category,active,publication_status)
+ values(vehicle_fixture_id,org_id,'Synthetic vehicle','TRUCK',true,'LIVE');
+ select id into strict authority_reviewer from profiles where role='ADMIN' and active order by id limit 1;
+ authority_request:=submit_managed_verification(fleet_owner,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',vehicle_fixture_id,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic relationship test title','original_name','title.pdf','mime_type','application/pdf',
+  'storage_path','supabase://verification/verification/relationship-title-'||vehicle_fixture_id||'.pdf'));
+ perform review_managed_verification(authority_reviewer,authority_request,'APPROVED','Synthetic relationship fixture.');
+ perform confirm_provider_vehicle_authority(authority_reviewer,authority_request,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Matched synthetic organization and vehicle title.',
+  'context_revision',managed_provider_authority_review_context(authority_reviewer,array[authority_request])->0->>'contextRevision'));
  insert into drivers(organization_id,user_id,name,active) values(org_id,driver_id,'Synthetic driver',true);
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by,active)
  values(driver_id,vehicle_fixture_id,fleet_owner,true);

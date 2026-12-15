@@ -15,5 +15,5 @@ export async function searchCapacity(filters:Record<string,string>,scope:{audien
   :await client.rpc('capacity_search_results',{query,requested_audience:scope.audience,requested_digest:scope.digest||null,actor_user_id:scope.actorId||null,requested_page:page});
  if(error)throw new Error('CAPACITY_SEARCH_UNAVAILABLE');
  const result=data as CapacitySearchResult;
- return {...result,items:result.items.map(item=>({...item,accountName:String((item as CapacitySearchItem&{account_name?:string}).account_name||item.owner||item.title||''),managerName:String((item as CapacitySearchItem&{manager_name?:string}).manager_name||''),kind:item.kind==='OWNER_OPERATOR'?'SELF_MANAGED_DRIVER':item.kind}))};
+ return {...result,items:result.items.map(item=>({...item,accountName:String((item as CapacitySearchItem&{account_name?:string}).account_name||item.owner||item.title||''),managerName:String((item as CapacitySearchItem&{manager_name?:string}).manager_name||'')}))};
 }

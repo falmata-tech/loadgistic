@@ -7,7 +7,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome} from '../src/navigation/destinations.ts';
+import {TRANSPORTER_KINDS,transporterKindLabel} from '../../../src/lib/transporter-kind.js';
+import {TRANSPORTER_SIGNUP_GUIDANCE} from '../../../src/lib/transporter-signup-choices.js';
+import {hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,workspaceRoleLabel} from '../src/navigation/destinations.ts';
 import {parseBusinessContext} from '../src/api/business-workspaces.ts';
 
 // Execute the actual screens/handlers with native hosts and HTTP substituted.
@@ -26,21 +28,32 @@ const settle=async()=>{for(let index=0;index<8;index++)await Promise.resolve();}
 const nativeComponents=Object.fromEntries(['ProviderCorridors','ActivityIndicator','LoadingSpinner','LoadingSkeleton','Redirect','Page','Title','Copy','Card','Button','ErrorText','View','Text','Pressable','Image','Field','Security','Profile','WorkspaceSection','WorkspaceFact','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceTaskPane','WorkspaceAction','AppIcon','PublicImage','PublicCardImage','FilePicker','Switch'].map(name=>[name,name]));
 const native={...nativeComponents,ExampleVisibilitySetting:'ExampleVisibilitySetting',useLocalSearchParams:()=>({})};
 class ApiError extends Error{constructor(status){super('Synthetic access response');this.status=status;}}
-const common={...native,normalizePersonalName,useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',PlacePicker:'PlacePicker',emptyPlace:()=>({placeRef:'',label:''}),useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
+const common={...native,transporterKindLabel,workspaceRoleLabel,normalizePersonalName,useAccount:()=>({busy:false,session:null}),useLocalSearchParams:()=>({setup:'provider'}),ApiError,hasProviderHome,providerMarketContext,workspaceCapabilities,workspaceHome,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',PlacePicker:'PlacePicker',emptyPlace:()=>({placeRef:'',label:''}),useLanguage:()=>({t:message=>message}),StyleSheet:{create:value=>value},apiOrigin:'https://local.test',palette:{ink:'#0b1d3a'}};
 
-test('native onboarding submits structured private identity and one Transport Provider category',async()=>{
+const signupPorts={...common,TRANSPORTER_KINDS,transporterKindLabel,TRANSPORTER_SIGNUP_GUIDANCE};
+const chooseTransporter=(tree,label)=>find(tree,'Pressable',node=>node.props.accessibilityRole==='radio'&&node.props.accessibilityLabel===label).props.onPress();
+test('native onboarding requires a transporter category and submits it with the structured private identity',async()=>{
  const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider',username:'abdi-deliveries',usernameChosen:true}},request:async(path,body)=>{requests.push({path,body});},reload:async()=>account.session};
- const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account}).default;let tree=view.render(screen);
+ const screen=view.compile('../src/screens/account.tsx',{...signupPorts,useAccount:()=>account}).default;let tree=view.render(screen);
+ assert.equal(find(tree,'Button',node=>node.props.message==='Create account').props.disabled,true);
+ for(const label of ['Multi Fleet Operator','Single Owner Operator','Self-Managed Driver'])assert.ok(find(tree,'Pressable',node=>node.props.accessibilityLabel===label));
+ chooseTransporter(tree,'Single Owner Operator');tree=view.render(screen);
  find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Abdi Deliveries');assert.equal(find(tree,'Field',node=>node.props.message==='Transporter profile username'),undefined);find(tree,'Field',node=>node.props.message==='First name').props.onChangeText('Abdi Ali');find(tree,'Field',node=>node.props.message==='Last / father name').props.onChangeText('Private Father');find(tree,'Field',node=>node.props.message==='Phone number').props.onChangeText('0911000000');
- tree=view.render(screen);assert.equal(find(tree,'Button',node=>node.props.label==='Independent driver'),undefined);find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();assert.deepEqual(requests[0],{path:'/api/mobile/onboarding',body:{firstName:'Abdi Ali',lastName:'Private Father',phone:'0911000000',accountName:'Abdi Deliveries',handle:'abdi-deliveries',drivesTruck:false,applicationType:'TRANSPORT_PROVIDER'}});
+ tree=view.render(screen);assert.equal(find(tree,'Switch'),undefined);find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();assert.deepEqual(requests[0],{path:'/api/mobile/onboarding',body:{firstName:'Abdi Ali',lastName:'Private Father',phone:'0911000000',accountName:'Abdi Deliveries',handle:'abdi-deliveries',drivesTruck:true,applicationType:'TRANSPORT_PROVIDER',transporterType:'OWNER_OPERATOR'}});
 });
-test('native signup keeps chosen account identity independent of legal business category',async()=>{
- const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider',username:'abdi-deliveries',usernameChosen:true}},request:async(path,body)=>requests.push(body),reload:async()=>account.session};const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account}).default;
- let tree=view.render(screen);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Company draft');find(tree,'Switch').props.onValueChange(true);tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Company draft');find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();assert.equal(requests[0].accountName,'Company draft');assert.equal('businessName'in requests[0],false);assert.equal(requests[0].drivesTruck,true);assert.equal(requests[0].applicationType,'TRANSPORT_PROVIDER');
+test('native fleet signup keeps the personal username separate from the fleet public username',async()=>{
+ const view=renderer(),requests=[],account={session:{state:'ONBOARDING',user:{id:'new-provider',username:'abdi-deliveries',usernameChosen:true}},request:async(path,body)=>requests.push(body),reload:async()=>account.session};const screen=view.compile('../src/screens/account.tsx',{...signupPorts,useAccount:()=>account}).default;
+ let tree=view.render(screen);find(tree,'Field',node=>node.props.message==='Account name').props.onChangeText('Company draft');chooseTransporter(tree,'Multi Fleet Operator');
+ tree=view.render(screen);const handle=find(tree,'Field',node=>node.props.message==='Transporter profile username');handle.props.onChangeText('abdi-deliveries');
+ assert.equal(find(view.render(screen),'Button',node=>node.props.message==='Create account').props.disabled,true);
+ handle.props.onChangeText('@AbdiFleet');find(tree,'Switch').props.onValueChange(true);
+ tree=view.render(screen);assert.equal(find(tree,'Field',node=>node.props.message==='Account name').props.value,'Company draft');
+ find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();
+ assert.equal(requests[0].accountName,'Company draft');assert.equal('businessName'in requests[0],false);assert.equal(requests[0].drivesTruck,true);assert.equal(requests[0].handle,'abdifleet');assert.equal(requests[0].transporterType,'FLEET_TRANSPORTER');
 });
 test('saved native signup survives busy and stale-session refresh; retries read without provisioning twice',async()=>{
- const view=renderer(),writes=[];let reads=0;const account={busy:false,error:'This service is temporarily unavailable. Please try again.',session:{state:'ONBOARDING',user:{id:'new-driver'}},request:async(path,body)=>writes.push({path,body}),reload:async()=>{reads++;return account.session;}};const screen=view.compile('../src/screens/account.tsx',{...common,useAccount:()=>account}).default;
- let tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();account.busy=true;view.render(screen);account.busy=false;tree=view.render(screen);assert.equal(find(tree,'Field'),undefined);assert.equal(find(tree,'Button',node=>node.props.message==='Create account'),undefined);assert.ok(find(tree,'Copy',node=>node.props.message==='Your account is saved. Try again to open your workspace.'));find(tree,'Button',node=>node.props.message==='Try again').props.onPress();await settle();assert.equal(writes.length,1);assert.equal(reads,2);
+ const view=renderer(),writes=[];let reads=0;const account={busy:false,error:'This service is temporarily unavailable. Please try again.',session:{state:'ONBOARDING',user:{id:'new-driver'}},request:async(path,body)=>writes.push({path,body}),reload:async()=>{reads++;return account.session;}};const screen=view.compile('../src/screens/account.tsx',{...signupPorts,useAccount:()=>account}).default;
+ let tree=view.render(screen);chooseTransporter(tree,'Self-Managed Driver');tree=view.render(screen);find(tree,'Button',node=>node.props.message==='Create account').props.onPress();await settle();account.busy=true;view.render(screen);account.busy=false;tree=view.render(screen);assert.equal(find(tree,'Field'),undefined);assert.equal(find(tree,'Button',node=>node.props.message==='Create account'),undefined);assert.ok(find(tree,'Copy',node=>node.props.message==='Your account is saved. Try again to open your workspace.'));find(tree,'Button',node=>node.props.message==='Try again').props.onPress();await settle();assert.equal(writes.length,1);assert.equal(reads,2);
  account.session={state:'ONBOARDING',user:{id:'different-driver'}};tree=view.render(screen);assert.ok(find(tree,'Field',node=>node.props.message==='First name'),'A previous actor checkpoint cannot block a new account setup');
 });
 test('saved native fleet join retries only the session read after a stale refresh',async()=>{
@@ -201,7 +214,7 @@ test('provider discovery shows one account identity and first-name manager',()=>
  const view=renderer(),selected=[],provider={key:'provider',kind:'OWNER_OPERATOR',accountName:'Blue Road',managerName:'Meron',title:'Legacy public name',handle:'blue-road',city:'Adama',description:'',matchingTrucks:1,capacityId:'',privateLastName:'DO-NOT-PUBLISH'};
  const screen=view.compile('../src/components/discovery-results.tsx',{...common,AppLink:'AppLink',LoadingBar:'LoadingBar'}).DiscoveryResults;
  const tree=view.render(screen,{result:{items:[provider],total:1,page:1,hasMore:false,configurations:[]},loading:false,error:'',onPage(){},onRetry(){},onMap:item=>selected.push(item)}),serialized=JSON.stringify(tree);
- assert.ok(serialized.includes('Blue Road'));assert.ok(serialized.includes('Meron'));assert.ok(serialized.includes('Account manager'));assert.ok(!serialized.includes('DO-NOT-PUBLISH'));assert.ok(!serialized.includes('Owner-operator'));assert.ok(!serialized.includes('Independent driver'));
+ assert.ok(serialized.includes('Blue Road'));assert.ok(serialized.includes('Meron'));assert.ok(serialized.includes('Account manager'));assert.ok(!serialized.includes('DO-NOT-PUBLISH'));assert.ok(serialized.includes('Single Owner Operator'));assert.ok(!serialized.includes('Independent driver'));
  assert.ok(serialized.includes('{count} vehicles'));assert.ok(!serialized.includes('{count} matching vehicles'));
  const buttons=nodes(tree).filter(node=>node.type==='Button'&&node.props.message==='Show vehicles on map');assert.equal(buttons.length,1);buttons[0].props.onPress();assert.equal(selected[0].key,'provider');
  assert.ok(nodes(tree).some(node=>node.type==='AppLink'&&node.props.message==='View profile'&&node.props.href.params.handle==='blue-road'));
@@ -467,7 +480,7 @@ test('a saved workspace selection shows progress during reload and retries a rea
   const screen=view.compile('../src/screens/business-workspaces.tsx',{...common,useAccount:()=>account,
    useAccountQuery:()=>({data:null,loading:false,error:''}),parseBusinessContext,router:{replace:href=>destinations.push(href)}}).default;
   let tree=view.render(screen);
-  const choice=find(tree,'Pressable',node=>nodes(node.props.children).some(child=>child.type==='Text'&&String(child.props.children)==='Transport Provider'));
+  const choice=find(tree,'Pressable',node=>nodes(node.props.children).some(child=>child.type==='Text'&&String(child.props.children)==='Transporter'));
   choice.props.onPress();await settle();tree=view.render(screen);
   assert.ok(find(tree,'LoadingSpinner'));
   assert.equal(find(tree,'Copy',node=>node.props.message===savedCopy),undefined);

@@ -159,6 +159,17 @@ test('fresh local directory listings require a published, reviewed example scope
   for(const id of [first.id,second.id,'unreviewed'])assert.equal(changed.find(page=>page.id===id).directory_listed,false);
 });
 
+test('the current local example cohort has separate fictional authority for each listed vehicle',()=>{
+  const document=JSON.parse(fs.readFileSync(new URL('../resources/fixtures/managed-market.json',import.meta.url)));
+  const manifest=JSON.parse(fs.readFileSync(new URL('../resources/fixtures/provider-authority.json',import.meta.url)));
+  const plan=prepareProviderAuthorityFixtures(document,manifest,{reviewEveryVehicle:true});
+  assert.equal(plan.attestations.length,plan.liveVehicles.length);
+  assert.equal(new Set(plan.attestations.map(fact=>fact.vehicle_id)).size,plan.liveVehicles.length);
+  assert.equal(new Set(plan.attestations.map(fact=>fact.source_request_id)).size,plan.liveVehicles.length);
+  assert.deepEqual(new Set(plan.tables.provider_profiles.map(profile=>profile.transporter_account_type)),
+    new Set(['OWNER_OPERATOR','SELF_MANAGED_DRIVER']));
+});
+
 test('every synthetic source has a unique valid PDF with an unmistakable fictional label',()=>{
   const pair=sample();const paths=new Set();
   for(const fact of pair.manifest.attestations){

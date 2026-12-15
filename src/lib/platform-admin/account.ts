@@ -14,7 +14,7 @@ export async function adminUsernames(actorId:string,selection:{ids:string[]}|{us
 export type AdminAccountActor={id:string;role:string;can_manage_customers?:boolean;can_manage_operations?:boolean;can_manage_trust?:boolean;can_manage_support?:boolean};
 type Permission='CUSTOMERS'|'OPERATIONS'|'TRUST'|'SUPPORT';
 type ProviderKind='ORGANIZATION'|'PROVIDER_PROFILE';
-export type AccountProvider={id:string;key:string;kind:ProviderKind;name:string;city:string|null;handle:string|null;relationship:'OWNER'|'DRIVER'|'MEMBER';isTransportProvider:boolean;truckCount:number;trackingCount:number};
+export type AccountProvider={id:string;key:string;kind:ProviderKind;name:string;city:string|null;handle:string|null;relationship:'OWNER'|'DRIVER'|'MEMBER';isTransportProvider:boolean;operatingModel?:string;truckCount:number;trackingCount:number};
 export type AccountSection<T>={permitted:boolean;items:T[];total:number;page:number;pageCount:number};
 export type AccountTruck={id:string;platform_number:string|null;make:string;model:string;cargo_configuration:string;active:boolean;publication_status:'DRAFT'|'LIVE';driver:{id:string;name:string}|null};
 export type AccountTracking={id:string;code:string;cargo_summary:string;origin:string;destination:string;operational_status:string;updated_at:string};
@@ -90,7 +90,7 @@ export async function getAdminAccountOverview(actor:AdminAccountActor,accountId:
  const providers:AccountProvider[]=[];
  for(const link of relationships){
   const saved=await getAdminOperationRecord(actor,'WORKSPACES',link.id,link.kind);if(!saved)throw Error('ACCOUNT_RELATIONSHIP_CHANGED');
-  const provider=workspaceSchema.parse(saved);if(provider.id!==link.id||provider.record_kind!==link.kind)throw Error('ACCOUNT_RELATIONSHIP_CHANGED');providers.push({id:provider.id,key:`${link.kind}:${link.id}`,kind:link.kind,name:provider.name,city:provider.city,handle:provider.handle,relationship:link.relationship,isTransportProvider:link.kind==='PROVIDER_PROFILE'||provider.type==='TRANSPORT_COMPANY',truckCount:provider.truck_count,trackingCount:provider.tracking_count});
+  const provider=workspaceSchema.parse(saved);if(provider.id!==link.id||provider.record_kind!==link.kind)throw Error('ACCOUNT_RELATIONSHIP_CHANGED');providers.push({id:provider.id,key:`${link.kind}:${link.id}`,kind:link.kind,name:provider.name,city:provider.city,handle:provider.handle,relationship:link.relationship,isTransportProvider:link.kind==='PROVIDER_PROFILE'||provider.type==='TRANSPORT_COMPANY',operatingModel:provider.type==='TRANSPORT_COMPANY'?'FLEET_TRANSPORTER':provider.type,truckCount:provider.truck_count,trackingCount:provider.tracking_count});
  }
  const selectedProvider=options.providerKey?providers.find(provider=>provider.key===options.providerKey):providers.find(provider=>provider.relationship==='OWNER')||providers[0]||null;
  if(options.providerKey&&!selectedProvider)throw Error('ACCOUNT_PROVIDER_NOT_RELATED');

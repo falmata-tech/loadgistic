@@ -1,3 +1,4 @@
+import {transporterKind,transporterKindLabel} from '../transporter-kind.js';
 import {publishedProviderContacts} from '../directory-contact.js';
 import {verificationBadgesFromApproved,truckDocumentBadges,publicVehicleAuthorityBadges} from '../verification-summary.js';
 import {formatWeekdayDate} from '../date-calendar.js';
@@ -470,7 +471,7 @@ export async function getSupabasePublicProvider(handle,options={}){
   const secondaryError=vehicleDocumentResult.error||authorizationDocumentResult.error;
   if(secondaryError)throw new Error('SUPABASE_PUBLIC_PROVIDER_DETAIL_FAILED',{cause:secondaryError});
   const vehicleDocuments=vehicleDocumentResult.data||[],authorizations=authorizationDocumentResult.data||[];
-  const providerKind=owner.kind==='ORGANIZATION'?'FLEET_TRANSPORTER':'SELF_MANAGED_DRIVER';
+  const providerKind=transporterKind(page.operating_model)||(owner.kind==='ORGANIZATION'?'FLEET_TRANSPORTER':'SELF_MANAGED_DRIVER');
   const accountIsDemo=ownerEvidence.get(owner.id)?.accountIsDemo===true;
   const trucks=vehicles.map(vehicle=>{
     const personalOwner=owner.kind==='PROVIDER_PROFILE'&&owner.profile.user_id===vehicle.assigned_driver_id;
@@ -494,7 +495,7 @@ export async function getSupabasePublicProvider(handle,options={}){
     contact_website:!accountIsDemo&&page.show_contact_website?page.contact_website:null,
     provider_organization_id:owner.organization?.id||null,provider_profile_id:owner.profile?.id||null,
     profile_image_url:page.has_profile_image?`/api/public/providers/${encodeURIComponent(providerHandle)}/image?v=${encodeURIComponent(page.profile_image_updated_at||'1')}`:seededTransporterPortraitUrl(page.profile_image_preset),
-    provider_kind:providerKind,provider_kind_label:'Transport Provider',authoritySummary:vehicleResult.authority_summary,
+    provider_kind:providerKind,provider_kind_label:transporterKindLabel(providerKind),authoritySummary:vehicleResult.authority_summary,
     directory_history:page.directory_history||null,
     fleet_page:{page:vehicleResult.page,pageCount:vehicleResult.page_count,total:options.includeVehicleDetails===false?(page.directory_truck_count??vehicleResult.total):vehicleResult.total,pageSize:vehicleResult.page_size},
     vehicles:trucks.map(({capacity:unusedCapacity,...vehicle})=>vehicle),trucks,capacities:[],reviews:[],
@@ -545,7 +546,7 @@ function featuredPortraitUrl(candidate){
 
 function decorateFeaturedCandidate(candidate){
   return {...candidate,services:'',regular_signal:null,profile_image_url:featuredPortraitUrl(candidate),base_region:providerRegionLabel(candidate.base_region_code),
-    provider_kind_label:'Transport Provider',
+    provider_kind_label:transporterKindLabel(candidate.provider_kind),
     corridors:[]};
 }
 

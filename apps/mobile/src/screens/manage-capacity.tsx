@@ -89,7 +89,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
     <Card>{setup?<WorkspaceSection message={setup} icon="truck">{capacitySetupSteps(setupFacts).map(step=><Copy key={step.label}>{t(step.label)} · {t(step.done?'Done':'To do')}</Copy>)}</WorkspaceSection>:null}{reviewEvent&&canPublish?<><Copy message="Review available space after loading"/><Button secondary message="Review available space" onPress={editCapacity}/></>:null}{showIdentity&&<><Title>{truck.label}</Title><Copy><Text style={truck.platformNumber?vehicleNumberStyle:undefined}>{truck.platformNumber||truck.plate}</Text>{truck.platformNumber||truck.plate?' · ':''}{truck.driver||t('No driver assigned')}</Copy></>}
       <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
         <View style={{paddingHorizontal:10,paddingVertical:6,borderRadius:8,backgroundColor:capacityTone.soft}}><Text style={{fontSize:13,fontWeight:'700',color:capacityTone.text}}>{availability}</Text></View>
-        {truck.current&&<Text style={{fontSize:13,fontWeight:'600',color:palette.muted}}>{t(capacitySharingLabel(capacitySharingMode(truck.current.sharingMode,truck.current.visibility)))}</Text>}
+        {truck.current&&<Text style={{fontSize:13,fontWeight:'600',color:palette.muted}}>{t(truck.externallyShareable===false?'Private vehicle':capacitySharingLabel(capacitySharingMode(truck.current.sharingMode,truck.current.visibility)))}</Text>}
         {load?<Text style={{fontSize:13,fontWeight:'600',color:palette.ink}}>{t(load)}</Text>:null}
       </View>
       <CapacityCoverageIndicators planned={planned} preferred={preferred}/>
@@ -123,6 +123,7 @@ function TruckCapacity({reviewEvent,truck:receivedTruck,showIdentity,active,canP
           </View>
           {editingSection==='CAPACITY'?<CapacityEditor persistentActions scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} reviewEvent={reviewEvent} section="CAPACITY" showJourneyTimesInitially={routeEnded} showClose={false} truck={truck} canPublish={canPublish} onPlanningChange={setPlanning} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>:<ScrollView ref={editorScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:16,gap:14,paddingBottom:28}}>
             {editingSection==='PLANNED'&&canPlan&&<TripPlanEditor vehicle={truck.id} currentEndsAt={truck.current?.journeyEndAt} open showHeading={false} showClose={false} onOpenChange={close} onCurrent={editCapacity} onBusy={setSaving} onStart={onSaved} onUpdate={refresh}/>}
+            {editingSection==='SHARING'&&truck.externallyShareable===false&&<Copy message="Sharing is paused until this vehicle is live and its required documents are verified."/>}
             {editingSection==='SHARING'&&<CapacityEditor scrollRef={editorScroll} confirmRefresh={confirmRefresh} refreshPlan={refresh} section="SHARING" showClose={false} truck={truck} canPublish={canPublish} onBusy={setSaving} onCancel={close} onSaved={onSaved}/>}
             {editingSection==='ROUTES'&&<RegularService embedded vehicleId={truck.id} expectedDriverId={truck.driverId} confirmRefresh={confirmRefresh} onBusy={setSaving} onSaved={onSaved}/>}
             {editingSection==='LOCATION'&&<TruckLocationSource vehicleId={truck.id} onBusy={setSaving} onSaved={onSaved}/>}

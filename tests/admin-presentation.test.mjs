@@ -17,6 +17,7 @@ import * as accountNavigation from '../src/lib/admin-account-navigation.js';
 import * as teamNavigation from '../src/lib/team-navigation.js';
 import * as reviewNavigation from '../src/lib/review-navigation.js';
 import {supportRevisionTag} from '../src/lib/support-polling.js';
+import * as transporterKind from '../src/lib/transporter-kind.js';
 
 const id='00000000-0000-4000-8000-000000000001',vehicle='00000000-0000-4000-8000-000000000002';
 const user={id,role:'ADMIN',can_manage_support:true};
@@ -33,6 +34,7 @@ function load(file,overrides={}){
  const node=(type,props)=>({type,props:props||{}}),simple=new Proxy({},{get:(_target,key)=>key});
  const imports={
   '@/lib/business-directory/client-contract.js':{businessDocumentLabel},
+  '@/lib/transporter-kind.js':transporterKind,
   '@/components/display-date':{DisplayDate:'DisplayDate'},react:{isValidElement:value=>Boolean(value?.type&&value.props)},'react/jsx-runtime':{jsx:node,jsxs:node},'next/link':{__esModule:true,default:'Link'},'lucide-react':simple,'zod':{z},
   'next/navigation':{redirect:path=>{throw Error('REDIRECT:'+path);},notFound:()=>{throw Error('NOT_FOUND');}},
   '@/components/localization':{Text:'Text',Localized:'Localized'},'./localization':{Text:'Text',Localized:'Localized'},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/flash':{Flash:'Flash'},'@/components/status-pill':{StatusPill:'StatusPill'},'@/components/pagination':{Pagination:'Pagination'},'@/components/disclosure-summary':{DisclosureSummary:'DisclosureSummary'},

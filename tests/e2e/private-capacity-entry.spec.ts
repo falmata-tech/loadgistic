@@ -3,7 +3,7 @@ import {capacityIdentity,openCapacityFilterDialog} from './capacity-drawer-helpe
 import type {Locator} from 'playwright-core';
 import {test,expect} from './browser-test';
 import {directoryClusterStyle} from '../../src/lib/directory-marker-art';
-import {directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
+import {directoryProviderKind,directoryGroups,directoryMarkers,directoryMarkerLabel,emptyDirectoryFilters,filterDirectory,readDirectory,type DirectoryProvider} from '../../src/lib/transporter-directory';
 import {networkLoginHref,networkProviderIntent,networkVehicleIntent} from '../../src/lib/network-return-intent.js';
 import {managePartnersHref} from '../../src/lib/partner-workspace.js';
 
@@ -237,7 +237,7 @@ test('a shared city identifies fleet operators and independent drivers on separa
  await page.goto('/',{waitUntil:'domcontentloaded'});
  const directory=page.getByTestId('transporter-directory');
  await expect(directory.locator('.leaflet-marker-icon').first()).toBeVisible({timeout:45000});
- for(const operator of ['','Fleet operator','Independent driver']){
+ for(const operator of ['','Multi Fleet Operator','Self-Managed Driver']){
   if(operator){
    await directory.getByRole('button',{name:/^Filters/}).click();
    await directory.getByLabel('Transporter type').selectOption(operator);
@@ -276,14 +276,14 @@ test('a shared city identifies fleet operators and independent drivers on separa
    await expect(row).toContainText('@'+member.provider.handle);
    if(member.truck)await expect(row).toContainText(member.truck.number);
    await expect(row).toContainText(member.provider.name);
-   await expect(row).toContainText(member.company?'Fleet operator':'Independent driver');
+   await expect(row).toContainText(directoryProviderKind(member.provider));
    const artwork=row.locator('[class*="rowArt"]');
    await expect(artwork).toBeVisible();
    await expect(artwork.locator('img')).toHaveCount(0);
    await expect(artwork.locator(`svg[viewBox="${member.company?'0 0 48 40':'0 0 28 28'}"]`)).toHaveCount(1);
    expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  await page.screenshot({path:info.outputPath(operator==='Fleet operator'?'shared-city-fleets.png':operator?'shared-city-drivers.png':'shared-city-transporters.png'),scale:'css'});
+  await page.screenshot({path:info.outputPath(operator==='Multi Fleet Operator'?'shared-city-fleets.png':operator?'shared-city-drivers.png':'shared-city-transporters.png'),scale:'css'});
   const chosen=displayed[0];
   await panel.getByRole('button',{name:directoryMarkerLabel(chosen),exact:true}).click();
   await expect(directory.getByTestId('directory-provider-card')).toBeVisible();
@@ -331,7 +331,8 @@ test('one or several transporters of each type keep their own selectable city pi
    await expect(face).toHaveCSS(group.length>1?'background-color':'border-top-color',cssColor);
    if(group.length>1){
     await expect(count).toHaveText(String(group.length));
-    await expect(pin.locator('small')).toHaveText(group[0].company?'Fleets':'Drivers');
+    if(group[0].company)await expect(pin.locator('small')).toHaveText('Fleets');
+    else await expect(pin.locator('small svg')).toHaveCount(1);
    }else await expect(count).toHaveCount(0);
    await expect(pin.locator('img')).toHaveCount(0);
    if(group.length===1)await expect(face.locator(`svg[viewBox="${group[0].company?'0 0 48 40':'0 0 28 28'}"]`)).toHaveCount(1);
@@ -342,7 +343,7 @@ test('one or several transporters of each type keep their own selectable city pi
     const choices=await openDirectoryGroupList(directory);
     await expect(choices).toBeVisible();
     expect(await directoryZoom(directory)).toBeGreaterThanOrEqual(originalZoom);
-    await expect(choices.locator('strong').first()).toHaveText(group[0].company?'Fleet operators':'Independent drivers');
+    await expect(choices.locator('strong').first()).toHaveText(group[0].company?'Multi Fleet Operators':'Transporters');
     for(const m of group)await expect(choices.getByRole('button',{name:directoryMarkerLabel(m),exact:true})).toBeVisible();
     const firstMarker=directory.getByTitle(directoryMarkerLabel(group[0]),{exact:true});
     if(info.project.name!=='mobile-chromium'){
@@ -614,7 +615,7 @@ test('provider facts and service coverage narrow the public map to matching acco
  await panel.getByRole('combobox',{name:'Deliveries completed on Loadgistic',exact:true}).selectOption('1+');
  await expect(panel.getByRole('button',{name:'Show results ('+connected.filter(p=>p.history.deliveries>=1).length+')',exact:true})).toBeVisible();
  await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
- await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+ await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
  await panel.locator('summary').filter({hasText:'Reviewed provider documents'}).click();
  await panel.getByRole('checkbox',{name:'Business license',exact:true}).check();
  await panel.getByRole('combobox',{name:'From',exact:true}).selectOption(from);

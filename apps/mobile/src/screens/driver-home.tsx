@@ -217,7 +217,7 @@ function DriverTruck({reviewEvent,truck,canPublish,canRegular,refresh,confirmRef
        {truck.canSetPhoneLocation&&<Button secondary={canQuickLocate} message="Edit location source" onPress={edit}/>}
       </>}
       {section==='SHARING'&&<>
-       <View style={styles.readout}><Text style={styles.readoutTitle}>{current&&current.status!=='OFF_DUTY'?t(capacitySharingLabel(capacitySharingMode(current.sharingMode))):status}</Text><Copy message="Only selected partners can see your private capacity and location updates."/></View>
+       <View style={styles.readout}><Text style={styles.readoutTitle}>{truck.externallyShareable===false?t('Private vehicle'):current&&current.status!=='OFF_DUTY'?t(capacitySharingLabel(capacitySharingMode(current.sharingMode))):status}</Text><Copy message={truck.externallyShareable===false?'Sharing is paused until this vehicle is live and its required documents are verified.':'Only selected partners can see your private capacity and location updates.'}/></View>
        {canRegular&&<AppLink href="/network" message="Manage vehicle sharing" style={styles.link} onPress={close}/>}
       </>}
      </ScrollView>}

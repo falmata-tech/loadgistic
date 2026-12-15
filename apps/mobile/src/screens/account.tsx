@@ -22,6 +22,8 @@ import { useAccountQuery } from '../hooks/account-query';
 import { useAccount } from '../session/provider';
 import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton, palette } from '../components/ui';
 import {signupBenefits} from '../../../../src/lib/platform-copy.js';
+import {TRANSPORTER_KINDS,transporterKindLabel} from '../../../../src/lib/transporter-kind.js';
+import {TRANSPORTER_SIGNUP_GUIDANCE} from '../../../../src/lib/transporter-signup-choices.js';
 type AuthMode = 'LOGIN'|'SIGNUP';
 type SignupAudience = 'PROVIDER'|'BUSINESS';
 type AuthHandoff = {token:string;mode:AuthMode;audience:SignupAudience;from?:string;continuation?:string};
@@ -137,7 +139,7 @@ export function AuthEntry({mode}:{mode:AuthMode}) {
     {account.restoreRetryable&&!account.cleanupRequired&&!handoff&&<Button secondary message="Try saved sign-in again" busy={account.busy||busy} onPress={()=>void attempt(async()=>{await account.reload();})}/>}
     {mode==='SIGNUP'&&!handoff?<View accessibilityRole="radiogroup" style={{gap:8}}>{([
       ['BUSINESS','Plan freight with your transporters','Logistics provider','network',signupBenefits.business[0]],
-      ['PROVIDER','Manage vehicles and share capacity','Transport Provider workspace','truck',signupBenefits.provider[2]],
+      ['PROVIDER','Manage vehicles and share capacity','Transporter','truck',signupBenefits.provider[2]],
     ] as const).map(([value,label,detail,icon,benefit])=>{
       const selected=audience===value;
       return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={t(label)} accessibilityHint={t(detail)} aria-checked={selected} accessibilityState={{checked:selected,disabled:busy}} disabled={busy} onPress={()=>setSelection(current=>({...current,audience:value}))} style={{flexDirection:'row',alignItems:'center',gap:9,minHeight:60,padding:10,borderWidth:1,borderColor:selected?palette.blue:palette.border,borderRadius:10,backgroundColor:selected?palette.blueSoft:palette.surface}}>
@@ -163,20 +165,54 @@ export function AuthEntry({mode}:{mode:AuthMode}) {
 }
 function SignOut() { const account = useAccount(); const [error, setError] = useState(''); return <><ErrorText message={error} /><Button secondary message="Sign out" onPress={() => { void account.signOut().then(()=>router.replace('/')).catch(error => setError(message(error))); }} /></>; }
 function Onboarding({committed,onCommitted}:{committed:boolean;onCommitted:()=>void}) {
- const {t}=useLanguage();
+  const {t}=useLanguage();
   const account = useAccount(),lock=useRef(false);
+  const [transporterType,setTransporterType]=useState('');
+  const [fleetHandle,setFleetHandle]=useState('');
   const [firstName, setFirstName] = useState(''), [lastName, setLastName] = useState(''), [accountName, setAccountName] = useState(''), [phone, setPhone] = useState(''), [drivesTruck,setDrivesTruck]=useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const submit = async () => { if(lock.current)return;lock.current=true;setBusy(true); setError(''); try { if(!committed){await account.request('/api/mobile/onboarding', { firstName,lastName,accountName,handle:account.session!.user.username,phone,applicationType:'TRANSPORT_PROVIDER',drivesTruck });onCommitted();}const refreshed=await account.reload();if(refreshed?.state==='ACTIVE')router.replace('/account'); } catch (error) { setError(message(error)); } finally { lock.current=false;setBusy(false); } };
+  const fleet=transporterType==='FLEET_TRANSPORTER';
+  const personalHandle=account.session!.user.username;
+  const handle=fleet?fleetHandle:personalHandle;
+  const signupReady=Boolean(transporterType)&&(!fleet||/^[a-z0-9][a-z0-9_-]{1,63}$/.test(fleetHandle)&&fleetHandle!==personalHandle);
+  const submit = async () => {
+    if(lock.current||!committed&&!signupReady)return;
+    lock.current=true;
+    setBusy(true);
+    setError('');
+    try {
+      if(!committed){
+        await account.request('/api/mobile/onboarding', {firstName,lastName,accountName,handle,phone,applicationType:'TRANSPORT_PROVIDER',transporterType,drivesTruck:!fleet||drivesTruck});
+        onCommitted();
+      }
+      const refreshed=await account.reload();
+      if(refreshed?.state==='ACTIVE')router.replace('/account');
+    } catch (error) { setError(message(error)); }
+    finally { lock.current=false;setBusy(false); }
+  };
   if(committed)return <Page><Title message="Set up your transporter account"/><Copy message="Your account is saved. Try again to open your workspace."/><ErrorText message={error||account.error}/><Button message="Try again" busy={busy} onPress={submit}/><SignOut/></Page>;
-  return <Page><Title message={"Set up your transporter account"}/><Copy message="Add vehicles and drivers from your workspace."/><ErrorText message={error} />
+  return <Page><Title message="Set up your transporter account"/><ErrorText message={error} />
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('Choose your transporter type.')} style={{gap:8}}>
+      <Copy message="Choose your transporter type."/>
+      {TRANSPORTER_KINDS.map(type=>{
+        const checked=transporterType===type;
+        const guidance=t(TRANSPORTER_SIGNUP_GUIDANCE[type as keyof typeof TRANSPORTER_SIGNUP_GUIDANCE]);
+        return <Pressable key={type} accessibilityRole="radio" accessibilityLabel={t(transporterKindLabel(type))} accessibilityHint={guidance} accessibilityState={{checked,disabled:busy}} disabled={busy} onPress={()=>setTransporterType(type)} style={{flexDirection:'row',alignItems:'flex-start',gap:10,padding:10,borderWidth:1,borderColor:checked?palette.blue:palette.border,borderRadius:10,backgroundColor:checked?palette.blueSoft:palette.surface}}>
+          {checked?<AppIcon name="check" color={palette.blue} size={18}/>:<View style={{width:18,height:18,borderRadius:9,borderWidth:1.5,borderColor:palette.controlBorder}}/>}
+          <View style={{flex:1,gap:3}}>
+            <Text style={{color:palette.ink,fontSize:15,lineHeight:20,fontWeight:'700'}}>{t(transporterKindLabel(type))}</Text>
+            <Text style={{color:palette.muted,fontSize:13,lineHeight:18}}>{guidance}</Text>
+          </View>
+        </Pressable>;
+      })}
+    </View>
     <Field message="Account name" value={accountName} onChangeText={setAccountName} autoComplete="nickname" maxLength={140} editable={!busy}/><Copy message="Use your name or a name for your transport work."/>
-    {account.session?.user.usernameChosen&&<View style={{gap:3}}><Copy message="Transporter profile username"/><Text style={{fontWeight:'600',color:palette.ink}}>{'@'+account.session.user.username}</Text></View>}
+    {fleet?<View style={{gap:3}}><Field message="Transporter profile username" value={fleetHandle} onChangeText={value=>setFleetHandle(value.replace(/^@/,'').toLowerCase())} autoCapitalize="none" autoCorrect={false} maxLength={64} editable={!busy}/><Copy message="Choose a public username for your fleet that differs from your personal username."/></View>:account.session?.user.usernameChosen?<View style={{gap:3}}><Copy message="Transporter profile username"/><Text style={{fontWeight:'600',color:palette.ink}}>{'@'+account.session.user.username}</Text></View>:null}
     <Text style={{fontSize:17,fontWeight:'700',color:'#0b1d3a'}}>{t('Account manager')}</Text><Copy message="Only your first name is shown as Account manager."/>
     <Field message="First name" value={firstName} onChangeText={setFirstName} autoComplete="given-name" maxLength={100} editable={!busy} />
     <Field message="Last / father name" value={lastName} onChangeText={setLastName} autoComplete="family-name" maxLength={100} editable={!busy} /><Copy message="Private. Your last or father name is not shown publicly."/>
     <Field message="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={32} editable={!busy} />
-    <View style={{flexDirection:'row',alignItems:'center',gap:12}}><Switch accessibilityLabel={t('I drive a vehicle')} value={drivesTruck} onValueChange={setDrivesTruck} disabled={busy}/><View style={{flex:1}}><Copy message="I drive a vehicle"/><Copy message="Keep my driving controls on Home."/></View></View>
-    <Button message="Create account" onPress={submit} busy={busy} /><SignOut />
+    {fleet?<View style={{flexDirection:'row',alignItems:'center',gap:12}}><Switch accessibilityLabel={t('I drive a vehicle')} value={drivesTruck} onValueChange={setDrivesTruck} disabled={busy}/><View style={{flex:1}}><Copy message="I drive a vehicle"/><Copy message="Keep my driving controls on Home."/></View></View>:null}
+    <Button message="Create account" onPress={submit} busy={busy} disabled={!signupReady}/><SignOut />
   </Page>;
 }
 type Invitation = { id: string; organization_name: string; driver_name: string; can_accept: boolean };

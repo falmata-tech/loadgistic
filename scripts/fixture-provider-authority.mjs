@@ -44,7 +44,7 @@ export function authorityFixtureStoragePath(requestId,vehicleId){
   return `fixture-authority/${key}/fictional-ownership.pdf`;
 }
 
-export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date().toISOString()}={}){
+export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date().toISOString(),reviewEveryVehicle=false}={}){
   if(document?.fixture_source!==source||document.schema_version!==1||manifest?.fixture_source!==source
     ||manifest.schema_version!==1||manifest.fixture_admin_id!==adminKey||!document.tables
     ||!Array.isArray(manifest.attestations)||!Array.isArray(manifest.live_vehicle_ids)){
@@ -75,13 +75,25 @@ export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date
   }
   const attestationOwners=new Set();
   const attestationRequests=new Set();
-  for(const fact of manifest.attestations){
+  const attestationVehicles=new Set();
+  const namedVehicles=new Set(manifest.attestations.map(fact=>fact.vehicle_id));
+  const authoredOwners=new Set(manifest.attestations.map(fact=>fact.owner_user_id));
+  if(providerOwners.size!==authoredOwners.size||[...providerOwners].some(id=>!authoredOwners.has(id))){
+    throw new Error('LOCAL_AUTHORITY_FIXTURE_PROVIDER_ALLOWLIST_MISMATCH');
+  }
+  const additional=reviewEveryVehicle?[...vehicles.values()].filter(vehicle=>!namedVehicles.has(vehicle.id))
+    .map(vehicle=>({vehicle_id:vehicle.id,owner_user_id:ownerFor(vehicle),source_request_id:'authority-v2-'+vehicle.id,
+      source_kind:'FICTIONAL_OWNERSHIP',fact_kind:'OWNERSHIP'})):[];
+  const attestations=[...manifest.attestations,...additional];
+  for(const fact of attestations){
     const vehicle=vehicles.get(fact.vehicle_id);
     if(!vehicle||Number(vehicle.active)!==1||!users.has(fact.owner_user_id)||ownerFor(vehicle)!==fact.owner_user_id
       ||fact.fact_kind!=='OWNERSHIP'||!['EXISTING_OWNERSHIP','FICTIONAL_OWNERSHIP'].includes(fact.source_kind)
-      ||typeof fact.source_request_id!=='string'||!fact.source_request_id||attestationOwners.has(fact.owner_user_id)
+      ||typeof fact.source_request_id!=='string'||!fact.source_request_id||attestationVehicles.has(fact.vehicle_id)
+      ||!reviewEveryVehicle&&attestationOwners.has(fact.owner_user_id)
       ||attestationRequests.has(fact.source_request_id))throw new Error('LOCAL_AUTHORITY_FIXTURE_ATTESTATION_INVALID');
     attestationOwners.add(fact.owner_user_id);attestationRequests.add(fact.source_request_id);
+    attestationVehicles.add(fact.vehicle_id);
     const existing=requests.get(fact.source_request_id);
     if(fact.source_kind==='EXISTING_OWNERSHIP'&&(!existing||existing.subject_type!=='VEHICLE'
       ||existing.subject_id!==vehicle.id||existing.verification_type!=='VEHICLE_OWNERSHIP'||existing.status!=='APPROVED'
@@ -98,6 +110,10 @@ export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date
   if(providerOwners.size!==attestationOwners.size||[...providerOwners].some(id=>!attestationOwners.has(id))){
     throw new Error('LOCAL_AUTHORITY_FIXTURE_PROVIDER_ALLOWLIST_MISMATCH');
   }
+  if(reviewEveryVehicle){
+    const examplesWithOwnedVehicles=new Set(manifest.attestations.filter(fact=>fact.source_kind==='EXISTING_OWNERSHIP').map(fact=>fact.owner_user_id));
+    for(const profile of profiles.values())profile.transporter_account_type=examplesWithOwnedVehicles.has(profile.user_id)?'OWNER_OPERATOR':'SELF_MANAGED_DRIVER';
+  }
   const drivingOwners=new Set([...profiles.values()].map(profile=>profile.user_id));
   tables.users=tables.users.map(user=>({...user,drives_truck:drivingOwners.has(user.id)}));
   // The normal publication command moves only the explicitly listed fixture
@@ -113,7 +129,7 @@ export function prepareProviderAuthorityFixtures(document,manifest,{now=new Date
       && (page.directory_listed===undefined || Number(page.directory_listed)===1);
   }
   tables.verification_requests=[...requests.values()];
-  const plan={tables,adminId:adminKey,attestations:structuredClone(manifest.attestations),
+  const plan={tables,adminId:adminKey,attestations:structuredClone(attestations),
     liveVehicles:manifest.live_vehicle_ids.map(id=>({vehicleId:id,ownerId:ownerFor(vehicles.get(id))}))};
   preparedPlans.add(plan);return plan;
 }
@@ -193,4 +209,65 @@ export async function confirmAuthorityFixtureReviews(client,url,plan,mapUuid){
       target_vehicle_id:mapUuid(vehicle.vehicleId),requested_state:'LIVE'});
     if(result.error||result.data?.vehicleId!==mapUuid(vehicle.vehicleId)||result.data?.state!=='LIVE')throw new Error('LOCAL_AUTHORITY_FIXTURE_PUBLICATION_FAILED');
   }
+}
+
+// This is an in-place refresh for the same authored local vehicles as the
+// full fixture importer. Preserve existing reviews, publication and grants.
+export async function refreshLocalFixtureVehicleAuthority(client,url,plan,mapUuid){
+  verifyClient(client,url);
+  const actor=await verifyAdmin(client,plan,mapUuid);
+  const expected=new Map(plan.tables.vehicles.map(vehicle=>[mapUuid(vehicle.id),vehicle]));
+  const {data,error}=await client.from('vehicles').select('id,organization_id,provider_profile_id,active,publication_status')
+    .in('id',[...expected.keys()]);
+  if(error||data?.length!==expected.size||data.some(vehicle=>{
+    const sourceVehicle=expected.get(vehicle.id);
+    return !sourceVehicle||vehicle.organization_id!==mapUuid(sourceVehicle.organization_id)||
+      vehicle.provider_profile_id!==mapUuid(sourceVehicle.provider_profile_id);
+  }))throw new Error('LOCAL_AUTHORITY_FIXTURE_VEHICLE_SCOPE_CHANGED');
+  for(const profile of plan.tables.provider_profiles){
+    // This scope is a checked-in example linked to a fixture-tagged Auth ID.
+    const {data:changed,error:failed}=await client.from('provider_profiles')
+      .update({transporter_account_type:profile.transporter_account_type}).eq('id',mapUuid(profile.id))
+      .eq('user_id',mapUuid(profile.user_id)).neq('transporter_account_type',profile.transporter_account_type).select('id');
+    if(failed||changed.length>1)throw new Error('LOCAL_AUTHORITY_FIXTURE_PROFILE_CHANGED');
+  }
+  const active=data.filter(vehicle=>vehicle.active&&vehicle.publication_status==='LIVE');
+  const statuses=new Map();
+  for(let offset=0;offset<active.length;offset+=100){
+    const {data:rows,error:failed}=await client.rpc('provider_vehicle_authority_states',{
+      requested_vehicle_ids:active.slice(offset,offset+100).map(vehicle=>vehicle.id)
+    });
+    if(failed||rows?.length!==Math.min(active.length-offset,100))throw new Error('LOCAL_AUTHORITY_FIXTURE_STATES_FAILED');
+    for(const row of rows)statuses.set(row.vehicleId,row.authority);
+  }
+  let refreshed=0;
+  for(const fact of plan.attestations){
+    const vehicleId=mapUuid(fact.vehicle_id),state=statuses.get(vehicleId);
+    if(!state||state.externallyShareable||state.ownership.verified||state.permission.verified||state.operatingLicence.verified)continue;
+    const ownerId=mapUuid(fact.owner_user_id),requestId=mapUuid('taxonomy-authority-'+fact.vehicle_id);
+    const objectPath=authorityFixtureStoragePath(requestId,vehicleId);
+    const bucket=client.storage.from('verification');
+    const stored=await bucket.upload(objectPath,fictionalOwnershipPdf(fact),{contentType:'application/pdf',upsert:true});
+    if(stored.error)throw new Error('LOCAL_AUTHORITY_FIXTURE_FILE_UPLOAD_FAILED');
+    const source={id:requestId,subject_type:'VEHICLE',subject_id:vehicleId,related_vehicle_id:null,
+      verification_type:'VEHICLE_OWNERSHIP',expires_on:null,document_name:'FICTIONAL local ownership test evidence',
+      storage_path:`supabase://verification/${objectPath}`,original_name:'fictional-local-ownership.pdf',mime_type:'application/pdf',
+      status:'APPROVED',submitted_by:ownerId,reviewed_by:actor,review_note:reviewNote,reviewed_at:new Date().toISOString()};
+    const created=await client.from('verification_requests').upsert(source,{onConflict:'id',ignoreDuplicates:true});
+    if(created.error)throw new Error('LOCAL_AUTHORITY_FIXTURE_SOURCE_FAILED',{cause:created.error});
+    const context=await client.rpc('managed_provider_authority_review_context',{actor_user_id:actor,requested_request_ids:[requestId]});
+    const row=context.data?.[0],vehicle=expected.get(vehicleId);
+    if(context.error||context.data?.length!==1||row?.vehicleId!==vehicleId||
+      row.providerId!==mapUuid(vehicle.organization_id||vehicle.provider_profile_id)||
+      row.providerKind!==(vehicle.organization_id?'ORGANIZATION':'PROVIDER_PROFILE')||
+      !row.supportedFacts?.includes('OWNERSHIP')||!/^[a-f0-9]{64}$/.test(row.contextRevision||'')){
+      throw new Error('LOCAL_AUTHORITY_FIXTURE_CONTEXT_MISMATCH');
+    }
+    const reviewed=await client.rpc('confirm_provider_vehicle_authority',{actor_user_id:actor,request_id:requestId,command:{
+      fact_kind:'OWNERSHIP',holder_basis:null,expires_on:null,review_note:reviewNote,context_revision:row.contextRevision
+    }});
+    if(reviewed.error||typeof reviewed.data!=='string')throw new Error('LOCAL_AUTHORITY_FIXTURE_REVIEW_FAILED',{cause:reviewed.error});
+    refreshed++;
+  }
+  return refreshed;
 }

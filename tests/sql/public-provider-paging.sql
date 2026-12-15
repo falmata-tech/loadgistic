@@ -15,6 +15,23 @@ begin
   review_command:=jsonb_build_object('fact_kind',fact,'expires_on',expiry,'review_note','Matched exact synthetic paging provider.','context_revision',context_revision);
   return public.confirm_provider_vehicle_authority(reviewer_id,source_id,review_command);
 end $$;
+-- Large paging fixtures need exact evidence on each included vehicle. The
+-- small cases continue to exercise the actual review commands and expiration.
+create function pg_temp.paging_permission_fixture(owner_id uuid,truck_id uuid,reviewer_id uuid)
+returns void language sql as $$
+ with source as (
+  insert into public.verification_requests(subject_type,subject_id,verification_type,document_name,
+   storage_path,original_name,mime_type,status,submitted_by,reviewed_at,expires_on)
+  values('VEHICLE',truck_id,'VEHICLE_AUTHORIZATION','Synthetic paging authorization',
+   'synthetic/paging-permission-'||truck_id,'permission.pdf','application/pdf','APPROVED',owner_id,now(),current_date+30)
+  returning id
+ )
+ insert into public.provider_vehicle_authority_reviews(source_request_id,vehicle_id,vehicle_identity_digest,
+  organization_id,fact_kind,expires_on,reviewed_by,review_note)
+ select source.id,v.id,public.provider_vehicle_authority_identity(v),v.organization_id,
+  'PERMISSION',current_date+30,reviewer_id,'Approved synthetic paging fixture permission.'
+ from source join public.vehicles v on v.id=truck_id
+$$;
 do $test$
 declare actor uuid:=gen_random_uuid(); provider uuid:=gen_random_uuid(); org uuid:=gen_random_uuid();company_owner uuid:=gen_random_uuid();
   vehicle uuid; last_vehicle uuid; evidence_vehicle uuid; row jsonb; result jsonb; first_summary jsonb;
@@ -44,6 +61,8 @@ begin
     if i=1 then
       qualifying_vehicle:=vehicle;
       perform pg_temp.paging_review_fixture(company_owner,vehicle,admin_id,'OWNERSHIP');
+    elsif i<>106 then
+      perform pg_temp.paging_permission_fixture(company_owner,vehicle,admin_id);
     end if;
     -- The retired106 fixture stays Draft, unassigned and without a new signal.
     if i<>106 then
@@ -76,7 +95,9 @@ begin
     result:=public_provider_fleet_page(org,null,i);
     if (result->>'total')::int<>105 or (result->>'page_count')::int<>9 then raise exception 'WRONG_TOTAL';end if;
     if jsonb_array_length(result->'items')>12 then raise exception 'UNBOUNDED_PAGE';end if;
-    if result->'authority_summary'->>'ownershipVerified' is distinct from '1' or result->'authority_summary'->>'notYetVerified' is distinct from '104'
+    if result->'authority_summary'->>'ownershipVerified' is distinct from '1'
+      or result->'authority_summary'->>'permissionVerified' is distinct from '104'
+      or result->'authority_summary'->>'notYetVerified' is distinct from '0'
       then raise exception 'PAGE_CHANGED_PROVIDER_TYPE';end if;
     if i=1 then first_summary:=result->'authority_summary';elsif result->'authority_summary' is distinct from first_summary then raise exception 'PAGE_CHANGED_EVIDENCE';end if;
     ids:='{}';
@@ -183,13 +204,18 @@ begin
   for i in 1..13 loop
     insert into vehicles(organization_id,label,category,make,model,cargo_configuration,use_basis)
       values(org,'Company truck','TRUCK','Test','Company','Heavy rigid','OWNED') returning id into vehicle;
-    if i=1 then qualifying_vehicle:=vehicle;perform pg_temp.paging_review_fixture(company_owner,vehicle,admin_id,'OWNERSHIP');end if;
+    if i=1 then
+     qualifying_vehicle:=vehicle;
+     perform pg_temp.paging_review_fixture(company_owner,vehicle,admin_id,'OWNERSHIP');
+    else
+     perform pg_temp.paging_permission_fixture(company_owner,vehicle,admin_id);
+    end if;
     perform set_provider_vehicle_publication(company_owner,vehicle,'LIVE');
   end loop;
   result:=public_provider_fleet_page(org,null,2);
   if result->>'total'<>'13' or jsonb_array_length(result->'items')<>1 then raise exception 'COMPANY_PAGING';end if;
-  if result->'authority_summary'->>'ownershipVerified' is distinct from '1' or result->'authority_summary'->>'permissionVerified' is distinct from '0'
-    or result->'authority_summary'->>'notYetVerified' is distinct from '12' or result::text like '%paging-private-proof%'
+  if result->'authority_summary'->>'ownershipVerified' is distinct from '1' or result->'authority_summary'->>'permissionVerified' is distinct from '12'
+    or result->'authority_summary'->>'notYetVerified' is distinct from '0' or result::text like '%paging-private-proof%'
     or exists(select 1 from jsonb_array_elements(result->'items') truck
       where (truck->'authority'->'ownership'->>'verified')::boolean and truck->>'id'<>qualifying_vehicle::text)
     then raise exception 'COMPANY_EVIDENCE_LEAK';end if;

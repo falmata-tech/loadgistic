@@ -19,7 +19,7 @@ import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
 import { Page, Card, Title, Copy, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import {AppLink} from '../components/app-link';
-type Truck = { id: string; label: string; platformNumber?:string; driver: string; sharingMode: string; businessGrants?:BusinessCapacityGrant[]; accountGrants?:AccountVehicleGrant[] };
+type Truck = { id: string; label: string; platformNumber?:string; driver: string; sharingMode: string; externallyShareable?:boolean; businessGrants?:BusinessCapacityGrant[]; accountGrants?:AccountVehicleGrant[] };
 type SharingInventory={profilePublished:boolean|null;vehicles:Truck[]};
 export default function Network() {
  const account=useAccount(),params=useLocalSearchParams<{q?:string;partners?:string;partnerQuery?:string;workspace?:string;view?:string;vehicle?:string}>();
@@ -122,8 +122,9 @@ function ProviderNetworkWorkspace({query,sharingRequested,vehicle}:{query:Return
 }
 function Sharing({ truck, reload,blocked=false,onLock }: { truck: Truck; reload: () => Promise<boolean>;blocked?:boolean;onLock?:(value:boolean)=>void }) {
  const {t}=useLanguage();
- return <Card><Copy>{t(capacitySharingLabel(truck.sharingMode))}</Copy>
-  <AccountVehicleSharing vehicleId={truck.id} legacyEmailSharing={truck.sharingMode==='EXCLUSIVE'} grants={truck.accountGrants||[]} reload={reload} blocked={blocked} onLock={onLock}/>
+ return <Card><Copy>{t(truck.externallyShareable===false?'Private vehicle':capacitySharingLabel(truck.sharingMode))}</Copy>
+  {truck.externallyShareable===false&&<Copy message="Sharing is paused until this vehicle is live and its required documents are verified."/>}
+  <AccountVehicleSharing vehicleId={truck.id} legacyEmailSharing={truck.sharingMode==='EXCLUSIVE'} externallyShareable={truck.externallyShareable} grants={truck.accountGrants||[]} reload={reload} blocked={blocked} onLock={onLock}/>
   <BusinessCapacitySharing grants={truck.businessGrants||[]} reload={reload} blocked={blocked} onLock={onLock}/>
  </Card>;
 }

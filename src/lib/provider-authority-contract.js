@@ -6,7 +6,7 @@ const fact=z.object({verified:z.boolean(),reviewedAt:z.string().nullable(),expir
 export const truckAuthoritySchema=z.object({
   ownership:fact,permission:fact,
   operatingLicence:fact.extend({holderBasis:z.enum(['OWNED','FINANCED']).nullable()}),
-  qualifiesProvider:z.boolean()
+  qualifiesProvider:z.boolean(),externallyShareable:z.boolean().optional()
 }).superRefine((value,context)=>{
   if(value.qualifiesProvider!==(value.ownership.verified||value.operatingLicence.verified)
     ||value.operatingLicence.verified&&!value.operatingLicence.holderBasis

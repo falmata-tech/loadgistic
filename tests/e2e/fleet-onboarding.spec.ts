@@ -120,11 +120,12 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await page.getByLabel('Account name',{exact:true}).fill(`Workflow Fleet ${suffix}`);
     await page.getByLabel('Transporter profile username',{exact:true}).fill(`workflow-fleet-${suffix}`);
     await expect(page.locator('input[name="applicationType"]')).toHaveValue('TRANSPORT_PROVIDER');
-    await expect(page.getByRole('radio')).toHaveCount(0);
-    await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).not.toBeChecked();
+    await expect(page.getByTestId('provider-details-form').getByRole('radio')).toHaveCount(3);
+    await page.getByRole('radio',{name:/^Self-Managed Driver/}).check();
     await page.getByLabel('Account phone',{exact:true}).fill('+251900000011');
     await page.getByRole('button',{name:'Create transporter workspace'}).click();
-    await expect(page).toHaveURL(/\/app\/home\/vehicles$/);
+    await expect(page).toHaveURL(/\/app\/home$/);
+    await page.goto('/app/home/vehicles');
     await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','vehicles');
     await expect(page.getByRole('heading',{name:'No vehicles added yet.',exact:true})).toBeVisible({timeout:15000});
     const createdProvider=await service.from('provider_profiles').select('id').eq('user_id',owned.ownerId).single();expect(createdProvider.error).toBeNull();providerId=createdProvider.data!.id;owned.providerId=providerId;checkpoint('FIRST_TRUCK');
@@ -573,7 +574,8 @@ for(const useBasis of ['OWNED','PERMISSION']){
    await page.getByLabel('Transporter profile username',{exact:true}).fill(`independent-${suffix}`);
    await page.getByLabel('First name',{exact:true}).fill(`Independent ${suffix}`);
    await page.getByLabel('Last / father name',{exact:true}).fill('PrivateSurname');
-   await page.locator('label.rich-toggle').click();await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).toBeChecked();
+   // This scenario isolates the self-managed publication rule for either use basis.
+   await page.getByRole('radio',{name:/^Self-Managed Driver/}).check();
    await page.getByLabel('Account phone',{exact:true}).fill('+251900000044');
    await page.getByRole('button',{name:'Create transporter workspace'}).click();
    workflowStage='ADD_VEHICLE';

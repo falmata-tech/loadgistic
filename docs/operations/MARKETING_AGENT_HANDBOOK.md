@@ -113,9 +113,9 @@ work or finding the right vehicle in their fleet.
 | Audience | Their work | A concrete outcome to show |
 | --- | --- | --- |
 | Logistics provider | Arrange freight for clients as a broker, forwarder or third-party logistics team. | Find a partner’s vehicle with reported space, agree on the work, and share shipment progress with a client. |
-| Fleet operator | Manage vehicles, assign drivers, and set who can see what. | Assign one driver to a vehicle, confirm readiness, share that vehicle with a partner, and review shipment progress. |
-| Self-managed driver | Run a vehicle they have permission to use and manage their own work. | Show the preferred area or route, then share space for a current trip with a selected partner. |
-| Owner-operator | Run a vehicle they own or are financing. | Show their vehicle and service area, share trip updates and follow delivery with the shipment owner. |
+| Multi Fleet Operator | Manage vehicles, assign drivers, and set who can see what. | Assign one driver to a vehicle, confirm readiness, share that vehicle with a partner, and review shipment progress. |
+| Self-Managed Driver | Run a vehicle they have permission to use and manage their own work. | Show the preferred area or route, then share space for a current trip with a selected partner. |
+| Single Owner Operator | Run a vehicle they own or are financing. | Show their vehicle and service area, share trip updates and follow delivery with the shipment owner. |
 | Employed fleet driver | Drive the vehicle the fleet assigned and update the work they are allowed to handle. | Open the assigned vehicle, share the selected location source, and record loading or unloading for the assigned shipment. |
 | Recipient or customer | Follow one shipment the owner shared. | Verify access and see permitted progress without seeing the dispatch network. |
 
@@ -220,7 +220,7 @@ About gives logistics providers and transporters their own sections on web and
 Android. Logistics providers include freight brokers, forwarders and 3PL teams
 coordinating customer freight. Show them how to find partners, evaluate shared
 space before agreeing on work, and follow each shipment. Under Transporters,
-choose **Self-managed drivers**, **Owner-operators** or **Fleet operators**.
+choose **Multi Fleet Operator**, **Single Owner Operator** or **Self-Managed Driver**.
 A self-managed driver shows where they work and chooses who sees their updates.
 An owner-operator lists a truck or van they own and shares space on planned work.
 A fleet operator manages vehicles and drivers and chooses what each connected
@@ -254,7 +254,7 @@ Open a cluster to zoom when the map can separate nearby records. On a phone, a g
 
 1. From the public Dispatch preview, choose **Sign in** and then **Sign up** if needed. **Add to Network** also opens sign-in. For a real provider, continue through email verification and business setup to that provider in Manage partners. Choose Logistics provider and set one business `@username`. Use `/workspaces` to demonstrate switching verified memberships. Choose a fictional, unused local handle. Owners and invited team members enter under the business handle.
 2. Show first-time **Dispatch Vehicles**. Logistics provider owners must submit their own National ID, the business licence and business location proof. Open **Business documents**, show all three review statuses, and upload fictional local evidence for each. A pending, rejected, expired or outdated record does not activate the network. After all three current approvals, check review status and enter Dispatch. The owner adds a missing private first name in Account details and returns to the same document task; this does not create a second personal @username. Keep the selected business identity visible. Use the recorded decision and next action when a reviewer needs more information.
-3. Start with the transporter signup. An independent driver manages their own vehicle and provider identity. Use an existing reviewed fleet operator account to show managing a roster and team. Public signup opens a transporter account. Transporter ID, business licence and location reviews are encouraged but optional. Existing verification of qualifying vehicle authority still controls whether an additional vehicle can go Live. Fleet employees join from their invitation, for example `/join-fleet`, and use the fleet’s assignment. Show them accepting an invite and opening their own Home. Never record the invitation secret itself.
+3. Start with the transporter signup. An independent driver manages their own vehicle and provider identity. Use an existing reviewed fleet operator account to show managing a roster and team. Public signup opens a transporter account. Transporter ID, business licence and location reviews are encouraged but optional. Each vehicle under a Multi Fleet Operator or Single Owner Operator needs current approved ownership or operating authority before Discovery or partner access can show it. A Self-Managed Driver can share their primary vehicle under the normal sharing rules and needs verified proof for every additional vehicle. Owners can manage private vehicles while documents are under review. Fleet employees join from their invitation, for example `/join-fleet`, and use the fleet’s assignment. Show them accepting an invite and opening their own Home. Never record the invitation secret itself.
 4. In **Account**, rehearse details, sign-in/security, selecting a workspace, optional published contact, language and Support as appropriate. Separate the signed-in email from the public contact details. On mobile demonstrate **More → Account** when the destination is not in the bottom navigation. Keep deletion and policy flows in separate help pieces and use a disposable identity for any destructive case.
 
 ### 3. Build and manage a business transport network

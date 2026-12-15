@@ -8,13 +8,13 @@ import {directoryClusterTap,nativeDirectoryPinLayout} from '../src/map/directory
 const city=[39,9];
 function marker(company,index){return {company,key:(company?'fleet':'independent')+'-'+index,point:city};}
 for(const [fleets,drivers] of [[1,1],[2,1],[1,2],[2,2]]){
- test(`a city with ${fleets} fleets and ${drivers} independent drivers has separate native pins and choosers`,()=>{
+ test(`a city with ${fleets} fleet operators and ${drivers} other transporters has separate native pins and choosers`,()=>{
   const groups=directoryGroups([...Array.from({length:fleets},(_,i)=>marker(true,i)),...Array.from({length:drivers},(_,i)=>marker(false,i))]);
   const result=nativeDirectoryPinLayout(groups,groups.map(()=>[156,146]),[320,400],[]);
   assert.equal(result.overflow.length,0);assert.equal(result.slots.length,2);
   const kinds=new Map(result.slots.map(({members})=>[directoryGroupLabel(members,false),members]));
-  assert.equal(kinds.get('Fleet operators').length,fleets);assert.ok(kinds.get('Fleet operators').every(m=>m.company));
-  assert.equal(kinds.get('Independent drivers').length,drivers);assert.ok(kinds.get('Independent drivers').every(m=>!m.company));
+  assert.equal(kinds.get('Multi Fleet Operators').length,fleets);assert.ok(kinds.get('Multi Fleet Operators').every(m=>m.company));
+  assert.equal(kinds.get('Transporters').length,drivers);assert.ok(kinds.get('Transporters').every(m=>!m.company));
   assert.notDeepEqual(result.slots[0].offset,result.slots[1].offset);
   assert.deepEqual(groups.map(g=>g[0].point),[city,city]);
  });

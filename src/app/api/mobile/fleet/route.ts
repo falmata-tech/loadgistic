@@ -44,6 +44,7 @@ export async function GET(request: Request) {
         interchangeable: row.trailer_interchangeable === true, supported: Array.isArray(row.supported_trailer_configurations) ? row.supported_trailer_configurations.filter((item: unknown) => typeof item === 'string') : [],
         useBasis:['OWNED','FINANCED','PERMISSION'].includes(String(row.use_basis))?row.use_basis:null,
         publicationState:row.publication_status,authority:row.authority,
+        ...(typeof row.external_sharing_permitted==='boolean'?{externallyShareable:row.external_sharing_permitted}:{}),
         capacityStatus:typeof capacity?.status==='string'?capacity.status:null,
         sharingMode:typeof capacity?.sharing_mode==='string'?capacity.sharing_mode:null,
         image: vehicleConfigurationImage(String(row.cargo_configuration || row.category || '')), driver: typeof driver.name === 'string' ? driver.name : null,

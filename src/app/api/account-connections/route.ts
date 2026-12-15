@@ -1,4 +1,5 @@
 import {businessActor,businessBody,businessJson,businessLimit,BusinessHttpError} from '@/lib/business-workspaces/http';
+import type {AccountConnection} from '@/lib/account-connection-contract';
 import {accountDirectoryPort,AccountDirectoryError,partnerScope} from '@/lib/account-directory';
 export const runtime='nodejs';
 function failure(error:unknown){
@@ -8,19 +9,27 @@ function failure(error:unknown){
  const status=stale?409:code==='DIRECTORY_FORBIDDEN'?403:code==='DIRECTORY_INVALID_INPUT'||code==='DIRECTORY_INVALID_TARGET'?400:code==='DIRECTORY_NOT_FOUND'?404:503;
  return businessJson({error:{code,message:code==='DIRECTORY_WORKSPACE_REQUIRED'?'Refresh this page or update the app to continue.':stale?'Reopen your private network to refresh workspace access.':code==='DIRECTORY_FORBIDDEN'?'This account cannot manage that request.':code==='DIRECTORY_INVALID_INPUT'||code==='DIRECTORY_INVALID_TARGET'?'Choose an available account and try again.':code==='DIRECTORY_NOT_FOUND'?'That request is no longer available.':'Connections are temporarily unavailable. Try again.'}},status);
 }
+function forClient(entry:AccountConnection,includeModel:boolean):AccountConnection{
+ if(includeModel||!('operatingModel' in entry.account))return entry;
+ const {operatingModel:_,...account}=entry.account;
+ return {...entry,account};
+}
 export async function GET(request:Request){
  try{const actorId=await businessActor(request);await businessLimit(actorId,'account-connections',120);
   const params=new URL(request.url).searchParams;
-  const scope=partnerScope(params,['view','page']);
+  const scope=partnerScope(params,['view','page','transporterModel']);
+  const model=params.get('transporterModel');
+  if(model!==null&&model!=='1')throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
   const directory=accountDirectoryPort(undefined,{scope});
   const view=params.get('view'),page=params.get('page');
   if(view==='discovery'&&scope&&page===null)return businessJson({handles:await directory.connectedTransporterHandles(actorId)});
   if(page!==null&&(view===null||view==='accepted')){
    if(!/^[1-9]\d{0,4}$/.test(page))throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-   return businessJson(await directory.connectionPage(actorId,Number(page),view==='accepted'));
+   const result=await directory.connectionPage(actorId,Number(page),view==='accepted');
+   return businessJson({...result,items:result.items.map(entry=>forClient(entry,model==='1'))});
   }
   if(view!==null)throw new AccountDirectoryError('DIRECTORY_INVALID_INPUT');
-  return businessJson({items:await directory.connections(actorId)});
+  return businessJson({items:(await directory.connections(actorId)).map(entry=>forClient(entry,model==='1'))});
  }catch(error){return failure(error);}
 }
 export async function POST(request:Request){

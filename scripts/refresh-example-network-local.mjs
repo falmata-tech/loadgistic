@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import sharp from 'sharp';
-import {assertLocalAuthorityFixtureTarget} from './fixture-provider-authority.mjs';
+import {assertLocalAuthorityFixtureTarget,prepareProviderAuthorityFixtures,refreshLocalFixtureVehicleAuthority} from './fixture-provider-authority.mjs';
 import {prepareCargoSpacePhoto} from '../src/lib/cargo-space-photo/image.js';
 import {localExampleUuid,exampleNetworkManifest,bindExampleNetwork} from './example-network-fixtures.mjs';
 
@@ -35,6 +35,22 @@ const begin="begin;set local search_path=public,extensions,pg_temp;set local loc
 const repairSql=await sqlFile('./example-network-repair.sql');
 const repairQuery=begin+settings('repairs',repairs)+repairSql;
 database(repairQuery+'\nrollback;');
+
+if(apply&&Number(database("select max(version::int) from supabase_migrations.schema_migrations;"))>=353){
+  const fixture=JSON.parse(await readFile(new URL('../resources/fixtures/managed-market.json',import.meta.url),'utf8'));
+  const reviews=JSON.parse(await readFile(new URL('../resources/fixtures/provider-authority.json',import.meta.url),'utf8'));
+  const plan=prepareProviderAuthorityFixtures(fixture,reviews,{reviewEveryVehicle:true});
+  const mapFixtureId=key=>{
+    if(!key)return null;
+    if(key.startsWith('user-')){
+      if(!trustedUsers[key])throw Error('LOCAL_AUTHORITY_FIXTURE_OWNER_MISSING');
+      return trustedUsers[key];
+    }
+    return localExampleUuid(key);
+  };
+  const refreshed=await refreshLocalFixtureVehicleAuthority(client,endpoint,plan,mapFixtureId);
+  console.log('Local example vehicle reviews added: '+refreshed);
+}
 
 const fixtures=[];
 for(const role of roles){

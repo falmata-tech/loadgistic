@@ -1,3 +1,4 @@
+import {transporterKindLabel} from '../../../src/lib/transporter-kind.js';
 import {ApiError} from '../src/api/response.ts';
 import {addTransporterToNetworkHref,dispatchDirectoryVehicleHref,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
 import {networkPartnersIntent,networkVehicleIntent} from '../../../src/lib/network-return-intent.js';
@@ -19,7 +20,7 @@ import {featuredClock,featuredRange,featuredRangeLabel} from '../../../src/lib/f
 import {FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline} from '../../../src/lib/featured-heading-presentation.js';
 const React={createElement:(type,props,...children)=>({type,props:{...props,children},children:children.flat(Infinity)}),Fragment:'Fragment'};
 const hooks={useState:initial=>[typeof initial==='function'?initial():initial,()=>{}],useMemo:compute=>compute(),useCallback:value=>value};
-const host={ApiError,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},featuredTikTokPresentation,featuredClock,featuredRange,featuredRangeLabel,FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline,useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
+const host={transporterKindLabel,ApiError,networkVehicleIntent,withNetworkReturn,addTransporterToNetworkHref,ActionLink:'ActionLink',AppLink:'AppLink',React,useRef:value=>({current:value}),useForegroundRefresh(){},profileVehicleNumber,formatWeekdayDate,...hooks,ProviderTruckSummary:'ProviderTruckSummary',TruckAuthorityBadges:'TruckAuthorityBadges',StyleSheet:{create:value=>value,flatten:values=>Object.assign({},...values.filter(Boolean)),absoluteFill:{}},Text:'Text',View:'View',Image:'Image',ScrollView:'ScrollView',SafeAreaView:'SafeAreaView',Modal:'Modal',WorkspaceTaskHeader:'WorkspaceTaskHeader',Pressable:'Pressable',Link:'Link',AppIcon:'AppIcon',apiOrigin:'https://local.test',palette:{ink:'#0b1d3a',muted:'#526875',blue:'#155eef',border:'#cbd5e1',borderSoft:'#e5eaf1'},featuredTikTokPresentation,featuredClock,featuredRange,featuredRangeLabel,FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline,useLanguage:()=>({locale:'en',t:(value,values={})=>String(value).replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))})};
 function compile(path,parameters,extraExport=''){const parsed=ts.createSourceFile(path,readFileSync(new URL(path,import.meta.url),'utf8')+extraExport,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),stripped=ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node))),code=ts.transpileModule(ts.createPrinter().printFile(stripped),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={};new Function(...Object.keys(parameters),'exports',code)(...Object.values(parameters),exports);return exports;}
 const presentation=compile('../src/components/public-card.tsx',host);
 function nodes(root){if(root===null||root===undefined||root===false)return[];if(Array.isArray(root))return root.flatMap(nodes);if(typeof root!=='object')return[{text:String(root)}];if(typeof root.type==='function')return nodes(root.type(root.props));return[root,...root.children.flatMap(nodes)];}
@@ -89,7 +90,7 @@ test('Featured keeps blocked accounts out of the compact board and opens only el
  assert.ok(!text.includes('No TikTok LIVE broadcast')&&!text.includes('Watch live on TikTok')&&!text.includes('Confirm current documents, capacity, cargo fit, price, and timing directly.'));
  assert.equal(all.filter(node=>node.type==='AppIcon'&&node.props.name==='broadcast').length,0,'an unconfigured broadcast leaves the daily lineup alone');
  assert.ok(!text.includes('Hidden account'));const tiles=all.filter(node=>node.props?.testID==='featured-account-tile');assert.equal(tiles.length,1);assert.equal(tiles[0].props.accessibilityRole,'button');assert.match(tiles[0].props.accessibilityLabel,/Long commercial transporter name.*3 vehicles/);
- const empty=renderedText(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default());assert.ok(empty.includes(FEATURED_PUBLIC_HEADING));assert.ok(empty.includes('10:30 PM–11:59 PM EAT'));assert.ok(empty.includes('No Transport Providers are scheduled today.'));
+ const empty=renderedText(screen('../src/screens/featured.tsx',{...feature,trucks:[],programme:[]}).default());assert.ok(empty.includes(FEATURED_PUBLIC_HEADING));assert.ok(empty.includes('10:30 PM–11:59 PM EAT'));assert.ok(empty.includes('No transporters are scheduled today.'));
  assert.equal(all.filter(node=>node.type==='Link').length,1,'only Discovery is linked until a tile is selected');
  assert.equal(all.find(node=>node.type==='Link').props.href,'/?view=directory');
  assert.ok(all.some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Discover Transporters'));
@@ -147,8 +148,16 @@ test('transporter profile puts the scoped vehicle map before separate public inf
  all.find(node=>node.type==='Button'&&node.props.message==='Public contact details').props.onPress();all=nodes(component());const contact=all.find(node=>node.type==='Modal');assert.deepEqual(nodes(contact).filter(node=>node.type==='ExternalButton').map(node=>node.props.url),['tel:000','https://wa.me/111','mailto:public@example.test','https://example.test']);
  contact.props.onRequestClose();all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='About this transporter').props.onPress();text=renderedText(component());assert.ok(text.includes(publicProvider.about));assert.ok(text.includes('Based on 1 verified shipment rating.'));assert.ok(!text.includes('Original customer note /reference'));nodes(component()).find(node=>node.type==='WorkspaceTaskHeader').props.onBack();
  all=nodes(component());all.find(node=>node.type==='Button'&&node.props.message==='Account documents').props.onPress();all=nodes(component());assert.equal(all.filter(node=>node.type==='PublicBadges').length,1);assert.equal(all.filter(node=>node.type==='ContentSafety').length,1);
- for(const key of ['Transport Provider','Call transporter','WhatsApp','Email transporter','Website','Based on 1 verified shipment rating.'])assert.ok(translated.includes(key),key+' is app-owned copy');
+ for(const key of ['Transporter','Call transporter','WhatsApp','Email transporter','Website','Based on 1 verified shipment rating.'])assert.ok(translated.includes(key),key+' is app-owned copy');
  for(const value of [publicProvider.name,publicProvider.about,publicProvider.headline,'Original customer note /reference',publicProvider.city])assert.ok(!translated.includes(value),value+' remains record content');
+});
+
+test('transporter profiles render the saved account type even without vehicles',()=>{
+ for(const [operatingModel,label] of [['FLEET_TRANSPORTER','Multi Fleet Operator'],['OWNER_OPERATOR','Single Owner Operator'],['SELF_MANAGED_DRIVER','Self-Managed Driver']]){
+  const provider={...publicProvider,operatingModel,trucks:[],fleet:{total:0,page:1,pages:1}};
+  const component=screen('../src/screens/transporter.tsx',provider,{useLocalSearchParams:()=>({handle:provider.handle})}).default;
+  assert.ok(nodes(component()).some(node=>node.text===label));
+ }
 });
 
 test('transporter cover starts on its poster and plays in the profile on demand',()=>{
@@ -374,12 +383,13 @@ test('multiple vehicles on the native directory draw only a neutral count; compa
  const {directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg}=compile('../../../src/lib/directory-marker-art.ts',{capacityStatusPresentation,vehicleConfigurationImage,directoryGroupKind,directoryFleet});
  const art=compile('../src/components/directory-marker-art.tsx',{...host,directoryMarkerArt,directoryCabinSvg,directoryDriverSvg,directoryGarageSvg,directoryClusterStyle,directoryClusterRoleSvg,directoryMarkerDimensions,SvgXml:'SvgXml'}).DirectoryMarkerArt;
  const a={company:false,truck:{configuration:'Cargo van'}},b={company:false,truck:{configuration:'Pickup truck'}},fleet={company:true};
- const vehicles=nodes(art({group:[a,b]}));assert.equal(vehicles.filter(node=>node.text==='2').length,1);assert.equal(vehicles.some(n=>n.type==='Image'||n.type==='SvgXml'),false);
+ const vehicles=nodes(art({group:[a,b],insideFleet:true}));assert.equal(vehicles.filter(node=>node.text==='2').length,1);assert.equal(vehicles.some(n=>n.type==='Image'||n.type==='SvgXml'),false);
  const single=nodes(art({group:[a]}));assert.ok(single.some(n=>n.type==='Image'));assert.ok(single.some(n=>n.type==='SvgXml'&&n.props.xml===directoryCabinSvg));
  const driver=nodes(art({group:[{company:false}],selected:true}));assert.ok(driver.some(n=>n.type==='SvgXml'&&n.props.xml===directoryDriverSvg));assert.ok(driver.some(n=>n.type==='AppIcon'&&n.props.name==='close'));assert.equal(driver.some(n=>n.type==='Image'),false);
- const companies=nodes(art({group:[fleet,fleet]}));assert.equal(companies.filter(n=>n.text==='2').length,1);assert.ok(companies.some(n=>n.text==='Fleets'));assert.ok(vehicles.some(n=>n.text==='Drivers'));assert.equal(companies.some(n=>n.type==='Image'),false);
+ const companies=nodes(art({group:[fleet,fleet]}));assert.equal(companies.filter(n=>n.text==='2').length,1);assert.ok(companies.some(n=>n.text==='Fleets'));assert.equal(companies.some(n=>n.type==='Image'),false);
+ const independents=nodes(art({group:[{company:false},{company:false}]}));assert.equal(independents.filter(n=>n.text==='2').length,1);assert.ok(independents.some(n=>n.type==='SvgXml'&&n.props.xml===directoryClusterRoleSvg.Transporters));assert.equal(independents.some(n=>n.type==='Image'),false);
  for(const single of [a,{company:true}]){const face=nodes(art({group:[single]})).find(n=>n.type==='View'&&n.props.style?.some?.(part=>part?.borderWidth===3));assert.ok(face.props.style.some(part=>part?.borderColor===directoryClusterStyle(single.company).fill));}
- const own=nodes(art({group:[a,b],insideFleet:true}));assert.ok(own.some(n=>n.text==='Vehicles'));assert.equal(own.some(n=>n.type==='SvgXml'||n.type==='Image'),false);
+ assert.ok(vehicles.some(n=>n.text==='Vehicles'));
  assert.notDeepEqual(vehicles.find(n=>n.type==='View'&&n.props.style?.some?.(s=>s?.backgroundColor)).props.style,companies.find(n=>n.type==='View'&&n.props.style?.some?.(s=>s?.backgroundColor)).props.style);
 });
 

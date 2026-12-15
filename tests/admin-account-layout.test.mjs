@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import * as navigation from '../src/lib/admin-account-navigation.js';
+import * as transporterKind from '../src/lib/transporter-kind.js';
 import {supportConversationReturnPath} from '../src/lib/team-navigation.js';
 const uid='10000000-0000-4000-8000-000000000001',providerId='20000000-0000-4000-8000-000000000002',childId='30000000-0000-4000-8000-000000000003';
 const node=(type,props)=>({type,props:props||{}}),all=value=>!value||typeof value!=='object'?[]:Array.isArray(value)?value.flatMap(all):[value,...all(value.props?.children)];
 function render(props){
  const code=ts.transpileModule(readFileSync('src/components/admin-account-overview.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
  const ports={'react/jsx-runtime':{jsx:node,jsxs:node,Fragment:'Fragment'},'@/components/display-date':{DisplayDate:'Date'},'next/link':{default:'Link'},'lucide-react':new Proxy({},{get:(_o,key)=>key}),'@/lib/admin-account-navigation.js':navigation,'./localization':{Text:'Text',Localized:'Localized'},'./page-header':{PageHeader:'Header'},'./status-pill':{StatusPill:'Status'},'./workspace-task-dialog':{WorkspaceTaskDialog:'Editor'},'./pagination':{Pagination:'Pagination'},'./admin-account-overview.module.css':{default:new Proxy({},{get:(_o,key)=>key})}};
+ ports['@/lib/transporter-kind.js']=transporterKind;
  const exports={};new Function('require','exports',code)(key=>{assert.ok(key in ports,key);return ports[key];},exports);return exports.AdminAccountOverviewView({data:fixture(),actions:node('SuspendAction',{}),usernames:{[uid]:'example-provider'},...props});
 }
 const section=(items=[],extra={})=>({permitted:true,items,total:items.length,page:1,pageCount:1,...extra});

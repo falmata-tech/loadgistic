@@ -35,7 +35,9 @@ begin
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
  perform set_provider_vehicle_publication(provider_actor,vehicle,'LIVE');
  perform pg_temp.require344(not exists(select 1 from verification_requests where submitted_by=provider_actor),'PROVIDER_OPTIONAL_EVIDENCE_BECAME_REQUIRED');
- perform pg_temp.denied344(format('select set_provider_vehicle_publication(%L,%L,''LIVE'')',provider_actor,second_vehicle),'PROVIDER_VERIFICATION_REQUIRED');
+ perform set_provider_vehicle_publication(provider_actor,second_vehicle,'LIVE');
+ perform pg_temp.require344(provider_vehicle_discovery_allows(vehicle) and not provider_vehicle_discovery_allows(second_vehicle),
+  'SELF_MANAGED_PRIMARY_OR_ADDITIONAL_VEHICLE_PROOF_POLICY');
  select array_agg(city.id order by wanted.position) into city_refs from(values('addis ababa',1),('adama',2))wanted(name,position)
  cross join lateral(select id from place_catalog where normalized_name=wanted.name and latitude is not null and longitude is not null order by id limit 1)city;
  foreach kind in array array['BROKER','SHIPPER'] loop

@@ -29,6 +29,7 @@ const messages:Record<string,string>={SAVED_LANE_LIMIT:'Remove a saved lane befo
  LOGISTICS_PROVIDER_SIGNUP_ONLY:'New workspaces are for logistics providers. Update the app to create a logistics workspace.',
  BUSINESS_REVISION_CONFLICT:'This workspace changed. Refresh before saving.',BUSINESS_HANDLE_UNAVAILABLE:'That workspace handle is already in use.',
  BUSINESS_OWNER_HANDOVER_REQUIRED:'Transfer ownership or archive the workspace before leaving.',BUSINESS_INVITATION_UNAVAILABLE:'This invitation is no longer available.',
+ PROVIDER_VERIFICATION_REQUIRED:'Verify ownership or permission to use this vehicle before sharing it.',
  CAPACITY_EXCLUSIVE_CONFLICT:'Review this vehicle’s sharing settings. Exclusive access allows one workspace.',
  CAPACITY_CONNECTION_REQUIRED:'Connect with this workspace before sharing a vehicle.',
  RATE_LIMITED:'Please wait before trying again.',POLICY_REQUIRED:'Read and accept the current terms before continuing.'};

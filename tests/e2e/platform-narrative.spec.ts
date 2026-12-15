@@ -91,7 +91,7 @@ test('About audience tabs work by keyboard and keep policy destinations',async({
   await expect(page.getByRole('tabpanel').getByRole('heading',{level:2})).toHaveText(audienceHeadings.individual);
   await page.keyboard.press('End');
   await expect(transporterTab).toHaveAttribute('aria-selected','true');
-  const fleet=page.getByRole('button',{name:'Fleet operators',exact:true});
+  const fleet=page.getByRole('button',{name:'Multi Fleet Operator',exact:true});
   await fleet.focus();await page.keyboard.press('Space');
   await expect(fleet).toHaveAttribute('aria-pressed','true');
   await expect(page.getByRole('tabpanel').getByRole('heading',{level:2})).toHaveText(audienceHeadings.company);

@@ -11,7 +11,7 @@ import type {AccountConnection} from '@/lib/account-directory';
 import styles from './vehicle-sharing-board.module.css';
 
 type BusinessGrant={id:string;name:string;handle:string;city:string|null;revision:number;revoked_at:string|null};
-export type SharingVehicle={id:string;platform_number:string;make:string;model:string;cargo_configuration:string;driver_name:string|null;sharing_mode:string;business_grants?:BusinessGrant[];account_grants?:AccountVehicleGrant[]};
+export type SharingVehicle={id:string;platform_number:string;make:string;model:string;cargo_configuration:string;driver_name:string|null;sharing_mode:string;external_sharing_permitted?:boolean;business_grants?:BusinessGrant[];account_grants?:AccountVehicleGrant[]};
 export function VehicleSharingBoard({vehicles,connections,initialVehicleId}:{vehicles:SharingVehicle[];connections:AccountConnection[];initialVehicleId?:string}){
  const [selectedId,setSelectedId]=React.useState(initialVehicleId||vehicles[0]?.id||''),[query,setQuery]=React.useState('');
  const [inspecting,setInspecting]=React.useState(Boolean(initialVehicleId&&vehicles.some(vehicle=>vehicle.id===initialVehicleId)));
@@ -29,7 +29,8 @@ export function VehicleSharingBoard({vehicles,connections,initialVehicleId}:{veh
  const matches=vehicles.filter(vehicle=>`${canonicalVehicleNumber(vehicle.platform_number)} ${vehicle.make} ${vehicle.model} ${vehicle.driver_name||''}`.toLowerCase().includes(search));
  const selected=matches.find(vehicle=>vehicle.id===selectedId)||matches[0];
  const businessGrants=selected?.business_grants?.filter(grant=>!grant.revoked_at)||[];
- const accountGrants=selected?.account_grants?.filter(grant=>grant.effective||grant.exclusive===true&&!grant.revoked_at&&grant.connection_accepted===true)||[];
+ const sharingPaused=selected?.external_sharing_permitted===false;
+ const accountGrants=selected?.account_grants?.filter(grant=>grant.effective||!grant.revoked_at&&grant.connection_accepted===true&&(sharingPaused||grant.exclusive===true))||[];
  const exclusiveGrant=accountGrants.find(grant=>grant.exclusive===true);
  return <div className={styles.board} data-inspecting={inspecting&&Boolean(selected)}>
   <aside ref={picker} className={styles.picker}><h2><Text message="Choose a vehicle"/></h2><label className={styles.search}><Search aria-hidden="true"/><span className="sr-only"><Text message="Find a vehicle"/></span><Localized as="input" copy={["aria-label","placeholder"]} aria-label="Find a vehicle" value={query} onChange={(event:React.ChangeEvent<HTMLInputElement>)=>setQuery(event.target.value)} placeholder="Number, model or driver" maxLength={80}/></label>
@@ -38,9 +39,9 @@ export function VehicleSharingBoard({vehicles,connections,initialVehicleId}:{veh
   {selected?<article className={styles.detail}>
    <button ref={back} type="button" className={`button secondary small ${styles.back}`} onClick={()=>{restoreFocus.current=true;setInspecting(false);}}><ArrowLeft size={16} aria-hidden="true"/><Text message="Back to vehicles"/></button>
    <header className={styles.head}><Truck aria-hidden="true"/><div><h2>{selected.make} {selected.model}</h2><p>{selected.platform_number}{selected.driver_name?` · ${selected.driver_name}`:''}</p><p><Text message={selected.cargo_configuration}/> · <Text message={capacitySharingLabel(selected.sharing_mode)}/></p></div></header>
-   {exclusiveGrant?null:<div className={styles.actions}><WorkspaceTaskDialog title="Share vehicle" triggerLabel="Share with connection" triggerClassName="button small" icon={<Network aria-hidden="true"/>}><CapacityAccountShare vehicleId={selected.id} connections={connections} grants={selected.account_grants||[]}/></WorkspaceTaskDialog></div>}
+   {sharingPaused?<p className="permission-note"><Text message="Sharing is paused until this vehicle is live and its required documents are verified."/></p>:exclusiveGrant?null:<div className={styles.actions}><WorkspaceTaskDialog title="Share vehicle" triggerLabel="Share with connection" triggerClassName="button small" icon={<Network aria-hidden="true"/>}><CapacityAccountShare vehicleId={selected.id} connections={connections} grants={selected.account_grants||[]}/></WorkspaceTaskDialog></div>}
    <section className={styles.section}><h3><Text message="Who can see this vehicle"/></h3>{!businessGrants.length&&!accountGrants.length?<p className={styles.empty}><Text message="No private access is active for this vehicle."/></p>:null}
-    {accountGrants.map(grant=><div className={styles.grant} key={grant.id}><div><strong>{grant.recipient_name}</strong><span><Text message={grant.exclusive===true?(grant.effective?'Exclusive share':'Exclusive share paused'):'Network connection'}/></span></div><div className={styles.grantActions}>{grant.effective||grant.exclusive===true?<EditAccountShareExclusivity grant={grant} vehicleId={selected.id}/>:null}<RemoveAccountCapacityShare grant={grant} vehicleId={selected.id}/></div></div>)}
+    {accountGrants.map(grant=><div className={styles.grant} key={grant.id}><div><strong>{grant.recipient_name}</strong><span><Text message={grant.exclusive===true?(grant.effective?'Exclusive share':'Exclusive share paused'):'Network connection'}/></span></div><div className={styles.grantActions}>{!sharingPaused&&(grant.effective||grant.exclusive===true)?<EditAccountShareExclusivity grant={grant} vehicleId={selected.id}/>:null}<RemoveAccountCapacityShare grant={grant} vehicleId={selected.id}/></div></div>)}
     {businessGrants.map(grant=><div className={styles.grant} key={grant.id}><div><strong>{grant.name}</strong><span>@{grant.handle}{grant.city?` · ${grant.city}`:''}</span></div><RemoveBusinessCapacityShare grantId={grant.id} revision={grant.revision} vehicleId={selected.id}/></div>)}
    </section>
   </article>:null}

@@ -1,5 +1,27 @@
 # Release scope and decisions
 
+## December 14 — transporter types and vehicle-specific visibility
+
+Transporter signup records Multi Fleet Operator, Single Owner Operator or
+Self-Managed Driver. Fleet employees keep their assigned Driver role. Use the
+saved type on Discovery, Dispatch, public profiles, connections and staff
+workspaces. Existing personal accounts keep their identifiers. Where the old
+signup collapsed the two personal types, an approved owner-operator application
+or a declared owned/financed vehicle identifies the historical owner-operated
+account. A declared use basis never counts as proof.
+
+Every Multi Fleet Operator and Single Owner Operator vehicle requires reviewed
+ownership or permission before Discovery or partner access can show it. A
+Self-Managed Driver can share one designated primary vehicle. Reassignment
+does not transfer its exemption. Any additional vehicle needs its own proof. The selected account type remains stable when saving more
+vehicles privately. Owners retain internal management and reporting. A lapse
+pauses external access and blocks new or still-pending Dispatch Tracking
+agreements, while keeping agreed Tracking and historical records.
+
+The local example refresh uses explicitly fictional proof. Hosted synthetic
+examples and private Play reviewer grants need exact production readback before
+this scope can be released. Migrations 351–356 are part of the candidate.
+
 ## December 14 — retire standalone shipper workspaces and keep the phone map visible
 
 The two customer account audiences are Logistics providers and Transporters.

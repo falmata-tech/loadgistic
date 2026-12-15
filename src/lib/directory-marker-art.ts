@@ -1,6 +1,6 @@
 import {capacityStatusPresentation} from './capacity-status-presentation.js';
 import {vehicleConfigurationImage} from './vehicle-configurations';
-import {directoryFleet,directoryGroupKind,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from './transporter-directory';
+import {directoryGroupKind,type DirectoryMarker,type DirectoryProvider,type DirectoryTruck} from './transporter-directory';
 
 // These fixed drawings are used in Leaflet and by react-native-svg. A vehicle
 // uses the same configuration photograph as the private capacity map.
@@ -23,7 +23,7 @@ export const directoryCabinSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox=
 
 export type DirectoryArtSubject=Pick<DirectoryMarker,'company'|'truck'>;
 export function directoryEntryArt(provider:DirectoryProvider,vehicle?:DirectoryTruck):DirectoryArtSubject{
- return {company:!vehicle&&directoryFleet(provider),truck:vehicle};
+ return {company:!vehicle&&provider.company,truck:vehicle};
 }
 export function directoryMarkerArt(group:DirectoryArtSubject[]){
  const kind=directoryGroupKind(group);
@@ -33,13 +33,13 @@ export function directoryMarkerArt(group:DirectoryArtSubject[]){
 }
 export function directoryClusterStyle(company:boolean,insideFleet=false){
  return company?{fill:capacityStatusPresentation.PARTIAL.color,ring:'#0b1d3a',text:'#fff',round:false,label:'Fleets'}
-  :{fill:capacityStatusPresentation.EMPTY.color,ring:capacityStatusPresentation.EMPTY.text,text:'#fff',round:true,label:insideFleet?'Vehicles':'Drivers'};
+  :{fill:capacityStatusPresentation.EMPTY.color,ring:capacityStatusPresentation.EMPTY.text,text:'#fff',round:true,label:insideFleet?'Vehicles':'Transporters'};
 }
 // When a translation cannot fit at a legible size, show a compact role symbol.
 // The complete translated role and count stay in the marker's accessible name.
 export const directoryClusterRoleSvg={
  Fleets:'<svg viewBox="0 0 24 14"><path d="M2 12V5l10-4 10 4v7M6 12V6h12v6M8 9h8" /></svg>',
- Drivers:'<svg viewBox="0 0 24 14"><circle cx="12" cy="7" r="5.6"/><path d="m7 5 5 3 5-3m-5 3v4"/></svg>',
+ Transporters:'<svg viewBox="0 0 24 14"><circle cx="12" cy="7" r="5.6"/><path d="m7 5 5 3 5-3m-5 3v4"/></svg>',
  Vehicles:'<svg viewBox="0 0 24 14"><path d="M2 3h12v7H2zm12 3h4l3 3v1h-7"/><circle cx="6" cy="11" r="1.5"/><circle cx="17" cy="11" r="1.5"/></svg>',
 };
 export function directoryMarkerNumber(number?:string){

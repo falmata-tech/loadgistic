@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nativePublicProvider,nativeFeatured,publicAsset,publicWebsite } from '../src/lib/mobile/public-contract.js';
+
+test('native public and Featured DTOs carry the saved transporter category without using a vehicle count',()=>{
+ const types=['OWNER_OPERATOR','SELF_MANAGED_DRIVER','FLEET_TRANSPORTER'];
+ for(const kind of types){
+  const source={provider_kind:kind,name:'Test transporter',handle:'test-transporter',fleet_size:0};
+  assert.equal(nativePublicProvider(source).operatingModel,kind);
+  assert.equal(nativeFeatured({providers:[source]}).trucks[0].operatingModel,kind);
+ }
+ for(const value of ['COMPANY_DRIVER','ADMIN',null])assert.equal(nativePublicProvider({provider_kind:value}).operatingModel,null);
+});
 test('the public provider projection never inherits capacity, route labels, employee details or review text',()=>{
  const secret='never publish';
  for(const status of ['EMPTY','PARTIAL','FULL']){

@@ -25,7 +25,7 @@ function Time({value}:{value:string|null}){
 }
 
 function ScenarioName({scenario}:{scenario:string}){
- if(scenario==='independent-partial')return <Text message="Independent driver"/>;
+ if(scenario==='independent-partial')return <Text message="Transporter"/>;
  const fleet=/^fleet-(\d+)-partial$/.exec(scenario);
  return fleet?<><Text message="Fleet"/> {fleet[1]}</>:<>{scenario}</>;
 }

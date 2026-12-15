@@ -12,6 +12,13 @@ rollout: Replace local signed-cookie identity with Supabase Auth in local develo
 
 # Identity and access
 
+## December 14 transporter identity
+
+Verified transporter signup persists Multi Fleet Operator, Single Owner
+Operator or Self-Managed Driver. The public type and private workspace role
+have separate purposes. A fleet employee retains assigned Driver access.
+An existing provider keeps its Auth identity, URLs and relationships.
+
 ## December 13 clarity and consent extension — local
 
 Email proof is labeled Email verified and does not endorse identity documents.

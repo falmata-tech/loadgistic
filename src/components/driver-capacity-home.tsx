@@ -136,6 +136,7 @@ export function DriverCapacityHome({ practice, review,vehicles, capacities, pref
   return <div className="page capacity-home-page">
     <h1 className="sr-only"><Text message="Capacity management"/></h1>
     {query.error?<div className="alert error capacity-home-error" role="alert"><FeedbackText message={query.error} fallback="Could not load this page. Please try again."/></div>:null}
+    {vehicles.length===1&&vehicles[0].publication_status==='LIVE'&&vehicles[0].external_sharing_permitted===false?<p className="permission-note"><Text message="This vehicle stays private until ownership or permission to use it is verified."/></p>:null}
     <Localized as="section" copy={["aria-label"]} className="driver-home-section driver-capacity-workspace" aria-label="Capacity management">
     {restricted?<RestrictedAvailability vehicles={vehicles} latestByVehicle={latestByVehicle} preferredCoverage={preferredCoverage} canUploadPhoto={canUploadPhoto} renderedAt={renderedAt}/>:<CapacityForm driverWorkspace ownsVehicle={ownsFleet} review={review} vehicles={vehicleOptions} lockVehicleSelection preferredCoverage={preferredCoverage} returnTo="/app/home" canManagePreferredCoverage={ownsFleet||access?.kind==='SELF_MANAGED'} canUploadPhoto={canUploadPhoto} canRemovePhoto={ownsFleet||access?.kind==='SELF_MANAGED'} renderedAt={renderedAt}/>}
     </Localized>

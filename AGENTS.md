@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps logistics providers find transporters, see the vehicle space their partners share privately and follow agreed shipments. The account audiences are **Logistics providers** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (self-managed drivers, owner-operators and fleet operators). Retire standalone enterprise registration and synthetic shipper workspaces. Keep shipment-recipient access, relationships and tracking history. Internal profile roles and old client data shapes still support existing permissions. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Discover Transporters lists eligible transporters and published profile details. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps logistics providers find transporters, see the vehicle space their partners share privately and follow agreed shipments. The account audiences are **Logistics providers** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (Multi Fleet Operator, Single Owner Operator, Self-Managed Driver). Retire standalone enterprise registration and synthetic shipper workspaces. Keep shipment-recipient access, relationships and tracking history. Internal profile roles and old client data shapes still support existing permissions. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Discover Transporters lists eligible transporters and published profile details. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
 
 Owner decision December 8: keep the Capacity and marketplace/profile data
 simulators stopped in hosted production. The related business-sharing, team,
@@ -19,9 +19,14 @@ simulator as part of routine example refresh, CI repair or a later release.
 The older cadence and scheduler design below is historical and applies only if
 the owner explicitly authorizes those simulators again.
 
+Owner decision December 14: require current, vehicle-specific proof of ownership
+or permission to show a Multi Fleet Operator or Single Owner Operator vehicle
+in Discovery or to a partner. A Self-Managed Driver has one designated primary
+vehicle and needs separately verified proof for each additional vehicle. Keep
+internal vehicle management and agreed Tracking available.
+
 Owner decision December 6: transporter national ID, business licence and location
-verification are encouraged and optional. Preserve the separate proof-of-authority
-safeguard for activating additional Live fleet vehicles. BROKER and enterprise
+verification are encouraged and optional. BROKER and enterprise
 SHIPPER workspaces require current approved business-owner national ID, business
 licence and proof of business location to activate their network/dispatch access.
 The ID belongs to the current actual workspace OWNER, not a teammate/admin.

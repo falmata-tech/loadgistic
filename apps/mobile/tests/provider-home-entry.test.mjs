@@ -3,6 +3,7 @@ import {nativeNetworkDestination,nativePartnersHref,withNetworkReturn} from '../
 import {customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
 import {trackingSessionId} from '../../../src/lib/tracking-sessions/contracts.ts';
 import {networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
+import {transporterKindLabel} from '../../../src/lib/transporter-kind.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -291,7 +292,7 @@ test('native connections clear previously available partner actions on permissio
  let focus,denied=false,reads=0;
  class ApiError extends Error { constructor(){super('Connections unavailable');this.status=403;} }
  view.account.request=async path=>{
-  assert.equal(path,'/api/account-connections?page=1');
+  assert.equal(path,'/api/account-connections?page=1&transporterModel=1');
   reads++;if(denied)throw new ApiError();
   return {page:1,pageCount:1,pageSize:8,total:1,items:[{
    id:truck,account:{kind:'ORGANIZATION',id:truck,name:'Fleet partner',handle:'fleet',managerName:null,city:null},
@@ -299,11 +300,12 @@ test('native connections clear previously available partner actions on permissio
   }]};
  };
  const {AccountDirectoryNative}=view.compile('../src/components/account-directory.tsx',{
-  ApiError,parseConnectionsPage,ConfirmationButton:'ConfirmationButton',networkTrackingHref:()=>'/tracking',partnerApiPath:path=>path,
+  transporterKindLabel,ApiError,parseConnectionsPage,ConfirmationButton:'ConfirmationButton',networkTrackingHref:()=>'/tracking',partnerApiPath:path=>path,
   useFocusEffect:callback=>{focus=callback;},setTimeout:callback=>{callback();return 1;},clearTimeout(){},
  });
  const render=()=>view.render(AccountDirectoryNative,{view:'CONNECTIONS',workspace});
  render();const blur=focus();await settle();let tree=render();
+ assert.ok(JSON.stringify(tree).includes('Multi Fleet Operator'));
  assert.ok(find(tree,'ActionLink',node=>node.props.message==='Shared vehicles'));
  assert.ok(find(tree,'ConfirmationButton',node=>node.props.message==='Disconnect'));
  blur();denied=true;focus();await settle();tree=render();

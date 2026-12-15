@@ -11,7 +11,7 @@ test('a coincident Discovery group keeps the phone map visible until View list i
  await page.goto('/?view=directory',{waitUntil:'domcontentloaded'});
  const directory=page.getByTestId('transporter-directory');
  const map=directory.locator('.leaflet-container');
- const cluster=directory.locator('.leaflet-marker-icon[title*="Drivers (2) — "]');
+ const cluster=directory.locator('.leaflet-marker-icon[title*="Transporters (2) — "]');
  const fleets=directory.locator('.leaflet-marker-icon[title*="Fleets (2) — "]');
  const preview=directory.getByTestId('directory-cluster-preview');
  const list=directory.getByRole('region',{name:'Transporter details'});
@@ -22,7 +22,7 @@ test('a coincident Discovery group keeps the phone map visible until View list i
   await expect(map).toBeVisible();
   await expect(list).toBeHidden();
   await fleets.tap();
-  await expect(preview).toContainText('Fleet operators');
+  await expect(preview).toContainText('Multi Fleet Operators');
   await preview.getByRole('button',{name:'Close',exact:true}).tap();
   await expect(preview).toBeHidden();
   await cluster.tap();

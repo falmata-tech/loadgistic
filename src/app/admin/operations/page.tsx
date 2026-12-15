@@ -6,6 +6,7 @@ import styles from '@/app/admin/admin-presentation.module.css';
 import {listProviderTrackingAppeals} from '@/lib/provider-tracking.js';
 import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
+import {transporterKind,transporterKindLabel} from '@/lib/transporter-kind.js';
 import { redirect } from 'next/navigation';
 import { Activity, ArrowLeft, Building2, Eye, Gauge, PackageSearch, Route, Search, Trash2, Truck, UserRoundCog, Users } from 'lucide-react';
 import { requireUser } from '@/lib/auth';
@@ -31,8 +32,8 @@ const views=[
 function workspaceTypeLabel(type:string){
   if(type==='ENTERPRISE_SHIPPER')return 'Business workspace';
   if(type==='ENTERPRISE_RECEIVER')return 'Receiver workspace';
-  if(type==='TRANSPORT_COMPANY')return 'Transport Provider';
-  if(['SELF_MANAGED_DRIVER','OWNER_OPERATOR','INDEPENDENT_PROVIDER'].includes(type))return 'Transport Provider';
+  if(type==='TRANSPORT_COMPANY')return transporterKindLabel('FLEET_TRANSPORTER');
+  if(transporterKind(type)||type==='INDEPENDENT_PROVIDER')return transporterKindLabel(type);
   return type.replaceAll('_',' ').toLowerCase();
 }
 

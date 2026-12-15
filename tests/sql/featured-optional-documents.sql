@@ -39,9 +39,9 @@ begin
   can_manage_featured,can_manage_billing,can_manage_trust)
  values(reviewer,true,false,3,false,false,false,false,true,false,true);
  insert into public.provider_profiles(id,user_id,business_name,handle,city,city_place_ref,public_visibility,
-  verified_identity,verified_license,vehicle_documents_verified)
+  verified_identity,verified_license,vehicle_documents_verified,transporter_account_type)
  values(provider,owner_id,'Demo Synthetic','featured-optional-'||owner_id,'Addis Ababa',
-  (select id from public.place_catalog where normalized_name='addis ababa'order by id limit 1),'PUBLIC',false,false,false);
+  (select id from public.place_catalog where normalized_name='addis ababa'order by id limit 1),'PUBLIC',false,false,false,'SELF_MANAGED_DRIVER');
  insert into public.company_pages(provider_profile_id,account_name,published,base_region_code,contact_phone,show_contact_phone)
  values(provider,'Demo Synthetic',true,'ADDIS_ABABA','+251900000080',true);
  perform public.accept_content_policy(owner_id,'2026-10-09');
@@ -90,20 +90,14 @@ begin
 
  other_truck:=(public.create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Additional unreviewed',
   'plate','FTR-SECOND-'||left(owner_id::text,8),'cargo_configuration',theme->'configurations'->>0,'use_basis','PERMISSION'))->>'id')::uuid;
- begin
-  perform public.set_provider_vehicle_publication(owner_id,other_truck,'LIVE');
-  raise exception 'UNQUALIFIED_ADDITIONAL_PUBLICATION_ALLOWED';
- exception when raise_exception then
-  if sqlerrm<>'PROVIDER_VERIFICATION_REQUIRED'then raise;end if;
- end;
- -- Retained pre146 legacy LIVE state must not bypass current fleet qualification.
- update public.vehicles set publication_status='LIVE'where id=other_truck;
+ perform public.set_provider_vehicle_publication(owner_id,other_truck,'LIVE');
  select row into strict candidate from public.public_featured_provider_candidates(array['ADDIS_ABABA'])row
  where row->>'provider_profile_id'=provider::text;
- if(candidate->>'eligible')::boolean or exists(select 1 from pg_temp.featured_visible_saved_pairs(day_id))
- then raise exception 'UNQUALIFIED_FLEET_SAVED_FEATURED_VISIBLE';end if;
- if jsonb_array_length(public.public_provider_fleet_page(null,provider,1)->'items')<>0
- then raise exception 'UNQUALIFIED_FLEET_PUBLIC_DETAIL_VISIBLE';end if;
+ if not(candidate->>'eligible')::boolean or (select count(*)from pg_temp.featured_visible_saved_pairs(day_id))<>1
+ then raise exception 'SELF_MANAGED_PRIMARY_FEATURED_WAS_HIDDEN';end if;
+ fleet:=public.public_provider_fleet_page(null,provider,1);
+ if jsonb_array_length(fleet->'items')<>1 or fleet->'items'->0->>'id'<>truck::text
+ then raise exception 'UNVERIFIED_ADDITIONAL_VEHICLE_PUBLIC_DETAIL_VISIBLE';end if;
  perform public.set_provider_vehicle_publication(owner_id,other_truck,'DRAFT');
  if(select count(*)from pg_temp.featured_visible_saved_pairs(day_id))<>1
  then raise exception 'LEGITIMATE_SINGLE_LIVE_SAVED_FEATURED_NOT_RECOVERED';end if;
@@ -139,6 +133,6 @@ begin
   or history_before is distinct from(select jsonb_agg(to_jsonb(h)order by h.primary_theme_key,h.round_number)
    from public.featured_theme_rotation_selections h where h.vehicle_id=truck)
  then raise exception 'ELIGIBILITY_RECOVERY_REWROTE_SAVED_OR_MANUAL_OR_ROUND_HISTORY';end if;
- raise notice 'PASS: optional-doc one-LIVE public projection, truthful badges, multi-LIVE denial and exact saved AUTO recovery preserve manual/history';
+ raise notice 'PASS: self-managed primary remains Featured independently of unverified additional vehicles, with truthful badges and preserved schedule history';
 end $test$;
 rollback;
