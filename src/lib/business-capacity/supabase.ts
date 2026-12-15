@@ -20,7 +20,7 @@ export function businessCapacitySharingPort(client:BusinessRpcPort=createSupabas
    actor_user_id:actorId,...(command.action==='GRANT'?{target_vehicle_id:command.vehicleId,target_workspace_id:command.workspaceId}:{target_grant_id:command.grantId,expected_revision:command.revision})
   });
   if(result.error){
-   const code=['BUSINESS_FORBIDDEN','BUSINESS_REVISION_CONFLICT','DIRECTORY_FORBIDDEN','DIRECTORY_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY','CAPACITY_EXCLUSIVE_CONFLICT','CAPACITY_CONNECTION_REQUIRED'].find(code=>result.error?.message.includes(code));
+   const code=['BUSINESS_FORBIDDEN','BUSINESS_REVISION_CONFLICT','DIRECTORY_FORBIDDEN','DIRECTORY_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY','CAPACITY_EXCLUSIVE_CONFLICT','PROVIDER_VERIFICATION_REQUIRED','CAPACITY_CONNECTION_REQUIRED'].find(code=>result.error?.message.includes(code));
    const translated=code==='DIRECTORY_FORBIDDEN'?'BUSINESS_FORBIDDEN':code==='DIRECTORY_REVISION_CONFLICT'?'BUSINESS_REVISION_CONFLICT':code==='EXCLUSIVE_RECIPIENT_ONLY'?'INVALID_BUSINESS_INPUT':code;
    throw new BusinessWorkspaceError(translated||'BUSINESS_UNAVAILABLE');
   }
@@ -60,6 +60,6 @@ export function businessCapacitySearchPort(client:BusinessRpcPort=createSupabase
   const {data,error}=await client.rpc('business_capacity_search',{actor_user_id:actorId,target_workspace_id:workspaceId,search_text:canonicalVehicleNumber(text),requested_page:page});
   if(error)throw new BusinessWorkspaceError(error.message.includes('BUSINESS_FORBIDDEN')?'BUSINESS_FORBIDDEN':'BUSINESS_UNAVAILABLE');
   const result=searchResult.safeParse(data);if(!result.success)throw new BusinessWorkspaceError('BUSINESS_UNAVAILABLE');
-  return {...result.data,items:result.data.items.map(item=>({...item,accountName:item.account_name||item.owner,managerName:item.manager_name||'',kind:item.kind==='OWNER_OPERATOR'?'SELF_MANAGED_DRIVER' as const:item.kind}))};
+  return {...result.data,items:result.data.items.map(item=>({...item,accountName:item.account_name||item.owner,managerName:item.manager_name||''}))};
  }};
 }

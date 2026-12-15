@@ -17,7 +17,7 @@ export function TrackingPartnerForm({shipmentId,reload,onBusyChange}:{shipmentId
  }
  return <Card><Title message="Shipment partner"/>{saved?<Copy message="Partner added"/>:<>
   <Copy message="Choose one account to manage customer tracking and approve unloading."/>
-  <Field message="Shipper or broker account email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254} editable={!busy}/>
+  <Field message="Shipment owner email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254} editable={!busy}/>
   <ErrorText message={error}/><Button message="Add partner" busy={busy} disabled={!email.trim()} onPress={()=>void save()}/>
  </>}</Card>;
 }

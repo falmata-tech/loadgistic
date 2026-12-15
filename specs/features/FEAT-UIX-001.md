@@ -897,11 +897,15 @@ And an exact successful document acknowledgement is not called submitted until
 that record and document type appear in the authorized history\
 And permission loss removes private content and actions.
 
-Given a public provider's cover video is playing in a focused preview\
-When the preview closes\
-Then its player unmounts, the initiating action regains focus, and the map and
+Given a transporter has published a business story or cover video\
+Then the public profile shows the story preview and the video poster when
+each is available\
+And **Read full story** opens the original text when the preview is shortened\
+And the player loads only after a visitor selects its poster\
+When the video closes\
+Then the player unmounts, the poster can be used again, and the map and
 selected provider remain in place\
-And task launchers stay disabled until the client can handle their activation.
+And web keyboard focus returns to the poster.
 
 Scope: shared web RecordTaskDialog, web/Expo Tracking and public profiles,
 business Account and documents, subject document history, administrator account

@@ -1,4 +1,4 @@
-import {openCapacityFilters} from './capacity-drawer-helper';
+import {openCapacityFilters,closeCapacityFilters} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
@@ -43,6 +43,7 @@ async function verifyShell(page:any,testInfo:any,surface:string){
       navigationClear:true,headerClear:true,withinViewport:true,
       toolsContained:true,sessionClear:true,sessionMapContained:true,usableMap:true,noDocumentOverflow:true,
     });
+    await closeCapacityFilters(page);
     await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
     const dialog=page.getByRole('dialog',{name:'Vehicle filters',exact:true});
     await expect(dialog).toBeVisible();

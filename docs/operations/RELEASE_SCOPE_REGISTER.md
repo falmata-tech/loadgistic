@@ -1,5 +1,275 @@
 # Release scope and decisions
 
+## December 15 — Discovery layout, example controls and pilot release
+
+On desktop, keep the map around two thirds of the Discovery workspace and
+align the result, overview and vehicle panels with the map. On phone, keep
+Results and Details as deliberate steps. Preserve filters, camera and selection
+on return. The full transporter profile has its own embedded map layout.
+
+Keep private Practice and marketplace profiles independently dismissible.
+Practice is an illustration tied to the current role and creates no operational
+data. Hiding example profiles changes browsing preferences while preserving
+existing relationships and records.
+
+Release the accumulated candidate with migrations 346–363, the exact reviewed
+managed example refresh and the private Play reviewer continuity check. Verify
+the existing production cohort before writing. An isolated preflight found 76
+managed fleet examples and two private reviewer vehicles without the authority
+required by the new projection. Use the exact example-fleet enrollment for
+public previews. The authorized Play reviewers can use the existing private
+vehicles to exercise synthetic shipments without adding ownership badges. The
+normal authority rules govern real shipment work. Submitted Android code and the shared
+listing must agree. Use the existing Internal and Closed Alpha cohorts and keep
+Ethiopia and the United States on Closed Alpha.
+
+Load the active fleet and assignment results a page at a time in PostgreSQL.
+Web and Android keep the full roster count without sending the full rows to
+the list. Use bounded personal/provider Request history on web and bounded
+business document history in the current clients. Keep authorization and
+exact document readback across every page. Preserve handset compatibility
+through the existing API defaults during rollout.
+
+Public transporter profiles show the published story and video poster. Long
+stories have a short excerpt and a focused full-story action. Playback is
+explicit and closes back to the poster. Account documents and detailed ratings
+stay in their own tasks.
+
+## December 14 — transporter and vehicle details in Discovery
+
+The transporter overview contains the base city, reviewed account documents,
+connected logistics providers and delivery history. A selected vehicle shows
+its own identity, preferred coverage and reviewed vehicle documents. The
+transporter’s name above the vehicle returns to the overview and the fleet list.
+The full public profile keeps its own account overview above the vehicle map.
+
+## December 14 — one active vehicle for Self-Managed Driver
+
+A Self-Managed Driver can register and keep one active vehicle at a time.
+Draft vehicles count. They can retire it and register a replacement or
+restore a historical vehicle once the slot is clear. Existing unfinished
+Tracking prevents retirement and the old record stays available after a
+replacement. The one-active-assignment rule still applies to every driver.
+Single Owner Operator and Multi Fleet Operator retain their existing roster
+workflow and vehicle-specific proof rules. Migration 357 applies the
+single-vehicle limit at the database. Its preflight identifies legacy accounts
+that need their active roster resolved before the migration can apply.
+
+## December 14 — transporter types and vehicle-specific visibility
+
+Transporter signup records Multi Fleet Operator, Single Owner Operator or
+Self-Managed Driver. Fleet employees keep their assigned Driver role. Use the
+saved type on Discovery, Dispatch, public profiles, connections and staff
+workspaces. Existing personal accounts keep their identifiers. Where the old
+signup collapsed the two personal types, an approved owner-operator application
+or a declared owned/financed vehicle identifies the historical owner-operated
+account. A declared use basis never counts as proof.
+
+Every Multi Fleet Operator and Single Owner Operator vehicle requires reviewed
+ownership or permission before Discovery or partner access can show it. A
+Self-Managed Driver can share their one active vehicle under the normal
+sharing rules. The selected account type remains stable as an owner manages
+vehicles privately. A lapse
+pauses external access and blocks new or still-pending Dispatch Tracking
+agreements, while keeping agreed Tracking and historical records.
+
+The local example refresh uses explicitly fictional proof. Hosted synthetic
+examples and private Play reviewer grants need exact production readback before
+this scope can be released. Migrations 351–356 are part of the candidate.
+
+## December 14 — retire standalone shipper workspaces and keep the phone map visible
+
+The two customer account audiences are Logistics providers and Transporters.
+The production inventory found two SHIPPER business workspaces. Both match
+synthetic cohorts, one managed example and one private Play review workspace.
+Prepare their exact retirement for owner review. Keep historical records and
+recipient access. Existing internal profile roles continue to support logistics
+owners and team members. Migration 350 rejects new standalone SHIPPER and
+RECEIVER business workspaces at the database command boundary. The seeded local
+second network becomes a logistics workspace with its existing links and history.
+
+When a phone map cannot separate a cluster by zooming, show a compact group
+summary with View list. Keep existing pin separation and the map visible while
+previewing. The expanded list and Back preserve the selected group and camera.
+The desktop Discovery results panel remains available alongside the map.
+
+These changes extend the unshipped PR 64 candidate. Requalify the specific
+source, hosted scope and Android artifact before any release action.
+
+## December 13 — two public audiences and logistics registration
+
+The owner chose Logistics providers and Transporters for acquisition. Use the
+plain label **Logistics providers** with brokers, freight forwarders and 3PLs as
+examples. Describe self-managed drivers and owner-operators individually under
+the independent transporter audience. Keep Fleet operators distinct. The words
+used to describe independent work do not prove vehicle ownership or change
+the existing fleet authority rules.
+
+New signup offers one logistics workspace form. Retire the new enterprise
+creation choice. Keep existing enterprise workspaces, invitations, Tracking,
+recipient access and private grants. Preserve the stored dispatch capability
+kind and existing response shape for older mobile clients. Migration 349
+records explicit logistics registration separately and binds the business
+licence review to that class. The actual owner ID, qualifying business licence
+and proof of business location remain required. Existing broker evidence and
+workspace identities retain their original meaning. Exercise new creation,
+legacy enterprise access and denied unsupported creation before packaging.
+
+## December 13 — audience copy and private practice release
+
+The owner asked to release the accumulated clarity changes with a stronger
+message for brokers, shippers, fleet operators and independent drivers. Use
+truck for actual trucks, cargo van for that configuration, and trucks and vans
+when describing the mixed fleet. Keep vehicle for shared controls, search and
+records that apply to every configuration. Keep **Dispatch Vehicles** and the
+public/private distinction consistent across clients.
+
+New customer accounts should have relevant practice records to explore before
+adding their own data. Practice stays in a private workspace, with a separate
+account control to dismiss it. Marketplace examples and **Hide example accounts**
+retain their existing purpose. Practice must not create real vehicles, capacity,
+location reports, partners, invitations, shipments, reviews or notifications.
+Business document approvals and fleet authority rules continue to apply to live
+operations. Verify signed-out and cross-account boundaries with ordinary accounts.
+
+The owner added a loading-state review before packaging. Use content-shaped
+placeholders for initial pages and panels. Preserve the existing navigation,
+search and return controls wherever their state is known. A map already in view
+keeps its map during a refresh. Pending saves, searches and permission requests
+use the progress treatment appropriate to that action. Verify transitions from
+loading to data, empty and retry states, including a narrow phone.
+
+Release the complete candidate through the protected web workflow and a locally
+packaged Android build. Use Internal testing followed by Closed Alpha for the
+existing external tester cohort in Ethiopia and the United States. Keep current
+Closed enrollment intact. Recheck the shared Play listing and replace captures
+where the depicted UI changed. Record the exact source, schema changes, example
+data scope, signed bundle checksum, local/CI/device evidence and rollback before
+production execution. Earlier exact approvals cover their recorded releases.
+
+## December 13 — full copy and visual review extension
+
+The owner requested app-wide text and visual review, including hidden feedback,
+all supported languages and all roles. Keep the previous clarity changes in
+the same local cohort. The [full review](FULL_EXPERIENCE_AUDIT_20261213.md)
+records source inventory separately from actual browser/Expo task evidence.
+New wording distinguishes email verification from document review, future space
+estimates from confirmed reservations, private signals from public basic
+listings, duty from free space, and document submission from approval. Mobile
+staff rows and focused route readers retain all actions with clearer hierarchy.
+Extend localization checks to the common corrective-error registry, not only
+literal screen labels. Local qualification includes the full 2,281-case web
+gate, the 796-case native suite and multilingual browser/Expo task replays.
+The local production-mode web compilation does not deploy an application.
+No hosted write, CI, signed Android build or publication authority is added.
+
+## December 13 — sign-in, public graphics and phone map choice
+
+Extend the unreleased clarity/About batch with the owner's current requests:
+polished sign-in, region-appropriate believable vehicle artwork, public-page
+structure, performance/bug/language review, and a phone map that does not lose
+most of its space to a selected provider's panel. Preserve the prior current
+route/one future route, optional transporter documents, mandatory business-owner
+documents, camera proof and Tracking/privacy decisions.
+
+Phone Discovery/Dispatch work is choice-based: keep the map available, make full
+results/details a deliberate task, and retain filters, selected vehicle/provider,
+nested return context and camera. Desktop panes remain task companions. Do not
+rename a provider search as a complete vehicle list or invent unfiltered results.
+The existing idle phone maps already hide their overview lists; the confirmed
+space loss is in selected/expanded states.
+
+Artwork uses the conventional 4×2 cab-over stake-body configuration offered in
+the pilot market, with closed bodywork, a secured tarp and devices facing users.
+The scene remains region-neutral in public copy. Inspect full images and every
+active crop. Use optimized replacements for the existing large static public
+backgrounds without changing their actions.
+
+The initial mocked Capacity scan issue was ruled out by the installed SQL's
+trusted-example predicate; no repair is warranted for that hypothesis.
+Measured directory identity work is a real performance target. Migration 347
+prefilters cheap existing eligibility candidates before the unchanged authority
+check, preserving results/order, private/moderation denials and pagination.
+Only local qualification is authorized. Hosted schema remains 345.
+
+The focused phone Search task also exposed a misplaced map-only location action.
+It moves to the visible map controls with translated action/feedback text; the
+explicit permission, retry, local exact fix and obscured nearby filter contracts
+remain unchanged. Installed Android hardware Back remains owned by the existing
+focused-screen handlers; no parallel Back framework is added.
+
+Phone Search excludes its covered map controls from keyboard and accessibility
+interaction, restores trigger focus, and keeps the map mounted. Viewer-location
+controls belong to exploration; they must leave the selected vehicle exit clear
+and restore their retained feedback on return. The actual intercepted-exit
+regression has an action trace and needs the original camera/return replay.
+Verified transporter setup also suppresses its redundant guest Sign in action
+after the existing identity guard, without granting an inactive workspace access.
+
+The next Android release must recheck published Play screenshots against the
+changed phone Discovery/Dispatch and sign-in views, using the exact installed
+artifact before store publication. This task prepares source and local evidence;
+it does not reuse Android 18's native acceptance for changed JavaScript/assets.
+
+Local qualification is complete: 2,270 root unit cases, 789 mobile cases,
+strict web/mobile typing, mobile lint, 1,090 explicit native translations,
+production-mode web compilation and the selected browser matrix. All 143 active
+managed examples have fresh latest reports and at most one future route, with
+an idempotent second startup. The standalone nine-request API probe passed;
+these local timings do not establish hosted capacity. The review preserves
+initial failed attempts, exact repairs, source boundaries and Android limits.
+
+See [the December 13 review](READINESS_REVIEW_20261213.md). No exact new source,
+signed Android artifact or production change is approved by this task. No merge,
+CI, release build/upload or deployment should be inferred from local completion.
+
+## December 12 — About and signup polish added to the local candidate
+
+The owner requested a stronger, truthful About narrative for shipment owners,
+independent drivers and fleet operators, improved signup graphics, and explicit
+inspection of all graphics. This extends the local clarity batch below; it does
+not replace it or authorize publication. Four benefit cards per audience now
+separate the main story from sharing/setup details. Signup keeps its real role
+selection and verification flow. A confirmed business-signup recovery defect is
+fixed: choosing another email preserves the business audience.
+
+The first generated scene was rejected for incorrect devices and implausible
+loading. The replacement has full-image and rendered-crop review, no invented
+UI or metrics, and optimized web/native assets. The permanent graphic-review
+rule is in AGENTS.md. Verification and remaining limits are recorded in
+[the About/signup review](ABOUT_SIGNUP_REVIEW_20261212.md). Prior migration 346,
+local recovery fixes and all earlier release boundaries remain unchanged.
+
+## December 12 — local clarity review; no new release authorized
+
+Current local branch: `fix/clarity-workflow-review-20261212`, from main
+`5cd7025e5923c2390749139abc9874269b13516e`. The owner's current request is to
+find and fix confusion, language, presentation and functional defects across
+roles. Preserve finalized workflows and permission boundaries; this is not a
+redesign. See [the task and verification record](CLARITY_REVIEW_20261212.md).
+
+Included: natural and consistent task wording in all four catalogs; shared
+generated location labels; truthful route legends; draft and confirmed-read
+recovery on Account, Support, preferred coverage, fleet actions and shipment
+updates; selected city validation; and Admin record return context. Migration
+346 prevents a fresh permitted browser fix from inheriting disconnected native
+phone provenance. Local SQL apply, inverse, permission and sibling regressions
+passed. There is no historical proof backfill and no hosted 346 write.
+
+Previous release reconciliation: the December 11 closeout records candidate
+`714964cd` merged to main/live `5cd7025e`, with identical trees, schema 345,
+Netlify `6b1b9e5b7976673aee4d6cb9`, and Play Internal 1.4.2/code 18 accepted.
+The same bundle was submitted to Closed Alpha. A refreshed, visible December 12
+Play observation confirms 18 **Available to selected testers**, released December 11.
+Ethiopia/United States and the existing 12-person allowlist were retained;
+enrollment count was not established. No upload, review submission, notification,
+example refresh or production migration from that completed rollout should be
+replayed. The December 10 preparation notes below are historical.
+
+This batch has no signed artifact, CI run, production write or new release
+approval. Qualify changed web and Expo tasks before the full gates; request an
+exact new release approval only after the reviewable candidate is ready.
+
 ## December 10 — corrective code 18 replaces the unfinished code 17 rollout
 
 The latest finalized scope includes returning-phone recovery. Live/main stay
@@ -986,3 +1256,22 @@ with no unsent or in-review changes. The current desktop canonical store link
 returned Not Found, so tester-facing propagation is not claimed. Record the
 publication separately from binary/track availability and retain the original
 submission receipts as timestamped historical evidence.
+
+## December 15 — provider profiles, paged workspaces and discovery
+
+- Widen the desktop Discovery map and align the details rail. Keep the
+  transporter story and playable video preview on the profile. Open the full
+  story on request when the preview would run long.
+- Page large fleet, driver-assignment and verification reads. Keep Discovery
+  map coverage across bounded provider requests, and verify filter completeness,
+  stable cursor order and record focus against a populated fixture.
+- Distinguish private practice data and shared marketplace examples. Refresh
+  the exact managed examples before a reviewed production cutover and verify
+  visibility, grants and workflow history after it.
+- Verify the public search surface and keep protected records out of its
+  sitemap. Preserve older Play-installed clients when adding language routes.
+  Open exact Tracking session links in Android and retain the destination
+  through sign-in, with the usual authorization on the record read.
+- Include installed-link verification and indexing readback in the
+  [launch checklist](LAUNCH_CHECKLIST.md). These checks are pending on the
+  qualified Play install and published web candidate respectively.

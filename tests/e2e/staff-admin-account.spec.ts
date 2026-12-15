@@ -1,7 +1,7 @@
 import {test,expect} from './browser-test';
 import {test as apiTest} from 'playwright/test';
 import {scopeLocalRequest} from './browser-test-headers.mjs';
-import {randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {createClient} from '@supabase/supabase-js';
@@ -10,6 +10,15 @@ import {localMailpitNumericCode} from './mailpit-helper';
 import type {Page,Browser,BrowserContext} from 'playwright-core';
 
 test.use({trace:'off',video:'off',screenshot:'off'});
+
+// The web and Expo requests share the same application OTP limit. Each
+// browser test attempt gets a local address inherited by all of its contexts.
+const staffTest=test.extend({
+ extraHTTPHeaders:async({extraHTTPHeaders},use)=>{
+  const [subnet,host]=randomBytes(2);
+  await use({...extraHTTPHeaders,'x-forwarded-for':`127.77.${subnet}.${host}`});
+ }
+});
 
 // Plain Playwright test: this diagnostic uses API contexts, never a browser.
 apiTest('valid local staff web bearers retain positive Auth and receive mobile WEB_ONLY',async({playwright},info)=>{
@@ -106,12 +115,18 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
   await expect(p).toHaveURL(destination,{timeout:30000});
  }
  async function assertMobileBlocked(p:Page,email:string,id:string){
-  stage='MOBILE_WEB_ONLY';
+  stage='MOBILE_OTP_REQUEST';
   const context=await browser.newContext({viewport:{width:412,height:915}});contexts.push(context);const app=await context.newPage();
   await app.goto('http://localhost:8084/account',{waitUntil:'domcontentloaded',timeout:90000});await app.getByRole('textbox',{name:'Email',exact:true}).fill(email);
-  const requestedAt=Date.now(),requested=app.waitForResponse(r=>r.url().endsWith('/api/mobile/auth/request')&&r.request().method()==='POST');await app.getByRole('button',{name:'Send code',exact:true}).click();expect((await requested).status()).toBe(200);await expect(app.getByRole('textbox',{name:'Sign-in code',exact:true})).toBeVisible({timeout:30000});
+  const requestedAt=Date.now(),requested=app.waitForResponse(r=>r.url().endsWith('/api/mobile/auth/request')&&r.request().method()==='POST');await app.getByRole('button',{name:'Send code',exact:true}).click();
+  const requestStatus=(await requested).status();
+  diagnostics.reads.push({stage,status:requestStatus,expected:200});
+  expect(requestStatus).toBe(200);
+  await expect(app.getByRole('textbox',{name:'Sign-in code',exact:true})).toBeVisible({timeout:30000});
   const code=await localMailpitNumericCode(email,requestedAt,['Your Loadgistic signup code','Your Loadgistic sign-in code']);await app.getByRole('textbox',{name:'Sign-in code',exact:true}).fill(code);
+  stage='MOBILE_WEB_ONLY';
   const result=app.waitForResponse(r=>r.url().endsWith('/api/mobile/auth/verify')&&r.request().method()==='POST');await app.getByRole('button',{name:'Sign in',exact:true}).last().click();const response=await result;
+  diagnostics.reads.push({stage,status:response.status(),expected:403});
   expect(response.status()).toBe(403);const denial=await response.json();expect(denial.error.code).toBe('WEB_ONLY');expect(denial.accessToken).toBeUndefined();expect(denial.refreshToken).toBeUndefined();
   await expect(app.getByText('Use the website for staff access.',{exact:true}).first()).toBeVisible();expect(await app.evaluate(()=>sessionStorage.getItem('loadgistic.account.refresh.v1'))).toBeNull();
   await app.screenshot({path:info.outputPath(`web-only-${id}.png`),mask:[app.getByRole('textbox',{name:'Sign-in code',exact:true})]});
@@ -212,12 +227,12 @@ function staffHarness(page:Page,browser:Browser,info:{outputPath:(name:string)=>
  return{run,preflight,ownerLogin,responsibility,ownerOnly};
 }
 
-test('Support staff permissions survive activation and explicit revocation; mobile OTP remains web-only',async({page,browser}:{page:Page;browser:Browser},info:{outputPath:(name:string)=>string})=>{
+staffTest('Support staff permissions survive activation and explicit revocation; mobile OTP remains web-only',async({page,browser}:{page:Page;browser:Browser},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(240000);const harness=staffHarness(page,browser,info);
  await harness.run(async()=>{await harness.preflight();await harness.ownerLogin();await harness.responsibility();});
 });
 
-test('local administrator remains web-only and retains responsive web access',async({page,browser}:{page:Page;browser:Browser},info:{outputPath:(name:string)=>string})=>{
+staffTest('local administrator remains web-only and retains responsive web access',async({page,browser}:{page:Page;browser:Browser},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(240000);const harness=staffHarness(page,browser,info);
  await harness.run(async()=>{await harness.ownerLogin();await harness.ownerOnly();});
 });

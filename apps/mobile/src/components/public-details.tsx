@@ -7,7 +7,7 @@ import { apiOrigin } from '../api/http';
 import { externalDestination,type PublicBadge } from '../api/public-content';
 import { Button,Copy,ErrorText,palette } from './ui';
 import {AppIcon,type IconName} from './app-icon';
-export function ExternalButton({label,url,failureMessage='This phone could not open that contact. Please try another contact method.'}:{label:string;url:string;failureMessage?:string}){
+export function ExternalButton({label,url,failureMessage='Could not open this contact option. Try another contact method.'}:{label:string;url:string;failureMessage?:string}){
  const [error,setError]=useState('');const destination=externalDestination(url);
  if(!destination)return null;
  return <><Button secondary label={label} onPress={()=>{setError('');void Linking.openURL(destination).catch(()=>setError(failureMessage));}}/><ErrorText message={error}/></>;

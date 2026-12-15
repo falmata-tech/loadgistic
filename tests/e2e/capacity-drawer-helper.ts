@@ -24,6 +24,8 @@ export async function expectCapacityDetailLayout(panel:Locator){
   })).toBe(true);
 }
 
+// Historical helper name: this opens provider Search. Vehicle filters use
+// openCapacityFilterDialog, which follows the phone task return path first.
 export async function openCapacityFilters(page:any){
   const trigger=page.locator('.capacity-drawer-handle button[aria-controls="capacity-filter-drawer"]');
   await expect(trigger).toBeEnabled({timeout:30_000});
@@ -44,7 +46,7 @@ export async function closeCapacityFilters(page:any){
       const box=await drawer.locator('h2').boundingBox();
       await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
       await page.mouse.move(box.x+box.width/2-90,box.y+box.height/2,{steps:6});await page.mouse.up();
-    }else await drawer.getByRole('button',{name:'Close transporter search'}).click();
+    }else await drawer.getByTestId('capacity-search-back').click();
   }
   await expect(drawer).toBeHidden();
 }
@@ -53,6 +55,10 @@ export async function closeCapacityFilters(page:any){
 export async function openCapacityFilterDialog(page:any,group?:'vehicle'|'availability'|'location'|'more'){
  const dialog=page.locator('.capacity-filter-dialog');
  if(!await dialog.isVisible()){
+  const search=page.locator('#capacity-filter-drawer');
+  // On phones Search is its own focused task; use its visible return action
+  // before opening map filters, rather than trying an inert background control.
+  if((page.viewportSize()?.width??1280)<=760&&await search.count()&&await search.getAttribute('aria-hidden')==='false')await closeCapacityFilters(page);
   await page.locator('.capacity-map-controls .capacity-filter-trigger').click();
  }
  await expect(dialog).toBeVisible();

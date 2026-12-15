@@ -208,8 +208,9 @@ test('sign-in is separate from account-type selection and explains the local inb
   assert.match(login,/name="audience" value="EXISTING"/);
   assert.match(login,/signupIntent=continuation\.startsWith\('\/@'\)\?networkProviderIntent\(/);
   assert.match(login,/sharedEntry\?networkBusinessSignupHref\(signupIntent\):'\/signup'/);
-  assert.match(signup,/type="radio" name="audience" value="BUSINESS"/);
-  assert.match(signup,/type="radio" name="audience" value="PROVIDER"/);
+  assert.match(signup,/audienceOptions\.map\([\s\S]*?type="radio" name="audience" value=\{value\}/);
+  assert.match(signup,/\{value:'BUSINESS',title:'Plan freight with your transporters'/);
+  assert.match(signup,/\{value:'PROVIDER',title:'Manage vehicles and share capacity'/);
   assert.match(signup,/networkLoginHref\(continuation\):'\/login'/);
   assert.doesNotMatch(login,/Continue to Loadgistic/);
   assert.match(login,/Local testing: open the email inbox/);

@@ -121,7 +121,7 @@
 
 .panel {
   display: flex;
-  flex: 0 0 clamp(320px, 44%, 520px);
+  flex: 0 0 clamp(304px, 33%, 400px);
   flex-direction: column;
   min-width: 0;
   min-height: 0;
@@ -153,8 +153,9 @@
 .row > svg:last-child, .vehicleRow > svg:last-child { color: #456da5; }
 .row:last-child, .vehicleRow:last-child { border-block-end: 0; }
 
-.backTrail { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 10px; border-block-end: 1px solid var(--line); background: var(--surface-soft); color: var(--blue-ink); }
+.backTrail { display: flex; flex: none; align-items: center; gap: 4px; padding: 0 10px; border-block-end: 1px solid var(--line); background: var(--surface-soft); color: var(--blue-ink); }
 .backTrail > svg, .back > svg { flex: none; }
+.backTrail > .back { min-width: 0; }
 .cardHead { gap: 9px; }
 .cardHead > .rowArt { width: 50px; height: 50px; }
 .identity { flex: 1; min-width: 0; }
@@ -205,6 +206,8 @@
 .profileAction { background: var(--surface); border: 1px solid var(--line); color: var(--text); }
 .cardActions .profileAction { flex: .8; }
 .profileAction:hover { background: var(--surface-soft); }
+.profileShortcut { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--blue-ink); font-size: 13px; font-weight: 700; }
+.profileShortcut svg { flex: none; }
 .networkAction { background: var(--blue); border: 1px solid var(--blue); color: #fff; }
 .cardActions .networkAction { flex: 1.35; }
 .networkAction:hover { background: var(--blue-ink); }
@@ -276,6 +279,16 @@
 .detailDialog .expanded { width: 100%; height: min(610px, calc(100dvh - 16px)); border: 0; }
 .detailDialog .expand { display: grid; }
 
+@container (width > 670px) {
+  .workspace:not(.embedded) > .stage { --directory-gutter: 14px; }
+  .workspace:not(.embedded) > .stage .tools { inset-inline: var(--directory-gutter); }
+  .workspace:not(.embedded) > .stage > .panel > :is(.head, .cardHead, .cardBody, .cardActions) { padding-inline: var(--directory-gutter); }
+  .workspace:not(.embedded) > .stage .head { min-height: 68px; }
+  .workspace:not(.embedded) > .stage .searchField { margin-inline: var(--directory-gutter); }
+  .workspace:not(.embedded) > .stage .results { padding-inline: calc(var(--directory-gutter) - 8px); }
+  .workspace:not(.embedded) > .stage .actionLinks:has(.profileAction) > :is(.profileAction, .networkAction) { flex: 1; }
+}
+
 @container (max-width: 670px) {
   .mapEmptyStatus { display: block; }
   .stage { flex-direction: column; }
@@ -306,4 +319,28 @@
   .filterBody { padding: 12px 12px 2px; }
   .filterFields { grid-template-columns: minmax(0,1fr); }
   .filterActions :global(.button) { padding-inline: 10px; }
+}
+
+/* Phone maps and result tasks are deliberate alternatives; keep the map mounted. */
+.phoneOnly, .clusterPeek { display: none; }
+@container (max-width: 670px) {
+ .stage { position: relative; }
+ .inspecting .canvas, .groupOpen .canvas { flex: 1; }
+ .resultsMode > .canvas { visibility: hidden; }
+ .resultsMode > .panel { position: absolute; inset: 0; z-index: 6; max-height: none; border: 0; }
+ .previewingGroup > .panel { display: none; }
+ .clusterPeek { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 6px 8px; border-block-start: 1px solid var(--line); background: var(--surface); }
+ .clusterPeek strong { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+ .clusterCount { display: grid; place-items: center; min-width: 28px; min-height: 28px; padding-inline: 5px; border-radius: 7px; background: var(--accent-soft); color: var(--blue-ink); font-size: 13px; font-weight: 700; }
+ .clusterPeek > button { flex: 0 0 auto; min-height: 44px; }
+ .clusterPeek > :global(.button) { padding-inline: 8px; }
+ .phoneOnly { display: inline; }
+ .wideOnly { display: none; }
+ .head .dismiss { display: flex; align-items: center; justify-content: center; width: auto; padding-inline: 10px; gap: 5px; font-size: 12px; }
+ .head .wideOnly { display: none; }
+ .panel:not(.expanded):has(.cardHead) { flex: 0 0 auto; }
+ .panel:not(.expanded) > .cardBody { display: none; }
+ .panel:not(.expanded) .expand { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 68px; padding-inline: 8px; }
+ .panel:not(.expanded) .expand span { font-size: 12px; line-height: 16px; }
+ .expanded .phoneOnly { display: none; }
 }

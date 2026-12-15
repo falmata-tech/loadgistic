@@ -1,5 +1,184 @@
 # Current work and release status
 
+## December 15 — bounded lists and transporter profiles
+
+Fleet vehicle rows and assignment choices use a bounded owner-scoped database
+page. Web Verification Request history reads ten rows with stable links and
+browser Back. Tracking lists, partner lists and older support messages already
+use bounded reads. Discovery retrieves up to twelve transporters per database
+request. Its map follows every cursor to preserve coverage and filter results. The public transporter profile shows a
+short bio and the cover-video poster when published. The video starts when
+selected and a longer bio can be opened in full.
+
+## December 15 — Discovery alignment and release qualification
+
+The desktop Discovery map uses more of the workspace. At 1280 px the active
+map grew from 586 to 701 px, and the list, transporter overview and selected
+vehicle share their side panel alignment. Phone layouts keep the map and their
+explicit Results and Details controls. Private Practice and marketplace example
+visibility remain separate account choices. See the current
+[release scope](operations/RELEASE_SCOPE_REGISTER.md) for the hosted steps.
+
+## December 14 — one active vehicle for Self-Managed Driver
+
+Self-managed accounts have one active vehicle slot. Retiring the current
+vehicle opens the slot for registration or restoration. History and
+unfinished Tracking safeguards remain in place. The other transporter types
+retain their existing vehicle and proof rules.
+
+## December 14 — transporter type and vehicle authority
+
+Transporter signup and account views now distinguish Multi Fleet Operator,
+Single Owner Operator and Self-Managed Driver. Fleet employees use assigned
+Driver access. Vehicle proof now governs external visibility per vehicle.
+See the [release scope](operations/RELEASE_SCOPE_REGISTER.md) for legacy
+accounts, existing Tracking and hosted example follow-up.
+
+## December 14 — logistics accounts and phone map groups
+
+The local candidate retires new standalone shipper and receiver business
+workspace creation through migration 350. Local sample networks retain their
+shared vehicles and Tracking history as separate Logistics provider workspaces.
+A phone can preview an overlapping cluster before opening its list. See the
+[release scope](operations/RELEASE_SCOPE_REGISTER.md) for the December 14
+owner decision and the boundary for the two hosted synthetic workspaces.
+
+## December 13 — positioning, practice workspace and next release
+
+Build on the locally qualified clarity branch. The owner requested clearer
+audience-specific value, a consistent truck and van vocabulary, private practice
+data for customers with an empty workspace, and web plus Android testing release.
+See the current [release scope](operations/RELEASE_SCOPE_REGISTER.md). Positioning,
+practice isolation and release readiness have separate owners for review. The
+previous local qualification is evidence for its recorded working tree. Review
+and qualify changed source, data and Android packaging before publishing.
+
+PR 64 adds the logistics signup, private practice workspace and loading states.
+The first CI run exposed browser assertions that still used former controls and
+two short-viewport layout defects. The focused replays passed on the repaired
+controls, including document review, partner invitations, sign-out and fleet
+duty. The installed Android review found a warm signup link could show the
+previously selected role. The fix retains the email draft and the destination
+of an already requested code. Qualify and install the updated Android bundle
+before using it for Play testing. Discovery and Dispatch need fresh Play-store
+captures from that installed bundle.
+
+## December 13 — full text and visual inventory review
+
+The owner requested another platform-wide review of every app-owned text and
+visual surface. This extends the local clarity branch; the qualification below
+describes its predecessor. Public/auth, operations and business/staff reviews
+run with separate source ownership and serialized browser sessions. Root owns
+shared UI and effective translation integration. See
+[the full experience review](operations/FULL_EXPERIENCE_AUDIT_20261213.md) for
+inventory, actual task evidence, changes and remaining acceptance limits.
+No new hosted change, signed build, CI or publication is authorized by this task.
+
+Implementation and domain review are complete locally, including the late-found
+native consent retry/actor guards, wrapping document choices and fixed-subject
+identity, readable business creation controls, and maximum-length @username
+paste handling. Actual consent failure/retry/save, document selection/FormData/
+Cancel, invitation save/revoke and staff Add member/Cancel have recorded local
+readback and cleanup. Four-language web/Expo username checks passed, with failed
+probe readiness assumptions retained separately. The affected browser matrix is
+qualified across 17 passes and one intentional project skip, including explicit
+replays of initial cold/streamed navigation failures. The complete web gate
+passed 2,281 tests with zero skips. The final native gate passed 796 tests with
+zero skips, strict types, lint and all 1,085 explicitly marked translations.
+Production-mode web compilation passed with 189 static pages. The final
+refreshed populated-map readback passed at desktop/320px, and root inspected all
+six final captures. All 143 active managed examples have current reports and at
+most one future route; the second startup wrote nothing. This local cohort is
+qualified for review. Temporary Chrome/Expo are closed; normal web3100 remains.
+Installed Android and fluent-speaker acceptance remain separate release limits.
+
+## December 13 — locally qualified public experience and phone map choice
+
+Continue the same unreleased clarity branch. Current scope is sign-in polish,
+credible stake-body vehicle artwork and optimized static backgrounds, public
+page structure, phone map/results choice, and measured directory query work.
+The suspected example scan failure was ruled out after inspecting installed
+SQL. Local migration 347 is qualified: unchanged directory authority and JSON
+results, three-page cursor equivalence, guarded inverse/reapply, and bounded
+apply/inverse lock contention all passed. Measured identity-helper calls fell
+from 1,248 to 42 for the same local result. This is not a hosted capacity claim.
+Read [the current review](operations/READINESS_REVIEW_20261213.md) and
+[scope](operations/RELEASE_SCOPE_REGISTER.md) for actual completion and limits.
+Local qualification now covers 2,270 root tests, final strict web typing/static
+gates, 789 mobile tests/types/lint, 1,090 explicit native translations, and the
+production-mode web compilation with 189 static pages. The selected 166-case
+browser matrix is covered by 163 passes and 3 intentional project skips plus
+focused repairs; this is a union of preserved passes, not one green invocation.
+Actual Chrome Directory/Dispatch focus and return checks passed. All 143 active
+managed examples were refreshed with latest-report/one-future-route readback;
+a second startup wrote nothing. The nine-request local standalone probe passed.
+Owned temporary browsers/Expo/compiled server are closed; web on 3100 remains.
+The current review records the initial failed commands, exact repairs and limits.
+The December 12 counts below describe the predecessor, not this new freeze.
+No hosted change, signed mobile artifact, CI or publication is authorized here.
+
+## December 12 — About and signup presentation extension
+
+The owner requested an audience-specific About story, improved signup artwork
+and a permanent requirement to reject defective graphics. This extends the
+local clarity batch below. The earlier 2,262/784-test qualification describes
+that earlier source; the new presentation requires its own completed review.
+Read [the About/signup verification record](operations/ABOUT_SIGNUP_REVIEW_20261212.md)
+and [artwork provenance](operations/MARKETING_ASSETS.md) for current scope.
+The same branch preserves all prior clarity fixes and local-only migration 346.
+No new release, hosted write, CI run or store upload is authorized or performed.
+
+The extension is now locally qualified: all 2,263 unique root cases are covered
+by the initial run plus the exact successful socket/mail replay (the initial
+restricted quality command itself exited 1), root types/static gates and the
+production web build passed, and all 787 mobile tests/types/lint passed.
+Seven focused automated browser cases plus manual role/locale/asset-failure
+checks passed. All 143 active local examples were refreshed and the second
+startup made no writes. The reviewed image and its desktop/phone crops passed
+independent inspection; rejected art is excluded from project assets.
+
+## December 12 — clarity and interruption recovery review
+
+The active work is `fix/clarity-workflow-review-20261212`, based on main
+`5cd7025e5923c2390749139abc9874269b13516e`. This is a local review and repair
+batch, not a new deployment or store release. It covers English, Amharic,
+Afaan Oromo and Somali wording and fit; map legends and generated place labels;
+preferred-route, account, fleet, shipment and Support recovery; and stable Admin
+return paths. Migration 346 corrects inherited phone provenance on a new browser
+location report. Its guarded apply/inverse and four SQL suites passed locally;
+it is installed only on the local database. Production remains on schema 345.
+
+Local qualification is complete: `npm run quality` passed 2,262 tests without
+skips plus its source/spec/workflow/type gates; all 784 mobile tests, mobile
+types/lint and 1,090 strict translations passed. Twenty-one focused web/Expo
+browser cases and the production web compilation passed. The final local
+example generation has 143 active vehicle receipts with at most one future
+route; a second startup wrote nothing. The final directory and phone sample
+map were inspected in Chrome after refresh. Owned browsers and Expo are closed;
+the current local preview remains at `http://127.0.0.1:3100`.
+
+The last development refresh exposed and repaired a Docker/psql input hang.
+Its uncommitted transaction was independently verified rolled back before one
+bounded replay. The writer now terminates input explicitly and bounds process
+and idle-transaction waits; the guarded refresh and operational checks passed.
+No signed Android build, remote push, CI run, merge or deployment was made for
+this batch. Installed-device and fluent-pilot evidence limits remain explicit.
+
+Actual task checks and remaining limits are recorded in
+[the clarity review](operations/CLARITY_REVIEW_20261212.md). Keep source review,
+browser/Expo task completion and installed Android evidence distinct. Do not
+reuse the earlier exact release approval for these new source or SQL changes.
+
+The previous release did finish after the December 10 preparation entry below:
+the December 11 closeout records main/live `5cd7025e`, Netlify
+`6b1b9e5b7976673aee4d6cb9` ready and locked, schema 345, and Android
+1.4.2/code 18 available and accepted from Play Internal. The same bundle was
+submitted to Closed Alpha for Ethiopia and the United States with the existing
+12-person list. A refreshed, visible Play check on December 12 shows code 18
+**Available to selected testers**, released December 11. The list size is not a count
+of enrolled testers. Seven nonlocation simulator lanes remain off; the existing
+GPS motion policy remains on. The earlier release entries below are history.
+
 ## December 10 — returning-phone recovery is the corrective mobile batch
 
 Main and live web remain `81a4b086`, Netlify deploy
@@ -599,7 +778,7 @@ entity counts read back zero after child-first Auth cleanup; both protected
 phone records are unchanged, and the public directory contains30 curated
 providers with no audit handles. Four actual Android9:16 screenshots are captured
 as proposed store replacements. Exact final-source CI, unsigned packaging, signing, Play and live
-publication remain pending. All143 local
+publication remain pending. All 143 local
 examples have fresh reports and one future plan; both original phone observation
 records are unchanged. The final local web/shared gate on `c5d55205` passes2,145
 tests with zero failures or skips, TypeScript and source/CSS/spec/workflow checks;
@@ -2606,7 +2785,7 @@ gate and verified synthetic fixtures. Its controls remain disabled/unarmed.
 No paid development branch, hosted mutation, merge, deployment or activation occurred.
 
 Only six essential local containers run, with per-service CPU/memory limits;
-web3100 uses Node22.16.0 and its own Turbopack root. Expo8084 uses Node24.18.1
+web on 3100 uses Node22.16.0 and its own Turbopack root. Expo8084 uses Node24.18.1
 and one Metro worker, stopped after review. Old inactive Next caches freed
 about2.8GB; the original11GB mobile install remains preserved and the candidate
 installed its exact lock in about634MB. See [LOCAL_SETUP](LOCAL_SETUP.md) and
@@ -2646,7 +2825,7 @@ complete replay pass47.6s. Readback restores154 users/143 vehicles/9 organizatio
 and zero task-owned provider remnants; world/motion/Tracking remain off/unarmed.
 Receipts and the guarded local harness are in `.local/review-evidence/` and
 `.local/private-refresh.spec.ts`; the maintained public regression is
-`tests/e2e/capacity-live-refresh.spec.ts`. Metro remains stopped, web3100 running.
+`tests/e2e/capacity-live-refresh.spec.ts`. Metro remains stopped, web on 3100 running.
 
 The next local source-control checks exposed two different issues. The web
 fixture stored a legacy Manual choice without a historical report; its map
@@ -2677,7 +2856,7 @@ released with explicit **not reviewed** receipts. That is not completed hands-on
 desktop/phone editor review. Actual Android permissions/background movement,
 configured GPS ingest and private Expo permission transitions remain unqualified.
 Scoped cleanup restores154 users/143 vehicles/9 organizations; world/motion and
-Tracking controls remain off/unarmed. Metro8084 is stopped; web3100 is running.
+Tracking controls remain off/unarmed. Metro8084 is stopped; web on 3100 is running.
 
 Next: finish hands-on source editor review when the correct browser process is
 available, configured GPS/native-only journeys, private Expo permission

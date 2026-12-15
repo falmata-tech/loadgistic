@@ -1,0 +1,18 @@
+.workspace{max-width:960px;display:grid;gap:16px;align-content:start}
+.workspace>a{justify-self:start}
+.notice,.record{padding:14px;border:1px solid #d4dfed;border-radius:12px;background:#fff;min-width:0}
+.notice{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;background:#f2f6fc}
+.notice p,.record p{margin:0;color:#435973}
+.sections{display:flex;gap:8px;flex-wrap:wrap}
+.sections button[aria-pressed=true]{background:#e8f0ff;border-color:#155eef;color:#174792}
+.sectionTitle{font-size:1.125rem;line-height:1.4;margin:0 0 8px}
+.records{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px}
+.record h3{margin:0 0 4px}
+.record dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin:14px 0 0}
+.record dl div{border-top:1px solid #e2ebf5;padding-top:7px;min-width:0}
+.record dt{font-size:.8rem;color:#435973}
+.record dd{color:#102445;font-weight:650;margin:3px 0 0;overflow-wrap:anywhere}
+.events{padding-inline-start:24px;margin:12px 0 0;color:#435973}
+@media (min-width:1100px){
+ .record:only-child dl{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

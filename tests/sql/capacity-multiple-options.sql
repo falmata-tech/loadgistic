@@ -45,7 +45,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'multi-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Multi-filter broker','handle','multi-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Multi-filter broker','handle','multi-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_actor;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -72,16 +72,16 @@ begin
     where driver_user_id=actor and vehicle_id=truck and active;
   select id into strict setup_capacity from capacities where vehicle_id=truck and market_status='OFF_DUTY'
     order by updated_at desc,id desc limit 1;
-  if ordinal_value=1 then
-   authority_source:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck,
-     'verification_type','VEHICLE_OWNERSHIP','document_name','Synthetic multi-filter title',
-     'storage_path','supabase://verification/verification/multi-filter-title.pdf','original_name','title.pdf','mime_type','application/pdf'));
-   perform review_managed_verification(admin_id,authority_source,'APPROVED','Reviewed synthetic multi-filter title.');
-   context_revision:=managed_provider_authority_review_context(admin_id,array[authority_source])->0->>'contextRevision';
-   perform confirm_provider_vehicle_authority(admin_id,authority_source,jsonb_build_object('fact_kind','OWNERSHIP',
-     'review_note','Matched exact synthetic multi-filter fleet.','context_revision',context_revision));
-  end if;
   perform set_provider_vehicle_publication(owner_id,truck,'LIVE');
+  perform pg_temp.assert_multi(not provider_vehicle_discovery_allows(truck),'OTHER_VEHICLE_AUTHORITY_GRANTED_PUBLIC_ACCESS');
+  authority_source:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck,
+    'verification_type','VEHICLE_OWNERSHIP','document_name','Synthetic multi-filter title',
+    'storage_path','supabase://verification/verification/multi-filter-title-'||truck||'.pdf','original_name','title.pdf','mime_type','application/pdf'));
+  perform review_managed_verification(admin_id,authority_source,'APPROVED','Reviewed synthetic multi-filter title.');
+  context_revision:=managed_provider_authority_review_context(admin_id,array[authority_source])->0->>'contextRevision';
+  perform confirm_provider_vehicle_authority(admin_id,authority_source,jsonb_build_object('fact_kind','OWNERSHIP',
+    'review_note','Matched ownership to the exact multi-filter vehicle.','context_revision',context_revision));
+  perform pg_temp.assert_multi(provider_vehicle_discovery_allows(truck),'REVIEWED_VEHICLE_PUBLIC_ACCESS_MISSING');
   perform refresh_provider_capacity_location(actor,jsonb_build_object('vehicle_id',truck,'approximate_lat',9,'approximate_lng',38,'location_precision_km',20));
   cap:=publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',truck,'status',case when ordinal_value%3=0 then 'PARTIAL' else 'EMPTY' end,
     'accepted_loads',case when ordinal_value%3=0 then 'PTL' else 'FTL' end,'availability_geometry','ROUTE','location_source','PRESERVE_DRIVER',

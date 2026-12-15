@@ -19,7 +19,7 @@ export async function partnerInviteRequest<T>(body?:Record<string,string>,worksp
 
 const statuses={PENDING:'Pending',USED:'Used',REVOKED:'Revoked',EXPIRED:'Expired'} as const;
 export function InviteTransporter({workspace}:{workspace?:PartnerWorkspace}){
- const title=workspace?'Invite a transporter':'Invite a shipper or broker';
+ const title=workspace?'Invite a transporter':'Invite a logistics provider';
  const [open,setOpen]=React.useState(false),[email,setEmail]=React.useState(''),[created,setCreated]=React.useState(null as {id:string;href:string}|null),
   [items,setItems]=React.useState([] as PartnerInvite[]),[error,setError]=React.useState(''),[notice,setNotice]=React.useState(''),[busy,setBusy]=React.useState(false);
  const lock=React.useRef(false);

@@ -62,7 +62,7 @@ test('completed delivery notifies its registered owner and accepts exactly one a
     owned.shipmentId=shipmentId;recordOwned();
     await auditLogin(page,actor.email);await page.goto(`/app/provider-shipments/${shipmentId}`);
     await auditOpenShipmentTask(page,'Shipment details');
-    await page.getByLabel('Shipper or broker account email',{exact:true}).fill(email);
+    await page.getByLabel('Shipment owner email',{exact:true}).fill(email);
     const attachment=page.waitForResponse((r:any)=>new URL(r.url()).pathname==='/api/tracking/sessions/partner'&&r.request().method()==='POST');
     await page.getByRole('button',{name:'Add partner',exact:true}).click();
     expect((await attachment).status()).toBe(200);

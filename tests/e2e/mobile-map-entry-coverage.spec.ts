@@ -41,13 +41,14 @@ test('Expo Capacity keeps full map and search controls without retired transport
   expect(filterBox!.x+filterBox!.width).toBeLessThan(frame!.x+frame!.width);
   await expect(chat).toHaveCount(0);
   await search.click();
-  await expect(search).toHaveAttribute('aria-expanded','true');
+  await expect(search).toHaveCount(0);await expect(filters).toHaveCount(0);
+  await expect(page.getByTestId('dispatch-map-surface')).toHaveAttribute('aria-hidden','true');
   await expect(page.getByRole('textbox',{name:'Search transporters',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Clear search',exact:true}).scrollIntoViewIfNeeded();
   await page.getByRole('button',{name:'Clear search',exact:true}).click({trial:true});
   const clear=await page.getByRole('button',{name:'Clear search',exact:true}).boundingBox();
   expect(clear).toBeTruthy();
-  await page.getByRole('button',{name:'Close transporter search',exact:true}).click();
+  await page.getByRole('button',{name:'Back to map',exact:true}).click();
   await expect(search).toHaveAttribute('aria-expanded','false');
   await expect(chat).toHaveCount(0);await paintedMap(page);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

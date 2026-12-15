@@ -1,3 +1,4 @@
+import {PracticeLink} from '../components/practice-entry';
 import {useEffect,useRef,useState} from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import {Switch} from '../components/branded-switch';
@@ -5,7 +6,7 @@ import {Redirect,router,useLocalSearchParams} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {useAccountQuery} from '../hooks/account-query';
 import {useLanguage} from '../localization/provider';
-import { Page, Title, Copy, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
+import { Page, Title, Copy, Field, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import {Choices} from '../components/choices';
 import {emptyPlace,PlacePicker,type Place} from '../components/place-picker';
 import {WorkspaceAction,WorkspaceFact,WorkspaceTaskHeader} from '../components/workspace-task';
@@ -20,7 +21,7 @@ import {AppIcon} from '../components/app-icon';
 import {customerAppLinkDestination,customerAppLinkTask} from '../navigation/customer-app-link';
 export default function BusinessAccount(){
  const account=useAccount(),workspace=account.session?.user.selectedBusinessWorkspace,params=useLocalSearchParams<{workspace?:string;view?:string}>();
- if(account.busy)return <Page><LoadingSpinner/></Page>;
+ if(account.busy)return <Page><LoadingSkeleton layout="detail"/></Page>;
  if(!account.session)return <Redirect href="/account"/>;
  const hasTask=params.workspace!==undefined||params.view!==undefined;
  if(hasTask){
@@ -79,12 +80,12 @@ function Account({workspaceId,initialTask=''}:{workspaceId:string;initialTask?:'
  return <Page>{task?<WorkspaceTaskHeader title={t(labels[task]||'Account')} backMessage={fromTeam?'Team':'Back to account'} hardwareBack disabled={taskLocked} onBack={()=>{if(taskLock.current)return;if(initialTask==='DOCUMENTS'&&task==='DOCUMENTS')router.setParams({view:undefined});setTask(fromTeam?'TEAM':'');setMember(null);setError('');}}/>:<><Title message="Account"/>{identity?<View style={styles.profile}>
     <View style={styles.profileIcon}><AppIcon name="profile" size={22} color={palette.blue}/></View>
     <View style={styles.profileIdentity}>
-     <Text style={styles.profileKind}>{t(identity.kind==='BROKER'?'Freight broker':identity.kind==='SHIPPER'?'Enterprise':'Receiver')}</Text>
+     <Text style={styles.profileKind}>{t(identity.kind==='BROKER'?'Logistics provider':identity.kind==='SHIPPER'?'Business workspace':'Receiver')}</Text>
      <Text accessibilityRole="header" style={styles.profileName}>{identity.name}</Text>
      <Text style={styles.note}>@{identity.handle}{identity.city?' · '+identity.city:''}</Text>
     </View>
    </View>:null}</>}
-  <ErrorText message={error||query.error||invalid}/>{query.loading&&<LoadingSpinner/>}
+  <ErrorText message={error||query.error||invalid}/>{query.loading&&!query.data&&<LoadingSkeleton/>}
   {!task&&<>
    {actionGroups.map(group=><View key={group.id} testID={`business-account-group-${group.id}`} style={styles.actionGroup}>
     <View style={styles.actionGroupHeading}><AppIcon name={group.icon} color={palette.blue}/><Text accessibilityRole="header" style={styles.actionGroupTitle}>{t(group.title)}</Text></View>
@@ -92,7 +93,7 @@ function Account({workspaceId,initialTask=''}:{workspaceId:string;initialTask?:'
     {group.signOut&&<Button secondary message="Sign out" onPress={()=>{void account.signOut().then(()=>router.replace('/account')).catch(error=>setError(error instanceof Error?error.message:t('Could not confirm sign out. Please try again.')));}}/>}
    </View>)}
   </>}
-  {task==='PERSONAL'&&<><AccountDetails embedded/><ExampleVisibilitySetting/></>}
+  {task==='PERSONAL'&&<><AccountDetails embedded/><ExampleVisibilitySetting/><PracticeLink/></>}
   {task==='SECURITY'&&<AccountSecurity embedded/>}
   {data&&task==='DETAILS'&&<BusinessDetails data={data} onChanged={changed} onLock={onTaskLock}/>}
   {data&&task==='DOCUMENTS'&&data.workspace.permissions.owner&&<BusinessDocuments workspaceId={workspaceId} canManage verificationRequired={['BROKER','SHIPPER'].includes(data.workspace.kind)}/>}
@@ -113,7 +114,7 @@ function useCommand(data:BusinessWorkspaceDirectory,onChanged:WorkspaceReadback,
     const result=await account.request(`/api/business-workspaces/${data.workspace.id}`,{...input,expectedVersion:data.workspace.version}) as {action?:unknown;workspaceId?:string;version?:number;delivery?:string};
     if(!result||result.action!==input.action||result.workspaceId!==data.workspace.id||result.version!==data.workspace.version+1)throw TypeError();
     setSaved(true);checkpoint.current=true;
-    if(result.delivery==='FAILED'){setError(t('Invitation saved, but email delivery failed. Use Resend.'));return;}
+    if(result.delivery==='FAILED'){setError(t('Invitation saved, but email delivery failed. Use Resend invitation.'));return;}
    }
    const confirmed=await onChanged(input.action,saved||!conflict);
    if(confirmed)checkpoint.current=false;
@@ -140,7 +141,7 @@ function Team({data,onInvite,onEdit,onTransfer,onChanged,onLock}:{onLock?:(value
   try{
    const result=await account.request(`/api/business-workspaces/${data.workspace.id}`,{action,invitationId:id,...(action==='REVOKE_INVITATION'?{expectedVersion:data.workspace.version}:{})}) as {invitationId?:string;action?:string;workspaceId?:string;version?:number;delivery?:string};
    if(action==='REVOKE_INVITATION'?(result?.action!==action||result.workspaceId!==data.workspace.id||result.version!==data.workspace.version+1):result?.invitationId!==id)throw TypeError();
-   if(result.delivery==='FAILED')throw Error(t('Invitation saved, but email delivery failed. Use Resend.'));
+   if(result.delivery==='FAILED')throw Error(t('Invitation saved, but email delivery failed. Use Resend invitation.'));
    if(!await onChanged()){pending=true;setNeedsRead(true);setError(t('Your change was saved. Reload to see the latest details.'));}
   }catch(error){
    const uncertain=error instanceof TypeError||error instanceof ApiError&&([0,408,409].includes(error.status)||error.status>=500);
@@ -150,9 +151,9 @@ function Team({data,onInvite,onEdit,onTransfer,onChanged,onLock}:{onLock?:(value
  }
  const locked=busy||needsRead;
  return <><View style={styles.teamHeading}><Button message="Invite teammate" disabled={locked} onPress={onInvite}/></View><ErrorText message={error}/>{needsRead&&<Button secondary message="Refresh" busy={busy} onPress={()=>{void refreshTeam();}}/>}
-  {data.members.map(member=>{const editable=!member.erased&&member.userId!==account.session!.user.id&&member.role!=='OWNER'&&(data.workspace.permissions.owner||member.role==='STAFF');return <View key={member.userId} style={styles.member}><View style={{flex:1,gap:4,minWidth:0}}><Text style={styles.name}>{member.erased?t('Former team member'):member.firstName}</Text><Text style={styles.note}>{member.email||''}</Text><Text style={styles.note}>{t(member.role==='OWNER'?'Owner':member.role==='ADMIN'?'Workspace admin':'Team member')} · {t(member.active?'Active':'Suspended')}</Text><Text style={styles.note}>{[member.capacity?t('Capacity'):null,member.tracking?t('Tracking'):null].filter(Boolean).join(' · ')||t('No map or shipment access')}</Text></View>{editable&&<Button secondary message="Manage" disabled={locked} onPress={()=>onEdit(member)}/>}</View>;})}
+  {data.members.map(member=>{const editable=!member.erased&&member.userId!==account.session!.user.id&&member.role!=='OWNER'&&(data.workspace.permissions.owner||member.role==='STAFF');return <View key={member.userId} style={styles.member}><View style={{flex:1,gap:4,minWidth:0}}><Text style={styles.name}>{member.erased?t('Former team member'):member.firstName}</Text><Text style={styles.note}>{member.email||''}</Text><Text style={styles.note}>{t(member.role==='OWNER'?'Owner':member.role==='ADMIN'?'Workspace admin':'Team member')} · {t(member.active?'Active':'Suspended')}</Text><Text style={styles.note}>{[member.capacity?t('Capacity'):null,member.tracking?t('Tracking'):null].filter(Boolean).join(' · ')||t('No map or shipment access')}</Text></View>{editable&&<Button secondary message="Edit access" disabled={locked} onPress={()=>onEdit(member)}/>}</View>;})}
   {data.invitations.length>0&&<Text style={styles.subheading}>{t('Invitations')}</Text>}
-  {data.invitations.map(invitation=><View key={invitation.id} style={styles.member}><View style={{flex:1,gap:7,minWidth:0}}><Text style={styles.name}>{invitation.email}</Text><Text style={styles.note}>{t(invitation.role==='ADMIN'?'Workspace admin':'Team member')} · {t(invitation.status==='EXPIRED'?'Expired':'Pending')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{invitation.status!=='EXPIRED'&&(data.workspace.permissions.owner||invitation.role==='STAFF')&&<><Button secondary message="Resend" disabled={locked} onPress={()=>{void manageInvitation(invitation.id,'RESEND_INVITATION');}}/><Button secondary message="Remove" disabled={locked} onPress={()=>{void manageInvitation(invitation.id,'REVOKE_INVITATION');}}/></>}</View></View></View>)}
+  {data.invitations.map(invitation=><View key={invitation.id} style={styles.member}><View style={{flex:1,gap:7,minWidth:0}}><Text style={styles.name}>{invitation.email}</Text><Text style={styles.note}>{t(invitation.role==='ADMIN'?'Workspace admin':'Team member')} · {t(invitation.status==='EXPIRED'?'Expired':'Pending')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{invitation.status!=='EXPIRED'&&(data.workspace.permissions.owner||invitation.role==='STAFF')&&<><Button secondary message="Resend invitation" disabled={locked} onPress={()=>{void manageInvitation(invitation.id,'RESEND_INVITATION');}}/><Button secondary message="Revoke invitation" disabled={locked} onPress={()=>{void manageInvitation(invitation.id,'REVOKE_INVITATION');}}/></>}</View></View></View>)}
   {data.workspace.permissions.owner&&!locked&&<WorkspaceAction message="Transfer ownership" icon="shield" onPress={onTransfer}/>}
  </>;
 }
@@ -180,7 +181,7 @@ function BusinessDetails({data,onChanged,onLock}:{onLock?:(value:boolean)=>void;
  const editing=baseline!==null&&!stale&&data.workspace.permissions.team,archiving=archiveRequested&&data.workspace.permissions.owner;
  const locked=operation.busy||operation.saved;
  return <>
-  {!editing&&!archiving?<><WorkspaceFact message="Account name" value={data.workspace.name}/><WorkspaceFact message="Handle" value={`@${data.workspace.handle}`}/><WorkspaceFact message="Office city" value={savedCity.label}/>{edit==='REVIEW'&&<ErrorText message="Workspace details changed while you were editing. Review the latest details and reopen the form."/>}{data.workspace.permissions.team&&<Button secondary message="Edit workspace details" onPress={()=>setEdit({name:data.workspace.name,city:savedCity})}/>}</>:archiving?<><Copy message="This workspace will stop receiving shared Capacity and Tracking. Its team will lose workspace access. Existing history is retained."/><ErrorText message={operation.error}/><Button message={operation.saved?'Refresh':'Archive workspace'} busy={operation.busy} onPress={()=>{void operation.command({action:'ARCHIVE'});}}/><Button secondary message="Cancel" disabled={locked} onPress={()=>setArchiving(false)}/></>:<BusinessDetailsEditor data={data} savedCity={savedCity} onChanged={onChanged} onLock={onLock} onCancel={()=>setEdit(null)}/>}
+  {!editing&&!archiving?<><WorkspaceFact message="Business name" value={data.workspace.name}/><WorkspaceFact message="Business username" value={`@${data.workspace.handle}`}/><WorkspaceFact message="Office city" value={savedCity.label}/>{edit==='REVIEW'&&<ErrorText message="Workspace details changed while you were editing. Review the latest details and reopen the form."/>}{data.workspace.permissions.team&&<Button secondary message="Edit workspace details" onPress={()=>setEdit({name:data.workspace.name,city:savedCity})}/>}</>:archiving?<><Copy message="This workspace will stop receiving shared Capacity and Tracking. Its team will lose workspace access. Existing history is retained."/><ErrorText message={operation.error}/><Button message={operation.saved?'Refresh':'Archive workspace'} busy={operation.busy} onPress={()=>{void operation.command({action:'ARCHIVE'});}}/><Button secondary message="Cancel" disabled={locked} onPress={()=>setArchiving(false)}/></>:<BusinessDetailsEditor data={data} savedCity={savedCity} onChanged={onChanged} onLock={onLock} onCancel={()=>setEdit(null)}/>}
   {!editing&&!archiving&&data.workspace.permissions.owner&&<NetworkVisibility workspaceId={data.workspace.id}/>}
   {!editing&&!archiving&&<BusinessDocuments workspaceId={data.workspace.id} canManage={data.workspace.permissions.owner} verificationRequired={['BROKER','SHIPPER'].includes(data.workspace.kind)} summary/>}
   {data.workspace.permissions.owner&&!editing&&!archiving&&<Button secondary message="Archive workspace" onPress={()=>setArchiving(true)}/>}
@@ -194,7 +195,7 @@ function BusinessDetailsEditor({data,savedCity,onChanged,onCancel,onLock}:{onLoc
   void operation.command({action:'UPDATE_DETAILS',name,...(changed?{cityPlaceRef:city.placeRef||null}:{})});
  }
  return <>
-   <Field message="Account name" value={name} onChangeText={setName} maxLength={100} editable={!locked}/>
+   <Field message="Business name" value={name} onChangeText={setName} maxLength={100} editable={!locked}/>
    <PlacePicker label="Office city" scope="city" value={city} onChange={setCity} disabled={locked}/>
    {Boolean(city.label)&&<Button secondary compact message="Clear" disabled={locked} onPress={()=>setCity(emptyPlace())}/>}
    <ErrorText message={operation.error}/><Button message={operation.saved?'Refresh':'Save changes'} busy={operation.busy} onPress={saveDetails}/><Button secondary message="Cancel" disabled={locked} onPress={onCancel}/>
@@ -211,7 +212,7 @@ function NetworkVisibility({workspaceId}:{workspaceId:string}){
   }catch(problem){setError(problem instanceof Error?problem.message:t('Could not save this setting. Try again.'));}
   finally{lock.current=false;setBusy(false);}
  }
- return <View style={styles.networkVisibility}><View style={styles.row}><Text style={[styles.name,{flex:1}]}>{t('Show network size in Network')}</Text><Switch accessibilityLabel={t('Show network size in Network')} value={value?.visible||false} disabled={!value||busy} onValueChange={next=>{void change(next);}}/></View><Copy message="Signed-in accounts see a vehicle count, never your connections or vehicle list."/><ErrorText message={error||query.error}/>{!!(query.error||error)&&<Button secondary message="Refresh" onPress={()=>{void query.reload();}}/>}</View>;
+ return <View style={styles.networkVisibility}><View style={styles.row}><Text style={[styles.name,{flex:1}]}>{t('Show the number of vehicles in your network')}</Text><Switch accessibilityLabel={t('Show the number of vehicles in your network')} value={value?.visible||false} disabled={!value||busy} onValueChange={next=>{void change(next);}}/></View><Copy message="Signed-in accounts see a vehicle count, never your connections or vehicle list."/><ErrorText message={error||query.error}/>{!!(query.error||error)&&<Button secondary message="Refresh" onPress={()=>{void query.reload();}}/>}</View>;
 }
 function Transfer({data,onChanged,onLock}:{onLock?:(value:boolean)=>void;data:BusinessWorkspaceDirectory;onChanged:WorkspaceReadback}){
  const account=useAccount(),[selected,setSelected]=useState(''),operation=useCommand(data,onChanged,onLock);

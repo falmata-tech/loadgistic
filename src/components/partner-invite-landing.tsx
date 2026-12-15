@@ -1,5 +1,7 @@
 'use client';
 
+import {SurfaceSkeleton} from './loading-state';
+
 import Link from 'next/link';
 import React from 'react';
 import type {InviteCompletion,InvitePreview,InviteResult,InviteSender} from '@/lib/partner-invite-contract';
@@ -55,15 +57,15 @@ export function PartnerInviteLanding({signedIn,providerAvailable,activeWorkspace
  if(result){
   const destination=result.workspace?partnerInviteNetworkDestination(result.workspace.id,activeWorkspaceId):null;
   return <div className="stack"><p role="status"><Text message={result.outcome.status==='ACCEPTED'?'Connected':'Request sent'}/>{result.workspace&&<> · <strong>{result.workspace.name}</strong></>}</p>
-   <Link className="button" href={destination?.href||'/app/network'}><Text message={destination?.switchWorkspace?'Switch workspace':'Open Network'}/></Link></div>;
+   <Link className="button" href={destination?.href||'/app/network'}><Text message={destination?.switchWorkspace?'Switch workspace':'Manage partners'}/></Link></div>;
  }
  const audience=invite?.preview.audience;
  return <div className="stack">
-  {loading&&<p role="status"><Text message="Loading…"/></p>}
+  {loading&&<SurfaceSkeleton kind="form" compact label="Loading…"/>}
   {error&&<p role="alert"><Text message={error}/></p>}
   {!loading&&previewRetry&&<button type="button" className="button" onClick={()=>setPreviewAttempt((attempt:number)=>attempt+1)}><Text message="Retry"/></button>}
   {invite&&<>
-   <p><Text message={audience==='BUSINESS'?'A transporter invited you to connect.':'A shipper or broker invited you to connect.'}/></p>
+   <p><Text message={audience==='BUSINESS'?'A transporter invited you to connect.':'A business invited you to connect.'}/></p>
    {!signedIn?<div className="actions"><Link className="button" href="/login?from=partner-invite"><Text message="Sign in"/></Link><Link className="button secondary" href={`/signup?audience=${audience}`}><Text message="Sign up"/></Link></div>:
     audience==='BUSINESS'&&!workspaces.length?<Link className="button" href="/workspaces?start=business"><Text message="Set up a business account"/></Link>:
     audience==='PROVIDER'&&!providerAvailable?<Link className="button" href="/workspaces"><Text message="Set up your transporter workspace"/></Link>:<>

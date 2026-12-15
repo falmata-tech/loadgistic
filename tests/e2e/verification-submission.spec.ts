@@ -1,10 +1,48 @@
 import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 import {test,expect} from './browser-test';
 import {auditDeleteVehicles,auditFleetProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 
 test.use({trace:'off',screenshot:'off'});
+
+test('verification history offers a bounded page and keeps the next page in the address',async({page},info)=>{
+  test.setTimeout(90000);
+  const db=localAuditService();
+  const owner=await auditFleetProvider(db,'verification-history');
+  const records=Array.from({length:12},(_,n)=>({id:randomUUID(),subject_type:'ORGANIZATION',subject_id:owner.organization_id,
+    submitted_by:owner.id,submitted_at:new Date(Date.UTC(2026,11,1,10,n)).toISOString(),verification_type:'BUSINESS_LICENSE',
+    document_name:`Synthetic history ${owner.suffix} ${n+1}`,original_name:'synthetic-history.pdf',mime_type:'application/pdf',
+    storage_path:`supabase://verification/verification/synthetic-history-${owner.suffix}-${n+1}.pdf`,status:'REJECTED'}));
+  let logout:(()=>Promise<unknown>)|undefined;
+  try {
+    checked(await db.from('verification_requests').insert(records));
+    logout=await localSupportLogin(page,owner.id);
+    await page.goto('/app/verification?view=history',{waitUntil:'domcontentloaded'});
+    await expect(page.getByRole('heading',{name:'Request history'})).toBeVisible({timeout:30000});
+    const list=page.locator('.verification-history');
+    await expect(list.locator('.request-history-row')).toHaveCount(10);
+    await expect(list.locator('.request-history-row').first()).toContainText(records.at(-1)!.document_name);
+    const pages=page.getByRole('navigation',{name:'Results pages'});
+    await pages.getByRole('link',{name:'Next page'}).click();
+    await expect(page).toHaveURL(/requestPage=2/, {timeout:30000});
+    await expect(list.locator('.request-history-row')).toHaveCount(2,{timeout:30000});
+    await expect(list.getByText(records[0].document_name,{exact:true})).toBeVisible();
+    await expect(list.getByText(records[2].document_name,{exact:true})).toHaveCount(0);
+    await expect(list.getByRole('link',{name:'Open document'}).last()).toHaveAttribute('href',`/api/files/verification/${records[0].id}`);
+    await page.screenshot({path:info.outputPath('verification-history-second-page.png')});
+    await page.goBack({waitUntil:'domcontentloaded'});
+    await expect(list.locator('.request-history-row')).toHaveCount(10,{timeout:30000});
+  }finally{
+    try{await logout?.();}finally{
+      checked(await db.from('verification_requests').delete().eq('submitted_by',owner.id).in('id',records.map(record=>record.id)));
+      checked(await db.from('audit_logs').delete().eq('actor_user_id',owner.id));
+      checked(await db.auth.admin.deleteUser(owner.id));
+      checked(await db.from('organizations').delete().eq('id',owner.organization_id));
+    }
+  }
+});
 
 test('verification keeps a rejected document with its subject and clears it on target changes',async({page},info)=>{
   test.setTimeout(90000);
@@ -27,9 +65,9 @@ test('verification keeps a rejected document with its subject and clears it on t
     await page.goto('/app/verification?view=submit');
     const form=page.locator('form[action="/api/verifications"]');
     const subject=form.getByLabel('Profile, driver, or vehicle');
-    const type=form.getByLabel('Verification type');
+    const type=form.getByLabel('Document type');
     const title=form.getByLabel('Document name');
-    const upload=form.getByLabel('Verification document');
+    const upload=form.getByLabel('Document file');
     const submit=form.getByRole('button',{name:'Submit for review',exact:true});
     await expect(subject).toBeEnabled();
     await subject.selectOption(`ORGANIZATION:${owner.organization_id}`);
@@ -47,7 +85,11 @@ test('verification keeps a rejected document with its subject and clears it on t
     await type.selectOption('VEHICLE_OWNERSHIP');
     await title.fill(name);
     await upload.setInputFiles(invalid);
-    await submit.click();
+    const [rejected]=await Promise.all([
+      page.waitForResponse(response=>new URL(response.url()).pathname==='/api/verifications'&&response.request().method()==='POST'),
+      submit.click(),
+    ]);
+    expect(rejected.status()).toBe(400);
     await expect(form.getByRole('alert')).toHaveText('The file contents do not match the selected file type.');
     await expect(form.getByRole('alert')).toBeInViewport({ratio:1});
     await expect(title).toHaveValue(name);

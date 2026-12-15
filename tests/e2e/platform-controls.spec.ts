@@ -45,10 +45,14 @@ test('Featured automatic selection can be switched off and prepared without losi
     const trucks=page.locator('.featured-truck-tile');
     await expect(trucks.first()).toBeVisible();
     expect(await trucks.count()).toBeLessThanOrEqual(8);
-    await expect(trucks.first().locator('.featured-card-details > small').first()).toHaveText('Transport Provider');
+    const transporterKind=trucks.first().locator('.featured-card-details > small').first();
+    await expect(transporterKind).toHaveText(/^(Multi Fleet Operator|Single Owner Operator|Self-Managed Driver)$/);
+    const selectedKind=await transporterKind.textContent()??'';
     await trucks.first().click();
-    await expect(page.locator('.featured-truck-dialog')).toBeVisible();
-    await expect(page.locator('.featured-truck-dialog').getByRole('link',{name:'Transporter profile'})).toBeVisible();
+    const detail=page.locator('.featured-truck-dialog');
+    await expect(detail).toBeVisible();
+    await expect(detail.locator('.featured-truck-dialog-copy > small')).toHaveText(selectedKind);
+    await expect(detail.getByRole('link',{name:'Transporter profile'})).toBeVisible();
   }finally{
     await page.goto('/admin/featured');
     await page.getByRole('button',{name:'Selection settings',exact:true}).click();

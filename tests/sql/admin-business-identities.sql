@@ -9,7 +9,12 @@ begin
  values(person,'business-member-'||person||'@example.test',now(),'{"full_name":"Synthetic business member"}');
  update public.profiles set role='SHIPPER',active=true where id=person;
  for i in 1..6 loop
-  w:=public.business_workspace_create(person,jsonb_build_object('kind','SHIPPER','name','Synthetic business '||i,'handle','member-'||person||'-'||i));
+  w:=public.business_workspace_create(person,jsonb_build_object('kind','BROKER','name','Synthetic business '||i,'handle','member-'||person||'-'||i));
+  -- Reconstruct this disposable pre-350 membership; retired signup is not a fixture API.
+  update public.business_workspaces b set kind='SHIPPER'
+   where b.id=(w->>'id')::uuid and b.handle='member-'||person||'-'||i
+    and public.business_workspace_permission(person,b.id,'OWNER');
+  if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
  end loop;
  result:=public.admin_account_businesses(administrator,person,1);
  if result->>'total'<>'6' or result->>'pageCount'<>'2' or jsonb_array_length(result->'items')<>5 then raise exception 'BUSINESS_ACCOUNT_PAGING_FAILED';end if;

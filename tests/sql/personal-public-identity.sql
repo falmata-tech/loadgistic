@@ -75,7 +75,7 @@ begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'identity-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Identity broker','handle','identity-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Identity broker','handle','identity-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_actor;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

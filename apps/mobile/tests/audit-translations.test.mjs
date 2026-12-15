@@ -4,7 +4,7 @@ import {auditTranslationSources} from '../scripts/audit-translations.mjs';
 
 const source=`
 <>
- <LoadingSpinner accessibilityLabel="Loading the fleet" />
+ <LoadingSkeleton accessibilityLabel="Loading the fleet" />
  <Switch accessibilityLabel={ready ? 'Enable sharing' : 'Disable sharing'} />
  <LoadingSpinner accessibilityLabel={shipment.name} />
  <Switch accessibilityLabel={userLabel} />
@@ -17,7 +17,7 @@ const translated={
  so:{'Loading the fleet':'Gaadiidka waa la soo furayaa','Enable sharing':'Oggolow wadaagidda','Disable sharing':'Jooji wadaagidda'},
 };
 
-test('strict native translation audit inventories fixed spinner and switch labels, but excludes dynamic content',()=>{
+test('strict native translation audit inventories fixed loading and switch labels, but excludes dynamic content',()=>{
  const complete=auditTranslationSources(sources,translated,{strict:true});
  assert.equal(complete.exitCode,0);
  assert.equal(complete.report.messages,3);

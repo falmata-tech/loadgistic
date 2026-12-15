@@ -75,7 +75,7 @@ function rebaseFixtureRow(row){
 const rebasedTables=Object.fromEntries(Object.entries(pilotTables)
   .map(([table,rows])=>[table,Array.isArray(rows)?rows.map(rebaseFixtureRow):[]]));
 const authorityManifest=JSON.parse(fs.readFileSync(path.join(process.cwd(),'resources','fixtures','provider-authority.json'),'utf8'));
-const authorityPlan=prepareProviderAuthorityFixtures({...fixtureDocument,tables:rebasedTables},authorityManifest);
+const authorityPlan=prepareProviderAuthorityFixtures({...fixtureDocument,tables:rebasedTables},authorityManifest,{reviewEveryVehicle:true});
 const fixtureTables=authorityPlan.tables;
 for(const page of fixtureTables.company_pages||[]){
   page.cover_video_id??=exampleCover.id;

@@ -27,7 +27,8 @@ function officeCity(row){
 export function businessCreation(input){
  const row=object(input,['name','handle','kind','city','cityPlaceRef']);
  const handle=text(row.handle,3,60).toLowerCase();
- if(!/^[a-z0-9][a-z0-9_-]{2,59}$/.test(handle)||!['BROKER','SHIPPER'].includes(row.kind))throw new BusinessWorkspaceError('INVALID_BUSINESS_INPUT');
+ if(['SHIPPER','RECEIVER'].includes(row.kind))throw new BusinessWorkspaceError('LOGISTICS_PROVIDER_SIGNUP_ONLY');
+ if(!/^[a-z0-9][a-z0-9_-]{2,59}$/.test(handle)||!['LOGISTICS_PROVIDER','BROKER'].includes(row.kind))throw new BusinessWorkspaceError('INVALID_BUSINESS_INPUT');
  return {name:text(row.name,2,100),handle,kind:row.kind,...('cityPlaceRef' in row||'city' in row?officeCity(row):{city:null})};
 }
 export function businessCommand(input){

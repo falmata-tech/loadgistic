@@ -99,6 +99,55 @@ test('web scoped regular routes save update remove and discard drafts across two
   stage='COMPLETE';
  }finally{console.log(`REGULAR_WORKFLOW stage=${stage} elapsed_ms=${Date.now()-started}`);await data.cleanup();}
 });
+test('web preferred area saves and removes the exact assigned coverage',async({page},info)=>{
+ test.skip(info.project.name!=='desktop-chromium','The selected vehicle area is checked once in the desktop workspace.');
+ test.setTimeout(120_000);
+ const data=await fixture('web-preferred-area');
+ try{
+  await auditLogin(page,data.owner.email,`/app/fleet/${data.a.vehicleId}`);
+  let dialog=await openWeb(page,data.a,false);
+  await dialog.getByRole('button',{name:/^Preferred area/}).click();
+  dialog=page.getByRole('dialog',{name:'Preferred area',exact:true});
+  await expect(dialog.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  dialog=await openWeb(page,data.a,false);
+  await expect(dialog.getByRole('button',{name:/^Preferred route/})).toHaveAttribute('aria-pressed','true');
+  await dialog.getByRole('button',{name:/^Preferred area/}).click();
+  dialog=page.getByRole('dialog',{name:'Preferred area',exact:true});
+  const places=[['Area center','Addis Ababa'],['Surrounding city 1','Holeta'],['Surrounding city 2','Sebeta'],['Surrounding city 3','Bishoftu'],['Surrounding city 4','Sululta']];
+  await dialog.getByRole('button',{name:'Add city',exact:true}).click();
+  for(const [label,city] of places){
+   await dialog.getByRole('combobox',{name:label,exact:true}).fill(city);
+   await dialog.getByRole('option',{name:new RegExp(`^${city},`,'i')}).first().click();
+  }
+  const centerRef=await dialog.locator('input[name="areaCenterPlaceRef"]').inputValue();
+  const boundaryRefs=await dialog.locator('input[name="areaBoundaryPlaceRef"]').evaluateAll(inputs=>inputs.map(input=>(input as HTMLInputElement).value));
+  expect(centerRef).toBeTruthy();
+  expect(boundaryRefs.filter(Boolean)).toHaveLength(4);
+  await page.screenshot({path:info.outputPath('preferred-area-draft.png'),scale:'css'});
+  await webSave(page,dialog);
+  await expect(dialog).toHaveCount(0);
+  const saved=await data.ownRoute();
+  expect(saved).toMatchObject({assigned_vehicle_id:data.a.vehicleId,assigned_driver_user_id:data.a.driverId,geometry:'RADIUS',area_center_place_ref:centerRef,area_center_label:'Addis Ababa, Ethiopia'});
+  expect(saved.area_boundary_json.map((point:{place_ref:string})=>point.place_ref)).toEqual(boundaryRefs);
+  await data.preserved();
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'Edit preferred area: Area',exact:true}).click();
+  dialog=page.getByRole('dialog',{name:'Preferred area',exact:true});
+  await expect(dialog.getByRole('combobox',{name:'Surrounding city 4',exact:true})).toHaveValue(/Sululta/);
+  await page.screenshot({path:info.outputPath('preferred-area-saved-readback.png'),scale:'css'});
+  const removed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/corridors'&&response.request().method()==='POST');
+  await dialog.getByRole('button',{name:'Remove preferred area',exact:true}).click();
+  expect(await (await removed).json()).toEqual({ok:true});
+  await expect(dialog.getByRole('button',{name:'Remove preferred area',exact:true})).toHaveCount(0);
+  expect(await data.ownRoute()).toBeNull();
+  await data.preserved();
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  dialog=await openWeb(page,data.a,false);
+  await expect(dialog.getByRole('heading',{name:'Preferred route',exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:/^Preferred route/})).toHaveAttribute('aria-pressed','true');
+ }finally{await data.cleanup();}
+});
 async function nativeChoose(page:Page,index:number,name:string){
  await page.getByText(`Route city ${index}`,{exact:true}).locator('..').getByRole('button').click();await page.getByLabel('Search cities',{exact:true}).fill(name);await page.getByRole('button',{name:new RegExp(`^${name},`)}).first().click();await expect(page.getByLabel('Search cities',{exact:true})).toHaveCount(0);
 }
@@ -121,7 +170,7 @@ test('Expo selected fleet corridor route saves updates removes without changing 
   };
   const openVehicle=async(id:string)=>{await vehicle(id).click();await expect(page.getByRole('button',{name:'Back to vehicles',exact:true})).toBeVisible();await expect(page.getByRole('tab',{name:'Capacity',exact:true})).toHaveAttribute('aria-selected','true');};
   const backToVehicles=async()=>{await page.getByRole('button',{name:'Back to vehicles',exact:true}).click();};
-  const reopenRoutes=async()=>{const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/regular-service'&&response.request().method()==='GET');await expect(page.getByRole('button',{name:'Update preferred coverage',exact:true})).toBeVisible();await page.getByRole('button',{name:'Update preferred coverage',exact:true}).click();expect((await loaded).ok()).toBe(true);await expect(page.getByRole('dialog').getByRole('progressbar')).toHaveCount(0,{timeout:30000});};
+  const reopenRoutes=async()=>{const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/regular-service'&&response.request().method()==='GET');await expect(page.getByRole('button',{name:'Update preferred coverage',exact:true})).toBeVisible();await page.getByRole('button',{name:'Update preferred coverage',exact:true}).click();expect((await loaded).ok()).toBe(true);await expect(page.getByRole('dialog').getByRole('button',{name:/^(?:Edit|Save) preferred (?:route|area)$/,exact:true})).toBeVisible({timeout:30000});};
   await openVehicle(data.a.vehicleId);
   const scoped=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/mobile/regular-service'&&url.searchParams.get('vehicleId')===data.a.vehicleId&&url.searchParams.get('expectedDriverId')===data.a.driverId;});await page.getByRole('button',{name:'Update preferred coverage',exact:true}).click();expect((await scoped).ok()).toBe(true);await expect(page.getByRole('button',{name:'Save preferred route',exact:true})).toBeVisible({timeout:30_000});await expect(page.getByRole('button',{name:'Remove preferred route',exact:true})).toHaveCount(0);
   await nativeChoose(page,1,'Addis Ababa');await nativeChoose(page,2,'Dire Dawa');expect(await nativeSave(page)).toMatchObject({vehicleId:data.a.vehicleId,expectedDriverId:data.a.driverId});await reopenRoutes();await expect(page.getByRole('button',{name:'Edit preferred route',exact:true})).toBeVisible();expect((await data.ownRoute()).route_points_json.map((row:{label:string})=>row.label.split(',')[0])).toEqual(['Addis Ababa','Dire Dawa']);await data.preserved();

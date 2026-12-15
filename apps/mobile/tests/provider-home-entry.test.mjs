@@ -1,8 +1,9 @@
 import {businessTrackingListQuery,networkTrackingOrigin} from '../../../src/lib/tracking-sessions/network-origin.js';
 import {nativeNetworkDestination,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
-import {customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
+import {customerAppLinkTask,customerAppLinkDestination,customerAppLinkHref,customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
 import {trackingSessionId} from '../../../src/lib/tracking-sessions/contracts.ts';
 import {networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
+import {transporterKindLabel} from '../../../src/lib/transporter-kind.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -13,6 +14,7 @@ import {providerHomeTab,providerHomeTabs} from '../../../src/lib/provider-worksp
 import {signupBenefits} from '../../../src/lib/platform-copy.js';
 import {parseConnectionsPage} from '../src/api/connections.ts';
 import {ApiError} from '../src/api/response.ts';
+import {supportHistoryPage} from '../src/api/support.ts';
 
 // Execute the actual entry, Home and shell handlers. Native hosts, session and
 // transport are bounded ports; installed workflows and authorization remain
@@ -31,8 +33,8 @@ function runtime({session=provider(),params={},path='/account',busy=false}={}){
  const React={createElement:(type,props,...children)=>({type,key:props?.key,props:{...props,children:children.flat(Infinity)}}),Fragment:'Fragment'};
  const calls=[],account={session,busy,error:'',request:async()=>({}),requestCode:async()=>'synthetic-handoff',verifyCode:async()=>account.session};
  const router={push:href=>calls.push({method:'push',href}),navigate:href=>calls.push({method:'navigate',href}),replace:href=>calls.push({method:'replace',href}),setParams:next=>{calls.push({method:'setParams',params:next});Object.assign(params,next);},canGoBack:()=>false};
- const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TrackingDetailTask','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
- const common={ApiError,BusinessPartners:'BusinessPartners',BusinessDocuments:'BusinessDocuments',PartnerInviteActions:'PartnerInviteActions',businessTrackingListQuery,networkTrackingOrigin,customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage,withNetworkReturn,nativeNetworkDestination,nativePartnersHref,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
+ const hosts=Object.fromEntries(['View','Text','Pressable','Image','ScrollView','Modal','SafeAreaView','StatusBar','AppIcon','Button','Field','ErrorText','LoadingSpinner','LoadingSkeleton','Page','Copy','Title','Card','Switch','Redirect','WorkspaceTabs','WorkspaceTaskPane','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TrackingDetailTask','ChatUpdatesButton','ExternalButton','ActionLink','AppLink'].map(name=>[name,name]));
+ const common={PracticeEntry:'PracticeEntry',PracticeLink:'PracticeLink',ApiError,BusinessPartners:'BusinessPartners',BusinessDocuments:'BusinessDocuments',PartnerInviteActions:'PartnerInviteActions',businessTrackingListQuery,networkTrackingOrigin,customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage,supportHistoryPage,withNetworkReturn,nativeNetworkDestination,nativePartnersHref,networkPartnersIntent,React,...hooks,...hosts,...navigation,...discovery,providerHomeTab,providerHomeTabs,signupBenefits,router,require:()=>0,
   useAccount:()=>account,useFocusEffect(){},useTrackingActivityOpen(){},TrackingActivityButton:'TrackingActivityButton',useLocalSearchParams:()=>params,useGlobalSearchParams:()=>params,usePathname:()=>path,useLanguage:()=>({t:message=>message}),useAccountQuery:()=>({data:null}),
   StyleSheet:{create:value=>value,absoluteFill:{}},Keyboard:{dismiss(){},addListener:()=>({remove(){}})},palette:{ink:'#0b1d3a'},
   languages:[],BackgroundNoticeLayout:{},navigationHeaderEdges:()=>['top'],blockChatReading(){},useChatUpdates:()=>({unreadCount:0,open(){}}),
@@ -165,7 +167,7 @@ test('providers and drivers find shippers and brokers from their own Manage part
    find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);
    assert.equal(tabs().value,'CONNECTIONS');
   }else assert.equal(invites(),undefined);
-  assert.equal(tabs().items.find(item=>item.id==='FIND').message,'Shippers & brokers');
+  assert.equal(tabs().items.find(item=>item.id==='FIND').message,'Business partners');
   tabs().onChange('FIND');tree=view.render(screen);
   const directory=find(tree,'BusinessDirectory');
   assert.equal(directory.props.active,true);
@@ -271,6 +273,7 @@ test('Expo Team access refreshes a failed mutation without sending it again and 
  const render=()=>view.render(SharingDialog,props);
  const action=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
  render();await settle();let tree=render();
+ assert.ok(find(tree,'Copy',node=>node.props.message==='No workspace available for sharing.'));
  action(tree,'Remove viewer').props.onPress();await settle();tree=render();
  assert.equal(action(tree,'Remove viewer').props.disabled,true);
  assert.deepEqual([reads,writes],[1,1]);
@@ -289,7 +292,7 @@ test('native connections clear previously available partner actions on permissio
  let focus,denied=false,reads=0;
  class ApiError extends Error { constructor(){super('Connections unavailable');this.status=403;} }
  view.account.request=async path=>{
-  assert.equal(path,'/api/account-connections?page=1');
+  assert.equal(path,'/api/account-connections?page=1&transporterModel=1');
   reads++;if(denied)throw new ApiError();
   return {page:1,pageCount:1,pageSize:8,total:1,items:[{
    id:truck,account:{kind:'ORGANIZATION',id:truck,name:'Fleet partner',handle:'fleet',managerName:null,city:null},
@@ -297,11 +300,12 @@ test('native connections clear previously available partner actions on permissio
   }]};
  };
  const {AccountDirectoryNative}=view.compile('../src/components/account-directory.tsx',{
-  ApiError,parseConnectionsPage,ConfirmationButton:'ConfirmationButton',networkTrackingHref:()=>'/tracking',partnerApiPath:path=>path,
+  transporterKindLabel,ApiError,parseConnectionsPage,ConfirmationButton:'ConfirmationButton',networkTrackingHref:()=>'/tracking',partnerApiPath:path=>path,
   useFocusEffect:callback=>{focus=callback;},setTimeout:callback=>{callback();return 1;},clearTimeout(){},
  });
  const render=()=>view.render(AccountDirectoryNative,{view:'CONNECTIONS',workspace});
  render();const blur=focus();await settle();let tree=render();
+ assert.ok(JSON.stringify(tree).includes('Multi Fleet Operator'));
  assert.ok(find(tree,'ActionLink',node=>node.props.message==='Shared vehicles'));
  assert.ok(find(tree,'ConfirmationButton',node=>node.props.message==='Disconnect'));
  blur();denied=true;focus();await settle();tree=render();
@@ -310,6 +314,32 @@ test('native connections clear previously available partner actions on permissio
  assert.equal(find(tree,'Copy',node=>node.props.message==='No connections'),undefined);
  assert.ok(find(tree,'Button',node=>node.props.message==='Retry'));
  assert.equal(reads,2);
+});
+
+test('native Past chats returns to the page that opened a closed conversation',()=>{
+ const paths=[],past={id:truck,category:'ACCOUNT',status:'CLOSED',preview:'Previous question',updatedAt:'2026-12-06T12:00:00Z'};
+ const listPorts={supportTrackingContextInput:{safeParse:()=>({success:true,data:{}})},useForegroundRefresh(){},formatDeviceDate:value=>value,supportTopic:value=>value,supportTopics:[],Link:'Link',
+  useAccountQuery(path){paths.push(path);const page=Number(path.split('page=')[1]);return{data:{history:page===2?[past]:[],open:null,page,pageCount:2}};}};
+ const list=runtime();const listScreen=list.compile('../src/screens/support.tsx',listPorts).default;
+ const next=find(list.render(listScreen),'Button',node=>node.props.message==='Next chats');next.props.onPress();
+ const row=find(list.render(listScreen),'Link',node=>node.props.href.params.id===truck);
+ const open=row.props.href;
+ assert.deepEqual(open,{pathname:'/support-chat',params:{id:truck,page:'2'}});
+ const chat=runtime({params:open.params});
+ const chatScreen=chat.compile('../src/screens/support-chat.tsx',{
+  KeyboardAvoidingView:'KeyboardAvoidingView',Platform:{OS:'android'},useFileSelection:()=>({file:null,setFile(){}}),useForegroundRefresh(){},supportTopic:value=>value,
+  useChatReadReceipts:()=>({pageProps:{},messageLayout(){}}),useAccountQuery:()=>({data:{...past,messages:[]}}),
+ }).default;
+ let tree=chat.render(chatScreen);
+ const back=find(tree,'AppLink',node=>node.props.message==='Back to past chats');
+ assert.deepEqual(back.props.href,{pathname:'/support',params:{page:'2'}});
+ assert.equal(find(tree,'AppLink',node=>node.props.message==='Return to Support to start a new chat').props.href,'/support');
+ const returned=runtime({params:back.props.href.params});
+ const returnedScreen=returned.compile('../src/screens/support.tsx',listPorts).default;
+ assert.ok(find(returned.render(returnedScreen),'Link',node=>node.props.href.params.id===truck));
+ assert.equal(paths.at(-1),'/api/mobile/support?page=2');
+ chat.params.page=['2','3'];tree=chat.render(chatScreen);
+ assert.equal(find(tree,'AppLink',node=>node.props.message==='Support home').props.href,'/support');
 });
 
 test('native support keeps a draft during lost readback and refresh does not resend it',async()=>{
@@ -391,7 +421,7 @@ test('native workspace details discard a stale draft after readback and retain i
   };
   const render=()=>view.render(BusinessDetails,{data,onChanged});
   const button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
-  const field=tree=>find(tree,'Field',node=>node.props.message==='Account name');
+  const field=tree=>find(tree,'Field',node=>node.props.message==='Business name');
   button(render(),'Edit workspace details').props.onPress();
   field(render()).props.onChangeText('Local draft');
   button(render(),'Save changes').props.onPress();await settle();
@@ -403,7 +433,7 @@ test('native workspace details discard a stale draft after readback and retain i
    assert.equal(field(recovered),undefined);
    assert.equal(button(recovered,'Save changes'),undefined);
    assert.ok(find(recovered,'ErrorText',node=>node.props.message==='Workspace details changed while you were editing. Review the latest details and reopen the form.'));
-   assert.equal(find(recovered,'WorkspaceFact',node=>node.props.message==='Account name').props.value,data.workspace.name);
+   assert.equal(find(recovered,'WorkspaceFact',node=>node.props.message==='Business name').props.value,data.workspace.name);
    assert.equal(find(recovered,'WorkspaceFact',node=>node.props.message==='Office city').props.value,data.workspace.city);
   }else{
    assert.equal(field(recovered).props.value,'Local draft');
@@ -445,12 +475,13 @@ test('business Account Back retains an in-flight or uncertain details task until
   useAccountQuery:()=>({data,error:'',loading:false,refresh(){},reloadConfirmed:async()=>{reads++;return true;}}),
  },'\nexport {Account};');
  const render=()=>view.render(Account,{workspaceId:truck}),button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ assert.ok(find(render(),'Text',node=>node.props.children.includes('Business workspace')));
  find(render(),'WorkspaceAction',node=>node.props.message==='Workspace details').props.onPress();
  button(render(),'Edit workspace details').props.onPress();
- find(render(),'Field',node=>node.props.message==='Account name').props.onChangeText('Retained draft');
+ find(render(),'Field',node=>node.props.message==='Business name').props.onChangeText('Retained draft');
  button(render(),'Save changes').props.onPress();
  let header=find(render(),'WorkspaceTaskHeader');assert.equal(header.props.disabled,true);header.props.onBack();
- assert.equal(find(render(),'Field',node=>node.props.message==='Account name').props.value,'Retained draft');
+ assert.equal(find(render(),'Field',node=>node.props.message==='Business name').props.value,'Retained draft');
  rejectWrite(new ApiError(503,'UNAVAILABLE','Response interrupted'));await settle();
  header=find(render(),'WorkspaceTaskHeader');assert.equal(header.props.disabled,true);header.props.onBack();
  assert.ok(button(render(),'Refresh'));
@@ -459,10 +490,11 @@ test('business Account Back retains an in-flight or uncertain details task until
  assert.equal(find(render(),'Field'),undefined);assert.equal(writes,1);assert.equal(reads,1);
 });
 
-test('a Tracking notification waits for account restore and invalid links show explicit recovery',()=>{
- for(const [session,busy,sessionId,expected] of [[null,true,truck,'LoadingSpinner'],[null,false,truck,'/account'],[provider(),false,'broken','/link-unavailable'],[provider(),false,truck,'TrackingSessionManager']]){
+test('a Tracking link waits for account restore, retains the session through sign-in and shows invalid-link recovery',()=>{
+ const continuation=customerAppLinkHref('/account',`/tracking-update?sessionId=${truck}`);
+ for(const [session,busy,sessionId,expected] of [[null,true,truck,'LoadingSkeleton'],[null,false,truck,continuation],[provider(),false,'broken','/link-unavailable'],[provider(),false,truck,'TrackingSessionManager']]){
   const view=runtime({session,params:{sessionId},busy});
-  const screen=view.compile('../src/app/(workspace)/tracking-update.tsx',{trackingSessionId,TrackingSessionManager:'TrackingSessionManager'}).default;
+  const screen=view.compile('../src/app/(workspace)/tracking-update.tsx',{trackingSessionId,customerAppLinkHref,TrackingSessionManager:'TrackingSessionManager'}).default;
   const tree=view.render(screen);
   if(expected.startsWith('/'))assert.equal(tree.props.href,expected);
   else assert.ok(find(tree,expected));
@@ -570,7 +602,7 @@ test('pure Home navigation preserves current tabs and leaves non-provider destin
 test('actual root entry restores before choosing context and redirects only eligible providers',()=>{
  const view=runtime({params:{q:'Adama',provider:'safe-provider',truck},busy:true});
  const screen=view.compile('../src/screens/capacity.tsx').default;
- let tree=view.render(screen,{},false);assert.ok(find(tree,'LoadingSpinner'));assert.equal(find(tree,'Redirect'),undefined);assert.notEqual(tree.type.name,'Capacity');
+ let tree=view.render(screen,{},false);assert.ok(find(tree,'LoadingSkeleton'));assert.equal(find(tree,'Redirect'),undefined);assert.notEqual(tree.type.name,'Capacity');
  view.account.busy=false;tree=view.render(screen,{},false);assert.equal(tree.type,'Redirect');assert.equal(tree.props.href,navigation.providerHomeHref(view.account.session,view.params));
  for(const session of [null,{...provider(),state:'ONBOARDING'},{...provider(),state:'JOIN_FLEET'},{...provider(),access:{granted:false}},...['ADMIN','SUPPORT'].map(role=>provider({role}))]){
   view.account.session=session;tree=view.render(screen,{},false);assert.equal(tree.type.name,'Capacity');assert.equal(find(tree,'Redirect'),undefined);
@@ -732,6 +764,14 @@ test('actual Home controls return from an explicit directory to default work',()
  }
 });
 
+test('the practice task leaves Back to its own labelled control',()=>{
+ for(const path of ['/practice','/shipment-detail']){
+  const view=runtime({path}),shell=view.compile('../src/components/navigation-shell.tsx').NavigationShell;
+  const back=find(view.render(shell),'Pressable',node=>node.props.accessibilityLabel==='Back');
+  assert.equal(Boolean(back),path==='/shipment-detail');
+ }
+});
+
 test('the top Sign in button keeps the capacity return only from the private preview',()=>{
  for(const [params,href] of [[{view:'private'},'/account?from=capacity'],[{view:'directory'},'/account']]){
   const view=runtime({session:null,path:'/',params});
@@ -841,4 +881,14 @@ test('a focused shipment partner write holds parent navigation until its authori
  const {TrackingPartnerForm}=view.compile('../src/components/tracking-partner-form.tsx');const render=()=>view.render(TrackingPartnerForm,{shipmentId:truck,reload:()=>reloading,onBusyChange:value=>busy.push(value)});
  let tree=render();find(tree,'Field').props.onChangeText(' owner@example.test ');tree=render();find(tree,'Button').props.onPress();find(tree,'Button').props.onPress();await settle();assert.deepEqual(busy,[true]);
  resolveWrite({ok:true,data:true});await settle();assert.deepEqual(busy,[true]);resolveReload();await settle();tree=render();assert.deepEqual(busy,[true,false]);assert.ok(find(tree,'Copy',node=>node.props.message==='Partner added'));
+});
+
+test('native signup email reset preserves the selected audience and avoids another code request',async()=>{
+ for(const [params,business] of [[{setup:'business'},true],[{},false]]){
+  const view=runtime({session:null,params,path:'/signup'}),screen=view.compile('../src/screens/account.tsx').AuthEntry;let requested=0;
+  view.account.requestCode=async()=>{requested++;return 'synthetic-handoff';};const props={mode:'SIGNUP'},draw=()=>view.render(screen,props);
+  let tree=draw();const selected=()=>find(draw(),'Pressable',n=>n.props.accessibilityRole==='radio'&&n.props.accessibilityLabel==='Plan freight with your transporters');assert.equal(selected().props.accessibilityState.checked,business);
+  find(tree,'Field',n=>n.props.message==='Email').props.onChangeText('synthetic@example.test');tree=draw();await find(tree,'Button',n=>n.props.label==='Send code').props.onPress();await settle();tree=draw();assert.ok(find(tree,'Field',n=>n.props.message==='Sign-in code'));assert.ok(find(tree,'Title',n=>n.props.message==='Enter your code'));assert.ok(find(tree,'Copy',n=>n.props.message==='Codes expire after ten minutes and can be used once.'));assert.equal(find(tree,'Title',n=>n.props.message==='Create an account'),undefined);
+  find(tree,'Button',n=>n.props.message==='Use another email or resend').props.onPress();tree=draw();assert.equal(find(tree,'Field',n=>n.props.message==='Sign-in code'),undefined);assert.equal(find(tree,'Field',n=>n.props.message==='Email').props.value,'synthetic@example.test');assert.equal(selected().props.accessibilityState.checked,business);assert.equal(requested,1);assert.deepEqual(view.calls,[]);
+ }
 });

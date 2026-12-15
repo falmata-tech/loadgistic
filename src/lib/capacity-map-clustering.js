@@ -31,6 +31,27 @@ function stableEntryOrder(first,second){
   return first.y-second.y||first.x-second.x||first.lat-second.lat||first.lng-second.lng||(first.id<second.id?-1:first.id>second.id?1:0);
 }
 
+// Identical source points cannot separate at any zoom. Splitting their overflow
+// into many eight-member markers makes the counted targets cover one another.
+// Keep one scrollable chooser for that exact point; ordinary nearby positions
+// retain their bounded parts and can still separate as the user zooms.
+function markerParts(bucket){
+  const byPoint=new Map();
+  for(const entry of bucket){
+    const key=JSON.stringify([entry.lat,entry.lng,entry.x,entry.y]);
+    const members=byPoint.get(key);
+    if(members)members.push(entry);else byPoint.set(key,[entry]);
+  }
+  const overflow=new Set();
+  const parts=[];
+  for(const members of byPoint.values())if(members.length>MAX_CLUSTER_MEMBERS){
+    parts.push(members);for(const member of members)overflow.add(member);
+  }
+  const ordinary=bucket.filter(member=>!overflow.has(member));
+  for(let start=0;start<ordinary.length;start+=MAX_CLUSTER_MEMBERS)parts.push(ordinary.slice(start,start+MAX_CLUSTER_MEMBERS));
+  return parts.sort((first,second)=>stableEntryOrder(first[0],second[0]));
+}
+
 function boundedOffset(x,y){
   const length=Math.hypot(x,y);
   if(length<=MAX_VISUAL_OFFSET_PX)return{x,y};
@@ -157,14 +178,15 @@ export function buildCapacityMarkerGroups(entries,zoom){
   const groups=[];
   for(const [bucketKey,bucket] of buckets){
     bucket.sort(stableEntryOrder);
-    const partCount=Math.ceil(bucket.length/MAX_CLUSTER_MEMBERS);
+    const parts=markerParts(bucket),partCount=parts.length;
     for(let part=0;part<partCount;part+=1){
-      const members=bucket.slice(part*MAX_CLUSTER_MEMBERS,(part+1)*MAX_CLUSTER_MEMBERS);
+      const members=parts[part];
       let lat=0,lng=0,x=0,y=0;
       const memberIds=[];
       for(const member of members){lat+=member.lat;lng+=member.lng;x+=member.x;y+=member.y;memberIds.push(member.id);}
-      const anchor={lat:lat/members.length,lng:lng/members.length};
-      const projectedAnchor={x:x/members.length,y:y/members.length};
+      const coincidentOverflow=members.length>MAX_CLUSTER_MEMBERS;
+      const anchor=coincidentOverflow?{lat:members[0].lat,lng:members[0].lng}:{lat:lat/members.length,lng:lng/members.length};
+      const projectedAnchor=coincidentOverflow?{x:members[0].x,y:members[0].y}:{x:x/members.length,y:y/members.length};
       const baseOffset=PART_VISUAL_OFFSETS[part%PART_VISUAL_OFFSETS.length];
       const statusCount=statusesByCell.get(members[0].cellKey).size;
       // Keep unlike statuses individually readable when they occupy the same

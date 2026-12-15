@@ -3,6 +3,7 @@ import type {Page} from 'playwright-core';
 import {test,expect as baseExpect} from './browser-test';
 import {checked,createAuditUser,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
+import {directoryResultsButton} from './directory-filter-helper';
 
 const expect=baseExpect.configure({timeout:20000});
 const accountLabel='Show example profiles across Loadgistic';
@@ -13,7 +14,7 @@ const visibility=(page:Page,label:string)=>page.getByTestId('transporter-directo
 async function searchExample(page:Page){
  const directory=page.getByTestId('transporter-directory');
  const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});
- if(!await search.isVisible())await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+ if(!await search.isVisible())await directoryResultsButton(directory).click();
  await search.fill('abebe-owner-operator');
  return directory.getByRole('button',{name:'Abebe',exact:true});
 }

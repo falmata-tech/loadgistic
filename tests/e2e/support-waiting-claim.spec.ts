@@ -63,7 +63,7 @@ test('member Waiting offers only the authoritative FIFO claim and repeats curren
   checked(await db.from('support_conversations').insert({id:memberOpen,customer_user_id:members[16],assigned_agent_user_id:staffId,category:'ACCOUNT',status:'OPEN'}));memberChats.push(memberOpen);
   checked(await db.from('guest_support_conversations').insert({id:guestOpen,email:`claim144-${marker}@example.test`,email_digest:marker.replaceAll('-','').repeat(2),phone:'+251900000144',status:'OPEN',assigned_agent_user_id:staffId}));guestChats.push(guestOpen);
   stage='STAFF_SESSION';logout=await localSupportLogin(page,staffId);
-  stage='PAUSED_WAITING';await waiting(15);await expect(page.getByRole('button',{name:'Go available',exact:true})).toBeVisible();await expect(forms()).toHaveCount(0);
+  stage='PAUSED_WAITING';await waiting(15);await expect(page.getByRole('button',{name:'Accept new chats',exact:true})).toBeVisible();await expect(forms()).toHaveCount(0);
   await page.screenshot({path:info.outputPath('waiting-paused.png')});
   stage='ELIGIBLE_ABOVE_FORMER_CAP';checked(await db.from('support_agent_profiles').update({available:true}).eq('user_id',staffId));
   await waiting(15);await expect(page.locator('.support-agent-strip')).toContainText('2 assigned');await expect(forms()).toHaveCount(1);
@@ -83,7 +83,7 @@ test('member Waiting offers only the authoritative FIFO claim and repeats curren
   stage='FORGED_LATER_DENIAL';await rejectedClaim(ids[1]);
   stage='VISIBLE_FIRST_CLAIM';await waiting(15);await ownWaitingOnly();
   const claimed=page.waitForResponse(response=>new URL(response.url()).pathname===`/api/support/conversations/${ids[0]}/claim`&&response.request().method()==='POST',{timeout:15000});
-  await forms().getByRole('button',{name:'Claim',exact:true}).click();expect((await claimed).status()).toBe(303);
+  await forms().getByRole('button',{name:'Take this chat',exact:true}).click();expect((await claimed).status()).toBe(303);
   await expect(page).toHaveURL(new RegExp(`/support/${ids[0]}(?:\\?|$)`),{timeout:10000});
   await expect(page.getByRole('heading',{name:'Synthetic claim member 01',exact:true})).toBeVisible({timeout:10000});
   expect(checked<SavedChat>(await db.from('support_conversations').select('status,assigned_agent_user_id').eq('id',ids[0]).single())).toEqual({status:'OPEN',assigned_agent_user_id:staffId});

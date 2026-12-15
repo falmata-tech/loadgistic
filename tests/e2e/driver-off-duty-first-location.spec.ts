@@ -27,14 +27,14 @@ test('an Off Duty fleet driver saves a private phone fix before the owner publis
     await page.getByRole('button',{name:'Duty status',exact:true}).click();
     const duty=page.getByRole('dialog',{name:'Duty status',exact:true});
     await expect(duty.getByText('Fleet-managed capacity',{exact:true})).toBeVisible();
-    await expect(duty.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
+    await expect(duty.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
     await duty.getByRole('button',{name:'Close',exact:true}).click();
     expect(checked(await db.from('capacities').select('id').eq('vehicle_id',vehicleId).neq('market_status','OFF_DUTY'))).toHaveLength(0);
     await page.getByRole('button',{name:'Location',exact:true}).click();
     const editor=page.getByRole('dialog',{name:'Approximate location',exact:true});
     await editor.getByRole('button',{name:'Edit',exact:true}).click();
     await expect(editor.getByRole('button',{name:'Use my phone',exact:true})).toHaveAttribute('aria-pressed','true');
-    await editor.getByLabel('Shared location accuracy').selectOption('10');
+    await editor.getByLabel('Location privacy radius').selectOption('10');
     const save=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST');
     await editor.getByRole('button',{name:'Save location',exact:true}).click();
     expect((await save).status()).toBe(200);
@@ -51,7 +51,7 @@ test('an Off Duty fleet driver saves a private phone fix before the owner publis
     expect(published).toMatchObject({updated_by:owner.id,market_status:'EMPTY',location_precision_km:10,location_lat:fix.latitude,location_lng:fix.longitude});
     await page.reload();
     await page.getByRole('button',{name:'Duty status',exact:true}).click();
-    await expect(page.getByRole('dialog').getByRole('button',{name:'Off Duty',exact:true})).toBeEnabled();
+    await expect(duty.getByRole('button',{name:'Go Off Duty',exact:true})).toBeEnabled();
   }finally{
     await context.close();
     if(vehicleId){checked(await db.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await db.from('telematics_location_sources').delete().eq('vehicle_id',vehicleId));checked(await db.from('driver_vehicle_assignments').delete().eq('vehicle_id',vehicleId));}

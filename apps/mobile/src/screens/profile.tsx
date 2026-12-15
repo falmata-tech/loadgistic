@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {Redirect,useLocalSearchParams} from 'expo-router';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
-import { Page, Card, Title, Copy, Field, Button, ErrorText, palette, LoadingSpinner } from '../components/ui';
+import { Page, Card, Title, Copy, Field, Button, ErrorText, palette, LoadingSkeleton } from '../components/ui';
 import { Choices } from '../components/choices';
 import { PlacePicker } from '../components/place-picker';
 import {PublicImage} from '../components/public-details';
@@ -18,10 +18,10 @@ type Workspace = { accountName?:string;managerName?:string;imageUrl: string; cus
 export default function ProfileScreen({embedded=false}:{embedded?:boolean}={}) {
  const {vehicle}=useLocalSearchParams<{vehicle?:string}>();
  const account = useAccount(), query = useAccountQuery<Workspace>('/api/mobile/profile');
- if (account.busy) return <Page embedded={embedded}><LoadingSpinner /></Page>;
+ if (account.busy) return <Page embedded={embedded}><LoadingSkeleton layout="detail" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  const vehicleId=typeof vehicle==='string'?vehicle:undefined;
- return <Page embedded={embedded}>{!embedded&&<Title message="Transporter profile"/>}<ErrorText message={query.error}/>{!query.data&&!query.error&&<LoadingSpinner/>}{!!query.error&&<Button secondary message="Try again" onPress={()=>{void query.reload();}}/>}{query.data&&<ProfileTasks key={`${account.session.user.id}:${vehicleId||''}`} workspace={query.data} vehicleId={vehicleId}/>}</Page>;
+ return <Page embedded={embedded}>{!embedded&&<Title message="Transporter profile"/>}<ErrorText message={query.error}/>{!query.data&&!query.error&&<LoadingSkeleton/>}{!!query.error&&<Button secondary message="Try again" onPress={()=>{void query.reload();}}/>}{query.data&&<ProfileTasks key={`${account.session.user.id}:${vehicleId||''}`} workspace={query.data} vehicleId={vehicleId}/>}</Page>;
 }
 function ProfileTasks({workspace,vehicleId}:{workspace:Workspace;vehicleId?:string}){
  const [task,setTask]=useState(vehicleId?'ROUTES':'PROFILE');

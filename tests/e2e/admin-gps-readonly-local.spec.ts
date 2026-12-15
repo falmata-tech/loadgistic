@@ -42,19 +42,19 @@ test('read-only admin GPS desktop and phone review',async({page},info)=>{
    }
    await page.getByRole('button',{name:'Add GPS device'}).click();
    const dialog=page.getByRole('dialog',{name:'Add GPS device'});
-   await expect(dialog.getByLabel('Demo GPS fixture')).toBeVisible();
+   await expect(dialog.getByLabel('Configured example GPS device')).toBeVisible();
    const spareOption=dialog.locator('option[value="990000000000013"]');
    const available=await spareOption.count()===1;
-   if(available)await dialog.getByLabel('Demo GPS fixture').selectOption('990000000000013');
+   if(available)await dialog.getByLabel('Configured example GPS device').selectOption('990000000000013');
    else {
-    const unavailable=dialog.getByRole('status').filter({hasText:'Demo GPS setup is unavailable.'});
+    const unavailable=dialog.getByRole('status').filter({hasText:'Example GPS setup is unavailable.'});
     if(await unavailable.count()){
      await expect(unavailable).toBeVisible();
      await expect(dialog.getByLabel('Tracker type')).toBeDisabled();
-     await expect(dialog.getByLabel('Demo GPS fixture')).toBeDisabled();
-    }else await expect(dialog.getByText(/^(All Demo GPS devices for this provider have already been added\.|No ready Demo GPS fixture is available for this provider\.)$/)).toBeVisible();
+     await expect(dialog.getByLabel('Configured example GPS device')).toBeDisabled();
+    }else await expect(dialog.getByText(/^(All example GPS devices for this provider have already been added\.|No configured example GPS device is ready for this provider\.)$/)).toBeVisible();
    }
-   const demoOption=dialog.getByRole('option',{name:'Demo GPS device'});
+   const demoOption=dialog.getByRole('option',{name:'Example GPS device'});
    if(available)await expect(demoOption).toHaveCount(1);
    await expect(dialog.getByRole('option',{name:'Physical GPS tracker'})).toHaveCount(0);
    if(!available)await expect(dialog.getByRole('button',{name:'Add GPS device'})).toBeDisabled();
@@ -100,7 +100,7 @@ test('guarded local Admin Demo intake and provider web assignment',async({page},
   if(!existing.data){
    await page.getByRole('button',{name:'Add GPS device'}).click();
    const dialog=page.getByRole('dialog',{name:'Add GPS device'});
-   await dialog.getByLabel('Demo GPS fixture').selectOption(spareImei);
+   await dialog.getByLabel('Configured example GPS device').selectOption(spareImei);
    const saved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/admin/telematics/devices'&&response.request().method()==='POST');
    await dialog.getByRole('button',{name:'Add GPS device'}).click();
    expect((await saved).status()).toBe(200);
@@ -127,7 +127,7 @@ test('guarded local Admin Demo intake and provider web assignment',async({page},
   expect(current.error).toBeNull();expect(current.data?.vehicle_id).toBe(truckId);
   const unchangedSource=await service.from('telematics_location_sources').select('source').eq('vehicle_id',truckId).single();
   expect(unchangedSource.error).toBeNull();expect(unchangedSource.data?.source).toBe('MANUAL');
-  await expect(page.getByText('Demo GPS device').first()).toBeVisible();
+  await expect(page.getByText('Example GPS device').first()).toBeVisible();
   const providerImage=`${evidenceDirectory}/provider-assigned-390.png`;
   await page.screenshot({path:providerImage,fullPage:true});chmodSync(providerImage,0o600);
   await page.getByRole('button',{name:'Edit location source'}).click();
@@ -161,8 +161,8 @@ test('read-only saved spare phone layout and GPS report',async({page},info)=>{
    });
    expect(headerClear).toBe(true);
    const top=`${directory}/provider-report-${width}-top.png`;await page.screenshot({path:top});chmodSync(top,0o600);
-   await page.getByText('Shared location accuracy').first().scrollIntoViewIfNeeded();
-   const clearNav=await page.getByText('Shared location accuracy').first().evaluate(node=>{
+   await page.getByText('Location privacy radius').first().scrollIntoViewIfNeeded();
+   const clearNav=await page.getByText('Location privacy radius').first().evaluate(node=>{
     const nav=document.querySelector('.mobile-nav');return Boolean(nav&&node.getBoundingClientRect().bottom<nav.getBoundingClientRect().top);
    });
    expect(clearNav).toBe(true);

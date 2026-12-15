@@ -4,6 +4,7 @@ import {VEHICLE_CONFIGURATIONS} from '../../src/lib/vehicle-configurations';
 import {calendarDay,todayDate} from '../../src/lib/date-calendar';
 import {capacityJourneyTime} from '../../src/lib/capacity-journey.js';
 import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {directoryResultsButton} from './directory-filter-helper';
 import sharp from 'sharp';
 import {writeFileSync} from 'node:fs';
 
@@ -80,7 +81,7 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
  await page.setViewportSize({width:390,height:844});await page.goto(expoPreview+'/?view=private&q=Preserved%20people%20draft');
  await expect(page.getByRole('button',{name:'Vehicle filters',exact:true})).toBeVisible({timeout:45_000});await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();await configs(page,info);
- await page.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
+ await page.getByRole('button',{name:'Routes and preferred areas',exact:true}).click();
  await expect(page.getByRole('radio',{name:'Route',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Vehicle location',exact:true}).click();await page.getByRole('button',{name:'More filters',exact:true}).click();
  for(const label of ['Full truck','Shared space','Manually entered','Manual capacity location'])await expect(page.getByRole('checkbox',{name:label,exact:true})).toHaveCount(0);
  for(const label of ['Empty vehicle','Partly loaded','GPS device','Driver’s phone','Multiple pickups','Multiple drop-offs','Within 12 hours','More than 12 hours ago']){await page.getByRole('checkbox',{name:label,exact:true}).check();await expect(page.getByRole('checkbox',{name:label,exact:true})).toBeChecked();}
@@ -99,7 +100,7 @@ test('Expo multi-option controls keep drafts and submit canonical groups plus do
  const applied=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&!url.searchParams.has('loadType')&&Object.entries(expected).every(([key,value])=>url.searchParams.get(key)===value&&url.searchParams.getAll(key).length===1);});
  await page.getByRole('button',{name:'Show vehicles',exact:true}).click();expect((await applied).ok()).toBe(true);
  await expect(page.getByRole('progressbar',{name:'Loading vehicle availability',exact:true})).toHaveCount(0,{timeout:30_000});
- await page.getByRole('button',{name:'Search transporters',exact:true}).click();await expect(page.getByRole('textbox',{name:'Search transporters',exact:true})).toHaveValue('Preserved people draft');await page.getByRole('button',{name:'Close transporter search',exact:true}).click();
+ await page.getByRole('button',{name:'Search transporters',exact:true}).click();await expect(page.getByRole('textbox',{name:'Search transporters',exact:true})).toHaveValue('Preserved people draft');await page.getByRole('button',{name:'Back to map',exact:true}).click();
  await page.getByRole('button',{name:/Vehicle filters/}).click();await page.getByRole('button',{name:'Reset vehicle filters',exact:true}).click();
  const reset=page.waitForResponse(response=>{const url=new URL(response.url());return url.pathname==='/api/public/capacity'&&!url.searchParams.has('loadType')&&!Object.keys(expected).some(key=>url.searchParams.get(key));});
  await page.getByRole('button',{name:'Show vehicles',exact:true}).click();expect((await reset).ok()).toBe(true);
@@ -124,7 +125,7 @@ test('Expo route and nearby filters use the same ranges and defaults as web',asy
   const result=placeDialog.getByRole('button',{name:new RegExp(city,'i')}).first();await expect(result).toBeVisible({timeout:20_000});await result.click();
   await expect(picker.getByRole('button',{name:new RegExp(city,'i')})).toBeVisible();
  };
- await page.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
+ await page.getByRole('button',{name:'Routes and preferred areas',exact:true}).click();
  await expect(page.getByRole('radio',{name:'Route',exact:true})).toHaveCount(0);
  await chooseCity('Addis Ababa','Origin');await chooseCity('Adama','Destination');
  const range=(label:string)=>page.getByText(label,{exact:true}).locator('..');
@@ -155,24 +156,26 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  await page.goto(expoPreview+'/?view=directory');
  const directory=page.getByTestId('transporter-directory');
  await expect(directory.locator('[data-marker-id]').first()).toBeVisible({timeout:45_000});
- await directory.getByRole('button',{name:'Find transporters',exact:true}).click();
+ await directoryResultsButton(directory).click();
  const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});
  await search.fill('blueline');
  await expect(directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true})).toBeVisible();
- const searchElement=await search.elementHandle();
+ await directory.getByRole('button',{name:'Back to map',exact:true}).click();
  const directoryMap=directory.locator('.maplibregl-canvas'),originalMapBox=await directoryMap.boundingBox();
+ const originalDirectoryCanvas=await directoryMap.elementHandle();
  await directory.getByRole('button',{name:'Filters',exact:true}).click();
  const directoryPanel=page.getByTestId('directory-filters');
  await expect(directoryPanel.getByRole('heading',{name:'Filters',exact:true})).toBeVisible();
  const mapBox=await directoryMap.boundingBox(),directoryBox=await directoryPanel.boundingBox();
  expect(mapBox).toEqual(originalMapBox);
  expect(directoryBox!.y-mapBox!.y).toBeGreaterThanOrEqual(28);
- expect(await searchElement!.evaluate(input=>input.isConnected&&input.getBoundingClientRect().height>0)).toBe(true);
+ expect(await originalDirectoryCanvas!.evaluate(canvas=>canvas.isConnected&&canvas.getBoundingClientRect().height>0)).toBe(true);
  await expect(page.getByTestId('directory-filter-backdrop')).toHaveCSS('background-color','rgba(11, 29, 58, 0.12)');
  await expect(directoryPanel.getByRole('button',{name:/^Show results/})).toBeInViewport();
  await page.screenshot({path:info.outputPath('discover-filters-map-context-320.png'),scale:'css',animations:'disabled'});
  await directoryPanel.getByRole('button',{name:'Close',exact:true}).click();
  await expect(directory.getByRole('button',{name:'Filters',exact:true})).toBeFocused();
+ await directoryResultsButton(directory).click();
  await expect(search).toHaveValue('blueline');
 
  await page.goto(expoPreview+'/?view=private');
@@ -224,7 +227,7 @@ test('Expo filter layouts preserve the map and fit full journey controls at 320 
  await dispatchCanvas.click({trial:true});
  await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
  await expect(panel.getByRole('heading',{name:'Vehicle filters',exact:true})).toBeVisible();
- await panel.getByRole('button',{name:'Journey or preferred coverage',exact:true}).click();
+ await panel.getByRole('button',{name:'Routes and preferred areas',exact:true}).click();
  const zone='Africa/Addis_Ababa',day=todayDate(new Date(),zone);
  const {label:dateLabel,ethiopian}=calendarDay(day,'en',{timeZone:zone});
  const calendarLabel=ethiopian?`${dateLabel}, Ethiopian calendar: ${ethiopian.label}`:dateLabel;

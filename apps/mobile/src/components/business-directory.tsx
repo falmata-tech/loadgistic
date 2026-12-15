@@ -4,7 +4,7 @@ import {useFocusEffect} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {ApiError} from '../api/response';
 import {useLanguage} from '../localization/provider';
-import { Button, Copy, ErrorText, Field, palette, LoadingSpinner } from './ui';
+import { Button, Copy, ErrorText, Field, palette, LoadingSkeleton } from './ui';
 import {AppIcon} from './app-icon';
 import type {BusinessDirectoryPage,BusinessDocumentBadge} from '../../../../src/lib/business-directory/contracts';
 import {businessDocumentLabel,businessDocumentState,parseBusinessDirectoryPage} from '../../../../src/lib/business-directory/client-contract.js';
@@ -36,10 +36,10 @@ export function BusinessDirectory({active=true}:{active?:boolean}){
   return()=>{clearTimeout(timer);generation.current=version+1;pending.current=null;};
  },[active,query,page,retry,request]));
  function resetSearch(value:string){setQuery(value);setPage(1);setData(null);setError('');setBusy(true);}
- return <View style={{gap:18}}><Field message="Find shippers or brokers" placeholder={t('Account name, manager or @handle')} value={query} maxLength={120} autoCapitalize="none" autoCorrect={false} onChangeText={resetSearch}/>{!!query&&<Button secondary message="Clear search" onPress={()=>resetSearch('')}/>}
-  {busy&&<LoadingSpinner/>}<ErrorText message={error}/>{!!error&&<Button secondary message="Retry" onPress={()=>{setError('');setBusy(true);setRetry(++retryRevision.current);}}/>}
+ return <View style={{gap:18}}><Field message="Find businesses" placeholder={t('Name, manager or @username')} value={query} maxLength={120} autoCapitalize="none" autoCorrect={false} onChangeText={resetSearch}/>{!!query&&<Button secondary message="Clear search" onPress={()=>resetSearch('')}/>}
+  {busy&&<LoadingSkeleton layout="list"/>}<ErrorText message={error}/>{!!error&&<Button secondary message="Retry" onPress={()=>{setError('');setBusy(true);setRetry(++retryRevision.current);}}/>}
   {data?.items.map(business=>{const reviewed=business.documents.filter(document=>document.verified);return <View key={business.id} style={styles.business}><View style={styles.header}><AppIcon name="network" size={26} color={palette.blue}/><View style={{flex:1,minWidth:0,gap:4}}><Text style={styles.name}>{business.name}</Text><Text style={styles.handle}>@{business.handle}</Text></View></View>{!!business.managerName&&<Copy>{t('Account manager')} · {business.managerName}</Copy>}{!!business.city&&<Copy>{business.city}</Copy>}{!!reviewed.length&&<View style={styles.reviewedSection}><Text style={styles.reviewedHeading}>{t('Reviewed documents')}</Text><BusinessDocumentBadges documents={reviewed}/></View>}</View>;})}
-  {data&&!data.items.length&&<Copy message="No shippers or brokers match this search."/>}
+  {data&&!data.items.length&&<Copy message="No businesses match this search."/>}
   {!!data&&data.pageCount>1&&<View style={styles.pager}><Button secondary message="Previous" disabled={data.page===1||busy} onPress={()=>{setData(null);setError('');setBusy(true);setPage(data.page-1);}}/><Text>{data.page} / {data.pageCount}</Text><Button secondary message="Next" disabled={data.page>=data.pageCount||busy} onPress={()=>{setData(null);setError('');setBusy(true);setPage(data.page+1);}}/></View>}
  </View>;
 }

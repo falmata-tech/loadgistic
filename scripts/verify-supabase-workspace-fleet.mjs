@@ -49,10 +49,13 @@ try{
  await checked(service.from('organizations').insert({id:organizationId,name:'Synthetic fleet',handle:`fleet-${nonce}`,type:'TRANSPORT_COMPANY'}),'FLEET_VERIFY_ORGANIZATION');
  await checked(service.from('organization_members').insert({user_id:owner.id,organization_id:organizationId,membership_role:'OWNER'}),'FLEET_VERIFY_MEMBERSHIP');
  await checked(service.from('provider_profiles').insert([
-  {id:personalProviderId,user_id:personal.id,business_name:'Synthetic personal provider',handle:`personal-${nonce}`},
-  {id:otherProviderId,user_id:outsider.id,business_name:'Synthetic other provider',handle:`other-${nonce}`}
+  {id:personalProviderId,user_id:personal.id,business_name:'Synthetic personal provider',handle:`personal-${nonce}`,transporter_account_type:'OWNER_OPERATOR'},
+  {id:otherProviderId,user_id:outsider.id,business_name:'Synthetic other provider',handle:`other-${nonce}`,transporter_account_type:'SELF_MANAGED_DRIVER'}
  ]),'FLEET_VERIFY_PERSONAL_PROVIDER');
  const fixed=await truck(owner,'VERIFY-FIXED'),personalOne=await truck(personal,'VERIFY-ONE'),personalTwo=await truck(personal,'VERIFY-TWO','FINANCED');
+ const selfManaged=await truck(outsider,'VERIFY-SELF','PERMISSION');
+ ensure(selfManaged.stored.provider_profile_id===otherProviderId,'FLEET_VERIFY_SELF_MANAGED_ANCHOR');
+ await denied(()=>truck(outsider,'VERIFY-SELF-SECOND','PERMISSION'),'SINGLE_TRUCK_LIMIT');
  ensure(fixed.stored.organization_id===organizationId&&fixed.stored.provider_profile_id===null,'FLEET_VERIFY_ORGANIZATION_ANCHOR');
  ensure(personalOne.stored.provider_profile_id===personalProviderId&&personalOne.stored.organization_id===null&&personalTwo.stored.provider_profile_id===personalProviderId,'FLEET_VERIFY_PERSONAL_MULTIPLE_ANCHOR');
  const registration={email:employee.email,name:'Synthetic employee',phone:'+251900000001'};

@@ -105,7 +105,7 @@ begin
 
  workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object(
   'name','Synthetic space broker','handle','space-broker-'||substr(broker_id::text,1,8),
-  'kind','SHIPPER'))->>'id')::uuid;
+  'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

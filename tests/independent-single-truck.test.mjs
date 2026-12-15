@@ -7,10 +7,10 @@ import {mobileIdentity} from '../src/lib/mobile/identity-policy.js';
 import {discoveryProfiles} from '../src/lib/mobile/discovery-contract.js';
 import {recoverTracking} from '../src/lib/lifecycle.js';
 
-test('former independent categories converge; fleet and company-driver identities remain distinct',()=>{
+test('legacy signup converges while mobile reads preserve the stored independent models',()=>{
  for(const model of ['OWNER_OPERATOR','SELF_MANAGED_DRIVER']){
   assert.equal(independentOperatingModel(model),'SELF_MANAGED_DRIVER');
-  assert.equal(mobileIdentity({id:'driver',role:'DRIVER',provider_operating_model:model}).operatingModel,'SELF_MANAGED_DRIVER');
+  assert.equal(mobileIdentity({id:'driver',role:'DRIVER',provider_operating_model:model}).operatingModel,model);
   const result=normalizeProviderSignupInput({name:'Independent fixture',businessName:'Independent transport',phone:'+251900000000',applicationType:model});
   assert.equal(result.input.applicationType,'SELF_MANAGED_DRIVER');
  }
@@ -27,9 +27,9 @@ test('invalid use basis and obsolete atomic replacement reject before database a
  assert.equal(truckUseBasisLabel('OWNED'),'I own this vehicle');
  assert.equal(truckUseBasisLabel('PERMISSION'),'I rent it or have permission to use it');
 });
-test('legacy public profile type normalizes without changing associated truck count or leaking ownership assertions',()=>{
+test('legacy public profile type keeps its owner label without leaking vehicle ownership assertions',()=>{
  const result=discoveryProfiles({items:[{key:'profile:one',kind:'OWNER_OPERATOR',title:'Independent',matching_trucks:1,handle:'independent',use_basis:'OWNED'}],total:1,page:1,pageSize:15,hasMore:false});
- assert.equal(result.items[0].kind,'SELF_MANAGED_DRIVER');assert.equal(result.items[0].matchingTrucks,1);
+ assert.equal(result.items[0].kind,'OWNER_OPERATOR');assert.equal(result.items[0].matchingTrucks,1);
  assert.equal(Object.hasOwn(result.items[0],'useBasis'),false);
 });
 test('employed drivers cannot obtain fleet Tracking reassignment through the server port',async()=>{

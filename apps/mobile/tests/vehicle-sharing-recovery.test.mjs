@@ -17,7 +17,7 @@ function screen(path, ports) {
     const parsed = ts.createSourceFile(path, readFileSync(new URL(path, import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const source = ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed, parsed.statements.filter(node => !ts.isImportDeclaration(node))));
     const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText, exports = {};
-    const values = { React, ...hooks, ApiError, useLanguage: () => ({ t: message => message }), useFocusEffect() { }, useCallback: value => value, StyleSheet: { create: value => value }, palette: {}, ...Object.fromEntries(['View', 'Text', 'Pressable', 'Copy', 'Button', 'ErrorText', 'ConfirmationButton', 'AppIcon', 'Field', 'LoadingSpinner'].map(key => [key, key])), ...ports };
+    const values = { React, ...hooks, ApiError, useLanguage: () => ({ t: message => message }), useFocusEffect() { }, useCallback: value => value, StyleSheet: { create: value => value }, palette: {}, ...Object.fromEntries(['View', 'Text', 'Pressable', 'Copy', 'Button', 'ErrorText', 'ConfirmationButton', 'AppIcon', 'Field', 'LoadingSpinner','LoadingSkeleton'].map(key => [key, key])), ...ports };
     new Function(...Object.keys(values), 'exports', code)(...Object.values(values), exports);
     return (component, props) => { si = ri = 0; return exports[component](props); };
 }
@@ -56,6 +56,26 @@ for (const kind of ['ACCOUNT', 'BUSINESS'])
         assert.equal(reads, 2);
         assert.equal(find(view(), 'ConfirmationButton', node => node.props.message === 'Remove').props.disabled, false);
     });
+
+test('a private vehicle cannot offer a new share and can revoke its paused grant', async () => {
+    const writes = [];
+    const render = screen('../src/components/account-vehicle-sharing.tsx', {
+        useAccount: () => ({ request: async (_path, body) => { writes.push(body); } }),
+    });
+    const props = { vehicleId: 'vehicle', legacyEmailSharing: false, externallyShareable: false, grants: [], reload: async () => true };
+    let tree = render('AccountVehicleSharing', props);
+    assert.equal(button(tree, 'Share with connection'), undefined);
+    const paused = { ...props, grants: [{ id: 'grant', connectionId: 'connection', revision: 2, name: 'Scoped partner', effective: false }] };
+    tree = render('AccountVehicleSharing', paused);
+    button(tree, 'Manage vehicle sharing').props.onPress();
+    tree = render('AccountVehicleSharing', paused);
+    assert.equal(button(tree, 'Share vehicle'), undefined);
+    assert.equal(find(tree, 'ConfirmationButton', node => node.props.message === 'Make exclusive'), undefined);
+    find(tree, 'ConfirmationButton', node => node.props.message === 'Remove').props.onConfirm();
+    await settle();
+    assert.deepEqual(writes, [{ action: 'REVOKE', grantId: 'grant', revision: 2 }]);
+    assert.ok(button(render('AccountVehicleSharing', { ...props, externallyShareable: true }), 'Share with connection'));
+});
 for (const kind of ['ACCOUNT', 'BUSINESS'])
     test(kind + ' acknowledged vehicle share retries only its read', async () => {
         let writes = 0, reads = 0;

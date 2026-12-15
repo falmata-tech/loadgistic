@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {auditProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
 import {openCapacityFilterDialog} from './capacity-drawer-helper';
+import {directoryResultsButton} from './directory-filter-helper';
 
 test('Capacity choices lead to the public map and account sign-in',async({page},info)=>{
   test.setTimeout(90_000);
@@ -45,7 +46,7 @@ test('providers browse the directory and receive connections in a separate Netwo
   await page.goto('/?view=directory');
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
   await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','market');
-  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
+  await expect(directoryResultsButton(page.getByTestId('transporter-directory'))).toBeVisible();
   await expect(page.getByRole('tablist',{name:'Network views'})).toHaveCount(0);
   const navigation=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)<980?'Mobile navigation':'Site navigation'});
   await navigation.getByRole('link',{name:'Manage partners',exact:true}).click();

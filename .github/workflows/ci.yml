@@ -558,7 +558,7 @@ jobs:
       - name: Verify planned journey timing and access with rollback
         run: docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < tests/sql/capacity-journey-times.sql
 
-      - name: Rehearse the private Play reviewer Enterprise and its two private grants
+      - name: Verify retired Play workspace creation and existing private grants
         run: |
           cat scripts/play-review-enterprise.sql scripts/example-network-trip.sql tests/sql/play-review-enterprise.sql |
             docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1'
@@ -567,20 +567,35 @@ jobs:
         run: docker exec -i supabase_db_loadgistic-local sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec psql -Xw -h 127.0.0.1 -U supabase_admin -d postgres -v ON_ERROR_STOP=1' < tests/sql/single-upcoming-route.sql
 
       - name: Verify audit authorization and privacy regressions with rollback
+        id: audit_sql
         run: |
-          for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space pilot-operations example-private-network provider-visibility-reminders transporter-directory cargo-space-photos cargo-space-photo-filter route-cargo-photos fresh-cargo-photo-capture example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \
-            independent-single-truck provider-owner-fleets provider-vehicle-authority provider-live-publication-limit provider-publication-owner-scope provider-authority-recovery provider-authority-command-denials provider-authority-search-path provider-authority-erasure provider-driving-intent provider-fleet-erasure provider-billing-retired capacity-search-metadata-cost capacity-multiple-options telematics telematics-account-privacy active-tracking-gps-assignment tracking-continuity-terms tracking-continuity-cases tracking-continuity-updates tracking-gps-travel-status security-boundaries browser-boundaries account-details account-security capacity-viewport driver-portraits tracking-route-map \
+          # Each suite owns its transaction. Report the full failure list from one run.
+          failed_suites=()
+          for suite in worldwide-capacity-loads capacity-sharing-policy tracking-owner-handover tracking-owner-retention tracking-device-location capacity-launch-matching capacity-offer-union capacity-reported-space pilot-operations example-private-network provider-visibility-reminders transporter-directory directory-candidate-prefilter private-practice-preference cargo-space-photos cargo-space-photo-filter route-cargo-photos fresh-cargo-photo-capture example-account-provenance capacity-discovery-reuse capacity-discovery-noop-guards capacity-discovery-input-projection \
+            independent-single-truck provider-owner-fleets fleet-vehicle-paging provider-vehicle-authority provider-live-publication-limit provider-publication-owner-scope provider-authority-recovery provider-authority-command-denials provider-authority-search-path provider-authority-erasure provider-driving-intent provider-fleet-erasure provider-billing-retired capacity-search-metadata-cost capacity-multiple-options telematics telematics-account-privacy active-tracking-gps-assignment tracking-continuity-terms tracking-continuity-cases tracking-continuity-updates tracking-gps-travel-status security-boundaries browser-boundaries account-details account-security capacity-viewport driver-portraits tracking-route-map \
             fleet-driver-onboarding driver-location-bootstrap driver-preverification dashboard-activity admin-service-geometry lifecycle-recovery public-provider-paging provider-tracking-history \
             public-provider-privacy support-attachments support-history support-polling support-tracking-context chat-read-receipts driver-handover-alerts native-push-outbox tracking-proof-access fresh-tracking-proof-capture tracking-email-session truck-document-alternatives capacity-ranked-search profile-search-page-cost public-provider-map-page-cost personal-fleet-capacity-sharing featured-operation-status featured-team-permission featured-broadcast-window featured-tiktok-broadcast-state provider-only-support freight-vehicle-catalogue \
             account-deletion public-content-safety content-policy-acceptance app-review-accounts play-scope-safeguards play-review-business-isolation public-capacity-policy-scope \
             truck-regular-service-scope personal-public-identity staff-active-permission-preservation review-moderation-restrictions provider-rating-window public-provider-sitemap admin-business-identities admin-business-handle-search support-waiting-claim-eligibility \
             platform-brokerage-retirement customer-business-workspaces business-capacity-sharing tracking-owner-delegation tracking-session-links tracking-access-activity tracking-single-partner location-radius-choices tracking-selected-sources \
-            phone-location-installations phone-location-renewal-recovery business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity example-location-source-scenarios business-directory-verification business-network-verification-required business-office-city business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
+            phone-location-installations phone-location-renewal-recovery business-support-alerts business-native-push provider-public-account-identity private-personal-usernames vehicle-numbers public-fleet-employee-identity example-location-source-scenarios business-directory-verification business-network-verification-required logistics-provider-registration standalone-business-registration-retirement transporter-account-taxonomy business-office-city business-directory-retention capacity-published-location-source-filter driver-manual-capacity-location \
             account-shared-capacity account-connections partner-invites account-directory-status account-network-visibility account-capacity-search account-first-provider-search account-only-private-capacity featured-provider-rounds featured-evening-window featured-save-eligibility-once; do
             echo "::group::SQL regression: $suite"
-            docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "tests/sql/$suite.sql"
+            if ! docker exec -i supabase_db_loadgistic-local psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "tests/sql/$suite.sql"; then
+              failed_suites+=("$suite")
+            fi
             echo "::endgroup::"
           done
+          if ((${#failed_suites[@]} > 0)); then
+            printf '::error title=SQL regression failed::%s\n' "${failed_suites[@]}"
+            exit 1
+          fi
+
+      - name: Exercise the rolled-back 5,000-truck PostgreSQL scale fixture
+        if: ${{ !cancelled() && (success() || steps.audit_sql.outcome == 'failure') }}
+        env:
+          MARKET_SCALE_TRUCKS: 5000
+        run: npm run test:scale
 
       - name: Verify retired Guest workload twice with rollback
         run: node scripts/verify-retired-guest-workload-local.mjs
@@ -596,11 +611,6 @@ jobs:
 
       - name: Run domain and managed-contract tests
         run: npm test
-
-      - name: Exercise the rolled-back 5,000-truck PostgreSQL scale fixture
-        env:
-          MARKET_SCALE_TRUCKS: 5000
-        run: npm run test:scale
 
       - name: Type-check application
         run: npm run typecheck

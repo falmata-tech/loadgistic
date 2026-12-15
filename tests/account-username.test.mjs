@@ -5,6 +5,7 @@ import ts from 'typescript';
 import {normalizeUsername,usernameDestination,usernameOnboardingUrl,usesPersonalUsername,workspaceUsername} from '../src/lib/account-username.js';
 import {managedWorkspaceDestination} from '../src/lib/auth-flow.js';
 import * as networkReturn from '../src/lib/network-return-intent.js';
+import * as transporterKind from '../src/lib/transporter-kind.js';
 import {mobileBearer} from '../src/lib/mobile/identity-policy.js';
 
 function moduleWithPorts(path,ports){
@@ -102,6 +103,7 @@ test('staff exact Accounts search keeps a business handle separate from a person
   throw Error('Unexpected operation '+name);
  };
  const {getAdminOperations}=moduleWithPorts('src/lib/platform-admin/supabase.js',{
+  '../transporter-kind.js':transporterKind,
   '../domain.js':{},'../expo-broadcast.js':{},'../provider-regions.js':{},'../featured-trucks.js':{},
   '../featured-truck-candidates.js':{},'../featured-save-diagnostic.js':{},'../supabase-adapter.js':{createSupabaseAdminClient:()=>({rpc})}
  });
@@ -138,7 +140,7 @@ test('verified signup and provider setup resume only the authenticated actor’s
   '@/lib/identity/supabase':{getManagedCurrentUser:async(_client,principal)=>{assert.equal(principal.id,webId);return state.user;}},
   '@/lib/provider-signup.js':{readProviderSignupHandoff:()=>state.handoff,managedProviderSignupEligible:async id=>{assert.equal(id,webId);return state.eligible;},maskedProviderSignupEmail:()=>''},
   '@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async id=>{assert.equal(id,webId);return state.join;}},
-  '@/lib/signup-audience.js':{signupAudience:value=>value},'@/lib/platform-copy.js':{signupBenefits:{provider:[],business:[]}},
+  '@/lib/signup-audience.js':{signupAudience:value=>value},'@/lib/platform-copy.js':{platformAbout:{title:'',body:''},signupBenefits:{provider:[],business:[]}},
   '@/lib/network-return-intent.js':networkReturn,
  };
  const signup=moduleWithPorts('src/app/signup/page.tsx',ports).default,apply=moduleWithPorts('src/app/apply/page.tsx',ports).default;

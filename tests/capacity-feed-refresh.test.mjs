@@ -279,7 +279,7 @@ function native({session=null,legacyCapacityGrant=false}={}){
  class ApiError extends Error{constructor(status){super('Request failed');this.status=status;}}
  const loader=(signal,onPage)=>mapLoading.loadCapacityMapWindow({signal,onPage:items=>onPage(items),requestPage:async cursor=>{const response=await http.fetch(`https://local.test/capacity?cursor=${cursor||''}`,{signal});if(!response.ok)throw new ApiError(response.status);return response.json();}});
  const visitor={ready:true,snapshot:{foreground:true,capacity:legacyCapacityGrant?{startedAt:1}:null},controller:{}},blocked=[];
- const ports={...runtime.react,useFocusEffect,useLanguage:()=>({t:value=>value}),useAccount:()=>({session}),useVisitor:()=>visitor,useBlockedProviders:()=>({blocked}),
+ const ports={...runtime.react,useFocusEffect,useWindowDimensions:()=>({width:390,height:844,scale:1,fontScale:1}),useLanguage:()=>({t:value=>value}),useAccount:()=>({session}),useVisitor:()=>visitor,useBlockedProviders:()=>({blocked}),
   useForegroundRefresh:hookExports.useForegroundRefresh,emptySignals:[],capacityRefreshResult,currentCapacitySelection,pauseCapacityRefreshResult,
   useTransporterSearch:()=>({input:'',cancel(){},state:null}),transporterSearchQuery:()=>null,
   BackHandler:{addEventListener:()=>({remove(){}})},loadCapacity:(_origin,_query,signal,onPage)=>loader(signal,onPage),loadSharedCapacity:(_query,signal,onPage)=>loader(signal,onPage),

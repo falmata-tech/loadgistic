@@ -48,6 +48,14 @@ begin
  normalized:='{"status":"EMPTY","accepted_loads":"FTL","visibility":"PRIVATE","sharing_mode":"PRIVATE","availability_geometry":"ROUTE","current_route_places":[{"place_ref":"builtin:adama"},{"place_ref":"builtin:addis ababa"}],"location_source":"DEVICE_OBSCURED","approximate_lat":9.03,"approximate_lng":38.74,"location_precision_km":20}';
  car_report:=public.publish_provider_capacity(independent,normalized||jsonb_build_object('vehicle_id',car));
  fleet_report:=public.publish_provider_capacity(driver,normalized||jsonb_build_object('vehicle_id',lorry));
+ if not public.provider_vehicle_discovery_allows(lorry) or not public.provider_vehicle_discovery_allows(car)
+  or public.public_provider_vehicle_visible(lorry) or public.public_provider_vehicle_visible(car)
+  or exists(select 1 from public.example_market_vehicle_ids() e where e.vehicle_id in(car,lorry))
+  or exists(select 1 from public.current_provider_vehicle_authority_rows a where a.vehicle_id in(car,lorry))
+ then raise exception 'PRIVATE_PLAY_FIXTURE_MUST_STAY_PRIVATE_WITHOUT_AUTHORITY_BADGES';end if;
+ update public.app_review_accounts set enabled=false where user_id=driver;
+ if public.provider_vehicle_discovery_allows(lorry) then raise exception 'DISABLED_PLAY_DRIVER_RETAINED_REVIEW_ELIGIBILITY';end if;
+ update public.app_review_accounts set enabled=true where user_id=driver;
  -- Simulate this exact historical pre-269 row without changing any shared table trigger.
  perform set_config('session_replication_role','replica',true);
  update public.capacities set availability_geometry='RADIUS',current_route_points_json='[]' where id=car_report returning updated_at into saved_at;
@@ -89,6 +97,25 @@ begin
   'phone',coalesce((select phone from public.profiles where id=independent),'')));
  if (select first_name from public.profiles where id=independent) is distinct from 'Test'
   then raise exception 'NORMAL_OWNER_NAME_COMMAND_FAILED';end if;
+ -- This sealed historical operator script may replay an existing enterprise,
+ -- but its retired SHIPPER-creation branch must now fail atomically under 350.
+ denied:=false;
+ begin perform pg_temp.prepare_play_enterprise(roster,trucks,verification);
+ exception when others then if sqlerrm<>'LOGISTICS_PROVIDER_SIGNUP_ONLY' then raise;end if;denied:=true;end;
+ if not denied or exists(select 1 from public.business_workspaces where handle='review-enterprise-'||replace(broker::text,'-',''))
+  or not exists(select 1 from public.capacities where id=car_report and updated_at=saved_at and availability_geometry='RADIUS')
+  then raise exception 'RETIRED_REVIEW_PROVISIONING_NOT_ATOMIC';end if;
+ -- Reconstruct only this disposable pre-350 target and its two historical
+ -- private grants. The sealed script itself and production signup stay unchanged.
+ enterprise:=(public.business_workspace_create(independent,jsonb_build_object('kind','BROKER',
+  'name','Private review Enterprise','handle','review-enterprise-'||replace(broker::text,'-','')))->>'id')::uuid;
+ update public.business_workspaces b set kind='SHIPPER'
+  where b.id=enterprise and b.kind='BROKER' and b.handle='review-enterprise-'||replace(broker::text,'-','')
+   and public.business_workspace_permission(independent,b.id,'OWNER');
+ if not found then raise exception 'EXACT_HISTORICAL_REVIEW_TARGET_REQUIRED';end if;
+ insert into public.business_capacity_grants(vehicle_id,workspace_id,created_by)
+  values(car,enterprise,independent),(lorry,enterprise,fleet);
+ perform public.business_workspace_select(independent,null);
  response:=pg_temp.prepare_play_enterprise(roster,trucks,verification);enterprise:=(response->>'workspace_id')::uuid;
  if response is distinct from pg_temp.prepare_play_enterprise(roster,trucks,verification) then raise exception 'REPLAY_CHANGED_GRANTS';end if;
  if not public.business_network_active(enterprise) or public.business_network_active(broker)
@@ -140,5 +167,23 @@ begin
  if (select count(*) from public.business_capacity_filtered_page(independent,enterprise) c
   where jsonb_array_length(c.payload->'planned_legs')=1)<>2 then raise exception 'PRIVATE_REVIEW_UPCOMING_PROJECTION';end if;
  raise notice 'PASS: two private reviewer grants each expose one upcoming route with no public preview';
+ -- A legacy review workspace can keep its identity and exact grants when the
+ -- workspace becomes a Logistics provider. Its licence needs the new context.
+ roster:=(select jsonb_agg(to_jsonb(g) order by g.id) from public.business_capacity_grants g where g.workspace_id=enterprise);
+ update public.business_workspaces w set kind='BROKER',version=w.version+1 where w.id=enterprise;
+ insert into loadgistic_identity.logistics_provider_registrations(workspace_id) values(enterprise);
+ if public.business_network_active(enterprise) then raise exception 'PRIVATE_REVIEW_REUSED_LEGACY_LICENCE';end if;
+ normalized:=(select value from jsonb_array_elements(verification->'documents') where value->>'type'='BUSINESS_LICENSE');
+ person:=public.submit_managed_verification(independent,jsonb_build_object(
+  'subject_type','BUSINESS_WORKSPACE','subject_id',enterprise,'verification_type','BUSINESS_LICENSE',
+  'document_name','Fictional Logistics review fixture','storage_path',normalized->>'storagePath',
+  'original_name','synthetic-logistics-review.jpg','mime_type','image/jpeg','expires_on',current_date+30));
+ perform public.review_managed_verification(reviewer,person,'APPROVED','Fictional local reviewer licence evidence.');
+ if not public.business_logistics_provider_registration(enterprise) or not public.business_network_active(enterprise)
+  or public.directory_account_visible('BUSINESS',enterprise)
+  or (select count(*) from public.business_capacity_filtered_page(independent,enterprise))<>2
+  or (select jsonb_agg(to_jsonb(g) order by g.id) from public.business_capacity_grants g where g.workspace_id=enterprise) is distinct from roster
+ then raise exception 'PRIVATE_REVIEW_LOGISTICS_CONTINUITY_CHANGED';end if;
+ raise notice 'PASS: Logistics review context changes while private capacity grants remain intact';
 end $test$;
 rollback;

@@ -2,22 +2,26 @@
 
 import React from 'react';
 import {useRouter} from 'next/navigation';
+import {useConfirmedVisibility} from '@/lib/use-discovery-example-visibility';
 import {Text} from './localization';
 import {businessRequest} from './business-workspace-choice';
 import styles from './example-visibility-setting.module.css';
 
 export function ExampleVisibilitySetting({initial}:{initial:boolean}){
  const router=useRouter();
- const [hidden,setHidden]=React.useState(initial),[saving,setSaving]=React.useState(false),[failed,setFailed]=React.useState(false);
+ const {value:hidden,confirm}=useConfirmedVisibility(initial);
+ const [saving,setSaving]=React.useState(false),[failed,setFailed]=React.useState(false);
+ const flight=React.useRef(false);
  async function change(next:boolean){
-  setSaving(true);setFailed(false);
+  if(flight.current)return;
+  flight.current=true;setSaving(true);setFailed(false);
   try{
    const response=await businessRequest('/api/account/example-visibility',{hideExamples:next});
    if(response?.hideExamples!==next)throw Error('Unconfirmed setting');
-   setHidden(next);
+   confirm(next);
    router.refresh();
   }catch{setFailed(true);}
-  finally{setSaving(false);}
+  finally{flight.current=false;setSaving(false);}
  }
  return <div className={styles.preference} aria-busy={saving}>
   <label className={styles.row}>

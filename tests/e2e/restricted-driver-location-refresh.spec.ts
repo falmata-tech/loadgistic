@@ -36,7 +36,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await location.getByRole('button',{name:'Edit',exact:true}).click();expect((await choice).status()).toBe(200);
   await expect(location.getByRole('button',{name:'Use my phone',exact:true})).toBeEnabled();
   await location.getByRole('button',{name:'Use my phone',exact:true}).click();
-  const radius=location.locator('#driver-capacity-location-radius');await expect(radius).toHaveAccessibleName(/^Shared location accuracy/);await radius.selectOption('10');
+  const radius=location.locator('#driver-capacity-location-radius');await expect(radius).toHaveAccessibleName(/^Location privacy radius/);await radius.selectOption('10');
   expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(0);
   journal('BEFORE_FIRST_FIX');
   const firstSave=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/location'&&response.request().method()==='POST');
@@ -154,7 +154,7 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   writeFileSync(info.outputPath('planned-review-map-hit.json'),JSON.stringify({hit,plannedStroke:await plannedPath.getAttribute('stroke'),normalFutureCount:1},null,2)+'\n');
   if(info.project.name.includes('mobile'))await page.touchscreen.tap(hit!.x,hit!.y);else await page.mouse.click(hit!.x,hit!.y);
   const plannedReview=page.getByRole('dialog',{name:'Planned route',exact:true});await expect(plannedReview).toBeVisible({timeout:8000});
-  await expect(plannedReview.getByText('About 25% reserved · 75% expected free',{exact:true})).toBeVisible();
+  await expect(plannedReview.getByText('Estimated space available: 75%',{exact:true})).toBeVisible();
   const savedLeg=beforeWork.legs[0];
   for(const [label,time]of [['Departs',savedLeg.starts],['Arrives',savedLeg.ends]])await expect(plannedReview.getByText(`${label} ${routeReportTime(time,'en')} EAT`,{exact:true})).toBeVisible();
   await expect(plannedReview.locator('.signal-route-stops .route-stop-label')).toHaveText(savedLeg.route_points.map((point:any)=>point.label));
@@ -186,12 +186,12 @@ test('a fleet-managed Driver refreshes Phone location on Home without changing c
   await page.screenshot({path:info.outputPath('restricted-driver-automatic-phone.png')});
   journal('VERIFYING_OFF_DUTY');
   await home.getByRole('button',{name:'Duty status',exact:true}).click();const duty=page.getByRole('dialog',{name:'Duty status',exact:true});
-  const off=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/duty'&&response.request().method()==='POST');await duty.getByRole('button',{name:'Off Duty',exact:true}).click();expect((await off).status()).toBe(303);
+  const off=page.waitForResponse((response:Response)=>new URL(response.url()).pathname==='/api/capacity/duty'&&response.request().method()==='POST');await duty.getByRole('button',{name:'Go Off Duty',exact:true}).click();expect((await off).status()).toBe(303);
   journal('OFF_DUTY_SAVED');
   await expect(home.locator('.capacity-summary-map-header')).toContainText('Off Duty');
   const offRows=nonLocation(await rows());await page.clock.fastForward(660000);expect(automatic).toHaveLength(3);expect(await page.evaluate(()=>(window as any).observerGeoReads)).toBe(0);expect(nonLocation(await rows())).toEqual(offRows);
-  await home.getByRole('button',{name:'Duty status',exact:true}).click();await expect(duty.getByRole('button',{name:'Available',exact:true})).toBeDisabled();
-  await expect(duty).toContainText('Refresh your vehicle location before marking it Available.');await duty.getByRole('button',{name:'Close',exact:true}).click();
+  await home.getByRole('button',{name:'Duty status',exact:true}).click();await expect(duty.getByRole('button',{name:'Go On Duty',exact:true})).toBeDisabled();
+  await expect(duty).toContainText('Refresh the vehicle location before going On Duty.');await duty.getByRole('button',{name:'Close',exact:true}).click();
   page.off('response',record);journal('COMPLETE');
  }catch(error){emit(lastStage,error);primary=error;await page.screenshot({path:info.outputPath('restricted-observer-failed-before-cleanup.png')}).catch(()=>{});throw error;}
  finally{

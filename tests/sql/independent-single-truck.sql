@@ -1,5 +1,4 @@
--- Historical CI filename: October14 FEAT-FLT/IAM/VER-001 supersedes the one-truck
--- limit. Keep legacy identity, failed-command rollback and historical privacy.
+-- Self-managed inventory, active Tracking, replacement and historical privacy.
 begin;
 --229 fixture: real confirmed synthetic customer accounts; no product auto-registration.
 do $registered229$
@@ -44,12 +43,12 @@ begin
  perform public.update_provider_vehicle_details(actor,command||jsonb_build_object('vehicle_id',old_truck,'use_basis','PERMISSION'));
  if not exists(select 1 from public.vehicles where id=old_truck and active and use_basis='PERMISSION') then raise exception 'TRUCK_USE_BASIS_EDIT_NOT_SAVED';end if;
  perform public.update_provider_vehicle_details(actor,command||jsonb_build_object('vehicle_id',old_truck));
- new_truck:=(public.create_provider_vehicle(actor,command||'{"model":"Second audit","plate":"SINGLE-B","use_basis":"PERMISSION"}')->>'id')::uuid;
- if (select count(*) from vehicles where provider_profile_id=provider and active)<>2
-  or capacity_active_driver_id(old_truck) is distinct from actor or capacity_active_driver_id(new_truck) is not null
-  or (select publication_status from vehicles where id=new_truck)<>'DRAFT'
- then raise exception 'ADDITIONAL_TRUCK_CHANGED_CURRENT_PAIR';end if;
- if exists(select 1 from capacities where vehicle_id=new_truck) then raise exception 'NEW_DRAFT_COPIED_OLD_CAPACITY';end if;
+ -- The first active Draft occupies the slot before it is Live or reviewed.
+ perform pg_temp.expect_single_denial(format('select public.create_provider_vehicle(%L,%L)',actor,
+  command||'{"model":"Second audit","plate":"SINGLE-B","use_basis":"PERMISSION"}'),'SINGLE_TRUCK_LIMIT');
+ if (select count(*) from vehicles where provider_profile_id=provider and active)<>1
+  or capacity_active_driver_id(old_truck) is distinct from actor
+ then raise exception 'SECOND_TRUCK_CHANGED_CURRENT_PAIR';end if;
  perform pg_temp.expect_single_denial(format('select public.fleet_owner_organization(%L)',actor),'FORBIDDEN');
  perform pg_temp.expect_single_denial(format('select public.update_fleet_driver_access(%L,%L)',actor,jsonb_build_object('driver_user_id',other_actor,'vehicle_id',old_truck)),'NOT_FOUND');
  if jsonb_array_length(public.fleet_pending_invitations(actor))<>0 then raise exception 'UNEXPECTED_LEGACY_PROVIDER_INVITATION';end if;
@@ -76,7 +75,7 @@ begin
   'customer_email','single-owner@example.test','customer_email_digest',repeat('2',64),'additional_recipients','[]'::jsonb,'expected_delivery_date',(current_date+2)::text,
   'tracking_mode','STATUS_ONLY','tracking_code_hash',encode(gen_random_bytes(32),'hex'),'review_code_hash',encode(gen_random_bytes(32),'hex')));
  perform pg_temp.expect_single_denial(format('select public.create_provider_vehicle(%L,%L)',actor,change_command),'TRUCK_CHANGE_REQUIRED');
- perform pg_temp.expect_single_denial(format('select public.update_fleet_driver_access(%L,%L)',actor,jsonb_build_object('driver_user_id',actor,'vehicle_id',new_truck,'can_manage_capacity',true,'can_manage_tracking',true)),'TRUCK_HAS_ACTIVE_TRACKING');
+ perform pg_temp.expect_single_denial(format('select public.create_provider_vehicle(%L,%L)',actor,command||'{"plate":"SINGLE-B"}'),'SINGLE_TRUCK_LIMIT');
  perform pg_temp.expect_single_denial(format('select public.set_vehicle_lifecycle(%L,%L,false,%L)',actor,old_truck,'Retire during unfinished Tracking'),'TRUCK_HAS_ACTIVE_TRACKING');
  perform pg_temp.expect_single_denial(format('select public.update_provider_vehicle_details(%L,%L)',actor,command||jsonb_build_object('vehicle_id',old_truck,'make','Another')),'TRUCK_HAS_ACTIVE_TRACKING');
  if not (select active from public.vehicles where id=old_truck) then raise exception 'ACTIVE_JOB_TRUCK_RETIRED';end if;
@@ -84,6 +83,10 @@ begin
  perform recover_provider_tracking(actor,shipment,jsonb_build_object('action','CANCEL','confirm','CANCEL','reason','Synthetic legacy-history test cancellation',
   'revision',(select updated_at from provider_shipments where id=shipment)));
  perform public.set_vehicle_lifecycle(actor,old_truck,false,'Retire previous truck after cancellation');
+ new_truck:=(public.create_provider_vehicle(actor,command||'{"model":"Replacement audit","plate":"SINGLE-B","use_basis":"PERMISSION"}')->>'id')::uuid;
+ if (select publication_status from vehicles where id=new_truck)<>'DRAFT'
+  or capacity_active_driver_id(new_truck) is not null or exists(select 1 from public.capacities where vehicle_id=new_truck)
+ then raise exception 'REPLACEMENT_COPIED_OPERATIONAL_DATA';end if;
  perform public.update_fleet_driver_access(actor,jsonb_build_object('driver_user_id',actor,'vehicle_id',new_truck,'can_manage_capacity',true,'can_manage_tracking',true));
  if (select count(*) from public.vehicles where provider_profile_id=provider and active)<>1 or
   (select active from public.vehicles where id=old_truck) or not (select active from public.vehicles where id=new_truck)
@@ -104,21 +107,25 @@ begin
  perform pg_temp.expect_single_denial(format('select public.create_provider_vehicle(%L,%L)',actor,change_command),'TRUCK_CHANGE_REQUIRED');
  perform pg_temp.expect_single_denial(format('select public.set_vehicle_lifecycle(%L,%L,true,%L)',other_actor,old_truck,'Foreign restoration attempt'),'NOT_FOUND');
  perform pg_temp.expect_single_denial(format('select public.update_provider_vehicle_details(%L,%L)',other_actor,command||jsonb_build_object('vehicle_id',old_truck)),'NOT_FOUND');
- perform public.set_vehicle_lifecycle(actor,old_truck,true,'Restore owned truck to fleet');
- if (select count(*) from vehicles where provider_profile_id=provider and active)<>2
-  or capacity_active_driver_id(old_truck) is not null or capacity_active_driver_id(new_truck) is distinct from actor
+ perform pg_temp.expect_single_denial(format('select public.set_vehicle_lifecycle(%L,%L,true,%L)',actor,old_truck,'Restore while current truck exists'),'SINGLE_TRUCK_LIMIT');
+ perform pg_temp.expect_single_denial(format('select public.set_vehicle_lifecycle(%L,%L,true,%L)',admin_id,old_truck,'Administrative restoration while occupied'),'SINGLE_TRUCK_LIMIT');
+ if (select active from public.vehicles where id=old_truck) or capacity_active_driver_id(new_truck) is distinct from actor
+ then raise exception 'OCCUPIED_RESTORE_CHANGED_INVENTORY';end if;
+ perform public.set_vehicle_lifecycle(actor,new_truck,false,'Retire the replacement before restoration');
+ perform public.set_vehicle_lifecycle(actor,old_truck,true,'Restore previous sole truck');
+ if (select count(*) from vehicles where provider_profile_id=provider and active)<>1
+  or capacity_active_driver_id(old_truck) is not null or capacity_active_driver_id(new_truck) is not null
   or (select publication_status from vehicles where id=old_truck)<>'DRAFT'
- then raise exception 'RESTORE_IMPLICITLY_CHANGED_CURRENT_PAIR';end if;
+  or (select self_managed_primary_vehicle_id from public.provider_profiles where id=provider) is distinct from old_truck
+ then raise exception 'RESTORE_IMPLICITLY_CHANGED_PAIR_OR_LOST_DESIGNATION';end if;
  if (select coalesce(market_status,status::text) from capacities where vehicle_id=old_truck order by updated_at desc,id desc limit 1)<>'OFF_DUTY' then raise exception 'RESTORE_REPUBLISHED_OLD_CAPACITY';end if;
- perform public.set_vehicle_lifecycle(actor,old_truck,false,'Retire restored truck explicitly');
- perform public.set_vehicle_lifecycle(admin_id,old_truck,true,'Administrative fleet restoration');
- if not (select active from vehicles where id=old_truck) or capacity_active_driver_id(old_truck) is not null
-  or (select publication_status from vehicles where id=old_truck)<>'DRAFT' then raise exception 'ADMIN_RESTORE_CHANGED_CURRENT_PAIR';end if;
+ if (public.set_vehicle_lifecycle(admin_id,old_truck,true,'Administrative replay of sole active vehicle')->>'updated')::boolean
+ then raise exception 'ADMIN_RESTORE_REPLAY_CHANGED_CURRENT_PAIR';end if;
  -- Legacy aliases normalize before new provisioning without modifying old application rows.
  intent:=public.prepare_provider_signup_intent(repeat('9',64),'Single new','Single new provider','+251900000011','OWNER_OPERATOR',null,now()+interval '10 minutes');
  if (select application_type from public.provider_signup_intents where id=intent)<>'SELF_MANAGED_DRIVER' then raise exception 'LEGACY_SIGNUP_ALIAS_NOT_NORMALIZED';end if;
  if has_function_privilege('anon','public.create_provider_vehicle(uuid,jsonb)','EXECUTE') or
   has_function_privilege('authenticated','public.set_vehicle_lifecycle(uuid,uuid,boolean,text)','EXECUTE') then raise exception 'SINGLE_TRUCK_BROWSER_RPC_EXPOSED';end if;
- raise notice 'PASS: legacy identity, multiple Draft trucks, explicit pairs, failed-command rollback, unfinished Tracking, governed retirement/restoration and private history';
+ raise notice 'PASS: self-managed Draft occupies one slot, governed replacement and restoration preserve Tracking and private history';
 end $test$;
 rollback;

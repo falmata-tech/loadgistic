@@ -1,4 +1,5 @@
 import {publicPageMetadata} from '@/lib/seo.js';
+import {marketingMetadataCopy} from '@/lib/i18n/marketing-metadata';
 import Link from 'next/link';
 import {ArrowLeft,CheckCircle2,Smartphone} from 'lucide-react';
 import {AppInstall,GooglePlayLink} from '@/components/app-install';
@@ -7,13 +8,15 @@ import {Text} from '@/components/localization';
 import {androidTestingEmailPattern,androidTestingView} from '@/lib/android-testing.js';
 import styles from '@/components/app-install.module.css';
 
-type InstallQuery={view?:string|string[];status?:string|string[]};
+type InstallQuery=Record<string,string|string[]|undefined>;
 
 export async function generateMetadata({searchParams}:{searchParams:Promise<InstallQuery>}){
- const {view,status}=await searchParams;
- return view===androidTestingView
-  ?publicPageMetadata({path:'/install',title:'Join the Loadgistic Android beta',description:'Join the Loadgistic Android beta or use Loadgistic in your browser to discover transporters, coordinate dispatch and follow shipments.',query:{view,status}})
-  :publicPageMetadata({path:'/install',title:'Install Loadgistic',description:'Install Loadgistic from your browser or request an invitation to the Android beta on Google Play.'});
+ const query=await searchParams;
+ const beta=query.view===androidTestingView;
+ const title=beta?'Join the Loadgistic Android beta':'Install Loadgistic';
+ const description=beta?'Join the Loadgistic Android beta or use Loadgistic in your browser to discover transporters, coordinate dispatch and follow shipments.'
+  :'Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today.';
+ return publicPageMetadata({path:'/install',...await marketingMetadataCopy(title,description),query});
 }
 
 const requestErrors={
@@ -56,10 +59,17 @@ export default async function InstallPage({searchParams}:{searchParams:Promise<I
  const androidTesting=view===androidTestingView;
  return <><PublicHeader androidTesting={androidTesting}/><main className="public-app-page public-information-workspace app-install-workspace">
   {androidTesting?<AndroidTestingRequest status={status}/>:<>
-   <AppInstall/>
-   <div className={`container app-install-page ${styles.installOptions}`}>
-    <GooglePlayLink/>
-    <Link className="button secondary" href="/"><Text message="Home"/></Link>
+   <div className={`container ${styles.installWorkspace}`}>
+    <header className={styles.installIntroduction}><h1><Text message="Install Loadgistic"/></h1><p><Text message="Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today."/></p></header>
+    <div className={styles.platformOptions}>
+     <AppInstall embedded/>
+     <section className={styles.androidInstall}>
+      <header className={styles.optionHeading}><span className={styles.optionIcon}><Smartphone aria-hidden="true"/></span><h2><Text message="Join the Loadgistic Android beta"/></h2></header>
+      <p><Text message="We’re inviting up to 100 testers to try Loadgistic on Android. Help us refine vehicle updates, dispatch and shipment tracking before public release."/></p>
+      <GooglePlayLink/>
+     </section>
+    </div>
+    <Link className={styles.installBack} href="/"><ArrowLeft aria-hidden="true" size={17}/><Text message="Continue in browser"/></Link>
    </div>
   </>}
  </main></>;

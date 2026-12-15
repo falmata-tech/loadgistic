@@ -1,4 +1,5 @@
-import {capacityIntroduction} from '../../src/lib/platform-copy.js';
+import {capacityIntroduction,platformAbout} from '../../src/lib/platform-copy.js';
+import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 // Read-only local browser coverage; no fixtures, authentication, email or writes.
 test('public search metadata and the unified shell preserve useful server HTML',async({page,request})=>{
@@ -8,7 +9,7 @@ test('public search metadata and the unified shell preserve useful server HTML',
  await page.goto('/');const areas=page.getByRole('navigation',{name:(page.viewportSize()?.width||0)>760?'Site navigation':'Mobile navigation'});
  await expect(page).toHaveTitle(capacityIntroduction.title+' | Loadgistic');
  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content',capacityIntroduction.title+' | Loadgistic');
- await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content',capacityIntroduction.webDescription);
+ await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content',capacityIntroduction.searchDescription);
  expect(html).toMatch(/property="og:image" content="https:\/\/loadgistic\.com\/social-preview\.png"/);
  expect(html).toContain('application/ld+json');expect(html).toContain('https://schema.org');
  await expect(areas.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
@@ -23,8 +24,12 @@ test('public search metadata and the unified shell preserve useful server HTML',
  expect(await page.locator('main').innerText()).not.toContain('PRIVATE_EMAIL_SENTINEL');
  await page.getByTestId('public-session-action').locator('a[href="/login?from=shared-capacity"]').click();
  await expect(page).toHaveURL(/\/login\?from=shared-capacity/);expect(await page.locator('body').innerText()).not.toContain('PRIVATE_EMAIL_SENTINEL');
- const filtered=await request.get('/?status=EMPTY&q=PRIVATE_QUERY_SENTINEL');expect(filtered.status()).toBe(200);
+ const filtered=await request.get('/?view=directory&q=PRIVATE_QUERY_SENTINEL');expect(filtered.status()).toBe(200);
  const filteredHtml=await filtered.text();expect(filteredHtml).toMatch(/name="robots" content="[^"]*noindex/);expect(filteredHtml).toMatch(/rel="canonical" href="https:\/\/loadgistic\.com\/?"/);
+ const legacy=await request.get('/?vehicle=LG-VEH-F0102',{headers:{'user-agent':'Twitterbot'}});
+ const legacyHtml=await legacy.text();expect(legacy.status()).toBe(200);
+ expect(legacyHtml).toContain(`<title>${capacityIntroduction.privatePreviewTitle} | Loadgistic</title>`);
+ expect(legacyHtml).not.toMatch(/rel="canonical"|property="og:|name="twitter:|application\/ld\+json/);
  const sitemap=await request.get('/sitemap.xml');expect(sitemap.status()).toBe(200);expect(await sitemap.text()).not.toContain('<loc>');
  const robots=await request.get('/robots.txt');expect(robots.status()).toBe(200);expect(await robots.text()).toContain('Disallow: /');
  const tracking=await request.get('/track');expect(tracking.status()).toBe(200);expect(tracking.headers()['x-robots-tag']).toContain('noindex');
@@ -42,4 +47,28 @@ test('public search metadata and the unified shell preserve useful server HTML',
   const target=new URL(old.headers().location,'https://loadgistic.com');
   expect(target.pathname).toBe('/@'+handle);expect(target.searchParams.get('vehicle')).toBe('LG-VEH-F0102');expect(target.searchParams.get('origin')).toBe('capacity');
  }
+});
+
+test('public marketing languages render reciprocal metadata and translated content before JavaScript',async({page,request})=>{
+ test.setTimeout(90_000);
+ const translations=JSON.parse(readFileSync('src/lib/i18n/messages/om.json','utf8'));
+ const browserAgent={'user-agent':'Mozilla/5.0'};
+ const defaultPage=await request.get('/about',{headers:{...browserAgent,'x-loadgistic-marketing-locale':'om','cookie':'loadgistic_language=en'}});
+ const base=await defaultPage.text();expect(defaultPage.status()).toBe(200);
+ expect(base).toMatch(/<html lang="en"/);expect(base).toContain(`>${platformAbout.title}<`);
+ expect(base).toMatch(/rel="alternate" hreflang="om" href="https:\/\/loadgistic\.com\/browse\/om\/about"/i);
+ const translated=await request.get('/browse/om/about',{headers:{...browserAgent,'cookie':'loadgistic_language=en'}});
+ expect(translated.status()).toBe(200);
+ const html=await translated.text();expect(html).toMatch(/<html lang="om"/);
+ expect(html).toContain(`>${translations[platformAbout.title].replaceAll("'",'&#x27;')}<`);
+ expect(html).toMatch(/rel="canonical" href="https:\/\/loadgistic\.com\/browse\/om\/about"/);
+ expect(html).toMatch(/rel="alternate" hreflang="x-default" href="https:\/\/loadgistic\.com\/about"/i);
+ const privatePage=await request.get('/browse/om?view=example',{headers:{'user-agent':'Twitterbot'}});
+ const example=await privatePage.text();expect(privatePage.status()).toBe(200);
+ expect(example).toMatch(/<html lang="om"/);expect(example).not.toMatch(/rel="canonical"|property="og:|hreflang=/i);
+ await page.goto('/browse/om/about');
+ await expect(page.locator('html')).toHaveAttribute('lang','om');
+ await page.locator('.language-picker select').selectOption('en');
+ await expect(page).toHaveURL(/\/about$/);await expect(page.locator('html')).toHaveAttribute('lang','en');
+ await expect(page).toHaveTitle(platformAbout.title+' | Loadgistic');
 });

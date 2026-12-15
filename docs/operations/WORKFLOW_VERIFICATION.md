@@ -1,10 +1,29 @@
 # Workflow verification before pilot release
 
+For full-copy reviews, inventory app-owned accessible names, hidden dialogs,
+empty/loading/denied states and corrective feedback as well as visible headings.
+Run the localization audit against effective web/native overlays. Include the
+common error registry: a generic localized fallback does not prove the person
+gets the specific instruction needed to recover. Retain exact placeholders and
+numeric limits, and inspect translated phone layouts. Separate fixed copy from
+user content and protocol values, which must not be rewritten or translated.
+
+Check helper-returned text and fixed API success/recovery responses as well as
+the central error registry. Run the affected web/native type checks before a
+long browser pass: renamed copy can leave literal unions or newly referenced
+locale/helpers stale. Wait for real data and mandatory consent to settle before
+capturing a form. A hidden/fading modal is different from a missing DOM node;
+an initial zero count is different from a completed empty result. Keep failed
+probe evidence and rerun only the corrected scenario.
+
 Loadgistic review must establish that the right person can finish their job,
 see the saved result, and recover from an interruption. A route inventory or a
 large passing test count cannot establish that outcome. Use this procedure with
 the [release scope register](RELEASE_SCOPE_REGISTER.md), not as another release
 or production authorization.
+
+Use the [launch checklist](LAUNCH_CHECKLIST.md) alongside this procedure to
+review search visibility, installed links, service readiness and release readback.
 
 ## What the repeated reviews found
 
@@ -76,6 +95,13 @@ has current data. Use the established confirmed-read result when an editor must
 wait for its parent, and keep the recovery checkpoint on false or failed reads.
 Exercise immediate Close/reopen against delayed and failed parent refreshes.
 Do not call a saved-success callback to refresh an unconfirmed submission.
+
+After an unanswered write, a successful read is still only a read. If the exact
+write cannot be identified, keep its draft and let the person inspect saved
+history before explicitly resuming. Once that read finishes, replace any stale
+instruction to refresh with the actual checked state and the next action.
+An acknowledged write followed by a failed read needs a read-only retry, not
+another POST. Exercise the real query hook, including its resolved-false result.
 
 An enclosing screen must preserve an active same-scope draft through a temporary
 query error. Actual identity/assignment changes and authority denials still

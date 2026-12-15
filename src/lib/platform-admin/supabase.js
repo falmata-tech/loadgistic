@@ -1,3 +1,4 @@
+import {transporterKindLabel} from '../transporter-kind.js';
 import {normalizeOptionalCallbackPhone} from '../domain.js';
 import {buildFeaturedDaySchedule,validateFeaturedScheduleConfig} from '../expo-broadcast.js';
 import {PROVIDER_REGIONS,providerRegionLabel,regionalExpoGroupForDate} from '../provider-regions.js';
@@ -17,7 +18,7 @@ const PERMISSION_FIELDS=Object.freeze({
 
 const MANAGED_ERRORS=[
   'FORBIDDEN','NOT_FOUND','INVALID_ADMIN_OPERATIONS_VIEW','INVALID_ADMIN_RECORD_TYPE','INVALID_ADMIN_RECORD_COMMAND',
-  'ADMIN_SELF_SUSPENSION_DENIED','SPONSORED_ACCESS_BUSINESS_ONLY','FEATURED_DATE_INVALID','FEATURED_TIKTOK_URL_INVALID',
+  'ADMIN_SELF_SUSPENSION_DENIED','SINGLE_TRUCK_LIMIT','SPONSORED_ACCESS_BUSINESS_ONLY','FEATURED_DATE_INVALID','FEATURED_TIKTOK_URL_INVALID',
   'FEATURED_PROVIDER_REQUIRED','FEATURED_PROVIDER_DUPLICATE','FEATURED_PROVIDER_INVALID','FEATURED_PROVIDER_INELIGIBLE',
   'FEATURED_HEADLINE_INVALID','FEATURED_INTRODUCTION_INVALID','FEATURED_SCHEDULE_MODE_INVALID',
   'FEATURED_MANUAL_SCHEDULE_TOO_SHORT',
@@ -72,10 +73,6 @@ function seededPortrait(filename){
   const value=String(filename||'');return /^[a-z0-9-]+\.png$/.test(value)?`/marketing/transporters/${value}`:null;
 }
 
-function providerKindLabel(value){
-  if(value==='FLEET_TRANSPORTER')return 'Fleet transporter';
-  return 'Independent driver';
-}
 
 function candidateKey(candidate){
   return candidate.provider_organization_id?`organization:${candidate.provider_organization_id}`:`profile:${candidate.provider_profile_id}`;
@@ -88,7 +85,7 @@ function decorateCandidate(raw){
     :(signal?.route_points||[]).map(point=>point.label).filter(Boolean).join('–');
   const provider_key=candidateKey(candidate);
   return {...candidate,provider_key,base_region:providerRegionLabel(candidate.base_region_code),
-    provider_kind_label:providerKindLabel(candidate.provider_kind),
+    provider_kind_label:transporterKindLabel(candidate.provider_kind),
     profile_image_url:candidate.has_profile_image
       ?`/api/public/providers/${encodeURIComponent(candidate.handle)}/image?v=${encodeURIComponent(candidate.profile_image_updated_at||'1')}`
       :seededPortrait(candidate.profile_image_preset),

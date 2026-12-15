@@ -3,7 +3,7 @@ id: FEAT-VER-001
 title: Business, provider and vehicle verification
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-PRV-001, FEAT-CAP-001, FEAT-ENT-001]
 problem: Public capacity seekers need visible, evidence-based trust signals for providers, Drivers, and truck authority without treating account access or a badge as a guarantee.
-behavior: Brokerage and enterprise shipper workspaces require current approved owner ID, business licence and location evidence for network activation; transporter reviews remain optional with the existing additional-Live-vehicle authority safeguard. Authorized providers submit private verification documents for their organization, personal provider, Driver, truck, or existing Driver-truck pairing. Administrators and assigned Trust staff review requests and expiry. Exact provider ownership, operating-licence holder and drive/manage permission require separate deliberate confirmation against an approved applicable source. Public truck and provider badges expose only current reviewed facts, with concise guidance to confirm details directly. One unreviewed Live truck remains allowed under FEAT-FLT-001; more than one requires its exact qualifying review.
+behavior: Brokerage and enterprise shipper workspaces require current approved owner ID, business licence and location evidence for network activation; transporter identity, business licence and location reviews remain optional. Authorized providers submit private verification documents for their organization, personal provider, Driver, truck, or existing Driver-truck pairing. Administrators and assigned Trust staff review requests and expiry. Exact provider ownership, operating-licence holder and drive/manage permission require separate deliberate confirmation against an approved applicable source. Public truck and provider badges expose only current reviewed facts, with concise guidance to confirm details directly. External vehicle access follows FEAT-FLT-001. Fleet and single owner operator vehicles each need their own current authority. A Self-Managed Driver has one active vehicle under the standard sharing rules.
 contracts: [VerificationSubject, VerificationTypePolicy, VerificationSubmission, VerificationReview, VerificationExpiry, DriverTruckAuthorization, VerificationBadgeSummary, VerificationBadgeMeaning, VerificationRiskNotice, VerificationFileAuthorization]
 observability: [verification_submitted_audit, verification_reviewed_audit, verification_denied_outcome]
 rollout: Document names remain extensible; use private Supabase Storage plus actor-scoped PostgreSQL commands in every runtime, seed only explicit demo approvals, and roll back by hiding badges and disabling submissions without deleting review history; never fall back to SQLite.
@@ -34,9 +34,10 @@ page context where available.
 Given an existing link opens submission for a vehicle, show its authorized
 document choices directly. A missing or unauthorized vehicle cannot open a
 submission for a different record. Return to the scoped submission after save
-or failure and surface the result there. History shows saved requests and
-their existing authorized document links. Submission, review, and file
-authorization retain their current server controls.
+or failure and surface the result there. Web Request history reads ten saved
+requests submitted by the signed-in account at a time and keeps the current
+document links. Each page has a stable newest-first order. Submission, review,
+and file authorization retain their current server controls.
 
 Given a staged verification document, changing its subject, document type,
 or related vehicle clears the file, name, and expiry together. A definitive
@@ -118,6 +119,12 @@ category remains eligible, the owner can deliberately resume the retained draft
 after reviewing that history. An ineligible category stays excluded, and a failed
 read cannot unlock another write. Exact workspace ownership and private file
 permissions remain server enforced.
+
+Business document overview reads the review evidence for the three required
+documents and, after an acknowledged web upload, its exact receipt. Submitted
+documents fetches ten records at a time on web and mobile. Closing history
+returns the next visit to the latest submissions. Older Android builds can
+still use the original document response during upgrade.
 
 Trust document and rating decisions show the request context and full-width
 note above their deliberate decision actions. Sponsor scheduling keeps both
@@ -279,7 +286,7 @@ historic evidence retains its original subject and private access boundary.
 
 Given a workspace or administrator has many verification requests\
 When request history or the review queue changes page\
-Then only one bounded server page is rendered\
+Then the server reads a bounded page of authorized rows and renders that page\
 And every matching request remains reachable without exposing private documents to another workspace.
 
 ### Scenario: owner submits supported evidence

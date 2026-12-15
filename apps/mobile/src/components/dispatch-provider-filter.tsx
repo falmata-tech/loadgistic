@@ -4,7 +4,7 @@ import {capacityProviderHandles,MAX_CAPACITY_PROVIDERS} from '../../../../src/li
 import {dispatchProviderOptions,type DispatchProviderOption} from '../../../../src/lib/dispatch-provider-options';
 import {useLanguage} from '../localization/provider';
 import {AppIcon} from './app-icon';
-import {Button,Copy,ErrorText,Field,LoadingSpinner,palette} from './ui';
+import {Button,Copy,ErrorText,Field,LoadingSkeleton,palette} from './ui';
 
 type ProviderRead={key:string;items:DispatchProviderOption[]|null};
 
@@ -23,7 +23,7 @@ export function DispatchProviderFilter({workspaceId,request,value,onChange}:{wor
   }).catch(()=>{if(active)setRead({key:requestKey,items:null});});
   return()=>{active=false;};
  },[request,requestKey,workspaceId]);
- if(state==='busy')return <LoadingSpinner accessibilityLabel={t('Loading transport providers…')}/>;
+ if(state==='busy')return <LoadingSkeleton layout="list" accessibilityLabel={t('Loading transport providers…')}/>;
  if(state==='error')return <><ErrorText message={t('Could not load transport providers.')}/><Button secondary message="Try again" onPress={()=>retry(n=>n+1)}/></>;
  return <View style={{gap:8}}>
   {options.length?<>

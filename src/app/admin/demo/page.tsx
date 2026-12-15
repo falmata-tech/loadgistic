@@ -25,7 +25,7 @@ function Time({value}:{value:string|null}){
 }
 
 function ScenarioName({scenario}:{scenario:string}){
- if(scenario==='independent-partial')return <Text message="Independent driver"/>;
+ if(scenario==='independent-partial')return <Text message="Transporter"/>;
  const fleet=/^fleet-(\d+)-partial$/.exec(scenario);
  return fleet?<><Text message="Fleet"/> {fleet[1]}</>:<>{scenario}</>;
 }
@@ -62,7 +62,7 @@ export default async function AdminDemoPage(){
      <Timing lastUpdate={item.lastUpdate} nextDue={item.nextDue}/>
     </article>)}</div>:<p><Text message="No example location sources are configured."/></p>}
    </section>
-   <p className="meta"><Text message="Hosted examples run between 09:00 and 11:00 EAT. A due update may wait for the next window."/></p>
+   <p className="meta"><Text message="When enabled, hosted examples run between 9:00 AM and 11:00 AM EAT. A due update may wait for the next window."/></p>
    <a className="button secondary" href="https://github.com/falmata-tech/loadgistic/blob/main/docs/operations/DEMO-GPS-HOSTING.md"><Text message="Example operations guide"/></a>
   </>}
  </div>;

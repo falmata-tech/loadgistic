@@ -1,15 +1,18 @@
-import {expect,test,type Page,type TestInfo} from './browser-test';
+import {expect,test,type Locator,type Page,type TestInfo} from './browser-test';
 import {auditIdentity,checked,localAuditService} from './audit-helpers';
 import {localMailpitNumericCode} from './mailpit-helper';
 import {localSupportLogin} from './provider-support-helper';
 
 const directoryPath='/api/public/transporter-directory';
+const openPhoneResults=(directory:Locator)=>directory.getByRole('button',{name:'Results',exact:true}).click();
+const returnToPhoneMap=(directory:Locator)=>directory.getByRole('button',{name:'Back to map',exact:true}).click();
 
 test('signed-in Discover restores its map position and committed work after a Dispatch visit',async({page},info)=>{
  test.setTimeout(120_000);
  const service=localAuditService(),owner=await auditIdentity(service,'network-enterprise@loadgistic.local');
  const signOut=await localSupportLogin(page,owner.id);
- if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:740});
+ const narrow=info.project.name==='mobile-chromium';
+ if(narrow)await page.setViewportSize({width:320,height:740});
  const tileZoom=()=>page.getByTestId('transporter-directory').locator('.leaflet-tile').last().evaluate(tile=>Number(new URL((tile as HTMLImageElement).src).pathname.split('/').at(-3)));
  try{
   await page.goto('/?view=directory&q=blueline',{waitUntil:'domcontentloaded'});
@@ -18,11 +21,14 @@ test('signed-in Discover restores its map position and committed work after a Di
   const provider=directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true});
   await expect(provider).toBeVisible({timeout:30000});
   await search.fill('transport');
+  if(narrow)await returnToPhoneMap(directory);
   await directory.getByRole('button',{name:'Filters',exact:true}).click();
   const filters=directory.getByTestId('directory-filters');
-  await filters.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+  await filters.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
   await filters.getByRole('button',{name:/^Show results/}).click();
+  if(narrow)await openPhoneResults(directory);
   await expect(provider).toBeVisible();
+  if(narrow)await returnToPhoneMap(directory);
   const initial=await tileZoom();
   await directory.getByRole('button',{name:'Zoom in',exact:true}).click();
   await expect.poll(tileZoom).toBe(initial+1);
@@ -31,16 +37,17 @@ test('signed-in Discover restores its map position and committed work after a Di
   await expect(tools.getByRole('link',{name:'Dispatch Vehicles',exact:true})).toHaveAttribute('aria-current','page',{timeout:30000});
   await page.goBack();
   await expect(tools.getByRole('link',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-current','page',{timeout:30000});
-  await expect(search).toHaveValue('transport');
   const appliedFilters=directory.getByRole('button',{name:'Filters (1)',exact:true});
   await expect(appliedFilters).toBeVisible();
-  await expect(provider).toBeVisible({timeout:30000});
   await expect.poll(tileZoom).toBe(initial+1);
-  if(info.project.name==='mobile-chromium'){
+  if(narrow){
    const filterBox=await appliedFilters.boundingBox(),zoomBox=await directory.getByRole('button',{name:'Zoom in',exact:true}).boundingBox();
    expect(zoomBox!.y).toBeGreaterThanOrEqual(filterBox!.y+filterBox!.height);
   }
   await page.screenshot({path:info.outputPath('discover-after-dispatch.png')});
+  if(narrow)await openPhoneResults(directory);
+  await expect(search).toHaveValue('transport');
+  await expect(provider).toBeVisible({timeout:30000});
  }finally{await page.goto('about:blank',{waitUntil:'commit'});await signOut();}
 });
 
@@ -59,17 +66,19 @@ test('signed-in Expo Discover Back returns to the vehicle and its searched fleet
  await page.getByRole('button',{name:'Sign in',exact:true}).last().click();
  await expect.poll(()=>page.evaluate(()=>Boolean(sessionStorage.getItem('loadgistic.account.refresh.v1')))).toBe(true);
  await page.goto(preview+'/?view=directory');
- const directory=page.getByTestId('transporter-directory'),find=directory.getByRole('button',{name:'Find transporters',exact:true});
- await find.click();
+ const directory=page.getByTestId('transporter-directory');
+ await openPhoneResults(directory);
  const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});
  await search.fill('blueline');
  const provider=directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true});
  await provider.click({timeout:30000});
- const fleet=directory.getByTestId('directory-fleet-list');
+ const card=page.getByTestId('directory-provider-card');
+ await card.getByRole('button',{name:'Expand details',exact:true}).click();
+ const fleet=card.getByTestId('directory-fleet-list');
  await fleet.getByRole('button').first().click();
- const card=directory.getByTestId('directory-provider-card');
  const vehicle=await card.getByRole('heading').first().textContent();
  await page.screenshot({path:info.outputPath('discover-before-profile.png')});
+ await card.getByRole('button',{name:'Expand details',exact:true}).click();
  await card.getByRole('link',{name:'View transporter profile',exact:true}).click();
  await expect(page.getByTestId('profile-fleet-map')).toBeVisible();
  await page.getByRole('button',{name:'Back · Discover Transporters',exact:true}).click();
@@ -98,15 +107,33 @@ async function checkDirectoryReadRecovery(page:Page,info:TestInfo,runtime:'web'|
    const bar=runtime==='web'?directory.locator('.map-loading-indicator'):directory.getByRole('progressbar',{name:'Loading map'});
    await expect.poll(()=>attempts,{timeout:30000}).toBeGreaterThan(0);
    await expect(bar).toBeVisible();
+   await directory.getByRole('button',{name:'Filters',exact:true}).click();
+   const pendingFilters=page.getByTestId('directory-filters');
+   await expect(pendingFilters.getByRole('button',{name:'Show results',exact:true})).toBeVisible();
+   await expect(pendingFilters.getByRole('button',{name:'Show results (0)',exact:true})).toHaveCount(0);
+   await page.screenshot({path:info.outputPath('directory-filter-loading.png')});
+   await pendingFilters.getByRole('button',{name:'Close',exact:true}).click();
    if(runtime==='web'){
     await expect(bar).toHaveText('Loading map');
     await expect(bar.locator('.loading-progress-track')).toHaveCSS('height','3px');
     await expect(bar).toHaveCSS('pointer-events','none');
+    const phone=(page.viewportSize()?.width??1440)<=760;
+    if(phone)await openPhoneResults(directory);
+    const pendingResults=directory.getByRole('region',{name:'Loading transport providers…'});
+    await expect(pendingResults).toBeVisible();
+    await expect(pendingResults).toHaveAttribute('aria-busy','true');
+    await expect(pendingResults.locator('.skeleton-item')).toHaveCount(3);
+    await expect(directory.getByRole('textbox',{name:'Search transporters'})).toBeVisible();
+    await page.screenshot({path:info.outputPath('directory-results-placeholder.png')});
+    if(phone)await returnToPhoneMap(directory);
    }
    await page.screenshot({path:info.outputPath('directory-loading.png')});
    releaseFailure();
    await expect(directory.getByText('Could not load transporters.').filter({visible:true}).first()).toBeVisible();
    await expect(bar).toHaveCount(0);
+   await directory.getByRole('button',{name:'Filters',exact:true}).click();
+   await expect(page.getByTestId('directory-filters').getByRole('button',{name:'Show results',exact:true})).toBeVisible();
+   await page.getByTestId('directory-filters').getByRole('button',{name:'Close',exact:true}).click();
    const initialAttempts=attempts;
    retrying=true;
    await directory.getByRole('button',{name:'Retry',exact:true}).click();
@@ -120,10 +147,16 @@ async function checkDirectoryReadRecovery(page:Page,info:TestInfo,runtime:'web'|
    await expect(bar).toHaveCount(0,{timeout:30000});
    await expect(directory.getByText('Could not load transporters.',{exact:true})).toHaveCount(0);
    const search=directory.getByRole('textbox',{name:'Search transporters',exact:true});
-   const find=directory.getByRole('button',{name:'Find transporters',exact:true});
-   if(!await search.isVisible()&&await find.isVisible())await find.click();
+   if(!await search.isVisible())await openPhoneResults(directory);
+   await expect(search).toBeVisible();
    const provider=items.find((item:{handle:string})=>item.handle==='blueline-transport')??items[0];
    await expect(directory.getByRole('button',{name:provider.name,exact:true}).first()).toBeVisible();
+   await search.fill(provider.handle);
+   if((page.viewportSize()?.width??1440)<=760)await returnToPhoneMap(directory);
+   await directory.getByRole('button',{name:'Filters',exact:true}).click();
+   await expect(page.getByTestId('directory-filters').getByRole('button',{name:'Show results (1)',exact:true})).toBeVisible();
+   await page.screenshot({path:info.outputPath('directory-filter-recovered-query-count.png')});
+   await page.getByTestId('directory-filters').getByRole('button',{name:'Close',exact:true}).click();
    await page.screenshot({path:info.outputPath('directory-recovered.png')});
   }finally{releaseFailure();releaseRetry();}
 }
@@ -147,22 +180,26 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
   const provider=directory.getByRole('button',{name:'BlueLine Transport PLC',exact:true});
   await expect(provider).toBeVisible({timeout:30000});
   const search=directory.getByRole('textbox',{name:'Search transporters'});
+  if(narrow){
+   await returnToPhoneMap(directory);
+   await expect(directory.getByRole('button',{name:'Results',exact:true})).toBeFocused();
+  }
   const trigger=directory.getByRole('button',{name:'Filters',exact:true});
   const map=directory.locator('.leaflet-container');
   const mapBefore=runtime==='web'?await map.boundingBox():null;
-  const searchElement=await search.elementHandle();
+  const backgroundControl=await (narrow?trigger:search).elementHandle();
   await trigger.focus();
   await trigger.press('Enter');
   const panel=(runtime==='web'?directory:page).getByTestId('directory-filters');
   const close=panel.getByRole('button',{name:'Close',exact:true});
   await expect(close).toBeFocused();
+  expect(await backgroundControl?.evaluate(control=>{
+   control.focus();return control.isConnected&&control.getBoundingClientRect().height>0&&document.activeElement!==control;
+  })).toBe(true);
   if(runtime==='web'){
    await expect(page.getByRole('dialog',{name:'Filters',exact:true})).toBeVisible();
    expect(await panel.evaluate(element=>element.matches(':modal'))).toBe(true);
    expect(await map.boundingBox()).toEqual(mapBefore);
-   expect(await searchElement?.evaluate(input=>{
-    input.focus();return input.isConnected&&input.getBoundingClientRect().height>0&&document.activeElement!==input;
-   })).toBe(true);
    const viewport=page.viewportSize()!,bounds=(await panel.boundingBox())!;
    expect(Math.abs(bounds.x+bounds.width/2-viewport.width/2)).toBeLessThanOrEqual(2);
    expect(Math.abs(bounds.y+bounds.height/2-viewport.height/2)).toBeLessThanOrEqual(2);
@@ -174,7 +211,7 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    expect(destination!.x).toBeGreaterThan(origin!.x+origin!.width);
    expect(Math.abs(destination!.y-origin!.y)).toBeLessThanOrEqual(2);
    await page.screenshot({path:info.outputPath('directory-filter-dialog.png'),scale:'css'});
-   await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+   await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
    await expect(panel.getByRole('button',{name:'Show results (1)',exact:true})).toBeVisible();
    if(narrow){
     await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
@@ -183,11 +220,8 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
    }
   }else{
    await expect(page.getByRole('dialog').filter({has:panel})).toBeVisible();
-   expect(await searchElement?.evaluate(input=>{
-    input.focus();return input.isConnected&&input.getBoundingClientRect().height>0&&document.activeElement!==input;
-   })).toBe(true);
    await panel.getByRole('button',{name:'Transporter type · Any',exact:true}).click();
-   await panel.getByRole('button',{name:'Fleet operator',exact:true}).click();
+   await panel.getByRole('button',{name:'Multi Fleet Operator',exact:true}).click();
   }
   const apply=panel.getByRole('button',{name:/^Show results/});
   await expect(apply).toBeInViewport();
@@ -195,24 +229,29 @@ async function checkDirectoryFilterDraft(page:Page,info:TestInfo,runtime:'web'|'
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  if(narrow)await openPhoneResults(directory);
   await expect(search).toHaveValue('blueline');
   await expect(provider).toBeVisible();
   if(runtime==='web'){
+   if(narrow)await returnToPhoneMap(directory);
    await trigger.click();
    const field=panel.getByRole('combobox',{name:'Transporter type',exact:true});
    await expect(field).toHaveValue('');
-   await field.selectOption('Independent driver');
+   await field.selectOption('Self-Managed Driver');
    await expect(panel.getByRole('button',{name:'Show results (0)',exact:true})).toBeVisible();
    const bounds=(await panel.boundingBox())!;
    await page.mouse.click(bounds.x/2,bounds.y+bounds.height/2);
    await expect(panel).toHaveCount(0);
    await expect(trigger).toBeFocused();
+   if(narrow)await openPhoneResults(directory);
    await expect(search).toHaveValue('blueline');
    await expect(provider).toBeVisible();
   }
+  if(narrow)await returnToPhoneMap(directory);
   const zoom=directory.getByRole('button',{name:'Zoom in',exact:true});
   await expect(zoom).toBeVisible();
   expect((await zoom.boundingBox())?.width).toBeGreaterThanOrEqual(44);
+  if(narrow)await openPhoneResults(directory);
   await search.fill('No Matching Local Test Transporter');
   await directory.getByRole('button',{name:'Clear search',exact:true}).click();
   await expect(search).toHaveValue('');

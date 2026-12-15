@@ -72,6 +72,40 @@ test('Android can read the complete legacy partner list during staggered rollout
  assert.deepEqual(await readTransporterDiscovery('connected-fleet',read,{id:target,membershipRevision:7},()=>{throw Error('Unexpected private request');}),await read());
  await assert.rejects(readTransporterDiscovery('',async()=>{throw {status:503};},{id:target,membershipRevision:7},async()=>{await Promise.resolve();throw {status:403};}),{status:403});
 });
+test('Discover keeps a refreshed copy of the same workspace in scope and invalidates reads on scope or actor changes',()=>{
+ function syntax(path){return ts.createSourceFile(path,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);}
+ function find(node,match){return match(node)?node:ts.forEachChild(node,child=>find(child,match));}
+ const mapKey=(source,tag)=>{
+  const element=find(source,node=>ts.isJsxSelfClosingElement(node)&&node.tagName.getText(source)===tag);
+  const attribute=element.attributes.properties.find(node=>ts.isJsxAttribute(node)&&node.name.getText(source)==='key');
+  return attribute.initializer.expression.getText(source);
+ };
+ const {discoveryWorkspaceKey}=load('src/lib/transporter-discovery.ts',{
+  './partner-workspace.js':{partnerApiPath},'./transporter-directory':{}
+ });
+ const market=syntax('src/app/(market)/page.tsx');
+ for(const [path,web] of [['src/components/transporter-directory-map.tsx',true],['apps/mobile/src/components/transporter-directory.tsx',false]]){
+  const source=syntax(path),component=source.statements.find(node=>ts.isFunctionDeclaration(node)&&node.name?.text==='DirectoryWorkspace');
+  const workspace=component.body.statements.find(node=>ts.isVariableStatement(node)&&node.declarationList.declarations[0]?.name.getText(source)==='connectionWorkspaceId');
+  const effect=find(component,node=>ts.isCallExpression(node)&&node.arguments.some(arg=>ts.isArrowFunction(arg)&&arg.getText(source).includes('boundedDiscoveryRead')));
+  const dependencies=effect.arguments.find(ts.isArrayLiteralExpression);
+  const key=mapKey(web?market:source,web?'TransporterDirectory':'DirectoryWorkspace');
+  const derive=new Function('discoveryWorkspace','actor','discoveryWorkspaceKey',`
+   const props={discoveryWorkspace},user=actor?{id:actor}:null,raw={};
+   const handle='',retry=0,resume=null,request=null;
+   ${workspace.getText(source)}
+   return {key:${key},read:${dependencies.getText(source)}};
+  `);
+  const first=derive({id:target,membershipRevision:7},actor,discoveryWorkspaceKey);
+  assert.deepEqual(derive({id:target,membershipRevision:7},actor,discoveryWorkspaceKey),first,path);
+  for(const scope of [{id:connectionId,membershipRevision:7},{id:target,membershipRevision:8},undefined]){
+   const changed=derive(scope,actor,discoveryWorkspaceKey);
+   assert.notDeepEqual(changed.read,first.read,path);
+   assert.notEqual(changed.key,first.key,path);
+  }
+  assert.notEqual(derive({id:target,membershipRevision:7},connectionId,discoveryWorkspaceKey).key,first.key,path);
+ }
+});
 test('directory timeouts release the pending request and keep only temporary failures displayable',async()=>{
  const {boundedDiscoveryRead,canKeepDiscoveryResults}=load('src/lib/transporter-discovery.ts',{
   './partner-workspace.js':{partnerApiPath},'./transporter-directory':{}

@@ -30,7 +30,7 @@ begin
   'availability_geometry','ROUTE','accepted_loads','FTL','location_source','DEVICE_OBSCURED',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- workspace:=(business_workspace_create(viewer_id,jsonb_build_object('name','Synthetic source viewer','handle','source171-'||substr(viewer_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(viewer_id,jsonb_build_object('name','Synthetic source viewer','handle','source171-'||substr(viewer_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=viewer_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -41,7 +41,7 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
- foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign source viewer','handle','source171-foreign-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign source viewer','handle','source171-foreign-'||substr(foreign_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

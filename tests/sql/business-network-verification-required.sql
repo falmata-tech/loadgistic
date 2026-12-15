@@ -17,7 +17,7 @@ create function pg_temp.document344(workspace uuid,kind text) returns jsonb lang
 $$;
 do $test$
 declare administrator uuid:=gen_random_uuid();provider_actor uuid:=gen_random_uuid();provider uuid:=gen_random_uuid();
- owner_actor uuid;next_owner uuid;workspace uuid;vehicle uuid;second_vehicle uuid;actor uuid;kind text;document_type text;
+ owner_actor uuid;next_owner uuid;workspace uuid;vehicle uuid;actor uuid;kind text;document_type text;
  request_id uuid;requests uuid[];position integer;value jsonb;revision bigint;invitation uuid;session_id uuid;pending_session uuid;shipment uuid;case_id uuid;connection uuid;grant_id uuid;
  city_refs text[];id_context uuid;
 begin
@@ -31,11 +31,12 @@ begin
  insert into company_pages(provider_profile_id,published,account_name) values(provider,true,'Optional provider evidence');
  perform accept_content_policy(provider_actor,'2026-10-09');
  vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"First van","plate":"POLICY344-A","cargo_configuration":"Cargo van","use_basis":"OWNED"}')->>'id')::uuid;
- second_vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"Second van","plate":"POLICY344-B","cargo_configuration":"Cargo van","use_basis":"OWNED"}')->>'id')::uuid;
+ perform pg_temp.denied344(format('select create_provider_vehicle(%L,%L)',provider_actor,
+  '{"make":"Synthetic","model":"Second van","plate":"POLICY344-B","cargo_configuration":"Cargo van","use_basis":"OWNED"}'),'SINGLE_TRUCK_LIMIT');
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
  perform set_provider_vehicle_publication(provider_actor,vehicle,'LIVE');
  perform pg_temp.require344(not exists(select 1 from verification_requests where submitted_by=provider_actor),'PROVIDER_OPTIONAL_EVIDENCE_BECAME_REQUIRED');
- perform pg_temp.denied344(format('select set_provider_vehicle_publication(%L,%L,''LIVE'')',provider_actor,second_vehicle),'PROVIDER_VERIFICATION_REQUIRED');
+ perform pg_temp.require344(provider_vehicle_discovery_allows(vehicle),'SELF_MANAGED_PRIMARY_PROOF_POLICY');
  select array_agg(city.id order by wanted.position) into city_refs from(values('addis ababa',1),('adama',2))wanted(name,position)
  cross join lateral(select id from place_catalog where normalized_name=wanted.name and latitude is not null and longitude is not null order by id limit 1)city;
  foreach kind in array array['BROKER','SHIPPER'] loop
@@ -46,7 +47,15 @@ begin
    update profiles set role='SHIPPER',active=true,first_name='Owner',last_name='Private family name',full_name='Owner Private family name' where id=actor;
    perform accept_content_policy(actor,'2026-10-09');
   end loop;
-  workspace:=(business_workspace_create(owner_actor,jsonb_build_object('name','Synthetic '||kind,'handle','policy344-'||left(owner_actor::text,12),'kind',kind,'cityPlaceRef',city_refs[1]))->>'id')::uuid;
+  workspace:=(business_workspace_create(owner_actor,jsonb_build_object('name','Synthetic '||kind,'handle','policy344-'||left(owner_actor::text,12),'kind','BROKER','cityPlaceRef',city_refs[1]))->>'id')::uuid;
+  if kind='SHIPPER' then
+   -- Historical enterprise evidence must remain tested after its signup is retired.
+   -- This exact rollback-only fixture changes kind before any document snapshots.
+   update business_workspaces b set kind='SHIPPER'
+    where b.id=workspace and b.handle='policy344-'||left(owner_actor::text,12)
+     and business_workspace_permission(owner_actor,b.id,'OWNER');
+   if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
+  end if;
   perform pg_temp.require344(business_workspace_permission(owner_actor,workspace,'ACCESS') and business_workspace_permission(owner_actor,workspace,'TRACKING')
    and not business_workspace_permission(owner_actor,workspace,'CAPACITY'),'UNVERIFIED_'||kind||'_ACTIVATED');
   perform pg_temp.require344(directory_account_summary('BUSINESS',workspace) is not null,'SIGNUP_OR_DIRECTORY_HIDDEN');
@@ -133,6 +142,6 @@ begin
  perform pg_temp.require344(not has_function_privilege('anon','public.business_network_active(uuid)','EXECUTE')
   and not has_function_privilege('authenticated','public.business_network_active(uuid)','EXECUTE')
   and not has_function_privilege('service_role','public.business_network_active(uuid)','EXECUTE'),'INTERNAL_PREDICATE_GRANTS_CHANGED');
- raise notice 'PASS344: both business kinds require all three owner-bound current approved documents; partial/nonapproved/expired/stale/transfer denied; signup, directory, agreed Tracking and Support preserved; transporter optional evidence and extra-Live authority safeguard unchanged; private proof/owner family name not projected.';
+ raise notice 'PASS344: both business kinds require all three owner-bound current approved documents; partial/nonapproved/expired/stale/transfer denied; signup, directory, agreed Tracking and Support preserved; Self-Managed evidence remains optional for one vehicle; private proof/owner family name not projected.';
 end $test$;
 rollback;

@@ -26,7 +26,7 @@ const button = (tree, message) => find(tree, 'Button', node => node.props.messag
 const settle = async () => { for (let n = 0; n < 12; n++)
     await Promise.resolve(); };
 function fill(view) {
-    button(view.render(), 'Submit a document').props.onPress();
+    button(view.render(), 'Submit document').props.onPress();
     find(view.render(), 'Choices').props.onChange('IDENTITY');
     find(view.render(), 'Field').props.onChangeText('Identity document');
     find(view.render(), 'DatePicker').props.onChange('2027-01-01');
@@ -58,7 +58,7 @@ test('unknown business document results require a read before another send and k
         assert.equal(find(tree, 'DocumentUploadView').props.busy, false);
         find(tree, 'DocumentUploadView').props.onClose();
         assert.equal(find(view.render(), 'DocumentUploadView'), undefined);
-        button(view.render(), 'Submit a document').props.onPress();
+        button(view.render(), 'Submit document').props.onPress();
         tree = view.render();
         assert.equal(button(tree, 'Send for review'), undefined, 'Closing an offline task must retain its read-before-retry checkpoint.');
         button(tree, 'Refresh documents').props.onPress();
@@ -70,7 +70,7 @@ test('unknown business document results require a read before another send and k
         tree = view.render();
         assert.equal(find(tree, 'DocumentUploadView'), undefined);
         assert.ok(find(tree, 'ErrorText', node => node.props.message === 'Could not confirm submission. Check your documents before sending it again.'));
-        button(tree, 'Submit a document').props.onPress();
+        button(tree, 'Submit document').props.onPress();
         tree = view.render();
         assert.equal(find(tree, 'Field').props.value, 'Identity document');
         assert.equal(view.selection.file, original);
@@ -104,7 +104,7 @@ test('an acknowledged business upload retries only the read while validation fai
 
 test('missing business owner name leads to private account details before any ID upload',()=>{
  const view=submission({managerName:null});
- button(view.render(),'Submit a document').props.onPress();
+ button(view.render(),'Submit document').props.onPress();
  find(view.render(),'Choices').props.onChange('IDENTITY');
  const tree=view.render();
  assert.equal(find(tree,'FilePicker'),undefined);

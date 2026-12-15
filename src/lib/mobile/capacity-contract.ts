@@ -91,6 +91,7 @@ export function projectMobileCapacity(workspace: unknown, actorId: string, role:
       const selectedPrecision=typeof selection.precisionKm==='number'&&[1,3,5,10,20,40].includes(selection.precisionKm)
         ?Math.min(20,selection.precisionKm):undefined;
       return {
+        ...(typeof row.external_sharing_permitted==='boolean'?{externallyShareable:row.external_sharing_permitted}:{}),
         selectedLocationSource:source,
         selectedLocationPrecisionKm:source==='MOBILE'&&isCurrentDriver?selectedPrecision:undefined,
         publishedLocationSource:chosen===phone&&phone?'MOBILE':chosen===published&&published?locationSourceKind(current?.location_source):null,

@@ -42,7 +42,7 @@ begin
  perform set_provider_vehicle_publication(owner_id,truck_id,'LIVE');
  perform refresh_provider_capacity_location(driver_id,jsonb_build_object('vehicle_id',truck_id,'approximate_lat',41.8781,'approximate_lng',-87.6298,'location_precision_km',20));
  select current_route_points_json into strict route_points from capacities where availability_geometry='ROUTE' and jsonb_array_length(current_route_points_json)>=2 limit 1;
- broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Launch broker','handle','launch-broker-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Launch broker','handle','launch-broker-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -53,7 +53,7 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
- foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign broker','handle','launch-foreign-'||substr(foreign_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign broker','handle','launch-foreign-'||substr(foreign_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -66,6 +66,19 @@ begin
 
  connection_id:=(request_account_connection(broker_id,'ORGANIZATION',org_id)->>'id')::uuid;
  perform decide_account_connection(owner_id,connection_id,'ACCEPT');
+ begin
+  perform grant_account_capacity_access(owner_id,connection_id,truck_id);
+  raise exception 'UNREVIEWED_LAUNCH_MATCHING_TRUCK_SHARED';
+ exception when raise_exception then if sqlerrm<>'PROVIDER_VERIFICATION_REQUIRED' then raise;end if;end;
+ select id into strict reviewer from profiles where role='ADMIN' and active limit 1;
+ source_id:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck_id,
+  'verification_type','VEHICLE_OWNERSHIP','document_name','Synthetic matching ownership',
+  'storage_path','supabase://verification/verification/launch-'||truck_id||'-ownership.pdf',
+  'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',(now() at time zone 'Africa/Addis_Ababa')::date+1));
+ perform review_managed_verification(reviewer,source_id,'APPROVED','Synthetic matching document checked.');
+ perform confirm_provider_vehicle_authority(reviewer,source_id,jsonb_build_object('fact_kind','OWNERSHIP',
+  'review_note','Synthetic exact provider and truck checked.',
+  'context_revision',managed_provider_authority_review_context(reviewer,array[source_id])->0->>'contextRevision'));
  perform grant_account_capacity_access(owner_id,connection_id,truck_id);
  command:=jsonb_build_object('vehicle_id',truck_id,'availability_geometry','ROUTE','location_source','PRESERVE_DRIVER','sharing_mode','BOTH','current_route_places',route_points,'accepts_multi_pick',true,'accepts_multi_drop',false);
  foreach status_value in array array['EMPTY','PARTIAL'] loop
@@ -116,17 +129,16 @@ begin
  then raise exception 'INVALID_FILTER_MUTATED_CAPACITY';end if;
  checked:=checked+5;
  -- Real UI document choices are ANDed within/across their rightful entities.
- select id into strict reviewer from profiles where role='ADMIN' and active limit 1;
  for doc_kind,source_subject,property,submitter in select * from(values
  ('ORGANIZATION',org_id,'IDENTITY',owner_id),('ORGANIZATION',org_id,'BUSINESS_LICENSE',owner_id),
  ('DRIVER',driver_id,'IDENTITY',driver_id),('DRIVER',driver_id,'DRIVER_IDENTITY',driver_id),
- ('VEHICLE',truck_id,'VEHICLE_OWNERSHIP',owner_id),('VEHICLE',truck_id,'VEHICLE_AUTHORIZATION',owner_id)) documents(subject_type,subject_id,verification_type,actor_id) loop
+ ('VEHICLE',truck_id,'VEHICLE_AUTHORIZATION',owner_id)) documents(subject_type,subject_id,verification_type,actor_id) loop
   source_id:=submit_managed_verification(submitter,jsonb_build_object('subject_type',doc_kind,'subject_id',source_subject,'verification_type',property,
    'document_name','Synthetic matching '||property,'storage_path','supabase://verification/verification/launch-'||source_subject||'-'||property||'.pdf',
    'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',(now() at time zone 'Africa/Addis_Ababa')::date+1));
   perform review_managed_verification(reviewer,source_id,'APPROVED','Synthetic matching document checked.');
   if doc_kind='VEHICLE' then
-   perform confirm_provider_vehicle_authority(reviewer,source_id,jsonb_build_object('fact_kind',case property when 'VEHICLE_OWNERSHIP' then 'OWNERSHIP' else 'PERMISSION' end,
+   perform confirm_provider_vehicle_authority(reviewer,source_id,jsonb_build_object('fact_kind','PERMISSION',
     'review_note','Synthetic exact provider and truck checked.','expires_on',(now() at time zone 'Africa/Addis_Ababa')::date+1,
     'context_revision',managed_provider_authority_review_context(reviewer,array[source_id])->0->>'contextRevision'));
   end if;

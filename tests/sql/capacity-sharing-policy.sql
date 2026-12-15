@@ -28,7 +28,7 @@ begin
   'approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20,
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)));
  capacity_id:=publish_provider_capacity(provider_id,command||'{"sharing_mode":"PUBLIC"}');
- broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Sharing broker','handle','sharing-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Sharing broker','handle','sharing-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -39,7 +39,7 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
- foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign shipper','handle','sharing-foreign-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign shipper','handle','sharing-foreign-'||substr(foreign_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

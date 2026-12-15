@@ -48,7 +48,7 @@ begin
  where public.capacity_example_account(null,p.id) and exists(select 1 from public.vehicles v where v.provider_profile_id=p.id and v.publication_status='LIVE') limit 1;
  select row into strict original from public.transporter_directory_page('',account_handle) row;
  if original->'example' is distinct from 'true'::jsonb then raise exception 'MISSING_EXAMPLE_PROVENANCE';end if;
- if original-array['handle','name','city','base','company','trucks','history','example','providerDocuments','serviceRoutes','hasPublicProfile']<>'{}'::jsonb then raise exception 'EXTRA_DIRECTORY_FIELDS';end if;
+ if original-array['handle','name','city','base','company','trucks','history','example','providerDocuments','serviceRoutes','hasPublicProfile','operatingModel']<>'{}'::jsonb then raise exception 'EXTRA_DIRECTORY_FIELDS';end if;
  if original->'hasPublicProfile' is distinct from 'true'::jsonb then raise exception 'PUBLISHED_PROFILE_LINK_MISSING';end if;
  if jsonb_typeof(original->'providerDocuments')<>'array' or jsonb_typeof(original->'serviceRoutes')<>'array' then raise exception 'INVALID_PROVIDER_SERVICE_FACTS';end if;
  if exists(select from jsonb_array_elements_text(original->'providerDocuments') d where d not in('IDENTITY','DRIVER_IDENTITY')) then raise exception 'PRIVATE_PROVIDER_DOCUMENT_EXPOSED';end if;
@@ -82,7 +82,7 @@ begin
  if public.directory_account_summary('PROVIDER_PROFILE',profile_id) is not null then raise exception 'OPERATIONAL_DIRECTORY_SCOPE_EXPANDED';end if;
  insert into auth.users(id,email,email_confirmed_at) values(buyer,'directory-basic-'||buyer||'@example.invalid',now());
  update public.profiles set active=true,role='SHIPPER' where id=buyer;
- buyer_workspace:=(public.business_workspace_create(buyer,jsonb_build_object('name','Directory test enterprise','handle','directory-basic-'||buyer,'kind','SHIPPER'))->>'id')::uuid;
+ buyer_workspace:=(public.business_workspace_create(buyer,jsonb_build_object('name','Directory test enterprise','handle','directory-basic-'||buyer,'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

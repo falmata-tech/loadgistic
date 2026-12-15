@@ -70,7 +70,7 @@ end $test$;
 -- New owned fixtures isolate actual status transitions from the managed roster.
 do $status$
 declare actor uuid:=gen_random_uuid();provider uuid:=gen_random_uuid();vehicle uuid;shipment uuid:=gen_random_uuid();session_id uuid:=gen_random_uuid();installation uuid:=gen_random_uuid();
- secret text:=encode(gen_random_bytes(32),'hex');binding jsonb;proof jsonb;cities text[];result jsonb;stamp timestamptz;
+ secret text:=encode(gen_random_bytes(32),'hex');binding jsonb;proof jsonb;cities text[];result jsonb;selected jsonb;stamp timestamptz;browser_stamp timestamptz;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values(actor,actor||'@example.invalid',clock_timestamp(),'{}','{}');
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic phone status owner' where id=actor;
@@ -96,5 +96,32 @@ begin
  result:=update_provider_tracking_status(actor,shipment,jsonb_build_object('next_status','IN_TRANSIT','location',jsonb_build_object('area','Synthetic area','lat',9.1,'lng',38.1,'precision_km',10,'source','DEVICE_OBSCURED','phone_installation',proof)));
  if result->>'status'<>'IN_TRANSIT' or not exists(select 1 from provider_shipment_events e where e.shipment_id=shipment and e.status='IN_TRANSIT' and e.phone_binding_id=(binding->>'bindingId')::uuid and e.location_observed_at=stamp) then raise exception 'PHONE_STATUS_WITH_PROOF_ATTRIBUTION_FAILED';end if;
  raise notice 'PASS: actual status transitions without location, required loading proof/location, forged/stale installation denial and attributed phone fix';
+
+ -- A current native fix is eligible. An unbound browser request cannot replace it
+ -- until the active phone has disconnected, and the new fix has its own timestamp.
+ if not exists(select 1 from vehicle_driver_locations l where l.vehicle_id=vehicle and l.phone_binding_id=(binding->>'bindingId')::uuid and l.observed_at=stamp and l.updated_at=stamp)
+ then raise exception 'NATIVE_TRACKING_FALLBACK_NOT_ATTRIBUTED';end if;
+ begin
+  perform refresh_provider_capacity_location(actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.13,'approximate_lng',38.4,'location_precision_km',10));
+  raise exception 'BROWSER_REPLACED_CONNECTED_PHONE';
+ exception when raise_exception then if sqlerrm<>'PHONE_LOCATION_UNAVAILABLE' then raise;end if;end;
+ perform release_phone_location_installation(installation,secret,(binding->>'bindingId')::uuid,(binding->>'revision')::uuid);
+ if tracking_selected_location(shipment) is not null then raise exception 'REVOKED_PHONE_FIX_REMAINED_VISIBLE';end if;
+ result:=refresh_provider_capacity_location(actor,jsonb_build_object('vehicle_id',vehicle,'approximate_lat',9.13,'approximate_lng',38.4,'location_precision_km',10));
+ browser_stamp:=(result->>'locationUpdatedAt')::timestamptz;
+ if browser_stamp is null or browser_stamp<=stamp or not exists(select 1 from vehicle_driver_locations l
+  where l.vehicle_id=vehicle and l.driver_user_id=actor and l.latitude=9.13 and l.longitude=38.4 and l.updated_at=browser_stamp
+   and l.observed_at is null and l.phone_binding_id is null)
+ then raise exception 'BROWSER_FIX_INHERITED_NATIVE_PROOF';end if;
+ selected:=tracking_selected_location(shipment);
+ if (selected->>'location_lat')::numeric is distinct from 9.13 or (selected->>'location_lng')::numeric is distinct from 38.4
+  or (selected->>'updated_at')::timestamptz is distinct from browser_stamp or selected->>'location_source' is distinct from 'DEVICE_OBSCURED'
+  or selected ? 'phone_binding_id' or selected ? 'observed_at'
+ then raise exception 'TRACKING_DROPPED_BROWSER_FALLBACK';end if;
+ if not exists(select 1 from provider_shipment_events e where e.shipment_id=shipment and e.status='IN_TRANSIT'
+   and e.phone_binding_id=(binding->>'bindingId')::uuid and e.location_observed_at=stamp)
+  or not exists(select 1 from phone_location_report_receipts r where r.binding_id=(binding->>'bindingId')::uuid and r.observed_at=stamp)
+ then raise exception 'BROWSER_REFRESH_REWROTE_NATIVE_HISTORY';end if;
+ raise notice 'PASS: browser fix after phone disconnect replaces stale provenance while preserving Tracking freshness and native history';
 end $status$;
 rollback;

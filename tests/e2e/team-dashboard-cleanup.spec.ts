@@ -55,7 +55,7 @@ test('Support staff can reach sign-out from the phone header without additional 
   await expect(nav.getByRole('link',{name:'Brokerage',exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Guest support',exact:true})).toHaveCount(0);
   const account=page.locator('.public-session-compact summary[aria-label="Account"]');await expect(account).toHaveCount(1);await expect(account).toBeVisible();
-  await account.click();const signOut=page.getByRole('button',{name:'Log out',exact:true});
+  await account.click();const signOut=page.getByRole('button',{name:'Sign out',exact:true});
   await expect(signOut).toBeVisible();await signOut.click({trial:true});await capture(page,info,'staff-phone-account.png');
   const signOutForm=signOut.locator('..');await expect(signOutForm).toHaveAttribute('action','/api/auth/logout');await expect(signOutForm).toHaveAttribute('method','post');diagnostic.nativeFormReady=true;
   const signedOut=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/auth/logout'&&response.request().method()==='POST',{timeout:20000});

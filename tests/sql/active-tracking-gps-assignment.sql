@@ -19,7 +19,8 @@ begin
  insert into auth.users(id,email,email_confirmed_at,last_sign_in_at) values(owner_actor,owner_actor||'@example.invalid',now(),now()),(customer,customer_email,now(),now());
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=owner_actor;
  update public.profiles set role='SHIPPER',active=true where id=customer;
- insert into public.provider_profiles(id,user_id,business_name,handle) values(provider,owner_actor,'Continuity test','continuity-'||owner_actor);
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider,owner_actor,'Continuity test','continuity-'||owner_actor,'OWNER_OPERATOR');
  perform public.accept_content_policy(owner_actor,'2026-10-09');
  vehicle:=(public.create_provider_vehicle(owner_actor,'{"make":"Test","model":"Delivery van","plate":"TRACKING-GPS-305","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  insert into public.vehicles(provider_profile_id,label,category,cargo_configuration) values(provider,'Second test vehicle','Box','Mini Box Truck') returning id into other_vehicle;

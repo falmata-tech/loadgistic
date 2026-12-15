@@ -7,7 +7,7 @@ import {Text,Localized} from '@/components/localization';
 import Link from 'next/link';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
-import {KeyRound, LockKeyhole, LogIn, Mail, RotateCcw, Send} from 'lucide-react';
+import {LockKeyhole, LogIn, Mail, RotateCcw, Send} from 'lucide-react';
 import {PublicAuthShell} from '@/components/public-auth-shell';
 import {PublicHeader} from '@/components/public-header';
 import {Flash} from '@/components/flash';
@@ -42,7 +42,8 @@ export default async function LoginPage({
     <PublicHeader/>
     <PublicAuthShell
       variant="login"
-      taskKicker={<Text message={from==='tracking'?'Tracking':from==='support'?'Support':sharedEntry?'Dispatch Vehicles':'Account'}/>}
+      signInStep={codeStep?'code':'email'}
+      taskKicker={from==='tracking'?<Text message="Tracking"/>:from==='support'?<Text message="Support"/>:sharedEntry?<Text message="Dispatch Vehicles"/>:null}
       title={codeStep?'Enter your code':'Sign in'}
       description={codeStep
         ?<Text message="We sent a six-digit code to {email}." values={{email:maskedProviderSignupEmail(handoff?.email||'')}}/>
@@ -52,10 +53,12 @@ export default async function LoginPage({
       <div className="managed-login-stack">
         {codeStep?<EmailCodeForm localInbox={localInbox} from={from} continuation={continuation}/>:<EmailRequestForm localInbox={localInbox} from={from} continuation={continuation}/>}
       </div>
-      <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={sharedEntry?networkBusinessSignupHref(signupIntent):'/signup'}><Text message="Sign up"/></Link></p>
-      {fixturePassword?<LocalFixtureLogin from={from} continuation={continuation}/>:null}
-      <p className="auth-driver-hint"><Text message="Added as a driver by a transporter on Loadgistic? Use the email they registered for you."/></p>
+      <div className="auth-sign-in-guidance">
+        <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={sharedEntry?networkBusinessSignupHref(signupIntent):'/signup'}><Text message="Sign up"/></Link></p>
+        {!codeStep?<p className="auth-driver-hint"><Text message="Added as a driver by a transporter on Loadgistic? Use the email they registered for you."/></p>:null}
+      </div>
       <p className="auth-privacy-note"><LockKeyhole aria-hidden="true"/><Text message="Your login email stays private."/></p>
+      {fixturePassword?<LocalFixtureLogin from={from} continuation={continuation}/>:null}
     </PublicAuthShell>
   </>;
 }
@@ -66,7 +69,7 @@ function EmailRequestForm({localInbox,from,continuation}:{localInbox:string|null
     {from?<input type="hidden" name="from" value={from}/>:null}{continuation&&<input type="hidden" name="continue" value={continuation}/>}
     <input type="hidden" name="audience" value="EXISTING"/>
     <div className="form-group">
-      <label htmlFor="account-email"><Mail aria-hidden="true"/><Text message="Email"/></label>
+      <label htmlFor="account-email"><Text message="Email"/></label>
       <input id="account-email" name="email" type="email" autoComplete="email" aria-describedby={helpId} required/>
       <small id={helpId}><Text message="No password needed."/></small>
     </div>
@@ -80,12 +83,12 @@ function EmailCodeForm({localInbox,from,continuation}:{localInbox:string|null;fr
   return <form action="/api/applications/email-otp/verify" method="post" className="stack auth-primary-form" data-testid="email-code-form">
     <input type="hidden" name="audience" value="EXISTING"/>{from?<input type="hidden" name="from" value={from}/>:null}{continuation&&<input type="hidden" name="continue" value={continuation}/>}
     <div className="form-group">
-      <label htmlFor="account-code"><KeyRound aria-hidden="true"/><Text message="Six-digit code"/></label>
+      <label htmlFor="account-code"><Text message="Six-digit code"/></label>
       <input id="account-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} aria-describedby={helpId} required/>
       <small id={helpId}><Text message="Codes expire after ten minutes and can be used once."/></small>
     </div>
     <button className="button auth-primary-action" type="submit"><LogIn aria-hidden="true"/><Text message="Continue"/></button>
-    <Link className="auth-inline-link" href={continuation?networkLoginHref(continuation):from?`/login?from=${from}`:'/login'}><RotateCcw aria-hidden="true"/><Text message="Use a different email"/></Link>
+    <Link className="auth-inline-link auth-sign-in-reset" href={continuation?networkLoginHref(continuation):from?`/login?from=${from}`:'/login'}><RotateCcw aria-hidden="true"/><Text message="Use another email or resend"/></Link>
     {localInbox?<LocalInboxLink url={localInbox}/>:null}
   </form>;
 }

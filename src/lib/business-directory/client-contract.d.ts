@@ -1,4 +1,4 @@
-import type {BusinessDirectoryPage,BusinessDocumentsView,BusinessDocumentBadge,BusinessDocumentRequest,BusinessDocumentType} from './contracts';
+import type {BusinessDirectoryPage,BusinessDocumentsView,BusinessDocumentBadge,BusinessDocumentRequest,BusinessDocumentType,BusinessDocumentHistory} from './contracts';
 export const businessDocumentTypes:BusinessDocumentType[];
 export function businessDocumentLabel(type:string):string;
 export function businessDocumentState(badge:BusinessDocumentBadge):string;
@@ -10,3 +10,4 @@ export function businessVerificationReview(view:Pick<BusinessDocumentsView,'docu
 export function businessLicenceReview(view:Pick<BusinessDocumentsView,'documents'|'requests'>,today?:string):BusinessDocumentReview;
 export function parseBusinessDirectoryPage(value:unknown):BusinessDirectoryPage;
 export function parseBusinessDocuments(value:unknown,workspaceId:string,canManage:boolean):BusinessDocumentsView;
+export function parseBusinessDocumentHistory(value:unknown,workspaceId:string,page:number):BusinessDocumentHistory;

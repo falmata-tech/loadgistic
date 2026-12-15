@@ -32,7 +32,7 @@ begin
  perform public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',vehicle_id,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- recipient_workspace:=(public.business_workspace_create(recipient_id,jsonb_build_object('name','Synthetic recipient','handle','account-recipient-'||substr(recipient_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ recipient_workspace:=(public.business_workspace_create(recipient_id,jsonb_build_object('name','Synthetic recipient','handle','account-recipient-'||substr(recipient_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=recipient_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -43,7 +43,7 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(recipient_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
- foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic foreign','handle','account-foreign-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic foreign','handle','account-foreign-'||substr(foreign_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

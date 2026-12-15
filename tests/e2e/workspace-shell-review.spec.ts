@@ -107,7 +107,7 @@ test('capture focused responsive shell and Tracking review',async({page,context}
   await choosePlace(page,'Destination','Dire Dawa',/Dire Dawa, Ethiopia/i);
   await chooseDate(page,'Expected delivery',new Date(Date.now()+2*86400000).toISOString().slice(0,10));
   ownerEmail=`shell-review-${actor.suffix}@example.test`;await registeredTrackingOwner(service,ownerEmail);
-  await page.getByLabel('Shipper or broker account email',{exact:true}).fill(ownerEmail);
+  await page.getByLabel('Shipment owner email',{exact:true}).fill(ownerEmail);
   await page.getByLabel('Status and approximate location').check();
   await page.getByRole('button',{name:'Start Tracking'}).click();
   await expect(page.getByRole('button',{name:'Tracking agreement',exact:true})).toBeVisible();

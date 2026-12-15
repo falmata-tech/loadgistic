@@ -13,7 +13,7 @@ export async function POST(request:NextRequest){
   const form=await request.formData();
   try{
     const action=text(form,'action');
-    if(action==='GRANT'||action==='NAME')return NextResponse.json({error:'Email Capacity sharing has ended. Share with a shipper or broker account in Network.'},{status:410});
+    if(action==='GRANT'||action==='NAME')return NextResponse.json({error:'Email capacity sharing has ended. Share with a logistics provider in Manage partners.'},{status:410});
     if(action==='REVOKE')await revokePrivateCapacityAccess(user,text(form,'grantId'));
     else if(action==='LOADGISTIC')return retiredPlatformCapacityResponse();
     else throw new Error('INVALID_NETWORK_ACTION');

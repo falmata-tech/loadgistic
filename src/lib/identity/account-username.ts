@@ -11,7 +11,7 @@ export async function usernameResponse(request:Request,actor:()=>Promise<string>
   const body=await mobileBody(request);
   if(Object.keys(body).length!==1||!Object.hasOwn(body,'username'))throw new MobileError(400,'INVALID_USERNAME','Enter a username.');
   let username:string;
-  try{username=normalizeUsername(body.username);}catch{throw new MobileError(400,'INVALID_USERNAME','Use 2–64 letters, numbers, underscores or hyphens.');}
+  try{username=normalizeUsername(body.username);}catch{throw new MobileError(400,'INVALID_USERNAME','Use 2–64 English letters, numbers, underscores or hyphens. Start with a letter or number.');}
   const {data,error}=await createSupabaseAdminClient().rpc('claim_user_username',{actor_user_id:actorId,requested_username:username});
   if(error){
    if(error.message==='USERNAME_UNAVAILABLE')throw new MobileError(409,'USERNAME_UNAVAILABLE','That username is unavailable. Choose another.');

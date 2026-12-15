@@ -4,16 +4,16 @@ import {readFileSync} from 'node:fs';
 import {businessDocumentLabel,businessDocumentTypes} from '../src/lib/business-directory/client-contract.js';
 
 const newMessages=[
- 'Shipper / broker result pages','Searching…','Business license','Business address',
+ 'Share with a logistics provider in Manage partners.','Business result pages','Searching…','Business license','Business address',
  'Refresh documents','Document submitted for review.',
  'Activate your dispatch network','Submit business licence','Check review status','Loading documents…',
- 'This example vehicle is a preview. Your network shows live dispatch signals.',
- 'Live dispatch signals are available in your network.','Create your network to see live dispatch signals.',
+ 'Capacity, routes and reported locations are shared privately with selected partners.',
+ 'Capacity, routes and reported locations are shared privately with selected partners.','Build your network to see the vehicle updates your partners share.',
  'Choose a supported file smaller than 4 MB.',
  'Could not confirm submission. Refresh documents before trying again.',
  'Document type','Choose file','JPG, PNG, WebP or PDF','Up to 4 MB',
- 'Send for review','Submit a document','Awaiting review','Not approved',
- 'Open an authorized Transport Provider or Shipper / broker workspace to continue.',
+ 'Send for review','Submit document','Awaiting review','Not approved',
+ 'Open a transporter or logistics workspace you have access to.',
  'Check the information and try again.',
  'Add the account manager’s first name in Account details before submitting their National ID.',
  'The account details changed. Submit a new document for the current details.',
@@ -22,10 +22,10 @@ const newMessages=[
  'Choose a file smaller than 4 MB.','Choose a valid JPG, PNG, WebP or PDF document.'
 ];
 const directoryMessages=[
- 'Shared with','Shippers & brokers','Find shippers or brokers','Account name, manager or @handle',
+ 'Shared with','Business partners','Find businesses','Name, manager or @username',
  'Account manager','Account manager National ID','Shipper / broker documents',
  'Shipper / broker account','Shipper / broker workspace','Create a shipper / broker workspace',
- 'Set up this workspace','Shipper / broker access','Workspace details','Leave workspace','Workspace admin','Shipper / broker','Shipper / broker result pages','Contact name',
+ 'Set up this workspace','Shipper / broker access','Workspace details','Leave workspace','Workspace admin','Shipper / broker','Business result pages','Contact name',
  'Could not load workspace details. Please try again.','This workspace changed. Refresh before saving.',
  'That workspace handle is already in use.','Transfer ownership or archive the workspace before leaving.',
  'Choose one of the workspace documents shown.',
@@ -40,15 +40,15 @@ const directoryMessages=[
  'Workspaces','Receiver workspace','Workspace documents','Workspace','Transport Provider documents',
  'Create or join a shipper or broker team from Account.',
  'Your team access does not include that page. Contact your workspace admin.',
- 'Open an authorized Transport Provider or Shipper / broker workspace to continue.',
+ 'Open a transporter or logistics workspace you have access to.',
  'When a shipment owner shares tracking with your workspace, it will appear here.',
  'Shared with your workspace',
  'Shippers and brokers who save this fleet as a partner will appear here.',
  'Your routes and partner areas.',
  'The Shipper / broker must add the receiver name and phone first.',
- 'Open an authorized Transport Provider or Shipper / broker workspace to continue.',
+ 'Open a transporter or logistics workspace you have access to.',
  'Share vehicle availability with shippers and brokers, and keep customers informed through private Tracking.',
- 'Search shippers or brokers','No shippers or brokers match this search.',
+ 'Search businesses','No businesses match this search.',
  'Review is optional. Transport Providers can find and share Capacity with your account without documents. Approved documents add trust badges. Fees are paid offline.',
  'Share privately with shippers and brokers you work with. Each email gets access only to the vehicles you choose.',
  'Could not load workspace details. Please try again.',
@@ -76,7 +76,7 @@ test('mobile document summaries use workspace and Transport Provider language in
 test('new web accessibility labels pass through the translation boundary',()=>{
  const directory=readFileSync(new URL('../src/components/business-directory.tsx',import.meta.url),'utf8');
  const documents=readFileSync(new URL('../src/components/business-documents.tsx',import.meta.url),'utf8');
- for(const label of ['Clear search','Shipper / broker result pages','Network']){
+ for(const label of ['Clear search','Business result pages','Network']){
   assert.match(directory,new RegExp(`<Localized as="(?:button|nav)" copy=\\{\\['aria-label'\\]\\}[^>]*aria-label="${label}"`));
  }
  assert.match(documents,/<Localized as="button" copy=\{\['aria-label'\]\}[^>]*aria-label="Close"/);

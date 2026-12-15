@@ -5,6 +5,7 @@ import {capacityIntroduction} from '../../src/lib/platform-copy.js';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {publishProviderCapacity} from '../../src/lib/provider-capacity.js';
 import {privateCapacityViewer} from './private-capacity-viewer-helper';
+import {directoryResultsButton} from './directory-filter-helper';
 
 test('Manage partners is a standalone broker workspace with a focused decision and map return',async({page},info)=>{
  test.setTimeout(90_000);
@@ -135,7 +136,7 @@ test('provider manages private connections and vehicle sharing, then browses the
   await page.goto('/?view=directory');
   await expect(page).toHaveURL(url=>url.pathname==='/app/home/market'&&!url.search,{timeout:30_000});
   await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','market');
-  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Find transporters',exact:true})).toBeVisible();
+  await expect(directoryResultsButton(page.getByTestId('transporter-directory'))).toBeVisible();
   const response=await page.request.get('/api/account-capacity');
   expect(response.status()).toBe(200);
   expect(response.headers()['cache-control']).toMatch(/no-store/i);

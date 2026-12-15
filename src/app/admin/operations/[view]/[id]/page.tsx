@@ -1,6 +1,7 @@
 export const metadata={"title":"Record details","description":"Review the selected platform record and its permitted management actions.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 import React from 'react';
+import {transporterKind,transporterKindLabel} from '@/lib/transporter-kind.js';
 import {DisplayDate} from '@/components/display-date';
 import styles from '@/app/admin/admin-presentation.module.css';
 
@@ -25,7 +26,7 @@ import {displayStatus} from '@/lib/ui';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import {AdminRecordDocuments} from '@/components/admin-record-documents';
 import {adminUsernames,getAdminAccountOverview,getAdminRecordDocuments} from '@/lib/platform-admin/account';
-import {adminAccountPageKeys,adminAccountPagePattern,adminAccountReturnPath,adminOperationListReturnPath} from '@/lib/admin-account-navigation.js';
+import {adminAccountPageKeys,adminAccountPagePattern,adminAccountReturnPath,adminOperationListReturnPath,adminRelatedRecordReturnPath} from '@/lib/admin-account-navigation.js';
 import {AdminBrokerWork} from '@/components/admin-broker-work';
 import {RecordTaskDialog} from '@/components/record-task-dialog';
 import trackingStyles from '@/components/admin-tracking-detail.module.css';
@@ -63,11 +64,11 @@ function statusFor(record:any){
 
 function factsFor(record:any){
   if(record.view==='USERS')return [['Email',record.email],['Phone',record.phone],['Role',displayStatus(record.role)],['Workspace',record.workspace_name],['Created',date(record.created_at)]];
-  if(record.view==='WORKSPACES')return [['Type',['OWNER_OPERATOR','SELF_MANAGED_DRIVER','INDEPENDENT_PROVIDER'].includes(record.type)?'Transport Provider':record.type==='TRANSPORT_COMPANY'?'Transport Provider':record.type==='ENTERPRISE_SHIPPER'?'Shipper / broker workspace':record.type==='ENTERPRISE_RECEIVER'?'Receiver workspace':displayStatus(record.type)],['City',record.city],['Public handle',record.handle?`@${record.handle}`:null],['Users',record.user_count],['Active vehicles',record.active_truck_count],['All vehicles',record.truck_count],['Tracking sessions',record.tracking_count]];
+  if(record.view==='WORKSPACES')return [['Type',transporterKind(record.type)||record.type==='TRANSPORT_COMPANY'||record.type==='INDEPENDENT_PROVIDER'?transporterKindLabel(record.type==='TRANSPORT_COMPANY'?'FLEET_TRANSPORTER':record.type):record.type==='ENTERPRISE_SHIPPER'?'Business workspace':record.type==='ENTERPRISE_RECEIVER'?'Receiver workspace':displayStatus(record.type)],['City',record.city],['Public handle',record.handle?`@${record.handle}`:null],['Users',record.user_count],['Active vehicles',record.active_truck_count],['All vehicles',record.truck_count],['Tracking sessions',record.tracking_count]];
   if(record.view==='TRUCKS')return [['Owner',record.owner_name],['Cargo configuration',record.cargo_configuration],['Plate',record.plate],['Assigned Driver',record.driver_name],['Capacity',displayStatus(record.capacity_status)],['Visibility',record.capacity_visibility==='PRIVATE_NETWORK'?'Private capacity':displayStatus(record.capacity_visibility)],['Reported area',record.location_area],['Capacity updated',date(record.capacity_updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='DRIVERS')return [['Email',record.email],['Phone',record.phone],['Fleet transporter',record.owner_name],['Assigned vehicle',record.platform_number],['Capacity updates',record.can_manage_capacity?'Allowed':'Not allowed'],['Tracking updates',record.can_manage_tracking?'Allowed':'Not allowed']];
   if(record.view==='TRACKING')return [['Cargo',record.cargo_summary],['Route',`${record.origin} → ${record.destination}`],['Transporter',record.provider_name],['Vehicle',record.platform_number],['Driver',record.driver_name],['Tracking mode',record.tracking_mode==='LOCATION_AND_STATUS'?'Location and status updates':record.tracking_mode==='STATUS_ONLY'?'Status only':displayStatus(record.tracking_mode)],['Expected pickup',record.expected_pickup_date&&<DisplayDate value={record.expected_pickup_date}/>],['Expected delivery',record.expected_delivery_date&&<DisplayDate value={record.expected_delivery_date}/>],['Updated',date(record.updated_at)]];
-  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Dispatch Vehicles':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Planned coverage',record.availability_geometry==='ROUTE'?'Planned route':null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
+  if(record.view==='CAPACITY')return [['Transporter',record.owner_name],['Vehicle',`${record.platform_number} · ${record.make} ${record.model}`],['Visibility',record.visibility==='PRIVATE_NETWORK'?'Dispatch Vehicles':record.visibility==='PUBLIC_MARKET'?'Example Network':displayStatus(record.visibility)],['Coverage',record.availability_geometry==='ROUTE'?<Text message="Current route"/>:record.availability_geometry==='RADIUS'?<Text message="Area"/>:null],['Reported area',record.location_area],['Capacity updated',date(record.updated_at)],['Location updated',date(record.location_updated_at)]];
   if(record.view==='ROUTES')return [['Transporter',record.owner_name],['Type',record.geometry==='RADIUS'?'Preferred area':'Preferred route'],['Geometry',record.geometry==='RADIUS'?'Area':'Route'],['Service',record.geometry==='RADIUS'?<Text message="Area around {place}" values={{place:record.origin}}/>:`${record.origin} → ${record.destination}`],['Added',date(record.created_at)]];
   return [];
 }
@@ -122,11 +123,14 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
   }
   const record:any=await getAdminOperationRecord(user,view,id,query.kind||'');
   if(!record)notFound();
-  const Icon=config.icon,accountReturn=adminAccountReturnPath(query.returnTo),inventoryReturn=adminOperationListReturnPath(query.returnTo,view),listHref=accountReturn||inventoryReturn||`/admin/operations?view=${view}`;
+  const Icon=config.icon,accountReturn=adminAccountReturnPath(query.returnTo),inventoryReturn=adminOperationListReturnPath(query.returnTo,view);
+  const recordPath=`/admin/operations/${view.toLowerCase()}/${record.id}`;
+  const relatedOrigin=adminRelatedRecordReturnPath(query.returnTo);
+  const relatedReturn=relatedOrigin?.split('?')[0]===recordPath?null:relatedOrigin;
+  const listHref=accountReturn||inventoryReturn||relatedReturn||`/admin/operations?view=${view}`;
   const returningToAppeals=new URLSearchParams(inventoryReturn?.split('?')[1]).get('panel')==='appeals';
-  const recordReturn=accountReturn||inventoryReturn;
+  const recordReturn=accountReturn||inventoryReturn||relatedReturn;
   const detailParams=new URLSearchParams();if(record.record_kind)detailParams.set('kind',record.record_kind);if(recordReturn)detailParams.set('returnTo',recordReturn);
-  const relatedHref=(path:string)=>path+(accountReturn?(path.includes('?')?'&':'?')+new URLSearchParams({returnTo:accountReturn}):'');
   const events=Array.isArray(record.events)?record.events:[];
   // The bounded Driver projection joins exactly its employing organization.
   const ownerKind=record.owner_kind||(view==='DRIVERS'?'ORGANIZATION':'');
@@ -136,13 +140,20 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
   const trackingMap=view==='TRACKING'?await adminTrackingLocation(user,id):null;
   const documents=view==='TRUCKS'||view==='WORKSPACES'?await getAdminRecordDocuments(user,view,id,record.record_kind||'',query.documentPage):null;
   if(documents&&documents.page>1)detailParams.set('documentPage',String(documents.page));
-  const returnTo=`/admin/operations/${view.toLowerCase()}/${record.id}${detailParams.size?'?'+detailParams:''}`;
+  const returnTo=recordPath+(detailParams.size?'?'+detailParams:'');
+  function relatedHref(path:string){
+    const origin=accountReturn||relatedReturn||(inventoryReturn?returnTo:null);
+    if(!origin)return path;
+    if(path.split('?')[0]===origin.split('?')[0])return origin;
+    return path+(path.includes('?')?'&':'?')+new URLSearchParams({returnTo:origin});
+  }
+  const backAction=<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/><Text message={accountReturn?'Account':relatedReturn?'Back':returningToAppeals?'Unloading appeals':config.label}/></Link>;
   const actions=RecordActions({record,returnTo,removeReturnTo:listHref,actorId:user.id});
   const management=view==='TRACKING'&&recovery?.actions?.length?<aside className="admin-operation-actions"><h2><Text message="Management"/></h2><TrackingRecoveryControls context={recovery} returnTo={returnTo} allowOperationsDateEdit/></aside>:null;
   const recordDetails=<><section className="admin-operation-record-card">
       {view!=='TRACKING'?<header><div><h2><Text message="Record details"/></h2></div><StatusPill status={statusFor(record)}/></header>:null}
       {actions?<div className={styles.recordActions}>{actions}</div>:null}
-      <dl>{factsFor(record).map(([label,value])=><div key={label}><dt><Text message={label}/></dt><dd>{['Role','Type','Capacity','Visibility','Tracking mode','Capacity updates','Tracking updates','Planned coverage','Geometry'].includes(label)?<Text message={text(value)}/>:React.isValidElement(value)?value:value===null||value===undefined||value===''?<Text message="Not recorded"/>:text(value)}</dd></div>)}</dl>
+      <dl>{factsFor(record).map(([label,value])=><div key={label}><dt><Text message={label}/></dt><dd>{['Role','Type','Capacity','Visibility','Tracking mode','Capacity updates','Tracking updates','Geometry'].includes(label)?<Text message={text(value)}/>:React.isValidElement(value)?value:value===null||value===undefined||value===''?<Text message="Not recorded"/>:text(value)}</dd></div>)}</dl>
       <div className="admin-record-links">
         {record.provider_handle?<a className="button secondary" href={`/@${record.provider_handle}`}><ExternalLink aria-hidden="true"/><Text message="Public transporter"/></a>:null}
         {record.vehicle_id&&view!=='TRUCKS'?<Link className="button secondary" href={relatedHref(`/admin/operations/trucks/${record.vehicle_id}`)}><Truck aria-hidden="true"/><Text message="Open vehicle"/></Link>:null}
@@ -154,7 +165,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     const openAppeals=appeals.filter((appeal:any)=>appeal.status==='OPEN');
     const reviewAppeal=(appeal:any)=><WorkspaceTaskDialog key={appeal.id} title="Review unloading appeal" triggerLabel="Review appeal"><form action={`/api/admin/tracking-appeals/${appeal.id}`} method="post" className="stack"><input type="hidden" name="returnTo" value={returnTo}/><p>{appeal.reason}</p><label><Text message="Investigation note"/><textarea name="note" minLength={5} maxLength={1000} required/></label><label><Text message="Decision"/><select name="decision" required defaultValue=""><option value="" disabled><Text message="Choose a decision"/></option><option value="APPROVED"><Text message="Approve handover after investigation"/></option><option value="RELEASED"><Text message="Release driver and close tracking"/></option><option value="DISMISSED"><Text message="Keep tracking active"/></option></select></label><button className="button"><Text message="Save decision"/></button></form></WorkspaceTaskDialog>;
     return <div className={"page admin-operation-record-page "+styles.workspace+' '+trackingStyles.page}>
-      <PageHeader icon={Icon} title={titleFor(record)} action={<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/>{accountReturn?<Text message="Account"/>:returningToAppeals?<Text message="Unloading appeals"/>:<Text message={config.label}/>}</Link>}/>
+      <PageHeader icon={Icon} title={titleFor(record)} action={backAction}/>
       {isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}<Flash error={query.error} success={query.success}/>
       <Localized as="section" copy={['aria-label']} className={trackingStyles.overview} aria-label="Tracking">
         <div className={trackingStyles.identity}><StatusPill status={statusFor(record)}/><span>{record.platform_number} · {record.driver_name}</span></div><p className={trackingStyles.cargo}>{record.cargo_summary}</p>
@@ -169,7 +180,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     </div>;
   }
   return <div className={"page admin-operation-record-page "+styles.workspace}>
-    <PageHeader icon={Icon} title={titleFor(record)} action={<Link className="button secondary small" href={listHref}><ArrowLeft aria-hidden="true"/>{accountReturn?<Text message="Account"/>:returningToAppeals?<Text message="Unloading appeals"/>:<Text message={config.label}/>}</Link>}/>
+    <PageHeader icon={Icon} title={titleFor(record)} action={backAction}/>
     {view==='TRACKING'&&isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}
     <Flash error={query.error} success={query.success}/>
     {recordDetails}

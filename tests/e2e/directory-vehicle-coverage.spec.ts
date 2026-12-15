@@ -17,7 +17,8 @@ function coverageFixture(example:DirectoryProvider){
 
 test('Discover keeps an unpinned vehicle in the fleet and uses published routes or areas for vehicle pins',async({page},info)=>{
  test.setTimeout(90_000);
- if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:740});
+ const narrow=info.project.name==='mobile-chromium';
+ if(narrow)await page.setViewportSize({width:320,height:740});
  const response=await page.request.get(`${path}?handle=${handle}`);
  expect(response.ok()).toBe(true);
  const {items:[example]}:DirectoryPage=await response.json();
@@ -28,16 +29,19 @@ test('Discover keeps an unpinned vehicle in the fleet and uses published routes 
  const directory=page.getByTestId('transporter-directory');
  const card=directory.getByTestId('directory-provider-card');
  const fleet=card.getByTestId('directory-fleet-list');
+ const expandDetails=async()=>{if(narrow)await card.getByRole('button',{name:'Expand details',exact:true}).click();};
  const marker=(text:string)=>directory.locator(`.leaflet-marker-icon[title*=${JSON.stringify(text)}]`);
  const openFleet=async(query:string)=>{
   await page.goto(`/?view=directory&q=${encodeURIComponent(query)}`,{waitUntil:'domcontentloaded'});
   await directory.getByRole('button',{name:example.name,exact:true}).click({timeout:30000});
+  await expandDetails();
   await expect(fleet).toBeVisible();
  };
  await openFleet(handle);
  await fleet.getByRole('button',{name:new RegExp(existing.number)}).click();
  await expect(card.getByRole('heading',{name:existing.name,exact:true})).toBeVisible();
  await expect(marker(existing.number)).toHaveCount(1);
+ await expandDetails();
  await expect(card.getByText(missing,{exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('directory-real-example-route.png'),scale:'css'});
 
@@ -50,13 +54,18 @@ test('Discover keeps an unpinned vehicle in the fleet and uses published routes 
  await page.screenshot({path:info.outputPath('directory-coverage-fleet-list.png'),scale:'css'});
  await fleet.getByRole('button',{name:/Listed vehicle/}).click();
  await expect(card.getByRole('heading',{name:noCoverage.name,exact:true})).toBeVisible();
+ await expandDetails();
  await expect(card.getByText(missing,{exact:true})).toBeVisible();
  await expect(marker(noCoverage.number)).toHaveCount(0);
  await expect(marker('@'+handle)).toHaveCount(1);
  await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toHaveAttribute('href',/^\/login/);
  await page.screenshot({path:info.outputPath('directory-unpinned-vehicle.png'),scale:'css'});
- await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+ await expect(card.getByTestId('directory-provider-facts')).toHaveCount(0);
+ await card.getByRole('button',{name:example.name,exact:true}).click();
+ await expandDetails();
+ await expect(card.getByTestId('directory-provider-facts')).toBeVisible();
  await fleet.getByRole('button',{name:/Area service vehicle/}).click();
+ await expandDetails();
  await expect(card.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
  await expect(marker(area.number)).toHaveCount(1);
  await expect(card.getByText(missing,{exact:true})).toHaveCount(0);
@@ -74,22 +83,53 @@ test('Expo Discover keeps the listed vehicle available without a marker and show
  await page.route(url=>url.pathname===path,route=>route.fulfill({json:fixture}));
  await page.goto('http://localhost:8084/',{waitUntil:'domcontentloaded'});
  const directory=page.getByTestId('transporter-directory');
- const card=directory.getByTestId('directory-provider-card');
+ const card=page.getByTestId('directory-provider-card');
  const fleet=card.getByTestId('directory-fleet-list');
+ const expandDetails=()=>card.getByRole('button',{name:'Expand details',exact:true}).click();
  const marker=(text:string)=>directory.locator(`[aria-label*=${JSON.stringify(text)}]`);
- await directory.getByRole('button',{name:'Find transporters',exact:true}).click({timeout:30000});
+ const canvas=directory.locator('.maplibregl-canvas').first();await expect(canvas).toBeVisible({timeout:30000});const canvasNode=await canvas.elementHandle();
+ await directory.getByRole('button',{name:'Results',exact:true}).click({timeout:30000});
+ await expect(directory.getByTestId('directory-map-surface')).toHaveAttribute('aria-hidden','true');
+ await expect(directory.getByRole('button',{name:'Filters',exact:true})).toHaveCount(0);
+ await expect(directory.getByRole('button',{name:'Zoom in',exact:true})).toHaveCount(0);
+ await directory.getByRole('button',{name:'Back to map',exact:true}).click();
+ await expect(directory.getByRole('button',{name:'Results',exact:true})).toBeFocused();
+ await expect(directory.getByRole('button',{name:'Filters',exact:true})).toBeVisible();
+ expect(await canvas.evaluate((node,previous)=>node===previous,canvasNode)).toBe(true);
+ await directory.getByRole('button',{name:'Results',exact:true}).click();
  await directory.getByRole('button',{name:example.name,exact:true}).click();
+ await expandDetails();
+ const providerFacts=card.getByTestId('directory-provider-facts');
+ await expect(providerFacts.getByText(`Based in ${example.city}`,{exact:true})).toBeVisible();
+ await expect(providerFacts.getByRole('heading',{name:'Reviewed provider documents',exact:true})).toBeVisible();
+ await expect(providerFacts.getByText('Connected logistics providers',{exact:true})).toBeVisible();
+ await expect(providerFacts.getByText('Deliveries completed on Loadgistic',{exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('expo-directory-provider-overview.png'),scale:'css'});
  await expect(fleet.getByText(missing,{exact:true})).toBeVisible();
  await fleet.getByRole('button',{name:/Listed vehicle/}).click();
  await expect(card.getByRole('heading',{name:noCoverage.name,exact:true})).toBeVisible();
+ await expandDetails();
  await expect(card.getByText(missing,{exact:true})).toBeVisible();
  await expect(marker(noCoverage.number)).toHaveCount(0);
  await expect(marker('@'+handle)).toHaveCount(1);
- await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toBeVisible();
+ await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toBeInViewport({ratio:1});
+ await expect(card.getByRole('link',{name:'View transporter profile',exact:true})).toBeInViewport({ratio:1});
+ await expect(providerFacts).toHaveCount(0);
  await page.screenshot({path:info.outputPath('expo-directory-unpinned.png'),scale:'css'});
- await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+ await card.getByRole('button',{name:example.name,exact:true}).click();
+ await expect(card.getByRole('heading',{name:example.name,exact:true})).toBeVisible();
+ expect(await canvas.evaluate((node,previous)=>node===previous,canvasNode)).toBe(true);
+ await expandDetails();
+ await expect(providerFacts).toBeVisible();
  await fleet.getByRole('button',{name:/Area service vehicle/}).click();
- await expect(card.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
+ await expandDetails();
+ const areaHeading=card.getByRole('heading',{name:'Preferred area',exact:true});
+ await expect(areaHeading).toBeVisible();
+ if(area.ownership){
+  const proof=card.getByText('Verified ownership',{exact:true});
+  await expect(proof).toBeInViewport({ratio:1});
+  expect((await proof.boundingBox())!.y).toBeLessThan((await areaHeading.boundingBox())!.y);
+ }
  await expect(marker(area.number)).toHaveCount(1);
  await expect(card.getByText(missing,{exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('expo-directory-area.png'),scale:'css'});

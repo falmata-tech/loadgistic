@@ -3,10 +3,10 @@ begin;
 do $test$
 declare item jsonb; route jsonb:='[{"lat":9,"lng":38,"label":"A"},{"lat":10,"lng":39,"label":"B"}]';
  area jsonb:='[{"lat":8,"lng":37,"label":"A"},{"lat":8,"lng":40,"label":"B"},{"lat":11,"lng":40,"label":"C"},{"lat":11,"lng":37,"label":"D"}]';
- actor uuid; provider uuid; source public.capacities%rowtype;
+ actor uuid; reported_at timestamptz;
  planned jsonb:=public.provider_capacity_place_points('[{"place_ref":"builtin:addis ababa"},{"place_ref":"builtin:adama"}]',2,2,'FIXTURE_ROUTE_REQUIRED');
  synthetic_actor uuid;synthetic_provider uuid;synthetic_truck uuid;actors uuid[]:='{}';providers uuid[]:='{}';trucks uuid[]:='{}';
- broker_actor uuid:=gen_random_uuid();broker_workspace uuid;chosen uuid; count_rows integer; result jsonb; n integer; before_count bigint; after_count bigint; capacity_columns text;
+ broker_actor uuid:=gen_random_uuid();broker_workspace uuid;chosen uuid; count_rows integer; result jsonb; n integer; before_count bigint; after_count bigint;
 begin
  item:=jsonb_build_object('id',gen_random_uuid(),'status','EMPTY','provider_handle','audit','cargo_configuration','Pickup truck',
  'availability_geometry','ROUTE','current_route_points',route,'capacity_area_boundary','[]'::jsonb,'recurring_corridors',jsonb_build_array(jsonb_build_object('geometry','RADIUS','area_boundary',area)),
@@ -18,20 +18,14 @@ begin
  if capacity_payload_matches(item,'{"viewport":[45,13,47,15]}'::jsonb) then raise exception 'DISTANT_VIEWPORT_MATCHED';end if;
  if not capacity_payload_matches(item,'{"destination_lat":9.5,"destination_lng":38.5,"destination_radius_km":5,"geometry":"ROUTE"}'::jsonb) then raise exception 'ROUTE_SEGMENT_LOST';end if;
  if capacity_payload_matches(item,'{"q":"missing-place"}'::jsonb) then raise exception 'TEXT_FILTER_BYPASSED';end if;
- -- Insert 1,001 authorized newer records and a uniquely matching older record.
- select p.id,owner.id into strict actor,provider from profiles p join provider_profiles owner on owner.user_id=p.id
+ -- Use an existing unrelated driver only to exercise the wrong-recipient denial.
+ select p.id into strict actor from profiles p join provider_profiles owner on owner.user_id=p.id
  join company_pages page on page.provider_profile_id=owner.id and page.published
  where p.role='DRIVER' and p.active and exists(select 1 from capacities c where c.provider_profile_id=owner.id) limit 1;
- -- The managed verifier can leave the source truck Partial or Off Duty. Its
- -- current status is irrelevant: every synthetic copy below is explicitly Empty.
- select * into strict source from capacities where provider_profile_id=provider order by updated_at desc limit 1;
- source.available_percent_reported_at:=null;
- source.available_percent_reported_by:=null;
- source.available_percent_reported_driver_id:=null;
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
  values(broker_actor,'viewport-broker-'||broker_actor||'@example.invalid',now(),'{}');
  update public.profiles set role='SHIPPER',active=true where id=broker_actor;
- broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(public.business_workspace_create(broker_actor,jsonb_build_object('name','Viewport broker','handle','viewport-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_actor;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -42,7 +36,6 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
- select string_agg(quote_ident(attname),',' order by attnum) into capacity_columns from pg_attribute where attrelid='public.capacities'::regclass and attnum>0 and not attisdropped and attgenerated='';
  for n in 1..1002 loop
   -- Each synthetic provider uses its one document-free Live slot and explicitly
   -- drives its own truck. Complete every assignment before inserting test data.
@@ -67,20 +60,19 @@ begin
  -- Actual write times follow all assignment resets; no future/backdated clock
  -- adjustment can hide a real ordering defect.
  for n in reverse 1002..1 loop
-  source.id:=gen_random_uuid();source.vehicle_id:=trucks[n];source.updated_at:=clock_timestamp();
-  source.provider_organization_id:=null;source.provider_profile_id:=providers[n];source.updated_by:=actors[n];
-  source.expires_at:=clock_timestamp()+interval '1 day';source.visibility:='PRIVATE';source.market_status:='EMPTY';source.status:='EMPTY';source.available_percent:=100;
-  source.availability_geometry:='ROUTE';source.work_radius_km:=null;
-  source.current_route_points_json:=planned;source.route_instance_id:=gen_random_uuid();source.capacity_area_boundary_json:='[]'::jsonb;
-  source.current_route_origin:=planned->0->>'label';source.current_route_destination:=planned->1->>'label';
-  source.current_origin_place_ref:=planned->0->>'place_ref';source.current_destination_place_ref:=planned->1->>'place_ref';
-  source.current_origin_lat:=(planned->0->>'lat')::float8;source.current_origin_lng:=(planned->0->>'lng')::float8;
-  source.current_destination_lat:=(planned->1->>'lat')::float8;source.current_destination_lng:=(planned->1->>'lng')::float8;
-  source.location_lat:=case when n=1002 then 14 else 9 end;source.location_lng:=case when n=1002 then 47 else 38 end;
-  source.location_updated_at:=source.updated_at;source.location_precision_km:=20;source.location_source:='DEVICE_OBSCURED';
-  if source.updated_at<=provider_capacity_pair_started_at(source.vehicle_id) then raise exception 'FIXTURE_CAPACITY_PRECEDES_ASSIGNMENT';end if;
-  execute format('insert into capacities(%s) select %s from jsonb_populate_record(null::public.capacities,$1)',capacity_columns,capacity_columns) using to_jsonb(source);
-  if n=1002 then chosen:=source.id;end if;
+  reported_at:=clock_timestamp();
+  if reported_at<=provider_capacity_pair_started_at(trucks[n]) then raise exception 'FIXTURE_CAPACITY_PRECEDES_ASSIGNMENT';end if;
+  -- New synthetic phone reports carry no provenance from a managed example.
+  insert into public.capacities(provider_profile_id,vehicle_id,updated_by,updated_at,expires_at,
+   status,market_status,available_percent,visibility,availability_geometry,current_route_points_json,
+   current_route_origin,current_origin_place_ref,current_origin_lat,current_origin_lng,
+   current_route_destination,current_destination_place_ref,current_destination_lat,current_destination_lng,
+   location_area,location_source,location_lat,location_lng,location_updated_at,location_precision_km)
+  values(providers[n],trucks[n],actors[n],reported_at,reported_at+interval '1 day',
+   'EMPTY','EMPTY',100,'PRIVATE','ROUTE',planned,
+   planned->0->>'label',planned->0->>'place_ref',(planned->0->>'lat')::float8,(planned->0->>'lng')::float8,
+   planned->1->>'label',planned->1->>'place_ref',(planned->1->>'lat')::float8,(planned->1->>'lng')::float8,
+   'Synthetic viewport fixture','DEVICE_OBSCURED',case when n=1002 then 14 else 9 end,case when n=1002 then 47 else 38 end,reported_at,20);
  end loop;
  select count(*),min(payload->>'id')::uuid into count_rows,chosen from business_capacity_filtered_page(broker_actor,broker_workspace,null,null,14,'{"near_lat":14,"near_lng":47,"near_radius_km":5}'::jsonb);
  if count_rows<>1 or chosen is distinct from(select c.id from capacities c where c.vehicle_id=trucks[1002] order by c.updated_at desc,c.id desc limit 1) then raise exception 'MATCH_AFTER_1000_NOT_REACHABLE';end if;

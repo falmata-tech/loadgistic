@@ -27,7 +27,7 @@ test('one vehicle uses its own image; independent and in-fleet groups show only 
  const garages=directoryMarkerHtml([fleet,fleet]);
  assert.match(garages,/fleetCluster/);assert.match(garages,/<b>2<\/b><small>Fleets<\/small>/);
  const drivers=directoryMarkerHtml([driver,driver]);
- assert.match(drivers,/<b>2<\/b><small>Drivers<\/small>/);assert.doesNotMatch(drivers,/<img|driverBadge/);
+ assert.match(drivers,/<b>2<\/b><small><svg/);assert.doesNotMatch(drivers,/<img|driverBadge/);
  assert.match(directoryMarkerHtml([box,cargo],true),/<small>Vehicles<\/small>/);
  assert.notEqual(art.directoryClusterStyle(true).fill,art.directoryClusterStyle(false).fill);
  assert.match(directoryMarkerHtml([box,cargo],false,()=>'<script>'),/<small><svg/);

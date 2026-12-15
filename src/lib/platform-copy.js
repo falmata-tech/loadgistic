@@ -1,50 +1,139 @@
 // Shared app-owned copy. Do not translate transporter records or recipient names.
 export const capacityIntroduction = Object.freeze({
-  title: 'Discover transporters and their vehicles. Build your private dispatch network.',
-  webDescription: 'Explore fleet operators, independent drivers and owner-operators—their vehicles, service areas and reviewed documents. Connect to see the capacity, availability, routes and locations they share with you—so you can choose the right vehicle for each load and keep your customers moving.',
+  title: 'Find transporters for the freight you move',
+  webDescription: 'Compare Multi Fleet Operators, Single Owner Operators and Self-Managed Drivers by where they work and what they drive. Connect to see the space, routes and locations they share with you.',
+  searchDescription: 'Find fleet operators, owner operators and drivers. Compare their preferred routes and service areas, then build your transport network.',
   privateTitle: 'Dispatch Vehicles',
-  privatePreviewTitle: 'Dispatch the right vehicle for your customers',
-  privatePreviewDescription: 'See what your private dispatch network could look like. Explore vehicle space, routes and reported locations on this example map, then sign in to connect your transporters and build yours.',
+  privatePreviewTitle: 'Find space for your next load',
+  privatePreviewDescription: 'Explore this example map to see how partners share space, routes and reported locations. Sign in to build your own dispatch network.',
 });
 
 export const signupBenefits = Object.freeze({
   business: [
-    'See the capacity your transporters share in your dispatch network.',
-    'Follow agreed shipments with your team.',
+    'See open space and routes your transporters share with you.',
+    'Follow the shipments you agree on, from pickup to delivery.',
     'Find and connect with transporters from your workspace.',
   ],
   provider: [
     'Start with one vehicle you own or have permission to operate.',
     'Share available space and routes with customers you choose.',
-    'Manage vehicles and drivers. Use phone location or compatible GPS.',
+    'Manage your fleet or work independently. Choose who sees your capacity updates.',
   ],
 });
 
-export const platformAbout = Object.freeze({
-  title: 'How Loadgistic works',
-  body: 'Loadgistic brings transport partners, vehicle updates and agreed shipment tracking into one place. Businesses get a clearer view of their transport network; drivers and fleet operators stay in control of the information they share.',
-  audiences: [
-    {id:'shipping',label:'Freight brokers & enterprises',heading:'Keep your transport network working together',facts:[
-      ['Find the right transport partners', 'Explore public profiles, vehicles and preferred routes or areas. Compare reviewed documents and shipment ratings, then connect with new providers or invite the transporters you already know.'],
-      ['Bring your network into one workspace', 'Activate your network with current approved owner ID, business licence and location proof. Work with authorized teammates; transporters choose which vehicles and signals to share, mark exclusive access, and can withdraw sharing.'],
-      ['Choose a vehicle with clearer information', 'Compare current available space with estimated reserved space on one upcoming planned route. Check reported locations and update times to plan your load, then confirm the details with your transporter.'],
-      ['Follow the load you agreed', 'Agree on status updates alone or location and status updates. Follow loading and unloading with fresh photo evidence; the shipment owner approves unloading to complete the record.'],
-      ['Keep customers and colleagues informed', 'Give customers an expiring tracking link and code without exposing your private network. Share shipments with authorized teammates and contact Support from the shipment when help is needed.'],
-    ],action:'Create a business account',href:'/signup?audience=BUSINESS'},
-    {id:'individual',label:'Independent drivers',heading:'Share your availability. Build trusted connections.',facts:[
-      ['Get discovered for the work you want', 'Whether you drive your own vehicle or operate with permission, show your vehicle and preferred routes or area. Profile verification is optional; reviewed documents help businesses assess your profile.'],
-      ['Work with customers you choose', 'Connect with brokers and enterprise shippers, then choose who sees your vehicle updates. Share with one customer exclusively or with several partners, and withdraw access when needed.'],
-      ['Keep your space and route up to date', 'Report available space on your current route and add a fresh cargo-space photo. Keep one future planned route with an estimated reserved percentage; reserved space does not mean loaded cargo.'],
-      ['Share location with control', 'Use phone location or ask for help connecting a compatible GPS tracker. Choose the location precision shared with partners; discovery shows preferred coverage, not your private dispatch signals.'],
-      ['Keep agreed shipments moving', 'Agree on tracking terms, report progress and capture fresh loading and unloading photos. The shipment owner confirms unloading; Support is available from the shipment if a problem needs attention.'],
-    ],action:'Create a provider account',href:'/signup?audience=PROVIDER'},
-    {id:'company',label:'Fleet operators',heading:'Run your fleet and coordinate with customers',facts:[
-      ['Keep vehicles and drivers organized', 'Manage your fleet in a list or on a map. Assign drivers and give them the capacity and Tracking permissions they need, then open a selected vehicle to manage its operation.'],
-      ['Show where your fleet works', 'Set preferred routes or areas for your operation. Individual vehicles can have their own coverage, helping businesses discover the services you offer without exposing live capacity or locations.'],
-      ['Share the right vehicles with each customer', 'Connect with brokers and enterprise shippers, then share selected vehicles with each partner. Make a vehicle exclusive to one partner when needed, or withdraw sharing when the relationship changes.'],
-      ['Coordinate from current vehicle updates', 'Keep current space and one future reserved-space estimate distinct. Use driver phone location or assisted compatible GPS setup, with control over the location precision your partners receive.'],
-      ['Follow each load through handover', 'Coordinate agreed Tracking with assigned drivers and shipment owners, using status updates or agreed location sharing and fresh handover proof. Contact Support from the shipment while keeping its context.'],
-      ['Grow your fleet with confidence', 'National ID, business licence and location reviews are optional ways to build trust. To bring additional vehicles into service, first complete the required ownership or eligible operating-authority review.'],
-    ],action:'Create a provider account',href:'/signup?audience=PROVIDER'},
+const independentDriver = {
+  id: 'individual',
+  label: 'Self-Managed Driver',
+  heading: 'Show where you work. Choose who sees your updates.',
+  summary: 'List the truck or van you drive with permission. Share space and route updates with the businesses you choose.',
+  factIcons: ['search', 'shield', 'route', 'tracking'],
+  facts: [
+    ['Show where you want to work', 'Give your vehicle a clear profile and a preferred route or area. Help businesses understand the work you can support before they contact you.'],
+    ['Choose who sees your vehicle updates', 'Share vehicle updates with selected partners. Work with one customer exclusively or several partners, and withdraw access when you need to.'],
+    ['Report space on your route', 'Report estimated space on your current route and add a fresh cargo-space photo. Keep one future planned route ready with its own space estimate.'],
+    ['Send progress updates for agreed loads', 'Agree on Tracking, report progress and capture fresh loading and unloading evidence. Open Support from the shipment when you need help.'],
   ],
+  details: 'Discovery shows your preferred coverage, not your private capacity or current location. Use phone location or get help connecting compatible GPS, and choose the precision shared with partners. Estimated space for a future trip does not mean cargo has been loaded.',
+  requirements: 'Use one vehicle you own or have permission to operate. Retire it before adding or restoring another one. National ID, business licence and location reviews are optional.',
+  action: 'Create a provider account',
+  href: '/signup?audience=PROVIDER',
+};
+
+export const platformAbout = Object.freeze({
+  "title": "Coordinate freight with your transport partners",
+  "body": "Find transport partners, share available space privately and follow agreed shipments to delivery.",
+  "searchDescription": "Build a transport network, manage vehicles and drivers, and follow agreed shipments from pickup to delivery on Loadgistic.",
+  "kicker": "Built around your transport network",
+  "visualAlt": "A freight coordinator and transport team using connected devices to coordinate cargo vehicles.",
+  "flow": [
+    "Discover partners",
+    "Coordinate vehicles",
+    "Follow agreed loads"
+  ],
+  "detailsTitle": "Sharing, location and Tracking",
+  "requirementsTitle": "Before you start",
+  "transporterChoiceLabel": "How you work",
+  "sections": [
+    {id:'logistics',label:'Logistics providers'},
+    {id:'transporters',label:'Transporters'},
+  ],
+  "audiences": [
+    {
+      "id": "shipping",
+      "label": "Logistics providers",
+      "heading": "Compare transporters. Plan the next load.",
+      "summary": "Freight brokers, forwarders and third-party logistics teams can find transporters for customer loads and plan with the vehicle updates partners choose to share.",
+      "factIcons": [
+        "search",
+        "map",
+        "users",
+        "tracking"
+      ],
+      "facts": [
+        [
+          "Find partners beyond your usual contacts",
+          "Explore vehicles, preferred routes or areas, reviewed documents and shipment ratings. Connect with new transporters or invite the partners you already know."
+        ],
+        [
+          "Compare available space and routes",
+          "Compare shared available space, current routes, space estimates for one upcoming trip and reported locations. Check when each update was made before agreeing on a load."
+        ],
+        [
+          "Plan dispatch with your team",
+          "Filter vehicles across your connected transporters, coordinate with authorized teammates and start Tracking for the shipment you agree."
+        ],
+        [
+          "Keep customers informed through delivery",
+          "Follow progress and fresh loading and unloading evidence. Share an expiring Tracking link and code without opening up your private transport network."
+        ]
+      ],
+      "details": "Vehicle space is an estimate; confirm availability and the load directly with your transporter. Tracking can use status updates alone or agreed location sharing. The shipment owner confirms unloading, and Support is available from the shipment.",
+      "requirements": "Business network access opens after the current owner’s National ID, business licence and business location proof are approved.",
+      "action": "Create a business account",
+      "href": "/signup?audience=BUSINESS"
+    },
+    independentDriver,
+    {
+      ...independentDriver,
+      id: 'owner',
+      label: 'Single Owner Operator',
+      heading: 'Put your own truck or van to work',
+      summary: 'Show where you operate, connect with logistics providers and share available space on the trips you plan.',
+      requirements: 'Keep your vehicle in your workspace while its ownership or permission documents are under review. You can share it once that proof is verified.',
+    },
+    {
+      "id": "company",
+      "label": "Multi Fleet Operator",
+      "heading": "Manage your trucks and vans in one place",
+      "summary": "Assign drivers, review space across your fleet and decide which vehicles each partner can see.",
+      "factIcons": [
+        "truck",
+        "users",
+        "network",
+        "tracking"
+      ],
+      "facts": [
+        [
+          "Find the vehicle you need",
+          "Move between list and map views, filter vehicles and open the capacity, assigned driver and location source for the vehicle you need."
+        ],
+        [
+          "Assign drivers and set their access",
+          "Assign drivers to vehicles and give them the capacity and Tracking permissions they need. Keep day-to-day reporting close to the people doing the work."
+        ],
+        [
+          "Share the right vehicles with each partner",
+          "Choose which connected businesses see each vehicle. Make exclusive access clear and withdraw sharing when a relationship changes."
+        ],
+        [
+          "Follow deliveries with your drivers",
+          "Coordinate agreed Tracking with drivers and shipment owners. Follow progress and fresh handover evidence through the shipment owner’s unloading confirmation."
+        ]
+      ],
+      "details": "Set preferred routes for the fleet; individual vehicles can have their own preferred route or area. Keep current space separate from the space estimate for one future trip. Use phone location or assisted compatible GPS setup, choose location precision and contact Support from the shipment.",
+      "requirements": "Each vehicle needs verified proof of ownership or permission before it can appear in Discovery or be shared with a partner. National ID, business licence and location reviews are optional.",
+      "action": "Create a provider account",
+      "href": "/signup?audience=PROVIDER"
+    }
+  ]
 });

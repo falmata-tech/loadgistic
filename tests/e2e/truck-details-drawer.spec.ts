@@ -1,23 +1,29 @@
+import {appendFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 import {capacityIdentity,expectCapacityDetailLayout} from './capacity-drawer-helper';
 import {auditAssignAndPublishSelfDrivenVehicle,auditDeleteVehicles,auditProvider,checked,localAuditService} from './audit-helpers';
 import {createProviderVehicle} from '../../src/lib/fleet.js';
 import {addProviderRegularCapacity,publishProviderCapacity,removeProviderRegularCapacity} from '../../src/lib/provider-capacity.js';
 
-async function currentPairModalFixture(page:any){
+async function currentPairModalFixture(page:any,journalPath:string){
+ const record=(event:string,data:Record<string,unknown>={})=>appendFileSync(journalPath,JSON.stringify({at:new Date().toISOString(),event,...data})+'\n',{mode:0o600});
  const db=localAuditService(),actor=await auditProvider(db,'truck-modal');let vehicleId='',routeId='';
+ record('ACTOR_CREATED',{actorId:actor.id,email:actor.email,providerId:actor.provider_profile_id,suffix:actor.suffix});
  const scope=()=>({vehicleId,expectedDriverId:actor.id});
  const cleanup=async()=>{
+  record('CLEANUP_STARTED',{actorId:actor.id,vehicleId,routeId});
   if(routeId)await removeProviderRegularCapacity(actor,routeId,scope());
   const capacities=vehicleId?checked(await db.from('capacities').select('id').eq('vehicle_id',vehicleId)):[];
   const entities=[vehicleId,routeId,...capacities.map((row:{id:string})=>row.id)].filter(Boolean);
   if(entities.length)checked(await db.from('audit_logs').delete().in('entity_id',entities));
   if(vehicleId){checked(await db.from('capacities').delete().eq('vehicle_id',vehicleId));checked(await auditDeleteVehicles(db,'id',vehicleId));}
   checked(await db.from('audit_logs').delete().eq('actor_user_id',actor.id));checked(await db.auth.admin.deleteUser(actor.id));
+  record('CLEANUP_COMPLETE');
  };
  try{
   checked(await db.auth.admin.updateUserById(actor.id,{app_metadata:{fixture_source:'loadgistic'}}));
   vehicleId=(await createProviderVehicle(actor,{useBasis:'OWNED',make:'Synthetic',model:'Modal route',plate:`MOD-${actor.suffix}`,cargoConfiguration:'Pickup truck',trailerInterchangeable:false})).id;
+  record('VEHICLE_CREATED',{vehicleId});
   expect(checked(await db.from('vehicles').select('publication_status').eq('id',vehicleId).single()).publication_status).toBe('DRAFT');
   expect(checked(await db.rpc('capacity_active_driver_id',{target_vehicle_id:vehicleId}))).toBeNull();
   await auditAssignAndPublishSelfDrivenVehicle(db,actor,vehicleId);
@@ -27,13 +33,15 @@ async function currentPairModalFixture(page:any){
   const routePlaces=['addis ababa','adama'].map(name=>{const place=places.find((row:{normalized_name:string})=>row.normalized_name===name);expect(place).toBeTruthy();return {placeRef:place.id};});
   await publishProviderCapacity(actor,{vehicleId,status:'PARTIAL',availablePercent:45,acceptedLoads:'PTL',availabilityGeometry:'ROUTE',visibility:'OPEN',locationSource:'DEVICE_OBSCURED',approximateLat:9.03,approximateLng:38.76,locationPrecisionKm:10,currentRoutePlaces:routePlaces});
   routeId=await addProviderRegularCapacity(actor,{...scope(),geometry:'ROUTE',routePlaces,areaCenterPlaceRef:'',areaBoundaryPlaces:[]});
+  record('PREFERRED_ROUTE_CREATED',{routeId});
   const saved=checked(await db.from('profile_routes').select('assigned_vehicle_id,assigned_driver_user_id,route_points_json').eq('id',routeId).single());
   expect(saved).toMatchObject({assigned_vehicle_id:vehicleId,assigned_driver_user_id:actor.id});expect(saved.route_points_json).toHaveLength(2);
   const response=await page.request.get(`/api/public/capacity?provider=${encodeURIComponent(`truck-modal-${actor.suffix}`)}&status=PARTIAL`);expect(response.ok()).toBe(true);
   const result=await response.json();expect(result.items).toHaveLength(1);const truck=result.items[0];
   expect(truck.vehicle_id).toBe(vehicleId);expect(truck.current_route_points).toHaveLength(2);expect(truck.recurring_corridors).toHaveLength(1);expect(truck.recurring_corridors[0].route_points).toHaveLength(2);
   expect(JSON.stringify(result)).not.toMatch(/storage_path|original_name|supabase:\/\/verification/);
-  return {truck,cleanup};
+  record('FIXTURE_READY',{capacityId:truck.id});
+  return {truck,cleanup,checkpoint:(event:string)=>record(event)};
  }catch(error){await cleanup();throw error;}
 }
 
@@ -55,7 +63,7 @@ function sameCamera(actual:CameraView,expected:CameraView){
 
 test('selected vehicle has a readable inspector and an exit restoring the filtered camera',async({page}:{page:any},info:any)=>{
  test.setTimeout(120000);
- const {truck,cleanup}=await currentPairModalFixture(page);
+ const {truck,cleanup,checkpoint}=await currentPairModalFixture(page,info.outputPath('selected-vehicle-fixture-journal.jsonl'));
  try{
  if(info.project.name==='desktop-chromium'){
   await page.goto(`/?status=PARTIAL&provider=${encodeURIComponent(truck.provider_handle)}`);
@@ -72,7 +80,7 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
   await expect(preview).toContainText('Location updated:');
   await expect(preview).not.toContainText('Capacity route');
   await expect(preview).not.toContainText('Partial capacity');
-  await expect(preview).not.toContainText('Partial Shipments Only');
+  await expect(preview).not.toContainText('Partial shipments only');
   await expect.poll(()=>preview.evaluate((element:HTMLElement)=>{
    const hover=element.getBoundingClientRect(),map=element.closest('.leaflet-container')!.getBoundingClientRect();
    return hover.left>=map.left&&hover.top>=map.top&&hover.right<=map.right&&hover.bottom<=map.bottom;
@@ -143,11 +151,13 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  await page.screenshot({path:info.outputPath('selection-exit.png')});
  // Return from the direct link, pan/zoom the filtered map, then select and exit
  // twice. Selection must not overwrite the original camera or the query/draft.
- await exit.click();await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
+ await expect.poll(()=>exit.evaluate((element:HTMLElement)=>{const box=element.getBoundingClientRect();return [[box.left+box.width/2,box.top+box.height/2],[box.left+8,box.top+box.height/2],[box.right-8,box.top+box.height/2]].every(([x,y])=>element.contains(document.elementFromPoint(x,y)));}),{message:'The vehicle exit owns its visible hit target, without map controls covering it.'}).toBe(true);
+ checkpoint('FIRST_EXIT_CLICK_BEGIN');
+ await exit.click({timeout:15000});checkpoint('FIRST_EXIT_CLICK_DONE');await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
  if(compact)await expect(map).toBeFocused();
  const url=page.url();await page.getByRole('button',{name:'Search transporters',exact:true}).click();
  const search=drawer.getByRole('searchbox',{name:'Search transporters'});await search.fill('Unsubmitted draft');
- await drawer.getByRole('button',{name:'Close transporter search'}).click();
+ await drawer.getByTestId('capacity-search-back').click();checkpoint('SEARCH_DRAFT_CLOSED');
  for(let attempt=0;attempt<6&&await page.locator('.capacity-truck-map-marker').count()===0;attempt++)await page.locator('.leaflet-control-zoom-in').click();
  await expect(page.locator('.capacity-truck-map-marker').first()).toBeVisible();
  const canvas=await page.locator('.leaflet-container').boundingBox();
@@ -155,11 +165,13 @@ test('selected vehicle has a readable inspector and an exit restoring the filter
  // Let Leaflet's bounded inertia finish before recording the return camera.
  await page.waitForTimeout(400);
  for(let cycle=0;cycle<2;cycle++){
+  checkpoint(`CYCLE_${cycle}_SELECT_BEGIN`);
   const camera=await cameraView(page);
   await page.locator('.capacity-truck-map-marker').first().click();await expect(marker).toBeVisible();await expect(card).toHaveCount(0);
   // Changing the selected camera must not change the saved return position.
   await page.locator('.leaflet-control-zoom-in').click();
-  await exit.focus();await page.keyboard.press('Enter');await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
+  checkpoint(`CYCLE_${cycle}_EXIT_BEGIN`);
+  await exit.focus();await page.keyboard.press('Enter');checkpoint(`CYCLE_${cycle}_EXIT_KEY_PRESSED`);await expect(marker).toHaveCount(0);await expect(drawer).toBeHidden();
   if(compact)await expect(map).toBeFocused();
   await expect.poll(async()=>sameCamera(await cameraView(page),camera)).toBe(true);
   expect(page.url()).toBe(url);

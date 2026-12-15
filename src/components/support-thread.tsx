@@ -51,7 +51,7 @@ export function SupportThread({ conversation, user, canClose=false,returnTo,memb
         </article>;
       })}
     </div>
-    {open?<SupportWriteForm className="support-composer" attachment action={`/api/support/conversations/${conversation.id}/messages${context}`} checkHref={threadHref} sequence={conversation.history_before?null:Math.max(0,...conversation.messages.map((message:{sequence:number})=>Number(message.sequence)||0))}>
+    {open?<SupportWriteForm className="support-composer" attachment action={`/api/support/conversations/${conversation.id}/messages${context}`} checkHref={threadHref}>
       <label htmlFor="support-reply"><Send aria-hidden="true"/><Text message="Message"/></label>
       <Localized as="textarea" copy={["placeholder"]} id="support-reply" name="body" maxLength={2000} rows={3} required placeholder="Type your message"/>
       <label className="support-file-field"><Paperclip aria-hidden="true"/><span><Text message="Attachment "/><small><Text message="(optional JPG, PNG, WebP or PDF, up to 4 MB)"/></small></span><input type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf"/></label>

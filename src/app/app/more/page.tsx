@@ -3,6 +3,7 @@ export const metadata={"title":"Your account","description":"Manage your Loadgis
 import Link from 'next/link';
 import {UserRound, ShieldCheck, FileCheck2, Building2, Camera} from 'lucide-react';
 import {ExampleVisibilitySetting} from '@/components/example-visibility-setting';
+import {PracticeLink} from '@/components/practice-entry';
 import {LogoutButton} from '@/components/logout-button';
 import {ProviderProfileWorkspace} from '@/components/provider-profile-workspace';
 import {SubjectDocuments} from '@/components/subject-documents';
@@ -25,9 +26,11 @@ import {providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
 import {WorkspaceTaskDialog} from '@/components/workspace-task-dialog';
 import styles from '@/components/account-workspace.module.css';
 
-const roleLabels:Record<string,string>={TRANSPORTER:'Transport Provider',DRIVER:'Transport Provider',ADMIN:'Platform administrator'};
+import {transporterKindLabel} from '@/lib/transporter-kind.js';
+
+const roleLabels:Record<string,string>={ADMIN:'Platform administrator',SUPPORT:'Platform staff'};
 function accountRoleLabel(user:Awaited<ReturnType<typeof requireUser>>){
-  return user.provider_operating_model==='COMPANY_DRIVER'?'Fleet driver':roleLabels[user.role]||user.role;
+  return roleLabels[user.role]||transporterKindLabel(user.provider_operating_model??user.role);
 }
 function Fact({label,children}:{label:string;children:React.ReactNode}){
   return <div className={styles.fact}><dt><Text message={label}/></dt><dd>{children||<Text message="Not set"/>}</dd></div>;
@@ -54,6 +57,7 @@ export default async function AccountPage({searchParams}:{searchParams:Promise<R
       <dl className={styles.facts}><Fact label="First name">{user.firstName||user.name.split(/\s+/)[0]}</Fact><Fact label="Last / father name">{user.lastName}</Fact><Fact label="Account email">{user.email}</Fact><Fact label="Account phone">{user.phone}</Fact>{capabilities.drivesTruck?<Fact label="Public contact phone">{user.publicCallbackPhone}</Fact>:null}</dl><p className={styles.note}><Text message="Your login email stays private."/></p>
       {capabilities.canManageFleet?<div className={styles.relatedRow}><div><strong><Text message="I drive a vehicle"/></strong><p><Text message={capabilities.drivesTruck?'Yes':'No'}/></p></div><WorkspaceTaskDialog title="I drive a vehicle" triggerLabel="Change"><form action="/api/account/driving-mode" method="post" className="stack"><div className="form-group"><label htmlFor="owner-driving-mode"><Text message="I drive a vehicle"/></label><select id="owner-driving-mode" name="drivesTruck" defaultValue={capabilities.drivesTruck?'1':'0'}><option value="1"><Text message="Yes"/></option><option value="0"><Text message="No"/></option></select><small><Text message="Keep my driving controls on Home."/></small></div><button className="button"><Text message="Save"/></button></form></WorkspaceTaskDialog></div>:null}
       {member?<ExampleVisibilitySetting key={user.id} initial={user.hide_examples===true}/>:null}
+      {member||['SHIPPER','RECEIVER'].includes(user.role)?<PracticeLink/>:null}
       {portrait?<div className={styles.relatedRow}><div><strong><Text message="Driver photo"/></strong><p><Text message={portrait.hasPortrait?'Your driver photo':'No photo yet'}/></p></div><WorkspaceTaskDialog title="Driver photo" triggerLabel="Change photo" icon={<Camera aria-hidden="true"/>}><DriverPortraitEditor portrait={portrait}/></WorkspaceTaskDialog></div>:null}
     </section>:null}
     {tab==='profile'&&ownsProfile?<ProviderProfileWorkspace user={user} embedded/>:null}

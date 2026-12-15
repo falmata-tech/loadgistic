@@ -2,7 +2,7 @@ import {businessWorkspaceService} from '@/lib/business-workspaces/application';
 import {supabaseBusinessWorkspacePort} from '@/lib/business-workspaces/supabase';
 import { randomUUID } from 'node:crypto';
 import { mobileVerifiedIdentity, mobileBody, mobileFailure, mobileJson, MobileError } from '@/lib/mobile/server';
-import { FLEET_REVIEW_REQUIRED, managedProviderSignupEligible, normalizePublicProviderSignupInput, prepareManagedProviderSignup, completeManagedProviderSignup } from '@/lib/provider-signup.js';
+import { FLEET_PUBLIC_USERNAME_REQUIRED, FLEET_REVIEW_REQUIRED, managedProviderSignupEligible, normalizePublicProviderSignupInput, prepareManagedProviderSignup, completeManagedProviderSignup } from '@/lib/provider-signup.js';
 import { hasJoinableFleetInvitation } from '@/lib/fleet-driver-management';
 import { checkRateLimit } from '@/lib/rate-limit';
 import {contentPolicyAccepted} from '@/lib/privacy/content-policy.js';
@@ -20,10 +20,11 @@ export async function POST(request: Request) {
     if (!rate.allowed) throw new MobileError(429, 'PLEASE_WAIT', 'Please wait before trying again.');
     if (!user.active&&await hasJoinableFleetInvitation(user.id) || !await managedProviderSignupEligible(user.id)) throw new MobileError(403, 'SIGNUP_UNAVAILABLE', 'This account cannot create another workspace.');
     const input = normalizePublicProviderSignupInput(await mobileBody(request));
-    if (!input.ok||!('input' in input)) {
+    if (!input.ok||!('input' in input)||!input.input) {
       if(input.error===FLEET_REVIEW_REQUIRED)throw new MobileError(403,'FLEET_REVIEW_REQUIRED',FLEET_REVIEW_REQUIRED);
       throw new MobileError(400, 'INVALID_INPUT', input.error || 'Check your details.');
     }
+    if(input.input.transporterType==='FLEET_TRANSPORTER'&&input.input.handle===user.username)throw new MobileError(400,'INVALID_INPUT',FLEET_PUBLIC_USERNAME_REQUIRED);
     const token = randomUUID().replaceAll('-', '');
     await prepareManagedProviderSignup(input.input, token);
     await completeManagedProviderSignup(user.id, token);

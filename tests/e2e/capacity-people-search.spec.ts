@@ -1,3 +1,4 @@
+import {closeCapacityFilters} from './capacity-drawer-helper';
 import {test,expect} from './browser-test';
 import sharp from 'sharp';
 
@@ -17,7 +18,7 @@ test('transporter search updates after a pause and applies identity only through
   const searches:string[]=[],mapRequests:string[]=[];
   page.on('request',(request:any)=>{const url=new URL(request.url());if(url.pathname==='/api/capacity-search')searches.push(url.search);if(url.pathname==='/api/public/capacity')mapRequests.push(url.search);});
   await page.goto('/?status=EMPTY');
-  const controls=page.locator('.capacity-map-controls');await expect(controls.getByRole('button')).toHaveCount(2);
+  const controls=page.locator('.capacity-map-controls');await expect(controls.getByRole('button')).toHaveCount(3);await expect(controls.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
   await expect(controls.getByRole('button',{name:'Search transporters',exact:true})).toBeEnabled();
   const people=page.getByRole('complementary',{name:'Transporter search'});
   await expect(people).toBeHidden();expect(searches).toEqual([]);
@@ -90,7 +91,7 @@ test('a saved people-search draft in the URL leaves initial map discovery unfilt
   await page.getByRole('button',{name:'Search transporters',exact:true}).click();
   const people=page.getByRole('complementary',{name:'Transporter search'});
   await expect(people.getByRole('searchbox',{name:'Search transporters'})).toHaveValue(draft);
-  await expect(people.getByText('No transporters match this search. Try an account name, manager name, handle or city.',{exact:true})).toBeVisible();
+  await expect(people.getByText('No transporters match this search. Try a name, manager, @username or city.',{exact:true})).toBeVisible();
   expect(requests.every(query=>!new URLSearchParams(query).get('q'))).toBe(true);
   await page.screenshot({path:info.outputPath('capacity-search-draft-map.png')});
 });
@@ -116,14 +117,14 @@ test('native explicit profile and truck deep links initialize map filters',async
   await page.screenshot({path:info.outputPath('native-capacity-explicit-identity.png')});
   await exit.click();await expect(exit).toHaveCount(0);
   await page.getByRole('button',{name:'Search transporters',exact:true}).click();await expect(page.getByRole('textbox',{name:'Search transporters',exact:true})).toHaveValue('Unsubmitted draft');
-  await page.getByRole('button',{name:'Close transporter search',exact:true}).click();await expect(exit).toHaveCount(0);
+  await page.getByRole('button',{name:(page.viewportSize()?.width??1280)<690?'Back to map':'Close transporter search',exact:true}).click();await expect(exit).toHaveCount(0);
   expect(maps.every(query=>new URLSearchParams(query).get('provider')===truck.provider_handle&&new URLSearchParams(query).get('truck')===truck.id)).toBe(true);
 });
 
 test('US visitor location can become an obscured web truck-near filter',async({page,context}:{page:any;context:any})=>{
   test.setTimeout(60000);const fix={latitude:41.8781,longitude:-87.6298};
   await context.grantPermissions(['geolocation'],{origin:'http://127.0.0.1:3100'});await context.setGeolocation(fix);
-  await page.goto('/?view=private');await page.getByRole('button',{name:'Search transporters',exact:true}).click();
+  await page.goto('/?view=private');await closeCapacityFilters(page);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
   await expect(page.getByTestId('visitor-location-state')).toContainText('Location updated');
   await page.getByRole('button',{name:/Vehicle filters/}).click();const filters=page.getByRole('dialog',{name:'Vehicle filters',exact:true});

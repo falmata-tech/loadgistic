@@ -1,5 +1,28 @@
 # Security failures we must not repeat
 
+## NR-94 — A replacement location retained the previous phone's proof
+
+On December 12, an authorized browser location refresh saved new coordinates
+and `updated_at` but retained a disconnected native phone's `phone_binding_id`
+and `observed_at`. Capacity appeared fresh while Tracking rejected that same
+point because its inherited binding was revoked. This did not establish a way
+to bypass current phone admission or gain Tracking authority.
+
+Migration 346 clears both old proof fields when the shared leaf replaces the
+coordinates. Validated native wrappers restore their own proof within the same
+transaction. Existing event and report-receipt history remains untouched; there
+is no synthetic re-dating or backfill. The active-phone replacement guard,
+selected source, authorization and disclosure radius remain in force.
+
+The location maintainer owns the new case in
+[phone-location-installations.sql](../tests/sql/phone-location-installations.sql).
+It failed on the original installed definition, then passed with the phone
+renewal, selected-source and radius suites. The guarded inverse restored the
+exact prior function hash and permissions. A real local browser POST and fresh
+read confirmed null inherited proof fields and the new server timestamp.
+This is local qualification only. Next action: include the exact migration,
+inverse and evidence in a separately approved production release.
+
 ## NR-93 — Transitive audit findings need measured runtime reachability
 
 The December 10 advisory update expanded three css-what affected ranges through

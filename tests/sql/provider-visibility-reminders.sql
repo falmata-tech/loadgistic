@@ -7,6 +7,7 @@ do $regression$
 declare
  owner_id uuid:=gen_random_uuid();customer uuid:=gen_random_uuid();employee uuid:=gen_random_uuid();provider uuid:=gen_random_uuid();
  vehicle uuid;workspace uuid;connection uuid;claim record;signal uuid;command jsonb;access jsonb;snapshot jsonb;
+ reviewer uuid;ownership_request uuid;
 begin
  perform pg_temp.check_reminder(not has_function_privilege('authenticated','public.provider_visibility_snapshot(uuid,boolean,boolean)','execute')
   and not has_function_privilege('anon','public.read_provider_reminder_recipient(uuid,uuid)','execute'),'server only');
@@ -16,8 +17,8 @@ begin
   (customer,'reminder-customer-'||customer||'@example.invalid',now(),'{}');
  update public.profiles set active=true,role='DRIVER',drives_truck=true where id=owner_id;
  update public.profiles set active=true,role='SHIPPER' where id=customer;
- insert into public.provider_profiles(id,user_id,business_name,handle)
- values(provider,owner_id,'Reminder test provider','reminder-'||owner_id);
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider,owner_id,'Reminder test provider','reminder-'||owner_id,'SELF_MANAGED_DRIVER');
  insert into public.company_pages(provider_profile_id,published,directory_listed) values(provider,true,false);
  perform public.accept_content_policy(owner_id,'2026-10-09');
  snapshot:=public.provider_visibility_snapshot(owner_id);
@@ -39,10 +40,11 @@ begin
  update public.capacities set available_percent_reported_at=now()-interval '4 days' where id=signal;
  set local session_replication_role='origin';
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(owner_id)->'items'='[]','unshared truck stays quiet');
- workspace:=(public.business_workspace_create(customer,jsonb_build_object('name','Test shipper','handle','reminder-'||customer,'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(public.business_workspace_create(customer,jsonb_build_object('name','Test shipper','handle','reminder-'||customer,'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=customer;
- perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
+ select p.id into strict reviewer from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1;
+ perform public.review_managed_verification(reviewer,
   public.submit_managed_verification(customer,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
    'verification_type',doc.kind,'document_name','Synthetic '||doc.kind,'storage_path','supabase://verification/verification/eligible-'||workspace||'-'||doc.kind||'.pdf',
    'original_name','synthetic.pdf','mime_type','application/pdf','expires_on',current_date+30)),
@@ -96,6 +98,8 @@ begin
  update public.capacities set current_route_points_json='[]',updated_at=clock_timestamp() where id=signal;
  set local session_replication_role='origin';
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(owner_id)#>>'{items,0,approvalKind}'='MISSING_PLAN','legacy route missing');
+ -- The employee scenario needs an owner-operator's reviewed vehicle.
+ update public.provider_profiles set transporter_account_type='OWNER_OPERATOR' where id=provider;
  perform public.fleet_register_driver(owner_id,employee,jsonb_build_object('name','Test fleet driver','email','reminder-driver-'||employee||'@example.invalid','phone','+251900000121'));
  perform public.accept_content_policy(employee,'2026-10-09');
  access:=jsonb_build_object('driver_user_id',employee,'vehicle_id',vehicle,'can_manage_capacity',false,'can_manage_tracking',true);
@@ -106,6 +110,18 @@ begin
  set local session_replication_role='replica';
  update public.capacities set available_percent_reported_at=now()-interval '4 days' where id=signal;
  set local session_replication_role='origin';
+ perform pg_temp.check_reminder(not public.provider_vehicle_discovery_allows(vehicle)
+  and public.provider_visibility_snapshot(owner_id)->'items'='[]'
+  and public.provider_visibility_snapshot(employee)->'items'='[]','unreviewed vehicle is not actionable for the owner or employee');
+ ownership_request:=public.submit_managed_verification(owner_id,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',vehicle,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic ownership','storage_path','supabase://verification/verification/reminder-'||vehicle||'.pdf',
+  'original_name','synthetic.pdf','mime_type','application/pdf'));
+ perform public.review_managed_verification(reviewer,ownership_request,'APPROVED','Synthetic ownership document reviewed.');
+ perform public.confirm_provider_vehicle_authority(reviewer,ownership_request,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Matched ownership to the exact reminder vehicle.',
+  'context_revision',public.managed_provider_authority_review_context(reviewer,array[ownership_request])->0->>'contextRevision'));
+ perform pg_temp.check_reminder(public.provider_vehicle_discovery_allows(vehicle),'reviewed ownership resumes external eligibility');
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(owner_id)#>>'{items,0,approvalKind}'='STALE_SPACE'
   and public.provider_visibility_snapshot(employee)->'items'='[]','restricted driver delegates to real fleet owner');
  perform public.update_fleet_driver_access(owner_id,access||'{"can_manage_capacity":true}');

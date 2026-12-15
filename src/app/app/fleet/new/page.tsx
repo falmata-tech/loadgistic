@@ -7,6 +7,7 @@ import {redirect} from 'next/navigation';
 import {ArrowLeft,ShieldCheck,Truck} from 'lucide-react';
 import {requireUser} from '@/lib/auth';
 import {canManageProviderVehicles} from '@/lib/fleet.js';
+import {getProviderCapacityWorkspace} from '@/lib/provider-capacity.js';
 import {PageHeader} from '@/components/page-header';
 import {Flash} from '@/components/flash';
 import {VehicleRegistrationFields} from '@/components/vehicle-registration-fields';
@@ -16,9 +17,18 @@ export default async function AddFleetTruckPage({searchParams}:{searchParams:Pro
   const user=await requireUser();
   if(!canManageProviderVehicles(user))redirect('/app/home');
   const query=await searchParams;
+  const vehicles=user.provider_operating_model==='SELF_MANAGED_DRIVER'?(await getProviderCapacityWorkspace(user)).vehicles:[];
+  const back=<Link className="button secondary small" href="/app/home/vehicles"><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>;
+  if(vehicles.length)return <div className="page vehicle-registration-page">
+    <PageHeader icon={Truck} title={<Text message="Add vehicle"/>} action={back}/>
+    <section className="card stack">
+      <p><Text message="Retire your active vehicle before adding or restoring another one."/></p>
+      {vehicles.length===1?<div><Link className="button secondary" href={`/app/fleet/${vehicles[0].id}?view=details`}><Text message="View vehicle"/></Link></div>:null}
+    </section>
+  </div>;
   const heading='Add vehicle';
   return <div className="page vehicle-registration-page">
-    <PageHeader icon={Truck} title={<Text message={heading}/>} subtitle={<Text message="New vehicles start as drafts."/>} action={<Link className="button secondary small" href="/app/home/vehicles"><ArrowLeft aria-hidden="true"/><Text message="Manage vehicles"/></Link>}/>
+    <PageHeader icon={Truck} title={<Text message={heading}/>} subtitle={<Text message="New vehicles start as drafts."/>} action={back}/>
     <Flash error={query.error} success={query.success}/>
     <FleetRegistrationForm kind="vehicle" returnTo="/app/home/vehicles">
       <header><span><Truck aria-hidden="true"/></span><div><h2><Text message="Vehicle details"/></h2><p><Text message="Its Loadgistic vehicle number is created automatically."/></p></div></header>

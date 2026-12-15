@@ -112,7 +112,7 @@ begin
       or exists(select 1 from public.provider_tracking_appeals a where a.shipment_id in(select key::uuid from jsonb_object_keys(expected_after->'shipment') key))
    then raise exception 'EXAMPLE_HISTORY_HAS_NEW_DEPENDENCIES';end if;
    perform pg_temp.rating_history_check_dependents(expected_after);
-   -- The manifest contains only fresh rows from this enterprise and its ten agreements.
+   -- The manifest contains only fresh rows from this workspace and its ten agreements.
    delete from public.audit_logs where id in(select key::uuid from jsonb_object_keys(expected_after->'audit') key);
    delete from public.business_workspace_audit where id in(select key::uuid from jsonb_object_keys(expected_after->'workspaceAudit') key);
    delete from public.provider_reviews where id in(select key::uuid from jsonb_object_keys(expected_after->'review') key);
@@ -137,7 +137,7 @@ begin
    or exists(select 1 from public.provider_reviews r where r.provider_profile_id=provider)
    or exists(select 1 from public.provider_shipments s where s.assigned_vehicle_id=vehicle and s.operational_status not in('CANCELLED','COMPLETED'))
  then raise exception 'EXAMPLE_HISTORY_SCOPE_NOT_PRISTINE';end if;
- workspace:=(public.business_workspace_create(actor,'{"name":"Sample Distribution Team","handle":"sample-distribution-team","kind":"SHIPPER"}')->>'id')::uuid;
+ workspace:=(public.business_workspace_create(actor,'{"name":"Sample Distribution Team","handle":"sample-distribution-team","kind":"BROKER"}')->>'id')::uuid;
  perform public.accept_content_policy(actor,'2026-10-09');
  for i in 1..10 loop
    tracking:=public.create_tracking_session(actor,jsonb_build_object('workspaceId',workspace,

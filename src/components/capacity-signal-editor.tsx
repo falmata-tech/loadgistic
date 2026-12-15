@@ -96,7 +96,7 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
           <div className="capacity-status-load-grid">
             <div className="capacity-status-choice-column">
               <div className="segmented-control capacity-status-choices">{[{value:'EMPTY',label:'Empty',Icon:Truck},{value:'PARTIAL',label:'Partial',Icon:Boxes},{value:'FULL',label:'Full',Icon:Boxes},{value:'OFF_DUTY',label:'Off Duty',Icon:PowerOff}].map(({value,label,Icon})=><button key={value} type="button" data-capacity-status={value} aria-pressed={status===value} onClick={()=>chooseStatus(value)}><Icon aria-hidden="true"/><strong><Text message={label}/></strong></button>)}</div>
-              {!current&&onDuty?<p className="meta"><Text message="Only the accounts you share with can see this vehicle."/></p>:null}
+              {!current&&onDuty?<p className="meta"><Text message="Only selected partners can see your private capacity and location updates."/></p>:null}
               {!onDuty?<p className="meta"><Text message="Off Duty hides this vehicle from capacity maps. Your preferred route stays saved."/></p>:null}
             </div>
             {onDuty?<div className="capacity-load-choice-column">
@@ -107,7 +107,7 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
         </section>:null}
         {section==='SHARING'?<section className="capacity-signal-group">
           <h3><Users aria-hidden="true"/><Text message="Who can see it?"/></h3>
-          <p className="meta"><Text message="Only the accounts you share with can see this vehicle."/></p>
+          <p className="meta"><Text message="Only selected partners can see your private capacity and location updates."/></p>
           {status==='PARTIAL'&&(!current?.available_percent_reported_at||current.available_percent==null)?spaceField:null}
           <Link className="button secondary small" href="/app/network"><Text message="Manage vehicle sharing"/></Link>
         </section>:null}
@@ -128,7 +128,7 @@ export function CapacitySignalEditor({section,vehicleId,hasAssignedDriver,curren
           {(current?.current_route_points||[]).map(point=><React.Fragment key={point.place_ref}><input type="hidden" name="currentRoutePlace" value={point.label}/><input type="hidden" name="currentRoutePlaceRef" value={point.place_ref}/></React.Fragment>)}
         </>}
         {waitingForDriverLocation?<p className="alert warning"><Text message={locationSetup||"Waiting for the assigned driver’s first Phone report"}/></p>:null}
-        {needsLocation?<section className="capacity-signal-group"><h3><MapPin aria-hidden="true"/><Text message="Vehicle location"/></h3><p className="meta"><Text message="A Driver location is needed to publish this vehicle."/></p><label htmlFor="new-location-radius"><Text message="Approximate location radius"/><select id="new-location-radius" value={radius} onChange={event=>{setRadius(Number(event.target.value));setCaptured(null);}}>{capacityPrivacyRadii('BOTH').map(value=><option key={value} value={value}>{value}<Text message=" km"/></option>)}</select></label><button type="button" className="button secondary" onClick={capture}><RefreshCw aria-hidden="true"/>{captured?<Text message="Refresh location"/>:<Text message="Use my location"/>}</button>{captured?<p role="status" className="meta"><Text message="Location ready · within "/>{captured.radius}<Text message=" km"/></p>:null}</section>:null}
+        {needsLocation?<section className="capacity-signal-group"><h3><MapPin aria-hidden="true"/><Text message="Vehicle location"/></h3><p className="meta"><Text message="A Driver location is needed to publish this vehicle."/></p><label htmlFor="new-location-radius"><Text message="Approximate location radius"/><select id="new-location-radius" value={radius} onChange={event=>{setRadius(Number(event.target.value));setCaptured(null);}}>{capacityPrivacyRadii('BOTH').map(value=><option key={value} value={value}>{value}<Text message=" km"/></option>)}</select></label><button type="button" className="button secondary" onClick={capture}><RefreshCw aria-hidden="true"/>{captured?<Text message="Refresh location"/>:<Text message="Use my location"/>}</button>{captured?<p role="status" className="meta"><Text message="Location ready · {radius} km radius" values={{radius:captured.radius}}/></p>:null}</section>:null}
       </fieldset>
     </div>
     {error?<p className="alert error capacity-save-feedback" role="alert"><FeedbackText message={error} fallback="Changes could not be saved. Please try again."/></p>:null}

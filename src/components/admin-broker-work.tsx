@@ -7,7 +7,7 @@ export async function AdminBrokerWork({actorId,customerId}:{actorId:string;custo
  const items=await staffBrokerWork(actorId,customerId);
  if(!items.length)return null;
  return <section className="card stack">
-  <h2><Text message="Broker and shipper workspaces"/></h2>
+  <h2><Text message="Business workspaces"/></h2>
   {items.map(item=><article key={item.id} className="broker-lane-row">
    <div><strong>{item.workspace_name} · {item.reference}</strong><p className="meta">{[item.transporter,item.shipment_code].filter(Boolean).join(' · ')}</p></div>
    <StatusPill status={item.state}/>

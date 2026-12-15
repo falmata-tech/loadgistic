@@ -1,5 +1,7 @@
 'use client';
 
+import {SurfaceSkeleton} from './loading-state';
+
 import React from 'react';
 import {Save,Smartphone} from 'lucide-react';
 import {capacityPrivacyRadii,nextCapacityPrivacyRadius} from '@/lib/location-privacy.js';
@@ -71,7 +73,7 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
  const visibleLocation=mapSource?location:null;
  return <form className="capacity-signal-form" onSubmit={save} data-testid="driver-location-editor">
   <div className="capacity-signal-dialog-body" style={{minHeight:280}} aria-busy={loading}>
-   {loading?<p role="status" className="meta"><Text message="Loading location choice…"/></p>:null}
+   {loading?<SurfaceSkeleton kind="form" compact label="Loading location choice…"/>:null}
    {snapshot?<>
     <p className="meta"><Text message="Selected source"/>: <strong><Text message={current}/></strong></p>
     <p className="meta">{visibleLocation?<><Text message={mapSource}/> · {localizedSavedUpdate(visibleLocation.updatedAt,t,'location')}</>:<Text message="No driver location shared yet"/>}</p>
@@ -79,8 +81,8 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
      <div className="segmented-control capacity-visibility-choices">
       {snapshot.canSetPhoneLocation&&snapshot.canChangeLocationSource?<button type="button" aria-pressed={mode==='MOBILE'} onClick={()=>setMode('MOBILE')}><Smartphone aria-hidden="true"/><strong><Text message="Use my phone"/></strong></button>:null}
      </div>
-     {mode==='MOBILE'?<p className="meta"><Text message={onDuty?'Phone location updates while Home is open.':'Phone location can be shared when this vehicle is Available.'}/></p>:null}
-     <label htmlFor="driver-capacity-location-radius"><Text message="Shared location accuracy"/><select id="driver-capacity-location-radius" value={radius} onChange={event=>setRadius(Number(event.target.value))}>{capacityPrivacyRadii('BOTH').map(value=><option value={value} key={value}>{value} km</option>)}</select></label>
+     {mode==='MOBILE'?<p className="meta"><Text message={onDuty?'Phone location updates while Home is open.':'Phone location can be shared when this vehicle is On Duty.'}/></p>:null}
+     <label htmlFor="driver-capacity-location-radius"><Text message="Location privacy radius"/><select id="driver-capacity-location-radius" value={radius} onChange={event=>setRadius(Number(event.target.value))}>{capacityPrivacyRadii('BOTH').map(value=><option value={value} key={value}>{value} km</option>)}</select></label>
     </fieldset>
     <p className="meta"><Text message="Capacity shows an approximate area. Active shipment Tracking and the provider’s GPS can continue separately."/></p>
    </>:null}

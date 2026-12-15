@@ -32,7 +32,8 @@ begin
  update profiles set role='DRIVER',active=true,drives_truck=true,first_name='Provider' where id=owner_id;
  update profiles set role='SHIPPER',active=true where id in(buyer_id,outsider_id);
  handle:='account-first-'||substr(owner_id::text,1,8);
- insert into provider_profiles(id,user_id,business_name,handle) values(provider_id,owner_id,'Account first transport',handle);
+ insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider_id,owner_id,'Account first transport',handle,'OWNER_OPERATOR');
  insert into company_pages(provider_profile_id,published,account_name) values(provider_id,true,'Account first transport');
  perform public.accept_content_policy(owner_id,'2026-10-09');
  first_vehicle:=(public.create_provider_vehicle(owner_id,'{"make":"Isuzu","model":"Search fixture","plate":"ACCOUNT-FIRST","cargo_configuration":"Cargo van","use_basis":"OWNED"}')->>'id')::uuid;
@@ -44,7 +45,7 @@ begin
  perform public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',first_vehicle,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -71,6 +72,9 @@ begin
  select md5(owner_id::text||':vehicle:'||series)::uuid,provider_id,'Fixture '||series,'Cargo van','Isuzu','Search','Cargo van',
   'ACCOUNT-FIRST-'||series,true,'LIVE','OWNED'
  from generate_series(1,110) series;
+ -- All matching rows need their own reviewed authority to participate in the search.
+ perform pg_temp.review_fixture(owner_id,v.id,admin_id)
+ from public.vehicles v where v.provider_profile_id=provider_id and v.id<>first_vehicle;
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by)
  select md5(owner_id::text||':driver:'||series)::uuid,md5(owner_id::text||':vehicle:'||series)::uuid,owner_id
  from generate_series(1,110) series;

@@ -121,7 +121,7 @@ export function refreshDemoFleetPlanningCopy(tables){
   }
   const origin=route.origin.split(',')[0],destination=route.destination.split(',')[0];
   const scope=origin===destination?`around ${origin}`:`between ${origin} and ${destination}`;
-  return {...page,headline:origin===destination?`Capacity around ${origin}`:`${origin}–${destination} capacity`,
-   about:`${organization.name} shares available vehicle space ${scope}. Check each vehicle's latest plan and load status, then confirm availability directly.`};
+  return {...page,headline:origin===destination?`Freight service around ${origin}`:`${origin}–${destination} freight service`,
+   about:`${organization.name} serves freight customers ${scope}. Connect with the fleet to see the routes and vehicle space it shares.`};
  })};
 }

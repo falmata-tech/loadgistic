@@ -3,7 +3,7 @@ id: FEAT-FLT-001
 title: Fleet driver access and owner controls
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-SHP-001, FEAT-CAP-001, FEAT-TRK-001]
 problem: Fleet owners need Drivers to publish assigned-truck capacity and operate assigned shipments without surrendering company ownership or unrestricted commercial authority.
-behavior: Every Transport Provider owner may manage multiple Draft trucks and employed drivers within their exact organization or personal-provider scope. One truck may go Live without document approval; additional Live trucks require exact reviewed ownership or an operating licence in the provider's name for their owned or financed truck. Employed drivers control at most one current assigned truck with owner-granted permissions. A driving owner keeps map Home and one explicit driving assignment. Ownership, financing and drive/manage permission remain distinct, and all changes preserve history and unfinished Tracking. A rigid truck has one fixed configuration; a tractor exposes only its currently attached trailer.
+behavior: Every Transport Provider owner may manage vehicles and assignments within their exact owner scope. A Self-Managed Driver has one active truck slot including Draft. The other transporter types retain their vehicle rosters. Taking a truck Live enables internal operations. Fleet and single owner operator vehicles need current reviewed authority for external visibility. The Self-Managed Driver’s one active vehicle can qualify under the normal sharing rules. Employed drivers control at most one current assigned truck with owner-granted permissions. A driving owner keeps map Home and one explicit driving assignment. Ownership, financing and drive/manage permission remain distinct, and all changes preserve history and unfinished Tracking. A rigid truck has one fixed configuration; a tractor exposes only its currently attached trailer.
 contracts: [FleetDriverInvitation, FleetDriverMembership, DriverContactCommand, DriverOffboarding, DriverPermissionPolicy, DriverVehicleAssignment, ProviderVehicle, VehicleDetailsCommand, InterchangeableTrailerSet, AttachedTrailerCommand, DutyCommand, OwnerOversightProjection]
 observability: [driver_permission_audit, driver_duty_audit, vehicle_configuration_audit, denied_driver_command, update_actor]
 rollout: Add service-role-only PostgreSQL workspace and atomic Driver-access commands with conservative defaults, retain transporter-owner access, and roll back by hiding owner controls while preserving stored settings; local development, Preview, and Production never fall back to SQLite.
@@ -20,6 +20,16 @@ on-duty capacity report. The marked example fleet uses approved replacements
 under the same vehicle IDs, with its existing grants, assignments and proof.
 
 # Fleet driver access
+
+## Owner roster pages
+
+The active fleet list reads ten vehicles on web and twelve in the Android
+client per page. Search, publication and reported-space filters match across
+the owner’s fleet before PostgreSQL selects the page. Assignment searches
+return lightweight vehicle options. Opening a vehicle resolves its exact
+authorized record, including one outside the current page. The full active
+count governs tabs and the Self-Managed Driver vehicle slot. List views do not
+load the map’s detailed projection.
 
 October20 local correction: FEAT-SHR-001 / NR-60 requires the same employer-scope,
 capacity permission and current assignment for employed drivers of both personal
@@ -118,7 +128,7 @@ employment, ownership or reviewed authority from the provider's legacy category.
 
 Given an active organization owner or personal provider-profile owner\
 When they register trucks or manage their employed drivers\
-Then both use the same owner-scoped fleet commands and may add multiple trucks\
+Then both use the same owner-scoped fleet commands and the saved transporter type controls the number of active trucks\
 And Auth IDs, provider IDs, historical subjects, files, shipments and sharing
 relationships are preserved\
 And an employee cannot obtain provider-owner capabilities through an employer link.
@@ -129,7 +139,7 @@ Given a provider owns several trucks and may personally drive one\
 When assignments change or concurrent commands assign trucks\
 Then explicit current assignments enforce at most one active truck per driver
 and one active driver per truck\
-And adding a second personal-provider truck never implicitly assigns its owner\
+And adding a truck to a multi-vehicle roster never implicitly assigns its owner\
 And driver-specific permissions/documents do not transfer across reassignment\
 And unfinished Tracking still prevents an unsafe reassignment or retirement.
 
@@ -171,44 +181,30 @@ And Live remains distinct from retirement, capacity availability and
 PUBLIC/PRIVATE/BOTH/EXCLUSIVE audience selection\
 And an otherwise Live private truck is never made public by publication alone.
 
-### Scenario: one truck may go live without document review
+### Scenario: reviewed authority controls each vehicle's external visibility
 
-Given an active provider owner has no other active Live truck
-When they explicitly take a Draft truck Live
-Then no document approval is required for that first truck
-And missing exact authority is visibly Not yet verified, with concise guidance
-that users must confirm the details directly
-And owner, assigned-driver, duty, location, content and sharing rules still apply.
+Given a Multi Fleet Operator or Single Owner Operator takes a vehicle Live
+When Discovery, a public profile, Featured or a partner asks to see it
+Then current reviewed ownership or permission to use that exact vehicle is required
+And the owner and assigned team can manage the vehicle and report capacity internally
+And a reviewed, vehicle-specific licence establishing owned or financed authority can qualify
+And a declaration, unrelated licence or another vehicle's review cannot qualify it.
 
-Given two commands concurrently try to take different unreviewed trucks Live
-Then an owner-anchor lock permits only one and rejects the other with the
-one-truck limit; it must not leave two active Live trucks.
+Given a Self-Managed Driver has an active vehicle, including one in Draft
+When they try to register or restore a different vehicle
+Then the database refuses the operation and the current vehicle remains intact
+And unfinished Tracking prevents retirement of the current vehicle
+And after retirement, the owner may register a replacement or restore a
+historical vehicle while preserving all earlier vehicle records.
 
-### Scenario: a reviewed qualifying truck unlocks a fleet
+### Scenario: loss of vehicle authority pauses external access
 
-Given a provider has an active truck with current unrevoked Loadgistic review
-confirming their ownership, or confirming the operating licence is in their
-name for a truck they own or are buying through financing\
-When they take an additional truck Live\
-Then the database repeats exact owner scope and qualifying-evidence checks\
-And other trucks may go Live with their own unverified status shown\
-And self-declared OWNED/FINANCED, rented/permission-only evidence, another
-provider's document and driver-only permission cannot unlock more than one Live truck\
-And the qualifying truck may itself be Draft, preventing a circular requirement.
-
-### Scenario: loss of qualification is safe and visible
-
-Given qualifying evidence expires/is revoked or its truck is retired\
-When capacity/public fleet/Featured eligibility is evaluated\
-Then a single active Live truck remains eligible without document approval
-And multiple active Live choices are withheld while no current qualifier remains
-until the owner moves all but one to Draft or supplies a qualifying review\
-And the owner sees the reason and can review or replace the qualification\
-And stored Live choices, private recipients, history and proofs are retained\
-And ongoing authorized Tracking remains accessible and completable\
-And restoring a retired truck returns it to Draft before explicit Go Live,
-so restoration cannot bypass the one-unreviewed-Live limit
-And changing a truck does not copy ownership or permission approval.
+Given an approved source expires, is revoked or ceases to match the vehicle
+When a visitor or partner next reads its vehicle, capacity or photo
+Then the affected vehicle is withheld and new external sharing is blocked
+And any pending external Tracking request can be declined or withdrawn
+And acceptance requires the vehicle to qualify again
+And agreed Tracking, vehicle records, grants and review evidence remain available to authorized actors.
 
 Contracts: ProviderOwnerScope, ProviderWorkspaceCapabilities,
 ExplicitCurrentDriverAssignment, ProviderTruckPublicationCommand, TruckUseBasis
@@ -748,16 +744,13 @@ Verification: the focused fleet/capacity browser workflows exercise the selected
 vehicle on phone and desktop, verify each action and editor, preserve unrelated
 capacity values, and confirm the map remains visible without horizontal overflow.
 
-### Scenario: public signup keeps fleet organization setup subject to review
+### Scenario: public signup distinguishes fleet and personal work
 
-Given a visitor completes the normal transporter signup on web or mobile,
-they can open a provider workspace, choose whether they drive, and register
-their first vehicle. Independent and owner-operator signup stays available.
-If an older client requests direct creation of a fleet organization, the
-server rejects the request before provisioning and directs the applicant to
-Loadgistic Support for fleet setup. The existing reviewed vehicle authority
-continues to govern publication. The signup rule does not change established
-organizations or grant new fleet approval powers to staff.
+The person selects Multi Fleet Operator, Single Owner Operator or Self-Managed
+Driver during transporter setup. The fleet setup asks whether its owner also
+drives. Older fleet requests that lack the explicit choice direct the applicant
+to the current signup form. The vehicle authority policy governs what each
+resulting workspace can share.
 
 ### Scenario: an owner finds a vehicle in a larger fleet
 
@@ -786,3 +779,23 @@ leaves the agreed shipment cities blank, and retains a safe return to the fleet.
 A stale or foreign vehicle identifier cannot silently substitute another vehicle.
 The fleet-map API binds the caller and rejects visitors and shipment owners; its
 private contact enrichment is bounded to the caller-authorized assigned drivers.
+
+## Confirmed fleet action readback — December 12
+
+Given the provider owner restores or retires a vehicle, or sends or cancels a
+Driver invitation\
+When the command is acknowledged and the following authorized fleet read fails\
+Then retain the acknowledged checkpoint and any reason/confirmation, block a
+second mutation, and offer Refresh to retry only the read\
+And finish the task only after the existing confirmed-read contract succeeds.
+Both the retired inventory and active record use that same contract.
+
+An uncertain response, including malformed success or lost acknowledgment,
+requires a successful read followed by explicit Resume draft before another
+write. Sending an invitation cannot be reported as cancellation merely because
+its response lacks delivery metadata. Definitive authority denials keep their
+existing permissions and error. No invitation, lifecycle, ownership or
+assignment command/SQL policy changes here. Regression coverage executes the
+actual fleet handlers with the actual account-query failure behavior in
+`apps/mobile/tests/fleet-readback.test.mjs`; actual saved-state and navigation
+qualification remains separate.

@@ -2,7 +2,8 @@ import {readFileSync,readdirSync} from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import {loadEffectiveWebCatalogs} from './lib/effective-i18n-catalogs.mjs';
-import {LANGUAGES} from '../src/lib/i18n/core.js';
+import {fixedApiFeedback} from './lib/fixed-api-feedback.mjs';
+import {LANGUAGES,FEEDBACK_TEMPLATE_MESSAGES} from '../src/lib/i18n/core.js';
 // A static coverage inventory, not proof of natural wording or dynamic-copy coverage.
 const languages=LANGUAGES.map(({code})=>code).filter(code=>code!=='en');
 const catalogs=await loadEffectiveWebCatalogs();
@@ -50,6 +51,23 @@ function walk(directory){for(const entry of readdirSync(directory,{withFileTypes
  }visit(source);
 }}
 walk('src/app');walk('src/components');
+// Fixed corrective feedback is app-owned copy even when a screen receives it
+// through an API/Flash boundary. A generic translated fallback should not hide
+// missing instructions for correcting a rejected input or permission failure.
+const feedbackFile='src/lib/errors.ts';
+const feedbackSource=ts.createSourceFile(feedbackFile,readFileSync(feedbackFile,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TS);
+const commonFeedback=new Set();
+function visitFeedback(node){
+ if(ts.isPropertyAssignment(node)&&ts.isStringLiteralLike(node.initializer)){
+  commonFeedback.add(node.initializer.text.trim());record(node.initializer.text,feedbackFile,node,feedbackSource);
+ }
+ ts.forEachChild(node,visitFeedback);
+}
+visitFeedback(feedbackSource);
+for(const {message,file,line}of fixedApiFeedback()){
+ if(!messages.has(message))messages.set(message,[]);messages.get(message).push(`${file}:${line}`);
+}
+for(const message of FEEDBACK_TEMPLATE_MESSAGES)if(!messages.has(message))messages.set(message,['src/lib/i18n/core.js:feedbackPatterns']);
 // Product names, units, literal examples and numeric notation intentionally stay unchanged.
 const unchanged=new Set(['Loadgistic','Isuzu','NPR','WhatsApp','km','km.','MB.','AM','EAT.','+251…','07:30–09:00 EAT','35000','10 km','25 km','50 km','100 km','200 km','name@example.com','https://example.com','https://www.tiktok.com/@loadgistic/live','LG-RV-XXXX-XXXX-XXXX-XXXX','LG-XXXX-XXXX-XXXX-XXXX']);
 const unchangedRaw=new Set(['IMEI','GT06','Teltonika','JT808','km','km ·','EAT']);
@@ -57,7 +75,7 @@ const pendingRaw=unmarked.filter(entry=>!unchangedRaw.has(entry.text));
 const missing=[...messages].filter(([key])=>!unchanged.has(key)).map(([key,locations])=>({message:key,locales:languages.filter(language=>!catalogs[language][key]),locations})).filter(entry=>entry.locales.length);
 const dynamicOwned=[...dynamicCopy].filter(([message])=>!unchanged.has(message)).map(([message,locations])=>({message,locales:languages.filter(language=>!catalogs[language][message]),locations:[...locations]}));
 const dynamicOwnedMissing=dynamicOwned.filter(entry=>entry.locales.length);
-const report={status:missing.length||pendingRaw.length||dynamic.length?'incomplete':'static-coverage-passed',catalogEntries:Object.fromEntries(languages.map(language=>[language,Object.keys(catalogs[language]).length])),markedMessages:messages.size,missingCount:missing.length,unmarkedCount:pendingRaw.length,dynamicReviewCount:dynamic.length,dynamicOwnedCount:dynamicOwned.length,dynamicOwnedMissingCount:dynamicOwnedMissing.length,dynamicOwnedMissing,
+const report={status:missing.length||pendingRaw.length||dynamic.length?'incomplete':'static-coverage-passed',catalogEntries:Object.fromEntries(languages.map(language=>[language,Object.keys(catalogs[language]).length])),commonFeedbackCount:commonFeedback.size,commonFeedbackMissing:missing.filter(entry=>commonFeedback.has(entry.message)),markedMessages:messages.size,missingCount:missing.length,unmarkedCount:pendingRaw.length,dynamicReviewCount:dynamic.length,dynamicOwnedCount:dynamicOwned.length,dynamicOwnedMissingCount:dynamicOwnedMissing.length,dynamicOwnedMissing,
  limitations:['Dynamic findings require review: some contain user content that must remain unchanged. This is an inventory, not an instruction to translate arbitrary values.','Computed copy, metadata, native browser messages and outbound email still need separate review.','Catalog parity and coverage do not establish translation quality.'],missing,unmarked:pendingRaw,dynamic};
 console.log(JSON.stringify(process.argv.includes('--summary')?{status:report.status,catalogEntries:report.catalogEntries,markedMessages:report.markedMessages,missingCount:report.missingCount,unmarkedCount:report.unmarkedCount,dynamicReviewCount:report.dynamicReviewCount,dynamicOwnedCount:report.dynamicOwnedCount,dynamicOwnedMissingCount:report.dynamicOwnedMissingCount}:report,null,2));
 if(process.argv.includes('--strict')&&(missing.length||pendingRaw.length||dynamic.length))process.exitCode=1;

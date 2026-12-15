@@ -34,7 +34,7 @@ begin
   and public.native_review_account_allowed(review_staff),'REVIEW_LOGIN_FIXTURE_INVALID');
 
  review_business:=(public.business_workspace_create(review_owner,jsonb_build_object('name',token||' sample',
-  'handle','playbiz-'||substr(review_owner::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','playbiz-'||substr(review_owner::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=review_owner;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -46,7 +46,7 @@ begin
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(review_business)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
  real_business:=(public.business_workspace_create(real_owner,jsonb_build_object('name',token||' ordinary',
-  'handle','realbiz-'||substr(real_owner::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','realbiz-'||substr(real_owner::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=real_owner;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

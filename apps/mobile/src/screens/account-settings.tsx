@@ -1,4 +1,5 @@
-import { Page, Title, Copy, Button, ErrorText, LoadingSpinner } from '../components/ui';
+import {PracticeLink} from '../components/practice-entry';
+import { Page, Title, Copy, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import {useRef,useState} from 'react';
 import { View } from 'react-native';
 import {Switch} from '../components/branded-switch';
@@ -6,7 +7,7 @@ import {Redirect,router} from 'expo-router';
 import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
 import {ApiError} from '../api/response';
-import {accountSections,hasWorkspace,workspaceCapabilities,type AccountSection} from '../navigation/destinations';
+import {accountSections,hasWorkspace,workspaceCapabilities,workspaceRoleLabel,type AccountSection} from '../navigation/destinations';
 import {WorkspaceAction,WorkspaceTaskHeader,WorkspaceTaskPane,WorkspaceFact} from '../components/workspace-task';
 import type {IconName} from '../components/app-icon';
 import {ExampleVisibilitySetting} from '../components/example-visibility-setting';
@@ -23,7 +24,7 @@ const sections:Record<AccountSection,{message:string;icon:IconName}>={
 export default function AccountSettings(){
  const account=useAccount(),{t}=useLanguage();
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[task,setTask]=useState('');
- if(account.busy)return <Page><LoadingSpinner/></Page>;
+ if(account.busy)return <Page><LoadingSkeleton layout="detail"/></Page>;
  if(!hasWorkspace(account.session))return <Redirect href="/account"/>;
  if(account.session!.user.role==='CUSTOMER')return <Redirect href="/business-account"/>;
  const capabilities=workspaceCapabilities(account.session);
@@ -35,14 +36,14 @@ export default function AccountSettings(){
  }
  const tasks=[...accountSections(account.session).map(section=>({id:section,...sections[section]})),...(capabilities.drivesTruck?[{id:'PHOTO',message:'Your driver photo',icon:'user' as const}]:[]),...(account.session!.access?.granted&&(capabilities.drivesTruck||capabilities.ownsProviderAccount)?[{id:'DOCUMENTS',message:capabilities.drivesTruck?'Your documents':'Provider documents',icon:'documents' as const}]:[])];
  const current=tasks.find(item=>item.id===task);
- return <Page>{current?<WorkspaceTaskHeader title={t(current.message)} backMessage="Back to account" hardwareBack onBack={()=>setTask('')}/>:<><Title message="Account"/><Copy>{account.session!.user.name}</Copy>{tasks.map(item=><WorkspaceAction key={item.id} message={item.message} icon={item.icon} onPress={()=>setTask(item.id)}/>)}</>}
-  <WorkspaceTaskPane active={task==='DETAILS'}><AccountDetails embedded/><ExampleVisibilitySetting/>{capabilities.canManageFleet&&<DrivingMode value={capabilities.drivesTruck}/>}</WorkspaceTaskPane>
+ return <Page>{current?<WorkspaceTaskHeader title={t(current.message)} backMessage="Back to account" hardwareBack onBack={()=>setTask('')}/>:<><Title message="Account"/><Copy>{account.session!.user.name} · {t(workspaceRoleLabel(account.session))}</Copy>{tasks.map(item=><WorkspaceAction key={item.id} message={item.message} icon={item.icon} onPress={()=>setTask(item.id)}/>)}</>}
+  <WorkspaceTaskPane active={task==='DETAILS'}><AccountDetails embedded/><ExampleVisibilitySetting key={account.session!.user.id}/>{capabilities.canManageFleet&&<DrivingMode value={capabilities.drivesTruck}/>}</WorkspaceTaskPane>
   <WorkspaceTaskPane active={task==='SECURITY'}><Security embedded/></WorkspaceTaskPane>
   <WorkspaceTaskPane active={task==='PROFILE'}><Profile embedded/></WorkspaceTaskPane>
   {capabilities.drivesTruck&&<WorkspaceTaskPane active={task==='PHOTO'}><DriverPhoto embedded/></WorkspaceTaskPane>}
   {account.session!.access?.granted&&<WorkspaceTaskPane active={task==='DOCUMENTS'}><Documents embedded scope={{kind:'ACCOUNT',includeDriver:capabilities.drivesTruck,driverId:capabilities.drivesTruck?account.session!.user.id:undefined,includeOwner:capabilities.ownsProviderAccount}}/></WorkspaceTaskPane>}
   {!current&&Boolean(account.session!.user.businessWorkspaces?.length)&&<WorkspaceAction message="Switch workspace" icon="network" onPress={()=>router.push('/workspaces')}/>}
-  {!current&&<><ErrorText message={error}/><Button secondary message="Sign out" busy={busy} onPress={()=>{void signOut();}}/></>}
+  {!current&&<><PracticeLink/><ErrorText message={error}/><Button secondary message="Sign out" busy={busy} onPress={()=>{void signOut();}}/></>}
  </Page>;
 
 }

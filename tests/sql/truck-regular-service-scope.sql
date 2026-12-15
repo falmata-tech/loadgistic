@@ -47,7 +47,7 @@ begin
  insert into organization_members(organization_id,user_id,membership_role) values(org,owner_id,'OWNER'),(org,driver_a,'DRIVER'),(org,driver_b,'DRIVER'),(other_org,outsider,'OWNER');
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone,about,services)
  values(org,true,region,'+251900000140',true,about_marker,marker) returning id into page_id;
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Regular route broker','handle','regular-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','Regular route broker','handle','regular-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_actor;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -62,7 +62,9 @@ begin
  truck_a:=(create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Regular A','plate','RA-'||left(org::text,8),'cargo_configuration','Cargo van','use_basis','OWNED'))->>'id')::uuid;
  truck_b:=(create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Regular B','plate','RB-'||left(org::text,8),'cargo_configuration','Pickup truck','use_basis','PERMISSION'))->>'id')::uuid;
  perform set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
- perform pg_temp.denied_regular(format('select set_provider_vehicle_publication(%L,%L,%L)',owner_id,truck_b,'LIVE'),'PROVIDER_VERIFICATION_REQUIRED');
+ perform set_provider_vehicle_publication(owner_id,truck_b,'LIVE');
+ perform pg_temp.assert_regular(not provider_vehicle_discovery_allows(truck_a) and not provider_vehicle_discovery_allows(truck_b),
+  'UNREVIEWED_FLEET_VEHICLE_VISIBLE');
  select id into strict admin_id from profiles where active and role='ADMIN' limit 1;
  authority_source:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck_a,
   'verification_type','VEHICLE_OWNERSHIP','document_name','Synthetic regular title','storage_path','supabase://verification/verification/regular-scope.pdf',
@@ -71,7 +73,16 @@ begin
  perform confirm_provider_vehicle_authority(admin_id,authority_source,jsonb_strip_nulls(jsonb_build_object(
   'fact_kind','OWNERSHIP','review_note','Synthetic exact provider title holder.',
   'context_revision',managed_provider_authority_review_context(admin_id,array[authority_source])->0->>'contextRevision')));
- perform set_provider_vehicle_publication(owner_id,truck_b,'LIVE');
+ perform pg_temp.assert_regular(provider_vehicle_discovery_allows(truck_a) and not provider_vehicle_discovery_allows(truck_b),
+  'OWNERSHIP_PROOF_CROSSED_VEHICLE_BOUNDARY');
+ authority_source:=submit_managed_verification(owner_id,jsonb_build_object('subject_type','VEHICLE','subject_id',truck_b,
+  'related_vehicle_id',truck_b,'verification_type','VEHICLE_AUTHORIZATION','expires_on',current_date+30,
+  'document_name','Synthetic regular-scope permission','storage_path','supabase://verification/verification/regular-scope-permission.pdf',
+  'original_name','permission.pdf','mime_type','application/pdf'));
+ perform review_managed_verification(admin_id,authority_source,'APPROVED','Synthetic regular-scope permission reviewed.');
+ perform confirm_provider_vehicle_authority(admin_id,authority_source,jsonb_build_object(
+  'fact_kind','PERMISSION','expires_on',current_date+30,'review_note','Synthetic exact vehicle operating permission.',
+  'context_revision',managed_provider_authority_review_context(admin_id,array[authority_source])->0->>'contextRevision'));
  perform update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',driver_a,'vehicle_id',truck_a,'can_manage_capacity',true,'can_manage_tracking',true));
  perform update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',driver_b,'vehicle_id',truck_b,'can_manage_capacity',true,'can_manage_tracking',true));
  perform refresh_provider_capacity_location(driver_a,jsonb_build_object('vehicle_id',truck_a,'approximate_lat',far_lat,'approximate_lng',far_lng,'location_precision_km',20));

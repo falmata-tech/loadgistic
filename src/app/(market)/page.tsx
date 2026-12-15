@@ -4,7 +4,8 @@ import {PublicSiteIdentity} from '@/components/public-site-identity';
 import {Text,Localized} from '@/components/localization';
 import type {Metadata} from 'next';
 import {redirect} from 'next/navigation';
-import {publicPageMetadata} from '@/lib/seo.js';
+import {isDispatchQuery,legacyDispatchQuery,publicPageMetadata} from '@/lib/seo.js';
+import {marketingMetadataCopy} from '@/lib/i18n/marketing-metadata';
 import {PublicHeader} from '@/components/public-header';
 import {TransporterDirectory} from '@/components/transporter-directory';
 import {PublicCapacityFeed} from '@/components/public-capacity-feed';
@@ -21,21 +22,22 @@ import {getWorkspaceAccess} from '@/lib/workspace.js';
 import {listBusinessCapacity} from '@/lib/business-capacity/supabase';
 import {privatePhotoFilterValues} from '@/lib/business-capacity/photo-filter.js';
 import {BrokerSavedLanes} from '@/components/broker-saved-lanes';
+import {PracticeEntry} from '@/components/practice-entry';
 import {savedLaneFilters} from '@/lib/broker-saved-lanes.js';
 
 export const dynamic='force-dynamic';
 export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}):Promise<Metadata>{
   const query=await searchParams;
-  const privateView=[query.view].flat().some(view=>view==='private'||view==='example');
-  const title=privateView?capacityIntroduction.privatePreviewTitle:capacityIntroduction.title;
-  const description=privateView?capacityIntroduction.privatePreviewDescription:capacityIntroduction.webDescription;
-  return publicPageMetadata({path:'/',title:{absolute:`${title} | Loadgistic`},description,query,privateView});
+  const privateView=isDispatchQuery(query);
+  const copy=await marketingMetadataCopy(privateView?capacityIntroduction.privatePreviewTitle:capacityIntroduction.title,
+    privateView?capacityIntroduction.privatePreviewDescription:capacityIntroduction.searchDescription);
+  return publicPageMetadata({path:'/',...copy,title:{absolute:`${copy.title} | Loadgistic`},query,privateView});
 }
 
 export default async function HomePage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const {loadType:_legacySpaceNeeded,...input}=await searchParams;
   const raw=Object.fromEntries(Object.entries(input).map(([key,value])=>[key,Array.isArray(value)?value[0]:value])) as Record<string,string|undefined>;
-  const legacyPrivateLink=!raw.view&&Boolean(raw.vehicle||raw.truck||raw.provider||Object.keys(CAPACITY_FILTER_CHOICES).some(key=>raw[key]));
+  const legacyPrivateLink=legacyDispatchQuery(raw);
   const partnerIntent=raw.partners?networkPartnersIntent(raw.view,raw.partners,raw.partnerQuery,raw.workspace):'';
   const user=raw.view==='private'||legacyPrivateLink?await getPrivateCapacityEntryUser(partnerIntent):await getCurrentUser({allowLimited:true});
   const exampleView=raw.view==='example';
@@ -124,19 +126,21 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
   const filtered=Boolean(raw.q)||Object.entries(mapQuery).some(([key,value])=>key!=='view'&&Boolean(value));
   const offerExample=privateView&&!exampleView&&!user?.hide_examples&&broker&&!filterError&&!filtered&&
     (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
-  return <><PublicSiteIdentity/><PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
+  const offerPractice=privateView&&!exampleView&&user&&broker&&!filterError&&!filtered&&
+    (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
+  return <>{!privateView&&!user?<PublicSiteIdentity/>:null}<PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
     <header className={`market-introduction${signedOutPrivate?' market-example-introduction':!user?' market-visitor-introduction':''}`}>
       <h1>{heading}</h1>
       {introductionDescription&&<p><Text message={introductionDescription}/></p>}
       {canViewShared&&!exampleView?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
-        <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></a>
+        <a href={user?'/?view=directory':'/'} aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></a>
         <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch Vehicles"/></a>
       </Localized>:null}
       {privateView&&!exampleView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
         <Link href={managePartnersHref('connections','',broker.id)}><Text message="Manage partners"/></Link>
         <span aria-hidden="true">›</span><span aria-current="page"><Text message="Shared vehicles"/></span>
       </Localized>:null}
-      {privateView&&!exampleView&&broker&&((broker.kind==='BROKER'&&broker.permissions.capacity)||offerExample)?<div className="private-network-tools">{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}{offerExample?<Link href="/?view=example" className="button secondary small"><Text message="Explore example vehicles"/></Link>:null}</div>:null}
+      {privateView&&!exampleView&&broker&&((broker.kind==='BROKER'&&broker.permissions.capacity)||offerExample||offerPractice)?<div className="private-network-tools">{broker.kind==='BROKER'&&broker.permissions.capacity?<BrokerSavedLanes key={broker.id} workspaceId={broker.id} filters={laneFilters}/>:null}{offerPractice?<PracticeEntry actorId={user.id} source="dispatch"/>:null}{offerExample?<Link href="/?view=example" className="button secondary small"><Text message="Explore example vehicles"/></Link>:null}</div>:null}
     </header>
     <div className="capacity-view-body">
       <Localized as="section" copy={["aria-label"]} id="capacity-market" className="container home-market-shell public-market-console" aria-label={privateView?'Dispatch Vehicles':'Discover Transporters'}><div className="public-capacity-body">{!privateView?<TransporterDirectory viewerHandle={user?.username} hideExamples={user?.hide_examples} workspaceId={broker?.permissions.capacity?broker.id:undefined} discoveryWorkspace={discoveryWorkspace} key={JSON.stringify([raw.q,user?.id,discoveryWorkspace])} initialQuery={raw.q?.trim().slice(0,100)} business={Boolean(broker?.permissions.capacity)} signedIn={Boolean(user)} canRequestConnection={Boolean(broker?.permissions.team)} canStartTracking={Boolean(broker?.permissions.tracking&&broker.permissions.team)}/>:examplePreview?<PrivateCapacityEntry returnHref={previewReturn}><PublicCapacityFeed key={scope} preview previewDispatchHref={previewDispatchHref} apiPath="/api/public/capacity" initial={initial} query={{...mapQuery,q:query.q}}/></PrivateCapacityEntry>:capacityDenied?verificationRequired&&broker?<BusinessDocuments key={scope} workspaceId={broker.id} canManage verificationRequired activation/>:<div className="card stack"><Text message="Your team access does not include that page. Contact your workspace admin."/><Link className="button secondary small" href="/app/business/account"><Text message="Account"/></Link></div>:<PublicCapacityFeed trackingAllowed={Boolean(broker?.permissions.tracking&&broker.permissions.team)} key={scope} initial={initial} query={{...mapQuery,q:query.q}} apiPath={apiPath} searchApiPath={searchApiPath}/>}</div></Localized>

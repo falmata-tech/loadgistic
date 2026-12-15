@@ -38,7 +38,7 @@ export function supabaseBusinessWorkspacePort(client:BusinessRpcPort=createSupab
    if(result.actorId!==actorId||result.workspaces.some(item=>item.actorId!==actorId)||result.selectedWorkspaceId&&!result.workspaces.some(item=>item.id===result.selectedWorkspaceId))throw new BusinessWorkspaceError('BUSINESS_UNAVAILABLE');
    return result;
   },
-  create:(actorId,input)=>actorSummary('business_workspace_create',actorId,{command:input}),
+  create:(actorId,input)=>actorSummary(input.kind==='LOGISTICS_PROVIDER'?'logistics_workspace_create':'business_workspace_create',actorId,{command:input}),
   async select(actorId,workspaceId){
    if(workspaceId===null){const result=await rpc('business_workspace_select',{actor_user_id:actorId,target_workspace_id:null},z.null());return result;}
    const result=await actorSummary('business_workspace_select',actorId,{target_workspace_id:workspaceId});if(result.id!==workspaceId)throw new BusinessWorkspaceError('BUSINESS_UNAVAILABLE');return result;

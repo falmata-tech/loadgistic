@@ -43,7 +43,7 @@ export function NavigationShell({children}:PropsWithChildren){
  const selectedDestination=path==='/account'&&tab==='vehicles'&&workItems.some(item=>item.href==='/account?tab=vehicles')?'/account?tab=vehicles':active;
  const moreSelected=!bottomPaths.has(selectedDestination)&&[...workItems,...publicItems,...utilityItems,aboutDestination].some(item=>item.href===selectedDestination);
  const primary=destinations.some(item=>item.href===path);
- const contextualBack=path==='/transporter'&&['directory','capacity','tracking'].includes(origin||'');
+ const contextualBack=path==='/practice'||path==='/transporter'&&['directory','capacity','tracking'].includes(origin||'');
  useEffect(()=>{const show=Keyboard.addListener('keyboardDidShow',()=>setKeyboard(true)),hide=Keyboard.addListener('keyboardDidHide',()=>setKeyboard(false));return()=>{show.remove();hide.remove();};},[]);
  function open(kind:'all'|'language'){Keyboard.dismiss();setError('');setMenu(kind);}
  function navigate(href:string){

@@ -54,11 +54,13 @@ test('session parser retains known operating models without accepting arbitrary 
  assert.equal(parseSession({...raw,user:{...raw.user,operatingModel:'ADMIN'}}).user.operatingModel,null);
 });
 
-test('provider owners share one label while employed drivers keep their job label',()=>{
- assert.equal(workspaceRoleLabel(session()),'Transport Provider');
- assert.equal(workspaceRoleLabel(session('DRIVER','OWNER_OPERATOR')),'Transport Provider');
- assert.equal(workspaceRoleLabel(session('DRIVER','COMPANY_DRIVER')),'Fleet driver');
- assert.equal(workspaceRoleLabel(session('DRIVER','SELF_MANAGED_DRIVER')),'Transport Provider');
+test('each transport account has its own label while employed drivers keep their job label',()=>{
+ assert.equal(workspaceRoleLabel(session()),'Multi Fleet Operator');
+ assert.equal(workspaceRoleLabel(session('DRIVER','OWNER_OPERATOR')),'Single Owner Operator');
+ assert.equal(workspaceRoleLabel(session('DRIVER','COMPANY_DRIVER')),'Driver');
+ assert.equal(workspaceRoleLabel(session('DRIVER','SELF_MANAGED_DRIVER')),'Self-Managed Driver');
+ assert.equal(workspaceRoleLabel(session('TRANSPORTER',null)),'Transporter');
+ assert.deepEqual(workspaceCapabilities(session('DRIVER','OWNER_OPERATOR')),workspaceCapabilities(session('DRIVER','SELF_MANAGED_DRIVER')));
  assert.equal(workspaceRoleLabel(null),'');
 });
 

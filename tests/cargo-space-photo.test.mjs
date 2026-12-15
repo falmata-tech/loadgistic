@@ -144,11 +144,12 @@ test('Private file download rechecks live grant after Storage read',async()=>{
 });
 
 test('Cleanup retries Storage failure without changing its metadata row',async()=>{
- let updated=0;
+ let updated=0,checked=0;
  const service=cargoPhotoService({client:{rpc:async()=>({data:[{id:photo,storage_path:path}],error:null}),
   from:()=>({update:()=>{updated++;throw new Error('MUST_NOT_UPDATE');}})},
-  remove:async()=>{throw new Error('storage unavailable');}});
- assert.deepEqual(await service.cleanup(),{attempted:1,deleted:0});assert.equal(updated,0);
+  remove:async()=>{throw new Error('storage unavailable');},
+  read:async reference=>{assert.equal(reference,path);checked++;throw new Error('storage unavailable');}});
+ assert.deepEqual(await service.cleanup(),{attempted:1,deleted:0});assert.equal(updated,0);assert.equal(checked,1);
 });
 
 test('Cleanup retains the fulfilled request photo ID as a terminal tombstone',async()=>{

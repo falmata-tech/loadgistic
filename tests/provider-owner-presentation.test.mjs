@@ -2,6 +2,7 @@ import {formatWeekdayDate,shiftDate,todayDate} from '../src/lib/date-calendar.js
 import {capacitySetupSteps,nextCapacitySetup} from '../src/lib/capacity-setup.js';
 import {capacityCoverageLabel} from '../src/lib/capacity-coverage-label.js';
 import {localizedSavedUpdate} from '../src/lib/i18n/update-label.js';
+import {locationAreaLabel} from '../src/lib/i18n/location-area-label.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -35,8 +36,8 @@ function runtime({trackEffects=false}={}){
  };
  Object.assign(React,hooks);
  const hosts=Object.fromEntries(['Localized','Text','View','Pressable','AppIcon','Button','Copy','ErrorText','Link','KeyRound','FileText','ShieldCheck','BadgeCheck','Check','Truck','Page','Title','Card','Field','ActivityIndicator','Image','Modal','ScrollView','Switch','SafeAreaView','Redirect','SubmittedDocuments','WorkspaceSection','WorkspaceTabs','WorkspaceTaskHeader','WorkspaceFact','WorkspaceAction','TruckControls','Documents','CapacityManagement','VehicleLifecycle','DriverContact','TrailerSetup','FleetInvitation','PublicCapacityMap','FleetDevices','TruckLocationSource','CapacityLocationMap','LocateFixed','Power','PowerOff','CapacityForm','CargoSpacePhoto','ProviderCargoSpacePhoto'].map(name=>[name,name]));
- const common={useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}}),DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityLoadPreference,workspaceCapabilities,fleetDriverEditorKey,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
- Object.assign(common,{fleetRosterFilters,fleetRosterParams,fleetVehicleMatches,customerLinkUuid,ApiError,Search:'Search'});
+ const common={PracticeLink:'PracticeLink',PracticeEntry:'PracticeEntry',useCapacityPhoneLocation:()=>({refreshing:false,refreshLocation:async()=>{}}),DisplayDate:({value})=>formatWeekdayDate(value,'en'),formatWeekdayDate,shiftDate,todayDate,ownerMapRoutes:()=>[],capacitySetupSteps,nextCapacitySetup,useLocalSearchParams:()=>({}),capacityCoverageLabel,localizedSavedUpdate,CapacityCoverageIndicators:'CoverageIndicators',ExampleVisibilitySetting:'ExampleVisibilitySetting',React,...hooks,...hosts,availableSpacePercent,emptyShipmentPreferenceLabel,plannedSpaceSummary,routeReportTime,capacityLoadPreference,workspaceCapabilities,workspaceRoleLabel,fleetDriverEditorKey,customerFleetSelection,palette:{ink:'#0b1d3a',blue:'#155eef',muted:'#526375',border:'#cbd5e1'},apiOrigin:'http://local.test',StyleSheet:{create:value=>value},useLanguage:()=>({t:(message,values={})=>message.replace(/\{(\w+)\}/g,(match,key)=>String(values[key]??match))}),styles:new Proxy({},{get:(_value,key)=>key})};
+ Object.assign(common,{fleetRosterFilters,fleetRosterParams,fleetVehicleMatches,customerLinkUuid,locationAreaLabel,ApiError,Search:'Search'});
  common.useFileSelection=()=>{const [file,setFile]=hooks.useState(null);return {file,setFile};};
  function compile(path,ports={}){const file=readFileSync(path,'utf8'),parsed=ts.createSourceFile(path,file,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React}}).outputText,exports={},args={...common,...ports};if(/\bconst styles\s*=/.test(source))delete args.styles;new Function(...Object.keys(args),'exports',code)(...Object.values(args),exports);return exports;}
  function resolve(tree,path='root'){if(Array.isArray(tree))return tree.map((child,index)=>resolve(child,`${path}/${index}`));if(!tree||typeof tree!=='object')return tree;if(typeof tree.type==='function'){const key=`${path}:${tree.type.name}:${tree.key||''}`;slots=stores.get(key)||[];stores.set(key,slots);cursor=0;return resolve(tree.type(tree.props),`${key}/children`);}return{...tree,props:{...tree.props,children:resolve(tree.props.children,`${path}/children`)}};}
@@ -65,14 +66,19 @@ test('provider Home opens authorized work and preserves explicit directory links
  }
 });
 
-test('web permits one unreviewed Live truck, gates additional trucks and keeps withdrawal available after qualification loss',()=>{
+test('web keeps internal Live controls and explains when external access is paused',()=>{
  const view=runtime(),ui=view.compile('src/components/truck-authority.tsx');
- let tree=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'DRAFT',publication}),button=find(tree,'button');
- assert.equal(button.props.disabled,true);assert.equal(find(tree,'form').props.action,'/api/fleet/vehicles/truck/publication');assert.equal(find(tree,'input',node=>node.props.name==='state').props.value,'LIVE');
- tree=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'DRAFT',publication:{...publication,canPublish:true,liveTruckCount:0}});assert.equal(find(tree,'button').props.disabled,false);
- tree=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'LIVE',publication});assert.equal(find(tree,'button').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='state').props.value,'DRAFT');assert.ok(find(tree,'Text',node=>node.props.message==='Capacity follows the sharing settings you choose.'));
- tree=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'LIVE',publication:{...publication,liveTruckCount:2}});assert.equal(find(tree,'button').props.disabled,false);assert.ok(find(tree,'Text',node=>node.props.message==='Visibility is paused. Keep one vehicle live or complete verification.'));
- tree=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'DRAFT',publication:{...publication,canPublish:true,qualifyingTruckCount:1}});assert.equal(find(tree,'button').props.disabled,false);
+ const draft=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'DRAFT'});
+ assert.equal(find(draft,'button').props.disabled,undefined);
+ assert.equal(find(draft,'form').props.action,'/api/fleet/vehicles/truck/publication');
+ assert.equal(find(draft,'input',node=>node.props.name==='state').props.value,'LIVE');
+ const live=view.render(ui.TruckPublicationControl,{vehicleId:'truck',state:'LIVE'});
+ assert.equal(find(live,'input',node=>node.props.name==='state').props.value,'DRAFT');
+ assert.ok(find(live,'Text',node=>node.props.message==='Vehicle visibility follows its verification and sharing settings.'));
+ assert.equal(view.render(ui.VehicleSharingNotice,{hidden:false}),null);
+ const notice=view.render(ui.VehicleSharingNotice,{hidden:true,documentsHref:'/app/fleet/truck?view=documents'});
+ assert.ok(find(notice,'Text',node=>node.props.message==='This vehicle stays private until ownership or permission to use it is verified.'));
+ assert.equal(find(notice,'Link').props.href,'/app/fleet/truck?view=documents');
 });
 test('truck badges follow reviewed facts rather than declared use, and financing never claims ownership',()=>{
  const view=runtime(),ui=view.compile('src/components/truck-authority.tsx');
@@ -90,14 +96,22 @@ test('native publication waits for the exact saved operation and cannot duplicat
  const ui=view.compile('apps/mobile/src/components/truck-authority.tsx',{useAccount:()=>({request:async(path,body)=>{writes.push({path,body});await pending;}})});
  const props={vehicleId:'truck',state:'DRAFT',publication:{...publication,canPublish:true,qualifyingTruckCount:1},onSaved:async()=>{reloads++;}};
  let tree=view.render(ui.TruckPublicationControl,props);find(tree,'Button').props.onPress();find(tree,'Button').props.onPress();assert.deepEqual(writes,[{path:'/api/mobile/fleet/publication',body:{vehicleId:'truck',state:'LIVE'}}]);assert.equal(reloads,0);release();await settle();assert.equal(reloads,1);
- tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',publication});assert.equal(find(tree,'Button').props.disabled,false);find(tree,'Button').props.onPress();await settle();assert.equal(writes[1].body.state,'DRAFT');
+ tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',publication});assert.equal(find(tree,'Button').props.message,'Move to draft');find(tree,'Button').props.onPress();await settle();assert.equal(writes[1].body.state,'DRAFT');
 });
-test('native publication distinguishes the single unreviewed truck from a paused unverified fleet',()=>{
- const view=runtime(),ui=view.compile('apps/mobile/src/components/truck-authority.tsx',{useAccount:()=>({request:async()=>{}})}),props={vehicleId:'truck',onSaved:async()=>{}};
- let tree=view.render(ui.TruckPublicationControl,{...props,state:'DRAFT',publication:{...publication,canPublish:true,liveTruckCount:0}});assert.equal(find(tree,'Button').props.disabled,false);
- tree=view.render(ui.TruckPublicationControl,{...props,state:'DRAFT',publication});assert.equal(find(tree,'Button').props.disabled,true);
- tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',publication});assert.equal(find(tree,'Button').props.disabled,false);assert.equal(find(tree,'Copy').props.message,'Capacity follows the sharing settings you choose.');
- tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',publication:{...publication,liveTruckCount:2}});assert.equal(find(tree,'Button').props.disabled,false);assert.equal(find(tree,'Copy').props.message,'Visibility is paused. Keep one vehicle live or complete verification.');
+test('native publication keeps document access and withdrawal available on a live private vehicle',()=>{
+ const view=runtime(),ui=view.compile('apps/mobile/src/components/truck-authority.tsx',{useAccount:()=>({request:async()=>{}})});
+ let opened=0;
+ const props={vehicleId:'truck',openDocuments:()=>{opened++;},onSaved:async()=>{}};
+ let tree=view.render(ui.TruckPublicationControl,{...props,state:'DRAFT',externallyShareable:false});
+ assert.equal(find(tree,'Button').props.message,'Go live');
+ assert.equal(find(tree,'Copy').props.message,'This vehicle is saved privately. Take it live to report capacity.');
+ tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',externallyShareable:true});
+ assert.equal(find(tree,'Copy').props.message,'Vehicle visibility follows its verification and sharing settings.');
+ tree=view.render(ui.TruckPublicationControl,{...props,state:'LIVE',externallyShareable:false});
+ assert.equal(find(tree,'Copy').props.message,'This vehicle stays private until ownership or permission to use it is verified.');
+ assert.ok(find(tree,'Button',node=>node.props.message==='Move to draft'));
+ find(tree,'Button',node=>node.props.message==='Vehicle documents').props.onPress();
+ assert.equal(opened,1);
  let badge=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:blank}});assert.ok(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Vehicle authority not verified')));assert.equal(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Ownership verified')),false);
  badge=view.render(ui.TruckAuthorityBadges,{authority:{ownership:blank,permission:blank,operatingLicence:{verified:true,reviewedAt:'2026-10-14',expiresOn:'2027-10-14',holderBasis:'FINANCED'}}});assert.ok(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Financed · licence reviewed')));assert.equal(nodes(badge).some(node=>node.type==='Text'&&node.props.children?.includes('Ownership verified')),false);
 });
@@ -121,9 +135,10 @@ test('native fleet opens only the requested vehicle in the authorized fleet resp
  find(tree,'WorkspaceTaskHeader').props.onBack();tree=view.render(screen);
  assert.equal(find(tree,'WorkspaceTabs').props.value,'TRUCKS');
  params.id=other;tree=view.render(screen);
- assert.equal(find(tree,'Title').props.message,'This link cannot be opened');
+ assert.equal(find(tree,'Copy').props.message,'This link cannot be opened');
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.backMessage,'Back to vehicles');
  assert.equal(find(tree,'Documents'),undefined);
- assert.ok(requests.every(path=>path==='/api/mobile/fleet?driverPage=1&retiredPage=1'));
+ assert.deepEqual(requests,[`/api/mobile/fleet?view=vehicle&id=${id}`,'/api/mobile/fleet?view=vehicles&truckPage=1',`/api/mobile/fleet?view=vehicle&id=${other}`]);
 });
 test('native fleet adds one financed Draft and refreshes the roster after a lost readback',async()=>{
  const view=runtime(),writes=[];let confirmed=false,reads=0;
@@ -137,7 +152,7 @@ test('native fleet adds one financed Draft and refreshes the roster after a lost
  find(tree,'Button',node=>node.props.message==='I am buying this vehicle through financing').props.onPress();
  find(tree,'Field',node=>node.props.message==='Make').props.onChangeText('Make');
  find(tree,'Field',node=>node.props.message==='Model').props.onChangeText('Model');
- find(tree,'Field',node=>node.props.message==='Plate').props.onChangeText('Plate');
+ find(tree,'Field',node=>node.props.message==='Plate number').props.onChangeText('Plate');
  find(tree,'Button',node=>node.props.label==='Choose vehicle type').props.onPress();
  tree=view.render(screen);
  assert.equal(find(tree,'Modal').props.visible,true);
@@ -168,6 +183,35 @@ test('native fleet checks the Drivers roster after an uncertain create without r
  assert.equal(writes.length,1);assert.equal(reads,1);assert.equal(find(tree,'WorkspaceTabs').props.value,'DRIVERS');
  assert.ok(find(tree,'Copy',node=>node.props.children.includes('Could not confirm the fleet change. Check the roster before adding again.')));
 });
+test('native self-managed fleet blocks a second Draft in active, retired and stale Add views',()=>{
+ const view=runtime();
+ const account={session:{state:'ACTIVE',user:{id:'owner',role:'DRIVER',operatingModel:'SELF_MANAGED_DRIVER',ownsProviderAccount:true,canManageFleet:true},access:{granted:true}}};
+ const retired=[{id:'retired',label:'Retired Work Truck'}],vehicles=[{id:'active',make:'Current',model:'Truck',configuration:'Pickup truck',image:'/pickup.jpg',publicationState:'DRAFT'}];
+ let data={canManage:true,canAddTruck:true,canManageDrivers:true,singleTruck:true,vehicles:[],drivers:[],retired,invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
+ const screen=view.compile('apps/mobile/src/screens/fleet.tsx',{useAccount:()=>account,useAccountQuery:()=>({data,error:'',reload:async()=>{}})}).default;
+ const button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ let tree=view.render(screen);
+ button(tree,'Add vehicle').props.onPress();
+ tree=view.render(screen);
+ assert.ok(find(tree,'Field',node=>node.props.message==='Plate number'));
+ data={...data,canAddTruck:false,vehicles};
+ tree=view.render(screen);
+ assert.equal(find(tree,'Field',node=>node.props.message==='Plate number'),undefined);
+ assert.ok(find(tree,'Copy',node=>node.props.message==='Retire your active vehicle before adding or restoring another one.'));
+ assert.equal(button(tree,'Back to vehicles'),undefined,'the task header owns the only back action');
+ find(tree,'WorkspaceTaskHeader').props.onBack();
+ tree=view.render(screen);
+ assert.equal(button(tree,'Add vehicle'),undefined);
+ button(tree,'Retired vehicles').props.onPress();
+ tree=view.render(screen);
+ assert.ok(find(tree,'Text',node=>node.props.children.includes('Retired Work Truck')));
+ assert.equal(find(tree,'VehicleLifecycle'),undefined);
+ assert.equal(button(tree,'Add vehicle'),undefined);
+ data={...data,canAddTruck:true,vehicles:[]};
+ tree=view.render(screen);
+ assert.ok(find(tree,'VehicleLifecycle',node=>node.props.id==='retired'&&node.props.retired===true));
+ assert.ok(button(tree,'Add vehicle'));
+});
 test('native self-assignment preserves owner authority and omits employee removal controls',async()=>{
  const view=runtime(),writes=[],account={session:{state:'ACTIVE',user:{id:'owner',role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true,drivesTruck:true},access:{granted:true}},request:async(path,body)=>writes.push({path,body})};
  const data={canManage:true,canAddTruck:true,canManageDrivers:true,singleTruck:false,publication,vehicles:[{id:'truck',make:'Make',model:'Model',configuration:'Pickup truck',image:'/pickup.jpg',publicationState:'DRAFT'}],drivers:[{id:'owner',isOwner:true,name:'Owner',phone:'phone',email:'owner@example.test',vehicleId:'truck',canManageCapacity:false,canManageTracking:false}],retired:[],invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
@@ -193,23 +237,45 @@ test('provider discovery opens the directory independently of private fleet capa
 test('web personal-provider fleet lists multiple trucks and opens self-assignment only in its chosen task',async()=>{
  const {selectedCapacityLocation}=await import('../src/lib/capacity-location-selection.js');
  let detailError='NOT_FOUND';
- const view=runtime(),user={id:'owner',active:true,role:'DRIVER',provider_profile_id:'profile'},vehicles=[{id:'one',make:'Make',model:'One',publication_status:'DRAFT'},{id:'two',make:'Make',model:'Two',publication_status:'DRAFT'}];
- const screen=view.compile('src/components/provider-fleet-workspace.tsx',{requireUser:async()=>user,canManageProviderVehicles:()=>true,getProviderPublication:async()=>publication,getVerificationCenter:async()=>({subjects:[]}),retiredVehiclePage:async()=>({items:[],page:1,pageCount:1,total:0}),pendingFleetInvitations:async()=>[],fleetReturnPath:value=>value,getProviderCapacityWorkspace:async()=>({vehicles,capacities:[]}),getFleetDriverPage:async()=>({items:[{id:'owner',is_owner:true,name:'Owner',assigned_vehicle_id:'one',can_manage_capacity:true,can_manage_tracking:true}],page:1,pageCount:1,total:1}),getFleetDriver:async()=>{throw Error(detailError);},paginateResults,selectedCapacityLocation,relativeTime:()=>'',vehicleConfigurationImage:()=>'/truck.jpg',ProviderPublicationNotice:'ProviderPublicationNotice',PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationBadges:'VerificationBadges',StatusPill:'StatusPill',FleetInvitations:'FleetInvitations',FleetDriverContact:'FleetDriverContact',SubjectDocuments:'SubjectDocuments',VehicleLifecycleControl:'VehicleLifecycleControl',WorkspaceTaskDialog:'WorkspaceTaskDialog',List:'List',MapIcon:'Map',FleetDispatchMap:'FleetDispatchMap',readOwnerFleetMap:async()=>[],Truck:'Truck',Eye:'Eye',KeyRound:'KeyRound',Plus:'Plus',Save:'Save',UserRound:'UserRound',Satellite:'Satellite',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Check:'Check',redirect(){throw Error('Unexpected single-truck redirect');}}).FleetWorkspace;
+ let retired={items:[],page:1,pageCount:1,total:0};
+ const view=runtime(),user={id:'owner',active:true,role:'DRIVER',provider_profile_id:'profile',provider_operating_model:'OWNER_OPERATOR'},vehicles=[{id:'one',make:'Make',model:'One',publication_status:'DRAFT'},{id:'two',make:'Make',model:'Two',publication_status:'DRAFT'}];
+ const screen=view.compile('src/components/provider-fleet-workspace.tsx',{requireUser:async()=>user,canManageProviderVehicles:()=>true,getProviderPublication:async()=>publication,getVerificationCenter:async()=>({subjects:[]}),retiredVehiclePage:async()=>retired,pendingFleetInvitations:async()=>[],fleetReturnPath:value=>value,getProviderCapacityWorkspace:async()=>{throw Error('Fleet list unexpectedly read the map workspace');},getFleetVehiclePage:async(_user,options)=>{const matching=vehicles.filter(v=>(!options.vehicleId||v.id===options.vehicleId)&&(!options.filters?.query||v.model.includes(options.filters.query))&&(!options.filters?.publication||v.publication_status===options.filters.publication));return {...paginateResults(matching,options),activeTotal:vehicles.length,capacities:[]};},getFleetDriverPage:async()=>({items:[{id:'owner',is_owner:true,name:'Owner',assigned_vehicle_id:'one',can_manage_capacity:true,can_manage_tracking:true}],page:1,pageCount:1,total:1}),getFleetDriver:async()=>{throw Error(detailError);},paginateResults,selectedCapacityLocation,relativeTime:()=>'',vehicleConfigurationImage:()=>'/truck.jpg',ProviderPublicationNotice:'ProviderPublicationNotice',PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationBadges:'VerificationBadges',StatusPill:'StatusPill',FleetInvitations:'FleetInvitations',FleetDriverContact:'FleetDriverContact',FleetVehicleChoices:'FleetVehicleChoices',Search:'Search',SubjectDocuments:'SubjectDocuments',VehicleLifecycleControl:'VehicleLifecycleControl',WorkspaceTaskDialog:'WorkspaceTaskDialog',List:'List',MapIcon:'Map',FleetDispatchMap:'FleetDispatchMap',readOwnerFleetMap:async()=>[],Truck:'Truck',Eye:'Eye',KeyRound:'KeyRound',Plus:'Plus',Save:'Save',UserRound:'UserRound',Satellite:'Satellite',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Check:'Check',redirect(){throw Error('Unexpected single-truck redirect');}}).FleetWorkspace;
  let tree=await screen({searchParams:Promise.resolve({})});assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.match(/^\/app\/fleet\/(one|two)$/)).length,2);assert.equal(find(tree,'form'),undefined,'opening Fleet shows trucks, not editable driver forms');assert.equal(find(tree,'Text',node=>node.props.message==='Retired trucks'),undefined,'an empty retired-truck section is omitted');
  tree=await screen({searchParams:Promise.resolve({vehicleQuery:'Two',publication:'DRAFT'})});assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.startsWith('/app/fleet/two?')).length,1);assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.startsWith('/app/fleet/one')).length,0);
  tree=await screen({searchParams:Promise.resolve({view:'drivers'})});assert.equal(find(tree,'form'),undefined,'the driver list is read-first');assert.equal(find(tree,'FleetInvitations').props.showAdd,false,'the contextual header owns the only Add driver action');
  tree=await screen({searchParams:Promise.resolve({view:'drivers',driver:'owner'})});assert.equal(find(tree,'FleetDriverContact'),undefined);assert.equal(find(tree,'input',node=>node.props.name==='canManageCapacity').props.value,'on');assert.equal(find(tree,'input',node=>node.props.name==='canManageTracking').props.value,'on');assert.ok(find(tree,'WorkspaceTaskDialog',node=>node.props.triggerLabel==='Edit assignment'));assert.ok(find(tree,'form',node=>node.props.action==='/api/fleet/drivers/owner/permissions'));
  tree=await screen({searchParams:Promise.resolve({view:'drivers',driver:'foreign'})});assert.ok(find(tree,'Text',node=>node.props.message==='This driver is no longer available in your fleet.'));assert.equal(find(tree,'form'),undefined);
  detailError='SUPABASE_FLEET_DRIVER_DETAIL_FAILED';tree=await screen({searchParams:Promise.resolve({view:'drivers',driver:'off-page'})});assert.ok(find(tree,'Text',node=>node.props.message==='Unable to load driver details. Try again.'));assert.equal(find(tree,'Text',node=>node.props.message==='This driver is no longer available in your fleet.'),undefined);assert.equal(find(tree,'form'),undefined);
+ user.provider_operating_model='SELF_MANAGED_DRIVER';
+ retired={items:[{id:'retired',make:'Archive',model:'Truck'}],page:2,pageCount:2,total:11};
+ tree=await screen({searchParams:Promise.resolve({scope:'retired',retiredPage:'2'}),embedded:true});
+ assert.equal(find(tree,'Link',node=>node.props.href==='/app/fleet/new'),undefined);
+ assert.equal(find(tree,'div',node=>node.props.className==='headerActions'),undefined);
+ assert.equal(find(tree,'VehicleLifecycleControl'),undefined);
+ assert.ok(find(tree,'Text',node=>node.props.message==='Retire your active vehicle before adding or restoring another one.'));
+ tree=await screen({searchParams:Promise.resolve({vehicleQuery:'Not in registry',publication:'LIVE'}),embedded:true});
+ assert.equal(find(tree,'Link',node=>node.props.href==='/app/fleet/new'),undefined);
+ vehicles.length=0;
+ tree=await screen({searchParams:Promise.resolve({scope:'retired',retiredPage:'2'}),embedded:true});
+ assert.ok(find(tree,'Link',node=>node.props.href==='/app/fleet/new'));
+ assert.ok(find(tree,'VehicleLifecycleControl',node=>node.props.id==='retired'));
 });
 test('web truck operating-licence upload asks for expiry and binds the exact truck subject',()=>{
  const view=runtime(),ui=view.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})}),props={accountId:'owner',subjects:[{subject_type:'VEHICLE',subject_id:'truck',name:'Truck',type:'Truck',allowed_types:['VEHICLE_OPERATING_LICENSE']}]};
  const tree=view.render(ui.VerificationForm,props);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId').props.value,'truck');assert.equal(find(tree,'DatePicker').props.required,true);assert.ok(find(tree,'Text',node=>node.props.message==='Licence expires'));assert.ok(find(tree,'Text',node=>node.props.message==='Vehicle operating licence'));
 });
+test('embedded documents retain eligible types and one canonical successful type while changing conditional vehicle fields',()=>{
+ const view=runtime(),ui=view.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})}),props={accountId:'owner',embedded:true,subjects:[{subject_type:'VEHICLE',subject_id:'truck',name:'Vehicle',type:'Vehicle',allowed_types:['VEHICLE_OWNERSHIP','VEHICLE_AUTHORIZATION','VEHICLE_OPERATING_LICENSE']}]};
+ const successfulTypes=tree=>nodes(tree).filter(node=>node.type==='input'&&node.props.name==='verificationType'&&(node.props.type!=='radio'||node.props.checked)).map(node=>node.props.value);
+ let tree=view.render(ui.VerificationForm,props);assert.equal(find(tree,'select',node=>node.props.id==='scoped-field-verification-subject'),undefined);assert.equal(find(tree,'strong',node=>node.props.children.includes('Vehicle')).props.children[0],'Vehicle');assert.equal(find(tree,'input',node=>node.props.name==='subjectType').props.value,'VEHICLE');assert.equal(find(tree,'input',node=>node.props.name==='subjectId').props.value,'truck');assert.deepEqual(successfulTypes(tree),['VEHICLE_OWNERSHIP']);assert.equal(find(tree,'select',node=>node.props.name==='verificationType'),undefined);assert.deepEqual(nodes(tree).filter(node=>node.type==='input'&&node.props.name==='verificationType').map(node=>node.props.value),props.subjects[0].allowed_types);assert.equal(find(tree,'DatePicker'),undefined);
+ find(tree,'input',node=>node.props.value==='VEHICLE_OPERATING_LICENSE').props.onChange();tree=view.render(ui.VerificationForm,props);assert.deepEqual(successfulTypes(tree),['VEHICLE_OPERATING_LICENSE']);assert.equal(find(tree,'DatePicker').props.required,true);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId').props.value,'truck');
+ find(tree,'input',node=>node.props.value==='VEHICLE_OWNERSHIP').props.onChange();tree=view.render(ui.VerificationForm,props);assert.deepEqual(successfulTypes(tree),['VEHICLE_OWNERSHIP']);assert.equal(find(tree,'DatePicker'),undefined);assert.equal(find(tree,'input',node=>node.props.name==='relatedVehicleId'),undefined);
+ const single=runtime(),one=single.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})});tree=single.render(one.VerificationForm,{...props,subjects:[{...props.subjects[0],allowed_types:['VEHICLE_AUTHORIZATION']}]});assert.deepEqual(successfulTypes(tree),['VEHICLE_AUTHORIZATION']);assert.equal(find(tree,'input',node=>node.props.name==='verificationType').props.type,'hidden');assert.ok(find(tree,'Text',node=>node.props.message==='Permission to use vehicle'));assert.equal(find(tree,'DatePicker').props.required,true);
+});
 test('native operating-licence submit requires expiry, retains its exact truck and never treats submission as an approved fact',async()=>{
  const view=runtime(),writes=[],subject={id:'truck',kind:'VEHICLE',name:'Truck',allowedTypes:['VEHICLE_OPERATING_LICENSE'],badges:[],pending:0,vehicles:[]};let confirmed=false;
  const ui=view.compile('apps/mobile/src/screens/documents.tsx',{DocumentUploadView:'DocumentUploadView',DatePicker:'DatePicker',Choices:'Choices',FilePicker:'FilePicker',PrivateFile:'PrivateFile',documentSubjects:items=>items,uploadBody:(body,file)=>({...body,file}),useAccount:()=>({session:{user:{id:'owner'}},request:async(path,body)=>{writes.push({path,body});return {ok:true};}}),useAccountQuery:()=>({data:{subjects:[subject],requests:[]},error:'',reload:async()=>{},reloadConfirmed:async()=>confirmed})}).default;
- let tree=view.render(ui);find(tree,'Button',node=>node.props.message==='Submit a document').props.onPress();tree=view.render(ui);assert.ok(find(tree,'DocumentUploadView'));find(tree,'Choices').props.onChange('VEHICLE_OPERATING_LICENSE');tree=view.render(ui);assert.equal(find(tree,'DatePicker').props.message,'Licence expires');assert.equal(find(tree,'Button',node=>node.props.message==='Send for review').props.disabled,true);find(tree,'Button',node=>node.props.message==='Send for review').props.onPress();await settle();assert.equal(writes.length,0);
+ let tree=view.render(ui);find(tree,'Button',node=>node.props.message==='Submit document').props.onPress();tree=view.render(ui);assert.ok(find(tree,'DocumentUploadView'));find(tree,'Choices').props.onChange('VEHICLE_OPERATING_LICENSE');tree=view.render(ui);assert.equal(find(tree,'DatePicker').props.message,'Licence expires');assert.equal(find(tree,'Button',node=>node.props.message==='Send for review').props.disabled,true);find(tree,'Button',node=>node.props.message==='Send for review').props.onPress();await settle();assert.equal(writes.length,0);
  find(tree,'DatePicker').props.onChange('2999-01-01');find(tree,'FilePicker').props.onChange({uri:'local-document'});tree=view.render(ui);find(tree,'Button',node=>node.props.message==='Send for review').props.onPress();await settle();assert.equal(writes.length,1);assert.equal(writes[0].body.subjectId,'truck');assert.equal(writes[0].body.relatedVehicleId,'truck');assert.equal(writes[0].body.verificationType,'VEHICLE_OPERATING_LICENSE');assert.equal(writes[0].body.expiresOn,'2999-01-01');assert.equal('verified'in writes[0].body,false);tree=view.render(ui);assert.equal(find(tree,'Copy',node=>node.props.children?.includes('Document submitted for review.')),undefined);
  assert.equal(find(tree,'Button',node=>node.props.message==='Send for review'),undefined);
  confirmed=true;const modal=find(tree,'DocumentUploadView');find(modal,'Button',node=>node.props.message==='Refresh documents').props.onPress();await settle();
@@ -226,7 +292,7 @@ test('native document upload keeps its draft when rereading cannot establish the
   useAccountQuery:()=>({data:{subjects:[subject],requests:[]},reloadConfirmed:async()=>{reads++;return true;}}),
  }).default;
  const action=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
- let tree=view.render(ui);action(tree,'Submit a document').props.onPress();tree=view.render(ui);
+ let tree=view.render(ui);action(tree,'Submit document').props.onPress();tree=view.render(ui);
  find(tree,'Choices').props.onChange('IDENTITY');tree=view.render(ui);
  find(tree,'Field').props.onChangeText('Driver identification');find(tree,'FilePicker').props.onChange(originalFile);tree=view.render(ui);
  action(tree,'Send for review').props.onPress();await settle();tree=view.render(ui);
@@ -234,7 +300,7 @@ test('native document upload keeps its draft when rereading cannot establish the
  assert.equal(find(tree,'DocumentUploadView'),undefined);
  assert.ok(find(tree,'ErrorText',node=>node.props.message==='Could not confirm submission. Check your documents before sending it again.'));
  assert.equal(find(tree,'Copy',node=>node.props.children?.includes('Document submitted for review.')),undefined);
- action(tree,'Submit a document').props.onPress();tree=view.render(ui);
+ action(tree,'Submit document').props.onPress();tree=view.render(ui);
  assert.equal(find(tree,'Choices').props.value,'IDENTITY');assert.equal(find(tree,'Field').props.value,'Driver identification');
  assert.equal(find(tree,'FilePicker').props.file,originalFile);assert.deepEqual([writes,reads],[1,1]);
 });
@@ -260,7 +326,7 @@ test('native document draft and picker stay bound to the actor, subject, type, a
   assert.equal(action(tree,'Send for review').props.disabled,true);
   action(tree,'Send for review').props.onPress();
  };
- action(render(),'Submit a document').props.onPress();
+ action(render(),'Submit document').props.onPress();
  choices(render(),'VEHICLE_AUTHORIZATION').props.onChange('VEHICLE_AUTHORIZATION');
  fillDraft();
  let tree=render(),before=find(tree,'FilePicker').key;
@@ -275,13 +341,13 @@ test('native document draft and picker stay bound to the actor, subject, type, a
  fillDraft();
  actor='other-owner';
  assert.equal(find(render(),'DocumentUploadView'),undefined);
- action(render(),'Submit a document').props.onPress();
+ action(render(),'Submit document').props.onPress();
  assert.equal(find(render(),'FilePicker').props.file,null);
  choices(render(),'VEHICLE_AUTHORIZATION').props.onChange('VEHICLE_AUTHORIZATION');
  fillDraft();
  subject={...subject,id:'other-profile'};
  assert.equal(find(render(),'DocumentUploadView'),undefined);
- action(render(),'Submit a document').props.onPress();
+ action(render(),'Submit document').props.onPress();
  assert.equal(find(render(),'FilePicker').props.file,null);
  await settle();
  assert.deepEqual(writes,[]);
@@ -328,6 +394,30 @@ test('native fleet defaults to List and Map uses the same scoped filtered roster
  map.props.onTracking('hino');assert.deepEqual(calls,[{pathname:'/shipments',params:{fleetVehicle:'hino'}}]);
 });
 
+test('native fleet requests the next roster page and returns to it after a focused vehicle read',()=>{
+ const view=runtime(),paths=[];
+ const account={session:{state:'ACTIVE',user:{id:'owner',role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true},access:{granted:true}}};
+ const first={id:'11111111-1111-4111-8111-111111111111',make:'Isuzu',model:'First',configuration:'Box'},last={id:'22222222-2222-4222-8222-222222222222',make:'Isuzu',model:'Last',configuration:'Box'};
+ const base={mapAvailable:true,canManage:true,canAddTruck:true,activeTotal:13,vehiclePageCount:2,drivers:[],retired:[],invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
+ const screen=view.compile('apps/mobile/src/screens/fleet.tsx',{
+  TruckAuthorityBadges:'TruckAuthorityBadges',TruckPublicationControl:'TruckPublicationControl',
+  useAccount:()=>account,useAccountQuery:path=>{
+   paths.push(path);const vehiclePage=path.includes('truckPage=2')?2:1;
+   const vehicles=path.includes('view=vehicle&id=')||vehiclePage===2?[last]:[first];
+   return {data:{...base,vehicles,vehiclePage},error:'',reloadConfirmed:async()=>true};
+  },
+ }).default;
+ let tree=view.render(screen);
+ find(tree,'Button',node=>node.props.message==='Next page').props.onPress();tree=view.render(screen);
+ assert.equal(paths.at(-1),'/api/mobile/fleet?view=vehicles&truckPage=2');
+ assert.equal(find(tree,'Button',node=>node.props.message==='Next page').props.disabled,true);
+ find(tree,'Pressable',node=>node.props.accessibilityLabel.startsWith('Manage vehicle: Isuzu Last')).props.onPress();tree=view.render(screen);
+ assert.equal(paths.at(-1),`/api/mobile/fleet?view=vehicle&id=${last.id}`);
+ assert.equal(find(tree,'WorkspaceTaskHeader').props.title,'Isuzu Last');
+ find(tree,'WorkspaceTaskHeader').props.onBack();view.render(screen);
+ assert.equal(paths.at(-1),'/api/mobile/fleet?view=vehicles&truckPage=2');
+});
+
 test('restricted web employees review duty before confirming it, without a capacity editor',()=>{
  const view=runtime({trackEffects:true}),screen=view.compile('src/components/driver-capacity-home.tsx',{CapacityEditDialog:'CapacityEditDialog',RouteStops:'RouteStops',useRouter:()=>({refresh(){}}),useTranslation:()=>({t:value=>value}),StatusPill:'StatusPill',capacityLocationSource,selectedCapacityFix,locationSourceLabel,capacityPositionSourceLabel}).DriverCapacityHome;
  const vehicle={id:'truck',make:'Make',model:'Model',platform_number:'TRUCK',assigned_driver:{id:'employee'},driver_location:{lat:9,lng:39,radius:20,area:'Approximate area',updatedAt:'2026-10-15'}};
@@ -344,10 +434,10 @@ test('restricted web employees review duty before confirming it, without a capac
  button(tree,'Duty status').props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined);
  view.flushEffects();tree=render();assert.equal(button(tree,'Duty status').props.disabled,false);assert.equal(button(tree,'Location').props.disabled,false);
  button(tree,'Duty status').props.onClick();tree=render();
- assert.equal(button(tree,'Available').props.disabled,true);
+ assert.equal(button(tree,'Go On Duty').props.disabled,true);
  props.capacities=[{vehicle_id:'truck',status:'EMPTY',availability_geometry:'ROUTE',current_route_points:[{lat:9,lng:39,label:'A'},{lat:10,lng:40,label:'B'}]}];
  tree=render();
- assert.equal(button(tree,'Off Duty').props.disabled,false);
+ assert.equal(button(tree,'Go Off Duty').props.disabled,false);
  assert.equal(find(tree,'CapacityLocationMap').props.routePoints.length,2);
 });
 
@@ -363,7 +453,7 @@ test('retired Manual is unselected, hides its point and cannot resume duty witho
   view.flushEffects();tree=view.render(screen,props);
   find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Duty status')).props.onClick();
   tree=view.render(screen,props);
-  assert.equal(find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Available')).props.disabled,true);
+  assert.equal(find(tree,'button',node=>find(node,'Text',text=>text.props.message==='Go On Duty')).props.disabled,true);
   for(const name of ['locationSource','locationArea','approximateLat','approximateLng','locationPrecisionKm'])assert.equal(find(tree,'input',node=>node.props.name===name).props.value,'');
   assert.equal(vehicle.location_selection.source,source,'presentation preserves the historical selection');
  }
@@ -427,12 +517,12 @@ test('restricted web Phone refresh is assignment-scoped, pauses for tasks and ca
  observed.onSaved({lat:9.1,lng:39.1,radius:10,area:'Fresh area',updatedAt:'now'},true);assert.equal(refreshes,1);
  // A background location result is never the explicit off-duty first fix.
  props.capacities=[{vehicle_id:'truck',status:'OFF_DUTY'}];tree=render();assert.equal(observed.available,false);
- button(tree,'Duty status').props.onClick();tree=render();assert.equal(observed.paused,true);assert.equal(button(tree,'Available').props.disabled,true);
+ button(tree,'Duty status').props.onClick();tree=render();assert.equal(observed.paused,true);assert.equal(button(tree,'Go On Duty').props.disabled,true);
  for(const name of ['locationSource','locationArea','approximateLat','approximateLng','locationPrecisionKm'])assert.equal(find(tree,'input',node=>node.props.name===name).props.value,'');
  button(tree,'Close').props.onClick();tree=render();assert.equal(observed.paused,false);
  button(tree,'Location').props.onClick();tree=render();assert.equal(observed.paused,true);button(tree,'Edit').props.onClick();tree=render();assert.equal(observed.paused,true);
  const editor=find(tree,'LocationEditor');editor.props.onBusyChange(true);tree=render();assert.equal(observed.paused,true);assert.equal(find(tree,'CapacityEditDialog').props.busy,true);
- editor.props.onBusyChange(false);editor.props.onSaved('MOBILE',{lat:9.2,lng:39.2,radius:10,area:'Deliberate fix',updatedAt:'now'});tree=render();button(tree,'Duty status').props.onClick();tree=render();assert.equal(button(tree,'Available').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='approximateLat').props.value,9.2);assert.equal(refreshes,2);
+ editor.props.onBusyChange(false);editor.props.onSaved('MOBILE',{lat:9.2,lng:39.2,radius:10,area:'Deliberate fix',updatedAt:'now'});tree=render();button(tree,'Duty status').props.onClick();tree=render();assert.equal(button(tree,'Go On Duty').props.disabled,false);assert.equal(find(tree,'input',node=>node.props.name==='approximateLat').props.value,9.2);assert.equal(refreshes,2);
  assert.equal(find(tree,'CapacityForm'),undefined,'restricted location reporting does not grant capacity editing');
  button(tree,'Close').props.onClick();refreshing=true;tree=render();assert.equal(button(tree,'Duty status').props.disabled,true);assert.equal(button(tree,'Location').props.disabled,true);button(tree,'Location').props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined,'in-flight automatic capture cannot overlap a manual task');
 });
@@ -447,7 +537,7 @@ test('restricted Driver planned-route map selection opens a read-only review and
  const props={vehicles:[vehicle],capacities:[{vehicle_id:'truck',status:'PARTIAL',available_percent:35,available_percent_reported_at:'2026-12-07T06:00:00Z',planned_legs:[leg]}],preferredCoverage:[],access:{kind:'COMPANY',can_manage_capacity:false},query:{},renderedAt:0};
  const render=()=>view.render(screen,props);let tree=render();view.flushEffects();tree=render();let map=find(tree,'CapacityLocationMap');const initialRoutes=map.props.additionalRoutes;
  assert.equal(observer.paused,false);map.props.onSelectSignal('PLANNED');tree=render();const dialog=find(tree,'CapacityEditDialog');assert.ok(dialog,'visible planned lane has a real review destination');assert.equal(dialog.props.title,'Planned route');assert.equal(observer.paused,true);
- const summary=find(dialog,'p',node=>node.props.className==='reviewValue');assert.deepEqual(summary.props.children,['About 25% reserved · 75% expected free']);
+ const summary=find(dialog,'p',node=>node.props.className==='reviewValue');assert.deepEqual(summary.props.children,['Estimated space available: 75%']);
  assert.deepEqual(find(dialog,'RouteStops').props,{kind:'leg',routeIndex:0,compact:true,labels:points.map(point=>point.label),children:[]});
  for(const [label,time]of [['Departs {time} EAT',leg.starts],['Arrives {time} EAT',leg.ends],['Estimate updated {time} EAT',leg.space_updated_at]])assert.equal(find(dialog,'Text',node=>node.props.message===label).props.values.time,routeReportTime(time,'en'));
  assert.ok(find(dialog,'Text',node=>node.props.message==='Route information only'));
@@ -455,9 +545,9 @@ test('restricted Driver planned-route map selection opens a read-only review and
  const actions=nodes(dialog).filter(node=>node.type==='button');assert.equal(actions.length,1);assert.ok(find(actions[0],'Text',node=>node.props.message==='Close'));actions[0].props.onClick();tree=render();assert.equal(find(tree,'CapacityEditDialog'),undefined);assert.equal(observer.paused,false);assert.deepEqual(find(tree,'CapacityLocationMap').props.additionalRoutes,initialRoutes);
  // Missing dates and a missing/invalid estimate stay unknown, never become an
  // assumed loaded shipment, booking or invented scheduled time.
- props.capacities[0].planned_legs=[{...leg,starts:null,ends:null,reserved:null,space_updated_at:null}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const unknown=find(tree,'CapacityEditDialog');assert.deepEqual(find(unknown,'p',node=>node.props.className==='reviewValue').props.children,['Reserved space not reported']);assert.ok(find(unknown,'Text',node=>node.props.message==='Dates not provided'));assert.equal(find(unknown,'Text',node=>node.props.message==='Departs {time} EAT'),undefined);
+ props.capacities[0].planned_legs=[{...leg,starts:null,ends:null,reserved:null,space_updated_at:null}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const unknown=find(tree,'CapacityEditDialog');assert.deepEqual(find(unknown,'p',node=>node.props.className==='reviewValue').props.children,['Future space estimate not reported']);assert.ok(find(unknown,'Text',node=>node.props.message==='Dates not provided'));assert.equal(find(unknown,'Text',node=>node.props.message==='Departs {time} EAT'),undefined);
  find(unknown,'button').props.onClick();props.capacities[0].planned_legs=[leg,{...leg,route_id:'legacy-second',reserved:55,route_points:[...points].reverse()}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const legacy=find(tree,'CapacityEditDialog');
  const paths=nodes(legacy).filter(node=>node.type==='RouteStops');assert.equal(paths.length,2);assert.deepEqual(paths.map(node=>({index:node.props.routeIndex,labels:node.props.labels})),[{index:0,labels:points.map(point=>point.label)},{index:1,labels:[...points].reverse().map(point=>point.label)}]);
- assert.deepEqual(nodes(legacy).filter(node=>node.type==='h3').map(node=>node.props.children.at(-1)),[1,2]);assert.deepEqual(nodes(legacy).filter(node=>node.type==='p'&&node.props.className==='reviewValue').map(node=>node.props.children[0]),['About 25% reserved · 75% expected free','About 55% reserved · 45% expected free']);assert.equal(nodes(legacy).filter(node=>node.type==='button').length,1);assert.equal(find(legacy,'form'),undefined);
+ assert.deepEqual(nodes(legacy).filter(node=>node.type==='h3').map(node=>node.props.children.at(-1)),[1,2]);assert.deepEqual(nodes(legacy).filter(node=>node.type==='p'&&node.props.className==='reviewValue').map(node=>node.props.children[0]),['Estimated space available: 75%','Estimated space available: 45%']);assert.equal(nodes(legacy).filter(node=>node.type==='button').length,1);assert.equal(find(legacy,'form'),undefined);
  find(legacy,'button').props.onClick();props.capacities[0].planned_legs=[{...leg,route_points:[points[0]]},{...leg,route_id:'valid-second'}];tree=render();find(tree,'CapacityLocationMap').props.onSelectSignal('PLANNED');tree=render();const filtered=find(tree,'CapacityEditDialog');assert.equal(find(filtered,'RouteStops').props.routeIndex,1,'filtering an invalid path never renumbers the displayed map route');assert.equal(find(filtered,'h3').props.children.at(-1),2);
 });

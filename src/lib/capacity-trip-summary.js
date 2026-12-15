@@ -1,5 +1,6 @@
 import {formatClockTime,formatWeekdayDate} from './date-calendar.js';
-// The current trip reports available space. Future trips report estimated reservations.
+import {plannedSpaceSummary} from './capacity-space-estimate.js';
+// Current trips report free space; future trips carry the transporter's estimate.
 export function capacityTripSummary({current,number,points,starts,ends,space,locale,t}){
  const labels=points.map(point=>point.label||'');
  const parts=labels.map(label=>label.split(',').map(part=>part.trim()));
@@ -19,10 +20,6 @@ export function capacityTripSummary({current,number,points,starts,ends,space,loc
  else if(end)when=t('Arrives {time} EAT',{time:end});
 
  const known=typeof space==='number'&&Number.isInteger(space)&&space>=0&&space<=100;
- let estimate=t(current?'Available space not reported':'Reserved space not reported');
- if(known){
-  estimate=current?t('Available space: {percent}%',{percent:space})
-   :t('About {reserved}% reserved · {free}% expected free',{reserved:space,free:100-space});
- }
- return {title:current?t('Current route'):t('Scheduled trip {number}',{number}),endpoints,when,space:estimate};
+ const estimate=current?(known?t('Available space: {percent}%',{percent:space}):t('Available space not reported')):plannedSpaceSummary(space,t);
+ return {title:current?t('Current route'):t('Planned route {number}',{number}),endpoints,when,space:estimate};
 }

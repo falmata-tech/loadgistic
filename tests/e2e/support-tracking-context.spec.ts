@@ -17,7 +17,7 @@ test('shipment help carries a scoped reference and the customer sees the closing
  let workspaceId='',sessionId='',conversationId='';let primaryFailure:unknown;
  try {
   checked(await service.rpc('accept_content_policy',{actor_user_id:customer,policy_version:'2026-10-09'}));
-  const workspace=checked(await service.rpc('business_workspace_create',{actor_user_id:customer,command:{name:`Tracking link ${suffix}`,handle,kind:'SHIPPER'}}));
+  const workspace=checked(await service.rpc('business_workspace_create',{actor_user_id:customer,command:{name:`Tracking link ${suffix}`,handle,kind:'BROKER'}}));
   workspaceId=workspace.id;
   const places=checked(await service.from('place_catalog').select('id').in('normalized_name',['addis ababa','adama']).order('id').limit(2));
   const session=checked(await service.rpc('create_tracking_session',{actor_user_id:customer,command:{

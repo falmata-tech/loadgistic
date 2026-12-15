@@ -1,5 +1,6 @@
 import {ClipboardCheck, Headphones, Home, Info, MapPinned, Network, Route, Sparkles, Truck, UserRound, Users} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
+import {marketingLocalePage} from '../lib/i18n/marketing-routing.js';
 
 export type SiteNavigationUser={
  id:string;role:string;platformRole?:string;name:string;username?:string;active?:boolean;accountName?:string;exampleAccount?:boolean;
@@ -70,7 +71,8 @@ export function phonePrimaryDestinations(user:SiteNavigationUser|null):SiteDesti
  }
  return [publicDestinations[0],publicDestinations[1],items[0]].filter(Boolean) as SiteDestination[];
 }
-export function activeSiteDestination(path:string,user:SiteNavigationUser|null){
+export function activeSiteDestination(pathname:string,user:SiteNavigationUser|null){
+ const path=marketingLocalePage(pathname)?.path??pathname;
  const destinations=[...visitorDestinations,...memberDestinations(user)];
  if((path==='/app/home/vehicles'||path.startsWith('/app/home/vehicles/')||path==='/app/fleet'||path.startsWith('/app/fleet/'))&&destinations.some(item=>item.key==='my-vehicles'))return 'my-vehicles';
  if(['DRIVER','TRANSPORTER'].includes(user?.role||'')&&(path==='/app/home'||path.startsWith('/app/home/')||path==='/app/fleet'||path.startsWith('/app/fleet/')))return 'my-work';

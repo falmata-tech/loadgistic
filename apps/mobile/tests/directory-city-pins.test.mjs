@@ -8,13 +8,13 @@ import {directoryClusterTap,nativeDirectoryPinLayout} from '../src/map/directory
 const city=[39,9];
 function marker(company,index){return {company,key:(company?'fleet':'independent')+'-'+index,point:city};}
 for(const [fleets,drivers] of [[1,1],[2,1],[1,2],[2,2]]){
- test(`a city with ${fleets} fleets and ${drivers} independent drivers has separate native pins and choosers`,()=>{
+ test(`a city with ${fleets} fleet operators and ${drivers} other transporters has separate native pins and choosers`,()=>{
   const groups=directoryGroups([...Array.from({length:fleets},(_,i)=>marker(true,i)),...Array.from({length:drivers},(_,i)=>marker(false,i))]);
   const result=nativeDirectoryPinLayout(groups,groups.map(()=>[156,146]),[320,400],[]);
   assert.equal(result.overflow.length,0);assert.equal(result.slots.length,2);
   const kinds=new Map(result.slots.map(({members})=>[directoryGroupLabel(members,false),members]));
-  assert.equal(kinds.get('Fleet operators').length,fleets);assert.ok(kinds.get('Fleet operators').every(m=>m.company));
-  assert.equal(kinds.get('Independent drivers').length,drivers);assert.ok(kinds.get('Independent drivers').every(m=>!m.company));
+  assert.equal(kinds.get('Multi Fleet Operators').length,fleets);assert.ok(kinds.get('Multi Fleet Operators').every(m=>m.company));
+  assert.equal(kinds.get('Transporters').length,drivers);assert.ok(kinds.get('Transporters').every(m=>!m.company));
   assert.notDeepEqual(result.slots[0].offset,result.slots[1].offset);
   assert.deepEqual(groups.map(g=>g[0].point),[city,city]);
  });
@@ -124,6 +124,30 @@ test('the retained fleet garage restores the fleet overview before vehicle and c
  assert.equal(nav.view.list,true);
 });
 
+test('the compact cluster opens collapsed and returns from its list or selected vehicle at the saved camera',()=>{
+ const {render}=directoryNavigationRuntime();
+ const camera={center:city,zoom:20},keys=['vehicle-a','vehicle-b'];
+ let nav=render();
+ nav.select('fleet');nav.remember({camera});nav.openGroup(keys,camera);nav=render();
+ assert.deepEqual(nav.view.clusterKeys,keys);
+ assert.equal(nav.view.groupExpanded,false);
+ nav.expandGroup();nav=render();
+ assert.equal(nav.view.groupExpanded,true);
+ assert.deepEqual(nav.restored.camera,camera);
+ nav.select('fleet','vehicle-b');nav=render();
+ assert.equal(nav.view.truckId,'vehicle-b');
+ assert.equal(nav.back(),true);nav=render();
+ assert.equal(nav.view.groupExpanded,true);
+ assert.deepEqual(nav.view.clusterKeys,keys);
+ assert.equal(nav.back(),true);nav=render();
+ assert.equal(nav.view.groupExpanded,false);
+ assert.deepEqual(nav.restored.camera,camera);
+ assert.equal(nav.closeGroup(),true);nav=render();
+ assert.equal(nav.view.chosen,'fleet');
+ assert.deepEqual(nav.view.clusterKeys,[]);
+ assert.deepEqual(nav.restored.camera,camera);
+});
+
 test('Expo breadcrumbs restore a saved fleet or search without triggering a page transition',()=>{
  const history={state:{},replaceState(state){this.state=state;},pushState(state){this.state=state;},go(){assert.fail('Expo breadcrumbs should not change pages');}};
  const window={history,addEventListener(){},removeEventListener(){}};
@@ -136,6 +160,11 @@ test('Expo breadcrumbs restore a saved fleet or search without triggering a page
  assert.equal(nav.back(false,true),true);
  assert.equal(render('visitor',true).view.chosen,'fleet');
  assert.equal(history.state.loadgisticDirectory.view.truckId,'');
+ nav.openGroup(['vehicle-a','vehicle-b']);nav.expandGroup();
+ assert.equal(nav.back(false,true),true);
+ assert.equal(render('visitor',true).view.groupExpanded,false);
+ assert.equal(nav.closeGroup(true),true);
+ assert.deepEqual(render('visitor',true).view.clusterKeys,[]);
  assert.equal(nav.back(true,true),true);
  assert.equal(render('visitor',true).view.query,'fleet');
  assert.equal(history.state.loadgisticDirectory.view.list,true);

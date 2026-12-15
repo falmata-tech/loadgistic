@@ -12,7 +12,7 @@ export async function POST(request:Request){
     if(!parsed.success)throw new MobileError(400,'INVALID_INPUT','Choose the vehicle and whether to take it live.');
     try{return mobileJson(await setProviderVehiclePublication(user,parsed.data.vehicleId,parsed.data.state));}
     catch(error){const code=error instanceof Error?error.message:'';
-      if(code==='PROVIDER_VERIFICATION_REQUIRED')throw new MobileError(409,code,'One vehicle can go live without reviewed documents. Verify ownership or an eligible operating licence before taking more vehicles live.');
+      if(code==='PROVIDER_VERIFICATION_REQUIRED')throw new MobileError(409,code,'Verify ownership or permission to use this vehicle before sharing it.');
       if(['FORBIDDEN','NOT_FOUND'].includes(code))throw new MobileError(403,'FORBIDDEN','This vehicle is not available to your account.');throw error;}
   }catch(error){return mobileFailure(error);}
 }

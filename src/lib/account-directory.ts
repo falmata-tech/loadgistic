@@ -14,7 +14,7 @@ const vehicleRevocation=z.object({id:z.string().uuid(),revision:z.number().int()
 export type DirectoryAccount=z.infer<typeof account>;
 export type AccountDirectoryPage={items:DirectoryAccount[];total:number;page:number;pageSize:number;pageCount:number};
 type RpcClient={rpc(name:string,args:Record<string,unknown>):PromiseLike<{data:unknown;error:{message:string}|null}>};
-const dbErrors=['DIRECTORY_FORBIDDEN','DIRECTORY_WORKSPACE_REQUIRED','DIRECTORY_INVALID_INPUT','DIRECTORY_INVALID_TARGET','DIRECTORY_NOT_FOUND','DIRECTORY_REVISION_CONFLICT','NETWORK_FORBIDDEN','NETWORK_INVALID_INPUT','NETWORK_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY','CAPACITY_EXCLUSIVE_CONFLICT'];
+const dbErrors=['DIRECTORY_FORBIDDEN','DIRECTORY_WORKSPACE_REQUIRED','DIRECTORY_INVALID_INPUT','DIRECTORY_INVALID_TARGET','DIRECTORY_NOT_FOUND','DIRECTORY_REVISION_CONFLICT','NETWORK_FORBIDDEN','NETWORK_INVALID_INPUT','NETWORK_REVISION_CONFLICT','EXCLUSIVE_RECIPIENT_ONLY','CAPACITY_EXCLUSIVE_CONFLICT','PROVIDER_VERIFICATION_REQUIRED'];
 async function rpc(client:RpcClient,name:string,args:Record<string,unknown>){
  const {data,error}=await client.rpc(name,args);
  if(error)throw new AccountDirectoryError(dbErrors.find(code=>error.message.includes(code))||'DIRECTORY_UNAVAILABLE');

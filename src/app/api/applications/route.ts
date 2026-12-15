@@ -6,7 +6,7 @@ import {NextRequest,NextResponse} from 'next/server.js';
 import {managedWorkspaceDestination} from '@/lib/auth-flow.js';
 import {getManagedCurrentUser} from '@/lib/identity/supabase';
 import {
-  completeManagedProviderSignup,managedProviderSignupEligible,MANAGED_SIGNUP_COOKIE,MANAGED_SIGNUP_ERROR,
+  completeManagedProviderSignup,FLEET_PUBLIC_USERNAME_REQUIRED,managedProviderSignupEligible,MANAGED_SIGNUP_COOKIE,MANAGED_SIGNUP_ERROR,
   normalizePublicProviderSignupInput,prepareManagedProviderSignup,readProviderSignupHandoff
 } from '@/lib/provider-signup.js';
 import {redirectUrl,text} from '@/lib/redirects';
@@ -39,9 +39,9 @@ export async function POST(request:NextRequest){
   const form=await request.formData();
   const normalized=normalizePublicProviderSignupInput({
     ...(form.has('firstName')?{firstName:text(form,'firstName'),lastName:text(form,'lastName')}:{name:text(form,'name')}),businessName:text(form,'businessName'),...(form.has('accountName')?{accountName:text(form,'accountName'),handle:text(form,'handle')}:{}),phone:text(form,'phone'),
-    applicationType:text(form,'applicationType'),notes:text(form,'notes'),...(text(form,'applicationType')==='TRANSPORT_PROVIDER'?{drivesTruck:form.has('drivesTruck')}:{})
+    applicationType:text(form,'applicationType'),notes:text(form,'notes'),...(form.has('transporterType')?{transporterType:text(form,'transporterType')}:{}),...(text(form,'applicationType')==='TRANSPORT_PROVIDER'?{drivesTruck:form.has('drivesTruck')}:{})
   });
-  if(!normalized.ok||!('input' in normalized))return responseFor(request,'/apply?step=details',normalized.error||MANAGED_SIGNUP_ERROR);
+  if(!normalized.ok||!('input' in normalized)||!normalized.input)return responseFor(request,'/apply?step=details',normalized.error||MANAGED_SIGNUP_ERROR);
 
   const response=responseFor(request,'/apply?step=details',MANAGED_SIGNUP_ERROR);
   try{
@@ -64,6 +64,7 @@ export async function POST(request:NextRequest){
     }
 
     if(!await contentPolicyAccepted(data.user.id))return responseFor(request,'/apply?step=details','Read and accept the current terms before continuing.');
+    if(normalized.input.transporterType==='FLEET_TRANSPORTER'&&normalized.input.handle===projection.username)return responseFor(request,'/apply?step=details',FLEET_PUBLIC_USERNAME_REQUIRED);
     const provisioningToken=randomUUID().replaceAll('-','');
     await prepareManagedProviderSignup(normalized.input,provisioningToken);
     await completeManagedProviderSignup(data.user.id,provisioningToken);

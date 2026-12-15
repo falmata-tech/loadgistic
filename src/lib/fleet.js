@@ -1,6 +1,6 @@
 import {getSupabaseFleetDriverPage,updateSupabaseFleetDriverAccess} from './fleet/supabase.js';
 import {getSupabaseFleetDriver} from './fleet/driver-detail-supabase.js';
-import {createSupabaseProviderVehicle,setSupabaseProviderVehicleAttachedTrailer,updateSupabaseProviderVehicleDetails} from './fleet/vehicles-supabase.js';
+import {createSupabaseProviderVehicle,getSupabaseFleetVehiclePage,setSupabaseProviderVehicleAttachedTrailer,updateSupabaseProviderVehicleDetails} from './fleet/vehicles-supabase.js';
 import {TRUCK_USE_BASES} from './independent-driver.js';
 
 export function canManageProviderFleet(user){
@@ -23,6 +23,11 @@ export async function getFleetDriverPage(user,options={}){
 export async function getFleetDriver(user,driverId){
   if(!canManageProviderFleet(user))throw new Error('FORBIDDEN');
   return getSupabaseFleetDriver(user,driverId);
+}
+
+export async function getFleetVehiclePage(user,options={}){
+  if(!canManageProviderVehicles(user))throw new Error('FORBIDDEN');
+  return getSupabaseFleetVehiclePage(user,options);
 }
 
 export async function updateFleetDriverAccess(user,driverUserId,input){

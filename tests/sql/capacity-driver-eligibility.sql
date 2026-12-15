@@ -13,10 +13,10 @@ declare
   independent_truck uuid;
   command jsonb;
   recipient_digest text:=encode(extensions.digest(gen_random_uuid()::text,'sha256'),'hex');
-  broker_id uuid:=gen_random_uuid();broker_workspace uuid;connection_id uuid;
+  broker_id uuid:=gen_random_uuid();broker_workspace uuid;connection_id uuid;reviewer_id uuid;ownership_source uuid;
 begin
-  -- A fresh workspace proves no-document eligibility without removing the
-  -- fictional source documents or reviews that belong to the shared CI seed.
+  -- A fresh workspace proves that internal Live status remains usable while
+  -- external access to a company vehicle waits for its exact proof.
   insert into auth.users(id,email,email_confirmed_at,raw_app_meta_data,raw_user_meta_data) values
     (owner_id,'eligibility-owner-'||owner_id||'@loadgistic.local',clock_timestamp(),'{"fixture_source":"loadgistic"}','{}'),
     (driver_id,'eligibility-driver-'||driver_id||'@loadgistic.local',clock_timestamp(),'{"fixture_source":"loadgistic"}','{}');
@@ -47,14 +47,14 @@ begin
       jsonb_build_object('place_ref',(select id from public.place_catalog where name='Sebeta' limit 1)),
       jsonb_build_object('place_ref',(select id from public.place_catalog where name='Alem Gena' limit 1))));
   published_id:=public.publish_provider_capacity(driver_id,command);
-  if not exists(select 1 from public.public_capacity_page(jsonb_build_object('capacity_id',published_id))) then
-    raise exception 'NO_DOCUMENT_TRUCK_NOT_PUBLIC';
+  if exists(select 1 from public.public_capacity_page(jsonb_build_object('capacity_id',published_id))) then
+    raise exception 'NO_DOCUMENT_FLEET_TRUCK_EXPOSED';
   end if;
-  -- A registered broker sees this vehicle only after a specific account grant.
+  -- Connecting still requires exact vehicle proof and a specific account grant.
   insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)
     values(broker_id,'eligibility-broker-'||broker_id||'@example.invalid',now(),'{}');
   update public.profiles set role='SHIPPER',active=true where id=broker_id;
-  broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Eligibility broker','handle','eligibility-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+  broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Eligibility broker','handle','eligibility-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -67,9 +67,27 @@ begin
 
   connection_id:=(public.request_account_connection(broker_id,'ORGANIZATION',org_id)->>'id')::uuid;
   perform public.decide_account_connection(owner_id,connection_id,'ACCEPT');
+  begin
+    perform public.grant_account_capacity_access(owner_id,connection_id,truck_id);
+    raise exception 'NO_DOCUMENT_FLEET_TRUCK_GRANT_ACCEPTED';
+  exception when raise_exception then
+    if sqlerrm<>'PROVIDER_VERIFICATION_REQUIRED' then raise;end if;
+  end;
+  select p.id into strict reviewer_id from public.profiles p where p.active and p.role='ADMIN' order by p.id limit 1;
+  ownership_source:=public.submit_managed_verification(owner_id,jsonb_build_object(
+    'subject_type','VEHICLE','subject_id',truck_id,'verification_type','VEHICLE_OWNERSHIP',
+    'document_name','Synthetic eligibility ownership','storage_path','supabase://verification/verification/eligibility-'||truck_id||'.pdf',
+    'original_name','synthetic.pdf','mime_type','application/pdf'));
+  perform public.review_managed_verification(reviewer_id,ownership_source,'APPROVED','Synthetic eligibility proof reviewed.');
+  perform public.confirm_provider_vehicle_authority(reviewer_id,ownership_source,jsonb_build_object(
+    'fact_kind','OWNERSHIP','review_note','Synthetic exact vehicle ownership.',
+    'context_revision',public.managed_provider_authority_review_context(reviewer_id,array[ownership_source])->0->>'contextRevision'));
+  if not exists(select 1 from public.public_capacity_page(jsonb_build_object('capacity_id',published_id))) then
+    raise exception 'EXACT_OWNERSHIP_TRUCK_NOT_PUBLIC';
+  end if;
   perform public.grant_account_capacity_access(owner_id,connection_id,truck_id);
   if not exists(select 1 from public.account_capacity_filtered_page(broker_id,recipient_digest)) then
-    raise exception 'NO_DOCUMENT_TRUCK_NOT_PRIVATE';
+    raise exception 'EXACT_OWNERSHIP_TRUCK_NOT_PRIVATE_AFTER_GRANT';
   end if;
 
   -- An inactive Driver cannot be published merely because an assignment remains.
@@ -125,7 +143,7 @@ begin
     or has_function_privilege('authenticated','public.capacity_active_driver_id(uuid)','EXECUTE') then
     raise exception 'PRIVATE_DRIVER_LOOKUP_EXPOSED';
   end if;
-  raise notice 'PASS: document-free publication; active-driver linkage; Open/Private exclusion; independent Driver; browser denial';
+  raise notice 'PASS: private operation pending proof; exact vehicle authority; active-driver linkage; Open/Private exclusion; independent Driver; browser denial';
 end
 $test$;
 rollback;

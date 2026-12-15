@@ -15,14 +15,25 @@ export const browserDiscoveryExampleVisibility:GuestPreferenceStorage={
  }
 };
 
+// Follow refreshed account data in the same render and ignore older save responses.
+export function useConfirmedVisibility<T extends boolean|null>(source:T){
+ const [state,setState]=React.useState({source,value:source,generation:0});
+ const current=source===state.source?state:{source,value:source,generation:state.generation+1};
+ if(current!==state)setState(current);
+
+ function confirm(value:T){
+  setState((latest:typeof state)=>latest.generation===current.generation?{...latest,value}:latest);
+ }
+ return {value:current.value,confirm};
+}
+
 export function useDiscoveryExampleVisibility(accountHidden:boolean|undefined,guestStore:GuestPreferenceStorage,saveAccount:(hidden:boolean)=>Promise<void>){
  const [guestHidden,setGuestHidden]=React.useState(null as boolean|null);
- const [confirmedAccountHidden,setConfirmedAccountHidden]=React.useState(accountHidden===true);
+ const accountPreference=useConfirmedVisibility(accountHidden??null);
  const [busy,setBusy]=React.useState(false),[failed,setFailed]=React.useState(false);
  const saving=React.useRef(false),signedIn=accountHidden!==undefined;
  const loadingGuest=!signedIn&&guestHidden===null;
 
- React.useEffect(()=>{if(accountHidden!==undefined)setConfirmedAccountHidden(accountHidden);},[accountHidden]);
  React.useEffect(()=>{
   if(signedIn)return;
   let current=true;
@@ -34,7 +45,7 @@ export function useDiscoveryExampleVisibility(accountHidden:boolean|undefined,gu
   if(saving.current||loadingGuest)return;
   saving.current=true;setBusy(true);setFailed(false);
   try{
-   if(signedIn){await saveAccount(hidden);setConfirmedAccountHidden(hidden);}
+   if(signedIn){await saveAccount(hidden);accountPreference.confirm(hidden);}
    else{
     setGuestHidden(hidden);
     try{await guestStore.write(hidden);}catch{/* Storage restrictions still allow a preference for this visit. */}
@@ -43,5 +54,5 @@ export function useDiscoveryExampleVisibility(accountHidden:boolean|undefined,gu
   finally{saving.current=false;setBusy(false);}
  }
 
- return {hidden:signedIn?confirmedAccountHidden:guestHidden??true,busy:busy||loadingGuest,failed,change};
+ return {hidden:signedIn?accountPreference.value===true:guestHidden??true,busy:busy||loadingGuest,failed,change};
 }

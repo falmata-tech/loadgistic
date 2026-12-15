@@ -37,7 +37,7 @@ test('web transporter search coalesces issued work, composes text safely and cle
  expect(new URL(page.url()).searchParams.get('status')).toBe('EMPTY');expect(new URL(page.url()).searchParams.get('provider')).toBe(signal.provider_handle);expect(await map.evaluate((node,previous)=>node===previous,element)).toBe(true);expect(await map.locator('.leaflet-map-pane').evaluate(node=>(node as HTMLElement).style.transform)).toBe(camera);
  await input.dispatchEvent('compositionstart');await input.fill('አዲ');await page.clock.runFor(500);await input.press('Enter');expect(seen.length).toBe(count);
  await input.dispatchEvent('compositionend');await page.clock.runFor(499);expect(seen.length).toBe(count);await input.press('Enter');await expect.poll(()=>seen.at(-1)?.q).toBe('አዲ');const entered=seen.length;await page.clock.runFor(500);expect(seen.length).toBe(entered);
- await page.getByRole('button',{name:'Close transporter search',exact:true}).click();
+ await page.getByRole('button',{name:(page.viewportSize()?.width??1280)<=760?'Back to map':'Close transporter search',exact:true}).click();
  await page.clock.runFor(500);await expect(drawer).toBeHidden();expect(seen.length).toBe(entered);
  expect(errors).toEqual([]);
 });
@@ -56,15 +56,18 @@ test('web transporter profiles remain independent of applied truck filters until
  await expect(drawer.locator('.capacity-result-card').first()).toBeVisible({timeout:15000});
  const before=await drawer.locator('.capacity-result-card').allTextContents(),count=await drawer.locator('.capacity-result-count').textContent(),pagination=drawer.locator('.capacity-result-pagination'),pageNumber=await pagination.count()?await pagination.textContent():null;
  expect(searches.length).toBe(1);
+ // Phone search is a focused task; return to the unchanged map before editing vehicle filters.
+ await drawer.getByRole('button',{name:'Back to map',exact:true}).click();await expect(drawer).toBeHidden();
  await page.getByRole('button',{name:/Vehicle filters/}).click();const dialog=page.getByRole('dialog',{name:'Vehicle filters',exact:true});await dialog.getByRole('checkbox',{name:'Partly loaded',exact:true}).check();await chooseTruckConfiguration(dialog,'Cargo van');
  await dialog.locator('[data-filter-section="more"] > summary').click();
  await dialog.getByRole('group',{name:'Reviewed documents',exact:true}).getByRole('checkbox',{name:'National ID',exact:true}).first().check();
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();await expect(page).toHaveURL(url=>url.searchParams.get('status')==='PARTIAL'&&url.searchParams.get('vehicleCategory')==='Cargo van'&&url.searchParams.get('ownerDocs')==='IDENTITY',{timeout:30000});
+ await page.getByRole('button',{name:'Search transporters',exact:true}).click();
  await expect(drawer).toBeVisible();await expect(input).toHaveValue(profile.title);await expect(drawer.locator('.capacity-result-card').first()).toBeVisible();
- expect(JSON.stringify(await drawer.locator('.capacity-result-card').allTextContents())===JSON.stringify(before),'Map filters must preserve profile rows and ranking').toBe(true);expect(await drawer.locator('.capacity-result-count').textContent()===count).toBe(true);expect((await pagination.count()?await pagination.textContent():null)===pageNumber).toBe(true);expect(searches.length).toBe(1);
+ expect(JSON.stringify(await drawer.locator('.capacity-result-card').allTextContents())===JSON.stringify(before),'Map filters must preserve profile rows and ranking').toBe(true);expect(await drawer.locator('.capacity-result-count').textContent()===count).toBe(true);expect((await pagination.count()?await pagination.textContent():null)===pageNumber).toBe(true);expect(searches.length).toBe(2);
  for(const query of searches){const params=new URLSearchParams(query);expect([...params.keys()].every(key=>['q','page','view','blocked'].includes(key))).toBe(true);expect(params.get('q')).toBe(profile.title);expect(params.get('page')).toBe('1');}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('web-transporter-independent-320.png'),scale:'css'});
  const card=drawer.locator('.capacity-result-card[data-result-kind="COMPANY"]').filter({has:page.getByRole('heading',{name:profile.title,exact:true})}).first(),show=card.getByRole('link',{name:'Show vehicles on map',exact:true});
  const target=new URL((await show.getAttribute('href'))!,'http://localhost');expect(target.searchParams.get('status')).toBe('PARTIAL');expect(target.searchParams.get('vehicleCategory')).toBe('Cargo van');expect(target.searchParams.get('ownerDocs')).toBe('IDENTITY');expect(target.searchParams.get('provider')).toBe(profile.handle);
- await show.click();await expect(page).toHaveURL(url=>url.searchParams.get('provider')===profile.handle&&url.searchParams.get('status')==='PARTIAL'&&url.searchParams.get('vehicleCategory')==='Cargo van'&&url.searchParams.get('ownerDocs')==='IDENTITY',{timeout:30000});await expect(drawer).toBeHidden();expect(searches.length).toBe(1);expect(errors).toEqual([]);
+ await show.click();await expect(page).toHaveURL(url=>url.searchParams.get('provider')===profile.handle&&url.searchParams.get('status')==='PARTIAL'&&url.searchParams.get('vehicleCategory')==='Cargo van'&&url.searchParams.get('ownerDocs')==='IDENTITY',{timeout:30000});await expect(drawer).toBeHidden();expect(searches.length).toBe(2);expect(errors).toEqual([]);
 });

@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
 
-import {projectSupabaseProviderCapacityWorkspace,publishSupabaseProviderCapacity} from '../src/lib/provider-capacity/supabase.js';
+import {projectSupabaseProviderCapacityWorkspace,publishSupabaseProviderCapacity,setSupabaseProviderAssignedVehicleDuty} from '../src/lib/provider-capacity/supabase.js';
 
 const root=path.resolve(import.meta.dirname,'..');
 const errorSource=fs.readFileSync(path.join(root,'src/lib/errors.ts'),'utf8');
@@ -38,6 +38,21 @@ test('unexpected capacity database failures retain only safe diagnostic codes',a
     if(originalUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=originalUrl;
     if(originalKey===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=originalKey;
   }
+});
+
+test('driver duty preserves the fleet space recovery without exposing database details',async()=>{
+ const previous={fetch:globalThis.fetch,log:console.error,url:process.env.NEXT_PUBLIC_SUPABASE_URL,key:process.env.SUPABASE_SERVICE_ROLE_KEY};
+ const logs=[];process.env.NEXT_PUBLIC_SUPABASE_URL='https://capacity-test.invalid';process.env.SUPABASE_SERVICE_ROLE_KEY='test-key';console.error=(...values)=>logs.push(values);
+ globalThis.fetch=async()=>new Response(JSON.stringify({code:'P0001',message:'CAPACITY_AVAILABLE_SPACE_CONFIGURATION_REQUIRED',details:'private database details'}),{status:400,headers:{'Content-Type':'application/json'}});
+ try{
+  await assert.rejects(()=>setSupabaseProviderAssignedVehicleDuty({id:'test-user'},'test-vehicle',true),error=>error.message==='CAPACITY_AVAILABLE_SPACE_CONFIGURATION_REQUIRED');
+  assert.equal(errorMessage(new Error('CAPACITY_AVAILABLE_SPACE_CONFIGURATION_REQUIRED')),'Ask your fleet owner to enter available space before going On Duty.');
+  assert.deepEqual(logs,[]);
+ }finally{
+  globalThis.fetch=previous.fetch;console.error=previous.log;
+  if(previous.url===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=previous.url;
+  if(previous.key===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=previous.key;
+ }
 });
 
 test('Draft and additional-truck denials remain actionable rather than becoming an outage',async()=>{

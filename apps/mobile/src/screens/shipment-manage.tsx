@@ -6,7 +6,7 @@ import {ConfirmationButton} from '../components/confirmation-button';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
-import { Page, Copy, Card, Field, Button, ErrorText, LoadingSpinner } from '../components/ui';
+import { Page, Copy, Card, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
 import { PlacePicker, type Place } from '../components/place-picker';
 import { Choices } from '../components/choices';
 import { ApiError } from '../api/http';
@@ -16,10 +16,10 @@ type Recovery = { id: string; revision: string; status: string; cargo: string; o
 export default function ManageShipment() {
  const { id } = useLocalSearchParams<{ id: string }>(), account = useAccount(),{t}=useLanguage();
  const query = useAccountQuery<Recovery>(`/api/mobile/shipments/${encodeURIComponent(typeof id === 'string' ? id : '')}/recovery`);
- if (account.busy) return <Page><LoadingSpinner /></Page>;
+ if (account.busy) return <Page><LoadingSkeleton layout="detail" /></Page>;
  if (!account.session) return <Redirect href="/account" />;
  const back=()=>{if(router.canGoBack())router.back();else router.replace({pathname:'/shipment-detail',params:{id}});};
- return <Page><ErrorText message={query.error} />{query.data?<RecoveryForm key={query.data.revision} data={query.data} reload={query.reload} onClose={back}/>:<><WorkspaceTaskHeader title={t('Manage shipment')} backMessage="Shipment details" onBack={back}/>{query.loading?<LoadingSpinner/>:<Button secondary message="Reload current details" onPress={()=>void query.reload()}/>}</>}</Page>;
+ return <Page><ErrorText message={query.error} />{query.data?<RecoveryForm key={query.data.revision} data={query.data} reload={query.reload} onClose={back}/>:<><WorkspaceTaskHeader title={t('Manage shipment')} backMessage="Shipment details" onBack={back}/>{query.loading?<LoadingSkeleton/>:<Button secondary message="Reload current details" onPress={()=>void query.reload()}/>}</>}</Page>;
 }
 function RecoveryForm({ data,reload,onClose }: { data: Recovery;reload:()=>Promise<void>;onClose:()=>void }) {
  const account = useAccount(), lock = useRef(false),{t,locale}=useLanguage();

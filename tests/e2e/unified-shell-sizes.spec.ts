@@ -1,3 +1,4 @@
+import {signupBenefits} from '../../src/lib/platform-copy.js';
 import {test,expect} from './browser-test';
 import {auditProvider,checked,localAuditService} from './audit-helpers';
 import {localSupportLogin} from './provider-support-helper';
@@ -10,22 +11,46 @@ test('account choices reveal concise benefits without crowding phone signup',asy
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:760});
   await page.goto('/signup');
-  await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toBeChecked();
-  await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
-  await page.getByRole('radio',{name:'Plan freight with your transporters'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeVisible();
-  await page.getByRole('radio',{name:'Manage vehicles and share capacity'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeHidden();
+  const story=page.getByRole('complementary',{name:'About Loadgistic'});
+  await expect(page.getByLabel('Email',{exact:true})).toBeInViewport({ratio:0.95});
+  await expect(page.getByRole('button',{name:'Email me a code'})).toBeInViewport({ratio:0.95});
+  if(width===1440){
+   await expect(story).toBeVisible();
+   await expect(story.locator('div[aria-hidden="true"]')).toHaveCSS('background-image',/transport-partnerships-v2\.webp/);
+   expect((await page.request.get('/marketing/transport-partnerships-v2.webp')).ok()).toBeTruthy();
+  }else{
+   await expect(story).toBeHidden();
+  }
+  const providerChoice=page.getByRole('radio',{name:'Manage vehicles and share capacity'});
+  const businessChoice=page.getByRole('radio',{name:'Plan freight with your transporters'});
+  await expect(providerChoice).toHaveAttribute('value','PROVIDER');
+  await expect(businessChoice).toHaveAttribute('value','BUSINESS');
+  await expect(providerChoice).toBeChecked();
+  await expect(page.getByText(signupBenefits.provider[2])).toBeVisible();
+  await businessChoice.check();
+  await expect(page.getByText(signupBenefits.business[0])).toBeVisible();
+  await providerChoice.check();
+  await expect(page.getByText(signupBenefits.business[0])).toBeHidden();
   await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'See how Loadgistic works'})).toHaveAttribute('href','/about');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth),`signup overflow at ${width}px`).toBeLessThanOrEqual(width+1);
   await page.screenshot({path:info.outputPath(`signup-benefits-${width}.png`)});
+  if(width===1440){
+   await providerChoice.press('ArrowUp');
+   await expect(businessChoice).toBeFocused();
+   await expect(businessChoice).toBeChecked();
+   await expect(businessChoice.locator('..')).toHaveCSS('outline-style','solid');
+   await businessChoice.press('ArrowDown');
+   await expect(providerChoice).toBeChecked();
+   await providerChoice.press('Tab');
+   await expect(page.getByLabel('Email',{exact:true})).toBeFocused();
+  }
  }
  await page.setViewportSize({width:320,height:760});
  for(const locale of ['am','om']){
   await page.locator('.language-picker select:visible').selectOption(locale);
   const catalog=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));
-  await expect(page.getByText(catalog['Manage vehicles and drivers. Use phone location or compatible GPS.'])).toBeVisible();
+  await expect(page.getByText(catalog[signupBenefits.provider[2]])).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth),`${locale} signup overflow`).toBeLessThanOrEqual(321);
   await page.screenshot({path:info.outputPath(`signup-benefits-${locale}-320.png`)});
  }
@@ -35,14 +60,16 @@ test('Expo signup presents the same account benefits on a narrow phone',async({p
  test.setTimeout(90_000);
  await page.setViewportSize({width:320,height:760});
  await page.goto('http://localhost:8084/signup');
+ await expect(page.getByLabel('Email',{exact:true})).toBeInViewport({ratio:0.95});
+ await expect(page.getByRole('button',{name:'Send code'})).toBeInViewport({ratio:0.95});
  await expect(page.getByRole('radio',{name:'Plan freight with your transporters'})).toBeVisible();
  await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toHaveAttribute('aria-checked','true');
- await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
+ await expect(page.getByText(signupBenefits.provider[2])).toBeVisible();
  await page.getByRole('radio',{name:'Plan freight with your transporters'}).click();
- await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeVisible();
+ await expect(page.getByText(signupBenefits.business[0])).toBeVisible();
  await page.getByRole('radio',{name:'Manage vehicles and share capacity'}).click();
- await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
- await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toHaveCount(0);
+ await expect(page.getByText(signupBenefits.provider[2])).toBeVisible();
+ await expect(page.getByText(signupBenefits.business[0])).toHaveCount(0);
  await expect(page.getByRole('link',{name:'See how Loadgistic works'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(321);
  await page.screenshot({path:info.outputPath('expo-signup-benefits-320.png')});
@@ -56,11 +83,11 @@ test('account entry and signed-in navigation remain usable across phone, tablet 
   await page.setViewportSize({width,height:width<=390?760:900});
   await expect(page.getByRole('heading',{name:'Create an account'})).toBeVisible();
   await expect(page.getByRole('radio',{name:'Manage vehicles and share capacity'})).toBeVisible();
-  await expect(page.getByText('Manage vehicles and drivers. Use phone location or compatible GPS.')).toBeVisible();
+  await expect(page.getByText(signupBenefits.provider[2])).toBeVisible();
   await page.getByRole('radio',{name:'Plan freight with your transporters'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeVisible();
+  await expect(page.getByText(signupBenefits.business[0])).toBeVisible();
   await page.getByRole('radio',{name:'Manage vehicles and share capacity'}).check();
-  await expect(page.getByText('See the capacity your transporters share in your dispatch network.')).toBeHidden();
+  await expect(page.getByText(signupBenefits.business[0])).toBeHidden();
   await expect(page.getByRole('link',{name:'See how Loadgistic works'})).toHaveAttribute('href','/about');
   await expect(page.getByRole('link',{name:'Sign in'}).last()).toBeVisible();
   const documentWidth=await page.evaluate(()=>document.documentElement.scrollWidth);

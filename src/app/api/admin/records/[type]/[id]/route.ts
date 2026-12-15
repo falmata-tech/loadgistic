@@ -23,6 +23,9 @@ export async function POST(request:NextRequest,{params}:{params:Promise<{type:st
     else await setAdminRecordActive(user,type.toUpperCase(),id,checked(form,'active'));
     return redirectWith(request,returnTo,'success','Platform record updated.');
   }catch(error){
+    if(error instanceof Error&&error.message==='SINGLE_TRUCK_LIMIT'){
+      return redirectWith(request,returnTo,'error','This Self-Managed Driver already has an active vehicle.');
+    }
     return redirectWith(request,returnTo,'error',errorMessage(error));
   }
 }

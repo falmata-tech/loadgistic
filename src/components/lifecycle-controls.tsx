@@ -13,7 +13,7 @@ export function VehicleLifecycleControl({id,retired=false,returnTo}:{id:string;r
   {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
   <p>{retired?<Text message="Restored vehicles return to Draft. Assign a driver, then choose Go live."/>:<Text message="Retirement removes this vehicle from discovery and ends its current Driver assignment. Resolve active Tracking first; history stays available."/>}</p>
   <label><Text message="Reason"/><textarea name="reason" minLength={5} maxLength={500} required/></label>
-  <label className="checkbox-control"><input type="checkbox" name="confirm" value={action} required/><Text message="I confirm this vehicle should be "/>{retired?<Text message="restored"/>:<Text message="retired"/>}.</label>
+  <label className="checkbox-control"><input type="checkbox" name="confirm" value={action} required/><Text message={retired?'I confirm this vehicle should be restored.':'I confirm this vehicle should be retired.'}/></label>
   <button className={`button ${retired?'secondary':'danger'}`}><Text message={label}/></button>
  </form></WorkspaceTaskDialog>;
 }

@@ -68,48 +68,50 @@ export function DirectoryCard({provider,truck,handle,viewerHandle,business,signe
  }
  const viewProfile=!handle&&publicProfile;
  const callInFooter=truck&&signedIn&&publicProfile&&!provider.example;
- const profileLink=viewProfile?<ProfileOriginLink origin="directory" onClick={onProfile} className={callInFooter?'text-link':s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle+(truck?'#fleet':'')}><ArrowUpRight size={16} aria-hidden="true"/><span><Text message="View profile"/></span></ProfileOriginLink>:null;
- const signalNotice=provider.example?'This example vehicle is a preview. Your network shows live dispatch signals.':'Live dispatch signals are available in your network.';
+ const profileLink=viewProfile?<ProfileOriginLink origin="directory" onClick={onProfile} className={callInFooter?s.profileShortcut:s.profileAction} aria-label={t('View transporter profile')} href={'/@'+provider.handle+(truck?'#fleet':'')}><ArrowUpRight size={16} aria-hidden="true"/><span><Text message="View profile"/></span></ProfileOriginLink>:null;
+ const signalNotice='Capacity, routes and reported locations are shared privately with selected partners.';
  const baseCity=provider.city?<div className={s.city}><MapPin size={15} aria-hidden="true"/><span>{t('Based in {city}',{city:provider.city})}</span></div>:null;
  function returnTo(action:()=>void){
   setExpanded(false);
   action();
  }
- const providerFacts=!handle&&(baseCity||documents.length>0||publicProfile)&&<div className={s.providerFacts} data-testid="directory-provider-facts">
+ const providerFacts=!handle&&!truck&&(baseCity||documents.length>0||publicProfile)&&<div className={s.providerFacts} data-testid="directory-provider-facts">
     {baseCity}
     {documents.length>0&&<section aria-label={t('Reviewed provider documents')}>
      <h3 className={s.routeTitle}>{t('Reviewed provider documents')}</h3>
      <ul className={s.proofs}>{documents.map(label=><li key={label}><ShieldCheck size={14} aria-hidden="true"/>{t(label)}</li>)}</ul>
     </section>}
     {publicProfile&&<dl className={s.metrics}>
-     <div><dt><Users size={15} aria-hidden="true"/><Text message="Connected brokers"/></dt><dd>{provider.history.brokers.toLocaleString(locale)}</dd></div>
+     <div><dt><Users size={15} aria-hidden="true"/><Text message="Connected logistics providers"/></dt><dd>{provider.history.brokers.toLocaleString(locale)}</dd></div>
      <div><dt><PackageCheck size={15} aria-hidden="true"/><Text message="Deliveries completed on Loadgistic"/></dt><dd>{provider.history.deliveries.toLocaleString(locale)}</dd></div>
     </dl>}
    </div>;
  const fleetSection=(!truck&&publicProfile&&Boolean(fleet||provider.trucks.length))&&<section className={s.fleet} data-testid="directory-fleet-list"><div className={s.fleetHeading}><h3><Text message={fleet?'Fleet vehicles':'Vehicle'}/></h3>{fleet&&<span>{provider.trucks.length.toLocaleString(locale)}</span>}</div>
-    {directoryVehicleRows(provider.trucks).map(v=><button className={s.vehicleRow} type="button" key={v.id} onClick={()=>choose(v.id)}>
+    {directoryVehicleRows(provider.trucks).map(v=><button className={s.vehicleRow} type="button" key={v.id} onClick={()=>{if(typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 760px)').matches)setExpanded(false);choose(v.id);}}>
       <DirectoryRowArt marker={directoryEntryArt(provider,v)}/><span className={s.vehicleText}><strong>{v.name}</strong><small>{[v.number,v.configuration&&t(v.configuration)].filter(Boolean).join(' · ')}</small>{!directoryVehicleHasCoverage(v)&&<small><Text message="No preferred route or area published."/></small>}</span>
       {directoryFacts(v).length>0&&<ShieldCheck className={s.reviewedIcon} size={16} aria-label={t('Reviewed documents')}/>}<ChevronRight size={16}/>
     </button>)}
     {!provider.trucks.length&&<p className={s.muted}><Text message="No public vehicles yet."/></p>}
    </section>;
  const card=<section className={[s.panel,expanded?s.expanded:''].join(' ')} aria-label={t('Transporter details')} data-testid="directory-provider-card">
-  {backTrail&&<nav className={s.backTrail} aria-label={t('Transporter search')}>
-   {backTrail.search&&<><button className={s.back} type="button" onClick={()=>returnTo(returnToSearch)}><Text message="Find transporters"/></button><ChevronRight size={14} aria-hidden="true"/></>}
-   <button className={s.back} type="button" onClick={()=>returnTo(close)}>{!backTrail.search&&<ChevronLeft size={17} aria-hidden="true"/>}<Text message={backTrail.destination}/></button>
+  {(backTrail||truck)&&<nav className={s.backTrail} aria-label={t('Transporter search')}>
+   {backTrail?.search&&<><button className={s.back} type="button" onClick={()=>returnTo(returnToSearch)}><Text message="Find transporters"/></button><ChevronRight size={14} aria-hidden="true"/></>}
+   <button className={s.back} type="button" onClick={()=>returnTo(truck?()=>choose(''):close)}>{!backTrail?.search&&<ChevronLeft size={17} aria-hidden="true"/>}{truck?provider.name:backTrail&&<Text message={backTrail.destination}/>}</button>
   </nav>}
   <div className={s.cardHead}>
    <DirectoryRowArt marker={directoryEntryArt(provider,truck)}/>
-   <div className={s.identity}><span>{truck?provider.name:t(directoryProviderKind(provider))}</span><h2>{truck?.name||provider.name}</h2>{(truck||provider.name!=='@'+provider.handle)&&<small className={s.profileHandle}>{truck?<><span>{truck.number}</span>{truck.configuration&&' · '+t(truck.configuration)}</>:'@'+provider.handle}</small>}</div>
-   <button ref={trigger} className={s.expand} type="button" aria-label={t(expanded?'Collapse details':'Expand details')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}</button>
+   <div className={s.identity}>{!truck&&<span>{t(directoryProviderKind(provider))}</span>}<h2>{truck?.name||provider.name}</h2>{(truck||provider.name!=='@'+provider.handle)&&<small className={s.profileHandle}>{truck?<><span>{truck.number}</span>{truck.configuration&&' · '+t(truck.configuration)}</>:'@'+provider.handle}</small>}</div>
+   <button ref={trigger} className={s.expand} type="button" aria-label={t(expanded?'Collapse details':'Expand details')} onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={17}/>:<Maximize2 size={17}/>}<span className={s.phoneOnly}><Text message={expanded?'Collapse details':'Details'}/></span></button>
   </div>
   <div className={s.cardBody} ref={body} onScroll={e=>onScroll({scroll:e.currentTarget.scrollTop})}>
    {handle&&!truck?fleetSection:null}
    {truck&&<section className={s.vehicle}>
-    <ul className={s.previewActions}>{([[LocateFixed,'Live location'],[Route,'Current route'],[CalendarDays,'Planned route']] as const).map(([Signal,label])=><li key={label}><Signal size={16} aria-hidden="true"/><Text message={label}/></li>)}</ul>
+    <ul className={s.previewActions}>{([[LocateFixed,'Current Location'],[Route,'Current route'],[CalendarDays,'Planned route']] as const).map(([Signal,label])=><li key={label}><Signal size={16} aria-hidden="true"/><Text message={label}/></li>)}</ul>
     <div className={s.connectNotice} id={actionDescription} data-testid="directory-connect-notice"><Info size={16} aria-hidden="true"/><Text message={signalNotice}/></div>
+    {callInFooter&&profileLink}
    </section>}
-   {!truck&&providerFacts}
+   {providerFacts}
+   {facts.length>0&&<ul className={s.proofs}>{facts.map(f=><li key={f}><ShieldCheck size={14} aria-hidden="true"/>{t(f)}</li>)}</ul>}
    {(routes.length>0||areas.length>0)&&<section className={s.routeSection}>
     {routes.length>0&&<><h3 className={s.routeTitle}><Route size={16} aria-hidden="true"/><Text message={routes.length===1?'Preferred route':'Preferred routes'}/></h3>
      {routes.map((route,i)=><div className={s.corridor} key={i}><RouteStops labels={directoryCorridorLabels(route)} kind="regular" compact/></div>)}</>}
@@ -117,10 +119,7 @@ export function DirectoryCard({provider,truck,handle,viewerHandle,business,signe
      {areas.map((area,i)=><p className={s.corridor} key={i}>{[...new Set(directoryCorridorLabels(area))].join(' · ')}</p>)}</>}
    </section>}
    {truck&&!routes.length&&!areas.length&&<p className={s.muted}><Text message="No preferred route or area published."/></p>}
-   {facts.length>0&&<ul className={s.proofs}>{facts.map(f=><li key={f}><ShieldCheck size={14} aria-hidden="true"/>{t(f)}</li>)}</ul>}
    {!handle&&fleetSection}
-   {truck&&providerFacts}
-   {callInFooter&&profileLink}
    {publicProfile&&!provider.example&&!callInFooter&&<DirectoryContactActions key={provider.handle} handle={provider.handle}/>}
   </div>
   {(viewProfile||actionHref||callInFooter)&&<div className={s.cardActions}>

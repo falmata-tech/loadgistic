@@ -26,7 +26,7 @@ export function ChooseUsername({next}:{next:string}){
  return <form onSubmit={submit} className="stack auth-primary-form">
   <div className="form-group"><label htmlFor="account-username"><AtSign aria-hidden="true"/><Text message="Username"/></label>
    <PublicHandleInput id="account-username" name="username" required aria-describedby="username-help"/>
-   <small id="username-help"><Text message="Use 2–64 letters, numbers, underscores or hyphens."/></small></div>
+   <small id="username-help"><Text message="Use 2–64 English letters, numbers, underscores or hyphens. Start with a letter or number."/></small></div>
   {error?<p className="alert error" role="alert"><FeedbackText message={error} fallback="Please try again."/></p>:null}
   <button className="button auth-primary-action" disabled={busy} type="submit"><Text message={busy?'Saving…':'Save username'}/></button>
  </form>;

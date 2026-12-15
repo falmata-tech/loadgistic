@@ -61,7 +61,7 @@ test('public provider vehicle rows contain service evidence without querying the
    if(call.path==='/rest/v1/provider_profiles')return company?[]:[{id:providerId,user_id:ownerId,handle:'provider'}];
    if(call.path==='/rest/v1/provider_reviews')return [];
    if(call.path==='/rest/v1/verification_requests'){const type=call.query.get('subject_type'),ids=call.query.get('subject_id')||'';return documents.filter(row=>type==='eq.'+row.subject_type&&ids.includes(row.subject_id));}
-   if(call.path==='/rest/v1/rpc/public_provider_page_details')return {public_name:'First',show_contact_phone:false};
+   if(call.path==='/rest/v1/rpc/public_provider_page_details')return {public_name:'First',show_contact_phone:false,operating_model:company?'FLEET_TRANSPORTER':'OWNER_OPERATOR'};
    if(call.path==='/rest/v1/rpc/public_provider_review_summary')return {review_count:0,average_rating:null};
    if(call.path==='/rest/v1/rpc/capacity_owner_documents'){
     assert.deepEqual(call.body,{organization_ids:company?[providerId]:[],provider_ids:company?[]:[providerId]});
@@ -72,7 +72,7 @@ test('public provider vehicle rows contain service evidence without querying the
    if(call.path==='/rest/v1/rpc/public_capacity_page')return [];
    assert.fail('Unexpected profile query');
   },async calls=>{
-   const provider=await getSupabasePublicProvider('provider');assert.equal(provider.provider_kind_label,'Transport Provider');assert.equal(provider.trucks[0].assigned_driver_first_name,undefined);assert.equal(provider.trucks[0].driver_verification_badges,undefined);assert.equal(provider.trucks[0].capacity,null);
+   const provider=await getSupabasePublicProvider('provider');assert.equal(provider.provider_kind_label,company?'Multi Fleet Operator':'Single Owner Operator');assert.equal(provider.trucks[0].assigned_driver_first_name,undefined);assert.equal(provider.trucks[0].driver_verification_badges,undefined);assert.equal(provider.trucks[0].capacity,null);
    assert.equal(provider.trucks[0].truck_verification_badges.find(badge=>badge.type==='VEHICLE_OWNERSHIP').verified,false,'Profile badges use current authority');
    assert.equal(provider.account_is_demo,!company,'Read the example label from the exact profile owner');
    assert.equal(calls.filter(call=>call.path==='/rest/v1/rpc/public_person_identities').length,0,'Public provider pages do not read employee identities');assert.equal(calls.some(call=>call.path==='/rest/v1/profiles'||call.path==='/rest/v1/drivers'),false);

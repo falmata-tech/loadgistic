@@ -1,7 +1,18 @@
-import type {Page} from 'playwright-core';
+import type {Locator,Page} from 'playwright-core';
 import {expect} from './browser-test';
 
-const publicFacets=['Transporter type','Base city or town','Reviewed provider documents','Listed fleet size','From','To','Connected brokers','Deliveries completed on Loadgistic','Vehicle types offered'];
+const publicFacets=['Transporter type','Base city or town','Reviewed provider documents','Listed fleet size','From','To','Connected logistics providers','Deliveries completed on Loadgistic','Vehicle types offered'];
+
+export function directoryResultsButton(directory:Locator){
+ return directory.locator('[data-directory-tools],[data-testid="directory-map-toolbar"]').getByRole('button',{name:/^(Results|Find transporters)$/});
+}
+
+export async function expandPhoneDirectoryDetails(card:Locator,translate=(message:string)=>message){
+ await expect(card).toBeVisible();
+ if(await card.getByText(translate('Details'),{exact:true}).isVisible()){
+  await card.getByRole('button',{name:translate('Expand details'),exact:true}).click();
+ }
+}
 
 export async function exercisePublicDirectoryFilters(page:Page,native=false){
  const directory=page.getByTestId('transporter-directory');
@@ -39,7 +50,7 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
   await expect(panel.getByRole('button',{name:'Reviewed provider documents · Any',exact:true})).toBeVisible();
 
   await panel.getByRole('button',{name:'Transporter type · Any',exact:true}).click();
-  await panel.getByRole('button',{name:'Fleet operator',exact:true}).click();
+  await panel.getByRole('button',{name:'Multi Fleet Operator',exact:true}).click();
  }else{
   for(const facet of ['Reviewed provider documents','Vehicle types offered']){
    await panel.locator('summary').filter({hasText:facet}).click();
@@ -49,7 +60,7 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
   const singleFacets=publicFacets.filter(label=>label!=='Reviewed provider documents'&&label!=='Vehicle types offered');
   await expect(selects).toHaveCount(singleFacets.length);
   for(const label of singleFacets)await expect(panel.getByRole('combobox',{name:label,exact:true})).toBeVisible();
-  await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+  await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
  }
  await panel.getByRole('button',{name:/^Show results \([1-9]\d*\)$/}).click();
  await expect(panel).toHaveCount(0);

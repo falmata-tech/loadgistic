@@ -136,7 +136,7 @@ test('invalid OTP retains only fixed Tracking retry intent without authenticatin
 
 test('fixed entry reaches the existing selected-business Tracking redirect without conferring another workspace',async()=>{
  const selected={id:'synthetic-workspace',actorId:'synthetic',actorRole:'CUSTOMER',membershipRevision:2,permissions:{tracking:true,team:true}},user={id:'synthetic',role:'CUSTOMER',active:true,selected_business_workspace:selected,business_workspaces:[selected]};
- let requested=0;const page=compile('src/app/app/tracking/page.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next/navigation':{redirect},'@/lib/auth':{requireUser:async()=>{requested++;return user;}},'@/lib/identity/business-context.js':{managedBusinessContext},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/tracking-session-manager':{BusinessTrackingSessions:'Sessions'},'@/components/localization':{Text:'Text'},'lucide-react':{ClipboardCheck:'ClipboardCheck'}});
+ let requested=0;const page=compile('src/app/app/tracking/page.tsx',{'react/jsx-runtime':{jsx,jsxs:jsx},'next/navigation':{redirect},'@/lib/auth':{requireUser:async()=>{requested++;return user;}},'@/lib/identity/business-context.js':{managedBusinessContext},'@/components/page-header':{PageHeader:'PageHeader'},'@/components/tracking-session-manager':{BusinessTrackingSessions:'Sessions'},'@/components/practice-entry':{PracticeEntry:'PracticeEntry'},'@/components/localization':{Text:'Text'},'lucide-react':{ClipboardCheck:'ClipboardCheck'}});
  await assert.rejects(page.default({searchParams:Promise.resolve({})}),/^Error: REDIRECT:\/app\/business\/tracking$/);assert.equal(requested,1);
 });
 
@@ -150,4 +150,56 @@ test('existing and just-verified team members return only to a view their select
   await assert.rejects(login(projection)({from}),{message:'REDIRECT:'+destination});
   const response=await verifier(projection).post(from);assert.equal(response.headers.get('location'),destination);
  }
+});
+
+function signup(){
+ const page=compile('src/app/signup/page.tsx',{
+  'react/jsx-runtime':{jsx,jsxs:jsx},'next/link':{default:'Link'},'next/headers':{cookies:async()=>({get:()=>({value:'synthetic-handoff'})})},'next/navigation':{redirect},
+  'lucide-react':Object.fromEntries(['Mail','KeyRound','Send','LogIn','RotateCcw','Network','Truck'].map(name=>[name,name])),
+  '@/components/localization':{Text:'Text'},'@/components/public-header':{PublicHeader:'Header'},'@/components/public-auth-shell':{PublicAuthShell:'AuthShell'},'@/components/flash':{Flash:'Flash'},
+  '@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async()=>false},'@/lib/auth-flow.js':{...authFlow,localAuthInboxUrl:()=>null},
+  '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'fixture-handoff',readProviderSignupHandoff:()=>({email:'synthetic@example.test'}),maskedProviderSignupEmail:()=> 'synthetic masked address',managedProviderSignupEligible:async()=>false},
+  '@/lib/identity/supabase':{getManagedCurrentUser:async()=>null},'@/lib/supabase/server':{createSupabaseServerClient:async()=>({auth:{getUser:async()=>({data:{user:null},error:null})}})},
+  '@/lib/signup-audience.js':{signupAudience},'@/lib/platform-copy.js':{platformAbout:{title:'',body:''},signupBenefits:{business:[],provider:[]}}
+ });return query=>page.default({searchParams:Promise.resolve(query)});
+}
+
+test('signup different-email recovery retains the selected business audience and exact validated task',async()=>{
+ const render=signup();
+ for(const [query,expected] of [
+  [{audience:'BUSINESS',step:'code'},'/signup?audience=BUSINESS'],
+  [{audience:'PROVIDER',step:'code'},'/signup'],
+  [{audience:'ADMIN',step:'code'},'/signup'],
+  [{audience:'BUSINESS',step:'code',from:'shared-capacity',continue:networkReturn.networkProviderIntent('local-carrier')},networkReturn.networkBusinessSignupHref(networkReturn.networkProviderIntent('local-carrier'))],
+  [{audience:'BUSINESS',step:'code',from:'shared-capacity',continue:'https://outside.example/'},'/signup?audience=BUSINESS']
+ ]){
+  const tree=await render(query),link=nodes(tree).find(n=>n.type==='Link'&&nodes(n).some(x=>x.type==='Text'&&x.props.message==='Use a different email'));
+  assert.ok(link);assert.equal(link.props.href,expected);
+  const returned=await render(Object.fromEntries(new URL(expected,'https://loadgistic.com').searchParams));
+  const business=nodes(returned).find(n=>n.type==='input'&&n.props.name==='audience'&&n.props.value==='BUSINESS');
+  assert.equal(business.props.defaultChecked,query.audience==='BUSINESS');
+ }
+});
+
+test('only verified eligible transporter setup requests the public header without Sign in',async()=>{
+ const email='setup@example.test';
+ const actor={id:'synthetic-setup',email,email_confirmed_at:'2026-12-13T00:00:00Z'};
+ const projection={role:'TRANSPORTER',active:false,username:'setup-owner',username_chosen:true};
+ const render=({user=actor,proof={email},identity=projection,eligible=true}={})=>compile('src/app/apply/page.tsx',{
+  'react/jsx-runtime':{jsx,jsxs:jsx,Fragment:'Fragment'},'next/navigation':{redirect},'next/headers':{cookies:async()=>({get:()=>({value:'fixture'})})},
+  '@/components/content-policy-consent':{ContentPolicyConsent:'Consent'},'@/components/localization':{Text:'Text'},'@/components/provider-signup-details-form':{ProviderSignupDetailsForm:'Details'},
+  '@/components/public-auth-shell':{PublicAuthShell:'AuthShell'},'@/components/public-header':{PublicHeader:'Header'},'@/components/flash':{Flash:'Flash'},
+  '@/lib/auth-flow.js':authFlow,'@/lib/identity/supabase':{getManagedCurrentUser:async()=>identity},'@/lib/fleet-driver-management':{hasJoinableFleetInvitation:async()=>false},
+  '@/lib/provider-signup.js':{MANAGED_SIGNUP_COOKIE:'fixture',readProviderSignupHandoff:()=>proof,managedProviderSignupEligible:async()=>eligible},
+  '@/lib/supabase/server':{createSupabaseServerClient:async()=>({auth:{getUser:async()=>({data:{user},error:null})}})}
+ }).default({searchParams:Promise.resolve({})});
+ const setup=nodes(await render());
+ assert.deepEqual(setup.find(node=>node.type==='Header').props,{user:null,hideSignInAction:true});
+ assert.equal(setup.find(node=>node.type==='Details').props.username,projection.username);
+ assert.equal(setup.find(node=>node.type==='Consent').props.actorId,actor.id);
+
+ await assert.rejects(render({user:null,proof:null}),{message:'REDIRECT:/login'});
+ await assert.rejects(render({proof:{email:'another@example.test'}}),{message:'REDIRECT:/login?step=code'});
+ await assert.rejects(render({eligible:false}),{message:'REDIRECT:/login?step=code'});
+ await assert.rejects(render({identity:{...projection,username_chosen:false}}),{message:'REDIRECT:'+usernames.usernameOnboardingUrl('/apply')});
 });

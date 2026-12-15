@@ -35,7 +35,7 @@ export default async function SupportInboxPage({searchParams}:{searchParams:Prom
 
   return <div className="page support-page">
     <SupportRefresh endpoint={`/api/support/updates?view=${view}&page=${result.page}`} initialRevision={supportRevisionTag(result)}/>
-    <PageHeader icon={Headphones} title={<Text message="Support"/>} action={<form action="/api/support/availability" method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!available?<input type="hidden" name="available" value="on"/>:null}<Localized as="button" copy={['title']} className={`button ${available?'secondary':''}`} title={available?'Pause new assignments':'Take new conversations'}>{available?<><PauseCircle aria-hidden="true"/><Text message="Pause"/></>:<><PlayCircle aria-hidden="true"/><Text message="Go available"/></>}</Localized></form>}/>
+    <PageHeader icon={Headphones} title={<Text message="Support"/>} action={<form action="/api/support/availability" method="post"><input type="hidden" name="returnTo" value={returnTo}/>{!available?<input type="hidden" name="available" value="on"/>:null}<Localized as="button" copy={['title']} className={`button ${available?'secondary':''}`} title={available?'Pause new assignments':'Take new conversations'}>{available?<><PauseCircle aria-hidden="true"/><Text message="Pause new chats"/></>:<><PlayCircle aria-hidden="true"/><Text message="Accept new chats"/></>}</Localized></form>}/>
     <Flash error={query.error} success={query.success}/>
     <div><Link href="/admin/attention" className="button secondary"><Text message="Needs attention"/></Link></div>
     <section className="support-agent-strip">
@@ -55,7 +55,7 @@ export default async function SupportInboxPage({searchParams}:{searchParams:Prom
           <span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name}</small><small><Text message={supportCategoryName(item.category)}/> · <DisplayDate value={item.last_message_at} time/></small></span>
         </Link>}
         <StatusPill status={item.status}/>
-        {item.status==='WAITING'?(item.can_claim===true?<form action={`/api/support/conversations/${item.id}/claim`} method="post"><input type="hidden" name="returnTo" value={returnTo}/><button className="button small"><UserCheck aria-hidden="true"/><Text message="Claim"/></button></form>:null):<Link className="button secondary small" href={teamConversationHref('support',item.id,returnTo)}><Inbox aria-hidden="true"/><Text message="Open"/></Link>}
+        {item.status==='WAITING'?(item.can_claim===true?<form action={`/api/support/conversations/${item.id}/claim`} method="post"><input type="hidden" name="returnTo" value={returnTo}/><button className="button small"><UserCheck aria-hidden="true"/><Text message="Take this chat"/></button></form>:null):<Link className="button secondary small" href={teamConversationHref('support',item.id,returnTo)}><Inbox aria-hidden="true"/><Text message="Open"/></Link>}
       </article>)}
     </section>
     {!result.items.length?<div className="empty-state"><Inbox aria-hidden="true"/><strong>{view==='WAITING'?<Text message="No customers waiting."/>:view==='CLOSED'?<Text message="No closed conversations yet."/>:<Text message="Your inbox is clear."/>}</strong><span>{view==='ASSIGNED'&&available?<Text message="New requests assign automatically when they arrive."/>:<Text message="Choose another queue."/>}</span></div>:null}

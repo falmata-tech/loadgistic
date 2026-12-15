@@ -2,7 +2,7 @@ import {z} from 'zod';
 
 export const accountKind=z.enum(['ORGANIZATION','PROVIDER_PROFILE','BUSINESS','DRIVER']);
 export const accountConnectionAccount=z.object({
- kind:accountKind,id:z.string().uuid(),name:z.string().min(1).max(140),handle:z.string().nullable(),
+ kind:accountKind,operatingModel:z.enum(['FLEET_TRANSPORTER','OWNER_OPERATOR','SELF_MANAGED_DRIVER']).optional(),id:z.string().uuid(),name:z.string().min(1).max(140),handle:z.string().nullable(),
  managerName:z.string().nullable(),city:z.string().nullable()
 }).strict();
 export const accountConnectionSchema=z.object({

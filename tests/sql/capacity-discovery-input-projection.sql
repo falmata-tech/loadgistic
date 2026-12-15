@@ -238,8 +238,8 @@ begin
   or (select md5(prosrc) from pg_proc where oid='public.capacity_viewport_matches(jsonb,jsonb)'::regprocedure)<>'ef39dd3d5d461979127889a7bfc272d9'
   -- 295/296 add explicit device illustrations for capable clients.
   or (select md5(prosrc) from pg_proc where oid='public.capacity_published_source_matches(jsonb,jsonb)'::regprocedure)<>'5a3310f4d714e6c45b00273baa4fd3ed'
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata(jsonb)'::regprocedure)<>'a5f3c9a8a0ebe7c996a4fc829bd9d902'
-  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata_pre_social167(jsonb)'::regprocedure)<>'d3f3b5e8b88c2133a14c5beef5771164'
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata(jsonb)'::regprocedure)<>'1efbb591fc2e97dc9da64b182acd0b7f'
+  or (select md5(prosrc) from pg_proc where oid='public.capacity_search_metadata_pre_social167(jsonb)'::regprocedure)<>'ab3a76d6a6ff4797974870c05d633b77'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_results_public_fast(jsonb,integer)'::regprocedure)<>'ae6155282f29ad40f599798657b4477a'
   or (select md5(prosrc) from pg_proc where oid='public.capacity_search_public_profile_rows_pre_input216(jsonb,timestamptz,uuid,integer)'::regprocedure)<>'89b1cb4430aec176be909877244846c8'
   or has_function_privilege('anon','public.capacity_search_public_profile_rows(jsonb,timestamptz,uuid,integer)','EXECUTE')

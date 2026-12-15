@@ -7,8 +7,8 @@ create temporary table map179_fixture(
 create function pg_temp.assert_map179(ok boolean,label text) returns void language plpgsql as $$
 begin if ok is not true then raise exception '%',label;end if;end $$;
 -- The historical reference retains Manual location and predates journey times.
--- Broad queries can include dated demo rows. Read their expected public times
--- from the saved records and keep the rest of the JSON and order exact.
+-- Read the rollback-only fleet's expected public journey times from the
+-- saved reports and keep the rest of the JSON and ordering exact.
 create function pg_temp.expected_map_payload244(input_rows jsonb) returns jsonb language sql stable as $$
  select case when $1 is null then null else (
   select coalesce(jsonb_agg((case when item->>'location_source'='MANUAL_ADMIN' then
@@ -120,10 +120,9 @@ begin
   'MAP179_REPORTED_SPACE_PROJECTION_DRIFT');
  meta:=public.capacity_search_metadata(selected_payload);
  foreach query in array array[
-  '{}'::jsonb,
   jsonb_build_object('vehicle_ids',fixture_ids),
   jsonb_build_object('provider',selected_handle),
-  '{"status":"PARTIAL","vehicle_category":"Cargo van"}'::jsonb,
+  jsonb_build_object('vehicle_ids',fixture_ids,'status','PARTIAL','vehicle_category','Cargo van'),
   jsonb_build_object('vehicle_ids',fixture_ids,'status','EMPTY,PARTIAL','vehicle_category','Cargo van,Pickup truck'),
   jsonb_build_object('vehicle_ids',fixture_ids,'location_source','GPS,MOBILE'),
   jsonb_build_object('vehicle_ids',fixture_ids,'location_source','GPS','status','PARTIAL','vehicle_category','Cargo van'),

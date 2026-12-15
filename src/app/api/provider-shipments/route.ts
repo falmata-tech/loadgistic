@@ -8,7 +8,7 @@ export const runtime='nodejs';
 
 export async function POST(request:NextRequest){
   const user=await getCurrentUser();
-  if(!user)return NextResponse.json({error:'Log in to start Tracking.'},{status:401});
+  if(!user)return NextResponse.json({error:'Sign in to start Tracking.'},{status:401});
   const form=await request.formData();
   const passingPlaceRef=text(form,'passingPlaceRef');
   if(text(form,'passing')&&!passingPlaceRef){

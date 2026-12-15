@@ -8,6 +8,16 @@ read the current accepted spec before applying a lesson.
 
 ## Mistakes to check before repeating work
 
+December 12 local SQL transport: the example refresh reached its final summary
+but remained `idle in transaction / ClientRead` before COMMIT, with no database
+blocker. Its stdin ended at `commit;` without a newline. Terminate only the
+verified owned session, confirm the generation audit is absent and the
+transaction rolled back, then retry the same guarded operation. The local
+writer now ends its input with a newline and explicit psql quit, bounds the
+child to 180 seconds, and limits idle transactions to 30 seconds. The corrected
+refresh and independent postapply guards completed. Never treat an empty log
+or completed summary as proof that a transaction committed.
+
 December 7 fixture cleanup: a retryable Auth SDK error concealed PostgreSQL
 `23503` on `driver_permissions.updated_by`. Read the actual remaining identities,
 foreign keys and provider error before retrying. Delete an exactly owned

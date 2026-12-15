@@ -6,6 +6,7 @@ import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
 import {preferredCoverageGroupLabel} from '../../../../src/lib/capacity-coverage-label.js';
 import {CapacityDocumentGroups,CapacityTruckContact,CapacityTruckDetails} from './capacity-truck-details';
 import {MapCalloutViewport,MarkerCallout,useCalloutViewport} from './marker-callout';
+import {MapClusterPeek} from './map-cluster-peek';
 import {TruckAuthorityBadges} from './truck-authority';
 import {capacityMatchMessages} from '../../../../src/lib/capacity-offer-decision.js';
 import {PartialLoadWarning} from './partial-load-warning';
@@ -68,6 +69,9 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const fitted=useRef(false),signature=useRef('');
  const showingSelection=Boolean(selected);
  const sideInspection=showingSelection&&workspaceWidth>=730;
+ const compactClusterPicker=workspaceWidth<730;
+ const clusterPeekOpen=compactClusterPicker&&Boolean(picker&&!picker.expanded&&!picker.showList&&!selected);
+ const clusterListOpen=Boolean(picker&&(picker.showList||(!compactClusterPicker&&!picker.expanded)));
  const inspectionWidth=Math.min(440,Math.round(workspaceWidth*.43));
  const {focused:mapFocused,size:mapSize}=callouts.value;
  const visibleQuery=useRef<ReturnType<typeof createVisibleQuery<VisiblePoint[]>>|null>(null);
@@ -221,11 +225,17 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
     setPicker(null);
     camera.current?.easeTo({center:point.coordinate,zoom:result.nextZoom,duration:350});
    }else{
-    setPicker({label:clusterLabel(status,point.count,point.mine),vehicles:result.vehicles,expanded:result.layout,showList:!result.layout});
+    if(compactClusterPicker&&!result.layout)setLegendOpen(false);
+    setPicker({label:clusterLabel(status,point.count,point.mine),vehicles:result.vehicles,expanded:result.layout,showList:false});
    }
   },failed);
  };
- const closeClusterPicker=()=>setPicker(previous=>previous?.expanded?{...previous,showList:false}:null);
+ const closeClusterPicker=()=>setPicker(previous=>previous&&(previous.expanded||compactClusterPicker)?{...previous,showList:false}:null);
+ useEffect(()=>{
+  if(!mapFocused||!clusterPeekOpen)return;
+  const listener=BackHandler.addEventListener('hardwareBackPress',()=>{setPicker(null);return true;});
+  return ()=>listener.remove();
+ },[mapFocused,clusterPeekOpen]);
  const observeView=(view:Pick<ViewState,'center'|'zoom'|'bearing'|'pitch'>,userInteraction:boolean)=>{
   const previous=latestView.current;
   if(view.zoom!==previous.zoom||view.bearing!==previous.bearing||view.pitch!==previous.pitch||view.center[0]!==previous.center[0]||view.center[1]!==previous.center[1]){
@@ -322,7 +332,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const compactPhoneSheet=!sideInspection&&(currentRoute||activeKind==='location'||activeKind==='regular'||activeKind==='preferred'||activeKind==='planned');
  const detail=selected&&active?<View accessibilityViewIsModal={!sideInspection} style={[styles.infoCard,sideInspection?styles.sideDetail:styles.sheet,!sideInspection&&(compactPhoneSheet?styles.compactSheet:styles.fullSheet)]}><View style={styles.infoHeader}>
   {(backChoice||sideInspection)&&<Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={closeInspection} style={styles.close}><AppIcon name="back" size={20} color={palette.bluePressed}/></Pressable>}
-  <View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:choiceColor(active.kind,active.index)}]}/><View style={styles.controlCopy}><Text accessibilityRole="header" style={styles.inspectionTitle}>{active.kind==='leg'&&plannedChoices.length>1?t('Scheduled trip {number}',{number:(paths[active.index]?.routeIndex??0)+1}):t(label(active.kind))}</Text>{!sideInspection&&<Text style={styles.tripMeta}>{selected.truck}</Text>}</View></View>
+  <View style={styles.infoHeading}><View style={[styles.infoAccent,{backgroundColor:choiceColor(active.kind,active.index)}]}/><View style={styles.controlCopy}><Text accessibilityRole="header" style={styles.inspectionTitle}>{active.kind==='leg'&&plannedChoices.length>1?t('Planned route {number}',{number:(paths[active.index]?.routeIndex??0)+1}):t(label(active.kind))}</Text>{!sideInspection&&<Text style={styles.tripMeta}>{selected.truck}</Text>}</View></View>
   {!sideInspection&&<Pressable accessibilityRole="button" accessibilityLabel={t('Close map signal details')} onPress={()=>setInfo(null)} style={styles.close}><AppIcon name="close" size={20} color={palette.ink}/></Pressable>}
  </View><ScrollView key={active.key} style={compactPhoneSheet?styles.compactInspectionBody:styles.inspectionBody} contentContainerStyle={currentRoute?styles.currentInspectionContent:styles.inspectionContent} nestedScrollEnabled keyboardShouldPersistTaps="handled">
  {active.kind==='planned'?<View testID="planned-routes-list" style={styles.tripList}>{plannedChoices.map(choice=>{
@@ -401,7 +411,7 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
   const index=path.routeIndex??0,point=plannedRouteBadge(path.points,index,zoom);
   if(!point)return null;
   const {number,color}=capacityRouteStyle('leg',index);
-  return <Marker key={path.key} id={'trip-number-'+index} lngLat={point} onPress={()=>setInfo({id:selectedIdentity!,kind:'leg',key:path.key})}><View accessible accessibilityLabel={t('Scheduled trip {number}',{number})} style={[styles.routeBadge,{borderColor:color}]}><Text style={[styles.routeBadgeText,{color}]}>{number}</Text></View></Marker>;
+  return <Marker key={path.key} id={'trip-number-'+index} lngLat={point} onPress={()=>setInfo({id:selectedIdentity!,kind:'leg',key:path.key})}><View accessible accessibilityLabel={t('Planned route {number}',{number})} style={[styles.routeBadge,{borderColor:color}]}><Text style={[styles.routeBadgeText,{color}]}>{number}</Text></View></Marker>;
  })}
  {capacityStatuses.map(status=><GeoJSONSource key={status} ref={sources[status]} id={capacitySourceIds[status]} data={data[status]} cluster clusterRadius={64} clusterMaxZoom={MAX_CAPACITY_ZOOM} maxzoom={MAX_CAPACITY_ZOOM+1}>
  <Layer id={capacityLayerIds(status)[0]} type="circle" layout={{visibility:selected?'none':'visible'}} filter={['has','point_count']} paint={{'circle-radius':29,'circle-opacity':0}}/>
@@ -468,8 +478,10 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  {picker?.expanded&&!selected&&<Pressable accessibilityRole="button" accessibilityLabel={picker.label+' · '+t('List')} onPress={()=>setPicker({...picker,showList:true})} style={[styles.clusterListButton,{top:topInset+4}]}>
   <Text style={styles.mapKeyTitle}>{t('List')} · {picker.vehicles.length}</Text>
  </Pressable>}
+ {picker&&clusterPeekOpen&&<MapClusterPeek title={picker.label} bottom={bottomInset+56}
+  onOpen={()=>setPicker({...picker,showList:true})} onClose={()=>setPicker(null)}/>}
  {!!error&&<Text accessibilityRole="alert" style={[styles.error,{top:topInset+(selected?50:0)}]}>{error}</Text>}
- {picker?.showList&&!selected&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeClusterPicker}>
+ {picker&&clusterListOpen&&!selected&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeClusterPicker}>
   <View style={styles.modalBackdrop}>
    <Pressable accessibilityRole="button" accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={closeClusterPicker}/>
    <View pointerEvents="box-none" style={[styles.modalPosition,pickerFrame]}>

@@ -14,6 +14,7 @@ const rows=[
  ['Loading sharing…','የማጋራት መረጃ እየተጫነ ነው…','Odeeffannoo qooddannaa feʼaa jira…'],
  ['Loading your workspaces','የሥራ ቦታዎችዎ እየተጫኑ ናቸው','Bakka hojii keessan feʼaa jira'],
  ['No map or shipment access','ካርታና ጭነት ማየት አይችልም','Kaartaa yookaan feʼumsa ilaaluu hin dandaʼu'],
+ ['No workspace available for sharing.','ለማጋራት የሚገኝ የሥራ ቦታ የለም።','Iddoon hojii qooduuf jiru hin jiru.'],
  ['No viewers added.','እስካሁን ተከታታይ አልተጨመረም።','Namni hordofu hin dabalamiin.'],
  ['Create or join a shipper or broker team from Account.','ከመለያዎ የጭነት ላኪ ወይም ደላላ ቡድን ይፍጠሩ ወይም ይቀላቀሉ።','Herrega kee irraa garee abbaa feʼumsaa ykn daldalaa giddu-galeessaa uumi yookaan itti makami.'],
  ['Permitted team members can see the route and status. Only staff you select can see vehicle location.','ፈቃድ ያላቸው የቡድን አባላት መስመሩንና ሁኔታውን ማየት ይችላሉ። የመኪናውን ቦታ የሚያዩት እርስዎ የመረጧቸው ሠራተኞች ብቻ ናቸው።','Miseensonni garee hayyama qaban karaa fi haala feʼumsaa ni argu. Bakka konkolaataa kan argu hojjettoota isin filattan qofa.'],
@@ -32,7 +33,7 @@ const rows=[
  ['Viewers can follow the route and shipment status. Vehicle location stays private.','ተከታታዮች የጭነቱን መስመርና ሁኔታ ማየት ይችላሉ። የመኪናው ቦታ በግል ይቀራል።','Namoonni hordofan karaa fi haala feʼumsaa ni argu. Bakki konkolaataa dhuunfaa taʼee hafa.']
 ] as const;
 
-export const businessFollowupMessages:Record<Locale,Messages>={en:{},so:{},am:{},om:{}};
+export const businessFollowupMessages:Record<Locale,Messages>={en:{},so:{'No workspace available for sharing.':'Ma jiro goob shaqo oo la wadaagi karo.'},am:{},om:{}};
 for(const [key,am,om] of rows){
  businessFollowupMessages.am[key]=am;
  businessFollowupMessages.om[key]=om;

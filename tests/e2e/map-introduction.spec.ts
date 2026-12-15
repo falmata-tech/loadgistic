@@ -67,6 +67,6 @@ test('server response contains the introduction and search metadata before JavaS
   await expect(page.locator('.market-introduction p')).toHaveCount(1);
   await expect(page.locator('.market-introduction p')).toHaveText(capacityIntroduction.webDescription);
   await expect(page).toHaveTitle(capacityIntroduction.title+' | Loadgistic');
-  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',capacityIntroduction.webDescription);
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content',capacityIntroduction.searchDescription);
  }finally{await context.close();}
 });

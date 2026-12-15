@@ -1,4 +1,4 @@
-import {independentOperatingModel} from '../independent-driver.js';
+import {transporterKind} from '../transporter-kind.js';
 import {managedBusinessContext,mobileBusinessContext} from '../identity/business-context.js';
 export function mobileBearer(header) {
   if (typeof header !== 'string' || header.length > 8192) return null;
@@ -21,6 +21,6 @@ export function mobileIdentity(user) {
     providerAccountName:user.provider_account_name || null,
     organizationName: user.organization_name || null,
     businessName: user.provider_business_name || null,
-    operatingModel: independentOperatingModel(user.provider_operating_model) || null,
+    operatingModel: user.provider_operating_model==='COMPANY_DRIVER'?'COMPANY_DRIVER':transporterKind(user.provider_operating_model),
     hideExamples:user.hide_examples===true,...mobileBusinessContext(user) };
 }

@@ -25,16 +25,20 @@ export function trackingMarkerContent(configuration:string|undefined,source:unkn
 
 function FitShipment({route,location}:{route:TrackingRoutePoint[];location:TrackingReportedLocation|null}){
   const map=useMap();
+  // Polling returns new record objects even when the map geometry is unchanged.
+  // Preserve the reader's pan/zoom until a route, position or radius really changes.
+  const geometry=JSON.stringify({route:route.map(point=>point.coordinate),location:location?[...location.coordinate,location.radiusKm]:null});
   React.useEffect(()=>{
+    const points=JSON.parse(geometry) as {route:[number,number][];location:[number,number,number]|null};
     const fit=()=>{
       map.invalidateSize({animate:false,pan:false});
-      const bounds=L.latLngBounds(route.map(point=>[point.coordinate[1],point.coordinate[0]]));
-      if(location)bounds.extend(L.latLng(location.coordinate[1],location.coordinate[0]).toBounds(location.radiusKm*2000));
+      const bounds=L.latLngBounds(points.route.map(point=>[point[1],point[0]]));
+      if(points.location)bounds.extend(L.latLng(points.location[1],points.location[0]).toBounds(points.location[2]*2000));
       if(bounds.isValid())map.fitBounds(bounds.pad(.12),{animate:false,maxZoom:10,paddingTopLeft:[32,130],paddingBottomRight:[32,110]});
     };
     const host=map.getContainer(),observer=new ResizeObserver(fit);observer.observe(host);fit();
     return()=>observer.disconnect();
-  },[route,location,map]);
+  },[geometry,map]);
   return null;
 }
 

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {mutationOriginAllowed} from '../src/lib/origin.js';
+import {LOCALE_COOKIE} from '../src/lib/i18n/core.js';
+import * as marketingRouting from '../src/lib/i18n/marketing-routing.js';
 
 function load(file,ports){
  const source=readFileSync(new URL('../'+file,import.meta.url),'utf8');
@@ -65,6 +67,7 @@ test('only exact origin-validated POST logout bypasses session refresh; every ot
  const middleware=load('src/middleware.ts',{
   'next/server.js':{NextResponse:{next:()=>({bypass:true}),json:(body,{status})=>({body,status})}},
   '@/lib/origin.js':{mutationOriginAllowed},'@/lib/retired-demand':{retiredDemandResponse:()=>({retired:true})},
+  '@/lib/i18n/core.js':{LOCALE_COOKIE},'@/lib/i18n/marketing-routing.js':marketingRouting,
   '@/lib/supabase/session-middleware':{refreshSupabaseSession:async()=>{refreshes++;return{refreshed:true};}}
  }).middleware;
  const request=(method,path,origin='https://loadgistic.com')=>({method,url:'https://loadgistic.com'+path,nextUrl:{pathname:path},headers:new Headers({origin})});

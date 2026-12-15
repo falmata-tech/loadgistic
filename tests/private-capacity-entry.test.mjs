@@ -7,7 +7,7 @@ import {CAPACITY_FILTER_CHOICES,capacityFilterRecord} from '../src/lib/capacity-
 import {privatePhotoFilterValues} from '../src/lib/business-capacity/photo-filter.js';
 import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import {capacityIntroduction} from '../src/lib/platform-copy.js';
-import {PUBLIC_SITE_ORIGIN,publicPageMetadata} from '../src/lib/seo.js';
+import {PUBLIC_SITE_ORIGIN,publicPageMetadata,legacyDispatchQuery,isDispatchQuery} from '../src/lib/seo.js';
 import {managePartnersHref} from '../src/lib/partner-workspace.js';
 
 const node=(type,props)=>({type,props:props||{}});
@@ -21,11 +21,12 @@ function load(file,ports){
 function page(user){
  const calls=[];const feed={items:[],hasMore:false,nextCursor:null,pageSize:14};
  const module=load('src/app/(market)/page.tsx',{
-  ...networkReturn,managePartnersHref,BusinessDocuments:'BusinessDocuments',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
+  ...networkReturn,PracticeEntry:'PracticeEntry',managePartnersHref,BusinessDocuments:'BusinessDocuments',TransporterDirectory:'Directory',Text:'Text',Localized:'Localized',Link:'Link',InviteTransporter:'InviteTransporter',PublicHeader:'PublicHeader',PublicSiteIdentity:'PublicSiteIdentity',PublicCapacityFeed:'PublicCapacityFeed',PrivateCapacityEntry:'PrivateCapacityEntry',
   getCurrentUser:async()=>user,getPrivateCapacityEntryUser:async()=>user,getWorkspaceAccess:async()=>({granted:true}),CAPACITY_FILTER_CHOICES,capacityFilterRecord,privatePhotoFilterValues,profileVehicleNumber,
   capacityIntroduction,redirect:path=>{calls.push(['redirect',path]);throw Error('REDIRECT:'+path);},
   listPublicCapacityCursor:async(...args)=>{calls.push(['public',...args]);return feed;},
-  listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata
+  listBusinessCapacity:async(...args)=>{calls.push(['private',...args]);return feed;},publicPageMetadata,legacyDispatchQuery,isDispatchQuery,
+  marketingMetadataCopy:async(title,description)=>({locale:'en',title,description})
  });return{module,calls};
 }
 
@@ -45,19 +46,19 @@ test('network tab metadata uses the relevant copy and reserves public search and
  const h=page(null);
  const discovery=await h.module.generateMetadata({searchParams:Promise.resolve({view:'directory'})});
  assert.equal(discovery.title.absolute,capacityIntroduction.title+' | Loadgistic');
- assert.equal(discovery.description,capacityIntroduction.webDescription);
+ assert.equal(discovery.description,capacityIntroduction.searchDescription);
  assert.equal(discovery.alternates.canonical,PUBLIC_SITE_ORIGIN+'/');
  assert.equal(discovery.openGraph.title,discovery.title.absolute);
  assert.equal(discovery.openGraph.description,discovery.description);
  assert.equal(discovery.twitter.title,discovery.title.absolute);
- for(const view of ['private','example']){
-  const dispatch=await h.module.generateMetadata({searchParams:Promise.resolve({view,email:'PRIVATE_EMAIL'})});
+ for(const query of [{view:'private'},{view:'example'},{vehicle:'LG-VEH-O01'},{provider:'some-provider'},{status:'EMPTY'}]){
+  const dispatch=await h.module.generateMetadata({searchParams:Promise.resolve({...query,email:'PRIVATE_EMAIL'})});
   assert.equal(dispatch.title.absolute,capacityIntroduction.privatePreviewTitle+' | Loadgistic');
   assert.equal(dispatch.description,capacityIntroduction.privatePreviewDescription);
   assert.equal(dispatch.robots.index,false);
   assert.equal(dispatch.alternates.canonical,null);
-  assert.equal(dispatch.openGraph,undefined);
-  assert.equal(dispatch.twitter,undefined);
+  assert.equal(dispatch.openGraph,null);
+  assert.equal(dispatch.twitter,null);
   assert.doesNotMatch(JSON.stringify(dispatch),/PRIVATE_EMAIL/);
  }
 });

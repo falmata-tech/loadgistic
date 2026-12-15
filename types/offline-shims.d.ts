@@ -18,7 +18,7 @@ declare module 'next/navigation' {
   export function useSearchParams(): Readonly<URLSearchParams>;
   export function useRouter(): { back():void; push(path:string):void; replace(path:string):void; refresh():void };
 }
-declare module 'next/headers' { export function cookies(): Promise<any>; }
+declare module 'next/headers' { export function cookies(): Promise<any>; export function headers(): Promise<Omit<Headers,'append'|'delete'|'set'>>; }
 declare module 'next/server' {
   export class NextRequest { url: string; method: string; headers: { get(name: string): string | null }; formData(): Promise<FormData>; }
   export class NextResponse {

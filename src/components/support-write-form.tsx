@@ -5,8 +5,8 @@ import {Send} from 'lucide-react';
 import {browserRequest} from '@/lib/browser-request';
 import {FeedbackText,Text} from './localization';
 
-export function SupportWriteForm({action,children,className,checkHref,attachment=false,sequence=0}:{
-  action:string;children:React.ReactNode;className:string;checkHref:string;attachment?:boolean;sequence?:number|null;
+export function SupportWriteForm({action,children,className,checkHref,attachment=false}:{
+  action:string;children:React.ReactNode;className:string;checkHref:string;attachment?:boolean;
 }){
   const lock=React.useRef(false);
   const [pending,setPending]=React.useState(false);
@@ -16,38 +16,31 @@ export function SupportWriteForm({action,children,className,checkHref,attachment
   const [checking,setChecking]=React.useState(false);
   const [closed,setClosed]=React.useState(false);
   const [existing,setExisting]=React.useState('');
-  const attempt=React.useRef(null as {sequence:number|null;body:string;file:string|null;page:string|null;category:string|null}|null);
+  const submittedPage=React.useRef('');
   const feedback=React.useRef(null as HTMLDivElement|null);
   React.useEffect(()=>{
     if(error||uncertain)feedback.current?.scrollIntoView({block:'center'});
   },[error,uncertain]);
 
-  function open(destination:string){
+  function supportDestination(destination:string){
     const target=new URL(destination,window.location.origin);
     if(target.origin!==window.location.origin||target.pathname!=='/app/support'&&!/^\/support\/[a-f0-9-]{36}$/i.test(target.pathname))throw Error('SUPPORT_DESTINATION_INVALID');
-    window.location.replace(target.toString());
+    return target.toString();
   }
 
   async function reconcile(){
-    const sent=attempt.current;
-    if(!sent||lock.current)return;
+    if(lock.current)return;
     lock.current=true;
     setChecking(true);
     setError('');
     setChecked(false);
     try{
       const url=new URL(action,window.location.origin);
-      if(!attachment&&sent.page)url.searchParams.set('page',sent.page);
-      const {response,data}=await browserRequest<{destination?:string|null;body?:string|null;category?:string|null;open?:boolean;messages?:Array<{sequence:number;body:string;file:string|null}>}>(url.pathname+url.search,{cache:'no-store'});
+      if(!attachment&&submittedPage.current)url.searchParams.set('page',submittedPage.current);
+      const {response,data}=await browserRequest<{destination?:string|null;open?:boolean;messages?:unknown[]}>(url.pathname+url.search,{cache:'no-store'});
       if(!response.ok)throw Error('SUPPORT_READ_UNAVAILABLE');
-      const baseline=sent.sequence;
-      const matched=attachment?baseline!==null&&data.messages?.some(message=>message.sequence>baseline&&message.body===sent.body&&message.file===sent.file):data.body===sent.body&&data.category===sent.category;
-      if(data.destination&&matched){
-        open(data.destination);
-        return;
-      }
       if(attachment&&!Array.isArray(data.messages))throw Error('SUPPORT_READ_UNAVAILABLE');
-      if(!attachment&&data.destination)setExisting(data.destination);
+      if(!attachment&&data.destination)setExisting(supportDestination(data.destination));
       setClosed(data.open===false);
       setChecked(true);
     }catch{setError('Could not check Support. Try again.');}
@@ -59,9 +52,7 @@ export function SupportWriteForm({action,children,className,checkHref,attachment
     event.preventDefault();
     if(lock.current||uncertain)return;
     const body=new FormData(event.currentTarget);
-    const file=body.get('file');
-    const filename=file instanceof File&&file.size?file.name.replace(/[^a-zA-Z0-9._ -]/g,'_').slice(0,160)||'attachment':null;
-    attempt.current={sequence,body:String(body.get('body')||'').trim(),file:filename,page:body.get('page')?.toString()||null,category:body.get('category')?.toString()||null};
+    submittedPage.current=body.get('page')?.toString()||'';
     lock.current=true;
     setPending(true);
     setError('');
@@ -70,10 +61,10 @@ export function SupportWriteForm({action,children,className,checkHref,attachment
         method:'POST',headers:{accept:'application/json'},body,
       },attachment?45000:20000);
       if(response.ok&&data.ok===true&&data.destination){
-        open(data.destination);
+        window.location.replace(supportDestination(data.destination));
         return;
       }
-      if(response.ok||response.status>=500)throw Error('SUPPORT_SEND_UNCONFIRMED');
+      if(response.ok||response.status===408||response.status>=500)throw Error('SUPPORT_SEND_UNCONFIRMED');
       setError(data.error||'Could not complete this request. Please try again.');
     }catch{
       setUncertain(true);
@@ -87,7 +78,7 @@ export function SupportWriteForm({action,children,className,checkHref,attachment
     {error&&!uncertain?<div className="alert error" style={{gridColumn:'1 / -1'}} ref={feedback} role="alert"><FeedbackText message={error} fallback="Could not complete this request. Please try again."/></div>:null}
     {!uncertain?<button className="button icon-button-label" disabled={pending}><Send aria-hidden="true"/><Text message={pending?'Sending…':attachment?'Send':'Send to support'}/></button>:null}
     {uncertain?<div className="alert error stack" style={{gridColumn:'1 / -1'}} ref={feedback} role="alert">
-      <p><Text message={closed?'This support conversation is closed.':existing?'Your current support conversation is already open.':checked?'No matching message was found. Your draft is still here.':'We could not confirm whether your message was sent. Check Support before sending it again.'}/></p>
+      <p><Text message={closed?'This support conversation is closed.':existing?'Your current support conversation is already open.':checked?'Could not confirm the update. Check the chat before trying again.':'We could not confirm whether your message was sent. Check Support before sending it again.'}/></p>
       {error?<p><FeedbackText message={error} fallback="Could not complete this request. Please try again."/></p>:null}
       <div className="button-row">
         {!closed&&!checked?<button type="button" className="button secondary small" onClick={()=>void reconcile()} disabled={checking}><Text message={checking?'Checking…':'Check for saved message'}/></button>:null}

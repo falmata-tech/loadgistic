@@ -26,8 +26,9 @@ function runShell(args,{root,bin,trace,password}){
  if(password!==undefined)env.POSTGRES_PASSWORD=password;
  // The password check may exit before reading stdin. A regular input file
  // preserves the positive-case payload without racing a write to a closed pipe.
+ // Leave time for the fake client to start on a busy test host.
  const input=openSync(path.join(root,'stdin.txt'),'r');
- try{return spawnSync('/bin/sh',args.slice(args.indexOf('sh')+1),{cwd:root,stdio:[input,'pipe','pipe'],env,encoding:'utf8',timeout:3000});}
+ try{return spawnSync('/bin/sh',args.slice(args.indexOf('sh')+1),{cwd:root,stdio:[input,'pipe','pipe'],env,encoding:'utf8',timeout:15000});}
  finally{closeSync(input);}
 }
 

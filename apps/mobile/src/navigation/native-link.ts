@@ -9,7 +9,7 @@ const unavailable = '/link-unavailable';
 const simpleRoutes = new Set(['/', '/account', '/account-details', '/account-settings', '/account-security',
   '/driver-photo', '/fleet', '/manage-capacity', '/shipments', '/network',
   '/regular-service', '/support', '/billing', '/documents', '/profile',
-  '/featured', '/visitor-tracking', '/about', '/privacy', '/delete-account', '/review-access', '/workspaces', '/link-unavailable']);
+  '/featured', '/visitor-tracking', '/about', '/privacy', '/delete-account', '/review-access', '/workspaces', '/practice', '/link-unavailable']);
 const recordRoutes = new Set(['/shipment-detail', '/shipment-manage', '/visitor-shipment', '/support-chat']);
 const uuid=customerLinkUuid;
 const workspaceAliases=new Map([
@@ -22,6 +22,11 @@ const recordAliases=new Map([
 
 function customerWebsiteLink(route:string,params:URLSearchParams){
  if(route==='/app/home')return params.size?unavailable:'/account';
+ if(route==='/app/practice'){
+  const from=params.get('from');
+  if(params.size>1||(params.size===1&&!['dispatch','driver','fleet','tracking'].includes(from||'')))return unavailable;
+  return customerAppLinkHref('/account','/practice');
+ }
  if(route==='/app/support'){
   if(!params.size)return customerAppLinkHref('/account','/support');
   if(params.size===1&&params.has('conversation'))return customerAppLinkHref('/account','/support-chat?'+new URLSearchParams({id:params.get('conversation')!}));
@@ -33,10 +38,15 @@ function customerWebsiteLink(route:string,params:URLSearchParams){
  }
  const alias=workspaceAliases.get(route);
  if(alias)return customerAppLinkHref('/account',alias+(params.size?'?'+params:''));
- const lastSlash=route.lastIndexOf('/'),record=recordAliases.get(route.slice(0,lastSlash));
+ const lastSlash=route.lastIndexOf('/'),parent=route.slice(0,lastSlash),id=route.slice(lastSlash+1);
+ if(parent==='/app/tracking'){
+  if(params.size||!uuid.test(id))return unavailable;
+  return customerAppLinkHref('/account','/tracking-update?'+new URLSearchParams({sessionId:id}));
+ }
+ const record=recordAliases.get(parent);
  if(!record)return '';
- if(!uuid.test(route.slice(lastSlash+1))||params.has('id'))return unavailable;
- params.set('id',route.slice(lastSlash+1));
+ if(!uuid.test(id)||params.has('id'))return unavailable;
+ params.set('id',id);
  return customerAppLinkHref('/account',record+'?'+params);
 }
 

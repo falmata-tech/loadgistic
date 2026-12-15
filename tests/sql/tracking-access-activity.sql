@@ -67,7 +67,12 @@ begin
  perform pg_temp.activity_denied(format('select tracking_access_activity(%L,%L,null,null)',admin_id,pending_id),'NOT_FOUND');
  perform revoke_tracking_session_link(owner_id,pending_id,admin_link);
  enterprise_workspace:=(business_workspace_create(owner_id,jsonb_build_object('name','Activity enterprise fixture',
-  'handle','activity-shipper-'||left(owner_id::text,12),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','activity-shipper-'||left(owner_id::text,12),'kind','BROKER'))->>'id')::uuid;
+ -- Keep existing enterprise access/evidence coverage without exposing retired signup.
+ update business_workspaces b set kind='SHIPPER'
+  where b.id=enterprise_workspace and b.handle='activity-shipper-'||left(owner_id::text,12)
+   and business_workspace_permission(owner_id,b.id,'OWNER');
+ if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=owner_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

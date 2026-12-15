@@ -6,6 +6,7 @@ import Link from 'next/link';
 import {Languages} from 'lucide-react';
 import {LANGUAGES,LOCALE_COOKIE,supportedLocale,translateMessage,translateFeedback} from '@/lib/i18n/core.js';
 import {loadMessages} from '@/lib/i18n/catalogs';
+import {marketingLanguagePath,marketingLocalePage} from '@/lib/i18n/marketing-routing.js';
 import type {Locale,Messages} from '@/lib/i18n/catalogs';
 
 type Values=Record<string,string|number>;
@@ -21,6 +22,8 @@ export function LanguageProvider({locale:initialLocale,messages:initialMessages,
     try{const messages=await loadMessages(locale);if(version!==request.current)return;
       document.cookie=`${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol==='https:'?'; Secure':''}`;
       setState({locale,messages});
+      const marketing=marketingLocalePage(location.pathname);
+      if(marketing&&marketing.locale!==locale)location.replace(marketingLanguagePath(marketing.path,locale)+location.search+location.hash);
     }finally{if(version===request.current)setBusy(false);}
   }
   return <LanguageContext.Provider value={{...state,busy,setLocale}}>{children}</LanguageContext.Provider>;

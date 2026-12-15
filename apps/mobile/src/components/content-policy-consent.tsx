@@ -1,13 +1,71 @@
-import {useEffect,useRef,useState} from 'react';
-import {Modal,Pressable,ScrollView,Text,View} from 'react-native';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
-import {Button,Copy,ErrorText,Title,palette} from './ui';
+import {Button,ErrorText,LoadingSpinner,palette} from './ui';
 import {ExternalButton} from './public-details';
 import {contentConsentForActor} from '../../../../src/lib/privacy/content-policy-intent.js';
-export function ContentPolicyConsent(){
- const account=useAccount(),{t}=useLanguage(),actor=account.session?.user.id,[required,setRequired]=useState(false),[intent,setIntent]=useState<{actorId?:string;checked:boolean}|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),epoch=useRef(0),checked=contentConsentForActor(intent,actor);
- useEffect(()=>{const operationEpoch=epoch,version=++operationEpoch.current;if(!actor)return;const request=account.request;void request('/api/mobile/account/policy').then(data=>{if(version!==operationEpoch.current)return;const value=data as {accepted:boolean};setIntent(null);setRequired(value.accepted!==true);setError('');}).catch(()=>{if(version===operationEpoch.current){setRequired(true);setError('The terms could not be loaded. Try again.');}});return()=>{operationEpoch.current++;};},[actor,account.request]);
- const accept=async()=>{if(busy||!checked)return;const version=epoch.current;setBusy(true);setError('');try{const data=await account.request('/api/mobile/account/policy',{version:'2026-10-09',accepted:true,actorId:actor}) as {accepted:boolean};if(!data.accepted)throw Error();if(version===epoch.current)setRequired(false);}catch{if(version===epoch.current)setError('The terms could not be accepted. Try again.');}finally{setBusy(false);}};
- return <Modal visible={Boolean(actor&&required)} transparent animationType="fade" onRequestClose={()=>undefined}><View style={{flex:1,backgroundColor:'rgba(23,44,70,.3)',padding:20,justifyContent:'center'}}><ScrollView accessibilityViewIsModal style={{maxWidth:480,width:'100%',maxHeight:'90%',flexGrow:0,alignSelf:'center',backgroundColor:'#fff',borderRadius:18}} contentContainerStyle={{padding:20,gap:14}}><Title message="Before you share"/><Copy message="Share accurate information you have permission to use. Do not post fraud, threats, harassment, hate, sexual content or anyone's private information without permission."/><Copy message="People can report content or block a transporter. Our team reviews reports and can remove content or restrict accounts."/><ExternalButton label={t('Terms')} url="https://loadgistic.com/terms"/><ExternalButton label={t('Privacy')} url="https://loadgistic.com/privacy"/><Pressable accessibilityRole="checkbox" aria-checked={checked} accessibilityState={{checked,disabled:busy}} disabled={busy} onPress={()=>setIntent({actorId:actor,checked:!checked})} style={{minHeight:48,flexDirection:'row',gap:10,alignItems:'center'}}><Text style={{fontSize:22,color:palette.blue}}>{checked?'☑':'☐'}</Text><Text style={{color:palette.ink,flex:1,lineHeight:22}}>{t('I agree to the Terms and content rules.')}</Text></Pressable><ErrorText message={error}/><Button message="Accept and continue" disabled={!checked} busy={busy} onPress={()=>void accept()}/><Button secondary message="Sign out" disabled={busy} onPress={()=>{void account.signOut().catch(()=>setError('Could not confirm sign out. Please try again.'));}}/><ExternalButton label={t('Delete account and data')} url="https://loadgistic.com/delete-account"/></ScrollView></View></Modal>;
+
+const policyVersion='2026-10-09';
+type PolicyState={actorId:string;status:'LOADING'|'FAILED'|'REQUIRED'|'ACCEPTED';error:string};
+type Flight={actorId:string;version:number;kind:'LOAD'|'SAVE'};
+function validPolicy(value:unknown,actorId:string):value is {actorId:string;version:string;accepted:boolean}{
+ return Boolean(value&&typeof value==='object'&&'actorId' in value&&value.actorId===actorId&&'version' in value&&value.version===policyVersion&&'accepted' in value&&typeof value.accepted==='boolean');
 }
+export function ContentPolicyConsent(){
+ const account=useAccount(),{t}=useLanguage(),actor=account.session?.user.id;
+ const [policy,setPolicy]=useState<PolicyState|null>(null),[intent,setIntent]=useState<{actorId?:string;checked:boolean}|null>(null),[pending,setPending]=useState<Flight|null>(null);
+ const epoch=useRef(0),flight=useRef<Flight|null>(null),currentActor=useRef(actor);
+ const currentPolicy=policy&&policy.actorId===actor?policy:null;
+ const status=currentPolicy?.status||'LOADING',error=currentPolicy?.error||'',checked=contentConsentForActor(intent,actor),saving=Boolean(actor&&pending?.actorId===actor&&pending.kind==='SAVE');
+ const current=useCallback((operation:Flight)=>currentActor.current===operation.actorId&&epoch.current===operation.version,[]);
+ const request=account.request;
+ const load=useCallback(async()=>{
+  if(!actor||flight.current?.actorId===actor)return;
+  const operation:Flight={actorId:actor,version:++epoch.current,kind:'LOAD'};flight.current=operation;setPending(operation);setPolicy({actorId:actor,status:'LOADING',error:''});
+  try{
+   const data=await request('/api/mobile/account/policy');
+   if(!validPolicy(data,actor))throw Error('INVALID_POLICY_RESPONSE');
+   if(current(operation)){setIntent(null);setPolicy({actorId:actor,status:data.accepted?'ACCEPTED':'REQUIRED',error:''});}
+  }catch{if(current(operation))setPolicy({actorId:actor,status:'FAILED',error:'The terms could not be loaded. Try again.'});}
+  finally{if(current(operation)){flight.current=null;setPending(null);}}
+ },[actor,request,current]);
+ useEffect(()=>{
+  currentActor.current=actor;const operationEpoch=epoch,operationFlight=flight;let active=true;
+  void Promise.resolve().then(()=>{if(active)void load();});
+  return()=>{active=false;operationEpoch.current++;operationFlight.current=null;};
+ },[actor,load]);
+ async function accept(){
+  if(!actor||status!=='REQUIRED'||!checked||flight.current?.actorId===actor)return;
+  const operation:Flight={actorId:actor,version:++epoch.current,kind:'SAVE'};flight.current=operation;setPending(operation);setPolicy({actorId:actor,status:'REQUIRED',error:''});
+  try{
+   const data=await account.request('/api/mobile/account/policy',{version:policyVersion,accepted:true,actorId:actor});
+   if(!validPolicy(data,actor)||!data.accepted)throw Error('INVALID_POLICY_RESPONSE');
+   if(current(operation))setPolicy({actorId:actor,status:'ACCEPTED',error:''});
+  }catch{if(current(operation))setPolicy({actorId:actor,status:'REQUIRED',error:'The terms could not be accepted. Try again.'});}
+  finally{if(current(operation)){flight.current=null;setPending(null);}}
+ }
+ return <Modal visible={Boolean(actor&&status!=='ACCEPTED')} transparent animationType="fade" onRequestClose={()=>undefined}>
+  <View style={styles.backdrop}><ScrollView accessibilityViewIsModal style={styles.panel} contentContainerStyle={styles.content}>
+   <Text accessibilityRole="header" style={styles.title}>{t('Before you share')}</Text>
+   <Text style={styles.copy}>{t("Share accurate information you have permission to use. Do not post fraud, threats, harassment, hate, sexual content or anyone's private information without permission.")}</Text>
+   <Text style={styles.copy}>{t('People can report content or block a transporter. Our team reviews reports and can remove content or restrict accounts.')}</Text>
+   <View style={styles.links}><View style={styles.link}><ExternalButton label={t('Terms')} url="https://loadgistic.com/terms"/></View><View style={styles.link}><ExternalButton label={t('Privacy')} url="https://loadgistic.com/privacy"/></View></View>
+   {Boolean(actor)&&status==='LOADING'&&<LoadingSpinner accessibilityLabel="Loading…"/>}
+   <ErrorText message={error}/>
+   {status==='FAILED'&&<Button secondary compact message="Try again" onPress={()=>void load()}/>}
+   <Pressable accessibilityRole="checkbox" aria-checked={checked} accessibilityState={{checked,disabled:status!=='REQUIRED'||saving}} disabled={status!=='REQUIRED'||saving} onPress={()=>{if(status==='REQUIRED'&&!saving)setIntent({actorId:actor,checked:!checked});}} style={styles.consent}>
+    <Text style={styles.check}>{checked?'☑':'☐'}</Text><Text style={styles.consentText}>{t('I agree to the Terms and content rules.')}</Text>
+   </Pressable>
+   <Button compact message="Accept and continue" disabled={status!=='REQUIRED'||!checked} busy={saving} onPress={()=>void accept()}/>
+   <Button secondary compact message="Sign out" disabled={saving} onPress={()=>{const id=actor,version=epoch.current;void account.signOut().catch(()=>{if(id&&currentActor.current===id&&version===epoch.current)setPolicy({actorId:id,status:status==='REQUIRED'?'REQUIRED':'FAILED',error:'Could not confirm sign out. Please try again.'});});}}/>
+   <ExternalButton label={t('Delete account and data')} url="https://loadgistic.com/delete-account"/>
+  </ScrollView></View>
+ </Modal>;
+}
+const styles=StyleSheet.create({
+ backdrop:{flex:1,backgroundColor:'rgba(23,44,70,.3)',padding:16,justifyContent:'center'},
+ panel:{maxWidth:480,width:'100%',maxHeight:'94%',flexGrow:0,alignSelf:'center',backgroundColor:palette.surface,borderRadius:14},
+ content:{padding:16,gap:12},title:{fontSize:22,lineHeight:28,fontWeight:'800',color:palette.ink},copy:{fontSize:14,lineHeight:21,color:palette.muted},
+ links:{flexDirection:'row',gap:10},link:{flex:1,minWidth:0},consent:{minHeight:48,flexDirection:'row',gap:10,alignItems:'center'},check:{fontSize:22,color:palette.blue},consentText:{color:palette.ink,flex:1,fontSize:14,lineHeight:21},
+});

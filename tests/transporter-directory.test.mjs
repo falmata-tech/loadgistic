@@ -168,12 +168,16 @@ test('a basic provider can be found by handle without implying a published fleet
 });
 
 test('public discovery matches the provider and a single published service corridor',()=>{
- const owner={...fleet,company:false,providerDocuments:['IDENTITY','DRIVER_IDENTITY'],history:{brokers:1,deliveries:5},trucks:[flat]};
+ const owner={...fleet,company:false,operatingModel:'OWNER_OPERATOR',providerDocuments:['IDENTITY','DRIVER_IDENTITY'],history:{brokers:1,deliveries:5},trucks:[flat]};
  const company={...fleet,providerDocuments:['BUSINESS_LICENSE'],serviceRoutes:[[stop('North',0),stop('Central',1),stop('East',2)],[stop('West',3),stop('South',4)]],history:{brokers:5,deliveries:25}};
  const candidates=[owner,company];
  const matches=(fields,rows=candidates)=>filterDirectory(rows,{...emptyDirectoryFilters,...fields},'');
  assert.deepEqual(directoryProviderDocuments(owner),['National ID','Driving licence']);
- assert.equal(directoryProviderKind(owner),'Independent driver');
+ assert.equal(directoryProviderKind(owner),'Single Owner Operator');
+ const selfManaged={...owner,handle:'self-managed',operatingModel:'SELF_MANAGED_DRIVER'};
+ assert.deepEqual(directoryOptions([owner,selfManaged,company],'operator',emptyDirectoryFilters),['Multi Fleet Operator','Single Owner Operator','Self-Managed Driver']);
+ assert.deepEqual(matches({operator:'Single Owner Operator'},[owner,selfManaged]),[owner]);
+ assert.deepEqual(matches({operator:'Self-Managed Driver'},[owner,selfManaged]),[selfManaged]);
  assert.deepEqual(matches({operator:'Independent driver',accountProof:'National ID',brokers:'1+',deliveries:'5+'}),[owner]);
  assert.deepEqual(matches({operator:'Fleet operator',accountProof:'Business license',brokers:'5+',deliveries:'25+'}),[company]);
  assert.equal(matches({operator:'Self-managed driver'}).length,0);

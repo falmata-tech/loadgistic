@@ -76,6 +76,13 @@ test('one public shell gains account destinations after sign-in',()=>{
  assert.equal(accountHref(provider),'/app/more');
 });
 
+test('public locale pages keep their existing navigation selection',()=>{
+ assert.equal(activeSiteDestination('/browse/am',null),'capacity');
+ assert.equal(activeSiteDestination('/browse/om/about',null),'about');
+ assert.equal(activeSiteDestination('/browse/so/about',provider),'about');
+ assert.equal(activeSiteDestination('/browse/om/track',null),'');
+});
+
 test('shipper and broker teams reach their network and permitted tracking',()=>{
  const user={id:'shipper',role:'CUSTOMER',name:'Shipper',trackingAllowed:true};
  assert.deepEqual(phonePrimaryDestinations(user).map(item=>item.href),['/','/app/network','/app/business/tracking']);
@@ -124,8 +131,32 @@ function renderNavigation(path,user){
   './localization':{Localized:'Localized',Text:'Text',LanguagePicker:'LanguagePicker'},'./site-navigation':navigation,'./app-install':{AppInstallLink:'AppInstallLink'},
   './public-navigation.module.css':{__esModule:true,default:icons},'./logo':{Logo:'Logo'},'./chat-alerts':{ChatAlerts:'ChatAlerts'},'./staff-account':{StaffAccount:'StaffAccount'},'./partner-invite-resume':{PartnerInviteResume:'PartnerInviteResume'}};
  const load=file=>{const exports={},code=ts.transpileModule(readFileSync(new URL('../src/components/'+file,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{assert.ok(name in ports,'Unexpected navigation dependency '+name);return ports[name];},exports);return exports;};
- return{tree:load('public-mobile-nav.tsx').PublicMobileNav({user}),topbar:()=>load('site-topbar.tsx').SiteTopbar({user})};
+ return{tree:load('public-mobile-nav.tsx').PublicMobileNav({user}),topbar:(options={})=>load('site-topbar.tsx').SiteTopbar({user,...options})};
 }
+
+test('verified setup omits the sign-in action and keeps public navigation',async()=>{
+ const header=sourceModule('src/components/public-header.tsx',{
+  getCurrentUser:()=>assert.fail('Setup already verified the email'),providerWorkspaceCapabilities,workspaceUsername,SiteTopbar:'SiteTopbar',PublicMobileNav:'PublicMobileNav'
+ });
+ const setup=nodes(await header.PublicHeader({user:null,hideSignInAction:true}));
+ const topbar=setup.find(node=>node.type==='SiteTopbar');
+ assert.equal(setup.find(node=>node.type==='PublicMobileNav').props.user,null);
+ assert.equal(topbar.props.hideSignInAction,true);
+ const rendered=nodes(renderNavigation('/apply',null).topbar(topbar.props));
+ assert.ok(rendered.some(node=>node.type==='Logo'&&node.props.href==='/'));
+ assert.ok(rendered.some(node=>node.type==='LanguagePicker'));
+ assert.equal(rendered.some(node=>node.props['data-testid']==='public-session-action'||['StaffAccount','ChatAlerts','PartnerInviteResume'].includes(node.type)),false);
+
+ for(const [signInFromCapacity,expected] of [[false,'/login'],[true,'/login?from=shared-capacity']]){
+  const guest=nodes(renderNavigation('/',null).topbar({signInFromCapacity}));
+  assert.equal(guest.find(node=>node.props['aria-label']==='Sign in').props.href,expected);
+ }
+ const signedIn=nodes(renderNavigation('/app/home',provider).topbar());
+ assert.equal(signedIn.find(node=>node.type==='StaffAccount').props.href,'/app/more');
+ assert.ok(signedIn.some(node=>node.type==='ChatAlerts'&&node.props.identity===provider.id));
+ assert.ok(signedIn.some(node=>node.type==='PartnerInviteResume'));
+});
+
 function click(overrides={}){const event={button:0,altKey:false,ctrlKey:false,metaKey:false,shiftKey:false,defaultPrevented:false,currentTarget:{target:''},preventDefault(){this.defaultPrevented=true;},...overrides};return event;}
 test('Home retains the default workspace and returns from an explicitly opened directory or fleet',()=>{
  for(const [user,path,keep,active] of [[provider,'/app/home',true,'my-work'],[provider,'/app/home/market',false,'my-work'],[provider,'/app/home/vehicles',false,'my-vehicles'],[{...provider,drivesTruck:false},'/app/home/vehicles',true,'my-work']]){

@@ -1,4 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';import ts from'typescript';import*as trip from'../src/lib/trip-plan.ts';
+import {plannedSpaceSummary} from '../src/lib/capacity-space-estimate.js';
+import {capacityTripSummary} from '../src/lib/capacity-trip-summary.js';
+import {CAPACITY_LOAD_CHOICES} from '../src/lib/capacity-load-preferences.js';
 const nodes=tree=>!tree||typeof tree!=='object'?[]:Array.isArray(tree)?tree.flatMap(nodes):[tree,...nodes(tree.props?.children)];
 const labelled=(tree,type,message)=>nodes(tree).find(node=>node.type===type&&nodes(node).some(child=>child.type==='Text'&&child.props.message===message));
 const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -7,7 +10,7 @@ function harness(){
  let slots=[],cursor=0,queued=[];const calls=[],refreshes=[],router={refresh(){refreshes.push(true);}},port={reply:async()=>({response:{ok:true,status:200},data:saved})};
  const React={createElement:(type,props,...children)=>({type,props:{...props,children:children.flat(Infinity)}}),useState:initial=>{const i=cursor++;if(!(i in slots))slots[i]=typeof initial==='function'?initial():initial;return[slots[i],value=>slots[i]=typeof value==='function'?value(slots[i]):value];},useRef:initial=>{const i=cursor++;return slots[i]||(slots[i]={current:initial});},useCallback:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((value,n)=>!Object.is(value,old.deps[n])))slots[i]={deps,fn};return slots[i].fn;},useEffect:(fn,deps)=>{const i=cursor++,old=slots[i];if(!old||deps.some((value,n)=>!Object.is(value,old[n]))){slots[i]=deps;queued.push(fn);}},useLayoutEffect(){}};
  const path='src/components/trip-plan.tsx',parsed=ts.createSourceFile(path,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX),source=ts.createPrinter().printFile(ts.factory.updateSourceFile(parsed,parsed.statements.filter(node=>!ts.isImportDeclaration(node)))),code=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,exports={};
- const ports={React,...trip,Text:'Text',DateTimePicker:'DateTimePicker',EthiopiaPlaceInput:'EthiopiaPlaceInput',RouteStops:'RouteStops',CalendarDays:'CalendarDays',MapPin:'MapPin',Route:'Route',useRouter:()=>router,useTranslation:()=>({t:value=>value}),useTripTimeReached:()=>false,routeReportTime:value=>value,capacityJourneyInput:value=>value||'',browserRequest:async(...args)=>{calls.push(args);return port.reply(...args);}};
+ const ports={SurfaceSkeleton:"SurfaceSkeleton",React,...trip,plannedSpaceSummary,capacityTripSummary,CAPACITY_LOAD_CHOICES,Text:'Text',DateTimePicker:'DateTimePicker',EthiopiaPlaceInput:'EthiopiaPlaceInput',RouteStops:'RouteStops',CalendarDays:'CalendarDays',MapPin:'MapPin',Route:'Route',useRouter:()=>router,useTranslation:()=>({t:value=>value}),useTripTimeReached:()=>false,routeReportTime:value=>value,capacityJourneyInput:value=>value||'',browserRequest:async(...args)=>{calls.push(args);return port.reply(...args);}};
  new Function(...Object.keys(ports),'exports',code)(...Object.values(ports),exports);
  return{calls,refreshes,port,render(){cursor=0;const tree=exports.TripPlanEditor({vehicle:'vehicle',embedded:true,onStart(){}});queued.splice(0).forEach(fn=>fn());return tree;}};
 }
@@ -38,4 +41,14 @@ for(const status of[408,503,504])test(`web planned route unknown ${status} holds
 
 for(const status of[401,403,404,410])test(`web planned route write denial ${status} removes its retained draft`,async()=>{
  const h=harness();h.render();await settle();let tree=h.render();labelled(tree,'button','Edit').props.onClick();tree=h.render();h.port.reply=async()=>({response:{ok:false,status},data:{}});await labelled(tree,'button','Save planned route').props.onClick();await settle();tree=h.render();assert.equal(nodes(tree).some(node=>node.type==='fieldset'||node.type==='RouteStops'),false);assert.equal(h.refreshes.length,1);
+});
+
+test('starting a fully empty route requires an explicit shared shipment preference and preserves its command value',async()=>{
+ const h=harness();h.render();await settle();let tree=h.render();labelled(tree,'button','Start planned route').props.onClick();tree=h.render();
+ nodes(tree).find(node=>node.type==='input'&&node.props.type==='number').props.onChange({target:{value:'100'}});tree=h.render();
+ assert.equal(labelled(tree,'button','Confirm and start route').props.disabled,true);
+ const choices=nodes(tree).filter(node=>node.type==='input'&&node.props.type==='radio');assert.deepEqual(choices.map(node=>node.props.value),['FTL','PTL','BOTH']);
+ choices.find(node=>node.props.value==='BOTH').props.onChange();tree=h.render();assert.equal(labelled(tree,'button','Confirm and start route').props.disabled,false);
+ await labelled(tree,'button','Confirm and start route').props.onClick();await settle();
+ const writes=h.calls.filter(([,options])=>options?.method==='POST');assert.equal(writes.length,1);assert.deepEqual(JSON.parse(writes[0][1].body),{action:'START',assignment:saved.assignment,revision:saved.revision,current_id:saved.current_id,route_id:'future',available_percent:100,accepted_loads:'BOTH'});
 });

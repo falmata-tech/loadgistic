@@ -1,3 +1,4 @@
+import {TRANSPORTER_KINDS,transporterKindLabel,transporterKindMatches,type TransporterKind} from './transporter-kind.js';
 import {canonicalVehicleNumber} from './vehicle-number.js';
 import {serviceAreaContainsPoint} from './route-matching.js';
 import {isValidCoordinate} from './location-privacy.js';
@@ -5,7 +6,7 @@ import {isValidCoordinate} from './location-privacy.js';
 export type Point=[number,number];
 export type DirectoryStop={label:string;point:Point};
 export type DirectoryTruck={id:string;name:string;number:string;configuration:string;ownership:boolean;licence:boolean;permission:boolean;routes:DirectoryStop[][];areas?:DirectoryStop[][]};
-export type DirectoryProvider={providerDocuments?:string[];serviceRoutes?:DirectoryStop[][];handle:string;name:string;example?:boolean;hasPublicProfile?:boolean;history:{brokers:number;deliveries:number};company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
+export type DirectoryProvider={providerDocuments?:string[];serviceRoutes?:DirectoryStop[][];handle:string;name:string;example?:boolean;hasPublicProfile?:boolean;history:{brokers:number;deliveries:number};operatingModel?:TransporterKind;company:boolean;totalTrucks?:number;city:string|null;base:Point|null;trucks:DirectoryTruck[]};
 export type DirectoryPage={items:DirectoryProvider[];next:string|null};
 export type DirectoryMarker={key:string;name:string;point:Point;company:boolean;provider:DirectoryProvider;truck?:DirectoryTruck};
 
@@ -132,15 +133,15 @@ export function directoryGroupKind(group:Pick<DirectoryMarker,'company'|'truck'>
 
 export function directoryGroupLabel(group:DirectoryMarker[],insideFleet:boolean){
  const area=directoryAreaGroup(group);
- if(directoryGroupKind(group)==='company')return area?'Fleet operators in this area':'Fleet operators';
+ if(directoryGroupKind(group)==='company')return area?'Multi Fleet Operators in this area':'Multi Fleet Operators';
  if(insideFleet&&directoryGroupKind(group)==='truck')return area?'Vehicles in this area':'Fleet vehicles';
- return area?'Independent drivers in this area':'Independent drivers';
+ return area?'Transporters in this area':'Transporters';
 }
 
 export function directoryMarkers(providers:DirectoryProvider[],selectedProvider?:DirectoryProvider,selectedTruck?:DirectoryTruck){
  const items:DirectoryMarker[]=[];
  for(const provider of selectedProvider?[selectedProvider]:providers){
-  const company=directoryFleet(provider);
+  const company=provider.company;
   const point=company?provider.base:provider.base||corridorMidpoint(provider.serviceRoutes?.[0]||provider.trucks[0]?.routes[0]);
   if(point)items.push({key:provider.handle,name:provider.name,point,company,provider});
   if(selectedProvider)for(const truck of selectedTruck?provider.trucks.filter(vehicle=>vehicle.id===selectedTruck.id):provider.trucks){
@@ -177,7 +178,7 @@ export function directoryFacts(truck:DirectoryTruck){
 export const directoryFilterLabels={
  operator:'Transporter type',base:'Base city or town',accountProof:'Reviewed provider documents',fleetSize:'Listed fleet size',
  from:'From',to:'To',equipment:'Vehicle types offered',
- brokers:'Connected brokers',deliveries:'Deliveries completed on Loadgistic'
+ brokers:'Connected logistics providers',deliveries:'Deliveries completed on Loadgistic'
 } as const;
 export type DirectoryFilterKey=keyof typeof directoryFilterLabels;
 export type DirectoryMultiFilterKey='accountProof'|'equipment';
@@ -207,7 +208,10 @@ const documentNames:Record<string,string>={IDENTITY:'National ID',DRIVER_IDENTIT
 const fleetSizes:Record<string,[number,number]>={'0':[0,0],'1':[1,1],'2–5':[2,5],'6–20':[6,20],'21+':[21,Infinity]};
 const minimums:Record<string,number>={'1+':1,'5+':5,'10+':10,'25+':25};
 export function directoryProviderKind(p:DirectoryProvider){
- return p.company?'Fleet operator':'Independent driver';
+ return transporterKindLabel(directoryOperatingModel(p));
+}
+function directoryOperatingModel(p:DirectoryProvider){
+ return p.operatingModel||(p.company?'FLEET_TRANSPORTER':null);
 }
 export function directoryProviderDocuments(p:DirectoryProvider){return (p.providerDocuments||[]).map(key=>documentNames[key]).filter(Boolean);}
 function containsService(route:DirectoryStop[],from:string,to:string){
@@ -237,7 +241,7 @@ function areaCovers(area:DirectoryStop[],places:Map<string,Point|null>,from:stri
  });
 }
 export function directoryOptions(rows:DirectoryProvider[],key:DirectoryFilterKey,filters:DirectoryFilters){
- if(key==='operator')return ['Fleet operator','Independent driver'];
+ if(key==='operator')return TRANSPORTER_KINDS.map(transporterKindLabel);
  if(key==='accountProof')return Object.values(documentNames);
  if(key==='fleetSize')return Object.keys(fleetSizes);
  if(key==='brokers'||key==='deliveries')return Object.keys(minimums);
@@ -267,7 +271,8 @@ export function filterDirectory(rows:DirectoryProvider[],filters:DirectoryFilter
  const requiredDocuments=directorySelectedFilterValues(filters.accountProof);
  return rows.flatMap(p=>{
   if(!directoryMatches(p,query)||filters.base&&p.city!==filters.base)return [];
-  if(filters.operator&&directoryProviderKind(p)!==filters.operator)return [];
+  if(filters.operator&&!transporterKindMatches(directoryOperatingModel(p),filters.operator)
+    &&!(filters.operator==='Independent driver'&&!p.company&&!p.operatingModel))return [];
   if(requiredDocuments.length){
    const documents=directoryProviderDocuments(p);
    if(requiredDocuments.some(document=>!documents.includes(document)))return [];

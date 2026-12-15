@@ -28,11 +28,12 @@ export default async function AdminSupportPage({searchParams}:{searchParams:Prom
   const agents:any=tab==='team'?await listSupportAgents(user,{page:query.agentPage,pageSize:10}):null;
   const queue:any=tab==='chats'?await listSupportInbox(user,view,{page:query.queuePage,pageSize:10}):null;
   const returnTo=teamQueuePath('support',user.role,{view,page:queue?.page||query.queuePage});
+  const allChats=queue?queue.counts.assigned+queue.counts.waiting+queue.counts.closed:0;
   const queueViews=queue?[
     {id:'ASSIGNED',label:'Open',count:queue.counts.assigned,icon:Inbox},
     {id:'WAITING',label:'Waiting',count:queue.counts.waiting,icon:Clock3},
     {id:'CLOSED',label:'Closed',count:queue.counts.closed,icon:CheckCircle2},
-    {id:'ALL',label:'All',count:queue.counts.assigned+queue.counts.waiting+queue.counts.closed,icon:ListFilter}
+    {id:'ALL',label:'All',count:allChats,icon:ListFilter}
   ]:[];
   return <div className={"page support-page admin-support-page "+styles.workspace}>
     <PageHeader icon={Headphones} title={<Text message={tab==='team'?'Platform team':'Support'}/>}/>
@@ -46,8 +47,8 @@ export default async function AdminSupportPage({searchParams}:{searchParams:Prom
       <SupportRefresh endpoint={`/api/support/updates?view=${view}&page=${queue.page}&pageSize=10`} initialRevision={supportRevisionTag(queue)}/>
       <Localized as="nav" copy={["aria-label"]} className="support-tabs admin-support-tabs" aria-label="Conversation queue filter">{queueViews.map(item=>{const Icon=item.icon;return <Link className={view===item.id?'active':''} href={teamQueuePath('support',user.role,{view:item.id})} key={item.id} aria-current={view===item.id?'page':undefined}><Icon aria-hidden="true"/><Text message={item.label}/><strong>{item.count}</strong></Link>;})}</Localized>
       <section className="card admin-support-queue">
-        <div className="support-conversation-list">{queue.items.map((item:any)=><article key={item.id}><Link className="support-conversation-main" href={teamConversationHref('support',item.id,returnTo)}><span className="support-avatar">{item.customer_name.split(' ').slice(0,2).map((part:string)=>part[0]).join('')}</span><span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name} · <Text message={supportCategoryName(item.category)}/></small><small className="support-queue-preview">{item.last_message_preview||'No message yet'}</small><small><DisplayDate value={item.updated_at} time/> · {item.assigned_agent_name?<><Text message="Assigned to"/> {item.assigned_agent_name}</>:<Text message="Not assigned"/>}</small></span></Link><StatusPill status={item.status}/><Link className="button secondary small" href={teamConversationHref('support',item.id,returnTo)}><Inbox aria-hidden="true"/><Text message="Open"/></Link></article>)}</div>
-        {!queue.items.length?<div className="empty-state compact"><Inbox aria-hidden="true"/><Text message="No support conversations."/></div>:null}
+        <div className="support-conversation-list">{queue.items.map((item:any)=><article key={item.id}><Link className="support-conversation-main" href={teamConversationHref('support',item.id,returnTo)}><span className="support-avatar">{item.customer_name.split(' ').slice(0,2).map((part:string)=>part[0]).join('')}</span><span><strong>{item.customer_name}</strong><small>{item.customer_workspace_name} · <Text message={supportCategoryName(item.category)}/></small><small className="support-queue-preview">{item.last_message_preview||<Text message="No message yet"/>}</small><small><DisplayDate value={item.updated_at} time/> · {item.assigned_agent_name?<><Text message="Assigned to"/> {item.assigned_agent_name}</>:<Text message="Not assigned"/>}</small></span></Link><StatusPill status={item.status}/><Link className="button secondary small" href={teamConversationHref('support',item.id,returnTo)}><Inbox aria-hidden="true"/><Text message="Open"/></Link></article>)}</div>
+        {!queue.items.length?<div className="empty-state compact"><Inbox aria-hidden="true"/><Text message={allChats?'No conversations here.':'No support conversations.'}/></div>:null}
         <Pagination path="/admin/support" query={{tab:'chats',view}} page={queue.page} pageCount={queue.pageCount} total={queue.total} pageParam="queuePage"/>
       </section>
     </>:null}

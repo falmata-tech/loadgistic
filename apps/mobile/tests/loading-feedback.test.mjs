@@ -49,3 +49,18 @@ test('shared native spinner has a translated default label while retaining expli
  const explicit=LoadingSpinner({accessibilityLabel:'Loading shipments',size:'large',color:'#fff'});
  assert.equal(explicit.props.accessibilityLabel,'translated:Loading shipments');assert.equal(explicit.props.size,'large');assert.equal(explicit.props.color,'#fff');
 });
+
+test('the loading placeholder exposes one translated busy announcement and no interactive content',()=>{
+ const {LoadingSkeleton}=compile('../src/components/ui.tsx',{React,View:'View',StyleSheet:{create:value=>value},useLanguage:()=>({t:value=>`translated:${value}`})});
+ for(const layout of ['detail','list','map']){
+  const tree=LoadingSkeleton({layout,accessibilityLabel:'Loading shipments'});
+  assert.equal(tree.props.accessibilityRole,'progressbar');
+  assert.equal(tree.props.accessibilityLabel,'translated:Loading shipments');
+  assert.deepEqual(tree.props.accessibilityState,{busy:true});
+  assert.equal(tree.props['aria-busy'],true);
+  const [placeholder]=tree.props.children;
+  assert.equal(placeholder.props.pointerEvents,'none');
+  assert.equal(placeholder.props['aria-hidden'],true);
+  assert.equal(placeholder.props.importantForAccessibility,'no-hide-descendants');
+ }
+});

@@ -19,7 +19,23 @@ for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three docu
  await page.context().setExtraHTTPHeaders({'x-forwarded-for':trackingFixtureLoopback(suffix)});
  const actor=await registeredTrackingOwner(db,handle+'@loadgistic.local');if(!actor.created)throw Error('NEW_POLICY_ACTOR_REQUIRED');
  checked(await db.from('profiles').update({first_name:null,last_name:null}).eq('id',actor.id));
- const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:actor.id,command:{kind,name,handle}}));
+ const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:actor.id,command:{kind:'BROKER',name,handle}}));
+ if(kind==='SHIPPER'){
+  // Existing enterprise evidence must stay covered after new enterprise signup
+  // is retired. Restore only this new local fixture, before document snapshots.
+  const sql=`begin;set local lock_timeout='5s';set local statement_timeout='10s';do $historical$
+  begin
+   if not exists(select 1 from auth.users where id='${actor.id}' and email='${handle}@loadgistic.local'
+     and raw_app_meta_data->>'fixture_source'='loadgistic' and raw_app_meta_data->>'fixture_key' like 'tracking-owner-%')
+    or exists(select 1 from public.verification_requests where subject_type='BUSINESS_WORKSPACE' and subject_id='${workspace.id}')
+    then raise exception 'EXACT_HISTORICAL_POLICY_FIXTURE_REQUIRED';end if;
+   update public.business_workspaces b set kind='SHIPPER'
+    where b.id='${workspace.id}' and b.handle='${handle}' and b.kind='BROKER'
+     and public.business_workspace_permission('${actor.id}',b.id,'OWNER');
+   if not found then raise exception 'EXACT_HISTORICAL_POLICY_FIXTURE_REQUIRED';end if;
+  end $historical$;commit;`;
+  execFileSync('docker',['exec',localDatabase(),'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-c',sql],{timeout:15000,stdio:'pipe'});
+ }
  const logout=await localSupportLogin(page,actor.id),endpoint='/api/business-workspaces/'+workspace.id+'/documents';
  const receipt:any={kind,width,actorId:actor.id,workspaceId:workspace.id,requests:[],stages:[]};
  const record=(stage:string)=>{receipt.stages.push(stage);writeFileSync(info.outputPath('policy-outcome.json'),JSON.stringify(receipt,null,2));};
@@ -30,11 +46,11 @@ for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three docu
   if(width===320){
    const catalog=JSON.parse(readFileSync('src/lib/i18n/messages/om.json','utf8'));
    await page.context().addCookies([{name:'loadgistic_language',value:'om',url:'http://127.0.0.1:3100'}]);await page.reload({waitUntil:'load'});
-   await expect(page.getByRole('list',{name:catalog['Required business documents'],exact:true})).toBeVisible();await page.getByRole('button',{name:catalog['Submit a document'],exact:true}).click();
+   await expect(page.getByRole('list',{name:catalog['Required business documents'],exact:true})).toBeVisible();await page.getByRole('button',{name:catalog['Submit document'],exact:true}).click();
    const localized=page.getByRole('dialog',{name:catalog['Business documents'],exact:true});await expect(localized.getByText(name,{exact:true})).toBeVisible();await expect(localized.getByText('@'+handle,{exact:true})).toBeVisible();await expect(localized.getByRole('button',{name:catalog.Close,exact:true})).toBeInViewport();expect(await localized.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await capture('missing-owner-name-om-'+width);
    await page.context().addCookies([{name:'loadgistic_language',value:'en',url:'http://127.0.0.1:3100'}]);await page.reload({waitUntil:'load'});await closedCapacity();record('longer-language-phone-title-close-and-owner-context');
   }
-  await page.getByRole('button',{name:'Submit a document',exact:true}).click();let dialog=page.getByRole('dialog',{name:'Business documents',exact:true});
+  await page.getByRole('button',{name:'Submit document',exact:true}).click();let dialog=page.getByRole('dialog',{name:'Business documents',exact:true});
   await expect(dialog.getByText(name,{exact:true})).toBeVisible();await expect(dialog.getByText('@'+handle,{exact:true})).toBeVisible();await expect(dialog.getByLabel('Choose file',{exact:true})).toBeDisabled();await expect(dialog.getByRole('button',{name:'Send for review',exact:true})).toBeDisabled();
   await capture('missing-owner-name-'+width);await dialog.getByRole('link',{name:'Edit account details',exact:true}).click();
   await expect(page).toHaveURL(url=>url.pathname==='/app/business/account'&&url.searchParams.get('edit')==='personal');
@@ -43,7 +59,7 @@ for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three docu
   await expect.poll(async()=>{const response=await page.request.get(endpoint);return(await response.json()).managerName;}).toBe('Pilot owner');record('existing-private-name-task-saved-no-personal-username');
   const png=await sharp({create:{width:128,height:96,channels:3,background:'#1645b7'}}).png().toBuffer();
   for(let index=0;index<types.length;index++){
-   await page.goto('/?view=private',{waitUntil:'load'});await closedCapacity();await page.getByRole('button',{name:'Submit a document',exact:true}).click();dialog=page.getByRole('dialog',{name:'Business documents',exact:true});await dialog.getByRole('combobox',{name:'Document type',exact:true}).selectOption(types[index]);
+   await page.goto('/?view=private',{waitUntil:'load'});await closedCapacity();await page.getByRole('button',{name:'Submit document',exact:true}).click();dialog=page.getByRole('dialog',{name:'Business documents',exact:true});await dialog.getByRole('combobox',{name:'Document type',exact:true}).selectOption(types[index]);
    await expect(dialog.getByLabel('Document name',{exact:true})).toHaveValue(labels[index]);await expect(dialog.getByLabel('Choose file',{exact:true})).toBeEnabled();await dialog.getByLabel('Choose file',{exact:true}).setInputFiles({name:'fictional-'+types[index]+'.png',mimeType:'image/png',buffer:png});
    const close=dialog.getByRole('button',{name:'Close',exact:true});await expect(close).toBeInViewport();const box=await close.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await capture('upload-'+types[index]+'-'+width);
    const upload=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');await dialog.getByRole('button',{name:'Send for review',exact:true}).click();const response=await upload;expect(response.status()).toBe(200);const value=await response.json();expect(value.ok).toBe(true);expect(value.id).toMatch(/^[a-f0-9-]{36}$/i);receipt.requests.push({id:value.id,type:types[index],bytes:png.length});await expect(dialog).toHaveCount(0);await expect(checklist.getByText('Awaiting review',{exact:true})).toHaveCount(1);await closedCapacity();await capture('awaiting-'+types[index]+'-'+width);record('pending-'+types[index]+'-denies-network');

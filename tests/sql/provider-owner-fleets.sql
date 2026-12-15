@@ -36,8 +36,8 @@ begin
  (invitee,invitee||'@example.test',now(),'{}','{}');
  update profiles set active=true,role='DRIVER',drives_truck=true where id in(owner_id,other_owner);
  update profiles set active=true,role='TRANSPORTER',drives_truck=true where id=company_owner;
- insert into provider_profiles(id,user_id,business_name,handle) values
- (provider_id,owner_id,'Synthetic provider','fleet-'||owner_id),(other_provider,other_owner,'Other synthetic provider','fleet-'||other_owner);
+ insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type) values
+ (provider_id,owner_id,'Synthetic provider','fleet-'||owner_id,'OWNER_OPERATOR'),(other_provider,other_owner,'Other synthetic provider','fleet-'||other_owner,'SELF_MANAGED_DRIVER');
  insert into organizations(id,name,handle,type) values(org,'Synthetic business','fleet-'||company_owner,'TRANSPORT_COMPANY');
  insert into organization_members(user_id,organization_id,membership_role) values(company_owner,org,'OWNER');
  perform accept_content_policy(owner_id,'2026-10-09');perform accept_content_policy(company_owner,'2026-10-09');

@@ -12,6 +12,39 @@ rollout: Replace local signed-cookie identity with Supabase Auth in local develo
 
 # Identity and access
 
+## December 14 transporter identity
+
+Verified transporter signup persists Multi Fleet Operator, Single Owner
+Operator or Self-Managed Driver. The public type and private workspace role
+have separate purposes. A fleet employee retains assigned Driver access.
+An existing provider keeps its Auth identity, URLs and relationships.
+
+## December 13 clarity and consent extension — local
+
+Email proof is labeled Email verified and does not endorse identity documents.
+The transporter setup form is a child of the existing content-consent gate:
+loading/error shows its status/retry, acceptance reveals setup, and a failed
+acceptance cannot reveal the form. The viewport-bounded dialog retains every
+policy link, consent checkbox, exit and confirmation action. No policy version,
+authorization or server rule changes. Fixed corrective messages and bounded
+numeric wait instructions retain their meaning in all supported catalogs;
+unknown diagnostics use localized fallback, never arbitrary content translation.
+
+Native first-use consent follows actor/version-bound loading, required, failed
+and accepted states. A failed read offers Retry and cannot enable agreement or
+Accept. A failed save keeps the checked intent for that actor; stale completions
+cannot close another actor's gate. Sign out and deletion remain available.
+Actual local Expo proof includes failed read→Retry→real read, failed save→real
+save/readback and zero-record fixture cleanup; installed Android is separate.
+
+Business username input preserves its existing canonical 3–60 character rule;
+native's displayed @ makes its input cap 61. Personal/provider usernames retain
+2–64. Helpers explain the English-letter/digit first character separately from
+unrestricted names. Web paste normalizes a copied @ before maxlength and keeps
+selection replacement bounded, so a valid maximum-length username cannot lose
+its final character just because the copied value includes @. Server validation,
+uniqueness and identifiers are unchanged. Canceling profile edits saves nothing.
+
 ## Example account visibility
 
 Given a signed-in person with access to Discover, Dispatch, Featured or partner management\
@@ -31,6 +64,30 @@ Only server-managed example provenance is accepted. A mailbox alias, user-editab
 metadata, or a seeded co-owner alongside an ordinary owner never makes a real
 account an example. Signed-out visitors continue to see eligible Discover entries
 and the example-only Dispatch preview.
+
+## Private practice workspace
+
+Active customer accounts can open a practice workspace with roles and records
+relevant to the work they do. A new fleet workspace can see a small fleet,
+assignments and a shipment. A driver can see a capacity report and an upcoming
+route. Brokers and enterprises can see a partner, the vehicles shared with them
+and shipment progress. Tracking-only recipients see shipment progress, including
+when selected through a legacy business workspace. Personal shipment owners can
+also see Tracking. A transporter without driving or fleet permissions does not
+see sample capacity cards.
+
+Practice is an isolated, read-only view. Its examples have no usable vehicle,
+partner, shipment or location identifiers and cannot be saved, contacted, searched
+in the directory, dispatched or published. Existing first-use screens and
+verification requirements continue to govern real work. Practice can be hidden
+from the workspace and shown again from Account. The saved preference follows
+the signed-in account across web and Android without changing **Hide example
+accounts**. A failed preference read omits optional practice links, and a failed
+save keeps the last confirmed state with a retry path. Account deletion removes
+the preference.
+
+Verification includes [the web journey](../../tests/e2e/practice-workspace.spec.ts)
+and [the database role, isolation and public-projection test](../../tests/sql/private-practice-preference.sql).
 
 ## November 17 personal shipment-owner account access — local implementation
 
@@ -669,10 +726,14 @@ And browser roles cannot execute the managed command or mutate profiles directly
 Given a web member sends account details and the response cannot be confirmed\
 When the member checks the saved details\
 Then the app reads only the currently authenticated member's saved account and checks its identity against the open editor\
-And an exact persisted match confirms the save without another write\
+And a persisted match confirms that the saved details agree with the draft without another write\
 And a confirmed different value lets the member resume the retained draft\
 And a failed read keeps the draft available without enabling an automatic retry\
 And changing sign-in identity prevents the stale edit from changing the newly signed-in account.
+
+Given the mobile account details save was acknowledged but the readback failed\
+When the member selects Check saved details\
+Then the app reads the latest authorized account details without repeating the save.
 
 On narrow web layouts, each available Account section is visible in the tab
 grid. While a details request is pending, its dialog keeps the current draft

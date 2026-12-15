@@ -45,7 +45,9 @@ test('company Driver identity names the role and employing fleet',async({page}:{
   await page.getByTestId('public-session-action').locator('summary').click();
   await expect(page.getByTestId('public-session-action')).toContainText('BlueLine Transport PLC');
   await page.goto('/app/more',{waitUntil:'domcontentloaded'});
-  const account=page.locator('.app-main .page');await expect(account.getByRole('heading',{name:'Account',exact:true})).toBeVisible();await expect(account.getByText('Fleet driver',{exact:true})).toBeVisible();
+  const account=page.locator('.app-main .page');
+  await expect(account.getByRole('heading',{name:'Account',exact:true})).toBeVisible();
+  await expect(account.getByText('Driver',{exact:true})).toBeVisible();
   const fact=(name:string)=>account.locator('dl > div').filter({has:page.getByText(name,{exact:true})}).getByRole('definition');
   await expect(fact('First name')).toHaveText(saved.first_name||saved.full_name.split(/\s+/)[0]);await expect(fact('Last / father name')).toHaveText(saved.last_name||'Not set');await expect(fact('Account email')).toHaveText(saved.email);await expect(fact('Account phone')).toHaveText(saved.phone||'Not set');
   await expect(account.getByText('Your login email stays private.',{exact:true})).toBeVisible();

@@ -21,7 +21,7 @@ test('shared business owner preserves uncertain approval and review until exact 
   await auditAssignAndPublishSelfDrivenVehicle(service,provider,own.vehicleId);
   const email='owner-recovery-'+nonce+'@example.test',owner=await registeredTrackingOwner(service,email);own.ownerId=owner.id;record();
   checked(await service.from('profiles').update({first_name:'Recovery',last_name:'Owner'}).eq('id',own.ownerId));
-  own.workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:own.ownerId,command:{name:'Owner recovery '+nonce,handle,kind:'SHIPPER'}})).id;record();
+  own.workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:own.ownerId,command:{name:'Owner recovery '+nonce,handle,kind:'BROKER'}})).id;record();
   checked(await service.rpc('business_workspace_select',{actor_user_id:own.ownerId,target_workspace_id:own.workspaceId}));
   const city=async(name:string)=>checked(await service.from('place_catalog').select('id').eq('normalized_name',name).limit(1).single()).id;
   own.shipmentId=(await createProviderShipment(provider,{vehicleId:own.vehicleId,originPlaceRef:await city('addis ababa'),destinationPlaceRef:await city('adama'),expectedDeliveryDate:new Date(Date.now()+86400000).toISOString().slice(0,10),cargoSummary:'Synthetic owner recovery '+nonce,customerEmail:email,trackingMode:'STATUS_ONLY'})).id;record();

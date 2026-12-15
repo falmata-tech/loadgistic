@@ -1,3 +1,4 @@
+import {closeCapacityFilters,openCapacityFilterDialog} from './capacity-drawer-helper';
 import {test,expect as baseExpect} from './browser-test';
 import type {Page} from 'playwright-core';
 import {readFileSync} from 'node:fs';
@@ -21,19 +22,22 @@ test('ranked profile results, company map scope and detailed modal filters work 
  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('provider')===company.handle);await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill(company.title);
  await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();await page.screenshot({path:info.outputPath('company-results.png'),scale:'css'});
  const resultsBeforeFilters=await panel.locator('.capacity-result-card h3').allTextContents();
- await page.locator('.capacity-map-controls .capacity-filter-trigger').click();const dialog=page.getByRole('dialog',{name:'Vehicle filters',exact:true});await expect(dialog).toBeVisible();
+ await closeCapacityFilters(page);const dialog=await openCapacityFilterDialog(page);await expect(dialog).toBeVisible();
  await expect(page.locator('.leaflet-container')).toBeVisible();
- expect(await panel.locator('.capacity-result-card h3').allTextContents()).toEqual(resultsBeforeFilters);
+ await expect(panel).toBeHidden();
  await expect(dialog.getByRole('group',{name:'Vehicle availability',exact:true})).toBeVisible();await expect(dialog.getByRole('group',{name:'Vehicle type',exact:true})).toBeVisible();await expect(dialog.locator('[name="officeCity"]')).toHaveCount(0);
  await expect(dialog.locator('[name="resultKind"]')).toHaveCount(0);await dialog.locator('[data-filter-section="more"] summary').click();await dialog.getByLabel('Business License',{exact:true}).check();
  await dialog.getByLabel('Permission to use vehicle',{exact:true}).check();await page.screenshot({path:info.outputPath('document-filters.png'),scale:'css'});
- const backdrop=await dialog.evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor);expect(backdrop).toBe('rgba(11, 29, 58, 0.14)');
+ const backdrop=await dialog.evaluate((el:HTMLElement)=>getComputedStyle(el,'::backdrop').backgroundColor);expect(backdrop).toBe('rgba(11, 29, 58, 0.14)');
  await dialog.getByRole('button',{name:'Show vehicles',exact:true}).click();await expect(dialog).not.toBeVisible();
  await expect(page).toHaveURL((url:URL)=>url.searchParams.get('ownerDocs')==='BUSINESS_LICENSE'&&url.searchParams.get('truckDocs')==='VEHICLE_AUTHORIZATION');
  const mapFilters=new URL(page.url()).searchParams;mapFilters.delete('view');mapFilters.set('routeScope','CURRENT');
  const applied=await page.request.get(`/api/public/capacity?${mapFilters}`);expect(applied.ok()).toBe(true);
  expect((await applied.json()).items.every((item:{provider_handle:string})=>item.provider_handle===company.handle)).toBe(true);
- await page.locator('.capacity-map-controls .capacity-filter-trigger').click();await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.toString()==='view=private');await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
+ await drawer(page);await expect(panel.getByRole('searchbox',{name:'Search transporters'})).toHaveValue(company.title);
+ await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
+ expect(await panel.locator('.capacity-result-card h3').allTextContents()).toEqual(resultsBeforeFilters);
+ await closeCapacityFilters(page);await page.locator('.capacity-map-controls .capacity-filter-trigger').click();await dialog.getByRole('link',{name:'Clear',exact:true}).click();await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.toString()==='view=private');await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
  const first=await panel.locator('.capacity-result-card h3').allTextContents();await panel.getByRole('button',{name:'Next',exact:true}).click();await expect(panel.locator('.capacity-result-pagination')).toContainText('2 /');expect(await panel.locator('.capacity-result-card h3').allTextContents()).not.toEqual(first);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -41,8 +45,9 @@ test('ranked profile results, company map scope and detailed modal filters work 
 test('search retry and all language filter layouts remain usable',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(150000);await page.route('**/api/capacity-search?*',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));await page.goto('/?view=private');const panel=await drawer(page);await panel.getByRole('searchbox',{name:'Search transporters'}).fill('transport');await panel.getByRole('button',{name:'Search',exact:true}).click();
  await expect(panel.getByRole('alert')).toContainText('Search is temporarily unavailable. Please try again.');await page.unrouteAll({behavior:'wait'});await panel.getByRole('button',{name:'Try again',exact:true}).click();await expect(panel.locator('.capacity-result-card').first()).toBeVisible();
+ await closeCapacityFilters(page);
  for(const locale of ['am','om']){
-  const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));await page.locator('.language-picker select:visible').selectOption(locale);await page.locator('.capacity-map-controls .capacity-filter-trigger').click();const dialog=page.locator('.capacity-filter-dialog');
+  const messages=JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8'));await page.locator('.language-picker select:visible').selectOption(locale);const dialog=await openCapacityFilterDialog(page);
   await expect(dialog.locator('#capacity-filter-title')).toHaveText(messages['Vehicle filters']);await expect(dialog.locator('[name="officeCity"]')).toHaveCount(0);
   await dialog.locator('.capacity-filter-actions button').scrollIntoViewIfNeeded();await dialog.locator('.capacity-filter-actions button').click({trial:true});await page.screenshot({path:info.outputPath(`filters-${locale}.png`),scale:'css'});await page.keyboard.press('Escape');await expect(dialog).not.toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

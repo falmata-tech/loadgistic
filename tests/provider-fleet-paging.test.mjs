@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {getSupabaseFleetDriverPage} from '../src/lib/fleet/supabase.js';
+import {getSupabaseFleetVehiclePage} from '../src/lib/fleet/vehicles-supabase.js';
 import {fleetRosterFilters,fleetRosterParams,fleetVehicleMatches} from '../src/lib/fleet-roster.js';
 import {fleetReturnPath} from '../src/lib/fleet-navigation.js';
 import {paginateResults} from '../src/lib/pagination.js';
@@ -19,6 +20,24 @@ async function withResponses(responses,run){
  }
 }
 const row={payload:{id:'synthetic-driver',name:'Synthetic',is_owner:false,driver_documents:[],authorization_documents:[]},total_count:21};
+test('the vehicle option search requests only one bounded owner-scoped page',async()=>{
+ const payload={items:[{id:'selected',platform_number:'LG-VEH-81'}],page:2,pageCount:3,activeTotal:31,total:21,pageSize:10};
+ await withResponses([{body:payload}],async calls=>{
+  const result=await getSupabaseFleetVehiclePage({id:'owner'},{page:2,pageSize:10,filters:{query:' Isuzu  FTR '},optionsOnly:true});
+  assert.deepEqual(result,{...payload,capacities:[]});
+  assert.deepEqual(calls,[{actor_user_id:'owner',requested_page:2,requested_limit:10,search_text:'Isuzu FTR',
+   publication_filter:'',reported_only:false,exact_vehicle_id:null,options_only:true}]);
+ });
+});
+
+test('the owner roster surfaces a denied or malformed page',async()=>{
+ await withResponses([{status:403,body:{code:'42501',message:'FORBIDDEN'}}],async()=>{
+  await assert.rejects(getSupabaseFleetVehiclePage({id:'revoked'}),/FORBIDDEN/);
+ });
+ await withResponses([{body:{items:[]}}],async()=>{
+  await assert.rejects(getSupabaseFleetVehiclePage({id:'owner'}),/SUPABASE_FLEET_VEHICLE_PAGE_FAILED/);
+ });
+});
 test('stale fleet page recovers once with true total and first-page context',async()=>{
  await withResponses([{body:[]},{body:[row]}],async calls=>{
   const result=await getSupabaseFleetDriverPage({id:'bound-owner'},{page:4,pageSize:10,actor_user_id:'forged'});

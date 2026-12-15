@@ -1,4 +1,6 @@
 'use client';
+
+import {SurfaceSkeleton} from './loading-state';
 import {formatWeekdayDate} from '@/lib/date-calendar.js';
 import React from 'react';
 import Link from 'next/link';
@@ -67,7 +69,7 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId}:{s
    </article>})}
    {w.shipment?<Link className="button" href={'/app/provider-shipments/'+w.shipment}><Text message="Open Tracking"/></Link>:null}
   </>}
-  {w.busy?<p role="status"><Text message="Loading Tracking"/></p>:null}
+  {w.busy?<SurfaceSkeleton compact label="Loading Tracking"/>:null}
   <button className="button secondary" type="button" disabled={w.busy} onClick={()=>void w.refresh()}><Text message="Refresh requests"/></button>
  </section>;
 }

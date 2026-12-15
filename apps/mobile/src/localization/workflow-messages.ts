@@ -125,8 +125,8 @@ export const workflowRows: readonly (readonly string[])[] = [
     "Naannoo tajaajilaa"],
   [
     "Available space",
-    "ያለው የጭነት ቦታ",
-    "Iddoo feʼumsaa jiru"],
+    "ክፍት የጭነት ቦታ",
+    "Iddoo feʼumsaa banaa"],
   [
     "Cancel changes",
     "ለውጦችን ተው",

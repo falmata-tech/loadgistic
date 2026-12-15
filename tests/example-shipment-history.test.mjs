@@ -32,6 +32,11 @@ test('offline shipment packet locks each private asset and SQL operation to a ne
    const bytes=await readFile(join(directory,name));
    assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256,name);
   }
+  // Fresh rehearsal packets use the retained business creator contract; historical
+  // SHIPPER workspaces remain readable but can no longer be provisioned by signup.
+  const applySql=await readFile(join(directory,'apply.sql'),'utf8');
+  assert.match(applySql,/business_workspace_create\(actor,'\{"name":"Sample Distribution Team","handle":"sample-distribution-team","kind":"BROKER"\}'/);
+  assert.doesNotMatch(applySql,/"kind":"(?:SHIPPER|RECEIVER)"/);
   const same=await compileRatingPacket({...options,directory:join(root,'copy')});
   assert.deepEqual(first,same);
   await assert.rejects(compileRatingPacket(options),{code:'EEXIST'});

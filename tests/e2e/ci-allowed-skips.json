@@ -108,7 +108,7 @@
     },
     {
       "file": "cargo-photo-business-reads.spec.ts",
-      "title": "private cargo photo request goes from a broker\u2019s map to the assigned driver and back to permitted staff",
+      "title": "private cargo photo request goes from a broker’s map to the assigned driver and back to permitted staff",
       "project": "mobile-chromium"
     },
     {
@@ -302,6 +302,11 @@
       "project": "mobile-chromium"
     },
     {
+      "file": "practice-workspace.spec.ts",
+      "title": "Expo practice honors the same account preference and can restore it for web",
+      "project": "desktop-chromium"
+    },
+    {
       "file": "preferred-corridor-parity.spec.ts",
       "title": "preferred route keeps planned capacity distinct on phone web and Expo",
       "project": "desktop-chromium"
@@ -490,6 +495,31 @@
       "file": "mobile-compact-tasks.spec.ts",
       "title": "native privacy actions open focused blocked transporters and restore a locally hidden profile",
       "project": "desktop-chromium"
+    },
+    {
+      "file": "clarity-interaction-recovery.spec.ts",
+      "title": "Expo fleet invitation and lifecycle keep acknowledged changes until confirmed roster read",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "clarity-interaction-recovery.spec.ts",
+      "title": "Expo profile preferred route reveals a lost committed ADD before explicit draft resume",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "clarity-interaction-recovery.spec.ts",
+      "title": "Expo canonical passing city and shipment status and appeal retain acknowledged drafts through failed reads",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-workflow-recovery.spec.ts",
+      "title": "mobile Past chats returns to its history page",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "truck-regular-editors.spec.ts",
+      "title": "web preferred area saves and removes the exact assigned coverage",
+      "project": "mobile-chromium"
     }
   ]
 }

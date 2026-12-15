@@ -69,7 +69,7 @@ test('member and staff attach private files, retain old downloads and lose acces
     await expect(page.locator('.support-message').getByText('Invalid image must not send',{exact:true})).toHaveCount(1);
     const messagePath=`/api/support/conversations/${chat}/messages`;
     await form.getByLabel('Message',{exact:true}).fill('Draft after an interrupted reply');
-    await page.route((url:URL)=>url.pathname===messagePath,(route:any)=>route.abort(),{times:1});
+    await page.route((url:URL)=>url.pathname===messagePath,(route:any)=>route.fulfill({status:408,json:{error:'Request timeout'}}),{times:1});
     await form.getByRole('button',{name:'Send',exact:true}).click();
     await expect(form.getByRole('button',{name:'Send',exact:true})).toHaveCount(0);
     await form.getByRole('button',{name:'Check for saved message',exact:true}).click();
@@ -81,7 +81,16 @@ test('member and staff attach private files, retain old downloads and lose acces
     },{times:1});
     await form.getByRole('button',{name:'Send',exact:true}).click();
     await form.getByRole('button',{name:'Check for saved message',exact:true}).click();
-    await expect(page.locator('.support-message').getByText('Draft after an interrupted reply',{exact:true})).toHaveCount(1);
+    await expect(form.getByText('Could not confirm the update. Check the chat before trying again.',{exact:true})).toBeVisible();
+    await expect(form.getByLabel('Message',{exact:true})).toHaveValue('Draft after an interrupted reply');
+    await expect(form.getByRole('button',{name:'Send',exact:true})).toHaveCount(0);
+    const openedHistory=page.waitForEvent('popup');
+    await form.getByRole('link',{name:'Check Support in a new tab',exact:true}).click();
+    const history=await openedHistory;
+    try{
+      await expect(history.locator('.support-message').getByText('Draft after an interrupted reply',{exact:true})).toHaveCount(1);
+      await expect(form.getByLabel('Message',{exact:true})).toHaveValue('Draft after an interrupted reply');
+    }finally{await history.close();}
     expect((await service.from('support_messages').select('id').eq('conversation_id',chat).eq('body','Draft after an interrupted reply')).data).toHaveLength(1);
     const reservations=await service.from('support_attachments').select('state').eq('conversation_id',chat);expect(reservations.error).toBeNull();expect(reservations.data!.map((row:{state:string})=>row.state).sort()).toEqual(['ATTACHED','RETIRED']);
     // A failed/unacknowledged upload keeps a grace-period record so a late Storage response cannot orphan bytes.

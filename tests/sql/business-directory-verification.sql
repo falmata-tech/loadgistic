@@ -33,6 +33,7 @@ declare
  initial_id uuid;replacement_id uuid;licence_id uuid;address_id uuid;stale_identity uuid;stale_name uuid;stale_address uuid;
  expired_id uuid;transfer_pending uuid;new_owner_id uuid;provider_request uuid;shared_request uuid;held_proof uuid;deletion_id uuid;
  command jsonb;result jsonb;item jsonb;center jsonb;history jsonb;provider_before jsonb;badge_count bigint;
+ overview jsonb;legacy jsonb;first_page jsonb;second_page jsonb;old_receipt uuid:=gen_random_uuid();
  document_kind text;signature text;role_name text;token text:=replace(gen_random_uuid()::text,'-','');
  business_name text:='Synthetic company '||token;manager_first text:='Manager'||substr(token,1,8);
  private_last text:='PRIVATE_FATHER_'||token;private_note text:='PRIVATE_REVIEW_NOTE_'||token;
@@ -54,10 +55,15 @@ begin
  insert into public.provider_profiles(id,user_id,business_name,handle,public_visibility)
   values(provider_profile,provider_id,'Synthetic directory provider','dir-provider-'||substr(token,1,16),'PUBLIC');
  workspace:=(public.business_workspace_create(owner_id,jsonb_build_object('name',business_name,'handle','dir-business-'||substr(token,1,16),'kind','BROKER','city','Addis Ababa'))->>'id')::uuid;
- foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic unrelated company','handle','dir-other-'||substr(token,1,16),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic unrelated company','handle','dir-other-'||substr(token,1,16),'kind','BROKER'))->>'id')::uuid;
  invitation:=(public.business_workspace_command(owner_id,workspace,jsonb_build_object('action','INVITE','expectedVersion',1,
   'email','business-verification-'||staff_id||'@example.test','role','STAFF','capacity',true,'tracking',true))->>'invitationId')::uuid;
  perform public.business_workspace_accept_invitation(staff_id,invitation);
+ overview:=public.business_verification_documents(staff_id,workspace);
+ perform pg_temp.assert_business_verification((overview->>'canManage')::boolean=false and overview->'requests'='[]' and overview->'subjects'='[]','TEAM_SUMMARY_EXPOSED_OWNER_RECORDS');
+ perform pg_temp.business_verification_denied(format('select public.business_verification_documents(%L,%L,null,1)',staff_id,workspace),'FORBIDDEN');
+ perform pg_temp.business_verification_denied(format('select public.business_verification_documents(%L,%L,null,1)',foreign_id,workspace),'FORBIDDEN');
+ perform pg_temp.business_verification_denied(format('select public.business_verification_documents(%L,%L,null,0)',owner_id,workspace),'INVALID_BUSINESS_INPUT');
 
  -- A current provider may browse; a global role, customer team or guest may not.
  perform pg_temp.assert_business_verification(public.business_directory_provider(provider_id),'CURRENT_PROVIDER_DIRECTORY_MISSING');
@@ -174,6 +180,7 @@ begin
   and public.managed_verification_file(owner_id,transfer_pending) is null and public.managed_verification_file(reviewer_id,transfer_pending) is not null,'OLD_MANAGER_ID_FILE_DISCLOSURE');
  center:=public.business_verification_center(staff_id,workspace);
  perform pg_temp.assert_business_verification(not exists(select 1 from jsonb_array_elements(center->'requests')r where r->>'id'=transfer_pending::text),'OLD_MANAGER_ID_IN_NEW_OWNER_LIST');
+ perform pg_temp.assert_business_verification(not exists(select 1 from jsonb_array_elements(public.business_verification_documents(staff_id,workspace,transfer_pending)->'requests')r where r->>'id'=transfer_pending::text),'OLD_MANAGER_ID_IN_ACKNOWLEDGED_SUMMARY');
  perform pg_temp.assert_business_verification(public.managed_verification_file(staff_id,address_id) is not null,'NEW_OWNER_COMPANY_DOCUMENT_MISSING');
  new_owner_id:=public.submit_managed_verification(staff_id,pg_temp.business_document_command(workspace,'IDENTITY',token||'-new-owner'));
  perform public.review_managed_verification(reviewer_id,new_owner_id,'APPROVED','Current manager identity checked.');
@@ -191,6 +198,31 @@ begin
  provider_before:=(select to_jsonb(r) from public.verification_requests r where r.id=provider_request);
  perform pg_temp.assert_business_verification(public.managed_verification_file(provider_id,provider_request) is not null
   and public.managed_verification_file(foreign_id,provider_request) is null,'INHERITED_PROVIDER_FILE_WORKFLOW_CHANGED');
+
+ -- A shared submission timestamp exercises the stable ID tiebreaker across pages.
+ with seeded as (
+  insert into public.verification_requests(id,subject_type,subject_id,verification_type,document_name,
+   storage_path,original_name,mime_type,status,submitted_by,submitted_at,expires_on)
+  select case when n=1 then old_receipt else gen_random_uuid() end,'BUSINESS_WORKSPACE',workspace,
+   'BUSINESS_ADDRESS','Paging proof '||n,'supabase://verification/verification/'||token||'-page-'||n||'.pdf',
+   'synthetic.pdf','application/pdf','REJECTED',staff_id,now()-case when n=1 then interval '2 days' else interval '1 days' end,current_date-1
+  from generate_series(1,22)n returning id
+ ) insert into public.business_verification_contexts(request_id,workspace_id,identity_digest)
+ select id,workspace,public.business_document_identity(workspace,'BUSINESS_ADDRESS') from seeded;
+ legacy:=public.business_verification_center(staff_id,workspace);
+ overview:=public.business_verification_documents(staff_id,workspace,old_receipt);
+ first_page:=public.business_verification_documents(staff_id,workspace,null,1);
+ second_page:=public.business_verification_documents(staff_id,workspace,null,2);
+ perform pg_temp.assert_business_verification(jsonb_array_length(first_page->'requests')=10 and (first_page->>'hasNext')::boolean
+  and jsonb_array_length(second_page->'requests')=10 and (second_page->>'hasNext')::boolean,'BUSINESS_HISTORY_PAGE_BOUNDARY');
+ perform pg_temp.assert_business_verification(((first_page->'requests')||(second_page->'requests'))=(
+  select jsonb_agg(r order by ord) from jsonb_array_elements(legacy->'requests') with ordinality x(r,ord) where ord<=20),
+  'BUSINESS_HISTORY_DIFFERS_FROM_LEGACY_ORDER_OR_SCOPE');
+ perform pg_temp.assert_business_verification(jsonb_array_length(overview->'requests')<=13 and overview->'documents'=legacy->'documents'
+  and exists(select 1 from jsonb_array_elements(overview->'requests')r where r->>'id'=old_receipt::text)
+  and not exists(select 1 from jsonb_array_elements(first_page->'requests')r where r->>'id'=old_receipt::text)
+  and not exists(select 1 from jsonb_array_elements(public.business_verification_documents(staff_id,workspace,provider_request)->'requests')r where r->>'id'=provider_request::text),
+  'BOUNDED_BUSINESS_SUMMARY_OR_RECEIPT_SCOPE_WRONG');
  select jsonb_agg(to_jsonb(r) order by r.id) into history from public.verification_requests r where r.subject_type='BUSINESS_WORKSPACE' and r.subject_id=workspace;
  select count(*) into audit_before from public.business_workspace_audit where workspace_id=workspace;
  perform pg_temp.business_change(staff_id,workspace,jsonb_build_object('action','ARCHIVE'));
@@ -218,7 +250,7 @@ begin
  perform pg_temp.assert_business_verification(exists(select 1 from public.business_workspace_audit where workspace_id=workspace),'ERASURE_DELETED_BUSINESS_AUDIT_HISTORY');
 
  -- A reused private path must be held for manual review, never queued for delete.
- held_workspace:=(public.business_workspace_create(held_owner,jsonb_build_object('name','Synthetic shared-path company','handle','dir-held-'||substr(token,1,16),'kind','SHIPPER'))->>'id')::uuid;
+ held_workspace:=(public.business_workspace_create(held_owner,jsonb_build_object('name','Synthetic shared-path company','handle','dir-held-'||substr(token,1,16),'kind','BROKER'))->>'id')::uuid;
  held_proof:=public.submit_managed_verification(held_owner,pg_temp.business_document_command(held_workspace,'IDENTITY',token||'-shared-path'));
  command:=pg_temp.business_document_command(held_workspace,'DRIVER_IDENTITY',token||'-shared-path')||jsonb_build_object('subject_type','PROVIDER_PROFILE','subject_id',provider_profile);
  shared_request:=public.submit_managed_verification(provider_id,command);
@@ -232,7 +264,7 @@ begin
 
  -- No browser/table/private delegate can bypass the service adapter.
  foreach role_name in array array['anon','authenticated'] loop
-  foreach signature in array array['public.provider_business_directory(uuid,text,integer,integer)','public.business_verification_center(uuid,uuid)',
+  foreach signature in array array['public.provider_business_directory(uuid,text,integer,integer)','public.business_verification_center(uuid,uuid)','public.business_verification_documents(uuid,uuid,uuid,integer)',
    'public.submit_managed_verification(uuid,jsonb)','public.managed_verification_file(uuid,uuid)','public.review_managed_verification(uuid,uuid,text,text)',
    'public.ver_submit_pre170(uuid,jsonb)','public.ver_file_pre170(uuid,uuid)','public.ver_review_pre170(uuid,uuid,text,text)',
    'public.erase_prepare_pre170(uuid,uuid)','public.erase_finish_pre170(uuid,uuid)'] loop
@@ -247,7 +279,8 @@ begin
   perform pg_temp.assert_business_verification(not has_function_privilege('service_role',signature,'EXECUTE'),'DIRECT_PRIVATE_DELEGATE_EXPOSED:'||signature);
  end loop;
  perform pg_temp.assert_business_verification(has_function_privilege('service_role','public.provider_business_directory(uuid,text,integer,integer)','EXECUTE')
-  and has_function_privilege('service_role','public.business_verification_center(uuid,uuid)','EXECUTE'),'SERVICE_DIRECTORY_ADAPTER_UNAVAILABLE');
+  and has_function_privilege('service_role','public.business_verification_center(uuid,uuid)','EXECUTE')
+  and has_function_privilege('service_role','public.business_verification_documents(uuid,uuid,uuid,integer)','EXECUTE'),'SERVICE_DIRECTORY_ADAPTER_UNAVAILABLE');
  raise notice 'PASS: businesses remain discoverable without documents; optional Trust review badges, private files, stale/transfer/expiry/archive states, provider compatibility, erasure cleanup/shared-path hold and browser ACLs';
 end $test$;
 rollback;

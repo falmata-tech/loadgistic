@@ -31,7 +31,7 @@ export default async function WorkspaceMenuPage(){
     ]:[]),
     ...(provider||user.role==='ADMIN'?[{href:user.role==='ADMIN'?'/admin/support':'/app/support',label:'Support',detail:'Open help and current conversations.',Icon:Headphones}]:[]),
     {href:'/app/more',label:'Account',detail:'Your details, profile and security.',Icon:UserRound},
-    {href:'/',label:'Open capacity',detail:'Open the public transport-capacity map.',Icon:MapPinned,public:true},
+    {href:'/',label:'Transport Network',detail:'Discover transporters and explore vehicle dispatch.',Icon:MapPinned,public:true},
     {href:'/featured',label:'Public featured programme',detail:'Preview today’s transporter programme.',Icon:Sparkles,public:true}
   ];
   const visible=links.filter(link=>access.granted||(provider&&link.href==='/app/support')||['/app/more','/','/featured'].includes(link.href));

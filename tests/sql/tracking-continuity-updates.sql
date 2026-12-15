@@ -101,7 +101,12 @@ begin
   perform pg_temp.assert308((select review_state='NEEDS_REVIEW' from tracking_continuity_cases where id=incident),'reader acknowledgement never changes review');
   -- Exercise the other source of ownership with a workspace owner and an actual invited Tracking reader.
   enterprise := (business_workspace_create(owner_id,jsonb_build_object('name','Updates enterprise',
-    'handle','updates308-' || left(owner_id::text,12), 'kind','SHIPPER'))->>'id')::uuid;
+    'handle','updates308-' || left(owner_id::text,12), 'kind','BROKER'))->>'id')::uuid;
+  -- Existing enterprise owners/readers retain continuity access after signup retirement.
+  update business_workspaces b set kind='SHIPPER'
+    where b.id=enterprise and b.handle='updates308-'||left(owner_id::text,12)
+      and business_workspace_permission(owner_id,b.id,'OWNER');
+  if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
   select (business_workspace_command(owner_id,enterprise,jsonb_build_object('action','INVITE','expectedVersion',w.version,
     'email',stranger || '@example.invalid','role','STAFF','tracking',true,'capacity',false))->>'invitationId')::uuid
     into strict invitation from business_workspaces w where w.id=enterprise;

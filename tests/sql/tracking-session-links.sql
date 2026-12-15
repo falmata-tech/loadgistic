@@ -54,7 +54,7 @@ end$$;
 do $test$
 declare employee uuid:=gen_random_uuid();provider_actor uuid:=gen_random_uuid();customer uuid:=gen_random_uuid();staff uuid:=gen_random_uuid();outsider uuid:=gen_random_uuid();platform_admin uuid:=gen_random_uuid();uid uuid;
  provider uuid:=gen_random_uuid();vehicle uuid;workspace uuid;foreign_workspace uuid;invitation uuid;version bigint;cities text[];command jsonb;result jsonb;guest jsonb;manager jsonb;
- session_id uuid;shipment uuid;link_id uuid;proof_id uuid;before_count integer;old_created timestamptz;old_expiry timestamptz;
+ session_id uuid;shipment uuid;link_id uuid;proof_id uuid;authority_source uuid;before_count integer;old_created timestamptz;old_expiry timestamptz;
  link1 text:=repeat('a',64);code1 text:=repeat('b',64);link2 text:=repeat('c',64);code2 text:=repeat('d',64);
  registered_shipment uuid:=gen_random_uuid();registered_session uuid;registered_command jsonb;registered_digest text:=repeat('e',64);status text;sig text;old_guest_expiry timestamptz;
 begin
@@ -64,11 +64,12 @@ begin
  update profiles set role='DRIVER',active=true,drives_truck=true,full_name='Synthetic session provider'where id=provider_actor;
  update profiles set role='SHIPPER',active=true where id in(customer,staff,outsider);
  update profiles set role='ADMIN',active=true where id=platform_admin;
- insert into provider_profiles(id,user_id,business_name,handle)values(provider,provider_actor,'Synthetic session provider','session229-'||provider_actor);
+ insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider,provider_actor,'Synthetic session provider','session229-'||provider_actor,'OWNER_OPERATOR');
  perform accept_content_policy(provider_actor,'2026-10-09');perform accept_content_policy(customer,'2026-10-09');
  vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"Session truck","plate":"SESSION-229","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
- workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=customer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -129,6 +130,16 @@ begin
  update auth.users set email_confirmed_at=now() where id=employee;
  perform accept_content_policy(employee,'2026-10-09');
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',employee,'vehicle_id',vehicle,'can_manage_tracking',true,'can_manage_capacity',false));
+ perform pg_temp.session_assert(not exists(select 1 from tracking_request_targets(workspace,null,vehicle)),
+  'REQUEST_TARGET_WITHOUT_VEHICLE_AUTHORITY');
+ authority_source:=submit_managed_verification(provider_actor,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',vehicle,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic Tracking ownership','storage_path','supabase://verification/verification/session229-'||vehicle||'.pdf',
+  'original_name','title.pdf','mime_type','application/pdf'));
+ perform review_managed_verification(platform_admin,authority_source,'APPROVED','Reviewed the synthetic Tracking title.');
+ perform confirm_provider_vehicle_authority(platform_admin,authority_source,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Matched ownership to the exact Tracking vehicle.',
+  'context_revision',managed_provider_authority_review_context(platform_admin,array[authority_source])->0->>'contextRevision'));
  result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','SEARCH','query',''));
  result:=manage_tracking_request(customer,session_id,jsonb_build_object('action','SELECT','vehicleId',vehicle,'driverId',employee,'revision',result->'revision'));
  perform pg_temp.session_assert(incoming_tracking_requests(employee)->0->>'id'=session_id::text,'EMPLOYEE_CAN_ACCEPT_ASSIGNED_REQUEST');

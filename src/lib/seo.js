@@ -1,10 +1,23 @@
 // Search presentation only. Authentication and current record grants remain the
 // authority for every private response. Never derive the public origin from Host.
+import {LANGUAGES} from './i18n/core.js';
+import {marketingLanguagePath,TRANSLATED_MARKETING_PATHS} from './i18n/marketing-routing.js';
+import {CAPACITY_FILTER_CHOICES} from './capacity-filter-values.js';
+
 export const PUBLIC_SITE_ORIGIN='https://loadgistic.com';
 export const PUBLIC_SITEMAP_PATHS=Object.freeze(['/','/about','/featured','/install','/privacy','/terms']);
-export const PLATFORM_DESCRIPTION='Find transporters, build your private capacity network, and follow agreed shipments. Freight collaboration for brokers, enterprises and transport providers.';
-export const SOCIAL_IMAGE=Object.freeze({url:'/social-preview.png',width:1200,height:630,alt:'Loadgistic — Keep freight moving. Keep partners in sync.'});
-const privatePaths=['app','admin','support','track','shared-capacity','login','apply','signup','username','join-fleet','workspaces','delete-account','help','brokerage','api'];
+export const PLATFORM_DESCRIPTION='Freight coordination for logistics providers, drivers and fleets. Find transport partners, share available space privately and follow agreed shipments.';
+export const SOCIAL_IMAGE=Object.freeze({url:'/social-preview.png',width:1200,height:630,alt:'Loadgistic. Find transport partners and plan your next load.'});
+const privatePaths=['app','admin','support','track','shared-capacity','login','apply','signup','username','join-fleet','partner-invite','workspaces','delete-account','help','brokerage','api'];
+const legacyDispatchKeys=['vehicle','truck','provider',...Object.keys(CAPACITY_FILTER_CHOICES).filter(key=>key!=='loadType')];
+const first=value=>Array.isArray(value)?value[0]:value;
+
+export function legacyDispatchQuery(query){
+ return !first(query.view)&&legacyDispatchKeys.some(key=>Boolean(first(query[key])));
+}
+export function isDispatchQuery(query){
+ return ['private','example'].includes(first(query.view))||legacyDispatchQuery(query);
+}
 
 export function isPublicSearchEnvironment(environment=process.env){
  if(environment.NODE_ENV!=='production'||environment.VERCEL_ENV&&environment.VERCEL_ENV!=='production'
@@ -24,19 +37,25 @@ export function privatePageMetadata(title,description='Your secure Loadgistic wo
  return {title,description,robots:{index:false,follow:false,nosnippet:true,noimageindex:true},alternates:{canonical:null},openGraph:null,twitter:null};
 }
 /** @returns {import('next').Metadata} */
-export function publicPageMetadata({path,title,description,query={},privateView=false,excluded=false,environment=process.env}){
+export function publicPageMetadata({path,title,description,query={},privateView=false,excluded=false,locale='en',environment=process.env}){
  const knownPath=PUBLIC_SITEMAP_PATHS.includes(path);
  const providerPath=/^\/@[a-z0-9][a-z0-9_-]{1,63}$/.test(path);
  if(!knownPath&&!providerPath)throw new Error('INVALID_PUBLIC_CANONICAL');
- const filtered=Object.keys(query).some(key=>query[key]!==undefined&&query[key]!==null&&query[key]!=='');
- const canonical=privateView?null:PUBLIC_SITE_ORIGIN+path;
+ const filtered=Object.entries(query).some(([key,value])=>value!==undefined&&value!==null&&value!==''&&
+  !(path==='/'&&key==='view'&&(value==='directory'||value==='open')));
+ const canonical=privateView||excluded?null:PUBLIC_SITE_ORIGIN+marketingLanguagePath(path,locale);
+ const languages=canonical&&!filtered&&TRANSLATED_MARKETING_PATHS.includes(path)?Object.fromEntries([
+  ...LANGUAGES.map(({code})=>[code,PUBLIC_SITE_ORIGIN+marketingLanguagePath(path,code)]),['x-default',PUBLIC_SITE_ORIGIN+path]
+ ]):undefined;
  const pageTitle=typeof title==='string'?title:title.absolute;
- return {title,description,alternates:{canonical},robots:searchRobots({privateView,filtered:filtered||excluded,environment}),
+ return {title,description,alternates:{canonical,...(languages?{languages}:{})},robots:searchRobots({privateView:privateView||excluded,filtered,environment}),
   ...(canonical?{openGraph:{type:'website',siteName:'Loadgistic',title:pageTitle,description,url:canonical,images:[SOCIAL_IMAGE]},
-   twitter:{card:'summary_large_image',title:pageTitle,description,images:[SOCIAL_IMAGE]}}:{})};
+   twitter:{card:'summary_large_image',title:pageTitle,description,images:[SOCIAL_IMAGE]}}:{openGraph:null,twitter:null})};
 }
 export function publicSitemap(environment=process.env){
- return isPublicSearchEnvironment(environment)?PUBLIC_SITEMAP_PATHS.map(path=>({url:PUBLIC_SITE_ORIGIN+path})):[];
+ if(!isPublicSearchEnvironment(environment))return [];
+ const translatedPaths=TRANSLATED_MARKETING_PATHS.flatMap(path=>LANGUAGES.filter(({code})=>code!=='en').map(({code})=>marketingLanguagePath(path,code)));
+ return [...PUBLIC_SITEMAP_PATHS,...translatedPaths].map(path=>({url:PUBLIC_SITE_ORIGIN+path}));
 }
 export function publicRobots(environment=process.env){
  if(!isPublicSearchEnvironment(environment))return {rules:{userAgent:'*',disallow:'/'}};
@@ -47,8 +66,12 @@ export function publicRobots(environment=process.env){
 export function seoResponseHeaders(environment=process.env){
  const headers=[{key:'X-Robots-Tag',value:'noindex, nofollow, nosnippet, noimageindex'}];
  if(!isPublicSearchEnvironment(environment))return [{source:'/(.*)',headers}];
+ const marketingHomes=['/',...LANGUAGES.filter(({code})=>code!=='en').map(({code})=>marketingLanguagePath('/',code))];
  return [...privatePaths.map(path=>({source:`/${path}/:path*`,headers})),
-  {source:'/',has:[{type:'query',key:'view',value:'private'}],headers},
+  ...marketingHomes.flatMap(source=>[
+   ...['private','example'].map(value=>({source,has:[{type:'query',key:'view',value}],headers})),
+   ...legacyDispatchKeys.map(key=>({source,has:[{type:'query',key}],missing:[{type:'query',key:'view'}],headers}))
+  ]),
   ...['/@:handle','/providers/:handle','/companies/:handle'].flatMap(source=>
    ['vehicle','truck'].map(key=>({source,has:[{type:'query',key}],headers})))];
 }

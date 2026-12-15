@@ -6,6 +6,7 @@ import {FeedbackText,Text,Localized} from '@/components/localization';
 import {useRouter} from 'next/navigation';
 import React from 'react';
 import { BadgeCheck, FileCheck2, FileText, ShieldCheck, Upload } from 'lucide-react';
+import styles from './verification-form.module.css';
 
 type Subject = {
   subject_type:string;
@@ -30,7 +31,7 @@ const labels:Record<string,string>={
 const subjectKey=(subject:Subject)=>`${subject.subject_type}:${subject.subject_id}`;
 const uncertainMessage='Could not confirm submission. Check your documents before sending it again.';
 
-export function VerificationForm({accountId,subjects,initialTruckId,returnTo}:{accountId:string;subjects:Subject[];initialTruckId?:string;returnTo?:string}) {
+export function VerificationForm({accountId,subjects,initialTruckId,returnTo,embedded=false}:{accountId:string;subjects:Subject[];initialTruckId?:string;returnTo?:string;embedded?:boolean}) {
   const router=useRouter();
   const prefix=React.useId();
   const submitting=React.useRef(false);
@@ -93,22 +94,22 @@ export function VerificationForm({accountId,subjects,initialTruckId,returnTo}:{a
     {uncertain?<div className="alert error stack" role="status"><Text message={uncertainMessage}/><a href="/app/verification?view=history" target="_blank" rel="noopener" onClick={()=>setOutcome('reviewed')}><Text message="Request history"/></a>{outcome==='reviewed'?<button className="button secondary" type="button" onClick={clearFeedback}><Text message="Resume draft"/></button>:null}</div>:null}
   </div>:null;
   if(!selected)return <>{feedback}<section className="card verification-complete"><ShieldCheck aria-hidden="true"/><div><h2>{pendingCount?<Text message="Documents in review"/>:<Text message="No documents to submit"/>}</h2><p className="meta">{pendingCount?<Text message="Your submitted documents are awaiting review. Check Request history for updates. Pending documents are not yet approved."/>:subjects.length?<Text message="All available document categories have a current review."/>:<Text message="No eligible profiles or vehicles are available for document submission."/>}</p></div></section></>;
-  return <form action="/api/verifications" method="post" encType="multipart/form-data" className="form-card stack" onSubmit={submit} aria-busy={pending}>
+  return <form action="/api/verifications" method="post" encType="multipart/form-data" className={embedded?'stack':'form-card stack'} onSubmit={submit} aria-busy={pending}>
     <input type="hidden" name="expectedAccountId" value={accountId}/>
     {returnTo?<input type="hidden" name="returnTo" value={returnTo}/>:null}
-    <div className="section-heading-icon"><FileCheck2 aria-hidden="true"/><div><h2><Text message="Submit verification"/></h2><p className="meta"><Text message="Documents are private and reviewed by Loadgistic administrators."/></p></div></div>
+    {!embedded?<div className="section-heading-icon"><FileCheck2 aria-hidden="true"/><div><h2><Text message="Submit document"/></h2><p className="meta"><Text message="Documents are private and reviewed by Loadgistic administrators."/></p></div></div>:<p className="meta"><Text message="Documents are private and reviewed by Loadgistic administrators."/></p>}
     {pendingCount?<p className="meta"><Text message="Documents already awaiting review are excluded from the choices below. Check Request history for updates."/></p>:null}
     <fieldset style={{display:'contents'}} disabled={pending||uncertain||outcome==='stale'}>
     <div className="form-grid">
-      <div className="form-group full"><label htmlFor={`${prefix}-verification-subject`}><BadgeCheck aria-hidden="true"/><Text message="Profile, driver, or vehicle"/></label><select id={`${prefix}-verification-subject`} disabled={!ready} value={subjectKey(selected)} onChange={event=>{setChoice(event.target.value);setChosenType('');setChosenVehicle('');clearFeedback();}} required>{availableSubjects.map(subject=><option key={subjectKey(subject)} value={subjectKey(subject)}>{subject.name} · <Text message={subject.type}/></option>)}</select></div>
+      <div className="form-group full"><label id={`${prefix}-verification-subject-label`} htmlFor={embedded&&availableSubjects.length===1?undefined:`${prefix}-verification-subject`}><BadgeCheck aria-hidden="true"/><Text message="Profile, driver, or vehicle"/></label>{embedded&&availableSubjects.length===1?<div role="group" aria-labelledby={`${prefix}-verification-subject-label`} className={styles.subjectIdentity}><strong>{selected.name}</strong><span className="meta"><Text message={selected.type}/></span></div>:<select id={`${prefix}-verification-subject`} disabled={!ready} value={subjectKey(selected)} onChange={event=>{setChoice(event.target.value);setChosenType('');setChosenVehicle('');clearFeedback();}} required>{availableSubjects.map(subject=><option key={subjectKey(subject)} value={subjectKey(subject)}>{subject.name} · <Text message={subject.type}/></option>)}</select>}</div>
       <input type="hidden" name="subjectType" value={selected.subject_type}/>
       <input type="hidden" name="subjectId" value={selected.subject_id}/>
-      <div className="form-group"><label htmlFor={`${prefix}-verification-type`}><ShieldCheck aria-hidden="true"/><Text message="Verification type"/></label><select id={`${prefix}-verification-type`} name="verificationType" disabled={!ready} value={verificationType} onChange={event=>{setChosenType(event.target.value);setChosenVehicle('');clearFeedback();}} required>{selected.allowed_types.map(type=><option value={type} key={type}><Text message={labels[type]||type}/></option>)}</select></div>
+      {embedded?<fieldset className={`capacity-load-choices ${styles.documentTypes}`}><legend><ShieldCheck aria-hidden="true"/><Text message="Document type"/></legend>{selected.allowed_types.length===1?<><input type="hidden" name="verificationType" value={verificationType}/><p><Text message={labels[verificationType]||verificationType}/></p></>:selected.allowed_types.map(type=><label key={type}><input type="radio" name="verificationType" value={type} disabled={!ready} checked={verificationType===type} onChange={()=>{setChosenType(type);setChosenVehicle('');clearFeedback();}} required/><Text message={labels[type]||type}/></label>)}</fieldset>:<div className="form-group"><label htmlFor={`${prefix}-verification-type`}><ShieldCheck aria-hidden="true"/><Text message="Document type"/></label><select id={`${prefix}-verification-type`} name="verificationType" disabled={!ready} value={verificationType} onChange={event=>{setChosenType(event.target.value);setChosenVehicle('');clearFeedback();}} required>{selected.allowed_types.map(type=><option value={type} key={type}><Text message={labels[type]||type}/></option>)}</select></div>}
       {usesVehicle?(selected.subject_type==='VEHICLE'?<input type="hidden" name="relatedVehicleId" value={relatedVehicleId}/>:<div className="form-group"><label htmlFor={`${prefix}-related-vehicle`}><Text message="Vehicle"/></label><select id={`${prefix}-related-vehicle`} name="relatedVehicleId" value={relatedVehicleId} onChange={event=>{setChosenVehicle(event.target.value);clearFeedback();}} required>{selected.vehicles?.map(vehicle=><option value={vehicle.id} key={vehicle.id}>{vehicle.label}</option>)}</select></div>):null}
       <React.Fragment key={draftKey}>
       {usesVehicle?<div className="form-group"><label htmlFor={`${prefix}-authorization-expiry`}><Text message={verificationType==='VEHICLE_OPERATING_LICENSE'?'Licence expires':'Permission expires'}/></label><DatePicker id={`${prefix}-authorization-expiry`} name="expiresOn" min={shiftDate(todayDate(new Date(),'Africa/Addis_Ababa'),1)} timeZone="Africa/Addis_Ababa" required/></div>:null}
-      <div className="form-group"><label htmlFor={`${prefix}-document-name`}><FileText aria-hidden="true"/><Text message="Document name"/></label><Localized as="input" copy={["placeholder"]} id={`${prefix}-document-name`} name="documentName" required placeholder="Example: Business license"/></div>
-      <div className="form-group full"><label htmlFor={`${prefix}-verification-file`}><Upload aria-hidden="true"/><Text message=" Verification document"/></label><input id={`${prefix}-verification-file`} name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required/></div>
+      <div className="form-group"><label htmlFor={`${prefix}-document-name`}><FileText aria-hidden="true"/><Text message="Document name"/></label><Localized as="input" copy={["placeholder"]} id={`${prefix}-document-name`} name="documentName" required placeholder="Enter a name for this document"/></div>
+      <div className="form-group full"><label htmlFor={`${prefix}-verification-file`}><Upload aria-hidden="true"/><Text message="Document file"/></label><input id={`${prefix}-verification-file`} name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required/></div>
       </React.Fragment>
     </div>
     </fieldset>

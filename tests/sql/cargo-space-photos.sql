@@ -13,7 +13,7 @@ end $$;
 do $test$
 declare provider_id uuid:=gen_random_uuid();broker_id uuid:=gen_random_uuid();staff_id uuid:=gen_random_uuid();
  foreign_id uuid:=gen_random_uuid();provider_profile_id uuid:=gen_random_uuid();vehicle_id uuid;original_vehicle_id uuid;other_vehicle_id uuid;
- broker_workspace uuid;foreign_workspace uuid;connection_id uuid;grant_id uuid;photo_id uuid;
+ broker_workspace uuid;foreign_workspace uuid;connection_id uuid;grant_id uuid;photo_id uuid;reviewer_id uuid;ownership_source uuid;
  assignment_id uuid;original_assigned_at timestamptz;first_request uuid;invitation_id uuid;version_value bigint;request_key uuid:=gen_random_uuid();
  saved jsonb;reference text;origin_ref text;destination_ref text;signature text;role_name text;
 begin
@@ -24,8 +24,8 @@ begin
   (foreign_id,'cargo-foreign-'||foreign_id||'@example.invalid',now(),'{}');
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id=provider_id;
  update public.profiles set role='SHIPPER',active=true where id in(broker_id,staff_id,foreign_id);
- insert into public.provider_profiles(id,user_id,business_name,handle)
-  values(provider_profile_id,provider_id,'Cargo photo fixture','cargo-'||substr(provider_id::text,1,12));
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+  values(provider_profile_id,provider_id,'Cargo photo fixture','cargo-'||substr(provider_id::text,1,12),'OWNER_OPERATOR');
  insert into public.company_pages(provider_profile_id,published) values(provider_profile_id,true);
  perform public.accept_content_policy(provider_id,'2026-10-09');
  vehicle_id:=(public.create_provider_vehicle(provider_id,
@@ -33,6 +33,16 @@ begin
  perform public.update_fleet_driver_access(provider_id,jsonb_build_object('driver_user_id',provider_id,
   'vehicle_id',vehicle_id,'can_manage_capacity',true,'can_manage_tracking',true));
  perform public.set_provider_vehicle_publication(provider_id,vehicle_id,'LIVE');
+ select p.id into strict reviewer_id from public.profiles p where p.active and p.role='ADMIN' order by p.id limit 1;
+ ownership_source:=public.submit_managed_verification(provider_id,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',vehicle_id,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic cargo photo ownership','storage_path','supabase://verification/verification/cargo-fixture-'||vehicle_id||'.pdf',
+  'original_name','synthetic.pdf','mime_type','application/pdf'));
+ perform public.review_managed_verification(reviewer_id,ownership_source,'APPROVED','Synthetic vehicle ownership source reviewed.');
+ perform public.confirm_provider_vehicle_authority(reviewer_id,ownership_source,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Synthetic exact owner and photo vehicle.',
+  'context_revision',public.managed_provider_authority_review_context(reviewer_id,array[ownership_source])->0->>'contextRevision'));
+
  select id into strict origin_ref from public.place_catalog where normalized_name='addis ababa' limit 1;
  select id into strict destination_ref from public.place_catalog where normalized_name='adama' limit 1;
  perform public.publish_provider_capacity(provider_id,jsonb_build_object('vehicle_id',vehicle_id,
@@ -41,7 +51,7 @@ begin
    jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  broker_workspace:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Cargo Broker',
-  'handle','cargo-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','cargo-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -53,7 +63,7 @@ begin
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
  foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Other Cargo Broker',
-  'handle','cargo-other-'||substr(foreign_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','cargo-other-'||substr(foreign_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

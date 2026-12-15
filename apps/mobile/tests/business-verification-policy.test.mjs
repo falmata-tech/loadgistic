@@ -18,7 +18,7 @@ function fixture(data,{error='',refreshing=false}={}){
   react:{useEffect:callback=>effects.push(callback)},'react/jsx-runtime':{jsx:element,jsxs:element},
   'react-native':{Text:'Text',View:'View',StyleSheet:{create:value=>value}},'expo-router':{router:{}},
   '../session/provider':{useAccount:()=>({session:{user:{id:'owner'}}})},'../hooks/account-query':{useAccountQuery:()=>query},
-  '../localization/provider':{useLanguage:()=>({t:message=>message})},'./ui':{Button:'Button',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',palette:{}},
+  '../localization/provider':{useLanguage:()=>({t:message=>message})},'./ui':{Button:'Button',Copy:'Copy',ErrorText:'ErrorText',LoadingSpinner:'LoadingSpinner',LoadingSkeleton:'LoadingSkeleton',palette:{}},
   './app-icon':{AppIcon:'AppIcon'},'./choices':{},'./document-upload-view':{},'./date-picker':{},'./private-file':{},
   './submitted-documents':{SubmittedDocuments:'SubmittedDocuments'},'./business-directory':{BusinessDocumentBadges:'BusinessDocumentBadges'},'../../../../src/lib/business-directory/client-contract.js':contract,'../api/response':{}
  };

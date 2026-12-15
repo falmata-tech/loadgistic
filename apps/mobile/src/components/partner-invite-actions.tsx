@@ -8,7 +8,7 @@ import {useAccountQuery} from '../hooks/account-query';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
 import {formatDeviceDate} from '../localization/device-date';
-import {Button,Card,Copy,ErrorText,Field,LoadingSpinner,palette} from './ui';
+import {Button,Card,Copy,ErrorText,Field,LoadingSkeleton,palette} from './ui';
 
 export function PartnerInviteActions({workspace}:{workspace?:PartnerWorkspace}){
  const {t,locale}=useLanguage(),{request}=useAccount();
@@ -41,13 +41,13 @@ export function PartnerInviteActions({workspace}:{workspace?:PartnerWorkspace}){
    setNotice(t('Invitation link copied'));
   }catch(problem){if(!(problem instanceof Error&&problem.name==='AbortError'))setNotice(t('Select and copy the link below.'));}
  }
- if(invitations.loading)return <LoadingSpinner/>;
+ if(invitations.loading)return <LoadingSkeleton layout="list"/>;
  if(!invitations.data){
   const ineligible=invitations.error==='Choose an eligible account to continue.';
   return ineligible?<Copy message="This account cannot create partner invitations."/>:<View style={{gap:8}}><ErrorText message={invitations.error}/><Button secondary message="Retry" onPress={()=>void invitations.reload()}/></View>;
  }
  return <View style={{gap:8}}>
-  <Button secondary message={workspace?'Invite a transporter':'Invite a shipper or broker'} onPress={()=>setOpen(!open)}/>
+  <Button secondary message={workspace?'Invite a transporter':'Invite a logistics provider'} onPress={()=>setOpen(!open)}/>
   {open&&<Card>
    <Field message="Partner’s email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>
    <Button message="Create invite link" busy={busy} disabled={!email.trim()} onPress={()=>void update({action:'CREATE',email})}/>

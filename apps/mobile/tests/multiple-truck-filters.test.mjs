@@ -99,7 +99,7 @@ test('native photo age filter appears only when private capacity can match the c
  assert.equal(applied[0].photoPresent,'true');assert.equal(applied[0].photoMaxAgeHours,'24');
  find(render(true),node=>node.type==='Pressable'&&node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
  const scope=find(render(true),node=>typeof node.type==='function'&&node.props.label===presentation.routeScope.label);
- find(scope.type(scope.props),node=>node.props.accessibilityLabel==='Upcoming planned journeys').props.onPress();
+ find(scope.type(scope.props),node=>node.props.accessibilityLabel==='Planned route').props.onPress();
  assert.equal(nodes(render(true)).some(node=>node.props.label===presentation.privatePhoto.label),false);
  find(render(true),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
  assert.equal(applied[1].routeScope,'PLANNED');
@@ -208,7 +208,7 @@ test('only Preferred coverage offers area and route, with independent drafts and
  assert.equal(applied[0].providers,initial.providers);
  button('Route').props.onPress();assert.equal(find(render(),node=>node.type==='PlacePicker'&&node.props.label==='Origin').props.value.placeRef,'new-route');
  button('Show vehicles').props.onPress();assert.equal(applied[1].geometry,'ROUTE');assert.equal(applied[1].currentAreaPlaceRef,undefined);
- selectScope('Upcoming planned journeys');assert.equal(nodes(render()).some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Area'),false);
+ selectScope('Planned route');assert.equal(nodes(render()).some(node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Area'),false);
  assert.ok(find(render(),node=>node.type==='JourneyTimeFields'));
 });
 
@@ -221,10 +221,10 @@ test('private filters distinguish current loads and future reservations without 
  find(render(),node=>node.props.accessibilityLabel===presentation.groups.availability.label).props.onPress();
  assert.equal(group(render(false),'Search by'),undefined);
  assert.equal(group(render(),'Vehicle availability').props.choices.some(([value])=>value==='FULL'),false);
- choose('Search by','Upcoming planned journeys');
+ choose('Search by','Planned route');
  const status=group(render(),'Vehicle availability');
- assert.deepEqual(status.props.choices,[['','Any status'],['EMPTY','No space reserved'],['PARTIAL','Partly reserved']]);
- choose('Vehicle availability','Partly reserved');
+ assert.deepEqual(status.props.choices,[['','Any status'],['EMPTY','All space available (estimate)'],['PARTIAL','Some space available (estimate)']]);
+ choose('Vehicle availability','Some space available (estimate)');
  find(render(),node=>node.type==='Pressable'&&node.props.accessibilityLabel==='Show vehicles').props.onPress();
  assert.equal(applied[0].routeScope,'PLANNED');assert.equal(applied[0].status,'PARTIAL');assert.equal(applied[0].originPlaceRef,'origin');
  choose('Vehicle availability','Any status');

@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createClient} from '@supabase/supabase-js';
 import sharp from 'sharp';
-import {assertLocalAuthorityFixtureTarget} from './fixture-provider-authority.mjs';
+import {assertLocalAuthorityFixtureTarget,prepareProviderAuthorityFixtures,refreshLocalFixtureVehicleAuthority} from './fixture-provider-authority.mjs';
 import {prepareCargoSpacePhoto} from '../src/lib/cargo-space-photo/image.js';
 import {localExampleUuid,exampleNetworkManifest,bindExampleNetwork} from './example-network-fixtures.mjs';
 
@@ -20,7 +20,9 @@ const roles=['broker','enterprise'];
 const manifest=exampleNetworkManifest();
 const literal=value=>"'"+String(value).replaceAll("'","''")+"'";
 const database=sql=>{
-  const result=spawnSync('docker',['exec','-i','supabase_db_loadgistic-local','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{input:sql,encoding:'utf8',maxBuffer:4_000_000});
+  // Finish the final SQL line and quit explicitly: Docker's stdin relay can
+  // otherwise leave psql waiting for EOF after the transaction's last read.
+  const result=spawnSync('docker',['exec','-i','supabase_db_loadgistic-local','psql','-X','-qAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres'],{input:sql+'\n\\q\n',encoding:'utf8',maxBuffer:4_000_000,timeout:180_000});
   if(result.error||result.status!==0)throw Error(result.error?.message||result.stderr);
   return result.stdout.trim();
 };
@@ -29,10 +31,26 @@ const trustedUsers=JSON.parse(database("select jsonb_object_agg(raw_user_meta_da
 const repairs=bindExampleNetwork(manifest.repairs,localExampleUuid);
 const operations=bindExampleNetwork(manifest.operations,key=>key.startsWith('user-')?trustedUsers[key]:localExampleUuid(key)).map(e=>({...e,approved_scope_vehicles:e.scopeVehicles.map(localExampleUuid)}));
 const settings=(key,value)=>'set local loadgistic.example_'+key+'='+literal(JSON.stringify(value))+';\n';
-const begin="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='5s';set local statement_timeout='150s';select pg_advisory_xact_lock(hashtextextended('loadgistic-local-network-fixtures',0));\n";
+const begin="begin;set local search_path=public,extensions,pg_temp;set local lock_timeout='5s';set local statement_timeout='150s';set local idle_in_transaction_session_timeout='30s';select pg_advisory_xact_lock(hashtextextended('loadgistic-local-network-fixtures',0));\n";
 const repairSql=await sqlFile('./example-network-repair.sql');
 const repairQuery=begin+settings('repairs',repairs)+repairSql;
 database(repairQuery+'\nrollback;');
+
+if(apply&&Number(database("select max(version::int) from supabase_migrations.schema_migrations;"))>=353){
+  const fixture=JSON.parse(await readFile(new URL('../resources/fixtures/managed-market.json',import.meta.url),'utf8'));
+  const reviews=JSON.parse(await readFile(new URL('../resources/fixtures/provider-authority.json',import.meta.url),'utf8'));
+  const plan=prepareProviderAuthorityFixtures(fixture,reviews,{reviewEveryVehicle:true});
+  const mapFixtureId=key=>{
+    if(!key)return null;
+    if(key.startsWith('user-')){
+      if(!trustedUsers[key])throw Error('LOCAL_AUTHORITY_FIXTURE_OWNER_MISSING');
+      return trustedUsers[key];
+    }
+    return localExampleUuid(key);
+  };
+  const refreshed=await refreshLocalFixtureVehicleAuthority(client,endpoint,plan,mapFixtureId);
+  console.log('Local example vehicle reviews added: '+refreshed);
+}
 
 const fixtures=[];
 for(const role of roles){

@@ -125,10 +125,18 @@ And when no active chat exists, New chat remains visible even when closed histor
 And each history row shows status, update time, message count, and a short latest-message preview\
 And selecting an owned closed conversation opens its read-only message history\
 And the back action restores the past-chat page after opening a thread or paging its messages\
+And on mobile, Back to past chats restores the selected history page while the new-chat shortcut opens Support home\
 And web draft text and selected reply files remain available after a confirmed rejection\
 And an unconfirmed send requires an authorized read of the current chat before resuming the draft\
-And a current matching message is read from the saved conversation before the interface treats it as sent\
+And the member can open the authorized conversation in a separate tab while the original draft remains available\
+And the interface reports a send as confirmed only after an acknowledged response for that send\
 And another member's conversation remains inaccessible.
+
+### Scenario: administrators distinguish an empty filter from an empty inbox
+
+Given an administrator opens a conversation queue filter\
+When the selected queue is empty\
+Then the empty state distinguishes an empty queue from an empty Support inbox using the counts for the other filters.
 
 ### Scenario: support authority is not administration
 

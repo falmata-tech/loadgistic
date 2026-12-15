@@ -8,7 +8,9 @@ import {LoadingIndicator} from './loading-state';
 import type {CapacitySearchKind,CapacitySearchResult,CapacitySearchItem} from '@/lib/capacity-search';
 import {TRANSPORTER_SEARCH_TIMEOUT_MS,transporterSearchQuery} from '@/lib/transporter-search.js';
 import {CAPACITY_FILTER_PRESENTATION as filterPresentation} from '@/lib/capacity-filter-presentation';
-export const SEARCH_KIND_LABELS:Record<CapacitySearchKind,string>={COMPANY:'Transport Provider',OWNER_OPERATOR:'Transport Provider',SELF_MANAGED_DRIVER:'Transport Provider'};
+import {transporterKindLabel} from '@/lib/transporter-kind.js';
+
+export const SEARCH_KIND_LABELS:Record<CapacitySearchKind,string>={COMPANY:transporterKindLabel('COMPANY'),OWNER_OPERATOR:transporterKindLabel('OWNER_OPERATOR'),SELF_MANAGED_DRIVER:transporterKindLabel('SELF_MANAGED_DRIVER')};
 export function CapacitySearchResults({query,mapQuery=query,view,searchPath,apiPath='/api/capacity-search',active=true,requestVersion=0,render,onProfileSelect}:{query:Record<string,string>;mapQuery?:Record<string,string>;view:'open'|'private'|'account'|'loadgistic';searchPath:string;apiPath?:string;active?:boolean;requestVersion?:number;render?:(content:React.ReactNode)=>React.ReactNode;onProfileSelect?:()=>void}){
  const {blocked}=useBlockedProviders(),blockKey=JSON.stringify(blocked);
  const key=JSON.stringify({...query,...(blocked.length?{blocked:blockKey}:{})});
@@ -49,7 +51,7 @@ export function CapacitySearchResults({query,mapQuery=query,view,searchPath,apiP
  const content=<section className="capacity-result-panel" aria-live="polite" aria-busy={loading}>
   {loading?<LoadingIndicator label="Finding transporters"/>:failed?<div role="alert" className="capacity-result-empty"><Text message="Search is temporarily unavailable. Please try again."/><button type="button" className="button secondary" onClick={()=>setRetry((v:number)=>v+1)}><RefreshCw/><Text message="Try again"/></button></div>:result?.filterError?<p role="alert"><FeedbackText message={result.filterError} fallback="Search is temporarily unavailable. Please try again."/></p>:<>
    <p className="capacity-result-count"><Text message="{count} results" values={{count:result?.total||0}}/></p>
-   {!result?.items.length?<p className="capacity-result-empty"><Text message="No transporters match this search. Try an account name, manager name, handle or city."/></p>:<div className="capacity-result-list">{result.items.map((item:CapacitySearchItem)=>{return <article className="capacity-result-card" key={item.key} data-result-kind={item.kind}>
+   {!result?.items.length?<p className="capacity-result-empty"><Text message="No transporters match this search. Try a name, manager, @username or city."/></p>:<div className="capacity-result-list">{result.items.map((item:CapacitySearchItem)=>{return <article className="capacity-result-card" key={item.key} data-result-kind={item.kind}>
     <header><span className="capacity-result-icon"><UserRound aria-hidden="true"/></span><div><small><Text message={SEARCH_KIND_LABELS[item.kind]}/></small><h3>{item.accountName||item.title}</h3>{item.handle?<span className="capacity-result-identifier">@{item.handle}</span>:null}</div></header>
     {item.managerName?<p><Text message="Account manager"/> · {item.managerName}</p>:null}
     {item.city?<p className="capacity-result-city"><MapPin aria-hidden="true"/>{item.city}</p>:null}

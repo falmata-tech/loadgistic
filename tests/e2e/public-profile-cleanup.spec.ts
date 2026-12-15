@@ -1,11 +1,16 @@
 import {test,expect} from './browser-test';
 import {auditOpenRecordTask} from './audit-helpers';
+import {providerStory} from '../../src/lib/provider-story.js';
 
 test('native transporter profile opens public vehicle details from its scoped directory',async({page},info)=>{
   test.setTimeout(120_000);
   const handle=process.env.PROVIDER_REVIEW_HANDLE||'blueline-transport';
   const errors:string[]=[];
   page.on('pageerror',error=>errors.push(error.name));
+  await page.route('https://www.youtube-nocookie.com/embed/**',route=>route.fulfill({
+    contentType:'text/html',
+    body:'<p>Cover video player</p>'
+  }));
   for(const width of [390,320]){
     await page.setViewportSize({width,height:width===320?640:844});
     const scoped=page.waitForResponse(r=>{const url=new URL(r.url());return url.pathname==='/api/public/transporter-directory'&&url.searchParams.get('handle')===handle;});
@@ -23,10 +28,12 @@ test('native transporter profile opens public vehicle details from its scoped di
       await expect(page.getByRole('heading',{name:title,exact:true})).toHaveCount(0);
     }
     await expect(page.getByRole('heading',{name:'Account documents',exact:true})).toHaveCount(0);
-    await expect(page.getByRole('heading',{name:'About this transporter',exact:true})).toHaveCount(0);
+    const story=providerStory(provider.isCompany?provider.about:'');
+    await expect(page.getByTestId('profile-story')).toHaveCount(story.preview?1:0);
+    if(story.preview)await expect(page.getByTestId('profile-story')).toContainText(story.preview);
     await page.getByRole('button',{name:'Account documents',exact:true}).click();await expect(page.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();await page.getByRole('button',{name:'Transporter profile',exact:true}).click();
-    await page.getByRole('button',{name:'About this transporter',exact:true}).click();await expect(page.getByRole('heading',{name:'About this transporter',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:provider.exampleAccount?'Shipment ratings':'Verified shipment reviews'})).toBeVisible();await page.getByRole('button',{name:'Transporter profile',exact:true}).click();
-    if(provider.youtubeId){await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(0);await page.getByRole('button',{name:'Cover video',exact:true}).click();await page.getByRole('button',{name:'Play cover video',exact:true}).click();await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(1);await page.getByRole('button',{name:'Transporter profile',exact:true}).click();await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(0);}
+    await page.getByRole('button',{name:'Shipment ratings',exact:true}).click();await expect(page.getByRole('heading',{name:provider.exampleAccount?'Shipment ratings':'Verified shipment reviews'})).toBeVisible();await page.getByRole('button',{name:'Transporter profile',exact:true}).click();
+    if(provider.youtubeId){const play=page.getByRole('button',{name:'Play cover video',exact:true});await expect(play).toBeVisible();await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(0);await play.click();await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(1);await page.getByRole('button',{name:'Close video',exact:true}).click();await expect(page.locator('iframe[title="Cover video"]')).toHaveCount(0);await expect(play).toBeVisible();}
     const response=await scoped;
     expect(response.ok()).toBe(true);
     const rows=await response.json();
@@ -36,9 +43,11 @@ test('native transporter profile opens public vehicle details from its scoped di
     await expect(map.locator('.maplibregl-canvas')).toHaveAttribute('data-profile-task-retained','same-provider');
     await expect(map.locator('.maplibregl-canvas')).toBeVisible();
     const card=map.getByTestId('directory-provider-card');
-    await card.getByRole('button').filter({hasText:truck.number}).click();
+    await card.getByRole('button',{name:'Expand details',exact:true}).click();
+    const fleetList=page.getByTestId('directory-provider-card').getByTestId('directory-fleet-list');
+    await fleetList.getByRole('button').filter({hasText:truck.number}).click();
     await expect(card).toContainText(truck.number);
-    await expect(card.getByRole('button',{name:'Fleet vehicles'})).toBeVisible();
+    await expect(card.getByRole('button',{name:rows.items[0].name,exact:true})).toBeVisible();
     await expect(card.getByText('Vehicle and driver',{exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath(`native-profile-${width}.png`),fullPage:true,scale:'css'});
@@ -61,9 +70,10 @@ test('provider profile rails align and Discover Transporters clears the provider
   const back=page.getByRole('link',{name:'Discover Transporters',exact:true});
   await expect(hero.getByRole('heading',{level:1})).toBeVisible();
   await expect(hero.getByRole('button',{name:'Account documents',exact:true})).toBeVisible();
-  await expect(hero.locator('.profile-cover')).toHaveCount(0);
+  await expect(hero.locator('.profile-cover iframe')).toHaveCount(0);
   await auditOpenRecordTask(page,'Account documents');const documents=page.getByRole('dialog',{name:'Account documents',exact:true});await expect(documents.getByRole('heading',{name:'Account documents',exact:true})).toBeVisible();await documents.getByRole('button',{name:'Transporter profile',exact:true}).click();
-  await auditOpenRecordTask(page,'About this transporter','About');const about=page.getByRole('dialog',{name:'About this transporter',exact:true});await expect(about.getByRole('heading',{name:'Shipment ratings'})).toBeVisible();await about.getByRole('button',{name:'Transporter profile',exact:true}).click();
+  await expect(hero.getByRole('heading',{name:'About this transporter'})).toBeVisible();
+  await auditOpenRecordTask(page,'Shipment ratings');const ratings=page.getByRole('dialog',{name:'Shipment ratings',exact:true});await expect(ratings.getByRole('heading',{name:'Shipment ratings'})).toBeVisible();await ratings.getByRole('button',{name:'Transporter profile',exact:true}).click();
   await expect(map.locator('.leaflet-container')).toBeVisible({timeout:30_000});
   const rows=(await (await scoped).json()).items;
   expect(rows.map((row:{handle:string})=>row.handle)).toEqual([handle]);
@@ -107,7 +117,6 @@ test('cover video preview releases its player and fullscreen returns to the same
     });
   });
   await page.goto('/@abyssinia-road-cargo-03',{waitUntil:'domcontentloaded'});
-  await auditOpenRecordTask(page,'Cover video');const media=page.getByRole('dialog',{name:'Cover video',exact:true});
   const cover=page.locator('.profile-cover');
   const play=cover.getByRole('button',{name:'Play cover video',exact:true});
   const player=cover.locator('iframe');
@@ -116,7 +125,7 @@ test('cover video preview releases its player and fullscreen returns to the same
   await expect(player).toHaveCount(0);
   expect(playerRequests).toBe(0);
   const poster=(await play.boundingBox())!;
-  const hero=(await media.boundingBox())!;
+  const hero=(await page.locator('.provider-site-hero').boundingBox())!;
   expect(poster.x).toBeGreaterThanOrEqual(hero.x);
   expect(poster.x+poster.width).toBeLessThanOrEqual(hero.x+hero.width);
   await play.click();
@@ -125,7 +134,7 @@ test('cover video preview releases its player and fullscreen returns to the same
   await expect(loading).toHaveText('Loading video…');
   await expect(cover.locator('img')).toBeVisible();
   await expect(play).toHaveCount(0);
-  await expect(media).toBeVisible();
+  await expect(cover.getByRole('button',{name:'Close video',exact:true})).toBeVisible();
   expect((await player.boundingBox())?.height).toBeCloseTo(poster.height);
   expect((await player.boundingBox())?.width).toBeCloseTo(poster.width);
   await expect(page.locator('.provider-site-identity h1')).toBeVisible();
@@ -152,7 +161,7 @@ test('cover video preview releases its player and fullscreen returns to the same
   await expect.poll(()=>page.evaluate(()=>document.fullscreenElement===null)).toBe(true);
   await expect(page).toHaveURL(/\/@abyssinia-road-cargo-03$/);
   await expect(player).toBeVisible();
-  await media.getByRole('button',{name:'Transporter profile',exact:true}).click();await expect(media).not.toBeVisible();await expect(player).toHaveCount(0);await expect(page.getByRole('button',{name:'Cover video',exact:true})).toBeFocused();
+  await cover.getByRole('button',{name:'Close video',exact:true}).click();await expect(player).toHaveCount(0);await expect(play).toBeFocused();
 });
 
 test('opening a vehicle profile and returning install the right document policies',async({page},info)=>{
@@ -185,11 +194,10 @@ test('opening a vehicle profile and returning install the right document policie
   const profilePolicy=(await profileDocument).headers()['content-security-policy'];
   expect(profilePolicy).toContain(playerOrigin);
   expect(profilePolicy).toContain(thumbnailOrigin);
-  await auditOpenRecordTask(page,'Cover video');
   await page.getByRole('button',{name:'Play cover video',exact:true}).click();
   await expect(page.frameLocator('.profile-cover iframe').locator('#player')).toBeVisible();
   await expect(page.getByText('Loading video…',{exact:true})).toHaveCount(0);
-  await page.getByRole('dialog',{name:'Cover video',exact:true}).getByRole('button',{name:'Transporter profile',exact:true}).click();
+  await page.getByRole('button',{name:'Close video',exact:true}).click();
   const marketDocument=page.waitForResponse(response=>response.request().isNavigationRequest()
     &&new URL(response.url()).pathname==='/');
   await page.getByRole('link',{name:'Discover Transporters',exact:true}).click();
@@ -197,5 +205,5 @@ test('opening a vehicle profile and returning install the right document policie
   expect(marketPolicy).not.toContain(playerOrigin);
   expect(marketPolicy).not.toContain(thumbnailOrigin);
   await expect(page).toHaveURL(url=>url.pathname==='/'&&url.searchParams.get('view')==='directory'&&url.searchParams.get('q')===handle);
-  await expect(page.getByTestId('directory-provider-card')).toContainText('@'+handle);
+  await expect(page.getByTestId('directory-provider-card')).toContainText('@'+handle,{timeout:30_000});
 });

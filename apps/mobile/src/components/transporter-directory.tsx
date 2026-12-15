@@ -8,7 +8,7 @@ import {nativeDirectoryPinLayout,directoryClusterTap} from '../map/directory-pin
 import {directoryGroupFocusZoom} from '../../../../src/lib/directory-cluster-zoom.js';
 import {AppIcon} from './app-icon';
 import {MapLoadingBar} from './loading-bar';
-import {palette} from './ui';
+import {LoadingSkeleton,palette} from './ui';
 import {MarkerCallout,MapCalloutViewport,useCalloutViewport} from './marker-callout';
 import {directoryClusterStyle,directoryEntryArt,directoryMarkerNumber,type DirectoryArtSubject} from '../../../../src/lib/directory-marker-art';
 import {directoryMarkerDimensions} from '../../../../src/lib/directory-callout-layout.js';
@@ -16,6 +16,7 @@ import {DirectoryMarkerArt} from './directory-marker-art';
 import {useDirectoryNavigation} from '../../../../src/lib/use-directory-navigation';
 import {browserDiscoveryExampleVisibility,discoveryExampleVisibilityKey,useDiscoveryExampleVisibility} from '../../../../src/lib/use-discovery-example-visibility';
 import {DirectoryCard} from './transporter-directory-card';
+import {MapClusterPeek} from './map-cluster-peek';
 import {MapFilterSheet} from './map-filter-sheet';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
@@ -44,6 +45,7 @@ export function TransporterDirectory(props:TransporterDirectoryProps){
 
 function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryWorkspace}:TransporterDirectoryProps){
  const focused=useIsFocused(),{request,session,reload,busy:restoringAccount}=useAccount();
+ const connectionWorkspaceId=discoveryWorkspace?.id,connectionRevision=discoveryWorkspace?.membershipRevision;
  const examples=useDiscoveryExampleVisibility(session?session.user.hideExamples===true:undefined,guestExampleVisibility,async hidden=>{
   const result=await request('/api/account/example-visibility',{hideExamples:hidden}) as {hideExamples?:boolean}|null;
   if(result?.hideExamples!==hidden)throw Error('Unconfirmed preference');
@@ -51,13 +53,13 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   if(!updated||updated.user.id!==session?.user.id||Boolean(updated.user.hideExamples)!==hidden)throw Error('Unconfirmed account preference');
  });
  const exampleLabel=session?'Show example profiles across Loadgistic':'Show example profiles';
- const {t}=useLanguage(),{blocked}=useBlockedProviders(),cam=useRef<CameraRef>(null);
- const map=useRef<MapRef>(null),callouts=useCalloutViewport(map);
+ const {t,locale}=useLanguage(),{blocked}=useBlockedProviders(),cam=useRef<CameraRef>(null);
+ const map=useRef<MapRef>(null),canvasRef=useRef<View>(null),callouts=useCalloutViewport(map);
  const cameraState=useRef<{center:Point;zoom:number;target:number|null;settleBy:number}>({center:[39.5,9],zoom:5,target:null,settleBy:0});
  const [rows,setRows]=useState<DirectoryProvider[]>([]),[state,setState]=useState('loading');
  const retryLoad=useRef<(()=>void)|null>(null);
  const nav=useDirectoryNavigation(handle,initialQuery,discoveryWorkspaceKey(discoveryWorkspace)||(signedIn?'signed-in':'visitor'),!signedIn);
- const {chosen,truckId,list,query,filters}=nav.view, resume=nav.resume;
+ const {chosen,truckId,list,query,filters,groupExpanded}=nav.view, resume=nav.resume;
  const setList=(list:boolean)=>nav.update({list}),setQuery=(query:string)=>nav.update({query}),setFilters=(filters:DirectoryFilters)=>nav.update({filters});
  const listScroll=useRef<ScrollView>(null);
  useEffect(()=>{listScroll.current?.scrollTo({y:nav.restored.scroll,animated:false});},[nav.restored,rows,list]);
@@ -65,6 +67,8 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
  const wide=workspaceWidth>=690;
  const paneWidth=wide?Math.min(450,Math.round(workspaceWidth*.43)):undefined;
  useFocusEffect(useCallback(()=>{
+  const connectionScope=connectionWorkspaceId&&connectionRevision!==undefined
+   ?{id:connectionWorkspaceId,membershipRevision:connectionRevision}:undefined;
   resume();
   let inFlight:AbortController|undefined;
   const load=async()=>{
@@ -76,7 +80,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
      const result=await fetch(apiOrigin+path,{signal:ctrl.signal,credentials:'omit',cache:'no-store'});
      if(!result.ok)throw new DiscoveryReadError(result.status);
      return result.json();
-    },discoveryWorkspace,path=>readMobileDiscoveryConnections(path,request)));
+    },connectionScope,path=>readMobileDiscoveryConnections(path,request)));
     if(inFlight===ctrl){setRows(items);setState('ready');}
    }catch(failure){
     if(inFlight===ctrl){
@@ -87,12 +91,12 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   };
   retryLoad.current=()=>void load();
   void load();
-  const subscription=AppState.addEventListener('change',state=>{if(state==='active'&&discoveryWorkspace)void load();});
+  const subscription=AppState.addEventListener('change',state=>{if(state==='active'&&connectionScope)void load();});
   return()=>{retryLoad.current=null;const previous=inFlight;inFlight=undefined;previous?.abort();subscription.remove();};
- },[handle,resume,discoveryWorkspace,request]));
+ },[handle,resume,connectionWorkspaceId,connectionRevision,request]));
  const [draft,setDraft]=useState<DirectoryFilters|null>(null),[field,setField]=useState<DirectoryFilterKey|null>(null);
  const filterOpen=draft!==null;
- const filterTrigger=useRef<View>(null),search=useRef<TextInput>(null),filterWasOpen=useRef(false);
+ const filterTrigger=useRef<View>(null),resultsTrigger=useRef<View>(null),search=useRef<TextInput>(null),filterWasOpen=useRef(false);
  const closeFilters=useCallback(()=>{
   setDraft(null);setField(null);
  },[]);
@@ -107,7 +111,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
  const mapPool=useMemo(()=>filterDirectory(pool,filters,''),[pool,filters]);
  const visible=query?filterDirectory(mapPool,emptyDirectoryFilters,query):mapPool;
  const count=directoryActiveFilterCount(filters);
- const draftCount=draft?filterDirectory(pool,draft,'').length:0;
+ const draftCount=draft?filterDirectory(pool,draft,query).length:0;
  function filterControl(key:DirectoryFilterKey){
   if(!draft)return null;
   const label=t(directoryFilterLabels[key]),open=field===key,multiple=directoryMultiFilter(key);
@@ -221,7 +225,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
    cam.current.easeTo({center:action.center,zoom:action.zoom,duration:280});
   }
  }
- function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToProvider(provider.handle))nav.back();}
+ function chooseTruck(id:string){if(!provider)return;if(id||!nav.backToProvider(provider.handle,Platform.OS==='web'))nav.select(provider.handle,id);}
  const button=(label:string,action:()=>void,key=label,subject?:DirectoryArtSubject,subtitle?:string,accessibilityLabel=label)=>{
   const ordinal=markerNumbers.get(key);
   return <Pressable key={key} accessibilityRole="button" accessibilityLabel={ordinal===undefined?accessibilityLabel:ordinal+' · '+accessibilityLabel} accessibilityHint={subtitle} onPress={action} style={({pressed})=>[subject?s.choice:s.row,pressed&&s.pressed]}>{subject&&<View><DirectoryMarkerArt group={[subject]} compact/>{ordinal!==undefined&&<Text aria-hidden allowFontScaling={false} style={s.ordinal}>{ordinal}</Text>}</View>}<View style={s.choiceText}><Text style={subject?s.resultTitle:s.link}>{label}</Text>{!!subtitle&&<Text style={s.detail}>{subtitle}</Text>}</View>{subject&&<AppIcon name="next" size={16} color={palette.muted}/>}</Pressable>;
@@ -230,7 +234,14 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
  // the directory. The visible breadcrumbs restore map state directly.
  function returnToDirectory(){setDraft(null);nav.back(true,Platform.OS==='web');}
  function closeCard(){nav.back(false,Platform.OS==='web');}
- function closeChooser(){if(cluster.length){nav.back();return;}setList(false);}
+ function closeChooser(){
+  if(!list&&cluster.length){
+   if(wide)nav.closeGroup(Platform.OS==='web');else nav.back(false,Platform.OS==='web');
+   return;
+  }
+  setList(false);
+  requestAnimationFrame(()=>resultsTrigger.current?.focus());
+ }
  useFocusEffect(useCallback(()=>{
   const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
    if(filterOpen){closeFilters();return true;}
@@ -242,14 +253,25 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   return ()=>subscription.remove();
  },[filterOpen,closeFilters,cluster.length,list,nav]));
  const resultsOpen=list||wide&&!handle&&!provider&&!cluster.length;
- const paneStyle=[s.panel,wide?s.widePanel:cluster.length>0&&s.groupPanel,{width:paneWidth}];
+ const groupTitle=cluster.length?t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:''):'';
+ const groupListOpen=Boolean(cluster.length&&(wide||groupExpanded));
+ const groupPeekOpen=Boolean(cluster.length&&!groupListOpen&&!resultsOpen);
+ const focusedResults=!wide&&(resultsOpen||groupListOpen);
+ useEffect(()=>{
+  if(Platform.OS!=='web')return;
+  const element=canvasRef.current as unknown as HTMLElement|null;
+  if(!element)return;
+  element.inert=focusedResults;
+  return()=>{element.inert=false;};
+ },[focusedResults]);
+ const paneStyle=[s.panel,wide?s.widePanel:s.focusedPanel,{width:paneWidth}];
  const filtersButton=<Pressable ref={filterTrigger} accessibilityRole="button" accessibilityState={{expanded:filterOpen}} accessibilityLabel={t('Filters')+(count?' ('+count+')':'')} onPress={()=>filterOpen?closeFilters():setDraft(filters)} style={[s.toolbarButton,(filterOpen||count>0)&&s.activeFilter]}><AppIcon name="filters" size={16} color={palette.blue}/><Text style={s.link}>{t('Filters')}{count?' ('+count+')':''}</Text></Pressable>;
  const moveZoom=(steps:number)=>{
   const {center,zoom}=cameraState.current;
   cam.current?.easeTo({center,zoom:Math.min(directoryMaxZoom,Math.max(0,zoom+steps)),duration:0});
  };
  return <MapCalloutViewport value={callouts.value}><View style={s.workspace}><View style={[s.wrap,wide&&s.wide]} onLayout={e=>setWorkspaceWidth(e.nativeEvent.layout.width)} testID="transporter-directory">
-  <View style={s.canvas} onLayout={callouts.onLayout}>
+  <View ref={canvasRef} testID="directory-map-surface" style={[s.canvas,focusedResults&&s.hiddenCanvas]} aria-hidden={focusedResults||undefined} pointerEvents={focusedResults?'none':'auto'} accessibilityElementsHidden={focusedResults} importantForAccessibility={focusedResults?'no-hide-descendants':'auto'} onLayout={callouts.onLayout}>
   <Map ref={map} onRegionDidChange={event=>{const state=cameraState.current;state.center=event.nativeEvent.center;state.zoom=event.nativeEvent.zoom;setZoom(state.zoom);if(event.nativeEvent.userInteraction||state.target!==null&&Math.abs(state.zoom-state.target)<.05)state.target=null;callouts.onRegionDidChange(event);nav.remember({camera:{center:event.nativeEvent.center,zoom:event.nativeEvent.zoom}});}} style={s.map} androidView="texture" mapStyle={mapStyle} attribution onDidFinishLoadingMap={()=>setReady(true)}>
    <Camera ref={cam} maxZoom={directoryMaxZoom} initialViewState={{center:[39.5,9],zoom:5}}/>
    {areas.map((area,i)=><GeoJSONSource key={truck?.id+':area:'+i} id={'directory-area-'+i} data={{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[...area.map(stop=>stop.point),area[0].point]]}}}><Layer id={'directory-area-fill-'+i} type="fill" paint={{'fill-color':capacityRouteStyle('regular').color,'fill-opacity':.12}}/><Layer id={'directory-area-outline-'+i} type="line" paint={{'line-color':capacityRouteStyle('regular').color,'line-width':capacityRouteStyle('regular').width,'line-dasharray':capacityRouteStyle('regular').dash}}/></GeoJSONSource>)}
@@ -261,7 +283,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
      <View accessible accessibilityLabel={ordinal===undefined?name:ordinal+' · '+name} style={[s.markerBody,{width:size,height:size}]}><DirectoryMarkerArt group={group} insideFleet={Boolean(m.truck)} selected={selected}/>{!!number&&<Text allowFontScaling={false} numberOfLines={1} style={s.pinNumber}>{number}</Text>}{ordinal!==undefined&&<Text aria-hidden allowFontScaling={false} style={s.ordinal}>{ordinal}</Text>}</View>
     </MarkerCallout>;})}
   </Map>
-  {hasMapToolbar&&<View testID="directory-map-toolbar" style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}><Pressable accessibilityRole="button" accessibilityLabel={t('Find transporters')} accessibilityState={{expanded:list}} onPress={()=>{nav.update({list:!list,clusterKeys:[]});setDraft(null);}} style={s.toolbarButton}><AppIcon name="search" size={16} color={palette.blue}/><Text style={s.link}>{t('Find transporters')}</Text></Pressable>{filtersButton}</View>}
+  {hasMapToolbar&&<View testID="directory-map-toolbar" style={s.find} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setToolbar({left:x,top:y,right:x+width,bottom:y+height});}}><Pressable ref={resultsTrigger} accessibilityRole="button" accessibilityLabel={t(wide?'Find transporters':'Results')} accessibilityState={{expanded:list}} onPress={()=>{nav.update({list:!list,clusterKeys:[]});setDraft(null);}} style={s.toolbarButton}><AppIcon name="search" size={16} color={palette.blue}/><Text style={s.link}>{t(wide?'Find transporters':'Results')}</Text></Pressable>{filtersButton}</View>}
   {showZoom&&<View testID="directory-map-zoom" style={[s.zoomControls,compactZoom&&s.compactZoom]} onLayout={e=>{const {x,y,width,height}=e.nativeEvent.layout;setZoomToolbar({left:x,top:y,right:x+width,bottom:y+height});}}>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Zoom in')} disabled={zoom>=directoryMaxZoom} accessibilityState={{disabled:zoom>=directoryMaxZoom}} onPress={()=>moveZoom(1)} style={[s.zoomButton,zoom>=directoryMaxZoom&&s.disabledZoom]}><Text style={s.zoomLabel}>+</Text></Pressable>
    <Pressable accessibilityRole="button" accessibilityLabel={t('Zoom out')} disabled={zoom<=0} accessibilityState={{disabled:zoom<=0}} onPress={()=>moveZoom(-1)} style={[s.zoomButton,zoom<=0&&s.disabledZoom]}><Text style={s.zoomLabel}>−</Text></Pressable>
@@ -269,6 +291,9 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   {state==='ready'&&pool.length>0&&!mapPool.length&&!resultsOpen&&<View style={s.notice}><Text>{t('No accounts match this search.')}</Text>{button(t('Clear filters'),()=>setFilters(emptyDirectoryFilters))}</View>}
   {state==='loading'?<MapLoadingBar label="Loading map"/>:
    (state==='error'||!pool.length)&&<View style={s.notice}><Text accessibilityLiveRegion="polite">{t(state==='error'?'Could not load transporters.':'No transporters are listed here yet.')}</Text>{state==='error'&&<>{rows.length>0&&<Text style={s.detail}>{t('Showing previous results.')}</Text>}<Pressable accessibilityRole="button" style={s.row} onPress={()=>retryLoad.current?.()}><Text style={s.link}>{t('Retry')}</Text></Pressable></>}</View>}
+  {groupPeekOpen&&<MapClusterPeek title={groupTitle} count={cluster.length}
+   bottom={showZoom?zoomBottomInset+(compactZoom?zoomButtonSize+2:zoomButtonSize*2+2)+toolbarGap:20}
+   onOpen={nav.expandGroup} onClose={()=>nav.closeGroup(Platform.OS==='web')}/>}
   </View>
   {draft&&<MapFilterSheet title="Filters" closeLabel="Close" onClose={closeFilters} testID="directory-filters" backdropTestID="directory-filter-backdrop">
    <ScrollView style={s.filterBody} contentContainerStyle={s.paneContent} keyboardShouldPersistTaps="handled">
@@ -277,12 +302,12 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
      {group.keys.map(filterControl)}</View>)}
     {filterControl('equipment')}
    </ScrollView>
-   <View style={s.paneFooter}><Pressable accessibilityRole="button" onPress={()=>{setDraft(emptyDirectoryFilters);setField(null);}} style={s.clearFilters}><Text style={s.clearLabel}>{t('Clear filters')}</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{nav.update({filters:draft,clusterKeys:[]});closeFilters();}} style={s.applyFilters}><Text style={s.applyLabel}>{t('Show results')} ({draftCount})</Text></Pressable></View>
+   <View style={s.paneFooter}><Pressable accessibilityRole="button" onPress={()=>{setDraft(emptyDirectoryFilters);setField(null);}} style={s.clearFilters}><Text style={s.clearLabel}>{t('Clear filters')}</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{nav.update({filters:draft,clusterKeys:[]});closeFilters();}} style={s.applyFilters}><Text style={s.applyLabel}>{t('Show results')}{state==='ready'?' ('+draftCount.toLocaleString(locale)+')':''}</Text></Pressable></View>
   </MapFilterSheet>}
-  {(resultsOpen||cluster.length>0)&&<View style={paneStyle}>
-   <View style={s.head}><Text accessibilityRole="header" style={s.title}>{resultsOpen?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</Text>{wide&&resultsOpen?filtersButton:button(t('Close'),closeChooser)}</View>
-   {resultsOpen&&<View style={s.search}><AppIcon name="search" size={17} color={palette.muted}/><TextInput ref={search} accessibilityLabel={t('Search transporters')} placeholder={t('Name, @handle, city or vehicle type')} placeholderTextColor={palette.muted} value={query} onChangeText={setQuery} style={s.input}/></View>}
-   <ScrollView ref={listScroll} style={s.paneBody} contentContainerStyle={s.paneContent} scrollEventThrottle={100} onScroll={e=>{nav.remember({scroll:e.nativeEvent.contentOffset.y});}} keyboardShouldPersistTaps="handled">{resultsOpen?<>{visible.map(p=>button(p.name,()=>select(p),p.handle,directoryEntryArt(p),directoryResultDetail(p,t(directoryProviderKind(p)))))}{!visible.length&&<View><Text style={s.detail}>{t(state==='loading'?'Loading map':state==='error'&&!rows.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.')}</Text>
+  {(resultsOpen||groupListOpen)&&<View style={paneStyle}>
+   <View style={s.head}><Text accessibilityRole="header" style={s.title}>{resultsOpen?t('Find transporters'):groupTitle}</Text>{wide&&resultsOpen?filtersButton:<Pressable accessibilityRole="button" accessibilityLabel={t(wide?'Close':'Back to map')} onPress={closeChooser} style={({pressed})=>[s.row,pressed&&s.pressed]}><View style={s.choiceText}><Text style={s.link}>{t(wide?'Close':'Back to map')}</Text></View></Pressable>}</View>
+   {resultsOpen&&<View style={s.search}><AppIcon name="search" size={17} color={palette.muted}/><TextInput ref={search} accessibilityLabel={t('Search transporters')} placeholder={t('Name, @username, city or vehicle type')} placeholderTextColor={palette.muted} value={query} onChangeText={setQuery} style={s.input}/></View>}
+   <ScrollView ref={listScroll} style={s.paneBody} contentContainerStyle={s.paneContent} scrollEventThrottle={100} onScroll={e=>{nav.remember({scroll:e.nativeEvent.contentOffset.y});}} keyboardShouldPersistTaps="handled">{resultsOpen?<>{visible.map(p=>button(p.name,()=>select(p),p.handle,directoryEntryArt(p),directoryResultDetail(p,t(directoryProviderKind(p)))))}{!visible.length&&state==='loading'?<LoadingSkeleton layout="list" accessibilityLabel="Loading map"/>:!visible.length&&<View><Text style={s.detail}>{t(state==='error'&&!rows.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.')}</Text>
     {state!=='loading'&&pool.length>0&&(query?<Pressable accessibilityRole="button" onPress={()=>{setQuery('');search.current?.focus();}} style={s.row}><Text style={s.link}>{t('Clear search')}</Text></Pressable>:count>0?button(t('Clear filters'),()=>setFilters(emptyDirectoryFilters)):null)}
    </View>}</>:chooserRows.map(m=>button(provider&&m.truck?m.truck.name:m.provider.name,()=>selectMarker(m),m.key,m,provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryProviderKind(m.provider)),m.truck),directoryMarkerLabel(m)))}</ScrollView>
   </View>}
@@ -317,5 +342,5 @@ const s=StyleSheet.create({
  pressed:{backgroundColor:palette.blueSoft},
  pinNumber:{position:'absolute',top:0,maxWidth:60,height:14,lineHeight:12,paddingHorizontal:4,borderWidth:1,borderRadius:4,borderColor:'#d7dfeb',backgroundColor:'white',color:'#233658',fontWeight:'700',fontSize:9,includeFontPadding:false,fontVariant:['tabular-nums']},
  ordinal:{position:'absolute',left:0,bottom:0,width:18,height:18,lineHeight:16,borderWidth:1,borderColor:palette.surface,borderRadius:9,backgroundColor:palette.ink,color:palette.surface,textAlign:'center',fontWeight:'800',fontSize:10,includeFontPadding:false},
- groupPanel:{maxHeight:'48%'},
+ focusedPanel:{position:'absolute',top:0,right:0,bottom:0,left:0,maxHeight:'100%',zIndex:5,flexShrink:0},hiddenCanvas:{opacity:0},
  wrap:{flex:1,minHeight:220,backgroundColor:palette.canvas,overflow:'hidden'},wide:{flexDirection:'row'},canvas:{flex:1,minWidth:0,minHeight:105,position:'relative'},map:{flex:1},find:{flexDirection:'row',position:'absolute',top:10,left:10,maxWidth:'94%',gap:1,backgroundColor:palette.surface,borderRadius:10,overflow:'hidden',elevation:2},notice:{position:'absolute',top:64,left:10,padding:8,backgroundColor:palette.surface},panel:{maxHeight:'67%',minHeight:0,backgroundColor:palette.surface,borderTopWidth:1,borderColor:palette.borderSoft,flexShrink:1},widePanel:{maxHeight:'100%',borderLeftWidth:1,borderTopWidth:0},head:{minHeight:54,paddingHorizontal:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,borderBottomWidth:1,borderBottomColor:palette.borderSoft},title:{fontSize:16,lineHeight:21,fontWeight:'700',color:palette.ink,flexShrink:1},row:{paddingHorizontal:8,minHeight:44,justifyContent:'center',borderRadius:8},link:{fontSize:12,lineHeight:16,color:palette.bluePressed,fontWeight:'700',flexShrink:1},search:{flexDirection:'row',alignItems:'center',gap:8,marginHorizontal:12,marginTop:10,paddingHorizontal:10,borderWidth:1,borderColor:palette.borderSoft,borderRadius:9},input:{flex:1,minWidth:0,minHeight:42,color:palette.ink,paddingVertical:5,paddingHorizontal:0},paneBody:{minHeight:0,flexShrink:1},paneContent:{padding:12,gap:8},paneFooter:{minHeight:56,paddingHorizontal:10,paddingVertical:7,flexDirection:'row',alignItems:'center',gap:8,borderTopWidth:1,borderTopColor:palette.borderSoft}});

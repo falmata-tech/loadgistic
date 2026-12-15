@@ -18,7 +18,7 @@ declare
  admin_actor uuid;driver uuid:=gen_random_uuid();employee uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); second_buyer uuid:=gen_random_uuid();
  guest_actor uuid:=gen_random_uuid();provider uuid:=gen_random_uuid();person uuid;vehicle uuid;workspace uuid;session_id uuid;
  second_session uuid;second_shipment uuid:=gen_random_uuid();gateway uuid:=gen_random_uuid();device uuid;assignment uuid; device_revision text;
- areas text[];command jsonb; native_command jsonb; result jsonb; proposal jsonb; rev bigint; workspace_version bigint;
+ areas text[];command jsonb; native_command jsonb; result jsonb; proposal jsonb; rev bigint; workspace_version bigint; authority_source uuid;
  members_only jsonb; accepted jsonb; count_before bigint; first_accepted_at timestamptz;
  guest_token text:=encode(gen_random_bytes(32),'hex');guest_code text:=encode(gen_random_bytes(32),'hex');
  imei text:='306'||lpad((floor(random()*999999999999)::bigint)::text,12,'0');
@@ -29,18 +29,27 @@ begin
  end loop;
  update profiles set role='DRIVER',active=true,drives_truck=true where id=driver;
  update profiles set role='SHIPPER',active=true where id in(buyer,second_buyer,guest_actor);
- insert into provider_profiles(id,user_id,business_name,handle) values(provider,driver,'Synthetic GPS provider','continuity306-'||driver);
+ insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider,driver,'Synthetic GPS provider','continuity306-'||driver,'OWNER_OPERATOR');
  foreach person in array array[driver,buyer,second_buyer] loop perform accept_content_policy(person,'2026-10-09'); end loop;
  vehicle:=(create_provider_vehicle(driver,'{"make":"Test","model":"Van","plate":"TERMS-306","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(driver,jsonb_build_object('driver_user_id',driver,'vehicle_id',vehicle,'can_manage_tracking',true,'can_manage_capacity',true));
  insert into company_pages(provider_profile_id,published,account_name) values(provider,true,'Synthetic GPS provider');
  perform set_provider_vehicle_publication(driver,vehicle,'LIVE');
+ authority_source:=submit_managed_verification(driver,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',vehicle,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic GPS test vehicle title','original_name','title.pdf','mime_type','application/pdf',
+  'storage_path','supabase://verification/verification/gps-terms-title-'||vehicle||'.pdf'));
+ perform review_managed_verification(admin_actor,authority_source,'APPROVED','Synthetic GPS testing ownership evidence.');
+ perform confirm_provider_vehicle_authority(admin_actor,authority_source,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Confirmed the synthetic provider owns the test vehicle.',
+  'context_revision',managed_provider_authority_review_context(admin_actor,array[authority_source])->0->>'contextRevision'));
  insert into auth.users(id,email,raw_user_meta_data) values(employee,employee||'@example.invalid','{}');
  perform fleet_register_driver(driver,employee,jsonb_build_object('name','Local driver','email',employee||'@example.invalid','phone','+251900000001'));
  update auth.users set email_confirmed_at=now() where id=employee;
  perform accept_content_policy(employee,'2026-10-09');
  perform update_fleet_driver_access(driver,jsonb_build_object('driver_user_id',employee,'vehicle_id',vehicle,'can_manage_tracking',true,'can_manage_capacity',false));
- workspace:=(business_workspace_create(buyer,jsonb_build_object('name','Test shipment owner','handle','terms-'||left(buyer::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(buyer,jsonb_build_object('name','Test shipment owner','handle','terms-'||left(buyer::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
