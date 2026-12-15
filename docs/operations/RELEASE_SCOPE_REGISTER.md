@@ -1256,3 +1256,22 @@ with no unsent or in-review changes. The current desktop canonical store link
 returned Not Found, so tester-facing propagation is not claimed. Record the
 publication separately from binary/track availability and retain the original
 submission receipts as timestamped historical evidence.
+
+## December 15 — provider profiles, paged workspaces and discovery
+
+- Widen the desktop Discovery map and align the details rail. Keep the
+  transporter story and playable video preview on the profile. Open the full
+  story on request when the preview would run long.
+- Page large fleet, driver-assignment and verification reads. Keep Discovery
+  map coverage across bounded provider requests, and verify filter completeness,
+  stable cursor order and record focus against a populated fixture.
+- Distinguish private practice data and shared marketplace examples. Refresh
+  the exact managed examples before a reviewed production cutover and verify
+  visibility, grants and workflow history after it.
+- Verify the public search surface and keep protected records out of its
+  sitemap. Preserve older Play-installed clients when adding language routes.
+  Open exact Tracking session links in Android and retain the destination
+  through sign-in, with the usual authorization on the record read.
+- Include installed-link verification and indexing readback in the
+  [launch checklist](LAUNCH_CHECKLIST.md). These checks are pending on the
+  qualified Play install and published web candidate respectively.

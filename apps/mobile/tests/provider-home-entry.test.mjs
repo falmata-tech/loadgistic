@@ -1,6 +1,6 @@
 import {businessTrackingListQuery,networkTrackingOrigin} from '../../../src/lib/tracking-sessions/network-origin.js';
 import {nativeNetworkDestination,nativePartnersHref,withNetworkReturn} from '../src/navigation/network-return.ts';
-import {customerAppLinkTask,customerAppLinkDestination,customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
+import {customerAppLinkTask,customerAppLinkDestination,customerAppLinkHref,customerLinkUuid,customerTrackingPage} from '../src/navigation/customer-app-link.ts';
 import {trackingSessionId} from '../../../src/lib/tracking-sessions/contracts.ts';
 import {networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
 import {transporterKindLabel} from '../../../src/lib/transporter-kind.js';
@@ -490,10 +490,11 @@ test('business Account Back retains an in-flight or uncertain details task until
  assert.equal(find(render(),'Field'),undefined);assert.equal(writes,1);assert.equal(reads,1);
 });
 
-test('a Tracking notification waits for account restore and invalid links show explicit recovery',()=>{
- for(const [session,busy,sessionId,expected] of [[null,true,truck,'LoadingSkeleton'],[null,false,truck,'/account'],[provider(),false,'broken','/link-unavailable'],[provider(),false,truck,'TrackingSessionManager']]){
+test('a Tracking link waits for account restore, retains the session through sign-in and shows invalid-link recovery',()=>{
+ const continuation=customerAppLinkHref('/account',`/tracking-update?sessionId=${truck}`);
+ for(const [session,busy,sessionId,expected] of [[null,true,truck,'LoadingSkeleton'],[null,false,truck,continuation],[provider(),false,'broken','/link-unavailable'],[provider(),false,truck,'TrackingSessionManager']]){
   const view=runtime({session,params:{sessionId},busy});
-  const screen=view.compile('../src/app/(workspace)/tracking-update.tsx',{trackingSessionId,TrackingSessionManager:'TrackingSessionManager'}).default;
+  const screen=view.compile('../src/app/(workspace)/tracking-update.tsx',{trackingSessionId,customerAppLinkHref,TrackingSessionManager:'TrackingSessionManager'}).default;
   const tree=view.render(screen);
   if(expected.startsWith('/'))assert.equal(tree.props.href,expected);
   else assert.ok(find(tree,expected));

@@ -228,6 +228,7 @@ test('customer HTTPS routes reach their exact native task and preserve validated
  const cases=[
   ['/app/business/tracking','/business-tracking'],['/app/business/tracking?page=3','/business-tracking?page=3'],
   [`/app/business/tracking/${linkId.toUpperCase()}?page=3&workspace=${otherId}`,`/business-shipment?page=3&workspace=${otherId}&id=${linkId}`],
+  [`/app/tracking/${linkId.toUpperCase()}`,`/tracking-update?sessionId=${linkId}`],
   ['/app/provider-shipments','/shipments'],[`/app/provider-shipments/${linkId}`,`/shipment-detail?id=${linkId}`],
   ['/app/business/account','/business-account'],['/app/support','/support'],
   [`/app/business/account?workspace=${linkId}&view=documents`,`/business-account?workspace=${linkId}&view=documents`],
@@ -253,6 +254,8 @@ test('customer links reject unrelated descendants and arbitrary continuations be
  for(const path of [
   '/app/home?tab=unpublished','/app/provider-shipments/new','/app/fleet/drivers/new','/admin','/admin/operations','/staff',
   `/app/business/tracking/${linkId}/proof`,`/app/business/tracking/${linkId}?workspace=unknown`,
+  `/app/tracking/${linkId}?sessionId=${otherId}`,`/app/tracking/${linkId}/proof`,`/app/tracking/${linkId}?code=private`,
+  `/app/tracking/${linkId}#vehicle`,'/app/tracking/new',
   `/app/business/tracking/${linkId}?token=private`,`/app/business/tracking/${linkId}?id=${linkId}`,
   `/app/business/tracking/${linkId}?page=10001`,`/app/business/tracking/${linkId}?page=1&page=2`,
   `/app/provider-shipments/${'z'.repeat(8)}${linkId.slice(8)}`,`/app/provider-shipments/${linkId}?code=private`,
@@ -288,10 +291,17 @@ test('post-login route is authorized by the selected audience and business works
  const fleet=create({role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true});
  const business=create({role:'CUSTOMER',selectedBusinessWorkspace:original,businessWorkspaces:[original,other]});
  const shipment=`/business-shipment?id=${linkId}&workspace=${otherId}`;
+ const sessionLink=`/tracking-update?sessionId=${linkId}`;
  const provider=`/shipment-detail?id=${linkId}`;
  const fleetDetail=`/fleet?id=${linkId}&view=location`;
  assert.equal(customerAppLinkDestination(fleet,provider),provider);
  assert.equal(customerAppLinkDestination(driver,provider),provider);
+ assert.equal(customerAppLinkDestination(driver,sessionLink),sessionLink);
+ assert.equal(customerAppLinkDestination(business,sessionLink),sessionLink);
+ assert.equal(customerAppLinkDestination(create({role:'CUSTOMER'}),sessionLink),'/link-unavailable');
+ assert.equal(customerAppLinkDestination(create({...business.user,selectedBusinessWorkspace:{...original,permissions:{tracking:false}}}),sessionLink),customerAppLinkHref('/workspaces',sessionLink));
+ assert.equal(customerAppLinkDestination(create({role:'RECEIVER',platformRole:'RECEIVER',selectedBusinessWorkspace:null,providerWorkspaceAvailable:false}),sessionLink),sessionLink);
+ assert.equal(customerAppLinkDestination(create({role:'SUPPORT'}),sessionLink),'/link-unavailable');
  assert.equal(customerAppLinkDestination(fleet,fleetDetail),fleetDetail);
  assert.equal(customerAppLinkDestination(driver,fleetDetail),'/link-unavailable');
  assert.equal(customerAppLinkDestination(business,provider),'/link-unavailable');

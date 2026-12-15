@@ -1,5 +1,6 @@
 import { contentSecurityPolicy } from './src/lib/security-headers.js';
 import {seoResponseHeaders} from './src/lib/seo.js';
+import {marketingLocaleRewrites} from './src/lib/i18n/marketing-routing.js';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -20,7 +21,7 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    return [{source:'/@:handle',destination:'/providers/:handle'}];
+    return [{source:'/@:handle',destination:'/providers/:handle'},...marketingLocaleRewrites()];
   },
   async headers() {
     return [

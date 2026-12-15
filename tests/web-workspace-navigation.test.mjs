@@ -76,6 +76,13 @@ test('one public shell gains account destinations after sign-in',()=>{
  assert.equal(accountHref(provider),'/app/more');
 });
 
+test('public locale pages keep their existing navigation selection',()=>{
+ assert.equal(activeSiteDestination('/browse/am',null),'capacity');
+ assert.equal(activeSiteDestination('/browse/om/about',null),'about');
+ assert.equal(activeSiteDestination('/browse/so/about',provider),'about');
+ assert.equal(activeSiteDestination('/browse/om/track',null),'');
+});
+
 test('shipper and broker teams reach their network and permitted tracking',()=>{
  const user={id:'shipper',role:'CUSTOMER',name:'Shipper',trackingAllowed:true};
  assert.deepEqual(phonePrimaryDestinations(user).map(item=>item.href),['/','/app/network','/app/business/tracking']);

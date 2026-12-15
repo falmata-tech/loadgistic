@@ -1,4 +1,5 @@
 import {publicPageMetadata} from '@/lib/seo.js';
+import {marketingMetadataCopy} from '@/lib/i18n/marketing-metadata';
 import Link from 'next/link';
 import {ArrowLeft,CheckCircle2,Smartphone} from 'lucide-react';
 import {AppInstall,GooglePlayLink} from '@/components/app-install';
@@ -7,13 +8,15 @@ import {Text} from '@/components/localization';
 import {androidTestingEmailPattern,androidTestingView} from '@/lib/android-testing.js';
 import styles from '@/components/app-install.module.css';
 
-type InstallQuery={view?:string|string[];status?:string|string[]};
+type InstallQuery=Record<string,string|string[]|undefined>;
 
 export async function generateMetadata({searchParams}:{searchParams:Promise<InstallQuery>}){
- const {view,status}=await searchParams;
- return view===androidTestingView
-  ?publicPageMetadata({path:'/install',title:'Join the Loadgistic Android beta',description:'Join the Loadgistic Android beta or use Loadgistic in your browser to discover transporters, coordinate dispatch and follow shipments.',query:{view,status}})
-  :publicPageMetadata({path:'/install',title:'Install Loadgistic',description:'Install Loadgistic from your browser or request an invitation to the Android beta on Google Play.'});
+ const query=await searchParams;
+ const beta=query.view===androidTestingView;
+ const title=beta?'Join the Loadgistic Android beta':'Install Loadgistic';
+ const description=beta?'Join the Loadgistic Android beta or use Loadgistic in your browser to discover transporters, coordinate dispatch and follow shipments.'
+  :'Discover transporters, manage vehicles and partners, coordinate dispatch and follow shipments in your web browser today.';
+ return publicPageMetadata({path:'/install',...await marketingMetadataCopy(title,description),query});
 }
 
 const requestErrors={

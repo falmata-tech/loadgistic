@@ -7,6 +7,7 @@ import {savedLaneFilters} from '../src/lib/broker-saved-lanes.js';
 import {usernameOnboardingUrl} from '../src/lib/account-username.js';
 import {profileVehicleNumber} from '../src/lib/vehicle-number.js';
 import * as filters from '../src/lib/capacity-filter-values.js';
+import {legacyDispatchQuery} from '../src/lib/seo.js';
 import * as privatePhotoFilters from '../src/lib/business-capacity/photo-filter.js';
 import {managePartnersHref} from '../src/lib/partner-workspace.js';
 function page({admin=false,actor=null,authError=null,capacityError=null,workspaceGranted=true}={}){
@@ -23,7 +24,7 @@ function page({admin=false,actor=null,authError=null,capacityError=null,workspac
   '@/lib/capacity-market.js':{listPublicCapacityCursor:async query=>{calls.push(query);if(capacityError)throw capacityError;return{items:[]};}},
   '@/lib/account-username.js':{usernameOnboardingUrl},'@/lib/auth-flow.js':{localAuthInboxUrl:()=>null},'@/components/public-header':{PublicHeader:'PublicHeader'},'@/components/public-site-identity':{PublicSiteIdentity:'PublicSiteIdentity'},
   'next/link':{__esModule:true,default:'Link'},'@/components/invite-transporter':{InviteTransporter:'Invite'},'@/lib/network-return-intent.js':networkReturn,'@/lib/partner-workspace.js':{managePartnersHref},'@/components/broker-saved-lanes':{BrokerSavedLanes:'SavedLanes'},'@/lib/broker-saved-lanes.js':{savedLaneFilters},'@/components/transporter-directory':{TransporterDirectory:'Directory'},'@/components/public-capacity-feed':{PublicCapacityFeed:'Feed'},'@/components/private-capacity-entry':{PrivateCapacityEntry:'PrivateEntry'},'@/lib/platform-copy.js':{capacityIntroduction:{}},'@/lib/capacity-filter-values.js':filters,
-  '@/lib/seo.js':{publicPageMetadata:()=>({})},'next/navigation':{notFound:()=>{throw new Error('SYNTHETIC_NOT_FOUND');},redirect:path=>{throw new Error(`SYNTHETIC_REDIRECT:${path}`);}},
+  '@/lib/seo.js':{publicPageMetadata:()=>({}),legacyDispatchQuery},'@/lib/i18n/marketing-metadata':{},'next/navigation':{notFound:()=>{throw new Error('SYNTHETIC_NOT_FOUND');},redirect:path=>{throw new Error(`SYNTHETIC_REDIRECT:${path}`);}},
   '@/components/practice-entry':{PracticeEntry:'PracticeEntry'},'@/components/business-documents':{BusinessDocuments:'BusinessDocuments'},
   'lucide-react':{Network:'Network'},'@/components/page-header':{PageHeader:'Header'}
  };

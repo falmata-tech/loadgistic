@@ -17,7 +17,7 @@ const settings:Destination={href:'/account-settings',label:'Account',icon:'user'
 const tracking:Destination={href:'/shipments',label:'Tracking',icon:'tracking'};
 const network:Destination={href:'/network',label:'Manage partners',icon:'network'};
 const support:Destination={href:'/support',label:'Support',icon:'help'};
-const businessTrackingPaths=new Set(['/business-tracking','/business-tracking-task','/business-shipment']);
+const businessTrackingPaths=new Set(['/business-tracking','/business-tracking-task','/business-shipment','/tracking-update']);
 const workspacePaths=new Set(['/account','/account-settings','/account-details','/account-security','/driver-photo','/fleet','/manage-capacity','/regular-service','/shipments','/shipment-detail','/shipment-manage','/network','/directory','/shared-capacity','/support','/support-chat','/billing','/documents','/profile','/workspaces','/practice','/business-capacity','/business-account',...businessTrackingPaths]);
 export function hasPersonalTrackingAccount(session:AccountSession|null|undefined){const user=session?.user;return session?.state==='ACTIVE'&&Boolean(user&&['SHIPPER','RECEIVER'].includes(user.role)&&user.platformRole===user.role&&user.selectedBusinessWorkspace===null&&user.providerWorkspaceAvailable===false&&!user.ownsProviderAccount&&!user.canManageFleet&&!user.drivesTruck&&!user.currentDriverId&&!user.currentDrivenVehicleId);}
 export function hasWorkspace(session:AccountSession|null){return hasPersonalTrackingAccount(session)||session?.state==='ACTIVE'&&(['TRANSPORTER','DRIVER'].includes(session.user.role)||session.user.role==='CUSTOMER'&&Boolean(session.user.selectedBusinessWorkspace));}
@@ -89,7 +89,7 @@ export function activeDestination(path:string,workspace:boolean,session?:Account
  if(hasPersonalTrackingAccount(session)&&['/support','/support-chat'].includes(path))return '/support';
  if(hasPersonalTrackingAccount(session))return businessTrackingPaths.has(path)?'/business-tracking':'/account-settings';
  if(session?.user.role==='CUSTOMER')return ['/network','/directory'].includes(path)?'/network':['/','/shared-capacity','/business-capacity'].includes(path)?'/':businessTrackingPaths.has(path)?'/business-tracking':'/business-account';
- if(['/shipments','/shipment-detail','/shipment-manage'].includes(path))return '/shipments';
+ if(['/shipments','/shipment-detail','/shipment-manage','/tracking-update'].includes(path))return '/shipments';
  if(['/support','/support-chat'].includes(path))return '/support';
  if(path==='/shared-capacity')return '/';
  if(path==='/fleet')return '/account';

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server.js';
 import { mutationOriginAllowed } from '@/lib/origin.js';
 import { retiredDemandResponse } from '@/lib/retired-demand';
+import { LOCALE_COOKIE } from '@/lib/i18n/core.js';
+import { MARKETING_LOCALE_HEADER,marketingLocalePage } from '@/lib/i18n/marketing-routing.js';
 
 export async function middleware(request: NextRequest) {
   if (['POST','PUT','PATCH','DELETE'].includes(request.method) && /^\/api\/(shipments|network)(\/|$)/.test(request.nextUrl.pathname)) {
@@ -18,8 +20,18 @@ export async function middleware(request: NextRequest) {
   // cookies. Its availability must not depend on managed Auth being healthy.
   if(['GET','HEAD'].includes(request.method)&&request.nextUrl.pathname==='/.well-known/assetlinks.json')
     return NextResponse.next({request});
+  // Derive translated marketing metadata from the public pathname. An incoming
+  // header cannot relabel the English canonical or any private workspace.
+  request.headers.delete(MARKETING_LOCALE_HEADER);
+  const marketing=marketingLocalePage(request.nextUrl.pathname);
+  if(marketing){
+    request.headers.set(MARKETING_LOCALE_HEADER,marketing.locale);
+    request.cookies.set(LOCALE_COOKIE,marketing.locale);
+  }
   const { refreshSupabaseSession } = await import('@/lib/supabase/session-middleware');
-  return refreshSupabaseSession(request);
+  const response=await refreshSupabaseSession(request);
+  if(marketing)response.cookies.set(LOCALE_COOKIE,marketing.locale,{path:'/',maxAge:31536000,sameSite:'lax',secure:request.nextUrl.protocol==='https:'});
+  return response;
 }
 
 export const config = {

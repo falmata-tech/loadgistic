@@ -1,6 +1,6 @@
 import {networkTrackingOrigin} from '../../../../src/lib/tracking-sessions/network-origin.js';
 import type {AccountSession} from '../session/contract';
-import {hasWorkspace,workspaceCapabilities} from './destinations.ts';
+import {hasPersonalTrackingAccount,hasWorkspace,workspaceCapabilities} from './destinations.ts';
 
 export const customerLinkUnavailable='/link-unavailable';
 export const customerLinkUuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -46,6 +46,10 @@ export function customerAppLinkTask(value:unknown){
   }
  }else if(path==='/business-account'){
   if(!only('workspace','view')||params.has('view')&&params.get('view')!=='documents')return '';
+ }else if(path==='/tracking-update'){
+  const sessionId=params.get('sessionId');
+  if(!only('sessionId')||!sessionId||!customerLinkUuid.test(sessionId))return '';
+  params.set('sessionId',sessionId.toLowerCase());
  }else if(path==='/shipment-detail'||path==='/support-chat'){
   if(!id||!only('id'))return '';
  }else if(path==='/fleet'){
@@ -80,6 +84,15 @@ export function customerAppLinkDestination(session:AccountSession,value:unknown,
  if(path==='/practice'){
   if(!hasWorkspace(session))return customerLinkUnavailable;
   return ['DRIVER','TRANSPORTER'].includes(user.role)&&user.usernameChosen===false?'':task;
+ }
+ if(path==='/tracking-update'){
+  if(hasPersonalTrackingAccount(session))return task;
+  if(user.role==='CUSTOMER'){
+   if(user.selectedBusinessWorkspace?.permissions.tracking)return task;
+   return user.businessWorkspaces?.some(workspace=>workspace.permissions.tracking)?choose():customerLinkUnavailable;
+  }
+  if(['DRIVER','TRANSPORTER'].includes(user.role))return user.usernameChosen===false?'':task;
+  return customerLinkUnavailable;
  }
  if(path.startsWith('/business-')){
   const requested=url.searchParams.get('workspace');

@@ -484,6 +484,9 @@ authorized shipment owner can see.
   focused question before building when an unresolved decision could change the
   candidate. State partial, deferred and unverified work in the approval request
   and final readback.
+- Review the [launch checklist](docs/operations/LAUNCH_CHECKLIST.md) for public
+  search, installed app links, pilot workflows and post-release service checks.
+  Recheck the items affected by the candidate.
 - Owner decision, 2026-09-17: production changes are owner-only for now. The
   agent prepares and tests changes but must not apply hosted database writes,
   credentials/configuration changes, repository/environment protections, merges

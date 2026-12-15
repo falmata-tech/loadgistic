@@ -2,6 +2,7 @@
 export const capacityIntroduction = Object.freeze({
   title: 'Find transporters for the freight you move',
   webDescription: 'Compare Multi Fleet Operators, Single Owner Operators and Self-Managed Drivers by where they work and what they drive. Connect to see the space, routes and locations they share with you.',
+  searchDescription: 'Find fleet operators, owner operators and drivers. Compare their preferred routes and service areas, then build your transport network.',
   privateTitle: 'Dispatch Vehicles',
   privatePreviewTitle: 'Find space for your next load',
   privatePreviewDescription: 'Explore this example map to see how partners share space, routes and reported locations. Sign in to build your own dispatch network.',
@@ -41,6 +42,7 @@ const independentDriver = {
 export const platformAbout = Object.freeze({
   "title": "Coordinate freight with your transport partners",
   "body": "Find transport partners, share available space privately and follow agreed shipments to delivery.",
+  "searchDescription": "Build a transport network, manage vehicles and drivers, and follow agreed shipments from pickup to delivery on Loadgistic.",
   "kicker": "Built around your transport network",
   "visualAlt": "A freight coordinator and transport team using connected devices to coordinate cargo vehicles.",
   "flow": [

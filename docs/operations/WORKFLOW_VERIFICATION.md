@@ -22,6 +22,9 @@ large passing test count cannot establish that outcome. Use this procedure with
 the [release scope register](RELEASE_SCOPE_REGISTER.md), not as another release
 or production authorization.
 
+Use the [launch checklist](LAUNCH_CHECKLIST.md) alongside this procedure to
+review search visibility, installed links, service readiness and release readback.
+
 ## What the repeated reviews found
 
 The December 6 findings point to several concrete mechanisms. These are

@@ -157,6 +157,11 @@
             {
               "scheme": "https",
               "host": "loadgistic.com",
+              "pathPattern": "/app/tracking/........-....-....-....-............"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
               "path": "/app/provider-shipments"
             },
             {

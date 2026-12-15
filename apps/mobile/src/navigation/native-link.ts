@@ -38,10 +38,15 @@ function customerWebsiteLink(route:string,params:URLSearchParams){
  }
  const alias=workspaceAliases.get(route);
  if(alias)return customerAppLinkHref('/account',alias+(params.size?'?'+params:''));
- const lastSlash=route.lastIndexOf('/'),record=recordAliases.get(route.slice(0,lastSlash));
+ const lastSlash=route.lastIndexOf('/'),parent=route.slice(0,lastSlash),id=route.slice(lastSlash+1);
+ if(parent==='/app/tracking'){
+  if(params.size||!uuid.test(id))return unavailable;
+  return customerAppLinkHref('/account','/tracking-update?'+new URLSearchParams({sessionId:id}));
+ }
+ const record=recordAliases.get(parent);
  if(!record)return '';
- if(!uuid.test(route.slice(lastSlash+1))||params.has('id'))return unavailable;
- params.set('id',route.slice(lastSlash+1));
+ if(!uuid.test(id)||params.has('id'))return unavailable;
+ params.set('id',id);
  return customerAppLinkHref('/account',record+'?'+params);
 }
 

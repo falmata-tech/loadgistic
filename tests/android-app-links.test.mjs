@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {normalizeNativeLink} from '../apps/mobile/src/navigation/native-link.ts';
+import {LOCALE_COOKIE} from '../src/lib/i18n/core.js';
+import {MARKETING_LOCALE_HEADER,marketingLocalePage} from '../src/lib/i18n/marketing-routing.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const config=JSON.parse(read('apps/mobile/app.json')).expo;
@@ -27,13 +29,16 @@ test('Android claims only HTTPS paths with a supported Loadgistic destination',(
 });
 test('customer record patterns open fixed-length IDs and leave other workspace paths to the browser',()=>{
  const data=config.android.intentFilters.flatMap(filter=>filter.data);
- const records=['/app/business/tracking','/app/provider-shipments','/app/fleet'];
+ const listRoutes=['/app/business/tracking','/app/provider-shipments','/app/fleet'];
+ const records=[...listRoutes,'/app/tracking'];
  const uuid='/........-....-....-....-............';
  assert.deepEqual(data.filter(entry=>entry.pathPattern).map(entry=>entry.pathPattern).sort(),records.map(route=>route+uuid).sort());
- for(const route of [...records,'/app/home','/app/home/vehicles','/app/business/account','/app/practice','/app/support','/app/verification']){
+ for(const route of [...listRoutes,'/app/home','/app/home/vehicles','/app/business/account','/app/practice','/app/support','/app/verification']){
   assert.ok(data.some(entry=>entry.path===route),route);
   assert.ok(!data.some(entry=>entry.pathPrefix&&route.startsWith(entry.pathPrefix)),route);
  }
+ assert.ok(!data.some(entry=>entry.pathPrefix==='/app/tracking/'));
+ assert.ok(!data.some(entry=>entry.path==='/app/tracking'));
 });
 test('partner invite App Links accept one exact fragment and resume without a URL token',()=>{
  const token='a'.repeat(43),path='/partner-invite',url='https://loadgistic.com'+path;
@@ -64,6 +69,8 @@ test('public static association is independent of Auth, while mutations keep ori
   'next/server.js':{NextResponse:response},
   '@/lib/origin.js':{mutationOriginAllowed:()=>allowed},
   '@/lib/retired-demand':{retiredDemandResponse:()=>({status:410})},
+  '@/lib/i18n/core.js':{LOCALE_COOKIE},
+  '@/lib/i18n/marketing-routing.js':{MARKETING_LOCALE_HEADER,marketingLocalePage},
   '@/lib/supabase/session-middleware':{refreshSupabaseSession:async()=>{refreshes++;return {status:200};}}
  };
  const source=ts.transpileModule(read('src/middleware.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;

@@ -4,7 +4,8 @@ import {PublicSiteIdentity} from '@/components/public-site-identity';
 import {Text,Localized} from '@/components/localization';
 import type {Metadata} from 'next';
 import {redirect} from 'next/navigation';
-import {publicPageMetadata} from '@/lib/seo.js';
+import {isDispatchQuery,legacyDispatchQuery,publicPageMetadata} from '@/lib/seo.js';
+import {marketingMetadataCopy} from '@/lib/i18n/marketing-metadata';
 import {PublicHeader} from '@/components/public-header';
 import {TransporterDirectory} from '@/components/transporter-directory';
 import {PublicCapacityFeed} from '@/components/public-capacity-feed';
@@ -27,16 +28,16 @@ import {savedLaneFilters} from '@/lib/broker-saved-lanes.js';
 export const dynamic='force-dynamic';
 export async function generateMetadata({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}):Promise<Metadata>{
   const query=await searchParams;
-  const privateView=[query.view].flat().some(view=>view==='private'||view==='example');
-  const title=privateView?capacityIntroduction.privatePreviewTitle:capacityIntroduction.title;
-  const description=privateView?capacityIntroduction.privatePreviewDescription:capacityIntroduction.webDescription;
-  return publicPageMetadata({path:'/',title:{absolute:`${title} | Loadgistic`},description,query,privateView});
+  const privateView=isDispatchQuery(query);
+  const copy=await marketingMetadataCopy(privateView?capacityIntroduction.privatePreviewTitle:capacityIntroduction.title,
+    privateView?capacityIntroduction.privatePreviewDescription:capacityIntroduction.searchDescription);
+  return publicPageMetadata({path:'/',...copy,title:{absolute:`${copy.title} | Loadgistic`},query,privateView});
 }
 
 export default async function HomePage({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const {loadType:_legacySpaceNeeded,...input}=await searchParams;
   const raw=Object.fromEntries(Object.entries(input).map(([key,value])=>[key,Array.isArray(value)?value[0]:value])) as Record<string,string|undefined>;
-  const legacyPrivateLink=!raw.view&&Boolean(raw.vehicle||raw.truck||raw.provider||Object.keys(CAPACITY_FILTER_CHOICES).some(key=>raw[key]));
+  const legacyPrivateLink=legacyDispatchQuery(raw);
   const partnerIntent=raw.partners?networkPartnersIntent(raw.view,raw.partners,raw.partnerQuery,raw.workspace):'';
   const user=raw.view==='private'||legacyPrivateLink?await getPrivateCapacityEntryUser(partnerIntent):await getCurrentUser({allowLimited:true});
   const exampleView=raw.view==='example';
@@ -127,12 +128,12 @@ export default async function HomePage({searchParams}:{searchParams:Promise<Reco
     (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
   const offerPractice=privateView&&!exampleView&&user&&broker&&!filterError&&!filtered&&
     (capacityDenied||(!initial.items.length&&!('loadError' in initial&&initial.loadError)));
-  return <><PublicSiteIdentity/><PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
+  return <>{!privateView&&!user?<PublicSiteIdentity/>:null}<PublicHeader user={user} signInFromCapacity={signedOutPrivate}/><main className="public-app-page public-market-workspace public-market-introduced unified-capacity-workspace">
     <header className={`market-introduction${signedOutPrivate?' market-example-introduction':!user?' market-visitor-introduction':''}`}>
       <h1>{heading}</h1>
       {introductionDescription&&<p><Text message={introductionDescription}/></p>}
       {canViewShared&&!exampleView?<Localized as="nav" copy={["aria-label"]} className="capacity-view-choice" aria-label="Capacity views">
-        <a href="/?view=directory" aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></a>
+        <a href={user?'/?view=directory':'/'} aria-current={!privateView?'page':undefined}><Text message="Discover Transporters"/></a>
         <a href="/?view=private" aria-current={privateView?'page':undefined}><Text message="Dispatch Vehicles"/></a>
       </Localized>:null}
       {privateView&&!exampleView&&broker&&raw.provider&&!filterError?<Localized as="nav" copy={['aria-label']} aria-label="Back" className="private-network-path">
