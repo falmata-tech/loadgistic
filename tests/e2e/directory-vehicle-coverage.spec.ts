@@ -60,8 +60,10 @@ test('Discover keeps an unpinned vehicle in the fleet and uses published routes 
  await expect(marker('@'+handle)).toHaveCount(1);
  await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toHaveAttribute('href',/^\/login/);
  await page.screenshot({path:info.outputPath('directory-unpinned-vehicle.png'),scale:'css'});
- await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+ await expect(card.getByTestId('directory-provider-facts')).toHaveCount(0);
+ await card.getByRole('button',{name:example.name,exact:true}).click();
  await expandDetails();
+ await expect(card.getByTestId('directory-provider-facts')).toBeVisible();
  await fleet.getByRole('button',{name:/Area service vehicle/}).click();
  await expandDetails();
  await expect(card.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
@@ -97,6 +99,12 @@ test('Expo Discover keeps the listed vehicle available without a marker and show
  await directory.getByRole('button',{name:'Results',exact:true}).click();
  await directory.getByRole('button',{name:example.name,exact:true}).click();
  await expandDetails();
+ const providerFacts=card.getByTestId('directory-provider-facts');
+ await expect(providerFacts.getByText(`Based in ${example.city}`,{exact:true})).toBeVisible();
+ await expect(providerFacts.getByRole('heading',{name:'Reviewed provider documents',exact:true})).toBeVisible();
+ await expect(providerFacts.getByText('Connected logistics providers',{exact:true})).toBeVisible();
+ await expect(providerFacts.getByText('Deliveries completed on Loadgistic',{exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('expo-directory-provider-overview.png'),scale:'css'});
  await expect(fleet.getByText(missing,{exact:true})).toBeVisible();
  await fleet.getByRole('button',{name:/Listed vehicle/}).click();
  await expect(card.getByRole('heading',{name:noCoverage.name,exact:true})).toBeVisible();
@@ -104,13 +112,24 @@ test('Expo Discover keeps the listed vehicle available without a marker and show
  await expect(card.getByText(missing,{exact:true})).toBeVisible();
  await expect(marker(noCoverage.number)).toHaveCount(0);
  await expect(marker('@'+handle)).toHaveCount(1);
- await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toBeVisible();
+ await expect(card.getByRole('link',{name:'Dispatch Vehicle',exact:true})).toBeInViewport({ratio:1});
+ await expect(card.getByRole('link',{name:'View transporter profile',exact:true})).toBeInViewport({ratio:1});
+ await expect(providerFacts).toHaveCount(0);
  await page.screenshot({path:info.outputPath('expo-directory-unpinned.png'),scale:'css'});
- await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+ await card.getByRole('button',{name:example.name,exact:true}).click();
+ await expect(card.getByRole('heading',{name:example.name,exact:true})).toBeVisible();
+ expect(await canvas.evaluate((node,previous)=>node===previous,canvasNode)).toBe(true);
  await expandDetails();
+ await expect(providerFacts).toBeVisible();
  await fleet.getByRole('button',{name:/Area service vehicle/}).click();
  await expandDetails();
- await expect(card.getByRole('heading',{name:'Preferred area',exact:true})).toBeVisible();
+ const areaHeading=card.getByRole('heading',{name:'Preferred area',exact:true});
+ await expect(areaHeading).toBeVisible();
+ if(area.ownership){
+  const proof=card.getByText('Verified ownership',{exact:true});
+  await expect(proof).toBeInViewport({ratio:1});
+  expect((await proof.boundingBox())!.y).toBeLessThan((await areaHeading.boundingBox())!.y);
+ }
  await expect(marker(area.number)).toHaveCount(1);
  await expect(card.getByText(missing,{exact:true})).toHaveCount(0);
  await page.screenshot({path:info.outputPath('expo-directory-area.png'),scale:'css'});

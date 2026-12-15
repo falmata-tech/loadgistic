@@ -222,7 +222,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
    cam.current.easeTo({center:action.center,zoom:action.zoom,duration:280});
   }
  }
- function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToProvider(provider.handle))nav.back();}
+ function chooseTruck(id:string){if(!provider)return;if(id||!nav.backToProvider(provider.handle,Platform.OS==='web'))nav.select(provider.handle,id);}
  const button=(label:string,action:()=>void,key=label,subject?:DirectoryArtSubject,subtitle?:string,accessibilityLabel=label)=>{
   const ordinal=markerNumbers.get(key);
   return <Pressable key={key} accessibilityRole="button" accessibilityLabel={ordinal===undefined?accessibilityLabel:ordinal+' · '+accessibilityLabel} accessibilityHint={subtitle} onPress={action} style={({pressed})=>[subject?s.choice:s.row,pressed&&s.pressed]}>{subject&&<View><DirectoryMarkerArt group={[subject]} compact/>{ordinal!==undefined&&<Text aria-hidden allowFontScaling={false} style={s.ordinal}>{ordinal}</Text>}</View>}<View style={s.choiceText}><Text style={subject?s.resultTitle:s.link}>{label}</Text>{!!subtitle&&<Text style={s.detail}>{subtitle}</Text>}</View>{subject&&<AppIcon name="next" size={16} color={palette.muted}/>}</Pressable>;

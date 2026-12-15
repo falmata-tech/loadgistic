@@ -59,7 +59,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  };
  await expect.poll(()=>aboveActions(lastVehicle,addProvider)).toBe(true);
  await view.getByRole('button',{name:new RegExp(vehicle.number)}).click();
- await expect(trail.getByRole('button',{name:'Fleet vehicles',exact:true})).toBeInViewport();
+ await expect(trail.getByRole('button',{name:provider!.name,exact:true})).toBeInViewport();
  await expandPhoneDirectoryDetails(card);
  await expect(view.getByRole('heading',{name:/^Preferred routes?$/})).toBeInViewport();
  const dispatch=card.getByRole('link',{name:'Dispatch Vehicle',exact:true});
@@ -80,7 +80,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(dispatchNote).toHaveText(provider!.example?'Capacity, routes and reported locations are shared privately with selected partners.':'Capacity, routes and reported locations are shared privately with selected partners.');
  const lastCorridor=card.locator('.signal-route-stops li').last();
  await lastCorridor.scrollIntoViewIfNeeded({timeout:10000});await expect.poll(()=>aboveActions(lastCorridor,dispatch)).toBe(true);
- await expect(view.getByText(/Deliveries completed on Loadgistic/)).toBeVisible();
+ await expect(facts).toHaveCount(0);
  const expand=card.getByRole('button',{name:'Expand details'});
  if(isPhone||await expand.isVisible()){
   if(!isPhone)await expand.click();
@@ -100,6 +100,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await viewProfile.click();await expect(page.getByRole('heading',{name:provider!.name,exact:true})).toBeVisible({timeout:30000});
  if(provider!.example)await expect(page.locator('.provider-site-hero').getByRole('link',{name:'Contact transporter',exact:true})).toHaveCount(0);
  const profileCard=page.getByTestId('transporter-directory').getByTestId('directory-provider-card');
+ await expect(profileCard).toBeVisible({timeout:30000});
  await expandPhoneDirectoryDetails(profileCard);
  await expect(profileCard.getByTestId('directory-fleet-list')).toBeVisible({timeout:30000});
  await expect(profileCard.getByRole('link',{name:'Add to Network',exact:true})).toHaveCount(0);
@@ -133,6 +134,7 @@ test('discover a transporter, inspect its fleet and try the private workspace be
  await expect(entry.getByText('See how your private network can work.',{exact:false})).toHaveCount(0);
  const signIn=page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true});
  await expect(signIn).toBeInViewport();
+ await expect(page.getByRole('combobox',{name:'Language',exact:true})).toBeEnabled({timeout:30000});
  await page.screenshot({path:info.outputPath('private-preview.png')});await signIn.click();
  await expect(page).toHaveURL(/\/login\?from=shared-capacity/, {timeout:30000});
  await page.getByRole('link',{name:'Sign up',exact:true}).click();
@@ -490,6 +492,11 @@ test('a guest signs in with the exact independent vehicle as their destination',
  await page.goBack();
  await expect(card.getByRole('heading',{name:'Isuzu NQR',exact:true})).toBeVisible();
  await expect(dispatch).toHaveCount(1);
+ await expect(card.getByTestId('directory-provider-facts')).toHaveCount(0);
+ await card.getByRole('navigation',{name:'Transporter search'}).getByRole('button',{name:provider.name,exact:true}).click();
+ await expect(card.getByRole('heading',{name:provider.name,exact:true})).toBeVisible();
+ await expandPhoneDirectoryDetails(card);
+ await expect(card.getByTestId('directory-provider-facts').getByText('Based in Adama, Ethiopia')).toBeInViewport();
  expect(privateReads).toEqual([]);
 });
 

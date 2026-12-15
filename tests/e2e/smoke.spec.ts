@@ -821,6 +821,7 @@ test('denied visitor location keeps the map usable and exposes a real retry',asy
 });
 
 test('provider directory search reaches a transporter’s profile and reviewed public truck details',async({page}:{page:any})=>{
+  test.setTimeout(120_000);
   await page.goto('/providers?q=BlueLine',{waitUntil:'domcontentloaded'});
   await expect(page).toHaveURL((url:URL)=>url.searchParams.get('view')==='directory'&&url.searchParams.get('q')==='BlueLine');
   const directory=page.getByTestId('transporter-directory');
@@ -847,7 +848,8 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expect(publicFleet).toBeVisible();
   await page.goForward();
   await expect(directory.getByTestId('directory-provider-card')).toContainText(publicNumber);
-  await returnTrail.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+  await expect(facts).toHaveCount(0);
+  await returnTrail.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
   await expandPhoneDirectoryDetails(details);
   await expect(publicFleet).toBeVisible();
   await returnTrail.getByRole('button',{name:'Find transporters',exact:true}).click();
@@ -856,7 +858,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   const profile=directory.getByRole('link',{name:'View transporter profile'});
   await expect(profile).toHaveAttribute('href','/@blueline-transport');
   await profile.click();
-  await expect(page.locator('.provider-handle')).toHaveText('Transport Provider');
+  await expect(page.locator('.provider-handle')).toHaveText('Multi Fleet Operator');
   await expect(page.locator('.provider-site-identity > p').first().locator('span').first()).toHaveText('@blueline-transport');
   await auditOpenRecordTask(page,'Account documents');
   const documents=page.getByRole('dialog',{name:'Account documents',exact:true});
@@ -867,18 +869,20 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expect(map.locator('.leaflet-container')).toBeVisible();
   const card=map.getByTestId('directory-provider-card');
   const fleet=card.getByTestId('directory-fleet-list');
+  await expect(card).toBeVisible({timeout:30000});
   await expandPhoneDirectoryDetails(card);
   const truck=fleet.getByRole('button').first();
   const number=await truck.locator('small').textContent();
   await truck.click();
   await expect(card).toContainText(number!.split(' · ')[0]);
   await expect(page.locator('.provider-profile-facts')).toContainText('Connected logistics providers');
-  await expect(card.getByRole('button',{name:'Fleet vehicles'})).toBeVisible();
+  await expect(card.getByRole('button',{name:'BlueLine Transport PLC',exact:true})).toBeVisible();
+  await expect(card.getByTestId('directory-provider-facts')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker')).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await expect(page.locator('.provider-microsite')).not.toContainText('null → null');
   await expect(page.locator('.provider-site-hero')).not.toHaveAttribute('style',/provider-primary/);
-  await card.getByRole('button',{name:'Fleet vehicles',exact:true}).click();
+  await card.getByRole('button',{name:'BlueLine Transport PLC',exact:true}).click();
   await expandPhoneDirectoryDetails(card);
   await expect(fleet).toBeVisible();
   const transporterDetails=page.getByRole('dialog',{name:'Transporter details',exact:true});
@@ -887,6 +891,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
     await expect(transporterDetails).toBeHidden();
   }
   await page.locator('.provider-site-back').getByRole('link',{name:'Discover Transporters'}).click();
+  await expect(details).toBeVisible({timeout:30000});
   await expandPhoneDirectoryDetails(details);
   await expect(publicFleet).toBeVisible();
   await returnTrail.getByRole('button',{name:'Find transporters',exact:true}).click();

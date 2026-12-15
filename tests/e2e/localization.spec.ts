@@ -115,7 +115,7 @@ test('profile headings and filter distances translate without rewriting transpor
   await expect(picker).toHaveCount(1);await expect(picker).toBeEnabled();await picker.selectOption(locale);
   await expect(page.locator('html')).toHaveAttribute('lang',locale);
   await expect(page.locator('.provider-site-identity h1')).toHaveText(name);
-  await expect(page.locator('.provider-handle')).toHaveText(t('Transport Provider'));
+  await expect(page.locator('.provider-handle')).toHaveText(t('Multi Fleet Operator'));
   await auditOpenRecordTask(page,'Account documents');const documents=page.getByRole('dialog',{name:t('Account documents'),exact:true});await expect(documents.getByRole('heading',{name:t('Account documents'),exact:true})).toBeVisible();await documents.getByRole('button',{name:t('Transporter profile'),exact:true}).click();
   await auditOpenRecordTask(page,'About this transporter','About');const providerDetails=page.getByRole('dialog',{name:t('About this transporter'),exact:true});await expect(providerDetails.getByRole('heading',{name:t('Shipment ratings'),exact:true})).toBeVisible();
   await expect(aboutPanel).toContainText(about);await providerDetails.getByRole('button',{name:t('Transporter profile'),exact:true}).click();

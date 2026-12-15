@@ -1,5 +1,25 @@
 # Release scope and decisions
 
+## December 14 — transporter and vehicle details in Discovery
+
+The transporter overview contains the base city, reviewed account documents,
+connected logistics providers and delivery history. A selected vehicle shows
+its own identity, preferred coverage and reviewed vehicle documents. The
+transporter’s name above the vehicle returns to the overview and the fleet list.
+The full public profile keeps its own account overview above the vehicle map.
+
+## December 14 — one active vehicle for Self-Managed Driver
+
+A Self-Managed Driver can register and keep one active vehicle at a time.
+Draft vehicles count. They can retire it and register a replacement or
+restore a historical vehicle once the slot is clear. Existing unfinished
+Tracking prevents retirement and the old record stays available after a
+replacement. The one-active-assignment rule still applies to every driver.
+Single Owner Operator and Multi Fleet Operator retain their existing roster
+workflow and vehicle-specific proof rules. Migration 357 applies the
+single-vehicle limit at the database. Its preflight identifies legacy accounts
+that need their active roster resolved before the migration can apply.
+
 ## December 14 — transporter types and vehicle-specific visibility
 
 Transporter signup records Multi Fleet Operator, Single Owner Operator or
@@ -12,9 +32,9 @@ account. A declared use basis never counts as proof.
 
 Every Multi Fleet Operator and Single Owner Operator vehicle requires reviewed
 ownership or permission before Discovery or partner access can show it. A
-Self-Managed Driver can share one designated primary vehicle. Reassignment
-does not transfer its exemption. Any additional vehicle needs its own proof. The selected account type remains stable when saving more
-vehicles privately. Owners retain internal management and reporting. A lapse
+Self-Managed Driver can share their one active vehicle under the normal
+sharing rules. The selected account type remains stable as an owner manages
+vehicles privately. A lapse
 pauses external access and blocks new or still-pending Dispatch Tracking
 agreements, while keeping agreed Tracking and historical records.
 

@@ -89,11 +89,11 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
  function closeGroup(inPlace=false){
   return restoreParent(store.entry.parents.length-(store.entry.view.groupExpanded?2:1),inPlace);
  }
- function backToProvider(chosen:string){
+ function backToProvider(chosen:string,inPlace=false){
   const {view,parents}=store.entry;
   if(view.chosen!==chosen)return false;
   const isProviderOverview=(view:View)=>view.chosen===chosen&&!view.truckId&&!view.clusterKeys?.length&&!view.drilling;
-  return isProviderOverview(view)||restoreParent(parents.map(isProviderOverview).lastIndexOf(true));
+  return isProviderOverview(view)||restoreParent(parents.map(isProviderOverview).lastIndexOf(true),inPlace);
  }
  function backTrail(fleet:boolean){
   const {view,parents}=store.entry;

@@ -248,7 +248,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
   }
   nav.select(p.handle,v?.id||'');
  }
- function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToProvider(provider.handle))nav.back();}
+ function chooseTruck(id:string){if(!provider)return;if(id||!nav.backToProvider(provider.handle))nav.select(provider.handle,id);}
  function returnToDirectory(){setDraft(null);nav.back(true);}
  function closeCard(){nav.back();}
  function closeChooser(){if(list)setList(false);else if(clusterKeys.length)nav.closeGroup();requestAnimationFrame(()=>resultsTrigger.current?.focus({preventScroll:true}));}
