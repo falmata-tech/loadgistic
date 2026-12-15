@@ -77,7 +77,18 @@ test('Expo fleet invitation and lifecycle keep acknowledged changes until confir
   await page.screenshot({path:info.outputPath('fleet-retire-saved-readback-pending.png'),scale:'css'});const retireCount=posts.length;await confirmedFleetRead(page);await expect(page.getByRole('button',{name:'Retired vehicles',exact:true})).toBeVisible();expect(posts).toHaveLength(retireCount);
   await page.getByRole('button',{name:'Retired vehicles',exact:true}).click();await page.getByRole('button',{name:'Restore vehicle',exact:true}).click();await page.getByLabel('Reason for vehicle change',{exact:true}).fill('Synthetic clarity restore recovery');await page.getByRole('switch',{name:'I confirm this vehicle change.',exact:true}).check();
   stage='RESTORE_ACK_READ_FAILED';receipt();failRead=true;await page.getByRole('button',{name:'Confirm',exact:true}).click();await expect(page.getByText(saved,{exact:true})).toBeVisible();await expect(page.getByLabel('Reason for vehicle change',{exact:true})).toHaveValue('Synthetic clarity restore recovery');expect(checked(await f.service.from('vehicles').select('active,publication_status').eq('id',f.vehicleId).single())).toEqual({active:true,publication_status:'DRAFT'});
-  await page.screenshot({path:info.outputPath('fleet-restore-saved-readback-pending.png'),scale:'css'});const restoreCount=posts.length;await confirmedFleetRead(page);await expect(page.getByRole('button',{name:'Restore vehicle',exact:true})).toHaveCount(0);expect(posts).toHaveLength(restoreCount);expect(failedReads).toBe(4);await page.getByRole('button',{name:'Back to vehicles',exact:true}).click();await expect(page.getByRole('button',{name:'Active vehicles',exact:true})).toBeVisible();await page.getByRole('button',{name:'Active vehicles',exact:true}).click();await expect(page.getByRole('button',{name:/^Manage vehicle: Isuzu Smoke driver fixture/})).toBeVisible();
+  await page.screenshot({path:info.outputPath('fleet-restore-saved-readback-pending.png'),scale:'css'});
+  stage='RESTORE_ARCHIVE_CONFIRMED';receipt();
+  const archive=await confirmedFleetRead(page);
+  expect(archive.retired.map((vehicle:{id:string})=>vehicle.id)).not.toContain(f.vehicleId);
+  await expect(page.getByLabel('Reason for vehicle change',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Restore vehicle',exact:true})).toHaveCount(0);
+  stage='RESTORED_DRAFT_IN_ACTIVE_ROSTER';receipt();
+  await page.getByRole('button',{name:'Active vehicles',exact:true}).click();
+  const activeVehicle=page.getByRole('button',{name:/^Manage vehicle: Isuzu Smoke driver fixture/});
+  await expect(activeVehicle.getByText('Draft',{exact:true})).toBeVisible();
+  expect(posts).toEqual(['INVITATION','INVITATION','LIFECYCLE','LIFECYCLE']);
+  expect(failedReads).toBe(4);
   complete=true;stage='COMPLETE';receipt();
  }
 });

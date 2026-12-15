@@ -607,7 +607,7 @@ test('an explicit directory link shows public service filters and the private ta
  await expect(page.getByTestId('directory-filters')).toHaveCount(0);
  await dialog.getByRole('button',{name:'Close filters',exact:true}).click();
  await page.getByRole('link',{name:'Discover Transporters',exact:true}).click();
- await expect(page).toHaveURL(url=>url.searchParams.toString()==='view=directory',{timeout:30000});
+  await expect(page).toHaveURL(url=>url.pathname==='/'&&url.search==='',{timeout:30000});
  await expect(page.getByTestId('transporter-directory').getByRole('button',{name:'Filters',exact:true})).toBeVisible({timeout:30000});
 });
 

@@ -18,7 +18,7 @@ async function withFleetDriver(run:(owner:{email:string},vehicleId:string,driver
   }
 }
 
-test('truck management names its Driver and verification stays optional',async({page}:{page:any},testInfo:any)=>{
+test('vehicle management names its Driver and keeps unreviewed fleet vehicles private',async({page}:{page:any},testInfo:any)=>{
   test.setTimeout(90_000);
   await withFleetDriver(async(owner,vehicleId,driverId)=>{
   await auditLogin(page,owner.email,'/app/home/vehicles?view=drivers');
@@ -41,7 +41,10 @@ test('truck management names its Driver and verification stays optional',async({
   const savedVehicle=checked(await db.from('vehicles').select('publication_status,organization_id').eq('id',vehicleId).single());
   expect(savedVehicle.publication_status).toBe('LIVE');
   expect(checked(await db.from('verification_requests').select('id').in('subject_id',[vehicleId,savedVehicle.organization_id]))).toHaveLength(0);
-  await expect(publication.getByText('One vehicle can go live without reviewed documents. To publish more, verify ownership or an operating licence in your name for a vehicle you own or are financing.',{exact:true})).toBeVisible();
+  const [vehicleAuthority]=checked(await db.rpc('provider_vehicle_authority_states',{requested_vehicle_ids:[vehicleId]}));
+  expect(vehicleAuthority.authority.externallyShareable).toBe(false);
+  await expect(publication.getByText('Vehicle visibility follows its verification and sharing settings.',{exact:true})).toBeVisible();
+  await expect(page.getByText('This vehicle stays private until ownership or permission to use it is verified.',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('truck-driver-link.png')});
   await page.goto('/app/verification',{waitUntil:'domcontentloaded'});

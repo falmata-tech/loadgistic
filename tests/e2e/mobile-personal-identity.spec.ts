@@ -36,22 +36,75 @@ function inactiveActivity(page:Page){
  page.on('request',request);page.on('response',response);return{premature,close:()=>{page.off('request',request);page.off('response',response);}};
 }
 
+async function selectFleetSignup(page:Page,fleetHandle:string){
+ const username=page.getByLabel('Transporter profile username',{exact:true});
+ await expect(username).toHaveCount(0);
+ await page.getByRole('radio',{name:'Multi Fleet Operator',exact:true}).click();
+ await expect(username).toBeVisible();
+ await username.fill('@'+fleetHandle);
+ await expect(username).toHaveValue(fleetHandle);
+}
+
+async function signupFleet(db:ReturnType<typeof localAuditService>,actorId:string,fleetHandle:string){
+ const fleet=checked(await db.from('organizations').select('id').eq('handle',fleetHandle).eq('type','TRANSPORT_COMPANY').maybeSingle()) as {id:string}|null;
+ if(fleet){
+  const members=checked(await db.from('organization_members').select('user_id,membership_role').eq('organization_id',fleet.id));
+  expect(members).toEqual([{user_id:actorId,membership_role:'OWNER'}]);
+ }
+ return fleet;
+}
+
+async function deleteSignupFleet(db:ReturnType<typeof localAuditService>,fleetId:string,fleetHandle:string){
+ checked(await db.from('audit_logs').delete().eq('organization_id',fleetId));
+ checked(await db.from('organizations').delete().eq('id',fleetId).eq('handle',fleetHandle));
+}
+
 test('Expo signup saves an explicit compound First name and private Last or father name',async({page,context},info)=>{
  test.skip(info.project.name!=='mobile-chromium','One actual native phone signup.');test.setTimeout(120_000);await context.setExtraHTTPHeaders({'x-forwarded-for':'127.0.0.241'});
- const db=localAuditService(),handle=`native-name-${randomUUID()}`,email=`${handle}@example.test`,activity=inactiveActivity(page);let actorId='';
+ const db=localAuditService(),handle=`native-name-${randomUUID()}`,fleetHandle=`fleet-${handle}`,email=`${handle}@example.test`,activity=inactiveActivity(page);let actorId='';
  try{
   await page.setViewportSize({width:390,height:844});const verified=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/verify');await login(page,email,'SIGNUP');const session=await (await verified).json();actorId=session.user.id;expect(session.state).toBe('ONBOARDING');
   await page.getByRole('checkbox',{name:/^[☐☑]? ?I agree to the Terms and content rules\.$/}).check();await expect(page.getByRole('checkbox',{name:/^[☐☑]? ?I agree to the Terms and content rules\.$/})).toBeChecked();await page.getByRole('button',{name:'Accept and continue',exact:true}).click();
   await chooseUsername(page,handle);
   await expect(page.getByLabel('First name',{exact:true})).toBeVisible({timeout:30_000});expect(activity.premature).toEqual([]);expect(await page.evaluate(()=>Boolean(sessionStorage.getItem('loadgistic.account.refresh.v1')))).toBe(true);
-  await expect(page.getByLabel('Your name',{exact:true})).toHaveCount(0);await page.getByLabel('First name',{exact:true}).fill('Abdi Ali');await page.getByLabel('Last / father name',{exact:true}).fill('PrivateFather141');const accountName=page.getByLabel('Account name',{exact:true});await accountName.fill('Regional road freight');await expect(page.getByLabel('Handle',{exact:true})).toHaveCount(0);const driving=page.getByRole('switch',{name:'I drive a vehicle',exact:true});await driving.click();await expect(driving).toBeChecked();await expect(accountName).toHaveValue('Regional road freight');await page.getByLabel('First name',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('native-company-signup-draft-390.png'),scale:'css'});await accountName.fill('Abdi Ali Transport');await expect(page.getByRole('button',{name:'Independent driver',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Transport company',exact:true})).toHaveCount(0);await page.getByLabel('Phone number',{exact:true}).fill('+12025550141');
+  await expect(page.getByLabel('Your name',{exact:true})).toHaveCount(0);
+  await page.getByLabel('First name',{exact:true}).fill('Abdi Ali');
+  await page.getByLabel('Last / father name',{exact:true}).fill('PrivateFather141');
+  const accountName=page.getByLabel('Account name',{exact:true});
+  await accountName.fill('Regional road freight');
+  await expect(page.getByLabel('Handle',{exact:true})).toHaveCount(0);
+  await selectFleetSignup(page,fleetHandle);
+  const driving=page.getByRole('switch',{name:'I drive a vehicle',exact:true});
+  await expect(driving).not.toBeChecked();
+  await driving.click();
+  await expect(driving).toBeChecked();
+  await expect(accountName).toHaveValue('Regional road freight');
+  await page.getByLabel('First name',{exact:true}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:info.outputPath('native-company-signup-draft-390.png'),scale:'css'});
+  await accountName.fill('Abdi Ali Transport');
+  await page.getByLabel('Phone number',{exact:true}).fill('+12025550141');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.getByLabel('First name',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('native-structured-signup-390.png'),scale:'css'});
-  const saved=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/onboarding'&&response.request().method()==='POST');await page.getByRole('button',{name:'Create account',exact:true}).click();const response=await saved;expect(response.ok()).toBe(true);expect(response.request().postDataJSON()).toEqual({firstName:'Abdi Ali',lastName:'PrivateFather141',accountName:'Abdi Ali Transport',handle,phone:'+12025550141',applicationType:'TRANSPORT_PROVIDER',drivesTruck:true});
-  await expect(page.getByRole('button',{name:'Account',exact:true})).toBeVisible({timeout:30_000});const row=checked(await db.from('profiles').select('first_name,last_name,phone').eq('id',actorId).single());expect(row).toEqual({first_name:'Abdi Ali',last_name:'PrivateFather141',phone:'+12025550141'});expect(activity.premature).toEqual([]);
+  const [response]=await Promise.all([
+   page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/onboarding'&&response.request().method()==='POST'),
+   page.getByRole('button',{name:'Create account',exact:true}).click(),
+  ]);
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON()).toEqual({firstName:'Abdi Ali',lastName:'PrivateFather141',accountName:'Abdi Ali Transport',handle:fleetHandle,phone:'+12025550141',applicationType:'TRANSPORT_PROVIDER',transporterType:'FLEET_TRANSPORTER',drivesTruck:true});
+  await expect(page.getByRole('button',{name:'Account',exact:true})).toBeVisible({timeout:30_000});
+  const row=checked(await db.from('profiles').select('first_name,last_name,phone,role,drives_truck').eq('id',actorId).single());
+  expect(row).toEqual({first_name:'Abdi Ali',last_name:'PrivateFather141',phone:'+12025550141',role:'TRANSPORTER',drives_truck:true});
+  expect(await signupFleet(db,actorId,fleetHandle)).not.toBeNull();
+  expect(activity.premature).toEqual([]);
  }finally{
   activity.close();
   if(!actorId)actorId=checked(await db.from('profiles').select('id').eq('email',email).maybeSingle())?.id||'';
-  if(actorId){checked(await db.from('provider_signup_intents').delete().eq('auth_user_id',actorId));checked(await db.from('audit_logs').delete().eq('actor_user_id',actorId));checked(await db.auth.admin.deleteUser(actorId));}
+  if(actorId){
+   const fleet=await signupFleet(db,actorId,fleetHandle);
+   if(fleet)await deleteSignupFleet(db,fleet.id,fleetHandle);
+   checked(await db.from('provider_signup_intents').delete().eq('auth_user_id',actorId));
+   checked(await db.from('audit_logs').delete().eq('actor_user_id',actorId));
+   checked(await db.auth.admin.deleteUser(actorId));
+  }
  }
 });
 
@@ -76,7 +129,7 @@ test('Expo unread account fields stay blocked until Retry loads the saved privat
 test('Expo saved signup and fleet join recover by reading the session without repeating their committed commands',async({page,context},info)=>{
  test.skip(info.project.name!=='mobile-chromium','One real native signup and Join fleet recovery.');test.setTimeout(180_000);await context.setExtraHTTPHeaders({'x-forwarded-for':'127.0.0.244'});const db=localAuditService();
  for(const kind of ['signup','join'] as const){
-  const email=`native-transition-${kind}-${randomUUID()}@example.test`,activity=inactiveActivity(page);let actorId='',owner:Awaited<ReturnType<typeof auditFleetProvider>>|null=null,failRefresh=false,mutations=0,codes=0;
+  const nonce=randomUUID(),email=`native-transition-${kind}-${nonce}@example.test`,fleetHandle=`native-transition-fleet-${nonce}`,activity=inactiveActivity(page);let actorId='',owner:Awaited<ReturnType<typeof auditFleetProvider>>|null=null,failRefresh=false,mutations=0,codes=0;
   const mutationPath=kind==='signup'?'/api/mobile/onboarding':'/api/mobile/invitations';const count=(request:import('playwright-core').Request)=>{if(request.method()!=='POST')return;const path=new URL(request.url()).pathname;if(path===mutationPath)mutations++;if(path==='/api/mobile/auth/request')codes++;};page.on('request',count);
   try{
    if(kind==='join'){owner=await auditFleetProvider(db,'native-join-ready');await inviteFleetDriver(owner.id,{email,name:'Aster Hana',phone:'+12025550145'});}
@@ -84,16 +137,41 @@ test('Expo saved signup and fleet join recover by reading the session without re
    const verified=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/verify');await login(page,email,kind==='signup'?'SIGNUP':'LOGIN');const session=await (await verified).json();actorId=session.user.id;expect(session.state).toBe(kind==='signup'?'ONBOARDING':'JOIN_FLEET');
    const consent=page.getByRole('checkbox',{name:/^[☐☑]? ?I agree to the Terms and content rules\.$/});await consent.check();await expect(consent).toBeChecked();await page.getByRole('button',{name:'Accept and continue',exact:true}).click();await expect(consent).toHaveCount(0);
    await chooseUsername(page,`native-transition-${actorId}`);
-   if(kind==='signup'){await expect(page.getByLabel('First name',{exact:true})).toBeVisible({timeout:30_000});await page.getByLabel('Account name',{exact:true}).fill('Aster Hana Transport');await expect(page.getByLabel('Handle',{exact:true})).toHaveCount(0);await page.getByLabel('First name',{exact:true}).fill('Aster Hana');await page.getByLabel('Last / father name',{exact:true}).fill('PrivateFatherTransition');await page.getByLabel('Phone number',{exact:true}).fill('+12025550145');await expect(page.getByRole('switch',{name:'I drive a vehicle',exact:true})).not.toBeChecked();}
+   if(kind==='signup'){
+    await expect(page.getByLabel('First name',{exact:true})).toBeVisible({timeout:30_000});
+    await selectFleetSignup(page,fleetHandle);
+    await page.getByLabel('Account name',{exact:true}).fill('Aster Hana Transport');
+    await expect(page.getByLabel('Handle',{exact:true})).toHaveCount(0);
+    await page.getByLabel('First name',{exact:true}).fill('Aster Hana');
+    await page.getByLabel('Last / father name',{exact:true}).fill('PrivateFatherTransition');
+    await page.getByLabel('Phone number',{exact:true}).fill('+12025550145');
+    await expect(page.getByRole('switch',{name:'I drive a vehicle',exact:true})).not.toBeChecked();
+   }
    else await expect(page.getByRole('button',{name:'Join fleet',exact:true})).toBeVisible({timeout:30_000});
-   failRefresh=true;const saved=page.waitForResponse(response=>new URL(response.url()).pathname===mutationPath&&response.request().method()==='POST');await page.getByRole('button',{name:kind==='signup'?'Create account':'Join fleet',exact:true}).click();expect((await saved).ok()).toBe(true);
-   await expect(page.getByText(kind==='signup'?'Your account is saved. Try again to open your workspace.':'Your fleet membership is saved. Try again to open your workspace.',{exact:true})).toBeVisible({timeout:30_000});await expect(page.getByRole('button',{name:kind==='signup'?'Create account':'Join fleet',exact:true})).toHaveCount(0);expect(mutations).toBe(1);expect(codes).toBe(1);expect(activity.premature).toEqual([]);expect(checked(await db.from('profiles').select('active').eq('id',actorId).single()).active).toBe(true);
-   if(kind==='signup')expect(checked(await db.from('provider_profiles').select('id').eq('user_id',actorId))).toHaveLength(1);else expect(checked(await db.from('organization_members').select('user_id').eq('organization_id',owner!.organization_id).eq('user_id',actorId))).toHaveLength(1);
-   failRefresh=false;const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/refresh');await page.getByRole('button',{name:'Try again',exact:true}).click();const response=await refreshed;expect(response.ok()).toBe(true);const restored=await response.json();expect(restored.state).toBe('ACTIVE');expect(restored.user.id).toBe(actorId);await expect(page.getByRole('button',{name:'Account',exact:true})).toBeVisible({timeout:30_000});expect(mutations).toBe(1);expect(codes).toBe(1);
+   failRefresh=true;
+   const [saveResponse]=await Promise.all([
+    page.waitForResponse(response=>new URL(response.url()).pathname===mutationPath&&response.request().method()==='POST'),
+    page.getByRole('button',{name:kind==='signup'?'Create account':'Join fleet',exact:true}).click(),
+   ]);
+   expect(saveResponse.ok()).toBe(true);
+   await expect(page.getByText(kind==='signup'?'Your account is saved. Try again to open your workspace.':'Your fleet membership is saved. Try again to open your workspace.',{exact:true})).toBeVisible({timeout:30_000});await expect(page.getByRole('button',{name:kind==='signup'?'Create account':'Join fleet',exact:true})).toHaveCount(0);expect(mutations).toBe(1);expect(codes).toBe(1);expect(activity.premature).toEqual([]);
+   const role=kind==='signup'?'TRANSPORTER':'DRIVER';
+   const profile=checked(await db.from('profiles').select('active,role,drives_truck').eq('id',actorId).single());
+   expect(profile).toMatchObject({active:true,role});
+   if(kind==='signup'){
+    expect(saveResponse.request().postDataJSON()).toMatchObject({transporterType:'FLEET_TRANSPORTER',handle:fleetHandle,drivesTruck:false});
+    expect(profile.drives_truck).toBe(false);
+    expect(await signupFleet(db,actorId,fleetHandle)).not.toBeNull();
+   }else{
+    expect(checked(await db.from('organization_members').select('user_id,membership_role').eq('organization_id',owner!.organization_id).eq('user_id',actorId))).toEqual([{user_id:actorId,membership_role:'DRIVER'}]);
+   }
+   failRefresh=false;const refreshed=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/mobile/auth/refresh');await page.getByRole('button',{name:'Try again',exact:true}).click();const response=await refreshed;expect(response.ok()).toBe(true);const restored=await response.json();expect(restored.state).toBe('ACTIVE');expect(restored.user).toMatchObject({id:actorId,role});await expect(page.getByRole('button',{name:'Account',exact:true})).toBeVisible({timeout:30_000});expect(mutations).toBe(1);expect(codes).toBe(1);
    await page.getByRole('button',{name:'Account',exact:true}).click();await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('button',{name:'Send code',exact:true})).toBeVisible();
   }finally{
    activity.close();page.off('request',count);await page.unroute('**/api/mobile/auth/refresh');if(!actorId)actorId=checked(await db.from('profiles').select('id').eq('email',email).maybeSingle())?.id||'';
-   const receipt={target:'loadgistic-local',kind,actorId,ownerId:owner?.id||null,organizationId:owner?.organization_id||null};writeFileSync(info.outputPath(`native-${kind}-fixture-cleanup.json`),JSON.stringify({...receipt,status:'STARTED'})+'\n',{mode:0o600});
+   const fleet=kind==='signup'&&actorId?await signupFleet(db,actorId,fleetHandle):null;
+   const receipt={target:'loadgistic-local',kind,actorId,ownerId:owner?.id||null,organizationId:owner?.organization_id||fleet?.id||null};writeFileSync(info.outputPath(`native-${kind}-fixture-cleanup.json`),JSON.stringify({...receipt,status:'STARTED'})+'\n',{mode:0o600});
+   if(fleet)await deleteSignupFleet(db,fleet.id,fleetHandle);
    if(owner){checked(await db.from('fleet_driver_invitations').delete().eq('organization_id',owner.organization_id));checked(await db.from('audit_logs').delete().eq('organization_id',owner.organization_id));checked(await db.from('organizations').delete().eq('id',owner.organization_id));}
    if(actorId){checked(await db.from('provider_signup_intents').delete().eq('auth_user_id',actorId));checked(await db.from('audit_logs').delete().eq('actor_user_id',actorId));checked(await db.auth.admin.deleteUser(actorId));}
    if(owner){checked(await db.from('audit_logs').delete().eq('actor_user_id',owner.id));checked(await db.auth.admin.deleteUser(owner.id));}

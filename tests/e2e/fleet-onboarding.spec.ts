@@ -69,6 +69,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
   const suffix=randomUUID().slice(0,8);
   const ownerEmail=`fleet-owner-${suffix}@loadgistic.local`,driverEmail=`fleet-driver-${suffix}@loadgistic.local`;
   const ownerName=`Fleet Owner ${suffix}`,driverName=`Added Driver ${suffix}`;
+  const fleetHandle=`workflow-fleet-${suffix}`,fleetName=`Workflow Fleet ${suffix}`;
   const driverContext=await browser.newContext({baseURL:info.project.use.baseURL,
     viewport:page.viewportSize()||undefined,isMobile:Boolean(info.project.use.isMobile),hasTouch:Boolean(info.project.use.hasTouch),
     permissions:['geolocation'],geolocation:{latitude:9.03,longitude:38.76},
@@ -81,9 +82,9 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
   const inertTile=(route:import('playwright-core').Route)=>route.fulfill({status:200,contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#eef3f1"/></svg>'});
   await driverContext.route('https://tile.openstreetmap.org/**',inertTile);
   await page.context().route('https://tile.openstreetmap.org/**',inertTile);
-  let providerId='',stage='SIGNUP',cleanupStage='NOT_STARTED',complete=false,cleaned=false,cleanupFailed=false;
+  let organizationId='',stage='SIGNUP',cleanupStage='NOT_STARTED',complete=false,cleaned=false,cleanupFailed=false;
   let primaryFailure:unknown=null;
-  const owned={ownerId:'',employeeId:'',providerId:'',vehicleIds:[] as string[]};
+  const owned={ownerId:'',employeeId:'',organizationId:'',vehicleIds:[] as string[]};
   let absence:Record<string,number>|null=null;
   const evidence=()=>{writeFileSync(info.outputPath('fleet-onboarding-owned.json'),JSON.stringify(owned,null,2),{mode:0o600});writeFileSync(info.outputPath('fleet-onboarding-checks.json'),JSON.stringify({target:'loadgistic-local',stage,cleanupStage,complete,cleaned,cleanupFailed,absence},null,2),{mode:0o600});};
   // Diagnostic fields are deliberately enums, bounded durations/counts and booleans only.
@@ -117,18 +118,23 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(page.getByLabel('Transporter profile username',{exact:true})).toHaveValue('fleet-owner-'+suffix);
     await page.getByLabel('First name',{exact:true}).fill(ownerName);
     await page.getByLabel('Last / father name',{exact:true}).fill('');
-    await page.getByLabel('Account name',{exact:true}).fill(`Workflow Fleet ${suffix}`);
-    await page.getByLabel('Transporter profile username',{exact:true}).fill(`workflow-fleet-${suffix}`);
+    await page.getByLabel('Account name',{exact:true}).fill(fleetName);
+    await page.getByLabel('Transporter profile username',{exact:true}).fill(fleetHandle);
     await expect(page.locator('input[name="applicationType"]')).toHaveValue('TRANSPORT_PROVIDER');
     await expect(page.getByTestId('provider-details-form').getByRole('radio')).toHaveCount(3);
-    await page.getByRole('radio',{name:/^Self-Managed Driver/}).check();
+    await page.getByRole('radio',{name:/^Multi Fleet Operator/}).check();
+    await expect(page.getByRole('checkbox',{name:/^I drive a vehicle/})).not.toBeChecked();
     await page.getByLabel('Account phone',{exact:true}).fill('+251900000011');
     await page.getByRole('button',{name:'Create transporter workspace'}).click();
-    await expect(page).toHaveURL(/\/app\/home$/);
-    await page.goto('/app/home/vehicles');
+    await expect(page).toHaveURL(/\/app\/home\/vehicles$/);
     await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','vehicles');
     await expect(page.getByRole('heading',{name:'No vehicles added yet.',exact:true})).toBeVisible({timeout:15000});
-    const createdProvider=await service.from('provider_profiles').select('id').eq('user_id',owned.ownerId).single();expect(createdProvider.error).toBeNull();providerId=createdProvider.data!.id;owned.providerId=providerId;checkpoint('FIRST_TRUCK');
+    const workspace=await service.from('organizations').select('id,type').eq('handle',fleetHandle).single();
+    expect(workspace.error).toBeNull();expect(workspace.data?.type).toBe('TRANSPORT_COMPANY');
+    organizationId=workspace.data!.id;owned.organizationId=organizationId;
+    const membership=await service.from('organization_members').select('user_id,membership_role').eq('organization_id',organizationId);
+    expect(membership.error).toBeNull();expect(membership.data).toEqual([{user_id:owned.ownerId,membership_role:'OWNER'}]);
+    checkpoint('FIRST_TRUCK');
     await page.screenshot({path:info.outputPath('first-truck-guidance.png'),fullPage:true});
     await page.getByRole('link',{name:'Add vehicle',exact:true}).first().click();
     await expect(page.getByRole('heading',{name:'Add vehicle',exact:true})).toBeVisible();
@@ -136,7 +142,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await expect(page.getByText('No vehicles added yet.',{exact:true})).toBeVisible();
     const owner=await service.from('profiles').select('id').eq('email',ownerEmail).single();
     expect(owner.error).toBeNull();
-    const companySubscriptions=await service.from('subscriptions').select('id',{count:'exact',head:true}).eq('provider_profile_id',providerId);
+    const companySubscriptions=await service.from('subscriptions').select('id',{count:'exact',head:true}).eq('organization_id',organizationId);
     expect(companySubscriptions.error).toBeNull();expect(companySubscriptions.count).toBe(0);
     await page.goto('/app/provider-shipments/new');
     await expect(page.getByRole('link',{name:'Add vehicle'})).toBeVisible();
@@ -167,6 +173,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await page.getByRole('button',{name:'Go live',exact:true}).click();expect((await firstPublication).status()).toBe(303);
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
     expect((await service.from('vehicles').select('publication_status').eq('id',truckId).single()).data?.publication_status).toBe('LIVE');
+    await expect(page.getByText('This vehicle stays private until ownership or permission to use it is verified.',{exact:true})).toBeVisible();
     await clickFleetLink(page,page.getByRole('region',{name:'Vehicle driver'}).getByRole('link',{name:'Assign driver',exact:true}));
     await expect(page.getByText('Assign a driver to Isuzu Workflow mini. Choose a driver below and save.',{exact:true})).toBeVisible();
     await page.getByRole('link',{name:'Add driver',exact:true}).first().click();
@@ -340,6 +347,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     checkpoint('REASSIGNMENT');
     // Reassignment creates only a new-pair Off Duty reset; the owner controls publication.
     await page.goto('/app/fleet/new');
+    await expect(page.getByLabel('Make',{exact:true})).toBeVisible();
     await page.getByLabel('Make',{exact:true}).fill('Isuzu');
     await page.getByLabel('Model',{exact:true}).fill('Owner managed');
     await page.getByLabel('Vehicle configuration',{exact:true}).selectOption('Mini Box Truck');
@@ -358,8 +366,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     await reassigned.getByRole('button',{name:'Save driver',exact:true}).click();
     await showVehicleDetails(page);
     await expect(page.getByRole('region',{name:'Vehicle driver'})).toContainText(driverName);
-    // Reuse the one document-free Live slot without inventing qualification.
-    // Retain the original truck, pair history and capacity records as Draft.
+    // Move the original vehicle to Draft after reassignment, preserving its pair history.
     await page.goto(truckPath+'?view=details');
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeEnabled();
@@ -384,6 +391,7 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     expect(secondPublicationResponse.status()).toBe(303);
     await expect(page.getByRole('button',{name:'Move to draft',exact:true})).toBeVisible();
     expect((await service.from('vehicles').select('publication_status').eq('id',secondId).single()).data?.publication_status).toBe('LIVE');
+    await expect(page.getByText('This vehicle stays private until ownership or permission to use it is verified.',{exact:true})).toBeVisible();
     await page.goto(secondPath);
     await page.getByRole('button',{name:'Set capacity',exact:true}).click();
     const ownerCapacity=page.getByRole('dialog',{name:'Current capacity',exact:true});
@@ -504,18 +512,24 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     const profiles=await service.from('profiles').select('id,email').in('email',[ownerEmail,driverEmail]);expect(profiles.error).toBeNull();
     const ids=(profiles.data||[]).map((profile:{id:string;email:string})=>{if(profile.email===ownerEmail)owned.ownerId=profile.id;else if(profile.email===driverEmail)owned.employeeId=profile.id;else throw Error('FIXTURE_IDENTITY_NOT_PROVEN');return profile.id;});
     for(const profile of profiles.data||[]){const identity=await service.auth.admin.getUserById(profile.id);expect(identity.error).toBeNull();expect(identity.data.user?.email).toBe(profile.email);}
-    if(!providerId&&owned.ownerId){const provider=await service.from('provider_profiles').select('id').eq('user_id',owned.ownerId).maybeSingle();expect(provider.error).toBeNull();providerId=provider.data?.id||'';}
-    owned.providerId=providerId;evidence();
-    if(providerId){
-      const provider=await service.from('provider_profiles').select('user_id').eq('id',providerId).single();expect(provider.error).toBeNull();expect(provider.data?.user_id).toBe(owned.ownerId);const publicIdentity=await service.from('company_pages').select('account_name').eq('provider_profile_id',providerId).single();expect(publicIdentity.error).toBeNull();expect(publicIdentity.data?.account_name).toBe(`Workflow Fleet ${suffix}`);
-      const trucks=await service.from('vehicles').select('id,plate').eq('provider_profile_id',providerId);expect(trucks.error).toBeNull();expect((trucks.data||[]).every((truck:{id:string;plate:string})=>[`TEST-${suffix}`,`SECOND-${suffix}`].includes(truck.plate))).toBe(true);owned.vehicleIds=[...new Set([...owned.vehicleIds,...(trucks.data||[]).map((truck:{id:string;plate:string})=>truck.id)])];evidence();
-      const shipments=await service.from('provider_shipments').select('id').eq('provider_profile_id',providerId);expect(shipments.error).toBeNull();expect(shipments.data).toHaveLength(0);
-      const children=await service.from('drivers').select('user_id').eq('provider_profile_id',providerId);expect(children.error).toBeNull();expect((children.data||[]).every((driver:{user_id:string})=>driver.user_id===owned.employeeId)).toBe(true);
-      cleanupStage='REMOVE_OWNED_PROVIDER';evidence();
-      const invitations=await service.from('fleet_driver_invitations').delete().eq('provider_profile_id',providerId);expect(invitations.error).toBeNull();
-      const capacities=await service.from('capacities').delete().eq('provider_profile_id',providerId);expect(capacities.error).toBeNull();
-      const vehicles=await auditDeleteVehicles(service,'provider_profile_id',providerId);expect(vehicles.error).toBeNull();
-      const drivers=await service.from('drivers').delete().eq('provider_profile_id',providerId);expect(drivers.error).toBeNull();
+    if(!organizationId&&owned.ownerId){const organization=await service.from('organizations').select('id').eq('handle',fleetHandle).maybeSingle();expect(organization.error).toBeNull();organizationId=organization.data?.id||'';}
+    owned.organizationId=organizationId;evidence();
+    if(organizationId){
+      const members=await service.from('organization_members').select('user_id,membership_role').eq('organization_id',organizationId);
+      expect(members.error).toBeNull();
+      expect(members.data).toContainEqual({user_id:owned.ownerId,membership_role:'OWNER'});
+      expect(members.data?.every((member:{user_id:string})=>ids.includes(member.user_id))).toBe(true);
+      const publicIdentity=await service.from('company_pages').select('account_name').eq('organization_id',organizationId).single();expect(publicIdentity.error).toBeNull();expect(publicIdentity.data?.account_name).toBe(fleetName);
+      const trucks=await service.from('vehicles').select('id,plate').eq('organization_id',organizationId);expect(trucks.error).toBeNull();expect((trucks.data||[]).every((truck:{id:string;plate:string})=>[`TEST-${suffix}`,`SECOND-${suffix}`].includes(truck.plate))).toBe(true);owned.vehicleIds=[...new Set([...owned.vehicleIds,...(trucks.data||[]).map((truck:{id:string;plate:string})=>truck.id)])];evidence();
+      const shipments=await service.from('provider_shipments').select('id').eq('provider_organization_id',organizationId);expect(shipments.error).toBeNull();expect(shipments.data).toHaveLength(0);
+      const children=await service.from('drivers').select('user_id').eq('organization_id',organizationId);expect(children.error).toBeNull();expect((children.data||[]).every((driver:{user_id:string})=>driver.user_id===owned.employeeId)).toBe(true);
+      cleanupStage='REMOVE_OWNED_ORGANIZATION';evidence();
+      const invitations=await service.from('fleet_driver_invitations').delete().eq('organization_id',organizationId);expect(invitations.error).toBeNull();
+      const capacities=await service.from('capacities').delete().eq('provider_organization_id',organizationId);expect(capacities.error).toBeNull();
+      const vehicles=await auditDeleteVehicles(service,'organization_id',organizationId);expect(vehicles.error).toBeNull();
+      const drivers=await service.from('drivers').delete().eq('organization_id',organizationId);expect(drivers.error).toBeNull();
+      const audit=await service.from('audit_logs').delete().eq('organization_id',organizationId);expect(audit.error).toBeNull();
+      const organization=await service.from('organizations').delete().eq('id',organizationId).eq('handle',fleetHandle);expect(organization.error).toBeNull();
     }
     if(ids.length){
       cleanupStage='REMOVE_OWNED_IDENTITIES';evidence();
@@ -527,13 +541,13 @@ fleetTest('fleet assigns an unverified driver, then email-code login unlocks the
     cleanupStage='VERIFY_ABSENCE';evidence();const actors=[owned.ownerId,owned.employeeId].filter(Boolean);
     const remainingProfiles=actors.length?await service.from('profiles').select('id').in('id',actors):{data:[],error:null};expect(remainingProfiles.error).toBeNull();expect(remainingProfiles.data).toHaveLength(0);
     const remainingTrucks=owned.vehicleIds.length?await service.from('vehicles').select('id').in('id',owned.vehicleIds):{data:[],error:null};expect(remainingTrucks.error).toBeNull();expect(remainingTrucks.data).toHaveLength(0);
-    const remainingProvider=providerId?await service.from('provider_profiles').select('id').eq('id',providerId):{data:[],error:null};expect(remainingProvider.error).toBeNull();expect(remainingProvider.data).toHaveLength(0);
+    const remainingOrganization=organizationId?await service.from('organizations').select('id').eq('id',organizationId):{data:[],error:null};expect(remainingOrganization.error).toBeNull();expect(remainingOrganization.data).toHaveLength(0);
     const remainingDrivers=actors.length?await service.from('drivers').select('id').in('user_id',actors):{data:[],error:null};expect(remainingDrivers.error).toBeNull();expect(remainingDrivers.data).toHaveLength(0);
     const remainingCapacities=owned.vehicleIds.length?await service.from('capacities').select('id').in('vehicle_id',owned.vehicleIds):{data:[],error:null};expect(remainingCapacities.error).toBeNull();expect(remainingCapacities.data).toHaveLength(0);
     const remainingAssignments=owned.vehicleIds.length?await service.from('driver_vehicle_assignments').select('id').in('vehicle_id',owned.vehicleIds):{data:[],error:null};expect(remainingAssignments.error).toBeNull();expect(remainingAssignments.data).toHaveLength(0);
     const remainingIntents=actors.length?await service.from('provider_signup_intents').select('auth_user_id').in('auth_user_id',actors):{data:[],error:null};expect(remainingIntents.error).toBeNull();expect(remainingIntents.data).toHaveLength(0);
     let remainingAuth=0;for(const id of actors){const result=await service.auth.admin.getUserById(id);if(result.data.user)remainingAuth++;else expect(result.error?.status).toBe(404);}expect(remainingAuth).toBe(0);
-    absence={profiles:0,vehicles:0,providers:0,drivers:0,capacities:0,assignments:0,signupIntents:0,authActors:remainingAuth};cleaned=true;cleanupStage='COMPLETE';
+    absence={profiles:0,vehicles:0,organizations:0,drivers:0,capacities:0,assignments:0,signupIntents:0,authActors:remainingAuth};cleaned=true;cleanupStage='COMPLETE';
     }catch(error){cleanupFailed=true;info.annotations.push({type:'cleanup-failure',description:cleanupStage});if(!primaryFailure)throw error;}finally{evidence();}
   }
 });

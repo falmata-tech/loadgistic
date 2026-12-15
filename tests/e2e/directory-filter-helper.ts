@@ -50,7 +50,7 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
   await expect(panel.getByRole('button',{name:'Reviewed provider documents · Any',exact:true})).toBeVisible();
 
   await panel.getByRole('button',{name:'Transporter type · Any',exact:true}).click();
-  await panel.getByRole('button',{name:'Fleet operator',exact:true}).click();
+  await panel.getByRole('button',{name:'Multi Fleet Operator',exact:true}).click();
  }else{
   for(const facet of ['Reviewed provider documents','Vehicle types offered']){
    await panel.locator('summary').filter({hasText:facet}).click();
@@ -60,7 +60,7 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
   const singleFacets=publicFacets.filter(label=>label!=='Reviewed provider documents'&&label!=='Vehicle types offered');
   await expect(selects).toHaveCount(singleFacets.length);
   for(const label of singleFacets)await expect(panel.getByRole('combobox',{name:label,exact:true})).toBeVisible();
-  await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Fleet operator');
+  await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
  }
  await panel.getByRole('button',{name:/^Show results \([1-9]\d*\)$/}).click();
  await expect(panel).toHaveCount(0);

@@ -118,7 +118,7 @@ for(const kind of ['large','company','single'])test(`public ${kind} profile uses
     }
     checkpoint('PUBLIC_PROFILE');
     await page.goto(`/@${handle}`);
-    await expect(page.locator('.provider-profile-facts')).toContainText(`${count} active ${count===1?'vehicle':'vehicles'}`);
+    await expect(page.locator('.provider-profile-facts').getByText(`${count} listed ${count===1?'vehicle':'vehicles'}`,{exact:true})).toBeVisible();
     await expect(page.getByTestId('transporter-directory').locator('.leaflet-container')).toBeVisible();
     await expect(page.locator('.provider-fleet-disclosure,.provider-truck-card,.provider-corridor-list')).toHaveCount(0);
     await auditOpenRecordTask(page,'Account documents');

@@ -71,7 +71,9 @@ test('Expo discovery and private example map keep business signup reachable at p
    await page.goBack();
    await checkRestoredDispatch();
   }else await dispatch.click({trial:true});
-  await card.getByRole('button',{name:'Transporter details',exact:true}).click();
+  const providerBreadcrumb=card.getByRole('button',{name:'Abebe',exact:true});
+  await expect(providerBreadcrumb).toBeVisible();
+  await providerBreadcrumb.click();
   await expect(card.getByRole('heading',{name:'Abebe',exact:true})).toBeVisible();
   await card.getByRole('button',{name:'Find transporters',exact:true}).click();
   await expect(directory.getByRole('textbox',{name:'Search transporters'})).toHaveValue('abebe-owner-operator');

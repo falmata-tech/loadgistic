@@ -214,31 +214,38 @@ test('Play native reviewer uses normal login and accepted terms; private guest s
 });
 
 test('Play normal mobile signup requires account-bound consent and explicitly publishes one of two Draft vehicles',async({page}:{page:any})=>{
- test.setTimeout(150000);const service=localAuditService(),email=`play-mobile-signup-${randomUUID()}@loadgistic.local`;let actor:any,session:any;
+ test.setTimeout(150000);const service=localAuditService(),suffix=randomUUID(),email=`play-mobile-signup-${suffix}@loadgistic.local`,handle=`play-mobile-${suffix}`;let actor:any,session:any;
  // This synthetic workflow owns its local IP bucket; it must not inherit the
  // preceding shard's unrelated sign-in attempts or weaken production limits.
  const call=async(path:string,body?:unknown,token?:string)=>page.request.fetch('/api/mobile/'+path,{method:body===undefined?'GET':'POST',headers:{'x-forwarded-for':'127.0.0.230',...(token?{authorization:'Bearer '+token}:{})},...(body===undefined?{}:{data:body})});
  try{
   const requestedAt=Date.now(),request=await call('auth/request',{email});expect(request.status()).toBe(200);const handoff=(await request.json()).handoff;
   const code=await localMailpitNumericCode(email,requestedAt,['Your Loadgistic sign-in code','Your Loadgistic signup code']);const verified=await call('auth/verify',{handoff,code});expect(verified.status()).toBe(200);session=await verified.json();expect(session.state).toBe('ONBOARDING');actor={id:session.user.id,provider_profile_id:null};
-  const signup={firstName:'Synthetic mobile',lastName:'Private driver',accountName:'Synthetic mobile transport',handle:`play-mobile-${session.user.id}`,phone:'+12025550101',applicationType:'TRANSPORT_PROVIDER',drivesTruck:false};
+  const signup={firstName:'Synthetic mobile',lastName:'Private driver',accountName:'Synthetic mobile transport',handle,phone:'+12025550101',applicationType:'TRANSPORT_PROVIDER',transporterType:'FLEET_TRANSPORTER',drivesTruck:false};
   const blocked=await call('onboarding',signup,session.accessToken);expect(blocked.status()).toBe(403);expect((await blocked.json()).error.code).toBe('POLICY_REQUIRED');
   const policy=await call('account/policy',undefined,session.accessToken);expect(policy.status()).toBe(200);expect((await policy.json()).accepted).toBe(false);
   expect((await call('account/policy',{version:'2026-10-09',accepted:true,actorId:randomUUID()},session.accessToken)).status()).toBe(400);
   expect(checked(await service.from('user_policy_acceptances').select('user_id').eq('user_id',actor.id))).toHaveLength(0);
   expect((await call('account/policy',{version:'2026-10-09',accepted:true,actorId:actor.id},session.accessToken)).status()).toBe(200);
-  expect((await call('onboarding',signup,session.accessToken)).status()).toBe(200);const refreshed=await call('auth/refresh',{refreshToken:session.refreshToken});expect(refreshed.status()).toBe(200);session=await refreshed.json();expect(session.state).toBe('ACTIVE');actor.provider_profile_id=checked(await service.from('provider_profiles').select('id').eq('user_id',actor.id).single()).id;
+  expect((await call('onboarding',signup,session.accessToken)).status()).toBe(200);const refreshed=await call('auth/refresh',{refreshToken:session.refreshToken});expect(refreshed.status()).toBe(200);session=await refreshed.json();expect(session.state).toBe('ACTIVE');
+  const organization=checked(await service.from('organizations').select('id,type').eq('handle',handle).single());
+  expect(organization.type).toBe('TRANSPORT_COMPANY');
+  expect(checked(await service.from('organization_members').select('user_id,membership_role').eq('organization_id',organization.id))).toEqual([{user_id:actor.id,membership_role:'OWNER'}]);
+  const withoutUsername=await call('fleet',undefined,session.accessToken);
+  expect(withoutUsername.status()).toBe(403);expect((await withoutUsername.json()).error.code).toBe('USERNAME_REQUIRED');
+  const username=`play-driver-${suffix}`,claimed=await call('account/username',{username},session.accessToken);
+  expect(claimed.status()).toBe(200);expect(await claimed.json()).toEqual({username});
   const input={action:'ADD_TRUCK',make:'Synthetic',model:'Mobile driver',plate:'PLAY-'+randomUUID().slice(0,8),cargoConfiguration:'Pickup truck',useBasis:'PERMISSION'};
   const truck=await call('fleet',input,session.accessToken);expect(truck.status()).toBe(200);const vehicleId=(await truck.json()).id;
   const second=await call('fleet',{...input,plate:'PLAY-'+randomUUID().slice(0,8),useBasis:'OWNED'},session.accessToken);expect(second.status()).toBe(200);const secondId=(await second.json()).id;
-  expect(checked(await service.from('vehicles').select('id,publication_status').in('id',[vehicleId,secondId]).order('id'))).toEqual([
-    {id:[vehicleId,secondId].sort()[0],publication_status:'DRAFT'},
-    {id:[vehicleId,secondId].sort()[1],publication_status:'DRAFT'}
-  ]);
+  expect(checked(await service.from('vehicles').select('id,publication_status').eq('organization_id',organization.id).order('id'))).toEqual(
+    [vehicleId,secondId].sort().map(id=>({id,publication_status:'DRAFT'}))
+  );
   expect((await call('account/driving-mode',{drivesTruck:true},session.accessToken)).status()).toBe(200);
   expect((await call('fleet',{action:'ASSIGN_DRIVER',driverId:actor.id,vehicleId,canManageCapacity:true,canManageTracking:true},session.accessToken)).status()).toBe(200);
   expect((await call('fleet/publication',{vehicleId,state:'LIVE'},session.accessToken)).status()).toBe(200);
-  const deniedSecond=await call('fleet/publication',{vehicleId:secondId,state:'LIVE'},session.accessToken);expect(deniedSecond.status()).toBe(409);expect((await deniedSecond.json()).error.code).toBe('PROVIDER_VERIFICATION_REQUIRED');
+  const [vehicleAuthority]=checked(await service.rpc('provider_vehicle_authority_states',{requested_vehicle_ids:[vehicleId]}));
+  expect(vehicleAuthority.authority.externallyShareable).toBe(false);
   expect(checked(await service.from('vehicles').select('publication_status').eq('id',secondId).single()).publication_status).toBe('DRAFT');
   expect((await call('capacity',{action:'LOCATION',vehicleId,approximateLat:41.8,approximateLng:-87.6,locationPrecisionKm:20},session.accessToken)).status()).toBe(200);
   expect((await call('capacity',{action:'PUBLISH',vehicleId,status:'EMPTY',acceptedLoads:'BOTH',availabilityGeometry:'ROUTE',currentRoutePlaces:[{placeRef:'builtin:addis ababa'},{placeRef:'builtin:adama'}],capacityAreaCenterPlaceRef:'',capacityAreaBoundaryPlaces:[],acceptsMultiPick:false,acceptsMultiDrop:false},session.accessToken)).status()).toBe(200);
@@ -248,5 +255,29 @@ test('Play normal mobile signup requires account-bound consent and explicitly pu
     expect.objectContaining({id:vehicleId,publicationState:'LIVE'}),
     expect.objectContaining({id:secondId,publicationState:'DRAFT'})
   ]));
- }finally{if(session)await call('auth/logout',{accessToken:session.accessToken,refreshToken:session.refreshToken});if(!actor){const row=checked(await service.from('profiles').select('id').eq('email',email).maybeSingle());if(row)actor={id:row.id,provider_profile_id:null};}if(actor)await remove(service,actor);}
+ }finally{
+  if(session)await call('auth/logout',{accessToken:session.accessToken,refreshToken:session.refreshToken});
+  if(!actor){const row=checked(await service.from('profiles').select('id').eq('email',email).maybeSingle());if(row)actor={id:row.id,provider_profile_id:null};}
+  if(actor){
+   const organization=checked(await service.from('organizations').select('id').eq('handle',handle).maybeSingle());
+   if(organization){
+    const organizationId=organization.id;
+    expect(checked(await service.from('organization_members').select('user_id,membership_role').eq('organization_id',organizationId))).toEqual([{user_id:actor.id,membership_role:'OWNER'}]);
+    const vehicles=checked(await service.from('vehicles').select('id').eq('organization_id',organizationId));
+    for(const {id} of vehicles){
+     checked(await service.from('driver_vehicle_assignments').delete().eq('vehicle_id',id).eq('driver_user_id',actor.id));
+     checked(await service.from('capacity_access_grants').delete().eq('vehicle_id',id));
+     checked(await service.from('capacities').delete().eq('vehicle_id',id).eq('provider_organization_id',organizationId));
+    }
+    checked(await auditDeleteVehicles(service,'organization_id',organizationId));
+    checked(await service.from('audit_logs').delete().eq('organization_id',organizationId));
+    checked(await service.from('organizations').delete().eq('id',organizationId).eq('handle',handle));
+    expect(checked(await service.from('organizations').select('id').eq('id',organizationId))).toHaveLength(0);
+    expect(checked(await service.from('vehicles').select('id').eq('organization_id',organizationId))).toHaveLength(0);
+   }
+   checked(await service.from('provider_signup_intents').delete().eq('auth_user_id',actor.id));
+   await remove(service,actor);
+   expect(checked(await service.from('profiles').select('id').eq('id',actor.id))).toHaveLength(0);
+  }
+ }
 });

@@ -84,7 +84,7 @@ test('Discovery vehicle and provider entry reaches verified first business setup
  const stage=(name:string)=>{receipt.stages.push(name);receipt.timings={...receipt.timings,[name]:Date.now()-startedAt};writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));};
  try{
   await page.setViewportSize({width,height:width===320?800:960});
-  const response=await page.request.get('/api/public/transporter-directory');expect(response.ok()).toBe(true);const directory=(await response.json()).items;
+  const response=await page.request.get('/api/public/transporter-directory?handle=sheger-freight-network-01');expect(response.ok()).toBe(true);const directory=(await response.json()).items;
   const provider=directory.find((row:any)=>row.handle==='sheger-freight-network-01');expect(provider?.trucks.length).toBeGreaterThan(0);
   await page.goto('/?view=directory',{waitUntil:'load'});
   const discovery=page.getByTestId('transporter-directory');

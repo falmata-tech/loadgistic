@@ -62,9 +62,10 @@ test('actual CI entry point preserves failure evidence while suppressing child k
   }finally{rmSync(directory,{recursive:true,force:true});}
 });
 
-test('CI startup recovery recognizes only the observed Docker quota and fixed local mail-port conflict',()=>{
+test('CI startup recovery recognizes Docker quota and fixed local database or mail-port conflicts',()=>{
   assert.equal(knownStartupFailure('Error response from daemon: toomanyrequests: Data limit exceeded'),'DOCKER_REGISTRY_LIMIT');
   assert.equal(knownStartupFailure('Bind for 0.0.0.0:55324 failed: address already in use'),'LOCAL_MAIL_PORT_CONFLICT');
+  assert.equal(knownStartupFailure('Warning: toomanyrequests\nError response: Bind for 0.0.0.0:55322 failed: port is already allocated\nfailed to start container'),'LOCAL_DATABASE_PORT_CONFLICT');
   assert.equal(knownStartupFailure('Bind for 0.0.0.0:55325 failed: address already in use'),null);
   assert.equal(knownStartupFailure('migration failed: relation already exists'),null);
   assert.equal(knownStartupFailure(`toomanyrequests\n${Array(25).fill('pull resumed').join('\n')}\nmigration failed`),null);

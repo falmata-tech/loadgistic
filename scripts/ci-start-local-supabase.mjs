@@ -45,7 +45,10 @@ export function knownStartupFailure(stderr=''){
   const lines=String(stderr).trim().split(/\r?\n/);
   const isError=line=>/\b(?:error|failed|failure|fatal|panic|toomanyrequests)\b/i.test(line);
   const classify=line=>{
-    if(/55324/.test(line)&&/address already in use|port is already allocated/i.test(line))return 'LOCAL_MAIL_PORT_CONFLICT';
+    if(/address already in use|port is already allocated/i.test(line)){
+      if(/:55322\b/.test(line))return 'LOCAL_DATABASE_PORT_CONFLICT';
+      if(/:55324\b/.test(line))return 'LOCAL_MAIL_PORT_CONFLICT';
+    }
     if(/toomanyrequests/i.test(line))return 'DOCKER_REGISTRY_LIMIT';
     return null;
   };

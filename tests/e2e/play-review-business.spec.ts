@@ -136,9 +136,18 @@ test('Play reviewer owner and teammate use one private business workspace throug
   evidence.stage='OWNER_SWITCH';record();
   await owner.getByRole('button',{name:'Account',exact:true}).click();
   await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();
-  const selectProvider=owner.waitForResponse(response=>new URL(response.url()).pathname==='/api/business-workspaces'&&response.request().method()==='POST');
-  await owner.getByRole('button',{name:/Transport Provider.*Your vehicles/}).click();
-  expect((await selectProvider).status()).toBe(200);
+  const providerWorkspace=owner.getByRole('button').filter({has:owner.getByText('Your vehicles, drivers and capacity',{exact:true})});
+  await expect(providerWorkspace).toBeVisible();
+  const [selection]=await Promise.all([
+   owner.waitForResponse(response=>{
+    const request=response.request();
+    if(new URL(response.url()).pathname!=='/api/business-workspaces'||request.method()!=='POST')return false;
+    const body=request.postDataJSON();
+    return body?.action==='SELECT'&&body.workspaceId===null;
+   }),
+   providerWorkspace.click(),
+  ]);
+  expect(selection.status()).toBe(200);
   await expect(owner.getByRole('tab',{name:'Home',exact:true})).toBeVisible({timeout:15_000});
   await owner.getByRole('button',{name:'Account',exact:true}).click();
   await owner.getByRole('button',{name:'Switch workspace',exact:true}).click();

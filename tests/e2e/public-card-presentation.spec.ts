@@ -28,7 +28,7 @@ async function featuredForProfileReview(page:Page){
   const response=await page.request.get(`/api/mobile/public/providers/${handle}?view=map`);expect(response.ok()).toBe(true);
   const provider=await response.json();
   trucks.push({slot:index+1,name:provider.name,handle,portrait:provider.image,place:provider.city,
-   isCompany:provider.isCompany,fleetSize:provider.fleet.total,available:false,driver:'',driverKind:'',truck:'',configuration:'',image:''});
+   isCompany:provider.isCompany,operatingModel:provider.operatingModel,fleetSize:provider.fleet.total,available:false,driver:'',driverKind:'',truck:'',configuration:'',image:''});
  }
  const feature={...current,published:true,trucks,start:'22:30',end:'23:59',programme:trucks.map(({slot})=>({
   kind:'PROVIDER',slot,label:'',startsAt:`${current.date}T19:30:00Z`,endsAt:`${current.date}T20:59:00Z`,timeLabel:'22:30–23:59'
@@ -229,7 +229,9 @@ test('native card labels translate in Amharic and Oromo while public record cont
  for(const locale of ['am','om'] as const){
   const column={am:1,om:2,so:3,ti:4}[locale],catalog={...JSON.parse(readFileSync(`src/lib/i18n/messages/${locale}.json`,'utf8')),...Object.fromEntries(workflowRows.map(row=>[row[0],row[column]]))},t=(message:string)=>translateMessage(catalog,message);
   await page.getByRole('button',{name:translateMessage(previous,'Language'),exact:true}).click();await page.getByRole('radio',{name:names[locale],exact:true}).click();await page.getByRole('dialog').getByRole('button').click();await expect(page.getByRole('dialog')).toHaveCount(0);
-  const tile=page.getByTestId('featured-account-tile').filter({hasText:truck.name}).first();await expect(tile).toBeVisible({timeout:45_000});await expect(tile).toContainText(truck.handle);await expect(tile).toContainText(t('Transport Provider'));await actualPortrait(tile,truck.name,truck.portrait);await bounded(page,tile);
+  const tile=page.getByTestId('featured-account-tile').filter({hasText:truck.name}).first();await expect(tile).toBeVisible({timeout:45_000});await expect(tile).toContainText(truck.handle);
+  const featuredKind=transporterKindLabel(truck.operatingModel??(truck.isCompany?'FLEET_TRANSPORTER':null));
+  await expect(tile.getByText(t(featuredKind),{exact:true})).toBeVisible();await actualPortrait(tile,truck.name,truck.portrait);await bounded(page,tile);
   await page.screenshot({path:info.outputPath(`native-featured-${locale}-390.png`),scale:'css'});await page.getByRole('button',{name:t('View schedule'),exact:true}).click();const times=page.getByTestId('featured-schedule-time');await expect(times).toHaveCount(feature.programme.length);expect(await featuredTimesStayOnOneLine(times)).toBe(true);await page.screenshot({path:info.outputPath(`native-featured-schedule-${locale}-390.png`),scale:'css'});await page.getByRole('button',{name:t('Hide schedule'),exact:true}).click();await tile.click();if(truck.place)await expect(page.getByText(truck.place,{exact:true}).last()).toBeVisible();
   const action=page.getByRole('link',{name:t('Transporter profile'),exact:true}).last();await action.click({trial:true});expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44);await action.click();
   const providerResponse=await page.request.get(`/api/mobile/public/providers/${encodeURIComponent(truck.handle)}`);expect(providerResponse.ok()).toBe(true);const provider=await providerResponse.json();

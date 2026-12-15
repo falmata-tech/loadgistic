@@ -1,4 +1,6 @@
 import {expect,test} from './browser-test';
+import {capacityClusterCellSize} from '../../src/lib/capacity-map-clustering.js';
+import {DEFAULT_CAPACITY_CAMERA} from '../../src/lib/map-initial-camera.js';
 
 test('an Empty vehicle cluster has one readable label and zooms when activated',async({page},info)=>{
   test.setTimeout(150_000);
@@ -10,14 +12,20 @@ test('an Empty vehicle cluster has one readable label and zooms when activated',
     location_lat?:number|null;location_lng?:number|null;
   })=>item.account_is_demo&&item.current_signal_geometry_visible!==false&&item.location_lat!=null&&item.location_lng!=null);
   expect(first&&second).toBeTruthy();
-  // Co-locate two demo records at the first viewport's center. Otherwise a
-  // geographically distant seed marker can sit offscreen in the narrow view.
-  let center:{lat:number;lng:number}|undefined;
+  // Keep both records inside one starting map cell, with room to separate at
+  // the next two zoom levels. Coincident records open the separate picker.
+  const tileWorld=256*2**DEFAULT_CAPACITY_CAMERA.zoom;
+  const cell=capacityClusterCellSize(DEFAULT_CAPACITY_CAMERA.zoom);
+  let anchor:{lat:number;cellStart:number}|undefined;
   await page.route('**/api/public/capacity?**',route=>{
     const bounds=new URL(route.request().url()).searchParams.get('viewport')?.split(',').map(Number);
     if(!bounds||bounds.length!==4)return route.continue();
-    const anchor=center??={lng:(bounds[0]+bounds[2])/2,lat:(bounds[1]+bounds[3])/2};
-    const items=[first,second].map(item=>({...item,location_lat:anchor.lat,location_lng:anchor.lng,planned_legs:[],matched_routes:[]}));
+    const centerX=((bounds[0]+bounds[2])/2+180)*tileWorld/360;
+    const fixed=anchor??={lat:(bounds[1]+bounds[3])/2,cellStart:Math.floor(centerX/cell)*cell};
+    const items=[first,second].map((item,index)=>({
+      ...item,location_lat:fixed.lat,location_lng:(fixed.cellStart+cell*(index===0?.25:.75))*360/tileWorld-180,
+      planned_legs:[],matched_routes:[]
+    }));
     return route.fulfill({json:{...data,items,hasMore:false,nextCursor:null}});
   });
   const loaded=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/public/capacity'&&response.ok());
@@ -43,9 +51,13 @@ test('an Empty vehicle cluster has one readable label and zooms when activated',
     }
   }
   const camera=page.locator('.leaflet-proxy');
-  const before=await camera.getAttribute('style');
+  const zoom=()=>camera.evaluate(element=>Math.log2(new DOMMatrix(element.style.transform).a)+1);
+  const before=await zoom();
+  expect(before).toBe(DEFAULT_CAPACITY_CAMERA.zoom);
   await cluster.click();
-  await expect.poll(()=>camera.getAttribute('style')).not.toBe(before);
-  await expect(cluster).toBeVisible();
+  await expect.poll(zoom).toBe(before+2);
+  await expect(cluster).toHaveCount(0);
+  await expect(page.locator('.capacity-truck-map-marker:visible')).toHaveCount(2);
+  await expect(page.locator('.capacity-cluster-picker:visible')).toHaveCount(0);
   await expect(page.locator('.capacity-truck-map-marker.spread,.capacity-fan-connector')).toHaveCount(0);
 });
