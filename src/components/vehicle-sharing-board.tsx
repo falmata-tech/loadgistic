@@ -15,16 +15,19 @@ export type SharingVehicle={id:string;platform_number:string;make:string;model:s
 export function VehicleSharingBoard({vehicles,connections,initialVehicleId}:{vehicles:SharingVehicle[];connections:AccountConnection[];initialVehicleId?:string}){
  const [selectedId,setSelectedId]=React.useState(initialVehicleId||vehicles[0]?.id||''),[query,setQuery]=React.useState('');
  const [inspecting,setInspecting]=React.useState(Boolean(initialVehicleId&&vehicles.some(vehicle=>vehicle.id===initialVehicleId)));
+ const [ready,setReady]=React.useState(false);
  const back=React.useRef(null as HTMLButtonElement|null),picker=React.useRef(null as HTMLElement|null);
  const restoreFocus=React.useRef(false);
+ React.useEffect(()=>{setReady(true);},[]);
  React.useEffect(()=>{
+  if(!ready)return;
   if(inspecting){if(back.current?.getClientRects().length)back.current.focus();return;}
   if(!restoreFocus.current)return;
   restoreFocus.current=false;
   const rows=picker.current?.querySelectorAll('button[data-vehicle-sharing]') as NodeListOf<HTMLButtonElement>|undefined;
   const previous=Array.from(rows||[]).find(button=>button.dataset.vehicleSharing===selectedId);
   (previous||picker.current?.querySelector('input'))?.focus();
- },[inspecting,selectedId]);
+ },[ready,inspecting,selectedId]);
  const search=canonicalVehicleNumber(query).toLowerCase();
  const matches=vehicles.filter(vehicle=>`${canonicalVehicleNumber(vehicle.platform_number)} ${vehicle.make} ${vehicle.model} ${vehicle.driver_name||''}`.toLowerCase().includes(search));
  const selected=matches.find(vehicle=>vehicle.id===selectedId)||matches[0];
@@ -33,11 +36,11 @@ export function VehicleSharingBoard({vehicles,connections,initialVehicleId}:{veh
  const accountGrants=selected?.account_grants?.filter(grant=>grant.effective||!grant.revoked_at&&grant.connection_accepted===true&&(sharingPaused||grant.exclusive===true))||[];
  const exclusiveGrant=accountGrants.find(grant=>grant.exclusive===true);
  return <div className={styles.board} data-inspecting={inspecting&&Boolean(selected)}>
-  <aside ref={picker} className={styles.picker}><h2><Text message="Choose a vehicle"/></h2><label className={styles.search}><Search aria-hidden="true"/><span className="sr-only"><Text message="Find a vehicle"/></span><Localized as="input" copy={["aria-label","placeholder"]} aria-label="Find a vehicle" value={query} onChange={(event:React.ChangeEvent<HTMLInputElement>)=>setQuery(event.target.value)} placeholder="Number, model or driver" maxLength={80}/></label>
-   <div className={styles.list}>{matches.map(vehicle=><button className={styles.choice} type="button" key={vehicle.id} data-vehicle-sharing={vehicle.id} aria-pressed={selected?.id===vehicle.id} onClick={()=>{setSelectedId(vehicle.id);setInspecting(true);}}><div><strong>{vehicle.platform_number}</strong><span>{vehicle.make} {vehicle.model}</span></div><ArrowRight size={17} aria-hidden="true"/></button>)}{!matches.length?<p className={styles.empty}><Text message="No vehicles match this search."/></p>:null}</div>
+  <aside ref={picker} className={styles.picker}><h2><Text message="Choose a vehicle"/></h2><label className={styles.search}><Search aria-hidden="true"/><span className="sr-only"><Text message="Find a vehicle"/></span><Localized as="input" copy={["aria-label","placeholder"]} aria-label="Find a vehicle" value={query} disabled={!ready} onChange={(event:React.ChangeEvent<HTMLInputElement>)=>setQuery(event.target.value)} placeholder="Number, model or driver" maxLength={80}/></label>
+   <div className={styles.list}>{matches.map(vehicle=><button className={styles.choice} type="button" key={vehicle.id} data-vehicle-sharing={vehicle.id} aria-pressed={selected?.id===vehicle.id} disabled={!ready} onClick={()=>{setSelectedId(vehicle.id);setInspecting(true);}}><div><strong>{vehicle.platform_number}</strong><span>{vehicle.make} {vehicle.model}</span></div><ArrowRight size={17} aria-hidden="true"/></button>)}{!matches.length?<p className={styles.empty}><Text message="No vehicles match this search."/></p>:null}</div>
   </aside>
   {selected?<article className={styles.detail}>
-   <button ref={back} type="button" className={`button secondary small ${styles.back}`} onClick={()=>{restoreFocus.current=true;setInspecting(false);}}><ArrowLeft size={16} aria-hidden="true"/><Text message="Back to vehicles"/></button>
+   <button ref={back} type="button" className={`button secondary small ${styles.back}`} disabled={!ready} onClick={()=>{restoreFocus.current=true;setInspecting(false);}}><ArrowLeft size={16} aria-hidden="true"/><Text message="Back to vehicles"/></button>
    <header className={styles.head}><Truck aria-hidden="true"/><div><h2>{selected.make} {selected.model}</h2><p>{selected.platform_number}{selected.driver_name?` · ${selected.driver_name}`:''}</p><p><Text message={selected.cargo_configuration}/> · <Text message={capacitySharingLabel(selected.sharing_mode)}/></p></div></header>
    {sharingPaused?<p className="permission-note"><Text message="Sharing is paused until this vehicle is live and its required documents are verified."/></p>:exclusiveGrant?null:<div className={styles.actions}><WorkspaceTaskDialog title="Share vehicle" triggerLabel="Share with connection" triggerClassName="button small" icon={<Network aria-hidden="true"/>}><CapacityAccountShare vehicleId={selected.id} connections={connections} grants={selected.account_grants||[]}/></WorkspaceTaskDialog></div>}
    <section className={styles.section}><h3><Text message="Who can see this vehicle"/></h3>{!businessGrants.length&&!accountGrants.length?<p className={styles.empty}><Text message="No private access is active for this vehicle."/></p>:null}
