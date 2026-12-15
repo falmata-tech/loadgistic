@@ -29,11 +29,12 @@ export async function GET(request: Request) {
     const page = Math.max(1, Math.min(10000, Number(new URL(request.url).searchParams.get('driverPage')) || 1));
     const retired = canManageProviderVehicles(user) ? await retiredVehiclePage(user, Number(new URL(request.url).searchParams.get('retiredPage')) || 1) : { items: [], page: 1, pageCount: 1 };
     const owner=canManageProviderFleet(user);
+    const singleTruck=owner&&user.provider_operating_model==='SELF_MANAGED_DRIVER';
     const invitations = owner ? await pendingFleetInvitations(user.id) : [];
     const drivers = owner ? await getFleetDriverPage(user, { page, pageSize: 10 }) : { items: [], page: 1, pageCount: 1 };
     const latest=new Map<string,Record<string,unknown>>();
     for(const value of workspace.capacities){const capacity=object(value),id=String(capacity.vehicle_id||'');if(id&&!latest.has(id))latest.set(id,capacity);}
-    return mobileJson({ singleTruck:false,canAddTruck:owner,canManage:owner,canManageDrivers:owner,
+    return mobileJson({ singleTruck,canAddTruck:owner&&(!singleTruck||workspace.vehicles.length===0),canManage:owner,canManageDrivers:owner,
       currentDriverId:user.current_driver_id||null,currentDrivenVehicleId:user.current_driven_vehicle_id||null,
       publication:owner?await getProviderPublication(user):null,
       dispatch:owner?await readOwnerFleetMap(user,workspace):[],

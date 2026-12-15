@@ -32,7 +32,8 @@ begin
  update profiles set role='DRIVER',active=true,drives_truck=true,first_name='Provider' where id=owner_id;
  update profiles set role='SHIPPER',active=true where id in(buyer_id,outsider_id);
  handle:='account-first-'||substr(owner_id::text,1,8);
- insert into provider_profiles(id,user_id,business_name,handle) values(provider_id,owner_id,'Account first transport',handle);
+ insert into provider_profiles(id,user_id,business_name,handle,transporter_account_type)
+ values(provider_id,owner_id,'Account first transport',handle,'OWNER_OPERATOR');
  insert into company_pages(provider_profile_id,published,account_name) values(provider_id,true,'Account first transport');
  perform public.accept_content_policy(owner_id,'2026-10-09');
  first_vehicle:=(public.create_provider_vehicle(owner_id,'{"make":"Isuzu","model":"Search fixture","plate":"ACCOUNT-FIRST","cargo_configuration":"Cargo van","use_basis":"OWNED"}')->>'id')::uuid;
@@ -71,6 +72,9 @@ begin
  select md5(owner_id::text||':vehicle:'||series)::uuid,provider_id,'Fixture '||series,'Cargo van','Isuzu','Search','Cargo van',
   'ACCOUNT-FIRST-'||series,true,'LIVE','OWNED'
  from generate_series(1,110) series;
+ -- All matching rows need their own reviewed authority to participate in the search.
+ perform pg_temp.review_fixture(owner_id,v.id,admin_id)
+ from public.vehicles v where v.provider_profile_id=provider_id and v.id<>first_vehicle;
  insert into driver_vehicle_assignments(driver_user_id,vehicle_id,assigned_by)
  select md5(owner_id::text||':driver:'||series)::uuid,md5(owner_id::text||':vehicle:'||series)::uuid,owner_id
  from generate_series(1,110) series;

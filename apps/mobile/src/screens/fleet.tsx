@@ -26,7 +26,7 @@ import {FleetDevices,TruckLocationSource} from '../components/fleet-devices';
 import {FleetDispatchMap,type FleetMapCamera} from '../components/fleet-dispatch-map';
 type Truck = ManagedTruck&{capacityStatus?:string|null;sharingMode?:string|null;externallyShareable?:boolean};
 type Driver = { isOwner:boolean; id: string; name: string; email: string; phone: string; vehicleId: string; canManageCapacity: boolean; canManageTracking: boolean };
-type Fleet = {currentDriverId:string|null;currentDrivenVehicleId:string|null;canAddTruck:boolean;retired: { id: string; label: string }[]; retiredPage: number; retiredPageCount: number; invitations: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }[]; canManage: boolean; canManageDrivers: boolean; vehicles: Truck[]; dispatch?:FleetMapVehicle[]; drivers: Driver[]; configurations: { name: string; image: string }[]; driverPage: number; driverPageCount: number };
+type Fleet = {currentDriverId:string|null;currentDrivenVehicleId:string|null;canAddTruck:boolean;singleTruck?:boolean;retired: { id: string; label: string }[]; retiredPage: number; retiredPageCount: number; invitations: { id: string; name: string; email: string; expiresAt: string; sentAt: string | null }[]; canManage: boolean; canManageDrivers: boolean; vehicles: Truck[]; dispatch?:FleetMapVehicle[]; drivers: Driver[]; configurations: { name: string; image: string }[]; driverPage: number; driverPageCount: number };
 export default function FleetScreen({embeddedHome=false,active=true}:{embeddedHome?:boolean;active?:boolean}={}) {
  const account=useAccount();
  const {id,view}=useLocalSearchParams<{id?:string;view?:string}>();
@@ -51,9 +51,12 @@ function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active
  const [openedFromLink,setOpenedFromLink]=useState(Boolean(selection));
  const [vehicleQuery,setVehicleQuery]=useState(''),[publication,setPublication]=useState(''),[reportedSpace,setReportedSpace]=useState(false);
  const { data, error: loadError, reload, reloadConfirmed, refreshing } = useAccountQuery<Fleet>(`/api/mobile/fleet?driverPage=${page}&retiredPage=${retiredPage}`);
+ const singleTruckOccupied=Boolean(data?.canManage&&data.vehicles.length>0&&(data.singleTruck||account.session?.user.operatingModel==='SELF_MANAGED_DRIVER'));
+ const canAddTruck=Boolean(data?.canAddTruck&&!singleTruckOccupied);
+ const canSwitchArchive=Boolean(data?.canManage&&(archive||data.retired.length>0||data.retiredPage>1));
  const confirmReload=async()=>{if(!await reloadConfirmed())throw Error('Your change is saved. Refresh to load the updated details.');};
  const uncertainCreation='Could not confirm the fleet change. Check the roster before adding again.';
- const openTruckForm=()=>{setSelected('');setUseBasis('');setMake('');setModel('');setPlate('');setConfiguration('');setSupported([]);setError('');setCreationNotice('');setMode('truck');};
+ const openTruckForm=()=>{if(!canAddTruck)return;setSelected('');setUseBasis('');setMake('');setModel('');setPlate('');setConfiguration('');setSupported([]);setError('');setCreationNotice('');setMode('truck');};
  function finishCreation(receipt:typeof creationReadback){
   setMode(null);setCreationReadback('');setError('');
   setCreationNotice(receipt==='UNKNOWN'?uncertainCreation:'');
@@ -64,7 +67,7 @@ function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active
   finishCreation(creationReadback);
   if(creationReadback)void reload();
  }
- const validCreation=mode==='truck'?Boolean(useBasis&&make.trim()&&model.trim()&&configuration):name.trim().length>=2&&!!email.trim()&&phone.trim().length>=7;
+ const validCreation=mode==='truck'?Boolean(canAddTruck&&useBasis&&make.trim()&&model.trim()&&configuration):name.trim().length>=2&&!!email.trim()&&phone.trim().length>=7;
  async function save(){
   if(!mode||lock.current||!creationReadback&&!validCreation)return;
   lock.current=true;setSaving(true);setError('');
@@ -76,7 +79,11 @@ function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active
      if(result?.ok!==true||typeof result.id!=='string'||!customerLinkUuid.test(result.id))throw Error();
      receipt='SAVED';setCreationReadback(receipt);
     }catch(problem){
-     if(problem instanceof ApiError&&problem.status!==0&&problem.status!==408&&problem.status<500){setError(problem.message);return;}
+     if(problem instanceof ApiError&&problem.status!==0&&problem.status!==408&&problem.status<500){
+      setError(problem.message);
+      if(problem.code==='SINGLE_TRUCK_LIMIT')void reload();
+      return;
+     }
      setCreationReadback('UNKNOWN');setError(uncertainCreation);return;
     }
    }
@@ -104,14 +111,16 @@ function OwnerFleet({embeddedHome,active,selection}:{embeddedHome:boolean;active
   {!data&&!loadError&&<LoadingSkeleton layout="list"/>}{!mode&&!!loadError&&<Button compact secondary message="Try again" busy={refreshing} onPress={()=>void reload()}/>}
   {!!creationNotice&&!mode&&<Copy>{t(creationNotice)}</Copy>}
    {mode&&creationReadback ? <Card><Button secondary message="Refresh" busy={saving} onPress={save}/></Card>
+  : mode === 'truck'&&singleTruckOccupied ? <Card><Copy message="Retire your active vehicle before adding or restoring another one."/></Card>
   : mode === 'truck' ? <Card><Copy message="New vehicles start as drafts."/><Copy message="How do you use this vehicle?"/><Button secondary={useBasis!=='OWNED'} message="I own this vehicle" busy={saving} onPress={()=>setUseBasis('OWNED')}/><Button secondary={useBasis!=='FINANCED'} message="I am buying this vehicle through financing" busy={saving} onPress={()=>setUseBasis('FINANCED')}/><Button secondary={useBasis!=='PERMISSION'} message="I rent it or have permission to use it" busy={saving} onPress={()=>setUseBasis('PERMISSION')}/><Field message="Make" value={make} onChangeText={setMake} editable={!saving}/><Field message="Model" value={model} onChangeText={setModel} editable={!saving}/><Field message="Plate number" value={plate} onChangeText={setPlate} editable={!saving}/><Button secondary label={configuration?t(configuration):t('Choose vehicle type')} busy={saving} onPress={() => setChoosing(true)} />{configuration.startsWith('Tractor + ') && <TrailerSetup configuration={configuration} configurations={data?.configurations || []} supported={supported} onChange={setSupported} disabled={saving} />}<Button message="Add vehicle" busy={saving} disabled={!validCreation} onPress={save} /><Button secondary message="Cancel" busy={saving} onPress={leaveCreation} /></Card>
   : mode === 'driver' ? <Card><Copy message="You can assign a vehicle immediately. The driver verifies their email when signing in."/><Field message="Driver name" value={name} onChangeText={setName} editable={!saving}/><Field message="Driver email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" editable={!saving}/><Field message="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" editable={!saving}/><Button message="Add driver" busy={saving} disabled={!validCreation} onPress={save} /><Button secondary message="Cancel" busy={saving} onPress={leaveCreation} /></Card>
   : <>
    <WorkspaceTabs value={view} items={[{id:'TRUCKS',message:'Vehicles',count:data?.vehicles.length},{id:'DRIVERS',message:'Drivers'},...(data?.canManage?[{id:'DEVICES',message:'GPS devices'}]:[])]} onChange={setView}/>
    {view==='TRUCKS'&&<>
-    {!compactInspection&&<View style={mapView&&!archive?fleetStyles.mapActions:fleetStyles.contextActions}>{data?.canAddTruck&&<Button compact={mapView&&!archive} message="Add vehicle" onPress={openTruckForm}/ >}{data?.canManage&&(archive||data.retired.length>0||data.retiredPage>1)&&<Button compact={mapView&&!archive} secondary message={archive?'Active vehicles':'Retired vehicles'} onPress={()=>setArchive(value=>!value)}/>}</View>}
+    {!compactInspection&&(canAddTruck||canSwitchArchive)&&<View style={mapView&&!archive?fleetStyles.mapActions:fleetStyles.contextActions}>{canAddTruck&&<Button compact={mapView&&!archive} message="Add vehicle" onPress={openTruckForm}/ >}{canSwitchArchive&&<Button compact={mapView&&!archive} secondary message={archive?'Active vehicles':'Retired vehicles'} onPress={()=>setArchive(value=>!value)}/>}</View>}
+    {!compactInspection&&singleTruckOccupied&&<Copy message="Retire your active vehicle before adding or restoring another one."/>}
     {!archive&&mayShowMap&&!compactInspection&&<WorkspaceTabs value={presentation} items={[{id:'LIST',message:'List'},{id:'MAP',message:'Map'}]} onChange={setPresentation} balanced compact/>}
-    {archive?data?.retired.map(item=><Card key={item.id}><Text style={fleetStyles.name}>{item.label}</Text><VehicleLifecycle id={item.id} retired reload={confirmReload}/></Card>):<>{mapView&&!compactInspection&&(data?.vehicles.length||filteredByRoster)?<View style={fleetStyles.mapActions}><Button compact secondary message={showMapFilters?'Hide filters':'Filters'} onPress={()=>setShowMapFilters(value=>!value)}/>{filteredByRoster&&!showMapFilters&&<Button compact secondary message="Clear filters" onPress={()=>{setVehicleQuery('');setPublication('');setReportedSpace(false);}}/>}</View>:null}
+    {archive?data?.retired.map(item=><Card key={item.id}><Text style={fleetStyles.name}>{item.label}</Text>{!singleTruckOccupied&&<VehicleLifecycle id={item.id} retired reload={confirmReload}/>}</Card>):<>{mapView&&!compactInspection&&(data?.vehicles.length||filteredByRoster)?<View style={fleetStyles.mapActions}><Button compact secondary message={showMapFilters?'Hide filters':'Filters'} onPress={()=>setShowMapFilters(value=>!value)}/>{filteredByRoster&&!showMapFilters&&<Button compact secondary message="Clear filters" onPress={()=>{setVehicleQuery('');setPublication('');setReportedSpace(false);}}/>}</View>:null}
      {data&&!compactInspection&&(mapView?showMapFilters:data.vehicles.length>1||filteredByRoster)?<View style={fleetStyles.rosterFilters}>
       <Field message="Search vehicles" placeholder={t('Number, model, driver')} value={vehicleQuery} onChangeText={setVehicleQuery} maxLength={80} autoCapitalize="none"/>
       <Text style={fleetStyles.filterLabel}>{t('Publication status')}</Text>

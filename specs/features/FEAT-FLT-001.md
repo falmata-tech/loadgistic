@@ -3,7 +3,7 @@ id: FEAT-FLT-001
 title: Fleet driver access and owner controls
 related_ids: [BASE-FE-001, BASE-BE-001, FEAT-IAM-001, FEAT-SHP-001, FEAT-CAP-001, FEAT-TRK-001]
 problem: Fleet owners need Drivers to publish assigned-truck capacity and operate assigned shipments without surrendering company ownership or unrestricted commercial authority.
-behavior: Every Transport Provider owner may manage multiple Draft trucks and employed drivers within their exact organization or personal-provider scope. Taking a truck Live enables internal operations. Fleet and single owner operator vehicles need current reviewed authority for external visibility. The self-managed primary can qualify under the normal sharing rules, and each additional vehicle needs separate authority. Employed drivers control at most one current assigned truck with owner-granted permissions. A driving owner keeps map Home and one explicit driving assignment. Ownership, financing and drive/manage permission remain distinct, and all changes preserve history and unfinished Tracking. A rigid truck has one fixed configuration; a tractor exposes only its currently attached trailer.
+behavior: Every Transport Provider owner may manage vehicles and assignments within their exact owner scope. A Self-Managed Driver has one active truck slot including Draft. The other transporter types retain their vehicle rosters. Taking a truck Live enables internal operations. Fleet and single owner operator vehicles need current reviewed authority for external visibility. The Self-Managed Driver’s one active vehicle can qualify under the normal sharing rules. Employed drivers control at most one current assigned truck with owner-granted permissions. A driving owner keeps map Home and one explicit driving assignment. Ownership, financing and drive/manage permission remain distinct, and all changes preserve history and unfinished Tracking. A rigid truck has one fixed configuration; a tractor exposes only its currently attached trailer.
 contracts: [FleetDriverInvitation, FleetDriverMembership, DriverContactCommand, DriverOffboarding, DriverPermissionPolicy, DriverVehicleAssignment, ProviderVehicle, VehicleDetailsCommand, InterchangeableTrailerSet, AttachedTrailerCommand, DutyCommand, OwnerOversightProjection]
 observability: [driver_permission_audit, driver_duty_audit, vehicle_configuration_audit, denied_driver_command, update_actor]
 rollout: Add service-role-only PostgreSQL workspace and atomic Driver-access commands with conservative defaults, retain transporter-owner access, and roll back by hiding owner controls while preserving stored settings; local development, Preview, and Production never fall back to SQLite.
@@ -118,7 +118,7 @@ employment, ownership or reviewed authority from the provider's legacy category.
 
 Given an active organization owner or personal provider-profile owner\
 When they register trucks or manage their employed drivers\
-Then both use the same owner-scoped fleet commands and may add multiple trucks\
+Then both use the same owner-scoped fleet commands and the saved transporter type controls the number of active trucks\
 And Auth IDs, provider IDs, historical subjects, files, shipments and sharing
 relationships are preserved\
 And an employee cannot obtain provider-owner capabilities through an employer link.
@@ -129,7 +129,7 @@ Given a provider owns several trucks and may personally drive one\
 When assignments change or concurrent commands assign trucks\
 Then explicit current assignments enforce at most one active truck per driver
 and one active driver per truck\
-And adding a second personal-provider truck never implicitly assigns its owner\
+And adding a truck to a multi-vehicle roster never implicitly assigns its owner\
 And driver-specific permissions/documents do not transfer across reassignment\
 And unfinished Tracking still prevents an unsafe reassignment or retirement.
 
@@ -180,10 +180,12 @@ And the owner and assigned team can manage the vehicle and report capacity inter
 And a reviewed, vehicle-specific licence establishing owned or financed authority can qualify
 And a declaration, unrelated licence or another vehicle's review cannot qualify it.
 
-Given a Self-Managed Driver has more than one saved vehicle
-When the owner changes their current driving assignment
-Then the unreviewed exemption stays tied to the designated primary vehicle
-And each additional vehicle requires its own reviewed authority.
+Given a Self-Managed Driver has an active vehicle, including one in Draft
+When they try to register or restore a different vehicle
+Then the database refuses the operation and the current vehicle remains intact
+And unfinished Tracking prevents retirement of the current vehicle
+And after retirement, the owner may register a replacement or restore a
+historical vehicle while preserving all earlier vehicle records.
 
 ### Scenario: loss of vehicle authority pauses external access
 

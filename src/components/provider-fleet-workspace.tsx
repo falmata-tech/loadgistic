@@ -42,6 +42,7 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
   getProviderCapacityWorkspace(user),getFleetDriverPage(user,{page:query.driverPage,pageSize:10})
  ]);
  const allVehicles:any[]=capacityWorkspace.vehicles;
+ const singleTruckOccupied=user.provider_operating_model==='SELF_MANAGED_DRIVER'&&allVehicles.length>0;
  const latest=new Map();for(const item of capacityWorkspace.capacities)if(!latest.has(item.vehicle_id))latest.set(item.vehicle_id,item);
  const roster=fleetRosterFilters({query:query.vehicleQuery,publication:query.publication,space:query.space});
  const filteredByRoster=Boolean(roster.query||roster.publication||roster.space);
@@ -87,15 +88,15 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
      <label className={styles.rosterSpace}><input type="checkbox" name="space" value="REPORTED" defaultChecked={roster.space==='REPORTED'}/><Text message="Reported space only"/></label>
      <div className={styles.rosterActions}><button type="submit" className="button secondary"><Search aria-hidden="true"/><Text message="Filter"/></button>{filteredByRoster?<Link href={href({vehicleQuery:undefined,publication:undefined,space:undefined,truckPage:undefined})} className="button secondary"><Text message="Clear filters"/></Link>:null}</div>
     </Localized>:null;
- const addAction=view==='trucks'?<Link className="button success small" href="/app/fleet/new"><Plus aria-hidden="true"/><Text message="Add vehicle"/></Link>:
+ const addAction=view==='trucks'&&!singleTruckOccupied?<Link className="button success small" href="/app/fleet/new"><Plus aria-hidden="true"/><Text message="Add vehicle"/></Link>:
   view==='drivers'&&!selectedDriver?<Link className="button success small" href={'/app/fleet/drivers/new?returnTo='+encodeURIComponent(returnTo)}><Plus aria-hidden="true"/><Text message="Add driver"/></Link>:null;
  const showPractice=view==='trucks'&&!allVehicles.length&&!archived&&!filteredByRoster;
- const actions=<div className={styles.headerActions}>
+ const actions=showPractice||addAction?<div className={styles.headerActions}>
   {showPractice?<PracticeEntry actorId={user.id} source="fleet"/>:null}
   {addAction}
- </div>;
+ </div>:null;
  return <div className={'page '+styles.page}>
-  {embedded?actions:<PageHeader icon={Truck} title={<Text message="Manage vehicles"/>} action={addAction?actions:null}/>}
+  {embedded?actions:<PageHeader icon={Truck} title={<Text message="Manage vehicles"/>} action={actions}/>}
   <Flash error={query.error} success={query.success}/>
   <Localized as="nav" copy={['aria-label']} className={[styles.tabs,styles.vehicleTabs].join(' ')} aria-label="Manage vehicles">
    <Link href={href({view:'trucks',vehicle:undefined})} aria-current={view==='trucks'?'page':undefined}><Truck aria-hidden="true"/><span className={styles.tabLabel}><Text message="Vehicles"/><span className={styles.tabCount}>{allVehicles.length}</span></span></Link>
@@ -103,12 +104,13 @@ export async function FleetWorkspace({searchParams,basePath='/app/fleet',embedde
    <Link href={href({view:'devices',vehicle:undefined})} aria-current={view==='devices'?'page':undefined}><Satellite aria-hidden="true"/><span className={styles.tabLabel}><Text message="GPS devices"/></span></Link>
   </Localized>
   {view==='trucks'?<>
+   {singleTruckOccupied?<p className="permission-note"><Text message="Retire your active vehicle before adding or restoring another one."/></p>:null}
    {retired.total>0?<div className={styles.scope}><Link href={href({view:'trucks',scope:undefined})} aria-current={!archived?'page':undefined}><Text message="Active"/> · {allVehicles.length}</Link><Link href={href({view:'trucks',scope:'retired'})} aria-current={archived?'page':undefined}><Text message="Retired vehicles"/> · {retired.total}</Link></div>:null}
    <Localized as="section" copy={['aria-label']} className={[styles.surface,layout==='map'?styles.mapSurface:''].join(' ')} aria-label={archived?'Retired vehicles':'Vehicles'}>
     {!archived?<div className={styles.layoutToolbar}><Localized as="nav" copy={['aria-label']} aria-label="View"><Link className="button secondary small" href={href({layout:undefined,mapVehicle:undefined})} aria-current={layout==='list'?'page':undefined}><List aria-hidden="true"/><Text message="List"/></Link><Link className="button secondary small" href={href({layout:'map'})} aria-current={layout==='map'?'page':undefined}><MapIcon aria-hidden="true"/><Text message="Map"/></Link></Localized>{layout==='map'&&rosterFilter?<WorkspaceTaskDialog title="Filter fleet vehicles" triggerLabel="Filter" icon={<Search aria-hidden="true"/>}>{rosterFilter}</WorkspaceTaskDialog>:null}</div>:null}
     {layout==='list'?rosterFilter:null}
     {layout==='map'?<FleetDispatchMap key={user.id} initial={fleetMap} filters={roster} actorId={user.id} basePath={basePath} initialSelected={query.mapVehicle}/>:<>
-    {archived?<div className={styles.rows}>{retired.items.map((truck:any)=><article className={styles.archiveRow} key={truck.id}><div><strong>{truck.make} {truck.model}</strong><span className="meta">{truck.platform_number}</span></div><VehicleLifecycleControl id={truck.id} retired returnTo={href({view:'trucks',scope:'retired',retiredPage:String(retired.page)})}/></article>)}</div>:
+    {archived?<div className={styles.rows}>{retired.items.map((truck:any)=><article className={styles.archiveRow} key={truck.id}><div><strong>{truck.make} {truck.model}</strong><span className="meta">{truck.platform_number}</span></div>{!singleTruckOccupied?<VehicleLifecycleControl id={truck.id} retired returnTo={href({view:'trucks',scope:'retired',retiredPage:String(retired.page)})}/>:null}</article>)}</div>:
      vehicles.length?<div className={styles.rows}>{vehicles.map(vehicle=>{
       const cap:any=latest.get(vehicle.id),location=selectedCapacityLocation({selection:vehicle.location_selection,published:cap?.location_updated_at?{area:cap.location_area,updatedAt:cap.location_updated_at}:null,phone:vehicle.driver_location});
       return <article className={styles.truckRow} key={vehicle.id}>

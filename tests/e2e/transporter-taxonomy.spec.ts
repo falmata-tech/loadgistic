@@ -49,6 +49,45 @@ test('admin lists the transporter type and keeps a fleet employee in Driver acce
  }finally{await logout();}
 });
 
+test('a Self-Managed Driver with one active vehicle cannot add another',async({page},info)=>{
+ test.setTimeout(120000);
+ if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:760});
+ const service=localAuditService();
+ const driver=await auditIdentity(service,'owner-operator-02@providers.loadgistic.test');
+ const provider=checked(await service.from('provider_profiles').select('id,transporter_account_type').eq('user_id',driver.id).single());
+ expect(provider.transporter_account_type).toBe('SELF_MANAGED_DRIVER');
+ const activeVehicles=async()=>checked(await service.from('vehicles')
+  .select('id,platform_number').eq('provider_profile_id',provider.id).eq('active',true));
+ const original=await activeVehicles();
+ expect(original).toHaveLength(1);
+ const logout=await localSupportLogin(page,driver.id);
+ const plate='LIMIT-'+randomUUID().slice(0,8);
+ const limit='Retire your active vehicle before adding or restoring another one.';
+ try{
+  await page.goto('/app/home/vehicles',{waitUntil:'domcontentloaded'});
+  await expect(page.getByText(original[0].platform_number,{exact:false}).first()).toBeVisible({timeout:30000});
+  await expect(page.getByRole('link',{name:'Add vehicle',exact:true})).toHaveCount(0);
+  await page.screenshot({path:info.outputPath('self-managed-occupied.png')});
+  await page.goto('/app/fleet/new',{waitUntil:'domcontentloaded'});
+  await expect(page.getByText(limit,{exact:true}).first()).toBeVisible({timeout:30000});
+  await expect(page.getByRole('button',{name:'Add vehicle',exact:true})).toHaveCount(0);
+  const response=await page.request.post('/api/fleet/vehicles',{
+   headers:{accept:'application/json'},form:{make:'Isuzu',model:'Vehicle limit fixture',plate,cargoConfiguration:'Mini Box Truck',useBasis:'PERMISSION'}
+  });
+  expect(response.status()).toBe(409);
+  expect(await response.json()).toEqual({error:limit});
+  expect(await activeVehicles()).toEqual(original);
+ }finally{
+  try{
+   const leaked=checked(await service.from('vehicles').select('id').eq('provider_profile_id',provider.id).eq('plate',plate.toUpperCase()));
+   for(const {id} of leaked){
+    checked(await service.from('audit_logs').delete().eq('entity_id',id).eq('actor_user_id',driver.id));
+    checked(await service.from('vehicles').delete().eq('id',id).eq('provider_profile_id',provider.id));
+   }
+  }finally{await logout();}
+ }
+});
+
 test('an unreviewed fleet vehicle can go live privately without appearing in Discovery',async({page},info)=>{
  test.setTimeout(120000);
  if(info.project.name==='mobile-chromium')await page.setViewportSize({width:320,height:760});

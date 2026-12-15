@@ -81,7 +81,7 @@ test('the public network tabs explain discovery and dispatch and About explains 
   assert.match(benefits(individual),/current route.*fresh cargo-space photo.*one future planned route.*space estimate/i);
   assert.match(benefits(individual),/Tracking.*fresh loading and unloading evidence.*Support/i);
   assert.match(individual.details,/Discovery.*preferred coverage.*not your private capacity or current location.*phone location.*help connecting compatible GPS.*precision.*Estimated space for a future trip does not mean cargo has been loaded/i);
-  assert.match(individual.requirements,/own or have permission.*National ID, business licence and location reviews.*encouraged, not required.*additional vehicle.*verified proof of ownership or permission/i);
+  assert.match(individual.requirements,/one vehicle.*own or have permission.*Retire it before adding or restoring another one.*National ID, business licence and location reviews are optional/i);
   assert.match(benefits(fleet),/list and map views.*filter vehicles.*assigned driver and location source/i);
   assert.match(benefits(fleet),/Assign drivers.*capacity and Tracking permissions/i);
   assert.match(benefits(fleet),/each vehicle.*exclusive access.*withdraw sharing/i);

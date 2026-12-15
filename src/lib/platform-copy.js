@@ -33,7 +33,7 @@ const independentDriver = {
     ['Send progress updates for agreed loads', 'Agree on Tracking, report progress and capture fresh loading and unloading evidence. Open Support from the shipment when you need help.'],
   ],
   details: 'Discovery shows your preferred coverage, not your private capacity or current location. Use phone location or get help connecting compatible GPS, and choose the precision shared with partners. Estimated space for a future trip does not mean cargo has been loaded.',
-  requirements: 'Start with a vehicle you own or have permission to operate. National ID, business licence and location reviews are encouraged, not required. Each additional vehicle needs its own verified proof of ownership or permission before you can share it.',
+  requirements: 'Use one vehicle you own or have permission to operate. Retire it before adding or restoring another one. National ID, business licence and location reviews are optional.',
   action: 'Create a provider account',
   href: '/signup?audience=PROVIDER',
 };

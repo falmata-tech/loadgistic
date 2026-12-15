@@ -23,7 +23,7 @@ $$;
 
 do $test$
 declare owner_id uuid:=gen_random_uuid();reviewer uuid:=gen_random_uuid();provider uuid:=gen_random_uuid();
- truck uuid;other_truck uuid;source_id uuid;review_id uuid;day_id uuid;manual_id uuid;
+ truck uuid;source_id uuid;review_id uuid;day_id uuid;manual_id uuid;
  feature_day date:='2197-05-14';today date:=(pg_catalog.now() at time zone 'Africa/Addis_Ababa')::date;
  theme jsonb;candidate jsonb;fleet jsonb;state jsonb;command jsonb;saved_before jsonb;history_before jsonb;manual_before jsonb;
 begin
@@ -88,19 +88,20 @@ begin
  if(select count(*)from pg_temp.featured_visible_saved_pairs(day_id))<>1
  then raise exception 'UNREVIEWED_SAVED_PUBLIC_FEATURED_MISSING';end if;
 
- other_truck:=(public.create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Additional unreviewed',
-  'plate','FTR-SECOND-'||left(owner_id::text,8),'cargo_configuration',theme->'configurations'->>0,'use_basis','PERMISSION'))->>'id')::uuid;
- perform public.set_provider_vehicle_publication(owner_id,other_truck,'LIVE');
+ begin
+  perform public.create_provider_vehicle(owner_id,jsonb_build_object('make','Synthetic','model','Additional unreviewed',
+   'plate','FTR-SECOND-'||left(owner_id::text,8),'cargo_configuration',theme->'configurations'->>0,'use_basis','PERMISSION'));
+  raise exception 'FEATURED_SELF_MANAGED_ADDITION_MISSING_DENIAL';
+ exception when raise_exception then
+  if sqlerrm<>'SINGLE_TRUCK_LIMIT' then raise;end if;
+ end;
  select row into strict candidate from public.public_featured_provider_candidates(array['ADDIS_ABABA'])row
  where row->>'provider_profile_id'=provider::text;
  if not(candidate->>'eligible')::boolean or (select count(*)from pg_temp.featured_visible_saved_pairs(day_id))<>1
  then raise exception 'SELF_MANAGED_PRIMARY_FEATURED_WAS_HIDDEN';end if;
  fleet:=public.public_provider_fleet_page(null,provider,1);
  if jsonb_array_length(fleet->'items')<>1 or fleet->'items'->0->>'id'<>truck::text
- then raise exception 'UNVERIFIED_ADDITIONAL_VEHICLE_PUBLIC_DETAIL_VISIBLE';end if;
- perform public.set_provider_vehicle_publication(owner_id,other_truck,'DRAFT');
- if(select count(*)from pg_temp.featured_visible_saved_pairs(day_id))<>1
- then raise exception 'LEGITIMATE_SINGLE_LIVE_SAVED_FEATURED_NOT_RECOVERED';end if;
+ then raise exception 'SELF_MANAGED_PUBLIC_VEHICLE_CHANGED_AFTER_BLOCKED_ADD';end if;
 
  -- Fictional isolated reviews exercise truthful badge expiry/revocation only.
  -- They are not required for one-LIVE eligibility and never reach production.
@@ -133,6 +134,6 @@ begin
   or history_before is distinct from(select jsonb_agg(to_jsonb(h)order by h.primary_theme_key,h.round_number)
    from public.featured_theme_rotation_selections h where h.vehicle_id=truck)
  then raise exception 'ELIGIBILITY_RECOVERY_REWROTE_SAVED_OR_MANUAL_OR_ROUND_HISTORY';end if;
- raise notice 'PASS: self-managed primary remains Featured independently of unverified additional vehicles, with truthful badges and preserved schedule history';
+ raise notice 'PASS: self-managed primary remains Featured after an additional-vehicle attempt is denied, with truthful badges and preserved schedule history';
 end $test$;
 rollback;

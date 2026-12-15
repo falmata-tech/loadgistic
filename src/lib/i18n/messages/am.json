@@ -1,4 +1,7 @@
 {
+  "This Self-Managed Driver already has an active vehicle.": "ይህ ሥራውን ራሱ የሚያስተዳድር አሽከርካሪ ቀድሞውኑ ሥራ ላይ ያለ ተሽከርካሪ አለው።",
+  "Use one vehicle you own or have permission to operate. Retire it before adding or restoring another one. National ID, business licence and location reviews are optional.": "ባለቤት የሆኑበትን ወይም ለመጠቀም ፈቃድ ያለዎትን አንድ ተሽከርካሪ ይጠቀሙ። ሌላ ከማከልዎ ወይም ወደ ሥራ ከመመለስዎ በፊት የአሁኑን ከሥራ ያስወግዱ። የብሔራዊ መታወቂያ፣ የንግድ ፈቃድ እና የአድራሻ ማረጋገጫ አማራጭ ነው።",
+  "Retire your active vehicle before adding or restoring another one.": "ሌላ ተሽከርካሪ ከማከልዎ ወይም ወደ ሥራ ከመመለስዎ በፊት ሥራ ላይ ያለውን ተሽከርካሪ ከሥራ ያስወግዱ።",
   "Compare Multi Fleet Operators, Single Owner Operators and Self-Managed Drivers by where they work and what they drive. Connect to see the space, routes and locations they share with you.": "ብዙ ተሽከርካሪ የሚያስተዳድሩትን፣ የአንድ ተሽከርካሪ ባለቤቶችን እና ሥራቸውን ራሳቸው የሚያስተዳድሩ አሽከርካሪዎችን በሚሠሩበት ቦታና በተሽከርካሪያቸው መሠረት ያነጻጽሩ። የሚያጋሯቸውን የጭነት ቦታ፣ መስመሮች እና አካባቢዎች ለማየት ይገናኙ።",
   "Start with a vehicle you own or have permission to operate. National ID, business licence and location reviews are encouraged, not required. Each additional vehicle needs its own verified proof of ownership or permission before you can share it.": "በባለቤትነት ባለዎት ወይም በፈቃድ በሚጠቀሙት ተሽከርካሪ ይጀምሩ። የብሔራዊ መታወቂያ፣ የንግድ ፈቃድ እና የአድራሻ ማረጋገጫ አማራጭ ነው። ተጨማሪ ተሽከርካሪ ለማጋራት የራሱ የባለቤትነት ወይም የመጠቀም ፈቃድ ማረጋገጫ ያስፈልገዋል።",
   "Choose Multi Fleet Operator during signup on the website or in the latest app.": "በድረ ገጹ ወይም በአዲሱ መተግበሪያ ሲመዘገቡ ብዙ ተሽከርካሪ የሚያስተዳድር የሚለውን ይምረጡ።",

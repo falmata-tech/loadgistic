@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     if (!rate.allowed) throw new MobileError(429, 'PLEASE_WAIT', 'Please wait before trying again.');
     if (!user.active&&await hasJoinableFleetInvitation(user.id) || !await managedProviderSignupEligible(user.id)) throw new MobileError(403, 'SIGNUP_UNAVAILABLE', 'This account cannot create another workspace.');
     const input = normalizePublicProviderSignupInput(await mobileBody(request));
-    if (!input.ok||!('input' in input)) {
+    if (!input.ok||!('input' in input)||!input.input) {
       if(input.error===FLEET_REVIEW_REQUIRED)throw new MobileError(403,'FLEET_REVIEW_REQUIRED',FLEET_REVIEW_REQUIRED);
       throw new MobileError(400, 'INVALID_INPUT', input.error || 'Check your details.');
     }

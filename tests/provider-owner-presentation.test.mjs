@@ -182,6 +182,35 @@ test('native fleet checks the Drivers roster after an uncertain create without r
  assert.equal(writes.length,1);assert.equal(reads,1);assert.equal(find(tree,'WorkspaceTabs').props.value,'DRIVERS');
  assert.ok(find(tree,'Copy',node=>node.props.children.includes('Could not confirm the fleet change. Check the roster before adding again.')));
 });
+test('native self-managed fleet blocks a second Draft in active, retired and stale Add views',()=>{
+ const view=runtime();
+ const account={session:{state:'ACTIVE',user:{id:'owner',role:'DRIVER',operatingModel:'SELF_MANAGED_DRIVER',ownsProviderAccount:true,canManageFleet:true},access:{granted:true}}};
+ const retired=[{id:'retired',label:'Retired Work Truck'}],vehicles=[{id:'active',make:'Current',model:'Truck',configuration:'Pickup truck',image:'/pickup.jpg',publicationState:'DRAFT'}];
+ let data={canManage:true,canAddTruck:true,canManageDrivers:true,singleTruck:true,vehicles:[],drivers:[],retired,invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
+ const screen=view.compile('apps/mobile/src/screens/fleet.tsx',{useAccount:()=>account,useAccountQuery:()=>({data,error:'',reload:async()=>{}})}).default;
+ const button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ let tree=view.render(screen);
+ button(tree,'Add vehicle').props.onPress();
+ tree=view.render(screen);
+ assert.ok(find(tree,'Field',node=>node.props.message==='Plate number'));
+ data={...data,canAddTruck:false,vehicles};
+ tree=view.render(screen);
+ assert.equal(find(tree,'Field',node=>node.props.message==='Plate number'),undefined);
+ assert.ok(find(tree,'Copy',node=>node.props.message==='Retire your active vehicle before adding or restoring another one.'));
+ assert.equal(button(tree,'Back to vehicles'),undefined,'the task header owns the only back action');
+ find(tree,'WorkspaceTaskHeader').props.onBack();
+ tree=view.render(screen);
+ assert.equal(button(tree,'Add vehicle'),undefined);
+ button(tree,'Retired vehicles').props.onPress();
+ tree=view.render(screen);
+ assert.ok(find(tree,'Text',node=>node.props.children.includes('Retired Work Truck')));
+ assert.equal(find(tree,'VehicleLifecycle'),undefined);
+ assert.equal(button(tree,'Add vehicle'),undefined);
+ data={...data,canAddTruck:true,vehicles:[]};
+ tree=view.render(screen);
+ assert.ok(find(tree,'VehicleLifecycle',node=>node.props.id==='retired'&&node.props.retired===true));
+ assert.ok(button(tree,'Add vehicle'));
+});
 test('native self-assignment preserves owner authority and omits employee removal controls',async()=>{
  const view=runtime(),writes=[],account={session:{state:'ACTIVE',user:{id:'owner',role:'TRANSPORTER',ownsProviderAccount:true,canManageFleet:true,drivesTruck:true},access:{granted:true}},request:async(path,body)=>writes.push({path,body})};
  const data={canManage:true,canAddTruck:true,canManageDrivers:true,singleTruck:false,publication,vehicles:[{id:'truck',make:'Make',model:'Model',configuration:'Pickup truck',image:'/pickup.jpg',publicationState:'DRAFT'}],drivers:[{id:'owner',isOwner:true,name:'Owner',phone:'phone',email:'owner@example.test',vehicleId:'truck',canManageCapacity:false,canManageTracking:false}],retired:[],invitations:[],configurations:[],driverPage:1,driverPageCount:1,retiredPage:1,retiredPageCount:1};
@@ -207,14 +236,28 @@ test('provider discovery opens the directory independently of private fleet capa
 test('web personal-provider fleet lists multiple trucks and opens self-assignment only in its chosen task',async()=>{
  const {selectedCapacityLocation}=await import('../src/lib/capacity-location-selection.js');
  let detailError='NOT_FOUND';
- const view=runtime(),user={id:'owner',active:true,role:'DRIVER',provider_profile_id:'profile'},vehicles=[{id:'one',make:'Make',model:'One',publication_status:'DRAFT'},{id:'two',make:'Make',model:'Two',publication_status:'DRAFT'}];
- const screen=view.compile('src/components/provider-fleet-workspace.tsx',{requireUser:async()=>user,canManageProviderVehicles:()=>true,getProviderPublication:async()=>publication,getVerificationCenter:async()=>({subjects:[]}),retiredVehiclePage:async()=>({items:[],page:1,pageCount:1,total:0}),pendingFleetInvitations:async()=>[],fleetReturnPath:value=>value,getProviderCapacityWorkspace:async()=>({vehicles,capacities:[]}),getFleetDriverPage:async()=>({items:[{id:'owner',is_owner:true,name:'Owner',assigned_vehicle_id:'one',can_manage_capacity:true,can_manage_tracking:true}],page:1,pageCount:1,total:1}),getFleetDriver:async()=>{throw Error(detailError);},paginateResults,selectedCapacityLocation,relativeTime:()=>'',vehicleConfigurationImage:()=>'/truck.jpg',ProviderPublicationNotice:'ProviderPublicationNotice',PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationBadges:'VerificationBadges',StatusPill:'StatusPill',FleetInvitations:'FleetInvitations',FleetDriverContact:'FleetDriverContact',SubjectDocuments:'SubjectDocuments',VehicleLifecycleControl:'VehicleLifecycleControl',WorkspaceTaskDialog:'WorkspaceTaskDialog',List:'List',MapIcon:'Map',FleetDispatchMap:'FleetDispatchMap',readOwnerFleetMap:async()=>[],Truck:'Truck',Eye:'Eye',KeyRound:'KeyRound',Plus:'Plus',Save:'Save',UserRound:'UserRound',Satellite:'Satellite',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Check:'Check',redirect(){throw Error('Unexpected single-truck redirect');}}).FleetWorkspace;
+ let retired={items:[],page:1,pageCount:1,total:0};
+ const view=runtime(),user={id:'owner',active:true,role:'DRIVER',provider_profile_id:'profile',provider_operating_model:'OWNER_OPERATOR'},vehicles=[{id:'one',make:'Make',model:'One',publication_status:'DRAFT'},{id:'two',make:'Make',model:'Two',publication_status:'DRAFT'}];
+ const screen=view.compile('src/components/provider-fleet-workspace.tsx',{requireUser:async()=>user,canManageProviderVehicles:()=>true,getProviderPublication:async()=>publication,getVerificationCenter:async()=>({subjects:[]}),retiredVehiclePage:async()=>retired,pendingFleetInvitations:async()=>[],fleetReturnPath:value=>value,getProviderCapacityWorkspace:async()=>({vehicles,capacities:[]}),getFleetDriverPage:async()=>({items:[{id:'owner',is_owner:true,name:'Owner',assigned_vehicle_id:'one',can_manage_capacity:true,can_manage_tracking:true}],page:1,pageCount:1,total:1}),getFleetDriver:async()=>{throw Error(detailError);},paginateResults,selectedCapacityLocation,relativeTime:()=>'',vehicleConfigurationImage:()=>'/truck.jpg',ProviderPublicationNotice:'ProviderPublicationNotice',PageHeader:'PageHeader',Flash:'Flash',Pagination:'Pagination',VerificationBadges:'VerificationBadges',StatusPill:'StatusPill',FleetInvitations:'FleetInvitations',FleetDriverContact:'FleetDriverContact',SubjectDocuments:'SubjectDocuments',VehicleLifecycleControl:'VehicleLifecycleControl',WorkspaceTaskDialog:'WorkspaceTaskDialog',List:'List',MapIcon:'Map',FleetDispatchMap:'FleetDispatchMap',readOwnerFleetMap:async()=>[],Truck:'Truck',Eye:'Eye',KeyRound:'KeyRound',Plus:'Plus',Save:'Save',UserRound:'UserRound',Satellite:'Satellite',ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',Check:'Check',redirect(){throw Error('Unexpected single-truck redirect');}}).FleetWorkspace;
  let tree=await screen({searchParams:Promise.resolve({})});assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.match(/^\/app\/fleet\/(one|two)$/)).length,2);assert.equal(find(tree,'form'),undefined,'opening Fleet shows trucks, not editable driver forms');assert.equal(find(tree,'Text',node=>node.props.message==='Retired trucks'),undefined,'an empty retired-truck section is omitted');
  tree=await screen({searchParams:Promise.resolve({vehicleQuery:'Two',publication:'DRAFT'})});assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.startsWith('/app/fleet/two?')).length,1);assert.equal(nodes(tree).filter(node=>node.type==='Link'&&node.props.href?.startsWith('/app/fleet/one')).length,0);
  tree=await screen({searchParams:Promise.resolve({view:'drivers'})});assert.equal(find(tree,'form'),undefined,'the driver list is read-first');assert.equal(find(tree,'FleetInvitations').props.showAdd,false,'the contextual header owns the only Add driver action');
  tree=await screen({searchParams:Promise.resolve({view:'drivers',driver:'owner'})});assert.equal(find(tree,'FleetDriverContact'),undefined);assert.equal(find(tree,'input',node=>node.props.name==='canManageCapacity').props.value,'on');assert.equal(find(tree,'input',node=>node.props.name==='canManageTracking').props.value,'on');assert.ok(find(tree,'WorkspaceTaskDialog',node=>node.props.triggerLabel==='Edit assignment'));assert.ok(find(tree,'form',node=>node.props.action==='/api/fleet/drivers/owner/permissions'));
  tree=await screen({searchParams:Promise.resolve({view:'drivers',driver:'foreign'})});assert.ok(find(tree,'Text',node=>node.props.message==='This driver is no longer available in your fleet.'));assert.equal(find(tree,'form'),undefined);
  detailError='SUPABASE_FLEET_DRIVER_DETAIL_FAILED';tree=await screen({searchParams:Promise.resolve({view:'drivers',driver:'off-page'})});assert.ok(find(tree,'Text',node=>node.props.message==='Unable to load driver details. Try again.'));assert.equal(find(tree,'Text',node=>node.props.message==='This driver is no longer available in your fleet.'),undefined);assert.equal(find(tree,'form'),undefined);
+ user.provider_operating_model='SELF_MANAGED_DRIVER';
+ retired={items:[{id:'retired',make:'Archive',model:'Truck'}],page:2,pageCount:2,total:11};
+ tree=await screen({searchParams:Promise.resolve({scope:'retired',retiredPage:'2'}),embedded:true});
+ assert.equal(find(tree,'Link',node=>node.props.href==='/app/fleet/new'),undefined);
+ assert.equal(find(tree,'div',node=>node.props.className==='headerActions'),undefined);
+ assert.equal(find(tree,'VehicleLifecycleControl'),undefined);
+ assert.ok(find(tree,'Text',node=>node.props.message==='Retire your active vehicle before adding or restoring another one.'));
+ tree=await screen({searchParams:Promise.resolve({vehicleQuery:'Not in registry',publication:'LIVE'}),embedded:true});
+ assert.equal(find(tree,'Link',node=>node.props.href==='/app/fleet/new'),undefined);
+ vehicles.length=0;
+ tree=await screen({searchParams:Promise.resolve({scope:'retired',retiredPage:'2'}),embedded:true});
+ assert.ok(find(tree,'Link',node=>node.props.href==='/app/fleet/new'));
+ assert.ok(find(tree,'VehicleLifecycleControl',node=>node.props.id==='retired'));
 });
 test('web truck operating-licence upload asks for expiry and binds the exact truck subject',()=>{
  const view=runtime(),ui=view.compile('src/components/verification-form.tsx',{DatePicker:'DatePicker',FileCheck2:'FileCheck2',FileText:'FileText',Upload:'Upload',useRouter:()=>({refresh(){}})}),props={accountId:'owner',subjects:[{subject_type:'VEHICLE',subject_id:'truck',name:'Truck',type:'Truck',allowed_types:['VEHICLE_OPERATING_LICENSE']}]};

@@ -286,26 +286,47 @@ begin
   if public.provider_vehicle_discovery_allows(main_vehicle) is distinct from (model='SELF_MANAGED_DRIVER')
   then raise exception 'PERSONAL_PRIMARY_AUTHORITY_MISMATCH: %',model;end if;
 
-  -- A self-managed driver's one assigned vehicle keeps its exemption when a
-  -- second vehicle is added. The second must earn its own authority.
   perform public.update_fleet_driver_access(personal_user,jsonb_build_object(
    'driver_user_id',personal_user,'vehicle_id',main_vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
+  if model='SELF_MANAGED_DRIVER' then
+   begin
+    perform public.create_provider_vehicle(personal_user,'{"make":"Isuzu","model":"Blocked addition","plate":"SELF-EXTRA","cargo_configuration":"Mini Box Truck","use_basis":"PERMISSION"}');
+    raise exception 'SELF_MANAGED_SECOND_VEHICLE_ACCEPTED';
+   exception when raise_exception then
+    if sqlerrm<>'SINGLE_TRUCK_LIMIT' then raise;end if;
+   end;
+   begin
+    insert into public.vehicles(provider_profile_id,label,category,cargo_configuration,plate,make,model,active)
+    values(provider,'Direct activation','Mini Box Truck','Mini Box Truck','DIRECT-SELF','Isuzu','Blocked addition',true);
+    raise exception 'SELF_MANAGED_DIRECT_ADDITION_ACCEPTED';
+   exception when raise_exception then
+    if sqlerrm<>'SINGLE_TRUCK_LIMIT' then raise;end if;
+   end;
+   if public.capacity_active_driver_id(main_vehicle) is distinct from personal_user
+    or not public.provider_vehicle_discovery_allows(main_vehicle)
+    or not exists(select 1 from public.provider_profiles p where p.id=provider and p.self_managed_primary_vehicle_id=main_vehicle)
+   then raise exception 'SELF_MANAGED_REJECTED_ADDITION_CHANGED_PRIMARY';end if;
+   perform public.set_vehicle_lifecycle(personal_user,main_vehicle,false,'Retire the synthetic primary vehicle.');
+   replacement_vehicle:=(public.create_provider_vehicle(personal_user,'{"make":"Isuzu","model":"Replacement primary","plate":"NEW-PRIMARY","cargo_configuration":"Mini Box Truck","use_basis":"PERMISSION"}')->>'id')::uuid;
+   perform public.set_provider_vehicle_publication(personal_user,replacement_vehicle,'LIVE');
+   if not public.provider_vehicle_discovery_allows(replacement_vehicle)
+    or not exists(select 1 from public.provider_profiles p where p.id=provider and p.self_managed_primary_vehicle_id=replacement_vehicle)
+    or not exists(select 1 from public.vehicles v where v.id=main_vehicle and not v.active)
+   then raise exception 'SELF_MANAGED_PRIMARY_REPLACEMENT_FAILED_OR_DELETED_HISTORY';end if;
+   continue;
+  end if;
   extra_vehicle:=(public.create_provider_vehicle(personal_user,jsonb_build_object(
    'make','Isuzu','model','Additional vehicle','plate','EXTRA-'||model,'cargo_configuration','Mini Box Truck',
    'use_basis','PERMISSION'))->>'id')::uuid;
   perform public.set_provider_vehicle_publication(personal_user,extra_vehicle,'LIVE');
-  if public.provider_vehicle_discovery_allows(extra_vehicle)
-   or public.provider_vehicle_discovery_allows(main_vehicle) is distinct from (model='SELF_MANAGED_DRIVER')
-  then raise exception 'PERSONAL_EXTRA_VEHICLE_INHERITED_AUTHORITY: %',model;end if;
-  if model='SELF_MANAGED_DRIVER' then
-   perform public.update_fleet_driver_access(personal_user,jsonb_build_object(
-    'driver_user_id',personal_user,'vehicle_id',extra_vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
-   if public.provider_vehicle_discovery_allows(extra_vehicle)
-    or not exists(select 1 from public.provider_profiles p where p.id=provider and p.self_managed_primary_vehicle_id=main_vehicle)
-   then raise exception 'SELF_ASSIGNMENT_MOVED_THE_PRIMARY_VERIFICATION_EXEMPTION';end if;
-   perform public.update_fleet_driver_access(personal_user,jsonb_build_object(
-    'driver_user_id',personal_user,'vehicle_id',main_vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
-  end if;
+  if public.provider_vehicle_discovery_allows(extra_vehicle) or public.provider_vehicle_discovery_allows(main_vehicle)
+  then raise exception 'OWNER_EXTRA_VEHICLE_INHERITED_AUTHORITY';end if;
+  begin
+   update public.provider_profiles set transporter_account_type='SELF_MANAGED_DRIVER' where id=provider;
+   raise exception 'OVER_LIMIT_PROFILE_TYPE_CHANGE_ACCEPTED';
+  exception when raise_exception then
+   if sqlerrm<>'SINGLE_TRUCK_LIMIT' then raise;end if;
+  end;
 
   source_id:=public.submit_managed_verification(personal_user,jsonb_build_object(
    'subject_type','VEHICLE','subject_id',extra_vehicle,'related_vehicle_id',extra_vehicle,
@@ -325,21 +346,7 @@ begin
    or not exists(select 1 from jsonb_array_elements(public.provider_capacity_workspace(personal_user)->'vehicles') v
     where v->>'id'=extra_vehicle::text and v->>'publication_status'='LIVE')
   then raise exception 'PERSONAL_REVOKED_PERMISSION_EXPOSED_OR_INVENTORY_LOST: %',model;end if;
-  if model='SELF_MANAGED_DRIVER' then
-   perform public.set_vehicle_lifecycle(personal_user,main_vehicle,false,'Retire the synthetic primary vehicle.');
-   perform public.set_vehicle_lifecycle(personal_user,extra_vehicle,false,'Retire the synthetic additional vehicle.');
-   perform public.set_vehicle_lifecycle(personal_user,extra_vehicle,true,'Restore the unreviewed additional vehicle.');
-   perform public.set_provider_vehicle_publication(personal_user,extra_vehicle,'LIVE');
-   if public.provider_vehicle_discovery_allows(extra_vehicle) then raise exception 'RESTORE_MOVED_THE_PRIMARY_EXEMPTION';end if;
-   perform public.set_vehicle_lifecycle(personal_user,extra_vehicle,false,'Retire the restored additional vehicle.');
-   replacement_vehicle:=(public.create_provider_vehicle(personal_user,'{"make":"Isuzu","model":"Replacement primary","plate":"NEW-PRIMARY","cargo_configuration":"Mini Box Truck","use_basis":"PERMISSION"}')->>'id')::uuid;
-   perform public.set_provider_vehicle_publication(personal_user,replacement_vehicle,'LIVE');
-   if not public.provider_vehicle_discovery_allows(replacement_vehicle)
-    or not exists(select 1 from public.provider_profiles p where p.id=provider and p.self_managed_primary_vehicle_id=replacement_vehicle)
-    or (select count(*) from public.vehicles v where v.id in(main_vehicle,extra_vehicle) and not v.active)<>2
-   then raise exception 'SELF_MANAGED_PRIMARY_REPLACEMENT_FAILED_OR_DELETED_HISTORY';end if;
-  end if;
  end loop;
- raise notice 'PASS: both personal models preserve internal fleet inventory and independently require authority beyond the self-managed primary';
+ raise notice 'PASS: self-managed inventory stays single and ownership/permission are independently checked for each owner-operated vehicle';
 end $personal_models$;
 rollback;

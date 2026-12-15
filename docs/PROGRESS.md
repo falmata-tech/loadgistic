@@ -1,5 +1,12 @@
 # Current work and release status
 
+## December 14 — one active vehicle for Self-Managed Driver
+
+Self-managed accounts have one active vehicle slot. Retiring the current
+vehicle opens the slot for registration or restoration. History and
+unfinished Tracking safeguards remain in place. The other transporter types
+retain their existing vehicle and proof rules.
+
 ## December 14 — transporter type and vehicle authority
 
 Transporter signup and account views now distinguish Multi Fleet Operator,

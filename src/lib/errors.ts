@@ -54,7 +54,7 @@ const messages: Record<string,string> = {
   LIFECYCLE_CONFIRMATION_REQUIRED:'Confirm the action before continuing.',
   LIFECYCLE_OPERATION_FAILED:'We could not confirm the change. Check the record before trying again.',
   TRUCK_HAS_ACTIVE_TRACKING:'Resolve active Tracking before changing or retiring this vehicle.',
-  SINGLE_TRUCK_LIMIT:'You can use one vehicle at a time. Use Change vehicle for a replacement.',
+  SINGLE_TRUCK_LIMIT:'Retire your active vehicle before adding or restoring another one.',
   TRUCK_CHANGED:'Your current vehicle changed. Refresh before trying again.',
   TRUCK_CHANGE_REQUIRED:'Use Change vehicle to replace your current vehicle.',
   TRUCK_CHANGE_CONFIRMATION_REQUIRED:'Confirm that you want to replace your current vehicle.',

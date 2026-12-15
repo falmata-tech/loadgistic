@@ -19,9 +19,9 @@ begin
  (foreign_owner,'live-slot-'||foreign_owner||'@example.test',now(),'{}','{}'),
  (employee,'live-slot-'||employee||'@example.test',now(),'{}','{}');
  update public.profiles set role='DRIVER',active=true,drives_truck=true where id in(owner_id,foreign_owner);
- insert into public.provider_profiles(id,user_id,business_name,handle)values
- (provider_id,owner_id,'Synthetic Live slot provider','live-slot-'||owner_id),
- (foreign_provider,foreign_owner,'Synthetic foreign provider','live-slot-'||foreign_owner);
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type)values
+ (provider_id,owner_id,'Synthetic Live slot provider','live-slot-'||owner_id,'OWNER_OPERATOR'),
+ (foreign_provider,foreign_owner,'Synthetic foreign provider','live-slot-'||foreign_owner,'SELF_MANAGED_DRIVER');
  perform public.accept_content_policy(owner_id,'2026-10-09');
  perform pg_temp.live_slot_assert(not public.provider_scope_can_publish(null,unknown_scope)
   and not public.provider_scope_can_publish(unknown_scope,null)
@@ -34,10 +34,10 @@ begin
  qualifier_truck:=(public.create_provider_vehicle(owner_id,command||jsonb_build_object('plate','LIVE-Q-'||left(owner_id::text,8),'use_basis','OWNED'))->>'id')::uuid;
  perform pg_temp.live_slot_assert((select count(*)=3 and bool_and(publication_status='DRAFT')from public.vehicles where provider_profile_id=provider_id),'all_additions_start_draft');
  eligibility:=public.managed_provider_publication_eligibility(owner_id);
- perform pg_temp.live_slot_assert((eligibility->>'canPublish')::boolean and(eligibility->>'qualifyingTruckCount')::integer=0 and(eligibility->>'liveTruckCount')::integer=0,'first_slot_requires_no_review');
+ perform pg_temp.live_slot_assert((eligibility->>'canPublish')::boolean and(eligibility->>'qualifyingTruckCount')::integer=0 and(eligibility->>'liveTruckCount')::integer=0,'internal_live_has_no_review_prerequisite');
  perform public.update_fleet_driver_access(owner_id,jsonb_build_object('driver_user_id',owner_id,'vehicle_id',truck_a,'can_manage_capacity',true,'can_manage_tracking',true));
  perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
- perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a)and not public.provider_vehicle_discovery_allows(truck_b),'first_unreviewed_truck_eligible_only');
+ perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_a)and not public.provider_vehicle_discovery_allows(truck_b),'owner_operator_first_live_truck_requires_own_proof');
  perform pg_temp.live_slot_assert(not(public.provider_vehicle_authority_state(truck_a)->>'qualifiesProvider')::boolean,'free_slot_does_not_award_evidence');
  select count(*)into before_audits from public.audit_logs where actor_user_id=owner_id and action='PROVIDER_TRUCK_PUBLICATION_CHANGED';
  perform public.set_provider_vehicle_publication(owner_id,truck_a,'LIVE');
@@ -72,7 +72,7 @@ begin
  perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a)and not public.provider_vehicle_discovery_allows(truck_b),'draft_title_does_not_unlock_another_vehicle');
  perform pg_temp.live_slot_assert(not(public.provider_vehicle_authority_state(truck_b)->>'qualifiesProvider')::boolean,'other_truck_does_not_inherit_ownership');
  perform public.revoke_provider_vehicle_authority(admin_id,title_review,'Synthetic title relationship revoked.');
- perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a)and not public.provider_vehicle_discovery_allows(truck_b),'unrelated_revocation_preserves_primary');
+ perform pg_temp.live_slot_assert(public.provider_vehicle_discovery_allows(truck_a)and not public.provider_vehicle_discovery_allows(truck_b),'unrelated_revocation_preserves_exact_permission');
  perform pg_temp.live_slot_assert((select count(*)=2 from public.vehicles where provider_profile_id=provider_id and active and publication_status='LIVE'),'revocation_retains_live_choices');
  perform public.set_provider_vehicle_publication(owner_id,truck_b,'LIVE');
  perform pg_temp.live_slot_assert(not public.provider_vehicle_discovery_allows(truck_b),'idempotent_live_does_not_bypass_read_gate');
@@ -132,6 +132,6 @@ begin
  delete from public.provider_profiles where id=foreign_provider and user_id=foreign_owner;
  perform pg_temp.live_slot_assert(not public.provider_scope_can_publish(null,foreign_provider),'deleted_provider_scope_cannot_get_free_slot');
  perform pg_temp.live_slot_denied(format('select public.managed_provider_publication_eligibility(%L)',foreign_owner),'FORBIDDEN');
- raise notice 'PASS: self-assigned primary, internal additional vehicles, exact permissions and financed licence, revocation isolation, retired/restored Draft, role denials and preserved history';
+ raise notice 'PASS: owner-operator internal inventory, exact permissions and financed licence, revocation isolation, retired/restored Draft, role denials and preserved history';
 end $test$;
 rollback;

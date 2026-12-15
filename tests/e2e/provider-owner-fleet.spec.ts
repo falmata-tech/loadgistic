@@ -9,7 +9,7 @@ import {localMailpitNumericCode} from './mailpit-helper';
 const expect=baseExpect.configure({timeout:30_000});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-test('Self-Managed Driver can operate a private vehicle and unlocks sharing with that vehicle’s Trust review',async({page,browser},info)=>{
+test('Single Owner Operator can operate private vehicles and unlocks sharing through separate Trust reviews',async({page,browser},info)=>{
  test.setTimeout(420_000);
  page.setDefaultTimeout(20_000);page.setDefaultNavigationTimeout(30_000);
  function boundActions(context:import('playwright-core').BrowserContext){context.setDefaultTimeout(20_000);context.setDefaultNavigationTimeout(30_000);}
@@ -118,7 +118,7 @@ test('Self-Managed Driver can operate a private vehicle and unlocks sharing with
   await checkpoint('SIGNUP_DETAILS');
   const setup=page.getByTestId('provider-details-form');await expect(setup).toBeVisible();owned.ownerId=checked(await service.from('profiles').select('id').eq('email',email).single()).id;manifest();await expect(setup.getByRole('radio')).toHaveCount(3);await setup.getByLabel('Account name',{exact:true}).fill('Provider fleet test');await setup.getByLabel('Transporter profile username',{exact:true}).fill(`provider-owner-${nonce}`);await setup.getByLabel('First name',{exact:true}).fill('Provider');await setup.getByLabel('Last / father name',{exact:true}).fill('Private family');await setup.getByLabel('Account phone',{exact:true}).fill('+251900000011');
   await checkpoint('SIGNUP_DRIVING');
-  await setup.getByRole('radio',{name:/^Self-Managed Driver/}).check();
+  await setup.getByRole('radio',{name:/^Single Owner Operator/}).check();
   await checkpoint('SIGNUP_SUBMIT');await setup.getByRole('button',{name:'Create transporter workspace',exact:true}).click();await expect(page).toHaveURL(/\/app\/home$/);await expect(page.getByTestId('provider-home')).toHaveAttribute('data-view','capacity');
   await expect(page.getByRole('navigation',{name:'Home views'})).toHaveCount(0);
   await checkpoint('SIGNUP_HOME');
@@ -165,7 +165,7 @@ test('Self-Managed Driver can operate a private vehicle and unlocks sharing with
   await checkpoint('FIRST_UNREVIEWED_LIVE');await openOwnTruck(first);await page.getByRole('button',{name:'Go live',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   expect(checked(await service.from('vehicles').select('publication_status').eq('id',first).single()).publication_status).toBe('LIVE');await expect(page.getByLabel('Vehicle verification',{exact:true}).getByText('Vehicle authority not verified',{exact:true})).toBeVisible();
   const sharingState=async (id:string)=>checked(await service.rpc('provider_vehicle_authority_states',{requested_vehicle_ids:[id]}))[0].authority.externallyShareable;
-  expect(await sharingState(first)).toBe(true);
+  expect(await sharingState(first)).toBe(false);
   await openOwnTruck(second);await page.getByRole('button',{name:'Go live',exact:true}).click();await expect(page.locator('.alert.success')).toBeVisible();
   await expect(page.getByText('Private vehicle',{exact:true}).first()).toBeVisible();
   expect(await sharingState(second)).toBe(false);

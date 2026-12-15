@@ -160,14 +160,14 @@ test('fleet refresh validates nested geometry and ignores a different actor befo
 });
 
 test('mobile fleet API includes Dispatch only for exact owners and keeps ordinary assignment reads separate',async()=>{
- let actor=null,maps=0;
+ let actor=null,maps=0,vehicles=[baseVehicle];
  const object=new Proxy(()=>object,{get:()=>()=>object});
  const route=routeHarness('src/app/api/mobile/fleet/route.ts',{
   z:new Proxy({},{get:()=>()=>object}),
   mobileActor:async()=>{if(!actor)throw new Error('AUTH_REQUIRED');return actor;},
   mobileFailure:error=>Response.json({error:error.message},{status:401,headers:{'Cache-Control':'private, no-store'}}),
   mobileJson:data=>Response.json(data,{headers:{'Cache-Control':'private, no-store'}}),
-  getProviderCapacityWorkspace:async()=>({vehicles:[baseVehicle],capacities:[baseCapacity]}),
+  getProviderCapacityWorkspace:async()=>({vehicles,capacities:[baseCapacity]}),
   canManageProviderVehicles,canManageProviderFleet,retiredVehiclePage:async()=>({items:[],page:1,pageCount:1}),
   pendingFleetInvitations:async()=>[],getFleetDriverPage:async()=>({items:[],page:1,pageCount:1}),
   getProviderPublication:async()=>null,VEHICLE_CONFIGURATIONS:[],profileVehicleNumber:value=>value,vehicleConfigurationImage:()=>null,
@@ -183,4 +183,18 @@ test('mobile fleet API includes Dispatch only for exact owners and keeps ordinar
  actor=null;
  assert.equal((await route.GET(new Request('http://localhost:3100/api/mobile/fleet'))).status,401);
  assert.equal(maps,2);
+ const read=async()=>await (await route.GET(new Request('http://localhost:3100/api/mobile/fleet?retiredPage=2'))).json();
+ actor={...independent,provider_operating_model:'SELF_MANAGED_DRIVER'};
+ vehicles=[{...baseVehicle,publication_status:'DRAFT',assigned_driver:null}];
+ let fleet=await read();
+ assert.equal(fleet.singleTruck,true);
+ assert.equal(fleet.canAddTruck,false);
+ assert.equal(fleet.canManage,true);
+ vehicles=[];
+ assert.equal((await read()).canAddTruck,true);
+ actor={...independent,provider_operating_model:'OWNER_OPERATOR'};
+ vehicles=[baseVehicle];
+ fleet=await read();
+ assert.equal(fleet.singleTruck,false);
+ assert.equal(fleet.canAddTruck,true);
 });

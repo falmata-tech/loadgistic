@@ -47,9 +47,9 @@ begin
   (owner_b,'authority-denial-'||owner_b||'@example.test',now(),'{}','{}'),
   (staff_id,'authority-denial-'||staff_id||'@example.test',now(),'{}','{}');
  update public.profiles set role='DRIVER',active=true,drives_truck=false where id in(owner_a,owner_b);
- insert into public.provider_profiles(id,user_id,business_name,handle) values
-  (provider_a,owner_a,'Synthetic authority denial provider A','denial-'||owner_a),
-  (provider_b,owner_b,'Synthetic authority denial provider B','denial-'||owner_b);
+ insert into public.provider_profiles(id,user_id,business_name,handle,transporter_account_type) values
+  (provider_a,owner_a,'Synthetic authority denial provider A','denial-'||owner_a,'OWNER_OPERATOR'),
+  (provider_b,owner_b,'Synthetic authority denial provider B','denial-'||owner_b,'OWNER_OPERATOR');
  perform public.accept_content_policy(owner_a,'2026-10-09');
  perform public.accept_content_policy(owner_b,'2026-10-09');
  -- Staff provisioning can assign existing waiting conversations. Directly seed

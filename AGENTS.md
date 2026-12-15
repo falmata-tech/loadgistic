@@ -21,9 +21,9 @@ the owner explicitly authorizes those simulators again.
 
 Owner decision December 14: require current, vehicle-specific proof of ownership
 or permission to show a Multi Fleet Operator or Single Owner Operator vehicle
-in Discovery or to a partner. A Self-Managed Driver has one designated primary
-vehicle and needs separately verified proof for each additional vehicle. Keep
-internal vehicle management and agreed Tracking available.
+in Discovery or to a partner. A Self-Managed Driver can have one active vehicle,
+including a Draft. They retire it before adding or restoring another. Keep the
+retired records and protect unfinished Tracking during retirement.
 
 Owner decision December 6: transporter national ID, business licence and location
 verification are encouraged and optional. BROKER and enterprise

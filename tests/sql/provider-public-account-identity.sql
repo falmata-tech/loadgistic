@@ -7,12 +7,13 @@ do $test$
 declare actor uuid:=gen_random_uuid();other_actor uuid:=gen_random_uuid();company_actor uuid:=gen_random_uuid();employee uuid:=gen_random_uuid();new_actor uuid:=gen_random_uuid();
  provider uuid:=gen_random_uuid();other_provider uuid:=gen_random_uuid();org uuid:=gen_random_uuid();business uuid;
  old_handle text:='old-'||replace(provider::text,'-','');new_handle text:='chosen-'||replace(provider::text,'-','');private_marker text:='PrivateFather167';
- result jsonb;before_page jsonb;before_profile jsonb;before_provider jsonb;places jsonb;truck uuid;capacity_id uuid;company_truck uuid;company_capacity uuid;signature text;intention uuid;admin_id uuid;deletion uuid;
+ result jsonb;before_page jsonb;before_profile jsonb;before_provider jsonb;places jsonb;truck uuid;capacity_id uuid;company_truck uuid;company_capacity uuid;signature text;intention uuid;admin_id uuid:=gen_random_uuid();deletion uuid;ownership_source uuid;
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
  (actor,'identity167-'||actor||'@example.test',now(),'{}'),(other_actor,'identity167-'||other_actor||'@example.test',now(),'{}'),
  (company_actor,'identity167-'||company_actor||'@example.test',now(),'{}'),(employee,'identity167-'||employee||'@example.test',now(),'{}'),
- (new_actor,'identity167-'||new_actor||'@example.test',now(),'{}');
+ (new_actor,'identity167-'||new_actor||'@example.test',now(),'{}'),(admin_id,'identity167-'||admin_id||'@example.test',now(),'{}');
+ update profiles set active=true,role='ADMIN' where id=admin_id;
  update auth.users set raw_app_meta_data='{"fixture_source":"loadgistic"}' where id in(actor,company_actor);
  update profiles set active=true,role='DRIVER',drives_truck=true,first_name='Aster Hana',last_name=private_marker,full_name='Aster Hana '||private_marker where id=actor;
  update profiles set active=true,role='DRIVER',first_name='Unrelated',last_name=private_marker where id=other_actor;
@@ -81,6 +82,14 @@ begin
  company_truck:=(create_provider_vehicle(company_actor,jsonb_build_object('make','Synthetic company','model','Driver test','plate','CO-'||left(company_actor::text,8),'cargo_configuration','Cargo van','use_basis','OWNED'))->>'id')::uuid;
  perform update_fleet_driver_access(company_actor,jsonb_build_object('driver_user_id',employee,'vehicle_id',company_truck,'can_manage_capacity',true,'can_manage_tracking',true));
  perform set_provider_vehicle_publication(company_actor,company_truck,'LIVE');
+ ownership_source:=submit_managed_verification(company_actor,jsonb_build_object(
+  'subject_type','VEHICLE','subject_id',company_truck,'verification_type','VEHICLE_OWNERSHIP',
+  'document_name','Synthetic company vehicle ownership','storage_path','supabase://verification/verification/identity-'||company_truck||'.pdf',
+  'original_name','synthetic.pdf','mime_type','application/pdf'));
+ perform review_managed_verification(admin_id,ownership_source,'APPROVED','Synthetic company vehicle source reviewed.');
+ perform confirm_provider_vehicle_authority(admin_id,ownership_source,jsonb_build_object(
+  'fact_kind','OWNERSHIP','review_note','Synthetic ownership for the exact employer and vehicle.',
+  'context_revision',managed_provider_authority_review_context(admin_id,array[ownership_source])->0->>'contextRevision'));
  perform accept_content_policy(employee,'2026-10-09');
  company_capacity:=publish_provider_capacity(employee,jsonb_build_object('vehicle_id',company_truck,'status','EMPTY','accepted_loads','BOTH','availability_geometry','ROUTE','location_source','DEVICE_OBSCURED','approximate_lat',(places->0->>'lat')::float8,'approximate_lng',(places->0->>'lng')::float8,'location_precision_km',10,'current_route_places',places,'sharing_mode','PUBLIC'));
  result:=capacity_search_results(jsonb_build_object('q','Beka','provider','highland-'||replace(org::text,'-','')));
@@ -106,8 +115,6 @@ begin
  perform pg_temp.account_assert(not has_table_privilege('anon','public.account_public_handles','SELECT') and not has_table_privilege('authenticated','public.account_public_handles','SELECT'),'BROWSER_HANDLE_REGISTRY');
  -- The new chosen public name is erased through the same existing guarded
  -- lifecycle; reserved aliases cannot resurrect the removed public identity.
- admin_id:=gen_random_uuid();insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values(admin_id,'identity167-'||admin_id||'@example.test',now(),'{}');
- update profiles set active=true,role='ADMIN' where id=admin_id;
  perform pg_temp.account_denied(format('select request_account_deletion(%L)',new_actor),'ACCOUNT_REAUTH_REQUIRED');
  update auth.users set last_sign_in_at=clock_timestamp() where id=new_actor;
  deletion:=(request_account_deletion(new_actor)->>'id')::uuid;
