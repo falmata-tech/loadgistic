@@ -2,7 +2,7 @@ import React from 'react';
 import {emptyDirectoryFilters,type DirectoryFilters,type Point} from './transporter-directory';
 
 export type DirectoryCamera={center:Point;zoom:number};
-type View={drilling?:boolean;clusterKeys?:string[];chosen:string;truckId:string;query:string;list:boolean;filters:DirectoryFilters;camera:DirectoryCamera|null;scroll:number};
+type View={drilling?:boolean;clusterKeys?:string[];groupExpanded?:boolean;chosen:string;truckId:string;query:string;list:boolean;filters:DirectoryFilters;camera:DirectoryCamera|null;scroll:number};
 type Entry={scope:string;view:View;parents:View[]};
 const nativeProfileReturns=new Map<string,Entry>();
 function browserHistory(){
@@ -50,13 +50,26 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
  function select(chosen:string,truckId=''){
   const view=store.entry.view;
   if(view.chosen===chosen&&view.truckId===truckId&&!view.clusterKeys?.length)return;
-  pushView({chosen,truckId,list:false,drilling:false,camera:null,clusterKeys:[],scroll:0});
+  pushView({chosen,truckId,list:false,drilling:false,camera:null,clusterKeys:[],groupExpanded:false,scroll:0});
  }
  function beginClusterZoom(){
-  if(!store.entry.view.drilling)pushView({drilling:true},false);
+  const view=store.entry.view;
+  if(view.clusterKeys?.length)update({clusterKeys:[],groupExpanded:false,drilling:true});
+  else if(!view.drilling)pushView({drilling:true},false);
  }
  function openGroup(clusterKeys:string[],camera?:DirectoryCamera){
-  if(clusterKeys.length)pushView({clusterKeys,list:false,scroll:0,...(camera?{camera}:{})});
+  const {view}=store.entry;
+  const opened=view.clusterKeys;
+  if(!clusterKeys.length||opened?.length===clusterKeys.length&&clusterKeys.every(key=>opened.includes(key)))return;
+  const patch={clusterKeys,groupExpanded:false,list:false,scroll:0,...(camera?{camera}:{})};
+  if(opened?.length&&!view.groupExpanded){
+   const next={...store.entry,view:{...view,...patch}};
+   restore(next);saveEntry(next);
+  }else pushView(patch);
+ }
+ function expandGroup(){
+  const {clusterKeys,groupExpanded}=store.entry.view;
+  if(clusterKeys?.length&&!groupExpanded)pushView({groupExpanded:true,scroll:0},false);
  }
  function restoreParent(index:number,inPlace=false){
   const prev=store.entry,depth=prev.parents.length;
@@ -72,6 +85,9 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
  }
  function back(all=false,inPlace=false){
   return restoreParent(all?0:store.entry.parents.length-1,inPlace);
+ }
+ function closeGroup(inPlace=false){
+  return restoreParent(store.entry.parents.length-(store.entry.view.groupExpanded?2:1),inPlace);
  }
  function backToProvider(chosen:string){
   const {view,parents}=store.entry;
@@ -105,5 +121,5 @@ export function useDirectoryNavigation(handle:string,initialQuery:string,account
   if(keepCheckpointInMemory||!browserHistory())nativeProfileReturns.set(scope,store.entry);
   if(browserHistory())saveEntry(store.entry);
  }
- return {view,restored,update,select,beginClusterZoom,openGroup,back,backToProvider,backTrail,remember,checkpoint,resume};
+ return {view,restored,update,select,beginClusterZoom,openGroup,expandGroup,closeGroup,back,backToProvider,backTrail,remember,checkpoint,resume};
 }

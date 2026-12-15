@@ -217,7 +217,7 @@ test('private cargo photo request goes from a broker’s map to the assigned dri
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Photo staff',full_name:'Photo staff'}).eq('id',owned.staffId));
   for(const id of [owned.ownerId,owned.staffId])checked(await db.rpc('accept_content_policy',{actor_user_id:id,policy_version:'2026-10-09'}));
   const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.ownerId,
-   command:{name:`Photo broker ${nonce}`,handle:`photo-broker-${nonce}`,kind:'SHIPPER'}}));
+   command:{name:`Photo broker ${nonce}`,handle:`photo-broker-${nonce}`,kind:'BROKER'}}));
   owned.workspaceId=workspace.id;manifest();
   await approveLocalBusinessDocuments(db,owned.ownerId,owned.workspaceId);
   const invited=checked(await db.rpc('business_workspace_command',{actor_user_id:owned.ownerId,target_workspace_id:owned.workspaceId,

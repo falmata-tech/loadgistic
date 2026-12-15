@@ -26,7 +26,7 @@ begin
   update profiles set active=true,role='ADMIN' where id=admin_actor;
   insert into support_agent_profiles(user_id,active,available,max_open_conversations,can_manage_support,can_manage_operations)
   values(support_actor,true,true,20,true,false);
-  workspace:=(business_workspace_create(broker,jsonb_build_object('name','Synthetic support broker','handle','support-context-'||left(broker::text,12),'kind','SHIPPER'))->>'id')::uuid;
+  workspace:=(business_workspace_create(broker,jsonb_build_object('name','Synthetic support broker','handle','support-context-'||left(broker::text,12),'kind','BROKER'))->>'id')::uuid;
   perform accept_content_policy(broker,'2026-10-09');
   select array_agg(id order by id) into places from(select id from place_catalog where latitude is not null and longitude is not null order by id limit 2)cities;
   result:=create_tracking_session(broker,jsonb_build_object('workspaceId',workspace,
@@ -39,7 +39,7 @@ begin
   select count(*) into original_count from support_conversations where customer_user_id in(broker,outsider);
   perform pg_temp.expect_unavailable(format('select create_managed_tracking_support_conversation(%L,%L::jsonb,%L,null)',outsider,'{"category":"LOAD_TRACKING","body":"Forged request"}',session_id),'NOT_FOUND');
   if original_count<>(select count(*) from support_conversations where customer_user_id in(broker,outsider)) then raise exception 'FORGED_REQUEST_WROTE_CHAT'; end if;
-  other_workspace:=(business_workspace_create(broker,jsonb_build_object('name','Other synthetic workspace','handle','support-context-other-'||left(broker::text,12),'kind','SHIPPER'))->>'id')::uuid;
+  other_workspace:=(business_workspace_create(broker,jsonb_build_object('name','Other synthetic workspace','handle','support-context-other-'||left(broker::text,12),'kind','BROKER'))->>'id')::uuid;
   if not tracking229_can_read(broker,(select s from tracking_sessions s where s.id=session_id))
     or support_tracking_preview(broker,session_id,null) is not null then raise exception 'WORKSPACE_SELECTION_DID_NOT_SCOPE_CONTEXT'; end if;
   perform pg_temp.expect_unavailable(format('select create_managed_tracking_support_conversation(%L,%L::jsonb,%L,null)',broker,'{"category":"LOAD_TRACKING","body":"Other workspace context"}',session_id),'NOT_FOUND');

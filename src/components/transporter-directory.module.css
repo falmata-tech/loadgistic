@@ -309,16 +309,22 @@
 }
 
 /* Phone maps and result tasks are deliberate alternatives; keep the map mounted. */
-.phoneOnly { display: none; }
-.wideCloseLabel { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.phoneOnly, .clusterPeek { display: none; }
 @container (max-width: 670px) {
  .stage { position: relative; }
  .inspecting .canvas, .groupOpen .canvas { flex: 1; }
  .resultsMode > .canvas { visibility: hidden; }
  .resultsMode > .panel { position: absolute; inset: 0; z-index: 6; max-height: none; border: 0; }
+ .previewingGroup > .panel { display: none; }
+ .clusterPeek { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; padding: 6px 8px; border-block-start: 1px solid var(--line); background: var(--surface); }
+ .clusterPeek strong { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+ .clusterCount { display: grid; place-items: center; min-width: 28px; min-height: 28px; padding-inline: 5px; border-radius: 7px; background: var(--accent-soft); color: var(--blue-ink); font-size: 13px; font-weight: 700; }
+ .clusterPeek > button { flex: 0 0 auto; min-height: 44px; }
+ .clusterPeek > :global(.button) { padding-inline: 8px; }
  .phoneOnly { display: inline; }
- .wideOnly, .wideCloseLabel { display: none; }
+ .wideOnly { display: none; }
  .head .dismiss { display: flex; align-items: center; justify-content: center; width: auto; padding-inline: 10px; gap: 5px; font-size: 12px; }
+ .head .wideOnly { display: none; }
  .panel:not(.expanded):has(.cardHead) { flex: 0 0 auto; }
  .panel:not(.expanded) > .cardBody { display: none; }
  .panel:not(.expanded) .expand { display: flex; align-items: center; justify-content: center; gap: 5px; width: auto; min-width: 68px; padding-inline: 8px; }

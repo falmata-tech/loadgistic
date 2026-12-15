@@ -39,7 +39,7 @@ begin
  update public.capacities set available_percent_reported_at=now()-interval '4 days' where id=signal;
  set local session_replication_role='origin';
  perform pg_temp.check_reminder(public.provider_visibility_snapshot(owner_id)->'items'='[]','unshared truck stays quiet');
- workspace:=(public.business_workspace_create(customer,jsonb_build_object('name','Test shipper','handle','reminder-'||customer,'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(public.business_workspace_create(customer,jsonb_build_object('name','Test shipper','handle','reminder-'||customer,'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=customer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

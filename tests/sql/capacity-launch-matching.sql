@@ -42,7 +42,7 @@ begin
  perform set_provider_vehicle_publication(owner_id,truck_id,'LIVE');
  perform refresh_provider_capacity_location(driver_id,jsonb_build_object('vehicle_id',truck_id,'approximate_lat',41.8781,'approximate_lng',-87.6298,'location_precision_km',20));
  select current_route_points_json into strict route_points from capacities where availability_geometry='ROUTE' and jsonb_array_length(current_route_points_json)>=2 limit 1;
- broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Launch broker','handle','launch-broker-'||substr(broker_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_id,jsonb_build_object('name','Launch broker','handle','launch-broker-'||substr(broker_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -53,7 +53,7 @@ begin
  from unnest(array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS']) doc(kind)
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(broker_workspace)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
- foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign broker','handle','launch-foreign-'||substr(foreign_id::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(business_workspace_create(foreign_id,jsonb_build_object('name','Foreign broker','handle','launch-foreign-'||substr(foreign_id::text,1,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=foreign_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

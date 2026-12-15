@@ -57,7 +57,7 @@ begin
  insert into organization_members(user_id,organization_id,membership_role) values(owner_id,org_id,'OWNER'),(other_owner,other_org,'OWNER');
  insert into company_pages(organization_id,published,base_region_code,contact_phone,show_contact_phone)
  values(org_id,true,'ADDIS_ABABA','+251900000151',true);
- broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','GPS broker','handle','gps-broker-'||left(broker_actor::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ broker_workspace:=(business_workspace_create(broker_actor,jsonb_build_object('name','GPS broker','handle','gps-broker-'||left(broker_actor::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_actor;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

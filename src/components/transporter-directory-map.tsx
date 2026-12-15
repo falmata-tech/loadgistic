@@ -144,7 +144,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  });
  const [providers,setProviders]=React.useState([] as DirectoryProvider[]),[error,setError]=React.useState(false),[busy,setBusy]=React.useState(true),[retry,setRetry]=React.useState(0);
  const nav=useDirectoryNavigation(handle,initialQuery,discoveryWorkspaceKey(discoveryWorkspace)||(signedIn?'signed-in':'visitor'));
- const {chosen,truckId,list,query,filters}=nav.view;
+ const {chosen,truckId,list,query,filters,groupExpanded}=nav.view;
  const setList=(list:boolean)=>nav.update({list}),setQuery=(query:string)=>nav.update({query}),setFilters=(filters:DirectoryFilters)=>nav.update({filters});
  const listScroll=React.useRef(null as HTMLDivElement|null);
  React.useLayoutEffect(()=>{if(listScroll.current)listScroll.current.scrollTop=nav.restored.scroll;},[nav.restored,providers,list]);
@@ -179,6 +179,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  const filterTrigger=React.useRef(null as HTMLButtonElement|null),filterClose=React.useRef(null as HTMLButtonElement|null);
  const filterDialog=React.useRef(null as HTMLDialogElement|null);
  const searchInput=React.useRef(null as HTMLInputElement|null),resultsTrigger=React.useRef(null as HTMLButtonElement|null);
+ const groupListButton=React.useRef(null as HTMLButtonElement|null),groupTitle=React.useRef(null as HTMLElement|null);
  const filterPanel=React.useId(),filterTitle=React.useId();
  const closeFilters=()=>setDraft(null);
  React.useEffect(()=>{
@@ -206,6 +207,10 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  const markers:DirectoryMarker[]=React.useMemo(()=>directoryMarkers(mapPool,provider,truck),[mapPool,provider,truck]),groups:DirectoryMarker[][]=React.useMemo(()=>directoryGroups(markers),[markers]);
  const clusterKeys=nav.view.clusterKeys||[];
  const cluster=markers.filter(m=>clusterKeys.includes(m.key)).sort((a,b)=>a.key.localeCompare(b.key));
+ const groupLabel=t(directoryGroupLabel(cluster,Boolean(provider)));
+ React.useEffect(()=>{
+  if(groupExpanded&&cluster.length)groupTitle.current?.focus({preventScroll:true});
+ },[groupExpanded,cluster.length]);
  const {routes,areas}=provider&&truck?directoryPreferredCoverage(provider,truck):{routes:[],areas:[]};
  const points=[...markers.map(m=>m.point),...[...routes,...areas].flatMap(shape=>shape.map(stop=>stop.point))];
  const frame=points.length?points:provider?.base?[provider.base]:[];
@@ -246,12 +251,13 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
  function chooseTruck(id:string){if(!provider)return;if(id)nav.select(provider.handle,id);else if(!nav.backToProvider(provider.handle))nav.back();}
  function returnToDirectory(){setDraft(null);nav.back(true);}
  function closeCard(){nav.back();}
- function closeChooser(){if(clusterKeys.length)nav.back();else setList(false);requestAnimationFrame(()=>resultsTrigger.current?.focus({preventScroll:true}));}
+ function closeChooser(){if(list)setList(false);else if(clusterKeys.length)nav.closeGroup();requestAnimationFrame(()=>resultsTrigger.current?.focus({preventScroll:true}));}
  const chooserOpen=list||cluster.length>0;
  const inspecting=chooserOpen||Boolean(provider);
  const overview=!handle&&!inspecting;
  const showingResults=list||overview;
- return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={[styles.stage,inspecting?styles.inspecting:'',cluster.length?styles.groupOpen:'',chooserOpen?styles.resultsMode:''].join(' ')}><div className={styles.canvas}>
+ const groupPreview=cluster.length>0&&!groupExpanded&&!list;
+ return <div className={handle?`${styles.workspace} ${styles.embedded}`:styles.workspace} data-testid="transporter-directory"><div className={[styles.stage,inspecting?styles.inspecting:'',cluster.length?styles.groupOpen:'',list||groupExpanded&&cluster.length?styles.resultsMode:'',groupPreview?styles.previewingGroup:''].join(' ')}><div className={styles.canvas}>
   <MapContainer center={[9,39.5]} zoom={5} zoomControl={false} className={styles.map}><BaseMapTiles/><MapZoomControls position="bottomright"/><Camera points={frame} restore={nav.restored.camera} remember={nav.remember}/>
    <DirectoryPins key={provider?.handle||''} onDrill={nav.beginClusterZoom} onExpanded={setHasSeparatePins} groups={groups} activeGroup={cluster} providerKey={provider?.handle} selectedKey={truck?.id||(!handle?provider?.handle:undefined)} onChoose={(group,camera)=>{if(group.length===1)select(group[0].provider,group[0].truck);else nav.openGroup(group.map(m=>m.key),camera);}}/>
    {areas.map((area,i)=><Polygon key={truck?.id+'area'+i} positions={area.map(s=>[s.point[1],s.point[0]])} pathOptions={{...capacityLeafletPaint('regular'),fillOpacity:.12}}/>)}
@@ -282,10 +288,19 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
    </div>
    <footer className={styles.filterActions}><button className="button secondary" type="button" onClick={()=>setDraft(emptyDirectoryFilters)}><Text message="Clear filters"/></button><button type="button" className="button" onClick={()=>{setFilters(draft);closeFilters();}}>{t('Show results')}{!busy&&!error?' ('+draftCount.toLocaleString(locale)+')':''}</button></footer>
   </dialog>}
+  {groupPreview&&<div className={styles.clusterPeek} data-testid="directory-cluster-preview">
+   <span className={styles.clusterCount}>{cluster.length.toLocaleString(locale)}</span>
+   <strong>{groupLabel}</strong>
+   <button ref={groupListButton} type="button" className="button secondary small" onClick={nav.expandGroup}><Text message="View list"/></button>
+   <button type="button" className={styles.dismiss} aria-label={t('Close')} onClick={closeChooser}><X size={18} aria-hidden="true"/></button>
+  </div>}
   {(chooserOpen||overview)&&<section className={[styles.panel,overview?styles.overviewPanel:''].join(' ')} aria-label={t(showingResults?'Find transporters':'Transporter details')}>
    <div className={styles.head}>
-    <strong>{showingResults?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</strong>
-    {!overview&&<button className={styles.dismiss} onClick={closeChooser}><X className={styles.wideOnly} size={18} aria-hidden="true"/><ChevronLeft className={styles.phoneOnly} size={18} aria-hidden="true"/><span className={styles.wideCloseLabel}><Text message="Close"/></span><span className={styles.phoneOnly}><Text message="Back to map"/></span></button>}
+    <strong ref={groupTitle} tabIndex={-1}>{showingResults?t('Find transporters'):groupLabel+(provider?' · '+provider.name:'')}</strong>
+    {!overview&&<><button className={`${styles.dismiss} ${styles.wideOnly}`} onClick={closeChooser} aria-label={t('Close')}><X size={18} aria-hidden="true"/></button><button className={`${styles.dismiss} ${styles.phoneOnly}`} onClick={()=>{
+     if(groupExpanded&&!list){nav.back();requestAnimationFrame(()=>groupListButton.current?.focus({preventScroll:true}));}
+     else closeChooser();
+    }}><ChevronLeft size={18} aria-hidden="true"/><Text message="Back to map"/></button></>}
    </div>
    {showingResults&&<div className={styles.searchField}>
     <Search size={17} aria-hidden="true"/>

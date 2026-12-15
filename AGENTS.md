@@ -7,7 +7,7 @@ values at storage and API boundaries. Test midnight, noon, and overnight trips.
 
 ## Product invariant
 
-Loadgistic helps logistics providers find transporters, see the vehicle space their partners share privately and follow agreed shipments. The acquisition audiences are **Logistics providers** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (self-managed drivers, owner-operators and fleet operators). Keep existing enterprise and recipient account access, relationships and tracking history. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Discover Transporters lists eligible transporters and published profile details. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
+Loadgistic helps logistics providers find transporters, see the vehicle space their partners share privately and follow agreed shipments. The account audiences are **Logistics providers** (freight brokers, forwarders and third-party logistics teams that arrange freight) and **Transporters** (self-managed drivers, owner-operators and fleet operators). Retire standalone enterprise registration and synthetic shipper workspaces. Keep shipment-recipient access, relationships and tracking history. Internal profile roles and old client data shapes still support existing permissions. New logistics registrations require the three approved business documents for network activation, with a licence that covers the freight services the business provides. Keep prior brokerage reviews attached to their original evidence. Discover Transporters lists eligible transporters and published profile details. Dispatch Vehicles uses operator-managed example capacity for signed-out visitors. Transporters choose what they share. Loadgistic does not publish demand or handle transactions.
 
 Owner decision December 8: keep the Capacity and marketplace/profile data
 simulators stopped in hosted production. The related business-sharing, team,
@@ -111,9 +111,13 @@ drivers, business owners and staff, platform Support, platform staff and admins.
   page on return.
 - On phone maps, keep the map as the starting view. Open full results or search
   when requested; selecting a marker shows a compact identity/action preview.
-  Make fuller details an explicit choice. Back restores the map, selection,
+  At the nearest useful zoom, a tap on an overlapping group shows a compact
+  count and a View list action. Keep separated pins where they fit. Make fuller
+  details an explicit choice. Back restores the map, selection,
   camera and committed filters. Keep the wide-screen results pane when useful;
   do not stack its complete contents below a phone map by default.
+- Check that map controls leave marker and cluster targets reachable on a short
+  screen. Preserve the reader's camera on a refresh with unchanged geometry.
 - Use an accessible dialog for one bounded decision, preview, or edit. Keep the
   title and close control reachable, contain keyboard focus, restore it on close,
   and retain unsaved inputs through a recoverable failure. When a dialog opens

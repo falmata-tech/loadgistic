@@ -367,12 +367,27 @@ function fitMarkerTooltip(map:L.Map,{target,tooltip}:L.TooltipEvent){
 }
 
 const MAX_CAPACITY_ZOOM=15;
+type MapControlBounds={left:number;right:number;top:number;bottom:number};
+
+function CapacityClusterChoices({countLabel,width,phone,open,onListOpened,children}:{countLabel:string;width:number;phone:boolean;open:boolean;onListOpened:()=>void;children:React.ReactNode}){
+  const [list,setList]=React.useState(false);
+  React.useEffect(()=>{if(!open)setList(false);},[open]);
+  return <div className="capacity-cluster-picker-content" role="group" aria-label={countLabel} style={{width}}>
+    <strong>{countLabel}</strong>
+    {phone&&!list?<button type="button" className="capacity-cluster-open-list" onClick={event=>{
+      event.stopPropagation();
+      setList(true);
+      requestAnimationFrame(onListOpened);
+    }}><Text message="View list"/></button>:children}
+  </div>;
+}
 
 function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSelect,onDeselect,fleetWorkspace=false}:{fleetWorkspace?:boolean;items:Signal[];examplesDisclosed:boolean;ownSignalIds:Set<string>;selectedId:string|null;onSelect:(id:string)=>void;onDeselect?:()=>void}){
   const {t}=useTranslation();
   const map=useMap();
   const [revision,setRevision]=React.useState(0);
   const [expandedGroup,setExpandedGroup]=React.useState('');
+  const [controlBounds,setControlBounds]=React.useState([] as MapControlBounds[]);
   const openPicker=React.useRef(null as L.Popup|null);
   useMapEvents({
     zoomend:()=>setRevision((value:number)=>value+1),
@@ -392,9 +407,20 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
   const zoom=map.getZoom();
   const pickerMapSize=map.getSize();
   const shortPicker=pickerMapSize.y<260;
+  const phonePicker=pickerMapSize.x<=670;
+  const dockPicker=shortPicker||phonePicker;
   // Leave room for the toolbar, attribution and popup chrome. The scrollable
   // list still shows one full touch target on the shortest map.
   const pickerListHeight=Math.min(136,Math.max(44,pickerMapSize.y-(shortPicker?134:180)));
+  React.useEffect(()=>{
+    const container=map.getContainer(),frame=container.getBoundingClientRect();
+    const surface=container.closest('.public-map-canvas')||container.parentElement;
+    if(!surface)return;
+    const bounds=[...surface.querySelectorAll('.capacity-map-controls button,.leaflet-control-zoom,.leaflet-control-attribution,.public-map-legend summary')]
+      .map(node=>node.getBoundingClientRect()).filter(rect=>rect.width>0&&rect.height>0)
+      .map(rect=>({left:rect.left-frame.left,right:rect.right-frame.left,top:rect.top-frame.top,bottom:rect.bottom-frame.top}));
+    setControlBounds((previous:MapControlBounds[])=>JSON.stringify(previous)===JSON.stringify(bounds)?previous:bounds);
+  });
   type MarkerGroup={key:string;status:'EMPTY'|'PARTIAL'|'FULL'|'OFF_DUTY';memberIds:string[];anchor:{lat:number;lng:number};visualOffset:{x:number;y:number}};
   const clusteredGroups:MarkerGroup[]=React.useMemo(()=>{
     if(selected)return [] as MarkerGroup[];
@@ -417,8 +443,8 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
       const p=map.latLngToContainerPoint([group.anchor.lat,group.anchor.lng]);
       return {key:group.key,status:group.status,point:[p.x,p.y],spread:[group.visualOffset.x,group.visualOffset.y]};
     });
-    return capacityClusterCallouts(records,[frame.x,frame.y]);
-  },[groups,map,revision]);
+    return capacityClusterCallouts(records,[frame.x,frame.y],controlBounds);
+  },[groups,map,revision,controlBounds]);
   const itemById:Map<string,Signal>=React.useMemo(()=>new Map(items.map(item=>[item.id,item])),[items]) as Map<string,Signal>;
   const tooltipopen=(event:L.TooltipEvent)=>fitMarkerTooltip(map,event);
   const singleMarker=(item:Signal,key:string,position:[number,number],visualOffset:[number,number],expanded=0)=>{
@@ -473,7 +499,7 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
       const anchor=map.latLngToContainerPoint(groupPoint);
       const [dx,dy]=callouts.get(group.key)||[0,0];
       const occupied={left:anchor.x+dx-33,right:anchor.x+dx+33,top:anchor.y+dy-33,bottom:anchor.y+dy+33};
-      offsets=clusterExpansionOffsets(screens.map(({x,y})=>[x,y]),viewport,64,[occupied,{left:0,right:viewport[0],top:0,bottom:76}]);
+      offsets=clusterExpansionOffsets(screens.map(({x,y})=>[x,y]),viewport,64,[occupied,...controlBounds]);
     }
     return <React.Fragment key={group.key}>
     {offsets&&groupItems.map((item,index)=>{
@@ -484,17 +510,20 @@ function CapacityMarkers({items,examplesDisclosed,ownSignalIds,selectedId,onSele
     })}
     <Marker position={groupPoint} icon={icon} zIndexOffset={isOwn?1000:0} ref={(marker:L.Marker|null)=>labelCapacityMarker(marker,countLabel)} eventHandlers={{...eventHandlers,tooltipopen}}>
       {expandedGroup!==group.key&&<Tooltip direction="top" className={`capacity-marker-tooltip ${statusClass}`}>{countLabel}</Tooltip>}
-      {next===null?<Popup key={shortPicker?'compact':'anchored'} className={`capacity-cluster-picker ${statusClass}${shortPicker?' short-map':''}`} minWidth={Math.min(220,Math.max(160,pickerMapSize.x-54))} maxWidth={Math.min(280,Math.max(160,pickerMapSize.x-54))} autoPan={!shortPicker} autoPanPaddingTopLeft={L.point(12,76)} autoPanPaddingBottomRight={L.point(12,24)} ref={(popup:L.Popup|null)=>{
-        if(!shortPicker||!popup)return;
+      {next===null?<Popup key={dockPicker?'compact':'anchored'} className={`capacity-cluster-picker ${statusClass}${dockPicker?' short-map':''}`} minWidth={Math.min(220,Math.max(160,pickerMapSize.x-54))} maxWidth={Math.min(280,Math.max(160,pickerMapSize.x-54))} autoPan={!dockPicker} autoPanPaddingTopLeft={L.point(12,76)} autoPanPaddingBottomRight={L.point(12,24)} ref={(popup:L.Popup|null)=>{
+        if(!dockPicker||!popup)return;
         // A short map has room for the chooser below its toolbar. Moving the
         // camera to fit it can remove its own vehicles from the viewport feed.
         const anchor=map.latLngToContainerPoint(groupPoint).add(L.point(icon.options.popupAnchor!));
         popup.options.offset=L.point(pickerMapSize.x/2,pickerMapSize.y-2).subtract(anchor);
       }}>
-        <div className="capacity-cluster-picker-content" role="group" aria-label={countLabel} style={{width:Math.min(194,Math.max(136,pickerMapSize.x-80))}}>
-          <strong>{countLabel}</strong>
-          <div style={{maxHeight:pickerListHeight}}>{groupItems.map((item,index)=><button key={item.id} type="button" onClick={()=>onSelect(item.id)}><img className="capacity-picker-art" src={vehicleConfigurationImage(item.cargo_configuration)} alt=""/>{offsets&&<span className="capacity-map-member-index" aria-hidden="true">{index+1}</span>}<b>{t(item.cargo_configuration||'Vehicle')}</b><small>{item.provider_name}{ownSignalIds.has(item.id)?` · ${t('Your vehicle')}`:''}</small></button>)}</div>
-        </div>
+        <CapacityClusterChoices countLabel={countLabel} width={Math.min(194,Math.max(136,pickerMapSize.x-80))} phone={phonePicker} open={expandedGroup===group.key} onListOpened={()=>{
+          const popup=openPicker.current as L.Popup|null;
+          popup?.update();
+          popup?.getElement()?.querySelector<HTMLButtonElement>('.capacity-cluster-options button')?.focus({preventScroll:true});
+        }}>
+          <div className="capacity-cluster-options" style={{maxHeight:pickerListHeight}}>{groupItems.map((item,index)=><button key={item.id} type="button" onClick={()=>onSelect(item.id)}><img className="capacity-picker-art" src={vehicleConfigurationImage(item.cargo_configuration)} alt=""/>{offsets&&<span className="capacity-map-member-index" aria-hidden="true">{index+1}</span>}<b>{t(item.cargo_configuration||'Vehicle')}</b><small>{item.provider_name}{ownSignalIds.has(item.id)?` · ${t('Your vehicle')}`:''}</small></button>)}</div>
+        </CapacityClusterChoices>
       </Popup>:null}
     </Marker></React.Fragment>;
   })}</>;

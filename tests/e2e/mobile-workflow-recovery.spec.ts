@@ -12,7 +12,7 @@ async function fixture(page: any, initial = true) {
     const actor = await registeredTrackingOwner(db, handle + '@loadgistic.local');
     if (!actor.created)
         throw Error('NEW_SYNTHETIC_ACTOR_REQUIRED');
-    const workspace = initial ? checked(await db.rpc('business_workspace_create', { actor_user_id: actor.id, command: { kind: 'SHIPPER', name: 'Expo second ' + suffix, handle } })) : null;
+    const workspace = initial ? checked(await db.rpc('business_workspace_create', { actor_user_id: actor.id, command: { kind: 'BROKER', name: 'Expo second ' + suffix, handle } })) : null;
     checked(await db.from('profiles').update({first_name:'Expo',last_name:'Owner',full_name:'Expo Owner'}).eq('id',actor.id));
     await expoFixtureLogin(page, actor.email);
     async function cleanup() {

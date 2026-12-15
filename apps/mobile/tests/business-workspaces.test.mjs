@@ -71,9 +71,9 @@ test('customer tabs follow current explicit permissions without fleet/driver aut
  assert.deepEqual(workspaceDestinations(trackingOnly).map(item=>item.href),['/business-tracking','/business-account']);assert.equal(workspaceHome(trackingOnly),'/business-tracking');
  assert.equal(activeDestination('/business-shipment',true,session),'/business-tracking');assert.equal(workspaceCapabilities(session).canManageFleet,false);assert.equal(workspaceCapabilities(session).drivesTruck,false);
 });
-test('shipper/broker Account groups workspace and personal work without widening role actions',()=>{
+test('business Account groups workspace and personal work without widening role actions',()=>{
  const owner=businessAccountGroups({team:true,owner:true});
- assert.deepEqual(owner.map(group=>group.title),['Shipper / broker workspace','Your account']);
+ assert.deepEqual(owner.map(group=>group.title),['Business workspace','Your account']);
  assert.deepEqual(owner[0].actions.map(action=>action.id),['TEAM','DETAILS','DOCUMENTS','SWITCH']);
  assert.deepEqual(owner[1].actions.map(action=>action.id),['PERSONAL','SECURITY','SUPPORT']);
  assert.equal(owner[1].signOut,true);

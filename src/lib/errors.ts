@@ -11,7 +11,7 @@ const messages: Record<string,string> = {
   TRACKING_MODE_LOCKED:'The agreed tracking mode cannot be changed.',
   VEHICLE_TRACKING_REVIEW_HOLD:'This vehicle is under review. You can continue active shipments. Contact Loadgistic Support before starting new work.',
   TRACKING_OWNER_SHARES_ACCESS:'Choose one registered shipment owner. Share guest access using a separate link and code.',
-  TRACKING_REGISTERED_OWNER_REQUIRED:'Choose an existing shipper or broker account as the shipment owner.',
+  TRACKING_REGISTERED_OWNER_REQUIRED:'Choose an existing account for the shipment owner.',
   TRACKING_EMAIL_SHARING_RETIRED:'Share a Tracking link and its separate code instead of adding guest emails.',
   TRACKING_LINK_REQUIRED:'Open the shipment’s current tracking link and enter its code.',
   TRACKING_OWNER_APPROVAL_REQUIRED:'The shipment owner must approve unloading before this shipment can finish.',

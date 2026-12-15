@@ -136,7 +136,7 @@ export function BusinessAccount({initial,name,email,firstName,lastName,phone,exa
    <div className={styles.accountIdentity}>
     <span className={styles.accountMark}><Building2 aria-hidden="true"/></span>
     <div>
-     <span className={styles.accountKind}><Text message={workspace.kind==='BROKER'?'Logistics provider':workspace.kind==='SHIPPER'?'Enterprise':'Receiver'}/></span>
+     <span className={styles.accountKind}><Text message={workspace.kind==='BROKER'?'Logistics provider':workspace.kind==='SHIPPER'?'Business workspace':'Receiver'}/></span>
      <h2>{workspace.name}</h2>
      <div className={styles.accountFacts}>
       <span>@{workspace.handle}</span>

@@ -44,7 +44,7 @@ begin
  perform public.publish_provider_capacity(owner_id,jsonb_build_object('vehicle_id',first_vehicle,'status','EMPTY','visibility','PRIVATE','sharing_mode','PRIVATE','availability_geometry','ROUTE','accepted_loads','FTL',
   'current_route_places',jsonb_build_array(jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
- workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+ workspace_id:=(public.business_workspace_create(buyer_id,jsonb_build_object('name','Account first buyer','handle','account-first-buyer-'||substr(buyer_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

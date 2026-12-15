@@ -1,8 +1,8 @@
 ---
 id: FEAT-ENT-001
-title: Shipper and broker workspaces for shared capacity and shipment coordination
+title: Logistics provider workspaces for shared capacity and shipment coordination
 related_ids: [BASE-FE-001, BASE-BE-001, BASE-DEP-001, FEAT-IAM-001, FEAT-APP-001, FEAT-FLT-001, FEAT-CAP-001, FEAT-SHR-001, FEAT-TRK-001, FEAT-GPS-001, FEAT-SUP-001, FEAT-TRQ-001, FEAT-BIL-001, FEAT-ADM-001, FEAT-MOB-001, FEAT-UIX-001, FEAT-PLY-001, FEAT-VER-001]
-problem: Brokers and shippers need a team workspace over explicitly shared Capacity and Tracking, while individuals retain free email access and Loadgistic software operations stay separate from its brokerage activity.
+problem: Logistics providers need a team workspace over explicitly shared Capacity and Tracking. Customers need individual access to shipments shared with them.
 behavior: The backed-up October18 local preview retains Marketplace and My workspace, adds workspace-scoped business teams, retires platform transport-arrangement chat and special Loadgistic access, and separates shipment route/status access from explicitly granted truck-location access. Commercial entitlements remain planned and disabled; hosted rollout is not claimed.
 contracts: [SelectedWorkspaceContext, BusinessMembership, BusinessInvitation, BusinessCapacityGrant, ShipmentViewerInvitation, ShipmentLocationGrant, ShipmentLocationProjection, WorkspaceEntitlement, BrokerageRetirement]
 observability: [workspace_membership_audit, private_share_audit, tracking_viewer_audit, tracking_location_grant_audit, denied_workspace_access, retired_brokerage_denial, commercial_entitlement_outcome]
@@ -17,9 +17,10 @@ New registration offers one logistics workspace for businesses that arrange
 freight for clients, including freight brokers, forwarders and 3PLs. Web and
 Android submit `LOGISTICS_PROVIDER` through the authenticated, consent-gated
 business creation endpoint. Legacy broker clients can still submit `BROKER`.
-An old client's new enterprise creation receives a corrective response. Existing
-enterprise workspace selection, invitations, grants, approved documents and
-agreed Tracking continue to use their saved authority.
+Migration 350 also rejects new standalone enterprise and receiver workspaces at
+the database command boundary. Legacy records retain their saved authority
+until a scoped retirement. Individual shipment recipients can still follow
+shipments shared with them.
 
 Migration 349 atomically records a private registration marker for the new
 workspace. The legacy dispatch `kind` and summary shape stay compatible with

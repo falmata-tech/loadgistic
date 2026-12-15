@@ -4441,5 +4441,16 @@
   "Business result pages": "Bogagga natiijooyinka ganacsiyada",
   "Business workspaces": "Goobaha shaqo ee ganacsiyada",
   "Only connected businesses can see these vehicle updates.": "Ganacsiyada aad isku xidhan tihiin oo keliya ayaa arki kara xogta cusub ee gaadhigan.",
-  "Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers.": "Maamul gaadiidkaaga iyo darawalladaada. Booska bannaan la wadaag adeeg bixiyeyaasha loojistikada ee aad doorato, lana soco shixnadaha aad macaamiishaada ku heshiiseen."
+  "Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers.": "Maamul gaadiidkaaga iyo darawalladaada. Booska bannaan la wadaag adeeg bixiyeyaasha loojistikada ee aad doorato, lana soco shixnadaha aad macaamiishaada ku heshiiseen.",
+  "View list": "Eeg liiska",
+  "Business licence review guidance is unavailable. Refresh and try again.": "Tilmaamaha dib u eegista shatiga ganacsiga lama heli karo. Dib u cusboonaysii oo mar kale isku day.",
+  "Open a transporter or logistics workspace you have access to.": "Fur goobta shaqada gaadiidleyda ama adeeg-bixiyaha saadka ee aad geli karto.",
+  "Share with a logistics provider in Manage partners.": "Adeeg-bixiyaha saadka kula wadaag qaybta Maamul shuraakada.",
+  "Business account": "Akoonka ganacsiga",
+  "Email capacity sharing has ended. Share with a logistics provider in Manage partners.": "Wadaagista xogta booska xamuulka ee iimaylka way dhammaatay. Adeeg-bixiyaha saadka kula wadaag qaybta Maamul shuraakada.",
+  "Choose an existing account for the shipment owner.": "Dooro akoon jira oo loogu talagalay cidda rarka maamusha.",
+  "This account cannot access a logistics workspace.": "Akoonkani ma geli karo goob shaqo oo saadka ah.",
+  "The shipment owner must add the receiver’s name and phone number first.": "Cidda rarka maamusha waa inay marka hore gelisaa magaca iyo lambarka taleefanka qaataha.",
+  "Logistics providers who connect with this fleet will appear here.": "Adeeg-bixiyeyaasha saadka ee ku xirma kooxdan gaadiidka halkan ayay ka muuqan doonaan.",
+  "No workspace available for sharing.": "Ma jiro goob shaqo oo la wadaagi karo."
 }

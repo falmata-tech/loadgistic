@@ -1,33 +1,62 @@
--- Local exercise of customer and transporter entry points. Never run on hosted accounts.
+-- Local exercise of logistics-provider and transporter entry points. Never run on hosted accounts.
 create temporary table example_workspaces (kind text primary key, actor uuid, workspace uuid) on commit drop;
 create temporary table example_assets (key text primary key, value jsonb) on commit drop;
 insert into example_assets select key,value from jsonb_each(current_setting('loadgistic.example_assets')::jsonb);
 
 do $workspaces$
 declare k text; actor uuid; workspace uuid; reviewer uuid; fixture_handle text; verification uuid; document_type text; asset_key text;
+  logistics_registration boolean:=to_regprocedure('public.logistics_workspace_create(uuid,jsonb)') is not null;
 begin
+  if logistics_registration is distinct from (to_regclass('loadgistic_identity.logistics_provider_registrations') is not null)
+    then raise exception 'LOCAL_EXAMPLE_LOGISTICS_SCHEMA_INCOMPLETE';end if;
   select id into strict reviewer from auth.users where raw_app_meta_data->>'fixture_source'='loadgistic'
     and raw_user_meta_data->>'fixture_key'='user-admin' and email='admin@loadgistic.local' and deleted_at is null;
   foreach k in array array['broker','enterprise'] loop
     select id into strict actor from auth.users where email='network-'||k||'@loadgistic.local' and deleted_at is null
+      and email_confirmed_at is not null and (banned_until is null or banned_until<=now())
       and raw_app_meta_data->>'fixture_source'='loadgistic' and raw_app_meta_data->>'local_example_role'=k;
     update public.profiles set role='SHIPPER',active=true,first_name='Network',last_name=initcap(k)
       where id=actor and (role::text='SHIPPER' or not active) and (not active or first_name is null or role::text<>'SHIPPER');
     perform public.accept_content_policy(actor,'2026-10-09');
     fixture_handle:='example-network-'||k;
-    select w.id into workspace from public.business_workspaces w where w.handle=fixture_handle;
+    select w.id into workspace from public.business_workspaces w where w.handle=fixture_handle for update;
     if workspace is null then
-      workspace:=(public.business_workspace_create(actor,jsonb_build_object('name',case k when 'broker' then 'Corridor Freight Brokerage' else 'Regional Distribution Team' end,
-        'kind',case k when 'broker' then 'BROKER' else 'SHIPPER' end,'handle',fixture_handle))->>'id')::uuid;
+      if k='enterprise' and logistics_registration then
+        workspace:=(public.logistics_workspace_create(actor,jsonb_build_object('name','Regional Logistics Services',
+          'kind','LOGISTICS_PROVIDER','handle',fixture_handle))->>'id')::uuid;
+      else
+        -- Keep the local seed runnable on 345–348, before the additive 349 command.
+        workspace:=(public.business_workspace_create(actor,jsonb_build_object('name',case k when 'broker' then 'Corridor Freight Brokerage' else 'Regional Distribution Team' end,
+          'kind',case k when 'broker' then 'BROKER' else 'SHIPPER' end,'handle',fixture_handle))->>'id')::uuid;
+      end if;
     end if;
-    if not exists(select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.user_id=actor and m.active and m.role='OWNER') or exists(
+    if not exists(select 1 from public.business_workspaces w where w.id=workspace and w.handle=fixture_handle and w.active)
+      or not exists(select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.user_id=actor and m.active and m.role='OWNER') or exists(
       select 1 from public.business_workspace_members m where m.workspace_id=workspace and m.active and m.user_id<>actor)
       then raise exception 'LOCAL_EXAMPLE_WORKSPACE_MISMATCH %',k;end if;
+    if k='enterprise' and logistics_registration then
+      -- This stable fixture key/email is retained for local testers, not a new
+      -- enterprise acquisition persona. Only its exact trusted local workspace
+      -- can move one way; do not recreate memberships, grants or saved Tracking.
+      if exists(select 1 from public.business_workspaces w where w.id=workspace and w.kind='SHIPPER')
+        and not exists(select 1 from loadgistic_identity.logistics_provider_registrations r where r.workspace_id=workspace) then
+        update public.business_workspaces set kind='BROKER'
+          where id=workspace and handle='example-network-enterprise' and kind='SHIPPER';
+        if not found then raise exception 'LOCAL_EXAMPLE_LOGISTICS_SCOPE_CHANGED';end if;
+        insert into loadgistic_identity.logistics_provider_registrations(workspace_id) values(workspace);
+      end if;
+      if not exists(select 1 from public.business_workspaces w
+        join loadgistic_identity.logistics_provider_registrations r on r.workspace_id=w.id
+        where w.id=workspace and w.kind='BROKER' and w.handle='example-network-enterprise')
+        then raise exception 'LOCAL_EXAMPLE_LOGISTICS_REGISTRATION_MISMATCH';end if;
+    end if;
     foreach document_type in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
       if not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge
           where badge->>'type'=document_type and(badge->>'verified')::boolean) then
         asset_key:=case document_type when 'IDENTITY' then 'owner-id' when 'BUSINESS_ADDRESS' then 'business-location'
-          else case k when 'broker' then 'licence' else 'enterprise-licence' end end;
+          -- 349 changes the licence fingerprint, so the normal reviewer below
+          -- approves new current evidence without changing old documents/assets.
+          else case when k='broker' or logistics_registration then 'licence' else 'enterprise-licence' end end;
         verification:=public.submit_managed_verification(actor,jsonb_build_object('subject_type','BUSINESS_WORKSPACE','subject_id',workspace,
           'verification_type',document_type,'document_name','Fictional '||document_type||' for local demonstration',
           'storage_path',(select value->>'reference' from example_assets where key=asset_key),'original_name','Example-'||asset_key||'.jpg','mime_type','image/jpeg','expires_on',current_date+365));

@@ -82,7 +82,7 @@ begin
  if public.directory_account_summary('PROVIDER_PROFILE',profile_id) is not null then raise exception 'OPERATIONAL_DIRECTORY_SCOPE_EXPANDED';end if;
  insert into auth.users(id,email,email_confirmed_at) values(buyer,'directory-basic-'||buyer||'@example.invalid',now());
  update public.profiles set active=true,role='SHIPPER' where id=buyer;
- buyer_workspace:=(public.business_workspace_create(buyer,jsonb_build_object('name','Directory test enterprise','handle','directory-basic-'||buyer,'kind','SHIPPER'))->>'id')::uuid;
+ buyer_workspace:=(public.business_workspace_create(buyer,jsonb_build_object('name','Directory test enterprise','handle','directory-basic-'||buyer,'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

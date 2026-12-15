@@ -295,7 +295,9 @@ test('public entry makes capacity immediately usable without an account',async({
       await page.waitForTimeout(180);
       const picker=page.locator('.capacity-cluster-picker:visible');
       if(await picker.count()){
-        await picker.getByRole('button').first().click();
+        const preview=picker.getByRole('button',{name:'View list',exact:true});
+        if(await preview.isVisible())await preview.click();
+        await picker.locator('.capacity-cluster-options button').first().click();
         selectedFromCluster=true;
         break;
       }

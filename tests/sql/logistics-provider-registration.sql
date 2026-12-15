@@ -71,7 +71,15 @@ begin
  legacy_broker:=(public.business_workspace_create(owner_id,jsonb_build_object(
    'name','Synthetic legacy broker','handle','broker349-'||token,'kind','BROKER','cityPlaceRef',city_ref))->>'id')::uuid;
  enterprise:=(public.business_workspace_create(owner_id,jsonb_build_object(
-   'name','Synthetic enterprise','handle','enterprise349-'||token,'kind','SHIPPER','cityPlaceRef',city_ref))->>'id')::uuid;
+   'name','Synthetic enterprise','handle','enterprise349-'||token,'kind','BROKER','cityPlaceRef',city_ref))->>'id')::uuid;
+ -- Model an enterprise retained from before 350 inside this rollback only.
+ -- New application registration cannot choose this kind. Keep its historical
+ -- access and licence-identity assertions below rather than converting it.
+ update public.business_workspaces set kind='SHIPPER'
+ where id=enterprise and handle='enterprise349-'||token
+  and exists(select 1 from public.business_workspace_members
+   where workspace_id=enterprise and user_id=owner_id and role='OWNER');
+ if not found then raise exception 'LEGACY_ENTERPRISE_FIXTURE_SCOPE_CHANGED';end if;
  select count(*) into workspace_total from public.business_workspaces;
  select count(*) into marker_total from loadgistic_identity.logistics_provider_registrations;
  command:=jsonb_build_object('name','Synthetic logistics provider','handle','logistics349-'||token,

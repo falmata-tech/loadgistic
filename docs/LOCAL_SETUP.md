@@ -261,7 +261,7 @@ while ordinary accounts' detailed capacity stays within private dispatch permiss
 
 For populated private networks, sign in locally as `network-broker@loadgistic.local`
 or `network-enterprise@loadgistic.local`. The broker sees Sheger F0102 and
-Fikru O05. The enterprise sees Sheger F0106 and F0108. F0102 has a cargo-space
+Fikru O05. The second logistics workspace sees Sheger F0106 and F0108. F0102 has a cargo-space
 photo for its current route only. Other scenarios cover no current-route photo,
 an unknown future estimate and fully reserved future space. Planned routes do
 not carry cargo-space photos. A new customer workspace

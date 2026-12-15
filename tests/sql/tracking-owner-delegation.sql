@@ -64,7 +64,7 @@ begin
  perform pg_temp.tracking_assert(provider_guest_tracking_for_recipient(shipment,owner_digest)->'current_location'->>'location_source'='DEVICE_OBSCURED','OWNER_PHONE_TRACKING_CHANGED_TO_MANUAL');
 
  business:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic cargo team','handle','share-team-'||substr(customer::text,1,12),'kind','BROKER'))->>'id')::uuid;
- other_business:=(business_workspace_create(foreign_actor,jsonb_build_object('name','Synthetic other team','handle','other-team-'||substr(foreign_actor::text,1,12),'kind','SHIPPER'))->>'id')::uuid;
+ other_business:=(business_workspace_create(foreign_actor,jsonb_build_object('name','Synthetic other team','handle','other-team-'||substr(foreign_actor::text,1,12),'kind','BROKER'))->>'id')::uuid;
  foreach uid in array array[staff,administrator] loop
   select version into business_version from business_workspaces where id=business;
   result:=business_workspace_command(customer,business,jsonb_build_object('action','INVITE','expectedVersion',business_version,

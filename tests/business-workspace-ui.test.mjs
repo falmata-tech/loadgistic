@@ -318,7 +318,7 @@ test('shipper/broker document tasks preserve private review and expose history a
  assert.match(native,/canManage/);assert.match(native,/data\.subjects\[0\]\?\.allowedTypes/);assert.match(native,/<PrivateFile /);
 });
 
-test('demand-side labels distinguish Shippers/brokers from receivers across navigation and admin records',()=>{
+test('business account labels use Logistics provider for new accounts and retain distinct recipient records',()=>{
  const choice=readFileSync('src/components/business-workspace-choice.tsx','utf8');
  const navigation=readFileSync('src/components/site-navigation.ts','utf8');
  const account=readFileSync('src/components/business-account.tsx','utf8');
@@ -332,9 +332,9 @@ test('demand-side labels distinguish Shippers/brokers from receivers across navi
  assert.match(navigation,/href:'\/app\/network',label:'Manage partners'/);
  assert.match(account,/message="Workspace details"/);
  assert.match(admin,/label:'Workspaces'/);
- assert.match(admin,/type==='ENTERPRISE_SHIPPER'\)return 'Shipper \/ broker workspace'/);
+ assert.match(admin,/type==='ENTERPRISE_SHIPPER'\)return 'Business workspace'/);
  assert.match(admin,/type==='ENTERPRISE_RECEIVER'\)return 'Receiver workspace'/);
- assert.match(adminDetail,/record\.type==='ENTERPRISE_SHIPPER'\?'Shipper \/ broker workspace'/);
+ assert.match(adminDetail,/record\.type==='ENTERPRISE_SHIPPER'\?'Business workspace'/);
  assert.match(adminDetail,/record\.type==='ENTERPRISE_RECEIVER'\?'Receiver workspace'/);
  assert.match(documents,/message=\{user\.organization_id\?'Workspace documents'/);
  assert.match(vehicleDetails,/label="Driver documents"/);
@@ -346,7 +346,7 @@ test('demand-side labels distinguish Shippers/brokers from receivers across navi
 
 test('renaming the shipment owner link keeps the existing Accept and Express interest actions',()=>{
  const card=readFileSync('src/components/load-board-card.tsx','utf8');
- assert.match(card,/<Text message="Shipper \/ broker"\/>/);
+ assert.match(card,/<Text message="Shipment owner"\/>/);
  assert.match(card,/canNegotiate&&pendingDirectRequest\?<form action=\{`\/api\/shipments\/\$\{load\.id\}\/accept`\}/);
  assert.match(card,/:canNegotiate&&!load\.interested\?<form action=\{`\/api\/shipments\/\$\{load\.id\}\/interest`\}/);
  assert.match(card,/<Text message="Accept"\/>/);

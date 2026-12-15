@@ -16,6 +16,7 @@ import {DirectoryMarkerArt} from './directory-marker-art';
 import {useDirectoryNavigation} from '../../../../src/lib/use-directory-navigation';
 import {browserDiscoveryExampleVisibility,discoveryExampleVisibilityKey,useDiscoveryExampleVisibility} from '../../../../src/lib/use-discovery-example-visibility';
 import {DirectoryCard} from './transporter-directory-card';
+import {MapClusterPeek} from './map-cluster-peek';
 import {MapFilterSheet} from './map-filter-sheet';
 import {apiOrigin} from '../api/http';
 import {useLanguage} from '../localization/provider';
@@ -57,7 +58,7 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
  const [rows,setRows]=useState<DirectoryProvider[]>([]),[state,setState]=useState('loading');
  const retryLoad=useRef<(()=>void)|null>(null);
  const nav=useDirectoryNavigation(handle,initialQuery,discoveryWorkspaceKey(discoveryWorkspace)||(signedIn?'signed-in':'visitor'),!signedIn);
- const {chosen,truckId,list,query,filters}=nav.view, resume=nav.resume;
+ const {chosen,truckId,list,query,filters,groupExpanded}=nav.view, resume=nav.resume;
  const setList=(list:boolean)=>nav.update({list}),setQuery=(query:string)=>nav.update({query}),setFilters=(filters:DirectoryFilters)=>nav.update({filters});
  const listScroll=useRef<ScrollView>(null);
  useEffect(()=>{listScroll.current?.scrollTo({y:nav.restored.scroll,animated:false});},[nav.restored,rows,list]);
@@ -230,7 +231,14 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
  // the directory. The visible breadcrumbs restore map state directly.
  function returnToDirectory(){setDraft(null);nav.back(true,Platform.OS==='web');}
  function closeCard(){nav.back(false,Platform.OS==='web');}
- function closeChooser(){if(cluster.length)nav.back();else setList(false);requestAnimationFrame(()=>resultsTrigger.current?.focus());}
+ function closeChooser(){
+  if(!list&&cluster.length){
+   if(wide)nav.closeGroup(Platform.OS==='web');else nav.back(false,Platform.OS==='web');
+   return;
+  }
+  setList(false);
+  requestAnimationFrame(()=>resultsTrigger.current?.focus());
+ }
  useFocusEffect(useCallback(()=>{
   const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
    if(filterOpen){closeFilters();return true;}
@@ -242,7 +250,10 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   return ()=>subscription.remove();
  },[filterOpen,closeFilters,cluster.length,list,nav]));
  const resultsOpen=list||wide&&!handle&&!provider&&!cluster.length;
- const focusedResults=!wide&&(resultsOpen||cluster.length>0);
+ const groupTitle=cluster.length?t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:''):'';
+ const groupListOpen=Boolean(cluster.length&&(wide||groupExpanded));
+ const groupPeekOpen=Boolean(cluster.length&&!groupListOpen&&!resultsOpen);
+ const focusedResults=!wide&&(resultsOpen||groupListOpen);
  useEffect(()=>{
   if(Platform.OS!=='web')return;
   const element=canvasRef.current as unknown as HTMLElement|null;
@@ -277,6 +288,9 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
   {state==='ready'&&pool.length>0&&!mapPool.length&&!resultsOpen&&<View style={s.notice}><Text>{t('No accounts match this search.')}</Text>{button(t('Clear filters'),()=>setFilters(emptyDirectoryFilters))}</View>}
   {state==='loading'?<MapLoadingBar label="Loading map"/>:
    (state==='error'||!pool.length)&&<View style={s.notice}><Text accessibilityLiveRegion="polite">{t(state==='error'?'Could not load transporters.':'No transporters are listed here yet.')}</Text>{state==='error'&&<>{rows.length>0&&<Text style={s.detail}>{t('Showing previous results.')}</Text>}<Pressable accessibilityRole="button" style={s.row} onPress={()=>retryLoad.current?.()}><Text style={s.link}>{t('Retry')}</Text></Pressable></>}</View>}
+  {groupPeekOpen&&<MapClusterPeek title={groupTitle} count={cluster.length}
+   bottom={showZoom?zoomBottomInset+(compactZoom?zoomButtonSize+2:zoomButtonSize*2+2)+toolbarGap:20}
+   onOpen={nav.expandGroup} onClose={()=>nav.closeGroup(Platform.OS==='web')}/>}
   </View>
   {draft&&<MapFilterSheet title="Filters" closeLabel="Close" onClose={closeFilters} testID="directory-filters" backdropTestID="directory-filter-backdrop">
    <ScrollView style={s.filterBody} contentContainerStyle={s.paneContent} keyboardShouldPersistTaps="handled">
@@ -287,8 +301,8 @@ function DirectoryWorkspace({handle='',signedIn=false,initialQuery='',discoveryW
    </ScrollView>
    <View style={s.paneFooter}><Pressable accessibilityRole="button" onPress={()=>{setDraft(emptyDirectoryFilters);setField(null);}} style={s.clearFilters}><Text style={s.clearLabel}>{t('Clear filters')}</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{nav.update({filters:draft,clusterKeys:[]});closeFilters();}} style={s.applyFilters}><Text style={s.applyLabel}>{t('Show results')}{state==='ready'?' ('+draftCount.toLocaleString(locale)+')':''}</Text></Pressable></View>
   </MapFilterSheet>}
-  {(resultsOpen||cluster.length>0)&&<View style={paneStyle}>
-   <View style={s.head}><Text accessibilityRole="header" style={s.title}>{resultsOpen?t('Find transporters'):t(directoryGroupLabel(cluster,Boolean(provider)))+(provider?' · '+provider.name:'')}</Text>{wide&&resultsOpen?filtersButton:<Pressable accessibilityRole="button" accessibilityLabel={t(wide?'Close':'Back to map')} onPress={closeChooser} style={({pressed})=>[s.row,pressed&&s.pressed]}><View style={s.choiceText}><Text style={s.link}>{t(wide?'Close':'Back to map')}</Text></View></Pressable>}</View>
+  {(resultsOpen||groupListOpen)&&<View style={paneStyle}>
+   <View style={s.head}><Text accessibilityRole="header" style={s.title}>{resultsOpen?t('Find transporters'):groupTitle}</Text>{wide&&resultsOpen?filtersButton:<Pressable accessibilityRole="button" accessibilityLabel={t(wide?'Close':'Back to map')} onPress={closeChooser} style={({pressed})=>[s.row,pressed&&s.pressed]}><View style={s.choiceText}><Text style={s.link}>{t(wide?'Close':'Back to map')}</Text></View></Pressable>}</View>
    {resultsOpen&&<View style={s.search}><AppIcon name="search" size={17} color={palette.muted}/><TextInput ref={search} accessibilityLabel={t('Search transporters')} placeholder={t('Name, @username, city or vehicle type')} placeholderTextColor={palette.muted} value={query} onChangeText={setQuery} style={s.input}/></View>}
    <ScrollView ref={listScroll} style={s.paneBody} contentContainerStyle={s.paneContent} scrollEventThrottle={100} onScroll={e=>{nav.remember({scroll:e.nativeEvent.contentOffset.y});}} keyboardShouldPersistTaps="handled">{resultsOpen?<>{visible.map(p=>button(p.name,()=>select(p),p.handle,directoryEntryArt(p),directoryResultDetail(p,t(directoryProviderKind(p)))))}{!visible.length&&state==='loading'?<LoadingSkeleton layout="list" accessibilityLabel="Loading map"/>:!visible.length&&<View><Text style={s.detail}>{t(state==='error'&&!rows.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.')}</Text>
     {state!=='loading'&&pool.length>0&&(query?<Pressable accessibilityRole="button" onPress={()=>{setQuery('');search.current?.focus();}} style={s.row}><Text style={s.link}>{t('Clear search')}</Text></Pressable>:count>0?button(t('Clear filters'),()=>setFilters(emptyDirectoryFilters)):null)}

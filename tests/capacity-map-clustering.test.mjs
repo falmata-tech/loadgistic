@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildCapacityMarkerGroups,
+  buildFleetCapacityMarkerGroups,
   capacityClusterCellSize,
   MAX_CLUSTER_MEMBERS,
   MAX_VISUAL_OFFSET_PX
@@ -71,8 +72,67 @@ test('opposite statuses remain separated across a screen-cell boundary',()=>{
   assert.ok(groups.every(group=>Math.hypot(group.visualOffset.x,group.visualOffset.y)<=MAX_VISUAL_OFFSET_PX));
 });
 
-test('overflow groups at one anchor receive distinct stable positions',()=>{
-  const entries=Array.from({length:12},(_,index)=>marker(`partial-${String(index).padStart(2,'0')}`,'PARTIAL',700,700));
+test('truly coincident overflow opens one accurate chooser instead of overlapping counted markers',async()=>{
+  const {clusterZoom}=await import('../src/lib/map-cluster-expansion.js');
+  const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
+  for(const count of [12,120]){
+    const entries=Array.from({length:count},(_,index)=>marker(`partial-${String(index).padStart(3,'0')}`,'PARTIAL',700,700));
+    const groups=buildCapacityMarkerGroups(entries,15);
+    assert.equal(groups.length,1);
+    assert.equal(groups[0].memberIds.length,count);
+    assert.deepEqual(groups[0].memberIds,entries.map(row=>row.id));
+    assert.deepEqual(groups[0].anchor,{lat:entries[0].lat,lng:entries[0].lng});
+    assert.deepEqual(groups[0].projectedAnchor,{x:700,y:700});
+    assert.equal(clusterZoom(15,20,{points:entries.map(({x,y})=>[x,y]),viewport:[320,520],separation:88}),null);
+    const offsets=capacityClusterCallouts(groups.map(g=>({key:g.key,status:g.status,point:[160,220],spread:[g.visualOffset.x,g.visualOffset.y]})),[320,520]);
+    assert.equal(offsets.size,1);
+    assert.deepEqual(buildCapacityMarkerGroups([...entries].reverse(),15),groups);
+  }
+});
+
+test('coincident overflow does not merge statuses, nearby coordinates or caller-owned scopes',()=>{
+  const entries=['EMPTY','PARTIAL','FULL'].flatMap(status=>Array.from({length:120},(_,i)=>marker(`${status}-${String(i).padStart(3,'0')}`,status,700,700)));
+  const groups=buildCapacityMarkerGroups(entries,15);
+  assert.equal(groups.length,3);
+  for(const group of groups){
+    assert.equal(group.memberIds.length,120);
+    assert.ok(group.memberIds.every(id=>id.startsWith(group.status+'-')));
+  }
+  assert.equal(new Set(groups.map(group=>JSON.stringify(group.visualOffset))).size,3);
+  assert.deepEqual(buildCapacityMarkerGroups([...entries].reverse(),15),groups);
+  const owned=entries.filter(row=>row.status==='EMPTY'),partner=owned.map(row=>({...row,id:'partner-'+row.id}));
+  assert.ok(buildCapacityMarkerGroups(owned,15)[0].memberIds.every(id=>!id.startsWith('partner-')));
+  assert.ok(buildCapacityMarkerGroups(partner,15)[0].memberIds.every(id=>id.startsWith('partner-')));
+  const fleet=buildFleetCapacityMarkerGroups([
+    ...entries.filter(row=>row.status==='FULL'),
+    ...owned.map(row=>({...row,id:'off-duty-'+row.id,status:'OFF_DUTY'})),
+  ],15);
+  assert.deepEqual(fleet.map(group=>group.status).sort(),['FULL','OFF_DUTY']);
+  assert.ok(fleet.every(group=>group.memberIds.length===120));
+  // Same screen point alone is insufficient: distinct authoritative coordinates
+  // and merely nearby projected points retain ordinary bounded groups.
+  for(const nearby of [owned.map((row,i)=>({...row,lat:row.lat+i/1e6})),owned.map((row,i)=>({...row,x:row.x+i/1e6}))]){
+    const result=buildCapacityMarkerGroups(nearby,15);
+    assert.ok(result.every(group=>group.memberIds.length<=MAX_CLUSTER_MEMBERS));
+    assert.equal(result.reduce((sum,group)=>sum+group.memberIds.length,0),120);
+  }
+});
+
+test('ordinary small groups and overflow retain every noncoincident neighbor',()=>{
+  for(const count of [1,2,8]){
+    const entries=Array.from({length:count},(_,i)=>marker('small-'+i,'EMPTY',700,700));
+    const [group]=buildCapacityMarkerGroups(entries,15);
+    assert.equal(group.memberIds.length,count);assert.equal(group.partCount,1);
+  }
+  const coincident=Array.from({length:120},(_,i)=>marker('city-'+i,'EMPTY',700,700));
+  const nearby=[marker('nearby-a','EMPTY',701,701),marker('nearby-b','EMPTY',702,702)];
+  const groups=buildCapacityMarkerGroups([...coincident,...nearby],15);
+  assert.deepEqual(groups.map(group=>group.memberIds.length).sort((a,b)=>a-b),[2,120]);
+  assert.equal(new Set(groups.flatMap(group=>group.memberIds)).size,122);
+});
+
+test('noncoincident overflow groups retain their stable bounded parts',()=>{
+  const entries=Array.from({length:12},(_,index)=>marker(`partial-${String(index).padStart(2,'0')}`,'PARTIAL',700+index/10,700));
   const groups=buildCapacityMarkerGroups(entries,15);
   assert.equal(groups.length,2);
   const centers=groups.map(group=>({x:group.projectedAnchor.x+group.visualOffset.x,y:group.projectedAnchor.y+group.visualOffset.y}));
@@ -169,4 +229,13 @@ test('nearby counted statuses retain their true points and separated labels afte
   }
  }
  assert.deepEqual(rows,input);
+});
+test('a capacity cluster keeps its tap target below occupied phone controls',async()=>{
+  const {capacityClusterCallouts}=await import('../src/lib/capacity-cluster-callouts.js');
+  const point=[160,45],record={key:'cluster',status:'PARTIAL',point,spread:[0,0]};
+  const toolbar={left:7,right:313,top:7,bottom:94};
+  const [offsetX,offsetY]=capacityClusterCallouts([record],[320,400],[toolbar]).get('cluster');
+  assert.ok(point[1]+offsetY-29>=toolbar.bottom);
+  assert.ok(point[0]+offsetX-29>=0&&point[0]+offsetX+29<=320);
+  assert.deepEqual(record.point,point);
 });

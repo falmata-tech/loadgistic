@@ -19,7 +19,23 @@ for(const kind of ['BROKER','SHIPPER'])test(kind+' owner supplies all three docu
  await page.context().setExtraHTTPHeaders({'x-forwarded-for':trackingFixtureLoopback(suffix)});
  const actor=await registeredTrackingOwner(db,handle+'@loadgistic.local');if(!actor.created)throw Error('NEW_POLICY_ACTOR_REQUIRED');
  checked(await db.from('profiles').update({first_name:null,last_name:null}).eq('id',actor.id));
- const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:actor.id,command:{kind,name,handle}}));
+ const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:actor.id,command:{kind:'BROKER',name,handle}}));
+ if(kind==='SHIPPER'){
+  // Existing enterprise evidence must stay covered after new enterprise signup
+  // is retired. Restore only this new local fixture, before document snapshots.
+  const sql=`begin;set local lock_timeout='5s';set local statement_timeout='10s';do $historical$
+  begin
+   if not exists(select 1 from auth.users where id='${actor.id}' and email='${handle}@loadgistic.local'
+     and raw_app_meta_data->>'fixture_source'='loadgistic' and raw_app_meta_data->>'fixture_key' like 'tracking-owner-%')
+    or exists(select 1 from public.verification_requests where subject_type='BUSINESS_WORKSPACE' and subject_id='${workspace.id}')
+    then raise exception 'EXACT_HISTORICAL_POLICY_FIXTURE_REQUIRED';end if;
+   update public.business_workspaces b set kind='SHIPPER'
+    where b.id='${workspace.id}' and b.handle='${handle}' and b.kind='BROKER'
+     and public.business_workspace_permission('${actor.id}',b.id,'OWNER');
+   if not found then raise exception 'EXACT_HISTORICAL_POLICY_FIXTURE_REQUIRED';end if;
+  end $historical$;commit;`;
+  execFileSync('docker',['exec',localDatabase(),'psql','-X','-q','-v','ON_ERROR_STOP=1','-U','postgres','-d','postgres','-c',sql],{timeout:15000,stdio:'pipe'});
+ }
  const logout=await localSupportLogin(page,actor.id),endpoint='/api/business-workspaces/'+workspace.id+'/documents';
  const receipt:any={kind,width,actorId:actor.id,workspaceId:workspace.id,requests:[],stages:[]};
  const record=(stage:string)=>{receipt.stages.push(stage);writeFileSync(info.outputPath('policy-outcome.json'),JSON.stringify(receipt,null,2));};

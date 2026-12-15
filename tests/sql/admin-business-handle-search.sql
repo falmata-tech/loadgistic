@@ -28,7 +28,7 @@ begin
  on conflict(user_id) do update set active=true,can_manage_customers=false;
  -- Old founders could choose the same name before they created the workspace.
  perform public.claim_user_username(founder,handle);
- perform public.business_workspace_create(founder,jsonb_build_object('kind','SHIPPER','name','Private dispatch','handle',handle));
+ perform public.business_workspace_create(founder,jsonb_build_object('kind','BROKER','name','Private dispatch','handle',handle));
  select w.id into strict workspace from public.business_workspaces w where w.handle='dispatch-'||founder;
  insert into public.business_workspace_members(workspace_id,user_id,role,active) values(workspace,coowner,'OWNER',true),(workspace,member,'STAFF',true);
  select a.payload,a.total_count into strict result,total from public.admin_account_handle_page(admin_actor,'@'||upper(handle),0,1) a;

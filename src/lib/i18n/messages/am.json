@@ -4846,5 +4846,15 @@
   "Business result pages": "የድርጅት ፍለጋ ውጤት ገጾች",
   "Business workspaces": "የድርጅት የሥራ ቦታዎች",
   "Only connected businesses can see these vehicle updates.": "የዚህን ተሽከርካሪ የቅርብ ጊዜ መረጃ ማየት የሚችሉት የተገናኙ ድርጅቶች ብቻ ናቸው።",
-  "Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers.": "ተሽከርካሪዎችዎንና አሽከርካሪዎችዎን ያስተዳድሩ። ያለውን ቦታ ለመረጡት የሎጂስቲክስ አገልግሎት ሰጪዎች ያጋሩ፣ የተስማሙባቸውን ጭነቶች ከደንበኞችዎ ጋር ይከታተሉ።"
+  "Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers.": "ተሽከርካሪዎችዎንና አሽከርካሪዎችዎን ያስተዳድሩ። ያለውን ቦታ ለመረጡት የሎጂስቲክስ አገልግሎት ሰጪዎች ያጋሩ፣ የተስማሙባቸውን ጭነቶች ከደንበኞችዎ ጋር ይከታተሉ።",
+  "View list": "ዝርዝሩን ይመልከቱ",
+  "Business licence review guidance is unavailable. Refresh and try again.": "የንግድ ፈቃድ ግምገማ መመሪያው አልተገኘም። ገጹን አድሰው እንደገና ይሞክሩ።",
+  "Open a transporter or logistics workspace you have access to.": "መዳረሻ ያለዎትን የመጓጓዣ ወይም የሎጂስቲክስ የሥራ ቦታ ይክፈቱ።",
+  "Share with a logistics provider in Manage partners.": "በአጋሮች አስተዳደር ውስጥ ለሎጂስቲክስ አገልግሎት ሰጪ ያጋሩ።",
+  "Email capacity sharing has ended. Share with a logistics provider in Manage partners.": "የጭነት ቦታ መረጃን በኢሜይል ማጋራት አብቅቷል። በአጋሮች አስተዳደር ውስጥ ለሎጂስቲክስ አገልግሎት ሰጪ ያጋሩ።",
+  "Choose an existing account for the shipment owner.": "ለጭነቱ ባለቤት ያለ መለያ ይምረጡ።",
+  "This account cannot access a logistics workspace.": "ይህ መለያ የሎጂስቲክስ የሥራ ቦታ መጠቀም አይችልም።",
+  "The shipment owner must add the receiver’s name and phone number first.": "የጭነቱ ባለቤት መጀመሪያ የተቀባዩን ስም እና ስልክ ቁጥር ማስገባት አለበት።",
+  "Logistics providers who connect with this fleet will appear here.": "ከዚህ የተሽከርካሪ ቡድን ጋር የተገናኙ የሎጂስቲክስ አገልግሎት ሰጪዎች እዚህ ይታያሉ።",
+  "No workspace available for sharing.": "ለማጋራት የሚገኝ የሥራ ቦታ የለም።"
 }

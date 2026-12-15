@@ -80,7 +80,7 @@ function Account({workspaceId,initialTask=''}:{workspaceId:string;initialTask?:'
  return <Page>{task?<WorkspaceTaskHeader title={t(labels[task]||'Account')} backMessage={fromTeam?'Team':'Back to account'} hardwareBack disabled={taskLocked} onBack={()=>{if(taskLock.current)return;if(initialTask==='DOCUMENTS'&&task==='DOCUMENTS')router.setParams({view:undefined});setTask(fromTeam?'TEAM':'');setMember(null);setError('');}}/>:<><Title message="Account"/>{identity?<View style={styles.profile}>
     <View style={styles.profileIcon}><AppIcon name="profile" size={22} color={palette.blue}/></View>
     <View style={styles.profileIdentity}>
-     <Text style={styles.profileKind}>{t(identity.kind==='BROKER'?'Logistics provider':identity.kind==='SHIPPER'?'Enterprise':'Receiver')}</Text>
+     <Text style={styles.profileKind}>{t(identity.kind==='BROKER'?'Logistics provider':identity.kind==='SHIPPER'?'Business workspace':'Receiver')}</Text>
      <Text accessibilityRole="header" style={styles.profileName}>{identity.name}</Text>
      <Text style={styles.note}>@{identity.handle}{identity.city?' · '+identity.city:''}</Text>
     </View>

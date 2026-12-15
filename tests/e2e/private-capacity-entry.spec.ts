@@ -195,8 +195,9 @@ async function focusCity(directory:Locator,pin:Locator,keyboard=false,allowChoos
   if(keyboard&&i===0){await pin.focus();await pin.press('Enter');}else await pin.click();
   if(allowChooser){
    const choices=directory.getByRole('region',{name:'Transporter details'});
-   await expect.poll(async()=>await choices.count()>0||await directoryZoom(directory)>before).toBe(true);
-   if(await choices.count())return label;
+   const peek=directory.getByTestId('directory-cluster-preview');
+   await expect.poll(async()=>await choices.isVisible()||await peek.isVisible()||await directoryZoom(directory)>before).toBe(true);
+   if(await choices.isVisible()||await peek.isVisible())return label;
   }
   await expect.poll(()=>directoryZoom(directory)).toBeGreaterThan(before);
   expect(await directoryZoom(directory)).toBeLessThanOrEqual(Math.min(13,before+2));
@@ -205,6 +206,24 @@ async function focusCity(directory:Locator,pin:Locator,keyboard=false,allowChoos
   zoom=await directoryZoom(directory);
  }
  return null;
+}
+
+async function openDirectoryGroupList(directory:Locator){
+ const choices=directory.getByRole('region',{name:'Transporter details'});
+ const peek=directory.getByTestId('directory-cluster-preview');
+ await expect.poll(async()=>await choices.isVisible()||await peek.isVisible()).toBe(true);
+ if(await peek.isVisible())await peek.getByRole('button',{name:'View list',exact:true}).click();
+ return choices;
+}
+
+async function closeDirectoryGroupList(directory:Locator,choices:Locator,phone:boolean){
+ await choices.getByRole('button',{name:phone?'Back to map':'Close',exact:true}).click();
+ if(phone){
+  const peek=directory.getByTestId('directory-cluster-preview');
+  await expect(peek).toBeVisible();
+  await peek.getByRole('button',{name:'Close',exact:true}).click();
+ }
+ await expect(choices).toHaveCount(0);
 }
 
 test('a shared city identifies fleet operators and independent drivers on separate pins',async({page},info)=>{
@@ -250,7 +269,7 @@ test('a shared city identifies fleet operators and independent drivers on separa
    await expect(marker.locator('b')).toHaveText(String(names.length));
   }
   if(!opened)await marker.click({timeout:40000});
-  const panel=directory.getByRole('region',{name:'Transporter details'});
+  const panel=await openDirectoryGroupList(directory);
   for(const member of displayed){
    const row=panel.getByRole('button',{name:directoryMarkerLabel(member),exact:true});
    await expect(row).toBeVisible();
@@ -270,8 +289,7 @@ test('a shared city identifies fleet operators and independent drivers on separa
   await expect(directory.getByTestId('directory-provider-card')).toBeVisible();
   await page.goBack();
   await expect(panel.getByRole('button',{name:directoryMarkerLabel(chosen),exact:true})).toBeVisible();
-  await panel.getByRole('button',{name:info.project.name==='mobile-chromium'?'Back to map':'Close',exact:true}).click();
-  await expect(panel).toHaveCount(0);
+  await closeDirectoryGroupList(directory,panel,info.project.name==='mobile-chromium');
   if(await directoryZoom(directory)>overview){
    await page.goBack();await expect.poll(()=>directoryZoom(directory)).toBe(overview);
   }
@@ -321,7 +339,7 @@ test('one or several transporters of each type keep their own selectable city pi
    await pin.click();
    const card=directory.getByTestId('directory-provider-card');
    if(group.length>1){
-    const choices=directory.getByRole('region',{name:'Transporter details'});
+    const choices=await openDirectoryGroupList(directory);
     await expect(choices).toBeVisible();
     expect(await directoryZoom(directory)).toBeGreaterThanOrEqual(originalZoom);
     await expect(choices.locator('strong').first()).toHaveText(group[0].company?'Fleet operators':'Independent drivers');
@@ -333,7 +351,7 @@ test('one or several transporters of each type keep their own selectable city pi
     }else await choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true}).click();
     await expect(card).toBeVisible();await card.getByRole('button',{name:'Back to map',exact:true}).click();
     await expect(choices.getByRole('button',{name:directoryMarkerLabel(group[0]),exact:true})).toBeVisible();
-    await choices.getByRole('button',{name:info.project.name==='mobile-chromium'?'Back to map':'Close',exact:true}).click();
+    await closeDirectoryGroupList(directory,choices,info.project.name==='mobile-chromium');
    }else{await expect(card).toBeVisible();await card.getByRole('button',{name:'Find transporters',exact:true}).click();}
    await expect(markers).toHaveCount(2,{timeout:45000});
   }

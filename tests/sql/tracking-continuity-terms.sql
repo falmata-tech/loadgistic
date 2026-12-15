@@ -40,7 +40,7 @@ begin
  update auth.users set email_confirmed_at=now() where id=employee;
  perform accept_content_policy(employee,'2026-10-09');
  perform update_fleet_driver_access(driver,jsonb_build_object('driver_user_id',employee,'vehicle_id',vehicle,'can_manage_tracking',true,'can_manage_capacity',false));
- workspace:=(business_workspace_create(buyer,jsonb_build_object('name','Test shipment owner','handle','terms-'||left(buyer::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(buyer,jsonb_build_object('name','Test shipment owner','handle','terms-'||left(buyer::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=buyer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

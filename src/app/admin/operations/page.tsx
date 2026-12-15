@@ -29,7 +29,7 @@ const views=[
 ] as const;
 
 function workspaceTypeLabel(type:string){
-  if(type==='ENTERPRISE_SHIPPER')return 'Shipper / broker workspace';
+  if(type==='ENTERPRISE_SHIPPER')return 'Business workspace';
   if(type==='ENTERPRISE_RECEIVER')return 'Receiver workspace';
   if(type==='TRANSPORT_COMPANY')return 'Transport Provider';
   if(['SELF_MANAGED_DRIVER','OWNER_OPERATOR','INDEPENDENT_PROVIDER'].includes(type))return 'Transport Provider';

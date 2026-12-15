@@ -30,7 +30,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
  let provider:Awaited<ReturnType<typeof auditProvider>>|undefined;
  try{
   const owner=await registeredTrackingOwner(service,handle+'@example.test');ownerId=owner.id;
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:'Tracking link '+nonce,handle,kind:'SHIPPER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:'Tracking link '+nonce,handle,kind:'BROKER'}})).id;
   checked(await service.from('profiles').update({first_name:'Continuity test owner'}).eq('id',ownerId));
   await approveLocalBusinessDocuments(service,ownerId,workspaceId);
   provider=await auditProvider(service,'continuity');

@@ -26,7 +26,7 @@ export function NetworkCoverage({ coverage }: { coverage: any }) {
         <span className={`status ${business.matched_places.length ? 'green' : 'expired'}`}>{business.coverage_label}</span>
         {business.matched_places.length ? <span className="coverage-match">{business.matched_places.map(titleCase).join(' · ')}</span> : null}
       </a>)}
-      {!coverage.businesses.length ? <div className="empty-state compact"><Text message="Shippers and brokers who save this fleet as a partner will appear here."/></div> : null}
+      {!coverage.businesses.length ? <div className="empty-state compact"><Text message="Logistics providers who connect with this fleet will appear here."/></div> : null}
     </div>
     <p className="meta"><Text message="Coordinate and activity match. Not a service guarantee."/></p>
   </section>;

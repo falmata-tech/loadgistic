@@ -111,7 +111,7 @@ test('Expo confirmations cancel safely and persist fleet, sharing and Tracking c
   stage='SETUP_GRANT';evidence();
   owned.brokerId=checked(await createAuditUser(db,{email:`share-${nonce}@example.test`,email_confirm:true})).user.id;manifest();
   checked(await db.from('profiles').update({role:'SHIPPER',active:true,first_name:'Synthetic'}).eq('id',owned.brokerId));
-  owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'SHIPPER'}})).id;manifest();
+  owned.brokerWorkspaceId=checked(await db.rpc('business_workspace_create',{actor_user_id:owned.brokerId,command:{name:'Synthetic broker desk',handle:`share-${nonce.slice(0,12)}`,kind:'BROKER'}})).id;manifest();
   await approveLocalBusinessDocuments(db,owned.brokerId,owned.brokerWorkspaceId);
   checked(await db.from('company_pages').update({published:true}).eq('organization_id',actor.organization_id));
   owned.connectionId=checked(await db.rpc('request_account_connection',{actor_user_id:owned.brokerId,target_kind:'ORGANIZATION',target_id:owned.organizationId})).id;manifest();

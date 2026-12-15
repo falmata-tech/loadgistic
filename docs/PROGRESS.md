@@ -1,5 +1,14 @@
 # Current work and release status
 
+## December 14 — logistics accounts and phone map groups
+
+The local candidate retires new standalone shipper and receiver business
+workspace creation through migration 350. Local sample networks retain their
+shared vehicles and Tracking history as separate Logistics provider workspaces.
+A phone can preview an overlapping cluster before opening its list. See the
+[release scope](operations/RELEASE_SCOPE_REGISTER.md) for the December 14
+owner decision and the boundary for the two hosted synthetic workspaces.
+
 ## December 13 — positioning, practice workspace and next release
 
 Build on the locally qualified clarity branch. The owner requested clearer

@@ -10,7 +10,8 @@ function load(path,ports){const exports={};new Function('require','exports',ts.t
 const summary={id:workspace,name:'Synthetic cargo business',handle:'synthetic-cargo',kind:'SHIPPER',city:null,version:1,actorId:actor,actorRole:'CUSTOMER',membershipRole:'STAFF',membershipRevision:1,permissions:{capacity:true,tracking:false,team:false,owner:false}};
 test('business inputs reject client authority, unsupported roles, ambiguous permissions and hidden fields',()=>{
  assert.deepEqual(domain.businessCreation({name:' Test cargo ',handle:'TEST-cargo',kind:'BROKER'}),{name:'Test cargo',handle:'test-cargo',kind:'BROKER',city:null});
- assert.throws(()=>domain.businessCreation({name:'Test',handle:'test',kind:'SHIPPER'}),/LOGISTICS_PROVIDER_SIGNUP_ONLY/);
+ for(const kind of ['SHIPPER','RECEIVER'])
+  assert.throws(()=>domain.businessCreation({name:'Test',handle:'test',kind}),/LOGISTICS_PROVIDER_SIGNUP_ONLY/);
  for(const input of [null,[],{name:'Test',handle:'test',kind:'SUPPORT'},{name:'Test',handle:'test',kind:'LOGISTICS_PROVIDER',ownerId:actor},{name:'Test',handle:'test',kind:'LOGISTICS_PROVIDER',city:'a\nb'}])assert.throws(()=>domain.businessCreation(input),/INVALID_BUSINESS_INPUT/);
  assert.deepEqual(domain.businessCommand({action:'INVITE',expectedVersion:2,email:' Person+Test@Example.test ',role:'STAFF',capacity:true,tracking:false}),{action:'INVITE',expectedVersion:2,email:'person+test@example.test',role:'STAFF',capacity:true,tracking:false});
  for(const extra of [{actorId:other},{workspaceId:other},{allowLocation:true},{team:true}])assert.throws(()=>domain.businessCommand({action:'LEAVE',expectedVersion:2,...extra}),/INVALID_BUSINESS_INPUT/);

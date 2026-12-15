@@ -1,5 +1,24 @@
 # Release scope and decisions
 
+## December 14 — retire standalone shipper workspaces and keep the phone map visible
+
+The two customer account audiences are Logistics providers and Transporters.
+The production inventory found two SHIPPER business workspaces. Both match
+synthetic cohorts, one managed example and one private Play review workspace.
+Prepare their exact retirement for owner review. Keep historical records and
+recipient access. Existing internal profile roles continue to support logistics
+owners and team members. Migration 350 rejects new standalone SHIPPER and
+RECEIVER business workspaces at the database command boundary. The seeded local
+second network becomes a logistics workspace with its existing links and history.
+
+When a phone map cannot separate a cluster by zooming, show a compact group
+summary with View list. Keep existing pin separation and the map visible while
+previewing. The expanded list and Back preserve the selected group and camera.
+The desktop Discovery results panel remains available alongside the map.
+
+These changes extend the unshipped PR 64 candidate. Requalify the specific
+source, hosted scope and Android artifact before any release action.
+
 ## December 13 — two public audiences and logistics registration
 
 The owner chose Logistics providers and Transporters for acquisition. Use the

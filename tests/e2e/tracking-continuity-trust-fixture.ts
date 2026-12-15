@@ -19,7 +19,7 @@ export async function withConnectedAgreement(service:Service,inspect:(agreement:
  try{
   const owner=await registeredTrackingOwner(service,handle+'@example.test');
   ownerId=owner.id;
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:'Tracking link '+suffix,handle,kind:'SHIPPER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:'Tracking link '+suffix,handle,kind:'BROKER'}})).id;
   checked(await service.from('profiles').update({first_name:'Continuity test owner'}).eq('id',ownerId));
   await approveLocalBusinessDocuments(service,ownerId,workspaceId);
   provider=await auditProvider(service,'continuity');

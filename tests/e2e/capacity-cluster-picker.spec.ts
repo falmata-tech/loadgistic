@@ -110,6 +110,10 @@ test('two colocated vehicles immediately offer a picker with ordinary vehicle de
  await page.keyboard.press('Space');
  await expect(picker).toBeVisible();
  expect(await zoomIn.getAttribute('aria-disabled')).toBe(originalZoomEnabled);
+ if(info.project.name==='mobile-chromium'){
+  await expect(picker.getByRole('button',{name:/Synthetic overlap/})).toHaveCount(0);
+  await picker.getByRole('button',{name:'View list',exact:true}).tap();
+ }
  await expect(picker.getByRole('button',{name:/Synthetic overlap/})).toHaveCount(2);
  await page.screenshot({path:info.outputPath('coincident-truck-picker.png'),scale:'css'});
  await picker.getByRole('button',{name:/Synthetic overlap one/}).click();
@@ -136,7 +140,8 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  const result=await response.json();
  const original=result.items?.find((item:{location_lat:number|null;location_lng:number|null})=>item.location_lat!=null&&item.location_lng!=null);
  expect(original,'The local demo must contain one located vehicle').toBeTruthy();
- const ids=Array.from({length:5},()=>randomUUID());
+ const groupSize=phone&&!shortViewport?12:5;
+ const ids=Array.from({length:groupSize},()=>randomUUID());
  let anchor:{lat:number;lng:number}|null=null;
  await page.route('**/api/public/capacity?**',(route:any)=>{
   if(!anchor){
@@ -153,7 +158,7 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
  await loaded;
  await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  const picker=page.locator('.capacity-cluster-picker:visible');
- const cluster=page.locator('.capacity-map-cluster').filter({has:page.locator('span').filter({hasText:/^5$/})});
+ const cluster=page.locator('.capacity-map-cluster').filter({has:page.locator('span').filter({hasText:new RegExp(`^${groupSize}$`)})});
  const pane=page.locator('.public-map-canvas .leaflet-map-pane');
  let compactCamera:string|undefined;
  for(let attempt=0;attempt<8&&await picker.count()===0;attempt+=1){
@@ -165,8 +170,13 @@ for(const shortViewport of [false,true])test(`a larger colocated group keeps a b
   await expect(page.getByTestId('capacity-feed-state')).toHaveCount(0,{timeout:30000});
  }
  await expect(picker).toBeVisible();
- const options=picker.locator('.capacity-cluster-picker-content button');
- await expect(options).toHaveCount(5);
+ const options=picker.locator('.capacity-cluster-options button');
+ if(phone){
+  await expect(options).toHaveCount(0);
+  await expect(page.locator('.public-map-canvas')).toBeVisible();
+  await picker.getByRole('button',{name:'View list',exact:true}).tap();
+ }
+ await expect(options).toHaveCount(groupSize);
  await expect(page.locator('.public-map-legend')).toBeHidden();
  await expect.poll(async()=>{const box=await picker.boundingBox(),filter=await page.locator('.capacity-filter-trigger').boundingBox();return box&&filter?box.y-filter.y-filter.height:-1000;},{timeout:10000}).toBeGreaterThanOrEqual(-1);
  await expect.poll(async()=>{

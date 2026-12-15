@@ -15,9 +15,17 @@ async function selectVisibleVehicle(page:any){
       return x>=map.left&&x<=map.right&&y>=map.top&&y<=map.bottom&&(hit===element||Boolean(hit&&element.contains(hit)));
     }));
     if(index>=0){await markers.nth(index).click();return;}
-    const picker=page.locator('.capacity-cluster-picker-content button');
+    const openList=page.locator('.capacity-cluster-open-list:visible');
+    if(await openList.count())await openList.click();
+    const picker=page.locator('.capacity-cluster-options button:visible');
     if(await picker.count()){await picker.first().click();return;}
-    await page.locator('.capacity-map-cluster').first().click();
+    const clusters=page.locator('.capacity-map-cluster');
+    const reachable=await clusters.evaluateAll((elements:Element[])=>elements.findIndex(element=>{
+      const rect=element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
+    }));
+    expect(reachable).toBeGreaterThanOrEqual(0);
+    await clusters.nth(reachable).click();
   }
   throw Error('VISIBLE_CAPACITY_VEHICLE_REQUIRED');
 }

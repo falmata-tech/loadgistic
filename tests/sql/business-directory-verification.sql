@@ -54,7 +54,7 @@ begin
  insert into public.provider_profiles(id,user_id,business_name,handle,public_visibility)
   values(provider_profile,provider_id,'Synthetic directory provider','dir-provider-'||substr(token,1,16),'PUBLIC');
  workspace:=(public.business_workspace_create(owner_id,jsonb_build_object('name',business_name,'handle','dir-business-'||substr(token,1,16),'kind','BROKER','city','Addis Ababa'))->>'id')::uuid;
- foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic unrelated company','handle','dir-other-'||substr(token,1,16),'kind','SHIPPER'))->>'id')::uuid;
+ foreign_workspace:=(public.business_workspace_create(foreign_id,jsonb_build_object('name','Synthetic unrelated company','handle','dir-other-'||substr(token,1,16),'kind','BROKER'))->>'id')::uuid;
  invitation:=(public.business_workspace_command(owner_id,workspace,jsonb_build_object('action','INVITE','expectedVersion',1,
   'email','business-verification-'||staff_id||'@example.test','role','STAFF','capacity',true,'tracking',true))->>'invitationId')::uuid;
  perform public.business_workspace_accept_invitation(staff_id,invitation);
@@ -218,7 +218,7 @@ begin
  perform pg_temp.assert_business_verification(exists(select 1 from public.business_workspace_audit where workspace_id=workspace),'ERASURE_DELETED_BUSINESS_AUDIT_HISTORY');
 
  -- A reused private path must be held for manual review, never queued for delete.
- held_workspace:=(public.business_workspace_create(held_owner,jsonb_build_object('name','Synthetic shared-path company','handle','dir-held-'||substr(token,1,16),'kind','SHIPPER'))->>'id')::uuid;
+ held_workspace:=(public.business_workspace_create(held_owner,jsonb_build_object('name','Synthetic shared-path company','handle','dir-held-'||substr(token,1,16),'kind','BROKER'))->>'id')::uuid;
  held_proof:=public.submit_managed_verification(held_owner,pg_temp.business_document_command(held_workspace,'IDENTITY',token||'-shared-path'));
  command:=pg_temp.business_document_command(held_workspace,'DRIVER_IDENTITY',token||'-shared-path')||jsonb_build_object('subject_type','PROVIDER_PROFILE','subject_id',provider_profile);
  shared_request:=public.submit_managed_verification(provider_id,command);

@@ -76,7 +76,7 @@ test('partner links survive sign-in and make only the confirmed workspace connec
   checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:'Invite test shipper',first_name:'Invite test shipper'}).eq('id',user.id));
   checked(await service.rpc('accept_content_policy',{actor_user_id:user.id,policy_version:'2026-10-09'}));
   async function createWorkspace(name:string,handle:string){
-   const saved=checked(await service.rpc('business_workspace_create',{actor_user_id:user.id,command:{name,handle,kind:'SHIPPER'}}));
+   const saved=checked(await service.rpc('business_workspace_create',{actor_user_id:user.id,command:{name,handle,kind:'BROKER'}}));
    ids.push(saved.id);
    await approveLocalBusinessDocuments(service,user.id,saved.id);
    return saved.id as string;
@@ -273,7 +273,7 @@ test('Expo opens a transporter invitation and preserves it while starting busine
   checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:'Invite app shipper',first_name:'Invite app shipper'}).eq('id',user.id));
   checked(await service.rpc('accept_content_policy',{actor_user_id:user.id,policy_version:'2026-10-09'}));
   for(const [index,name] of ['Current invite workspace','Other invite workspace'].entries()){
-   const saved=checked(await service.rpc('business_workspace_create',{actor_user_id:user.id,command:{name,handle:`${prefix}${suffix}-${index}`,kind:'SHIPPER'}}));
+   const saved=checked(await service.rpc('business_workspace_create',{actor_user_id:user.id,command:{name,handle:`${prefix}${suffix}-${index}`,kind:'BROKER'}}));
    workspaces.push(saved.id);
    await approveLocalBusinessDocuments(service,user.id,saved.id);
   }

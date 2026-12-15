@@ -6,7 +6,7 @@ export const runtime='nodejs';
 export const dynamic='force-static';
 
 // Fixed English marketing artwork, separate from localized interactive UI.
-const copy={brand:'Loadgistic',first:'Keep freight moving.',second:'Keep partners in sync.',description:'Discover transporters. Plan with privately shared capacity. Follow agreed shipments.',audience:'Freight brokers · Enterprises · Transport providers',site:'loadgistic.com'};
+const copy={brand:'Loadgistic',first:'Keep freight moving.',second:'Keep partners in sync.',description:'Discover transporters. Plan with privately shared capacity. Follow agreed shipments.',audience:'Logistics providers · Transporters',site:'loadgistic.com'};
 
 export async function GET(){
  const icon=await readFile(path.join(process.cwd(),'public/icon.svg'),'utf8');

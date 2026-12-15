@@ -272,6 +272,7 @@ test('Expo Team access refreshes a failed mutation without sending it again and 
  const render=()=>view.render(SharingDialog,props);
  const action=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
  render();await settle();let tree=render();
+ assert.ok(find(tree,'Copy',node=>node.props.message==='No workspace available for sharing.'));
  action(tree,'Remove viewer').props.onPress();await settle();tree=render();
  assert.equal(action(tree,'Remove viewer').props.disabled,true);
  assert.deepEqual([reads,writes],[1,1]);
@@ -472,6 +473,7 @@ test('business Account Back retains an in-flight or uncertain details task until
   useAccountQuery:()=>({data,error:'',loading:false,refresh(){},reloadConfirmed:async()=>{reads++;return true;}}),
  },'\nexport {Account};');
  const render=()=>view.render(Account,{workspaceId:truck}),button=(tree,message)=>find(tree,'Button',node=>node.props.message===message);
+ assert.ok(find(render(),'Text',node=>node.props.children.includes('Business workspace')));
  find(render(),'WorkspaceAction',node=>node.props.message==='Workspace details').props.onPress();
  button(render(),'Edit workspace details').props.onPress();
  find(render(),'Field',node=>node.props.message==='Business name').props.onChangeText('Retained draft');

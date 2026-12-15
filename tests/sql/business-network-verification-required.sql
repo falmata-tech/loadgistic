@@ -46,7 +46,15 @@ begin
    update profiles set role='SHIPPER',active=true,first_name='Owner',last_name='Private family name',full_name='Owner Private family name' where id=actor;
    perform accept_content_policy(actor,'2026-10-09');
   end loop;
-  workspace:=(business_workspace_create(owner_actor,jsonb_build_object('name','Synthetic '||kind,'handle','policy344-'||left(owner_actor::text,12),'kind',kind,'cityPlaceRef',city_refs[1]))->>'id')::uuid;
+  workspace:=(business_workspace_create(owner_actor,jsonb_build_object('name','Synthetic '||kind,'handle','policy344-'||left(owner_actor::text,12),'kind','BROKER','cityPlaceRef',city_refs[1]))->>'id')::uuid;
+  if kind='SHIPPER' then
+   -- Historical enterprise evidence must remain tested after its signup is retired.
+   -- This exact rollback-only fixture changes kind before any document snapshots.
+   update business_workspaces b set kind='SHIPPER'
+    where b.id=workspace and b.handle='policy344-'||left(owner_actor::text,12)
+     and business_workspace_permission(owner_actor,b.id,'OWNER');
+   if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
+  end if;
   perform pg_temp.require344(business_workspace_permission(owner_actor,workspace,'ACCESS') and business_workspace_permission(owner_actor,workspace,'TRACKING')
    and not business_workspace_permission(owner_actor,workspace,'CAPACITY'),'UNVERIFIED_'||kind||'_ACTIVATED');
   perform pg_temp.require344(directory_account_summary('BUSINESS',workspace) is not null,'SIGNUP_OR_DIRECTORY_HIDDEN');

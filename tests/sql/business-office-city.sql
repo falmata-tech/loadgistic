@@ -14,7 +14,7 @@ begin
  (city_b,'Office fixture town','office fixture town','town',11,39,'TEST','Other district'),
  (suburb,'Office fixture district','office fixture district','suburb',9,38,'TEST','Fixture district');
 
- summary:=public.business_workspace_create(owner_id,jsonb_build_object('name','Office source test','handle','office-city-'||substr(owner_id::text,1,16),'kind','SHIPPER','cityPlaceRef',city_a));
+ summary:=public.business_workspace_create(owner_id,jsonb_build_object('name','Office source test','handle','office-city-'||substr(owner_id::text,1,16),'kind','BROKER','cityPlaceRef',city_a));
  workspace_id:=(summary->>'id')::uuid;
  if summary->>'cityPlaceRef' is distinct from city_a or summary->>'city' is distinct from 'Office fixture town, Fixture district, Ethiopia' then
   raise exception 'OFFICE_CITY_CREATE_READBACK';

@@ -18,7 +18,7 @@ export function businessAccountGroups(permissions:{team:boolean;owner:boolean}|n
   {id:'SUPPORT',message:'Software support',icon:'help'},
  ];
  return [
-  {id:'business',title:'Shipper / broker workspace',icon:'profile',actions:business},
+  {id:'business',title:'Business workspace',icon:'profile',actions:business},
   {id:'account',title:'Your account',icon:'user',actions:account,signOut:true},
  ];
 }

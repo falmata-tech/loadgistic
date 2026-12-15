@@ -43,9 +43,9 @@ ID for every command in the same release. Refresh the evidence and review if
 the planned departures would already have passed at publication.
 
 The [generation compiler](../../scripts/prepare-hosted-example-generation.mjs)
-for the clarity, private practice and logistics registration release requires hosted ledger **349** for
+for the clarity, private practice and logistics registration release requires hosted ledger **350** for
 apply and scoped recovery. Capture against that ledger after approved migrations
-346–349 and after managed reviewer test activity has closed. Practice records
+346–350 and after managed reviewer test activity has closed. Practice records
 are display scenarios and do not join the approved marketplace example cohort.
 The previously reviewed Android 18 generation stays tied to ledger **345** in
 its preserved packet. The historical

@@ -89,6 +89,25 @@ begin
   'phone',coalesce((select phone from public.profiles where id=independent),'')));
  if (select first_name from public.profiles where id=independent) is distinct from 'Test'
   then raise exception 'NORMAL_OWNER_NAME_COMMAND_FAILED';end if;
+ -- This sealed historical operator script may replay an existing enterprise,
+ -- but its retired SHIPPER-creation branch must now fail atomically under 350.
+ denied:=false;
+ begin perform pg_temp.prepare_play_enterprise(roster,trucks,verification);
+ exception when others then if sqlerrm<>'LOGISTICS_PROVIDER_SIGNUP_ONLY' then raise;end if;denied:=true;end;
+ if not denied or exists(select 1 from public.business_workspaces where handle='review-enterprise-'||replace(broker::text,'-',''))
+  or not exists(select 1 from public.capacities where id=car_report and updated_at=saved_at and availability_geometry='RADIUS')
+  then raise exception 'RETIRED_REVIEW_PROVISIONING_NOT_ATOMIC';end if;
+ -- Reconstruct only this disposable pre-350 target and its two historical
+ -- private grants. The sealed script itself and production signup stay unchanged.
+ enterprise:=(public.business_workspace_create(independent,jsonb_build_object('kind','BROKER',
+  'name','Private review Enterprise','handle','review-enterprise-'||replace(broker::text,'-','')))->>'id')::uuid;
+ update public.business_workspaces b set kind='SHIPPER'
+  where b.id=enterprise and b.kind='BROKER' and b.handle='review-enterprise-'||replace(broker::text,'-','')
+   and public.business_workspace_permission(independent,b.id,'OWNER');
+ if not found then raise exception 'EXACT_HISTORICAL_REVIEW_TARGET_REQUIRED';end if;
+ insert into public.business_capacity_grants(vehicle_id,workspace_id,created_by)
+  values(car,enterprise,independent),(lorry,enterprise,fleet);
+ perform public.business_workspace_select(independent,null);
  response:=pg_temp.prepare_play_enterprise(roster,trucks,verification);enterprise:=(response->>'workspace_id')::uuid;
  if response is distinct from pg_temp.prepare_play_enterprise(roster,trucks,verification) then raise exception 'REPLAY_CHANGED_GRANTS';end if;
  if not public.business_network_active(enterprise) or public.business_network_active(broker)

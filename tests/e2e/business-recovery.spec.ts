@@ -14,7 +14,7 @@ async function fixture(page:any,info?:{outputPath:(name:string)=>string}){
  const actor=await registeredTrackingOwner(db,handle+'@loadgistic.local');
  if(!actor.created)throw Error('NEW_SYNTHETIC_ACTOR_REQUIRED');
  checked(await db.from('profiles').update({first_name:'Synthetic'}).eq('id',actor.id));
- const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:actor.id,command:{kind:'SHIPPER',name:'Second pass '+suffix,handle}}));
+ const workspace=checked(await db.rpc('business_workspace_create',{actor_user_id:actor.id,command:{kind:'BROKER',name:'Second pass '+suffix,handle}}));
  const createdIds=[workspace.id];
  const manifest=()=>{if(info)writeFileSync(info.outputPath('owned-business-fixture.json'),JSON.stringify({actorId:actor.id,handle,workspaceIds:createdIds},null,2),{mode:0o600});};manifest();
  const logout=await localSupportLogin(page,actor.id);

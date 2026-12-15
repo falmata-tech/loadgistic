@@ -73,7 +73,7 @@ export async function listSupabaseVerificationRequests(user,options={}){
   const businessIds=[...new Set(result.items.filter(item=>item.subject_type==='BUSINESS_WORKSPACE'&&item.verification_type==='BUSINESS_LICENSE').map(item=>item.subject_id))];
   const registrations=new Map(await Promise.all(businessIds.map(async workspaceId=>{
     const registration=await client.rpc('business_logistics_provider_registration',{target_workspace_id:workspaceId});
-    return [workspaceId,registration.error?null:registration.data===true];
+    return [workspaceId,registration.error||typeof registration.data!=='boolean'?null:registration.data];
   })));
   return {...result,items:result.items.map(item=>({...item,
     authority_context:byRequest.get(item.id)||null,

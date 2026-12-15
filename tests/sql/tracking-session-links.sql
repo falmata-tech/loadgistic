@@ -68,7 +68,7 @@ begin
  perform accept_content_policy(provider_actor,'2026-10-09');perform accept_content_policy(customer,'2026-10-09');
  vehicle:=(create_provider_vehicle(provider_actor,'{"make":"Synthetic","model":"Session truck","plate":"SESSION-229","cargo_configuration":"Mini Box Truck","use_basis":"OWNED"}')->>'id')::uuid;
  perform update_fleet_driver_access(provider_actor,jsonb_build_object('driver_user_id',provider_actor,'vehicle_id',vehicle,'can_manage_capacity',true,'can_manage_tracking',true));
- workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','SHIPPER'))->>'id')::uuid;
+ workspace:=(business_workspace_create(customer,jsonb_build_object('name','Synthetic session broker','handle','session229-'||left(customer::text,12),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=customer;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

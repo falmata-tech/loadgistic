@@ -44,7 +44,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.request.get('/api/tracking/requests',{timeout:45000});
   mark('OWNER_SETUP');
   const owner=await registeredTrackingOwner(service,`tracking-link-${nonce}@example.test`);ownerId=owner.id;
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'SHIPPER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:ownerId,command:{name:`Tracking link ${nonce}`,handle,kind:'BROKER'}})).id;
   // Only this new-dispatch journey needs activation; the link-only cases below
   // intentionally retain an unverified business for Tracking continuity.
   checked(await service.from('profiles').update({first_name:'Tracking test owner'}).eq('id',ownerId));
@@ -263,7 +263,7 @@ test('revoking a Tracking link from another tab clears the original share contro
  const owner=await registeredTrackingOwner(service,`tracking-revoke-${suffix}@example.test`);
  let workspaceId='',sessionId='';
  try{
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'SHIPPER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'BROKER'}})).id;
   const places=checked(await service.from('place_catalog').select('id').in('normalized_name',['addis ababa','adama']).order('id').limit(2));
   const session=checked(await service.rpc('create_tracking_session',{actor_user_id:owner.id,command:{
    workspaceId,route:places.map((place:{id:string})=>({placeRef:place.id})),cargoDescription:`Synthetic broker load ${suffix}`,
@@ -304,7 +304,7 @@ test('a previous recipient tab cannot read or close a newer Tracking link for th
  const guests=await browser.newContext({baseURL:info.project.use.baseURL,viewport:page.viewportSize(),isMobile:info.project.use.isMobile,hasTouch:info.project.use.hasTouch,extraHTTPHeaders:{'x-forwarded-for':trackingFixtureLoopback(suffix)}});
  let workspaceId='',sessionId='';
  try{
-  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'SHIPPER'}})).id;
+  workspaceId=checked(await service.rpc('business_workspace_create',{actor_user_id:owner.id,command:{name:`Tracking link ${suffix}`,handle,kind:'BROKER'}})).id;
   const places=checked(await service.from('place_catalog').select('id').in('normalized_name',['addis ababa','adama']).order('id').limit(2));
   const session=checked(await service.rpc('create_tracking_session',{actor_user_id:owner.id,command:{
    workspaceId,route:places.map((place:{id:string})=>({placeRef:place.id})),cargoDescription:`Synthetic broker load ${suffix}`,

@@ -44,7 +44,7 @@ begin
    jsonb_build_object('place_ref',origin_ref),jsonb_build_object('place_ref',destination_ref)),
   'location_source','DEVICE_OBSCURED','approximate_lat',9.03,'approximate_lng',38.74,'location_precision_km',20));
  workspace_id:=(public.business_workspace_create(broker_id,jsonb_build_object('name','Photo filter broker',
-  'handle','photo-filter-broker-'||substr(broker_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','photo-filter-broker-'||substr(broker_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=broker_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),
@@ -56,7 +56,7 @@ begin
  where not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace_id)) badge where badge->>'type'=doc.kind and badge->>'verified'='true');
 
  other_workspace:=(public.business_workspace_create(other_id,jsonb_build_object('name','Unconnected photo broker',
-  'handle','photo-filter-other-'||substr(other_id::text,1,8),'kind','SHIPPER'))->>'id')::uuid;
+  'handle','photo-filter-other-'||substr(other_id::text,1,8),'kind','BROKER'))->>'id')::uuid;
  -- Eligible fixture: all three current owner-bound business documents, not an activation bypass.
  update public.profiles set first_name=coalesce(nullif(btrim(first_name),''),'Synthetic') where id=other_id;
  perform public.review_managed_verification((select p.id from public.profiles p where p.role='ADMIN' and p.active order by p.id limit 1),

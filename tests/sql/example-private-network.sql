@@ -58,7 +58,13 @@ begin
  update public.profiles set role='SHIPPER',active=true,first_name='Test',last_name='Manager' where id in(broker,enterprise);
  broker_workspace:=(public.business_workspace_create(broker,jsonb_build_object('name','Test broker','kind','BROKER','handle','net-broker-'||substr(broker::text,1,8)))->>'id')::uuid;
  other_broker:=(public.business_workspace_create(broker,jsonb_build_object('name','Other broker','kind','BROKER','handle','net-other-'||substr(broker::text,1,8)))->>'id')::uuid;
- enterprise_workspace:=(public.business_workspace_create(enterprise,jsonb_build_object('name','Test enterprise','kind','SHIPPER','handle','net-enterprise-'||substr(enterprise::text,1,8)))->>'id')::uuid;
+ enterprise_workspace:=(public.business_workspace_create(enterprise,jsonb_build_object('name','Test enterprise','kind','BROKER','handle','net-enterprise-'||substr(enterprise::text,1,8)))->>'id')::uuid;
+ -- Preserve the pre-350 enterprise licence/shared-load and broker-count assertions.
+ -- Only this newly returned owned fixture is restored, before document snapshots.
+ update public.business_workspaces b set kind='SHIPPER'
+  where b.id=enterprise_workspace and b.handle='net-enterprise-'||substr(enterprise::text,1,8)
+   and public.business_workspace_permission(enterprise,b.id,'OWNER');
+ if not found then raise exception 'HISTORICAL_BUSINESS_FIXTURE_NOT_RESTORED';end if;
  perform pg_temp.require(not public.business_workspace_permission(broker,broker_workspace,'CAPACITY'),'unreviewed broker has no capacity');
  perform pg_temp.require(public.business_workspace_permission(broker,broker_workspace,'TRACKING'),'unreviewed broker keeps existing Tracking');
  perform pg_temp.require(not public.business_workspace_permission(enterprise,enterprise_workspace,'CAPACITY'),'unreviewed enterprise has no capacity');

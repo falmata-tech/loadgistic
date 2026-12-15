@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {businessDocumentLabel,businessDocumentTypes} from '../src/lib/business-directory/client-contract.js';
 
 const newMessages=[
- 'Business result pages','Searching…','Business license','Business address',
+ 'Share with a logistics provider in Manage partners.','Business result pages','Searching…','Business license','Business address',
  'Refresh documents','Document submitted for review.',
  'Activate your dispatch network','Submit business licence','Check review status','Loading documents…',
  'Capacity, routes and reported locations are shared privately with selected partners.',
@@ -13,7 +13,7 @@ const newMessages=[
  'Could not confirm submission. Refresh documents before trying again.',
  'Document type','Choose file','JPG, PNG, WebP or PDF','Up to 4 MB',
  'Send for review','Submit document','Awaiting review','Not approved',
- 'Open an authorized Transport Provider or Shipper / broker workspace to continue.',
+ 'Open a transporter or logistics workspace you have access to.',
  'Check the information and try again.',
  'Add the account manager’s first name in Account details before submitting their National ID.',
  'The account details changed. Submit a new document for the current details.',
@@ -40,13 +40,13 @@ const directoryMessages=[
  'Workspaces','Receiver workspace','Workspace documents','Workspace','Transport Provider documents',
  'Create or join a shipper or broker team from Account.',
  'Your team access does not include that page. Contact your workspace admin.',
- 'Open an authorized Transport Provider or Shipper / broker workspace to continue.',
+ 'Open a transporter or logistics workspace you have access to.',
  'When a shipment owner shares tracking with your workspace, it will appear here.',
  'Shared with your workspace',
  'Shippers and brokers who save this fleet as a partner will appear here.',
  'Your routes and partner areas.',
  'The Shipper / broker must add the receiver name and phone first.',
- 'Open an authorized Transport Provider or Shipper / broker workspace to continue.',
+ 'Open a transporter or logistics workspace you have access to.',
  'Share vehicle availability with shippers and brokers, and keep customers informed through private Tracking.',
  'Search businesses','No businesses match this search.',
  'Review is optional. Transport Providers can find and share Capacity with your account without documents. Approved documents add trust badges. Fees are paid offline.',

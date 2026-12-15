@@ -25,25 +25,30 @@ function FitCoverage({points}:{points:{lat:number;lng:number;radiusKm?:number}[]
 }
 
 export function LeafletRouteMap({ routes, comparisonRoutes = [],areas=[],comparisonAreas=[] }: { routes:any[]; comparisonRoutes?:any[];areas?:any[];comparisonAreas?:any[] }) {
+  const coordinate=(value:unknown,limit:number)=>
+    (typeof value==='number'||typeof value==='string'&&value.trim()!=='')
+      &&Number.isFinite(Number(value))&&Math.abs(Number(value))<=limit;
   const routePoints=(route:any)=>({
-    from:Number.isFinite(Number(route.origin_lat))&&Number.isFinite(Number(route.origin_lng))
+    from:coordinate(route.origin_lat,90)&&coordinate(route.origin_lng,180)
       ? {name:route.origin,lat:Number(route.origin_lat),lng:Number(route.origin_lng)}
       : null,
-    to:Number.isFinite(Number(route.destination_lat))&&Number.isFinite(Number(route.destination_lng))
+    to:coordinate(route.destination_lat,90)&&coordinate(route.destination_lng,180)
       ? {name:route.destination,lat:Number(route.destination_lat),lng:Number(route.destination_lng)}
       : null
   });
   const projected = routes.map((route:any) => ({...route,...routePoints(route),group:'profile'}));
   const comparisons = comparisonRoutes.map((route:any) => ({...route,...routePoints(route),group:'viewer'}));
   const visible = [...projected,...comparisons].filter(route => route.from && route.to);
-  const projectedAreas=areas.filter(area=>Number.isFinite(Number(area.center_lat))&&Number.isFinite(Number(area.center_lng))).map(area=>({...area,group:'profile'}));
-  const viewerAreas=comparisonAreas.filter(area=>Number.isFinite(Number(area.center_lat))&&Number.isFinite(Number(area.center_lng))).map(area=>({...area,group:'viewer'}));
+  const usableArea=(area:any)=>coordinate(area.center_lat,90)&&coordinate(area.center_lng,180)
+    &&coordinate(area.radius_km,Number.MAX_VALUE)&&Number(area.radius_km)>0;
+  const projectedAreas=areas.filter(usableArea).map(area=>({...area,group:'profile'}));
+  const viewerAreas=comparisonAreas.filter(usableArea).map(area=>({...area,group:'viewer'}));
   const visibleAreas=[...projectedAreas,...viewerAreas];
   const unknown = [...new Set([...projected,...comparisons].flatMap(route => [route.from ? null : route.origin,route.to ? null : route.destination]).filter(Boolean))];
   const markers = new Map();
   for (const route of visible) {
-    markers.set(route.from.name,route.from);
-    markers.set(route.to.name,route.to);
+    markers.set(JSON.stringify([route.from.name,route.from.lat,route.from.lng]),route.from);
+    markers.set(JSON.stringify([route.to.name,route.to.lat,route.to.lng]),route.to);
   }
   function routeStyle(route:any) {
     if(route.group==='viewer')return {color:capacityMapColors.location,weight:6,opacity:.96,dashArray:'12 8'};
@@ -59,7 +64,7 @@ export function LeafletRouteMap({ routes, comparisonRoutes = [],areas=[],compari
         <BaseMapTiles/>
         {visible.map((route:any,index:number)=><Polyline key={`${route.group}-${route.id||index}`} positions={[[route.from.lat,route.from.lng],[route.to.lat,route.to.lng]]} pathOptions={routeStyle(route)}/>)}
         {visibleAreas.map((area:any,index:number)=><Circle key={`${area.group}-area-${area.id||index}`} center={[area.center_lat,area.center_lng]} radius={Number(area.radius_km)*1000} pathOptions={area.group==='viewer'?{color:capacityMapColors.location,weight:4,opacity:.96,dashArray:'10 7',fillColor:capacityMapColors.location,fillOpacity:.12}:{color:capacityMapColors.preferred,weight:3,opacity:.86,fillColor:capacityMapColors.preferred,fillOpacity:.15}}><Tooltip permanent direction="center">{area.place_label}<br/>{area.radius_km}<Text message=" km"/></Tooltip></Circle>)}
-        {[...markers.entries()].map(([name,marker]:any)=><MapPointMarker key={name} position={[marker.lat,marker.lng]} radius={6} stroke="#0b3f91" fill="#fff" label={name}><Tooltip permanent direction="top" offset={[0,-5]}>{name}</Tooltip></MapPointMarker>)}
+        {[...markers.entries()].map(([key,marker]:any)=><MapPointMarker key={key} position={[marker.lat,marker.lng]} radius={6} stroke="#0b3f91" fill="#fff" label={marker.name}><Tooltip permanent direction="top" offset={[0,-5]}>{marker.name}</Tooltip></MapPointMarker>)}
         <FitCoverage points={fitPoints}/>
       </MapContainer>
       <div className="route-map-legend">{routes.length||areas.length?<span><i className="profile"/><Text message="Profile coverage"/></span>:null}{comparisonRoutes.length||comparisonAreas.length?<span><i className="viewer"/><Text message="Your coverage"/></span>:null}</div>

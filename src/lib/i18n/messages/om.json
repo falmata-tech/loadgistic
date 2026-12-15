@@ -4846,5 +4846,15 @@
   "Business result pages": "Fuulota bu'aa barbaacha dhaabbilee",
   "Business workspaces": "Iddoowwan hojii dhaabbilee",
   "Only connected businesses can see these vehicle updates.": "Odeeffannoo haarawaa konkolaataa kanaa dhaabbilee wal qunnaman qofatu arguu danda'a.",
-  "Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers.": "Konkolaattotaa fi konkolaachiftoota kee bulchi. Bakka fe'umsaa jiru dhiyeessitoota loojistikii filatteef qoodi; fe'umsa waliigaltan maamiltoota kee waliin hordofi."
+  "Manage your vehicles and drivers. Share available space with the logistics providers you choose and follow agreed shipments with your customers.": "Konkolaattotaa fi konkolaachiftoota kee bulchi. Bakka fe'umsaa jiru dhiyeessitoota loojistikii filatteef qoodi; fe'umsa waliigaltan maamiltoota kee waliin hordofi.",
+  "View list": "Tarree ilaali",
+  "Business licence review guidance is unavailable. Refresh and try again.": "Qajeelfamni gamaaggama hayyama daldalaa hin argamne. Fuula haaromsiitii irra deebi’ii yaali.",
+  "Open a transporter or logistics workspace you have access to.": "Iddoo hojii geejjibsiisaa yookaan loojistikii itti fayyadamuuf hayyama qabdu bani.",
+  "Share with a logistics provider in Manage partners.": "Bulchiinsa michootaa keessatti dhiyeessaa loojistikii wajjin qoodi.",
+  "Email capacity sharing has ended. Share with a logistics provider in Manage partners.": "Odeeffannoo iddoo fe’umsaa imeeliin qooduun dhaabbateera. Bulchiinsa michootaa keessatti dhiyeessaa loojistikii wajjin qoodi.",
+  "Choose an existing account for the shipment owner.": "Abbaa fe’umsaa taasisuuf herrega jiru filadhu.",
+  "This account cannot access a logistics workspace.": "Herregni kun iddoo hojii loojistikii fayyadamuu hin danda’u.",
+  "The shipment owner must add the receiver’s name and phone number first.": "Abbaan fe’umsaa jalqaba maqaa fi lakkoofsa bilbilaa fudhataa galchuu qaba.",
+  "Logistics providers who connect with this fleet will appear here.": "Dhiyeessitoonni loojistikii garee konkolaataa kana waliin wal qunnaman asitti mul’atu.",
+  "No workspace available for sharing.": "Iddoon hojii qooduuf jiru hin jiru."
 }

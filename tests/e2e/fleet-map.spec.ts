@@ -84,6 +84,7 @@ test('fleet list and map share filters, focus the same vehicle and hand off exac
  await expect(page).toHaveURL(url=>url.pathname==='/app/home/vehicles'&&url.searchParams.get('mapVehicle')===vehicle.id&&url.searchParams.get('layout')==='map');
  await expect(selected).toBeVisible();
  await selected.getByRole('link',{name:'Start Tracking',exact:true}).click();
+ await expect(page).toHaveURL(url=>url.pathname==='/app/provider-shipments/new'&&url.searchParams.get('vehicleId')===vehicle.id,{timeout:15000});
  await expect(page.locator('select[name=vehicleId]')).toHaveValue(vehicle.id);
  for(const name of ['origin','passing','destination'])await expect(page.locator(`input[name=${name}]`)).toHaveValue('');
  await page.locator('main').getByRole('link',{name:'Manage vehicles',exact:true}).click();

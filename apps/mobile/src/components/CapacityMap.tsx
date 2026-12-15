@@ -6,6 +6,7 @@ import {capacityRouteStyle} from '../../../../src/lib/capacity-route-style.js';
 import {preferredCoverageGroupLabel} from '../../../../src/lib/capacity-coverage-label.js';
 import {CapacityDocumentGroups,CapacityTruckContact,CapacityTruckDetails} from './capacity-truck-details';
 import {MapCalloutViewport,MarkerCallout,useCalloutViewport} from './marker-callout';
+import {MapClusterPeek} from './map-cluster-peek';
 import {TruckAuthorityBadges} from './truck-authority';
 import {capacityMatchMessages} from '../../../../src/lib/capacity-offer-decision.js';
 import {PartialLoadWarning} from './partial-load-warning';
@@ -68,6 +69,9 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  const fitted=useRef(false),signature=useRef('');
  const showingSelection=Boolean(selected);
  const sideInspection=showingSelection&&workspaceWidth>=730;
+ const compactClusterPicker=workspaceWidth<730;
+ const clusterPeekOpen=compactClusterPicker&&Boolean(picker&&!picker.expanded&&!picker.showList&&!selected);
+ const clusterListOpen=Boolean(picker&&(picker.showList||(!compactClusterPicker&&!picker.expanded)));
  const inspectionWidth=Math.min(440,Math.round(workspaceWidth*.43));
  const {focused:mapFocused,size:mapSize}=callouts.value;
  const visibleQuery=useRef<ReturnType<typeof createVisibleQuery<VisiblePoint[]>>|null>(null);
@@ -221,11 +225,17 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
     setPicker(null);
     camera.current?.easeTo({center:point.coordinate,zoom:result.nextZoom,duration:350});
    }else{
-    setPicker({label:clusterLabel(status,point.count,point.mine),vehicles:result.vehicles,expanded:result.layout,showList:!result.layout});
+    if(compactClusterPicker&&!result.layout)setLegendOpen(false);
+    setPicker({label:clusterLabel(status,point.count,point.mine),vehicles:result.vehicles,expanded:result.layout,showList:false});
    }
   },failed);
  };
- const closeClusterPicker=()=>setPicker(previous=>previous?.expanded?{...previous,showList:false}:null);
+ const closeClusterPicker=()=>setPicker(previous=>previous&&(previous.expanded||compactClusterPicker)?{...previous,showList:false}:null);
+ useEffect(()=>{
+  if(!mapFocused||!clusterPeekOpen)return;
+  const listener=BackHandler.addEventListener('hardwareBackPress',()=>{setPicker(null);return true;});
+  return ()=>listener.remove();
+ },[mapFocused,clusterPeekOpen]);
  const observeView=(view:Pick<ViewState,'center'|'zoom'|'bearing'|'pitch'>,userInteraction:boolean)=>{
   const previous=latestView.current;
   if(view.zoom!==previous.zoom||view.bearing!==previous.bearing||view.pitch!==previous.pitch||view.center[0]!==previous.center[0]||view.center[1]!==previous.center[1]){
@@ -468,8 +478,10 @@ function CapacityMap({items,examplesDisclosed=false,ownSignalIds=NO_OWN_SIGNALS,
  {picker?.expanded&&!selected&&<Pressable accessibilityRole="button" accessibilityLabel={picker.label+' · '+t('List')} onPress={()=>setPicker({...picker,showList:true})} style={[styles.clusterListButton,{top:topInset+4}]}>
   <Text style={styles.mapKeyTitle}>{t('List')} · {picker.vehicles.length}</Text>
  </Pressable>}
+ {picker&&clusterPeekOpen&&<MapClusterPeek title={picker.label} bottom={bottomInset+56}
+  onOpen={()=>setPicker({...picker,showList:true})} onClose={()=>setPicker(null)}/>}
  {!!error&&<Text accessibilityRole="alert" style={[styles.error,{top:topInset+(selected?50:0)}]}>{error}</Text>}
- {picker?.showList&&!selected&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeClusterPicker}>
+ {picker&&clusterListOpen&&!selected&&<Modal transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={closeClusterPicker}>
   <View style={styles.modalBackdrop}>
    <Pressable accessibilityRole="button" accessible={false} importantForAccessibility="no" style={StyleSheet.absoluteFill} onPress={closeClusterPicker}/>
    <View pointerEvents="box-none" style={[styles.modalPosition,pickerFrame]}>
