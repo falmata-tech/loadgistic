@@ -122,7 +122,7 @@ test('mobile link and code open one load, survive recoverable reads and clear on
   await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toHaveValue('');
   await expect(page.getByText('Synthetic shipment runtime check',{exact:true})).toHaveCount(0);
   await openPublicUtility(page,'Featured');
-  await expect(page.getByRole('button',{name:'View schedule',exact:true}).or(page.getByRole('heading',{name:'No Transport Providers are scheduled today.',exact:true}))).toBeVisible();
+  await expect(page.getByRole('button',{name:'View schedule',exact:true}).or(page.getByRole('heading',{name:'No transporters are scheduled today.',exact:true}))).toBeVisible();
   await expect(page.getByText('Synthetic shipment runtime check',{exact:true})).toHaveCount(0);
   expect(errors).toEqual([]);
  }

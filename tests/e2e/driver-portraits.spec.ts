@@ -164,7 +164,11 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
     await consent.check();await card.getByRole('button',{name:'Upload Driver photo',exact:true}).click();
     await expect(page.getByRole('status').filter({hasText:'Public Driver photo updated.'})).toBeVisible();await openPortrait(page);
     const photo=card.getByRole('img',{name:'Your public Driver photo'});await expect(photo).toBeVisible();
-    await expect.poll(()=>photo.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth)).toBe(512);
+    const servedWidth=await photo.evaluate(async(img:HTMLImageElement)=>{
+      await img.decode();
+      return img.naturalWidth;
+    });
+    expect(servedWidth).toBe(512);
     const firstUrl=await photo.getAttribute('src');
     const firstResponse=await visitor.request.get(firstUrl);expect(firstResponse.status()).toBe(200);
     expect(firstResponse.headers()['cache-control']).toBe('no-store');expect(firstResponse.headers()['x-content-type-options']).toBe('nosniff');
@@ -288,7 +292,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
       expect(checked(await service.from('company_pages').select('profile_image_path').eq('id',companyPageId).single()).profile_image_path).toBe(providerImagePath);
       await login(page,ownerEmail);await page.goto('/app/more');const business=await openBusiness(page);
       await business.locator('.provider-image-editor').getByRole('button',{name:'Remove',exact:true}).click({timeout:10000});
-      await expect(page.getByRole('status').filter({hasText:'Provider image removed.'})).toBeVisible();
+      await expect(page.getByRole('status').filter({hasText:'Transporter photo removed.'})).toBeVisible();
       expect(checked(await service.from('company_pages').select('profile_image_path').eq('id',companyPageId).single()).profile_image_path).toBeNull();
       expect((await page.context().request.get(providerPreviewUrl)).status()).toBe(404);expect((await visitor.request.get(`/api/public/providers/portrait-${suffix}/image`)).status()).toBe(404);
     }

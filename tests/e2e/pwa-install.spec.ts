@@ -78,7 +78,8 @@ test('Android testing uses the public install shell and requests access by Gmail
  const mobile=page.getByRole('navigation',{name:'Mobile navigation'}),more=mobile.getByRole('button',{name:'More',exact:true}),menu=page.getByRole('dialog',{name:'More navigation',exact:true});
  await expect(page.locator('main [data-pwa-install-link],main [data-android-testing-link]')).toHaveCount(0);
  if(phone){
-  await expect(mobile.getByRole('link')).toHaveCount(4);await expect(more).toBeInViewport();await more.click();
+  await expect(mobile.getByRole('link')).toHaveText(['For Logistics Providers','For Transporters']);
+  await expect(more).toBeInViewport();await more.click();
   await expect(menu.getByRole('link',{name:'Get it on Google Play',exact:true})).toHaveAttribute('href',androidTestingPath);
   await page.keyboard.press('Escape');await expect(menu).toHaveCount(0);await expect(more).toBeFocused();await more.click();
  }

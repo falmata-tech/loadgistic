@@ -26,7 +26,7 @@ test('task triggers wait for hydration and Accounts directory uses human role la
   const returnTo=accountUrl.searchParams.get('returnTo');expect(returnTo).toMatch(/^\/admin\/operations\?/);
   const returnUrl=new URL(returnTo!,page.url());expect(returnUrl.origin).toBe(accountUrl.origin);expect(returnUrl.pathname).toBe('/admin/operations');expect(returnUrl.hash).toBe('');
   expect([...returnUrl.searchParams.entries()].sort()).toEqual([['page','1'],['q','Samuel'],['view','USERS']]);
-  await expect(ownerRow.locator('small').last()).toContainText('Transport Provider');await expect(ownerRow.locator('small').last()).not.toContainText('TRANSPORTER');evidence.directoryRoleHumanized=true;
+  await expect(ownerRow.locator('small').last()).toContainText('Transporter');await expect(ownerRow.locator('small').last()).not.toContainText('TRANSPORTER');evidence.directoryRoleHumanized=true;
   const file=info.outputPath('accounts-directory-humanized.png');await page.screenshot({path:file,fullPage:true,animations:'disabled'});chmodSync(file,0o600);expect(evidence.domainWrites).toBe(0);
  }finally{await logout();writeFileSync(info.outputPath('hydration-and-directory-evidence.json'),JSON.stringify(evidence,null,2)+'\n',{mode:0o600});}
 });

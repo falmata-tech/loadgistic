@@ -242,7 +242,7 @@ test('focused Trust and Sponsor forms keep their fields readable and GPS explain
   await page.screenshot({path:info.outputPath('sponsor-advertiser-readable-'+width+'.png')});
   await page.keyboard.press('Escape');
   await page.goto('/admin/devices?q=BlueLine',{waitUntil:'load'});
-  await page.getByRole('navigation',{name:'Transport providers'}).getByRole('link',{name:'BlueLine Transport PLC'}).click();
+  await page.getByRole('navigation',{name:'Transporters',exact:true}).getByRole('link',{name:'BlueLine Transport PLC'}).click();
   await page.getByRole('button',{name:'Add GPS device',exact:true}).click();
   const gps=page.getByRole('dialog',{name:'Add GPS device',exact:true});
   await expect(gps.getByRole('combobox',{name:'Tracker type',exact:true})).toBeDisabled();await expect(gps.getByText('Example GPS setup is unavailable.',{exact:true})).toBeVisible();

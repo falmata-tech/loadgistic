@@ -136,7 +136,6 @@ test('public entry makes capacity immediately usable without an account',async({
   await page.goto('/');
   await expect(page.getByRole('heading',{name:capacityIntroduction.title,level:1})).toHaveCount(1);
   await expect(page.locator('.map-workspace-heading')).toHaveCount(0);
-  await expect(page.locator('a[href="/featured"]:visible').first()).toHaveAttribute('href','/featured');
   await expect(page.locator('.featured-provider-section')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Providers',exact:true})).toHaveCount(0);
   await expect(page.getByTestId('transporter-directory')).toBeVisible();
@@ -177,7 +176,9 @@ test('public entry makes capacity immediately usable without an account',async({
   const phoneMore=page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'More',exact:true});
   const currentPublicNav=phone?page.getByRole('dialog',{name:'More navigation'}):page.getByRole('navigation',{name:'Site navigation'});
   if(phone)await phoneMore.click();
-  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),currentPublicNav.getByRole('link',{name:'Featured',exact:true}).click()]);
+  const featuredLink=currentPublicNav.getByRole('link',{name:'Featured',exact:true});
+  await expect(featuredLink).toHaveAttribute('href','/featured');
+  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),featuredLink.click()]);
   await expect(page.locator('.public-capacity-map')).toHaveCount(0);
   if(phone)await expect(phoneMore).toHaveAttribute('aria-current','page');
   else await expect(currentPublicNav.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');

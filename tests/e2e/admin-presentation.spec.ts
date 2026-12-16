@@ -117,9 +117,10 @@ test('staff Featured and sponsor controls remain usable while platform brokerage
   await expect(explanation).toHaveClass(/app-disclosure-summary/);
   await expect(explanation.locator('svg.app-disclosure-chevron[aria-hidden="true"]')).toBeVisible();
   await explanation.press('Enter');
-  await expect(page.getByText(/A new round starts after every eligible account has had a turn/)).toBeVisible();await expect(page.getByText(/Manual drafts stay private until published/)).toBeVisible();
+  await expect(page.getByText(/Transporters who have yet to appear this round go first/)).toBeVisible();
+  await expect(page.getByText(/Drafts stay private until published/)).toBeVisible();
   await explanation.click();
-  await expect(page.getByText(/Manual drafts stay private until published/)).toBeHidden();
+  await expect(page.getByText(/Drafts stay private until published/)).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await capture(page,info,`admin-featured-${width}.png`);
   await expect(page.getByRole('button',{name:'Schedule sponsor',exact:true})).toHaveCount(0);
