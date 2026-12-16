@@ -1,5 +1,31 @@
 # Current work and release status
 
+## December 15 — launch terminology and language
+
+Use **transporter** for the general carrier role. **Logistics provider** means
+the account arranging freight. Use the specific operating model where it
+changes the task. Reviewed public, account, Dispatch, Tracking, GPS, staff
+and Support copy. Sign-in and customer transactional emails use four short
+language sections with a single code or link. No recipient-language lookup
+was added. Local sign-in and reminder delivery were verified in Mailpit.
+Hosted Auth template publication is outside this local check.
+
+## December 15 — signed-out transporter workspace
+
+The public shell has separate entry points for logistics providers and
+transporters. The transporter preview covers vehicle and driver management,
+capacity reporting and private partner sharing. Operational previews use
+illustrative records. Find logistics providers searches verified, owner-published
+business profiles. A connection request requires an eligible signed-in
+transporter. Owners can draft, publish and withdraw the profile under
+Workspace details on web and in the app. New profiles default to private. The standard local
+fixture refresh provisions two marked examples without republishing a profile
+that an owner withdrew. Track a shipment remains available from the public
+navigation rail or phone More menu. Shared shipment links have recovery guidance for missing or rejected
+credentials. Signed-in sharing now distinguishes an already-shared vehicle
+from a vehicle with no available connections and exposes the permitted way to
+clear an exclusive grant while vehicle authority is being reviewed.
+
 ## December 15 — bounded lists and transporter profiles
 
 Fleet vehicle rows and assignment choices use a bounded owner-scoped database

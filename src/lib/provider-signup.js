@@ -50,7 +50,7 @@ export function normalizeProviderSignupInput(input={}){
   const explicitType=Object.hasOwn(input,'transporterType');
   const transporterType=input.transporterType;
   if(explicitType&&(!unified||!TRANSPORTER_KINDS.includes(transporterType)))return {ok:false,error:'Choose your transporter type.'};
-  if(unified&&(!structured||typeof input.drivesTruck!=='boolean'||(input.businessName!==undefined&&typeof input.businessName!=='string')))return {ok:false,error:'Check your provider details and driving choice.'};
+  if(unified&&(!structured||typeof input.drivesTruck!=='boolean'||(input.businessName!==undefined&&typeof input.businessName!=='string')))return {ok:false,error:'Check your account details and driving choice.'};
   if(explicitType&&!identity.accountName)return {ok:false,error:'Enter a public name and username.'};
   // Keep the old payload accepted while mobile users update their app.
   const legacyType=unified?(!identity.accountName&&String(input.businessName||'').trim()?'TRANSPORT_COMPANY':'SELF_MANAGED_DRIVER'):requestedType;

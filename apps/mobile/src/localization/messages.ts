@@ -8,7 +8,7 @@ const workflowMessages=(column:number):Messages=>Object.fromEntries(workflows.ma
 // Native-only navigation/copy. Shared web messages are loaded separately.
 export const nativeMessages:Record<Locale,Messages>={
  en:{},
- so:somaliMessages,
+ so:{...somaliMessages,...navigationMessages.so},
  am:{
  "Enter a YouTube video link or clear the field to remove the cover video.":"የዩቲዩብ ቪዲዮ ማገናኛ ያስገቡ። የሽፋን ቪዲዮውን ለማስወገድ መስኩን ባዶ ይተዉ።",
   "Next sponsor":"ቀጣዩ ስፖንሰር",

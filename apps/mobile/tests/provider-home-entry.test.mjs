@@ -130,7 +130,7 @@ test('one Back leaves a directly opened single-vehicle sharing record',()=>{
   const view=runtime({params:{view:'vehicles',vehicle:truck}});
   let listener;
   const screen=view.compile('../src/screens/network.tsx',{
-   WorkspaceTaskHeader:'WorkspaceTaskHeader',WorkspaceAction:'WorkspaceAction',AccountDirectoryNative:'AccountDirectoryNative',AccountVehicleSharing:'AccountVehicleSharing',BusinessCapacitySharing:'BusinessCapacitySharing',BusinessDirectory:'BusinessDirectory',WorkspaceTaskPane:({active,children})=>active?children:null,
+   WorkspaceTaskHeader:'WorkspaceTaskHeader',WorkspaceAction:'WorkspaceAction',AccountDirectoryNative:'AccountDirectoryNative',AccountVehicleSharing:'AccountVehicleSharing',BusinessCapacitySharing:'BusinessCapacitySharing',LogisticsPartnerDirectory:'LogisticsPartnerDirectory',WorkspaceTaskPane:({active,children})=>active?children:null,
    capacitySharingLabel:value=>value,canonicalVehicleNumber:value=>value, useFocusEffect:fn=>{listener=undefined;fn();},
    BackHandler:{addEventListener:(_,fn)=>{listener=fn;return {remove(){listener=undefined;}};}},
    useAccountQuery:path=>({data:path==='/api/mobile/network'?{vehicles:[{id:truck,label:'Vehicle A',driver:'Driver A',sharingMode:'PRIVATE'}]}:{items:[]}})
@@ -150,7 +150,7 @@ test('providers and drivers find shippers and brokers from their own Manage part
  for(const role of ['TRANSPORTER','DRIVER']){
   const view=runtime({session:provider({role,operatingModel:role==='DRIVER'?'COMPANY_DRIVER':'FLEET_TRANSPORTER',ownsProviderAccount:role==='TRANSPORTER'})});
   const screen=view.compile('../src/screens/network.tsx',{
-   WorkspaceAction:'WorkspaceAction',WorkspaceTaskHeader:'WorkspaceTaskHeader',AccountDirectoryNative:'AccountDirectoryNative',BusinessDirectory:'BusinessDirectory',WorkspaceTaskPane:({active,children})=>active?children:null,
+   WorkspaceAction:'WorkspaceAction',WorkspaceTaskHeader:'WorkspaceTaskHeader',AccountDirectoryNative:'AccountDirectoryNative',LogisticsPartnerDirectory:'LogisticsPartnerDirectory',WorkspaceTaskPane:({active,children})=>active?children:null,
    capacitySharingLabel:value=>value,canonicalVehicleNumber:value=>value,
    useAccountQuery:path=>({data:path==='/api/mobile/network'?{vehicles:role==='DRIVER'?[{id:truck,label:'Vehicle A',driver:'Driver A',sharingMode:'PRIVATE'}]:[]}:{items:[]}})
   }).default;
@@ -169,7 +169,7 @@ test('providers and drivers find shippers and brokers from their own Manage part
   }else assert.equal(invites(),undefined);
   assert.equal(tabs().items.find(item=>item.id==='FIND').message,'Business partners');
   tabs().onChange('FIND');tree=view.render(screen);
-  const directory=find(tree,'BusinessDirectory');
+  const directory=find(tree,'LogisticsPartnerDirectory');
   assert.equal(directory.props.active,true);
   assert.equal(find(tree,'AccountDirectoryNative'),undefined);
   assert.equal(find(tree,'AccountVehicleSharing'),undefined);
@@ -179,10 +179,10 @@ test('providers and drivers find shippers and brokers from their own Manage part
 test('an unassigned company driver sees fleet assignment help without querying connections',()=>{
  const view=runtime({session:provider({role:'DRIVER',operatingModel:'COMPANY_DRIVER',ownsProviderAccount:false})});
  const paths=[];
- const screen=view.compile('../src/screens/network.tsx',{BusinessDirectory:'BusinessDirectory',useAccountQuery(path){paths.push(path);return {data:{vehicles:[]}};}}).default;
+ const screen=view.compile('../src/screens/network.tsx',{LogisticsPartnerDirectory:'LogisticsPartnerDirectory',useAccountQuery(path){paths.push(path);return {data:{vehicles:[]}};}}).default;
  const tree=view.render(screen);
  assert.ok(find(tree,'Copy',node=>node.props.message==='Ask your fleet owner to assign a vehicle before sharing capacity.'));
- assert.ok(find(tree,'BusinessDirectory'));
+ assert.ok(find(tree,'LogisticsPartnerDirectory'));
  assert.equal(find(tree,'WorkspaceTabs'),undefined);
  assert.deepEqual(paths,['/api/mobile/network']);
 });

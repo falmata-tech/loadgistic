@@ -15,7 +15,7 @@ const FEATURED_TRUCK_DAYS=Object.freeze([
 // Historical vehicle themes remain for old saved days and rollback evidence.
 // New Featured days rotate Transport Provider accounts across every vehicle type.
 export const FEATURED_PROVIDER_DAY=Object.freeze({
-  key:'provider-accounts',label:'Transport Providers',shortLabel:'Providers',
+  key:'provider-accounts',label:'Transporters',shortLabel:'Transporters',
   configurations:Object.freeze([...new Set(FEATURED_TRUCK_DAYS.flatMap(day=>day.configurations))])
 });
 

@@ -42,6 +42,10 @@ content_path = "./supabase/templates/sign-in-code.html"
 subject = "Your Loadgistic signup code"
 content_path = "./supabase/templates/signup-code.html"
 
+[auth.email.template.email_change]
+subject = "Confirm your Loadgistic email change"
+content_path = "./supabase/templates/email-change.html"
+
 [auth.external.google]
 enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"

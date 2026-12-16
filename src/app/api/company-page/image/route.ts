@@ -38,9 +38,9 @@ export async function POST(request:NextRequest){
   try{
     if(text(form,'command')==='REMOVE'){
       await removeProviderProfileImage(user);
-      return redirectWith(request,returnTo,'success','Provider image removed.');
+      return redirectWith(request,returnTo,'success','Transporter photo removed.');
     }
     await updateProviderProfileImage(user,form.get('profileImage'));
-    return redirectWith(request,returnTo,'success','Provider image updated.');
+    return redirectWith(request,returnTo,'success','Transporter photo updated.');
   }catch(error){return redirectWith(request,returnTo,'error',errorMessage(error));}
 }

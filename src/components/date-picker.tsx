@@ -48,7 +48,7 @@ export function ClockInput({label,value,onChange,min,max,required=false}:ClockPr
  const hourField=React.useRef(null as HTMLSelectElement|null);
  React.useEffect(()=>{
   const outside=value&&((min&&value<min)||(max&&value>max));
-  hourField.current?.setCustomValidity(outside?t('Keep Transport Provider times in order within {time}.',{time:[min,max].filter(Boolean).map(v=>formatClockTime(v)).join(' – ')}):'');
+  hourField.current?.setCustomValidity(outside?t('Keep the transporter slots in order within {time}.',{time:[min,max].filter(Boolean).map(v=>formatClockTime(v)).join(' – ')}):'');
  },[value,min,max,t]);
  function update(part:'hour'|'minute'|'period',next:string){
   if(part==='hour'&&!next){onChange('');return;}

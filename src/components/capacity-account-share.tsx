@@ -13,7 +13,8 @@ function responseError(value:unknown,fallback:string){
 }
 export function CapacityAccountShare({vehicleId,connections,grants}:{vehicleId:string;connections:AccountConnection[];grants:AccountVehicleGrant[]}){
  const {t}=useTranslation(),[selected,setSelected]=React.useState(''),[exclusive,setExclusive]=React.useState(false),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
- const available=connections.filter(item=>item.status==='ACCEPTED'&&item.account.kind==='BUSINESS'&&item.account.id&&!grants.some(grant=>grant.connection_id===item.id&&grant.effective));
+ const connectedBusinesses=connections.filter(item=>item.status==='ACCEPTED'&&item.account.kind==='BUSINESS'&&item.account.id);
+ const available=connectedBusinesses.filter(item=>!grants.some(grant=>grant.connection_id===item.id&&grant.effective));
  async function save(){
   if(busy)return;setBusy(true);setError('');
   try{const response=await fetch('/api/account-vehicle-shares',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'GRANT',connectionId:selected,vehicleId,exclusive})});
@@ -25,7 +26,7 @@ export function CapacityAccountShare({vehicleId,connections,grants}:{vehicleId:s
   <p className={styles.note}><ShieldCheck aria-hidden="true"/><Text message="Only connected businesses can see these vehicle updates."/></p>
   {available.length?<><label><Text message="Share with connection"/><select value={selected} onChange={event=>{setSelected(event.target.value);setExclusive(false);}} disabled={busy}><option value="">{t('Choose a connection')}</option>{available.map(item=><option value={item.id} key={item.id}>{item.account.name}{item.account.handle?` · @${item.account.handle}`:''}</option>)}</select></label>
    <label className={styles.exclusiveChoice}><input type="checkbox" checked={exclusive} onChange={event=>setExclusive(event.target.checked)} disabled={!selected||busy}/><span><strong><Text message="Share only with this workspace"/></strong><small><Text message="They’ll see an exclusive badge. Turn this off before sharing with another workspace."/></small></span></label>
-   <button className="button small" type="button" disabled={!selected||busy} onClick={()=>{void save();}}><Text message={busy?'Saving…':'Share vehicle'}/></button></>:<p className="meta"><Text message="Connect with a business in Manage partners before sharing this vehicle."/></p>}
+   <button className="button small" type="button" disabled={!selected||busy} onClick={()=>{void save();}}><Text message={busy?'Saving…':'Share vehicle'}/></button></>:<p className="meta"><Text message={connectedBusinesses.length?'All current connections already have this vehicle.':'Connect with a business in Manage partners before sharing this vehicle.'}/></p>}
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
  </div>;
 }
@@ -33,7 +34,7 @@ function networkVehicleHref(vehicleId:string,success:string){
  return '/app/network?'+new URLSearchParams({view:'vehicles',vehicle:vehicleId,success});
 }
 
-export function EditAccountShareExclusivity({vehicleId,grant}:{vehicleId:string;grant:AccountVehicleGrant}){
+export function EditAccountShareExclusivity({vehicleId,grant,sharingPaused=false}:{vehicleId:string;grant:AccountVehicleGrant;sharingPaused?:boolean}){
  const {t}=useTranslation(),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
  const exclusive=grant.exclusive!==true;
  const title=exclusive?'Limit sharing to this workspace?':'Allow sharing with other workspaces?';
@@ -50,7 +51,7 @@ export function EditAccountShareExclusivity({vehicleId,grant}:{vehicleId:string;
  }
  return <WorkspaceTaskDialog title={title} triggerLabel={exclusive?'Make exclusive':'Allow other shares'} triggerClassName="button secondary small">
   <strong>{grant.recipient_name}</strong>
-  <p><Text message={explanation}/></p>
+  <p><Text message={sharingPaused?'Sharing is paused until this vehicle is live and its required documents are verified.':explanation}/></p>
   <button type="button" className="button" aria-busy={busy} disabled={busy} onClick={()=>{void save();}}><Text message={busy?'Saving…':exclusive?'Make exclusive':'Allow other shares'}/></button>
   {error?<p role="alert" className="alert error">{t(error)}</p>:null}
  </WorkspaceTaskDialog>;

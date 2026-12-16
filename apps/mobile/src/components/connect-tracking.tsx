@@ -34,7 +34,7 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId,onB
    {!!w.target?.selected&&<Button secondary message="Withdraw tracking request" disabled={w.busy} onPress={()=>void w.withdraw()}/>}
    {w.target?.status!=='EXPIRED'?<>
    {initialVehicleId?choices:null}
-   <Field message="Vehicle number, driver or provider" value={w.query} editable={!w.busy} onChangeText={w.setQuery} maxLength={100}/>
+   <Field message="Vehicle number, driver or transporter" value={w.query} editable={!w.busy} onChangeText={w.setQuery} maxLength={100}/>
    <Button secondary message="Search" disabled={w.busy||w.query.trim().length<2} onPress={()=>void w.search()}/>
    {!initialVehicleId?choices:null}
    {w.target&&w.target.items.length===0&&w.searched&&!w.busy?<Copy message="No vehicles match your search."/>:null}

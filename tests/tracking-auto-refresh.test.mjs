@@ -24,7 +24,7 @@ test('per-load readbacks are visible, bounded and cannot regress a completed lis
  assert.equal(trackingSessionIsActive(pending),true);
  assert.equal(trackingSessionIsActive({...pending,requestExpired:true}),false);
  assert.equal(trackingSessionIsActive(done),false);
- assert.equal(trackingSessionStatusMessage(pending),'Waiting for provider');
+ assert.equal(trackingSessionStatusMessage(pending),'Waiting for the transporter to connect.');
  assert.equal(trackingSessionStatusMessage(unload),'Unloading');
  assert.equal(trackingSessionStatusMessage(done),'Completed');
  assert.equal(newestTrackingSession(unload,loading),unload);

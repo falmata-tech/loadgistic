@@ -24,6 +24,8 @@ import { Page, Title, Copy, Card, Field, Button, ErrorText, LoadingSkeleton, pal
 import {signupBenefits} from '../../../../src/lib/platform-copy.js';
 import {TRANSPORTER_KINDS,transporterKindLabel} from '../../../../src/lib/transporter-kind.js';
 import {TRANSPORTER_SIGNUP_GUIDANCE} from '../../../../src/lib/transporter-signup-choices.js';
+import {networkAuthContinuation} from '../../../../src/lib/network-return-intent.js';
+import {logisticsHandle} from '../api/logistics-directory';
 type AuthMode = 'LOGIN'|'SIGNUP';
 type SignupAudience = 'PROVIDER'|'BUSINESS';
 type AuthHandoff = {token:string;mode:AuthMode;audience:SignupAudience;from?:string;continuation?:string};
@@ -34,6 +36,11 @@ function loginContinuation(session:AccountSession,from:unknown,continuation?:unk
  if(target)return target;
  if((from==='workspaces'||from==='business-setup')&&(session.state!=='JOIN_FLEET'||session.user.businessWorkspaceEligible))return from==='business-setup'?'/workspaces?start=business':'/workspaces';
  if(session.state!=='ACTIVE')return '';
+ if(from==='partner-discovery'&&['TRANSPORTER','DRIVER'].includes(session.user.role)){
+  const target=networkAuthContinuation('EXISTING',from,continuation);
+  const handle=new URLSearchParams(target.slice(2)).get('partnerQuery')?.slice(1);
+  if(logisticsHandle(handle))return `/logistics-partner?${new URLSearchParams({handle})}`;
+ }
  if(from==='partner-invite')return '/partner-invite';
  if(from==='support')return '/support';
  if(from==='capacity'&&session.user.role==='CUSTOMER'&&session.user.selectedBusinessWorkspace?.permissions.capacity)return '/?view=private';
@@ -153,12 +160,12 @@ export function AuthEntry({mode}:{mode:AuthMode}) {
     {mode==='SIGNUP'&&!handoff?<AppLink href="/about" message="See how Loadgistic works" style={{minHeight:44,paddingVertical:12,color:palette.blue}}/>:null}
     {!!handoff && <Button secondary compact={signIn} message="Use another email or resend" onPress={() => { setHandoff(null); setCode(''); setError(''); }} busy={busy} />}
     {signIn?<>
-      {!handoff?<Text style={{color:palette.muted,fontSize:13,lineHeight:19}}>{t('Your email code signs you in securely. No password needed.')}</Text>:null}
+      {!handoff?<Text style={{color:palette.muted,fontSize:13,lineHeight:19}}>{t('No password needed.')}</Text>:null}
       <View style={{flexDirection:'row',gap:4,flexWrap:'wrap',alignItems:'center',borderTopWidth:1,borderColor:palette.borderSoft}}>
         <Copy message="Don't have an account?"/>
         <AppLink href={withNetworkReturn(from==='workspaces'?'/signup?from=workspaces&setup=business':from==='capacity'?'/signup?from=capacity&setup=business':'/signup',continuation)} message="Sign up" style={{minHeight:44,paddingVertical:12,color:palette.blue,fontWeight:'700'}}/>
       </View>
-    </>:<><Copy message={"Your email code signs you in securely. No password needed."}/><View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Already have an account?"/><AppLink href={withNetworkReturn(from==='workspaces'?'/account?from=workspaces':from==='capacity'?'/account?from=capacity':'/account',continuation)} message="Sign in"/></View></>}
+    </>:<><Copy message={"No password needed."}/><View style={{flexDirection:'row',gap:4,flexWrap:'wrap'}}><Copy message="Already have an account?"/><AppLink href={withNetworkReturn(from==='workspaces'?'/account?from=workspaces':from==='capacity'?'/account?from=capacity':'/account',continuation)} message="Sign in"/></View></>}
     <AppLink href={withNetworkReturn(from==='workspaces'?'/review-access?from=workspaces':continuation&&from==='capacity'?'/review-access?from=capacity':'/review-access',continuation)} message="Review access" style={{color:'#526875',fontSize:13,paddingVertical:12,minHeight:44}}/>
   </>;
   return <Page>{signIn?<View style={{width:'100%',maxWidth:480,alignSelf:'center',padding:16,gap:12,borderWidth:1,borderColor:palette.borderSoft,borderRadius:14,backgroundColor:palette.surface}}>{entry}</View>:entry}</Page>;

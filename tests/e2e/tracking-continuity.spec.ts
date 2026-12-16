@@ -61,7 +61,7 @@ test('owner and transporter agree to a custom GPS window, amend it and see only 
   const pending=(await created.json()).data;sessionId=pending.id;
   expect(pending.continuityTerms).toMatchObject({proposed:{revision:1,reportingWindowMinutes:45,proposedBySide:'OWNER'},accepted:null});
   const picker=page.locator('section').filter({has:page.getByRole('heading',{name:'Request a vehicle',exact:true})}).last();
-  await picker.getByLabel('Vehicle number, driver or provider').fill(number);
+  await picker.getByLabel('Vehicle number, driver or transporter').fill(number);
   await picker.getByRole('button',{name:'Search',exact:true}).click();
   await picker.getByRole('button',{name:/^Request tracking/}).click();
   await expect(picker.getByText(/Requested vehicle/)).toBeVisible();

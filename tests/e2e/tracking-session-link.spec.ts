@@ -82,7 +82,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await page.getByRole('button',{name:'Create Tracking session',exact:true}).click();
   const createdResponse=await created;expect(createdResponse.status()).toBe(201);const pending=(await createdResponse.json()).data;sessionId=pending.id;
   expect(pending.state).toBe('PENDING_PROVIDER');expect(pending.shipmentId).toBeNull();expect(pending.tracking).toBeNull();expect(pending.route).toHaveLength(2);expect(pending.brokerReference).toBe(jobReference);
-  await expect(page.getByText('Waiting for a Transport Provider to connect. No vehicle location is shared yet.',{exact:true})).toBeVisible({timeout:25000});
+  await expect(page.getByText('Waiting for the transporter to connect.',{exact:true})).toBeVisible({timeout:25000});
   const searchReference=page.getByRole('searchbox',{name:'Search by your shipment reference'});
   const backToSessions=page.getByRole('button',{name:'Back',exact:true});
   await expect(searchReference).toHaveCount(0);
@@ -121,7 +121,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   mark('BROKER_ISSUE_LINK');await page.getByRole('button',{name:'Customer links',exact:true}).click();
   const links=page.getByRole('dialog',{name:'Customer links',exact:true});
   const issued=page.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}/links`&&response.request().method()==='POST',{timeout:25000});
-  await links.getByRole('checkbox',{name:'Include approximate location when the provider has enabled it.',exact:true}).check();
+  await links.getByRole('checkbox',{name:'Include approximate location if the transporter shares it.',exact:true}).check();
   await links.getByRole('button',{name:'Create customer link',exact:true}).click();const issuedResponse=await issued;expect(issuedResponse.status()).toBe(201);const link=(await issuedResponse.json()).data.link;
   await expect(links.getByLabel('Tracking link',{exact:true})).toHaveValue(link.url);await expect(links.getByLabel('Tracking code',{exact:true})).toHaveValue(link.code);
   await expect(links.getByRole('button',{name:'Copy tracking ID',exact:true})).toBeVisible();
@@ -132,7 +132,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(links).toHaveCount(0);
   await expect(requestHeading).toHaveCount(1);
   const picker=requestHeading.locator('..');
-  const query=picker.getByLabel('Vehicle number, driver or provider',{exact:true});
+  const query=picker.getByLabel('Vehicle number, driver or transporter',{exact:true});
   await expect(query).toBeEnabled();
   await query.fill(truckNumber);
   mark('BROKER_SEARCH_TRUCK');
@@ -172,7 +172,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   await expect(requestRow).toHaveCount(0);
   await page.bringToFront();
   await picker.getByRole('button',{name:'Refresh requests',exact:true}).click();
-  await expect(picker.getByText('The provider declined the request.',{exact:true})).toBeVisible({timeout:15000});
+  await expect(picker.getByText('The transporter declined the request.',{exact:true})).toBeVisible({timeout:15000});
   await picker.getByRole('button',{name:'Search',exact:true}).click();
   await requestVehicle();
   await picker.getByRole('button',{name:'Withdraw tracking request',exact:true}).click();
@@ -196,7 +196,7 @@ test('broker creates a pending load and shares link/code before a provider conne
   expect(checked(await service.from('provider_shipments').select('assigned_vehicle_id,assigned_driver_user_id').eq('id',shipmentId).single())).toMatchObject({assigned_vehicle_id:vehicleId,assigned_driver_user_id:provider.id});
   mark('GUEST_CONNECTED_REFRESH');await guest.bringToFront();const refresh=guest.waitForResponse((response:PlaywrightResponse)=>new URL(response.url()).pathname===`/api/tracking/sessions/${sessionId}`);
   await guest.getByRole('button',{name:'Refresh updates',exact:true}).click();expect((await refresh).status()).toBe(200);
-  await expect(guest.getByText('Waiting for a Transport Provider to connect. No vehicle location is shared yet.',{exact:true})).toHaveCount(0);
+  await expect(guest.getByText('Waiting for the transporter to connect.',{exact:true})).toHaveCount(0);
   await expect(guest.getByRole('button',{name:'Shipment progress',exact:true})).toBeVisible();
   await expect(guest.getByRole('dialog',{name:'Status timeline',exact:true})).toHaveCount(0);
   await expect(guest.getByRole('button',{name:'Approve unloading',exact:true})).toHaveCount(0);await expect(guest.getByRole('button',{name:'Open proof',exact:true})).toHaveCount(0);

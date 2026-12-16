@@ -91,7 +91,7 @@ for(const kind of ['independent','company'])test(`${kind} Driver controls their 
         const uploaded=page.waitForResponse((response:BrowserResponse)=>new URL(response.url()).pathname==='/api/company-page/image'&&response.request().method()==='POST',{timeout:30000});
         await business.getByRole('button',{name:label,exact:true}).click({noWaitAfter:true});
         expect((await uploaded).status()).toBe(303);
-        await expect(page.getByRole('status').filter({hasText:'Provider image updated.'})).toBeVisible({timeout:30000});
+        await expect(page.getByRole('status').filter({hasText:'Transporter photo updated.'})).toBeVisible({timeout:30000});
       }
       const providerBytes=await sharp({create:{width:420,height:360,channels:3,background:'#294f87'}}).png().toBuffer();
       await business.locator('#provider-profile-image').setInputFiles({name:'transporter-logo.png',mimeType:'image/png',buffer:providerBytes},{timeout:10000});

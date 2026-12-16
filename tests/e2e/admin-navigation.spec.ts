@@ -96,7 +96,7 @@ test('administrator Overview exposes every core record and management area',asyn
   await loginAsAdministrator(page);
   const overview=page.locator('.admin-overview-page');
   await expect(overview.getByRole('heading',{name:'Platform overview'})).toBeVisible();
-  await expect(overview.getByRole('link',{name:/^People and provider accounts/})).toHaveAttribute('href','/admin/operations');
+  await expect(overview.getByRole('link',{name:/^People and workspaces/})).toHaveAttribute('href','/admin/operations');
   for(const [label,view] of [['Vehicles','TRUCKS'],['Drivers','DRIVERS'],['Tracking','TRACKING'],['Capacity','CAPACITY'],['Preferred route','ROUTES']])
     await expect(overview.getByRole('link',{name:new RegExp(`^${label}`)})).toHaveAttribute('href',`/admin/operations?view=${view}`);
   for(const [label,path] of [['Review Center','/admin/reviews'],['Featured & sponsors','/admin/featured'],['Team','/admin/support?tab=team'],['GPS devices','/admin/devices']])

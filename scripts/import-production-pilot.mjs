@@ -74,7 +74,7 @@ function buildFeaturedFixtureTables(){
   const dayId=`featured-pilot-${today}`;
   const featuredDay={
     id:dayId,feature_date:today,base_place_ref:`featured:${theme.key}`,base_place_label:theme.label,
-    expo_group_key:theme.key,expo_group_label:theme.label,expo_region_codes:[],public_headline:'Daily Featured Transport Providers',
+    expo_group_key:theme.key,expo_group_label:theme.label,expo_region_codes:[],public_headline:'Daily Featured Transporters',
     public_introduction:'Meet the transport accounts in today’s showcase and explore the vehicles they publish.',tiktok_url:null,
     ...managedFixtureFeaturedSchedule(featured.length),
     manual_schedule_json:[],target_count:featured.length,status:'PUBLISHED',created_by:'user-admin',published_by:'user-admin',

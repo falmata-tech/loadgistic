@@ -5,6 +5,7 @@ import ts from 'typescript';
 import {workspaceUsername} from '../src/lib/account-username.js';
 import {getManagedWorkspaceAccess} from '../src/lib/identity/workspace-access.js';
 import {providerWorkspaceCapabilities} from '../src/lib/provider-workspace.js';
+import * as marketingRouting from '../src/lib/i18n/marketing-routing.js';
 import * as navigation from '../src/components/site-navigation.ts';
 import {
  activeSiteDestination,accountHref,memberDestinations,phonePrimaryDestinations,publicDestinations,visitorDestinations
@@ -60,8 +61,9 @@ test('personal ACCOUNT_ACCESS cannot open the Shared Capacity data port without 
 
 test('one public shell gains account destinations after sign-in',()=>{
  assert.deepEqual(visitorDestinations.map(item=>[item.label,item.href]),[
-  ['Transport Network','/'],['Track','/track'],['Featured','/featured'],['About','/about']
+  ['For Logistics Providers','/'],['For Transporters','/for-transporters']
  ]);
+ assert.deepEqual(navigation.visitorUtilities.map(item=>item.href),['/featured','/about','/track']);
  assert.deepEqual(publicDestinations.map(item=>item.href),['/','/featured']);
  assert.deepEqual(memberDestinations(null),[]);
  assert.deepEqual(memberDestinations(provider).map(item=>item.href),[
@@ -69,7 +71,7 @@ test('one public shell gains account destinations after sign-in',()=>{
  ]);
  assert.deepEqual(memberDestinations(provider).map(item=>item.label),['Home','Manage vehicles','Manage partners','Tracking','Support','Account']);
  assert.deepEqual(phonePrimaryDestinations(provider).map(item=>item.label),['Home','Manage partners','Tracking']);
- assert.deepEqual(phonePrimaryDestinations(null).map(item=>item.label),['Transport Network','Track','Featured','About']);
+ assert.deepEqual(phonePrimaryDestinations(null).map(item=>item.label),['For Logistics Providers','For Transporters']);
  assert.equal(memberDestinations(driver).some(item=>item.label==='Manage vehicles'),false);
  assert.equal(memberDestinations(driver).some(item=>item.href==='/app/home'),true);
  assert.equal(accountHref(null),'/login');
@@ -81,6 +83,9 @@ test('public locale pages keep their existing navigation selection',()=>{
  assert.equal(activeSiteDestination('/browse/om/about',null),'about');
  assert.equal(activeSiteDestination('/browse/so/about',provider),'about');
  assert.equal(activeSiteDestination('/browse/om/track',null),'');
+ assert.equal(activeSiteDestination('/for-transporters',null),'for-transporters');
+ assert.equal(activeSiteDestination('/browse/om/for-transporters',null),'for-transporters');
+ assert.equal(activeSiteDestination('/track/a-shared-link',null),'track');
 });
 
 test('shipper and broker teams reach their network and permitted tracking',()=>{
@@ -129,6 +134,7 @@ function renderNavigation(path,user){
  const ports={'react/jsx-runtime':{jsx:node,jsxs:node},react:{__esModule:true,default:react},'next/link':{__esModule:true,default:'Link'},
   'next/navigation':{usePathname:()=>path,useRouter:()=>({replace(){assert.fail('no navigation during render');}})},'lucide-react':icons,
   './localization':{Localized:'Localized',Text:'Text',LanguagePicker:'LanguagePicker'},'./site-navigation':navigation,'./app-install':{AppInstallLink:'AppInstallLink'},
+  '../lib/i18n/marketing-routing.js':marketingRouting,
   './public-navigation.module.css':{__esModule:true,default:icons},'./logo':{Logo:'Logo'},'./chat-alerts':{ChatAlerts:'ChatAlerts'},'./staff-account':{StaffAccount:'StaffAccount'},'./partner-invite-resume':{PartnerInviteResume:'PartnerInviteResume'}};
  const load=file=>{const exports={},code=ts.transpileModule(readFileSync(new URL('../src/components/'+file,import.meta.url),'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;new Function('require','exports',code)(name=>{assert.ok(name in ports,'Unexpected navigation dependency '+name);return ports[name];},exports);return exports;};
  return{tree:load('public-mobile-nav.tsx').PublicMobileNav({user}),topbar:(options={})=>load('site-topbar.tsx').SiteTopbar({user,...options})};
@@ -183,11 +189,23 @@ test('legacy app entry and provider brand target existing work Home while other 
  for(const user of [null,{id:'broker',role:'CUSTOMER',name:'Broker'},{id:'admin',role:'ADMIN',name:'Admin'}])assert.equal(nodes(renderNavigation('/',user).topbar()).find(node=>node.type==='Logo').props.href,'/');
 });
 
-test('guest phone navigation retains its four public destinations and offers the existing More menu entry',()=>{
- const tree=renderNavigation('/about',null).tree;
+test('guest phone navigation puts the two audience workspaces first and marks More for utility pages',()=>{
+ const tree=renderNavigation('/track',null).tree;
  const phone=nodes(tree).find(row=>row.props?.['aria-label']==='Mobile navigation');assert.ok(phone);
- const links=nodes(phone).filter(row=>row.type==='Link');assert.deepEqual(links.map(row=>row.props.href),['/','/track','/featured','/about']);
+ const links=nodes(phone).filter(row=>row.type==='Link');assert.deepEqual(links.map(row=>row.props.href),['/','/for-transporters']);
  const more=nodes(phone).filter(row=>row.type==='button');assert.equal(more.length,1);assert.equal(more[0].props['aria-controls'],'site-more-menu');assert.equal(more[0].props['aria-haspopup'],'dialog');assert.equal(more[0].props['aria-expanded'],false);assert.equal(more[0].props.disabled,true,'An unhydrated menu cannot accept a dead click');
+ assert.equal(more[0].props['aria-current'],'page');
+ const rail=nodes(tree).find(row=>row.props?.['aria-label']==='Site navigation');
+ const tracking=nodes(rail).find(row=>row.props.href==='/track');
+ assert.equal(tracking.props['aria-current'],'page');
  assert.equal(nodes(tree).some(row=>row.props?.href?.startsWith('/app/')),false,'The visitor receives no private work destinations');
  for(const user of [provider,driver])assert.equal(nodes(renderNavigation('/app/home',user).tree).filter(row=>row.type==='button'&&row.props['aria-controls']==='site-more-menu').length,1);
+});
+
+test('guest audience links keep a directly opened marketing locale',()=>{
+ const tree=renderNavigation('/browse/om/for-transporters',null).tree;
+ const phone=nodes(tree).find(row=>row.props?.['aria-label']==='Mobile navigation');
+ const links=nodes(phone).filter(row=>row.type==='Link');
+ assert.deepEqual(links.map(row=>row.props.href),['/browse/om','/browse/om/for-transporters']);
+ assert.equal(links[1].props['aria-current'],'page');
 });

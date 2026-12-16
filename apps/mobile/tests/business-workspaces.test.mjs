@@ -36,7 +36,11 @@ test('native transport and local proxy share bounded authenticated business path
  const visibility='/api/account/example-visibility';
  assert.equal(businessApiPathAllowed(visibility),true);
  assert.equal(allowedPath(visibility),true);
- for(const denied of [`${providers}?actor=other`,`${providers}/${foreign}`,`${visibility}?actor=other`,`${visibility}/extra`]){
+ const profile=`/api/business-workspaces/${workspace}/public-profile`;
+ assert.equal(businessApiPathAllowed(profile),true);
+ assert.equal(allowedPath(profile),true);
+ assert.equal(businessApiArrayResponse(profile),false);
+ for(const denied of [`${providers}?actor=other`,`${providers}/${foreign}`,`${visibility}?actor=other`,`${visibility}/extra`,`${profile}?actor=other`,`${profile}/extra`]){
   assert.equal(businessApiPathAllowed(denied),false);
   assert.equal(allowedPath(denied),false);
  }

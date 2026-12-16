@@ -3,7 +3,7 @@ import {BackHandler,Pressable,ScrollView,StyleSheet,Text,View} from 'react-nativ
 import {useFocusEffect} from 'expo-router';
 import {useLanguage} from '../localization/provider';
 import {AppIcon,type IconName} from './app-icon';
-import {palette} from './ui';
+import {palette,type Label} from './ui';
 
 export type WorkspaceTab={id:string;message:string;count?:number};
 // Keep a visited task mounted so a tab change cannot discard a draft or pending save.
@@ -29,7 +29,8 @@ export function WorkspaceTaskHeader({title,subtitle,onBack,backMessage,actions,h
 export function WorkspaceFact({message,value}:{message:string;value:string}){
  const {t}=useLanguage();return <View style={styles.fact}><Text style={styles.factLabel}>{t(message)}</Text><Text style={styles.factValue}>{value||'—'}</Text></View>;
 }
-export function WorkspaceAction({message,detail,icon,onPress}:{message:string;detail?:string;icon:IconName;onPress:()=>void}){
- const {t}=useLanguage();return <Pressable accessibilityRole="button" accessibilityLabel={t(message)} onPress={onPress} style={styles.action}><View style={styles.actionIcon}><AppIcon name={icon} color={palette.blue}/></View><View style={styles.titleCopy}><Text style={styles.actionLabel}>{t(message)}</Text>{!!detail&&<Text style={styles.subtitle}>{t(detail)}</Text>}</View><AppIcon name="next" size={18}/></Pressable>;
+export function WorkspaceAction({label,message,detail,icon,onPress}:Label&{detail?:string;icon:IconName;onPress:()=>void}){
+ const {t}=useLanguage(),title=message===undefined?label:t(message);
+ return <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={styles.action}><View style={styles.actionIcon}><AppIcon name={icon} color={palette.blue}/></View><View style={styles.titleCopy}><Text style={styles.actionLabel}>{title}</Text>{!!detail&&<Text style={styles.subtitle}>{detail}</Text>}</View><AppIcon name="next" size={18}/></Pressable>;
 }
 const styles=StyleSheet.create({tabScroll:{height:52,flexGrow:0,flexShrink:0},tabs:{minWidth:'100%',borderBottomWidth:1,borderBottomColor:palette.border,gap:18},balancedTabs:{width:'100%',minHeight:52,flexDirection:'row',alignItems:'stretch',flexShrink:0,borderBottomWidth:1,borderBottomColor:palette.border},balancedTab:{flex:1,minWidth:0,justifyContent:'center',paddingHorizontal:8,paddingVertical:8},balancedText:{flex:1,minWidth:0,textAlign:'center'},compactTab:{paddingHorizontal:4},compactTabText:{fontSize:13},tab:{minHeight:48,flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:2,borderBottomWidth:3,borderBottomColor:'transparent'},activeTab:{borderBottomColor:palette.blue},tabText:{fontSize:14,fontWeight:'600',color:palette.muted},activeText:{color:palette.blue},count:{fontSize:11,fontWeight:'700',color:palette.muted,backgroundColor:palette.canvas,paddingHorizontal:6,paddingVertical:3,borderRadius:6},taskHeader:{gap:12},back:{alignSelf:'flex-start',minHeight:44,flexDirection:'row',alignItems:'center',gap:7},backText:{fontSize:14,fontWeight:'600',color:palette.blue},titleRow:{flexDirection:'row',alignItems:'center',gap:12},titleCopy:{flex:1,minWidth:0},title:{fontSize:23,lineHeight:29,fontWeight:'700',color:palette.ink},subtitle:{fontSize:13,lineHeight:20,color:palette.muted,marginTop:3},fact:{paddingVertical:10,borderBottomWidth:1,borderBottomColor:palette.borderSoft,gap:4},factLabel:{fontSize:12,color:palette.muted},factValue:{fontSize:15,lineHeight:22,fontWeight:'600',color:palette.ink},action:{flexDirection:'row',alignItems:'center',gap:12,minHeight:68,paddingVertical:10,borderBottomWidth:1,borderBottomColor:palette.borderSoft},actionIcon:{width:40,height:40,alignItems:'center',justifyContent:'center',backgroundColor:palette.blueSoft,borderRadius:10},actionLabel:{fontSize:16,fontWeight:'600',color:palette.ink}});

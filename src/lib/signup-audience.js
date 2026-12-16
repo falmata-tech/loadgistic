@@ -3,5 +3,5 @@ export function signupAudience(value){
 }
 
 export function signupEntry(value){
-  return value==='shared-capacity'||value==='tracking'||value==='support'||value==='partner-invite'?value:'';
+  return value==='shared-capacity'||value==='tracking'||value==='support'||value==='partner-invite'||value==='partner-discovery'?value:'';
 }

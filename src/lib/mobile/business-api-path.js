@@ -6,12 +6,13 @@ const business=new RegExp(`^/api/business-workspaces(?:/search|/invitations/${uu
 const capacityPhoto=new RegExp(`^/api/business-workspaces/${uuid}/capacity/(?:photos(?:/${uuid})?|photo-requests)$`);
 const capacityProviders=new RegExp(`^/api/business-workspaces/${uuid}/capacity/providers$`);
 const savedLanes=new RegExp(`^/api/business-workspaces/${uuid}/saved-lanes$`);
+const publicProfile=new RegExp(`^/api/business-workspaces/${uuid}/public-profile$`);
 export function businessApiPathAllowed(path){
  if(typeof path!=='string'||!path.startsWith('/')||path.startsWith('//')||/[\u0000-\u001f\u007f\\#]/.test(path))return false;
  try{
   const pathname=decodeURIComponent(path.split('?')[0]);
   if(pathname.includes('\\')||pathname.split('/').some(part=>part==='.'||part==='..'))return false;
-  if(savedLanes.test(pathname)||capacityProviders.test(pathname)||pathname==='/api/account/example-visibility')return !path.includes('?');
+  if(savedLanes.test(pathname)||capacityProviders.test(pathname)||publicProfile.test(pathname)||pathname==='/api/account/example-visibility')return !path.includes('?');
   if(capacityPhoto.test(pathname)){
    const query=path.includes('?')?new URLSearchParams(path.slice(path.indexOf('?')+1)):new URLSearchParams();
    const keys=[...query.keys()];

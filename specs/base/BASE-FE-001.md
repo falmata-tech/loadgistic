@@ -24,6 +24,15 @@ rollout: Validate responsive and role-based E2E paths before releasing changed s
 
 ## Base scenarios
 
+### Scenario: visitors find the workspace for their role
+
+Given a signed-out visitor opens a public page\
+When they use the site navigation\
+Then For Logistics Providers opens transporter discovery and the example Dispatch Vehicles view\
+And For Transporters opens the public transporter workspace preview\
+And Track a shipment remains available in the secondary navigation, under More on a phone\
+And shared tracking links and signed-in role navigation use their existing destinations.
+
 ### Scenario: authorized form mutation
 
 Given an authenticated user can perform a documented command\
@@ -55,3 +64,30 @@ And the control remains available on desktop and mobile without replacing primar
 - Feature-specific browser scenarios for changed workflows
 - `npm run typecheck`
 - `npm run build`
+
+## Signed-out transporter workspace
+
+The **For Transporters** destination at `/for-transporters` shows a read-only
+workspace preview for Multi Fleet Operators, Single Owner Operators and
+Self-Managed Drivers. Visitors can select the account type, inspect vehicles,
+drivers and GPS assignments where applicable, and open route and location
+signals using the shared Capacity map. The partner panel shows separately
+what is connected and which connections can see each example vehicle. One
+exclusive recipient and several ordinary shares are distinct saved states.
+
+Preview assets are a public illustration and use no production accounts,
+contacts, grants or location history. Important actions enter the existing
+sign-in flow or open the signed-in transporter's workspace. Account creation
+starts on the transporter choice. The preview makes no fleet, capacity or
+connection requests. **For Logistics Providers** remains the entry to real
+public transporter Discovery and example Dispatch. Existing customer
+Tracking links and manual ID and code entry are available independently.
+
+**Find logistics providers** is a list and search under **For Transporters**.
+A visitor can look up a published Logistics provider by business name,
+@username or public business phone. The profile has a stable public URL and
+displays the business city and owner-published information. The protected
+Add to Network action retains the exact intended provider through sign-in
+for an eligible transporter. Published example accounts can be hidden
+without changing saved connections. See FEAT-CON-001 for the publication
+and relationship boundaries.

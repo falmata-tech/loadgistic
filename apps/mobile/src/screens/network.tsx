@@ -14,7 +14,7 @@ import {Redirect,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {networkPartnersIntent} from '../../../../src/lib/network-return-intent.js';
 import {withNetworkReturn} from '../navigation/network-return';
 import {BusinessPartners} from '../components/business-partners';
-import {BusinessDirectory} from '../components/business-directory';
+import {LogisticsPartnerDirectory} from '../components/logistics-directory';
 import { useAccount } from '../session/provider';
 import { useAccountQuery } from '../hooks/account-query';
 import { Page, Card, Title, Copy, Field, Button, ErrorText, LoadingSkeleton } from '../components/ui';
@@ -39,9 +39,9 @@ export default function Network() {
  }
  if(!['TRANSPORTER','DRIVER'].includes(account.session.user.role))return <Redirect href={withNetworkReturn('/workspaces',target)}/>;
  const vehicle=params.view==='vehicles'&&typeof params.vehicle==='string'?params.vehicle:'';
- return <ProviderNetwork key={params.view==='vehicles'?`sharing:${vehicle}`:'connections'} sharingRequested={params.view==='vehicles'} vehicle={vehicle}/>;
+ return <ProviderNetwork key={params.view==='vehicles'?`sharing:${vehicle}`:`${view}:${query}`} sharingRequested={params.view==='vehicles'} findRequested={view==='find'} initialQuery={query} vehicle={vehicle}/>;
 }
-function ProviderNetwork({sharingRequested,vehicle}:{sharingRequested:boolean;vehicle:string}){
+function ProviderNetwork({sharingRequested,findRequested,initialQuery,vehicle}:{sharingRequested:boolean;findRequested:boolean;initialQuery:string;vehicle:string}){
  const account=useAccount();
  const query=useAccountQuery<SharingInventory>('/api/mobile/network');
  if(account.session?.user.operatingModel==='COMPANY_DRIVER'&&!query.data?.vehicles.length){
@@ -49,16 +49,16 @@ function ProviderNetwork({sharingRequested,vehicle}:{sharingRequested:boolean;ve
   return <Page><Title message="Manage partners"/>
    {query.data&&<Copy message="Ask your fleet owner to assign a vehicle before sharing capacity."/>}
    {!!query.error&&<><ErrorText message={query.error}/><Button compact secondary message="Retry" onPress={()=>void query.reload()}/></>}
-   <BusinessDirectory/>
+   <LogisticsPartnerDirectory initialQuery={initialQuery}/>
    {!account.session.user.hideExamples&&<AppLink href="/?view=example" message="Explore example vehicles"/>}
   </Page>;
  }
- return <ProviderNetworkWorkspace query={query} sharingRequested={sharingRequested} vehicle={vehicle}/>;
+ return <ProviderNetworkWorkspace query={query} sharingRequested={sharingRequested} findRequested={findRequested} initialQuery={initialQuery} vehicle={vehicle}/>;
 }
-function ProviderNetworkWorkspace({query,sharingRequested,vehicle}:{query:ReturnType<typeof useAccountQuery<SharingInventory>>;sharingRequested:boolean;vehicle:string}){
+function ProviderNetworkWorkspace({query,sharingRequested,findRequested,initialQuery,vehicle}:{query:ReturnType<typeof useAccountQuery<SharingInventory>>;sharingRequested:boolean;findRequested:boolean;initialQuery:string;vehicle:string}){
  const account=useAccount(),{t}=useLanguage();
  const relationships=useAccountQuery<{items:AccountConnection[];total:number}>('/api/account-connections?view=accepted&page=1');
- const [view,setView]=useState(sharingRequested?'SHARED':'CONNECTIONS'),[vehicleSearch,setVehicleSearch]=useState(''),[selectedVehicleId,setSelectedVehicleId]=useState(vehicle);
+ const [view,setView]=useState(sharingRequested?'SHARED':findRequested?'FIND':'CONNECTIONS'),[vehicleSearch,setVehicleSearch]=useState(''),[selectedVehicleId,setSelectedVehicleId]=useState(vehicle);
  const sharingLock=useRef(false),[sharingBlocked,setSharingBlocked]=useState(false);
  const lockSharing=(value:boolean)=>{sharingLock.current=value;setSharingBlocked(value);};
  const canInvite=Boolean(account.session?.user.ownsProviderAccount&&!account.session.user.review);
@@ -100,16 +100,16 @@ function ProviderNetworkWorkspace({query,sharingRequested,vehicle}:{query:Return
    {!account.session?.user.hideExamples&&relationships.data?.total===0?<AppLink href="/?view=example" message="Explore example vehicles"/>:null}
   </WorkspaceTaskPane>
   <WorkspaceTaskPane active={view==='FIND'}>
-   <BusinessDirectory active={view==='FIND'}/>
+   <LogisticsPartnerDirectory active={view==='FIND'} initialQuery={initialQuery}/>
   </WorkspaceTaskPane>
   <WorkspaceTaskPane active={view==='SHARED'}>
    <ErrorText message={query.error}/>{query.loading&&<LoadingSkeleton layout="list"/>}
    {!!query.error&&<Button compact secondary message="Retry" onPress={()=>void query.reload()}/>}
    {query.data?.profilePublished===false&&<ProfileSetup published={false}/>}
-   {query.data&&vehicles.length===0&&<Copy message="No vehicles are available to manage here. Add your vehicle or ask your fleet owner to enable capacity management."/>}
+   {query.data&&vehicles.length===0&&<Copy message="No vehicles to share. Add a vehicle or ask your fleet owner for capacity access."/>}
    {!!vehicles.length&&<>
     <Field message="Find a vehicle" value={vehicleSearch} onChangeText={setVehicleSearch} placeholder={t('Number, model or driver')} maxLength={80}/>
-    {matches.map(vehicle=><WorkspaceAction key={vehicle.id} icon="truck" message={vehicle.label} detail={vehicle.driver||t('No driver assigned')} onPress={()=>setSelectedVehicleId(vehicle.id)}/>)}
+    {matches.map(vehicle=><WorkspaceAction key={vehicle.id} icon="truck" label={vehicle.label} detail={vehicle.driver||t('No driver assigned')} onPress={()=>setSelectedVehicleId(vehicle.id)}/>)}
     {!matches.length&&<Copy message="No vehicles match this search."/>}
    </>}
   </WorkspaceTaskPane>

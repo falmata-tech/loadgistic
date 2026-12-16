@@ -1,0 +1,83 @@
+.page {
+  width: min(100%, 1280px);
+  margin-inline: auto;
+  display: grid;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.heading, .profileHeading, .record, .paging, .back, .fact { display: flex; align-items: center; gap: 10px; }
+.heading {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 16px;
+}
+.page h1, .page h2, .page p { margin: 0; }
+.page h1 { font-size: clamp(1.3rem, 2.3vw, 1.9rem); line-height: 1.18; overflow-wrap: anywhere; }
+.page h2 { font-size: 1rem; }
+.page p { color: var(--muted); overflow-wrap: anywhere; }
+.search {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 6px;
+  padding: 0 16px 12px;
+}
+.search input { min-width: 0; min-height: 44px; }
+.search button { padding-inline: 10px; justify-content: center; }
+.search svg, .back svg, .fact svg { width: 17px; height: 17px; flex: none; }
+.results {
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.results li+li { border-top: 1px solid var(--line); }
+.record { min-height: 68px; padding: 11px 16px; color: var(--ink); }
+.record > div { flex: 1; min-width: 0; }
+.record h2 { overflow-wrap: anywhere; }
+.record p { font-size: .85rem; margin-top: 3px; line-height: 1.32; }
+.record:is(:hover,:focus-visible) { background: var(--blue-soft); }
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.icon svg { width: 19px; height: 19px; }
+.chevron { width: 17px; color: var(--blue); flex: none; }
+.empty {
+  display: grid;
+  gap: 10px;
+  padding: 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.empty > a { justify-self: start; }
+.paging { justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--line); }
+.back { width: fit-content; min-height: 42px; color: var(--blue); font-weight: 750; }
+.profileHeading { align-items: start; padding: 18px; }
+.profileHeading p { margin-top: 5px; }
+.fact svg { color: var(--blue); }
+.profileSection { border-top: 1px solid var(--line); padding: 13px 18px; }
+.profileSection p { margin-top: 6px; white-space: pre-line; }
+.profileSection a { color: var(--blue); font-weight: 700; }
+.profileActions { padding: 12px 18px; border-top: 1px solid var(--line); }
+
+@media (max-width: 700px) {
+  .page { gap: 8px; }
+  .heading, .record { padding: 11px; }
+  .search { padding-inline: 11px; }
+  .search button { padding-inline: 7px; }
+  .search input { font-size: .88rem; }
+  .profileHeading, .profileSection, .profileActions { padding: 12px; }
+}

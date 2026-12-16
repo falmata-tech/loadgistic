@@ -22,11 +22,11 @@ async function completionNotification(email:string,requestedAt:number,origin:str
       &&item.To?.some((to:any)=>to.Address===email));
     if(message){
       const detail=await (await fetch(`http://127.0.0.1:55324/api/v1/message/${encodeURIComponent(message.ID)}`)).json();
-      const text=String(detail.Text||''),target=new URL('/login?from=tracking',origin).toString();
+      const text=String(detail.Text||''),html=String(detail.HTML||''),target=new URL('/login?from=tracking',origin).toString();
       expect(text).toContain('leave a review');expect(text).toContain('Sign in to your Loadgistic account');
       expect(text.split(/\r?\n/).map((line:string)=>line.trim())).toContain(target);
-      expect(String(detail.HTML||'')).toContain(`href="${target}"`);
-      expect(String(detail.HTML||'')).toContain('>Open your shipments</a>');
+      expect([...html.matchAll(/<a href="([^"]+)"/g)].map(match=>match[1])).toEqual([target]);
+      expect(html).toContain('<span lang="en">Open your shipments</span>');
       expect(text).not.toMatch(/LG-RV-|Tracking code|verify this email|six-digit|no new code/i);return target;
     }
     await new Promise(resolve=>setTimeout(resolve,250));
@@ -138,7 +138,7 @@ test('completed delivery notifies its registered owner and accepts exactly one a
     const savedLoad=customer.getByRole('button').filter({hasText:ownerSession.reference});
     await expect(savedLoad).toHaveCount(1);await savedLoad.click();
     await expect(customer.getByRole('heading',{name:ownerSession.reference,exact:true})).toBeVisible();
-    await customer.getByRole('button',{name:'Review the provider',exact:true}).click();
+    await customer.getByRole('button',{name:'Review transporter',exact:true}).click();
     await expect(customer.getByLabel('Review code',{exact:true})).toHaveCount(0);
     await expect(customer.getByLabel('Rating',{exact:true})).toBeVisible({timeout:15000});
     await customer.getByLabel('Rating',{exact:true}).selectOption('4');

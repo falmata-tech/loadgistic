@@ -3,6 +3,9 @@ import {partnerInviteFromFragment,partnerInvitePath} from '../../../../src/lib/p
 import {profileVehicleNumber} from '../../../../src/lib/vehicle-number.js';
 import {initialPrivateCapacityFilters,privateCapacityLinkFields} from '../api/discovery.ts';
 import {customerAppLinkHref,customerAppLinkTask,customerLinkUuid} from './customer-app-link.ts';
+import {logisticsHandle} from '../api/logistics-directory.ts';
+import {logisticsDirectoryPath} from '../../../../src/lib/logistics-directory-links.ts';
+import {marketingLocalePage} from '../../../../src/lib/i18n/marketing-routing.js';
 // This runs before Router's query parser. Do not log incoming URLs: they may
 // contain credentials even when rejected. No network or session mutation here.
 const unavailable = '/link-unavailable';
@@ -75,6 +78,8 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     else if (url.protocol === 'https:' && ['loadgistic.com', 'www.loadgistic.com'].includes(url.hostname) && !url.port) route = url.pathname;
     else return unavailable;
     route = route.replace(/\/$/, '') || '/';
+    const marketing=marketingLocalePage(route);
+    if(marketing?.path==='/for-transporters'||marketing?.path===logisticsDirectoryPath)route=marketing.path;
     if(route===partnerInvitePath){
      const token=partnerInviteFromFragment(url.hash);
      if(url.search)return unavailable;
@@ -98,7 +103,22 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       return customerAppLinkHref(route,url.searchParams.get('continue'));
     }
     const params = new URLSearchParams();
-    if(route==='/visitor-tracking'&&entries.length){
+    const logisticsProfile=/^\/for-transporters\/logistics-providers\/([^/]+)$/.exec(route);
+    if(logisticsProfile||route==='/logistics-provider'){
+      const handle=logisticsProfile?.[1]||url.searchParams.get('handle');
+      if(!logisticsHandle(handle))return unavailable;
+      if(!logisticsProfile&&url.searchParams.getAll('handle').length!==1)return unavailable;
+      route='/logistics-provider';params.set('handle',handle);
+      const filters=entries.filter(([key])=>logisticsProfile||key!=='handle');
+      if(!copyLogisticsFilters(filters,params))return unavailable;
+    }else if(route==='/for-transporters'||route===logisticsDirectoryPath){
+      const views=url.searchParams.getAll('view');
+      if(views.length&&(route===logisticsDirectoryPath||views.length>1||!['workspace','partners'].includes(views[0])))return unavailable;
+      const filters=entries.filter(([key])=>key!=='view');
+      const view=route===logisticsDirectoryPath?'partners':views[0]||(filters.length?'partners':'');
+      route='/for-transporters';if(view)params.set('view',view);
+      if(!copyLogisticsFilters(filters,params))return unavailable;
+    }else if(route==='/visitor-tracking'&&entries.length){
       if(entries.length!==1||entries[0][0]!=='linkToken'||!/^[A-Za-z0-9_-]{43}$/.test(entries[0][1]))return unavailable;
       params.set('linkToken',entries[0][1]);
     }else if(sharedAlias){
@@ -130,11 +150,12 @@ export function normalizeNativeLink(path: unknown, development = false): string 
       if(entries.length){
         if(new Set(entries.map(([key])=>key)).size!==entries.length||entries.some(([key])=>key!=='from'&&key!=='continue'))return unavailable;
         if(from==='shared-capacity')params.set('from','capacity');
-        else if(from&&['workspaces','tracking','support','partner-invite'].includes(from))params.set('from',from);
+        else if(from&&['workspaces','tracking','support','partner-invite','partner-discovery'].includes(from))params.set('from',from);
         else return unavailable;
         if(url.searchParams.has('continue')){
-          if(from!=='shared-capacity'||!target)return unavailable;
-          params.set('continue',target);
+          const continuation=networkAuthContinuation('EXISTING',from,target);
+          if(!continuation)return unavailable;
+          params.set('continue',continuation);
         }
       }
     }else if(route==='/signup'){
@@ -214,4 +235,12 @@ export function normalizeNativeLink(path: unknown, development = false): string 
     // Returning a relative path avoids custom-scheme extraction's extra decoding.
     return route + (params.size ? `?${params.toString()}` : '');
   } catch { return unavailable; }
+}
+
+function copyLogisticsFilters(entries:[string,string][],target:URLSearchParams){
+ for(const [key,value] of entries){
+  if(target.has(key)||!(key==='q'&&value.length<=100||key==='after'&&logisticsHandle(value)||key==='examples'&&(value==='0'||value==='1')))return false;
+  target.set(key,value);
+ }
+ return true;
 }

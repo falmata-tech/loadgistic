@@ -1,6 +1,6 @@
 export const FEATURED_PUBLIC_HEADING='Daily Featured on TikTok LIVE';
 
-const genericHeadlines=new Set(['daily featured transport providers',FEATURED_PUBLIC_HEADING.toLowerCase()]);
+const genericHeadlines=new Set(['daily featured transport providers','daily featured transporters',FEATURED_PUBLIC_HEADING.toLowerCase()]);
 const genericIntroductions=new Set([
  'meet the transport accounts in today’s showcase.',
  'meet the transport accounts in today’s showcase and explore the vehicles they publish.'

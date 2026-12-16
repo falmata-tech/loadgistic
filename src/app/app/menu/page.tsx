@@ -26,7 +26,7 @@ export default async function WorkspaceMenuPage(){
       {href:'/admin/operations',label:'Accounts',detail:'Open an account to see its workspace, vehicles and related work.',Icon:Database},
       {href:'/admin/reviews',label:'Review Center',detail:'Documents and shipment reviews.',Icon:ClipboardCheck},
       {href:'/admin/featured',label:'Featured & sponsors',detail:'Manage the public programme, schedule, and sponsors.',Icon:Sparkles},
-      {href:'/admin/devices',label:'GPS devices',detail:'Connect trackers to provider fleets',Icon:Satellite},
+      {href:'/admin/devices',label:'GPS devices',detail:'Connect trackers to transporter fleets',Icon:Satellite},
       {href:'/admin/support?tab=team',label:'Team',detail:'Staff accounts and responsibilities',Icon:Users}
     ]:[]),
     ...(provider||user.role==='ADMIN'?[{href:user.role==='ADMIN'?'/admin/support':'/app/support',label:'Support',detail:'Open help and current conversations.',Icon:Headphones}]:[]),

@@ -26,7 +26,7 @@ const van={title:'Toyota Hiace',configuration:'Cargo van',facts:[
 ]};
 const session={title:'Adama → Dire Dawa',facts:[
  {label:'Cargo',message:'Packaged food'},
- {label:'Transport Provider',name:share},
+ {label:'Transporter',name:share},
  {label:'Vehicle',name:truck.title},
  {label:'Tracking method',message:'Shipment updates only'},
  {label:'Latest update',message:'En route'},

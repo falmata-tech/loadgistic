@@ -13,7 +13,7 @@ test('admin record actions and connected details remain usable at desktop and na
  for(const width of [1440,390,320]){
   await page.setViewportSize({width,height:900});await page.goto('/admin');
   const overview=page.locator('.admin-overview-page');await expect(overview.getByRole('heading',{name:'Platform overview',exact:true})).toBeVisible();
-  for(const label of ['People and provider accounts','Vehicles','Drivers','Tracking','Capacity','Preferred route'])await expect(overview.getByRole('link',{name:new RegExp('^'+label)})).toBeVisible();
+  for(const label of ['People and workspaces','Vehicles','Drivers','Tracking','Capacity','Preferred route'])await expect(overview.getByRole('link',{name:new RegExp('^'+label)})).toBeVisible();
   await capture(page,info,`admin-overview-${width}.png`);
   await page.goto('/admin/operations?view=DRIVERS');const row=page.locator('.admin-record-list article').first();await expect(row).toBeVisible();
   const actions=row.locator('[class*=rowActions]');await expect(actions.getByRole('link',{name:'Open',exact:true})).toBeVisible();
@@ -145,7 +145,7 @@ test('staff Featured and sponsor controls remain usable while platform brokerage
 test('administrator Overview final copy and settled phone Featured capture',async({page},info)=>{
  test.setTimeout(150000);
  await auditLogin(page,'admin@loadgistic.local');await page.setViewportSize({width:1440,height:900});await page.goto('/admin');
- const overview=page.locator('.admin-overview-page');await expect(overview.getByText('People and provider accounts',{exact:true})).toBeVisible();
+ const overview=page.locator('.admin-overview-page');await expect(overview.getByText('People and workspaces',{exact:true})).toBeVisible();
  await expect(overview.getByText('Registered vehicles',{exact:true})).toBeVisible();await expect(overview.getByText('Shipments and progress updates',{exact:true})).toBeVisible();
  await capture(page,info,'admin-overview-1440-final.png');
  await page.setViewportSize({width:320,height:800});

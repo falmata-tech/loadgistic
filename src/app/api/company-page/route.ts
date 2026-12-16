@@ -15,6 +15,6 @@ export async function POST(request:NextRequest){
  for(const [key,contact] of [['showContactPhone','contactPhone'],['showContactWhatsapp','contactWhatsapp'],['showContactEmail','contactEmail'],['showContactWebsite','contactWebsite']]){
   if(user.role==='TRANSPORTER'||form.has(key)||form.has(contact))input[key]=checked(form,key);
  }
- try{await updateCompanyPage(user,input);return redirectWith(request,returnTo,'success','Provider information updated.');}
+ try{await updateCompanyPage(user,input);return redirectWith(request,returnTo,'success','Transporter profile updated.');}
  catch(error){return redirectWith(request,returnTo,'error',errorMessage(error));}
 }

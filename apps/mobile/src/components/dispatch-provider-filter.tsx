@@ -23,12 +23,12 @@ export function DispatchProviderFilter({workspaceId,request,value,onChange}:{wor
   }).catch(()=>{if(active)setRead({key:requestKey,items:null});});
   return()=>{active=false;};
  },[request,requestKey,workspaceId]);
- if(state==='busy')return <LoadingSkeleton layout="list" accessibilityLabel={t('Loading transport providers…')}/>;
- if(state==='error')return <><ErrorText message={t('Could not load transport providers.')}/><Button secondary message="Try again" onPress={()=>retry(n=>n+1)}/></>;
+ if(state==='busy')return <LoadingSkeleton layout="list" accessibilityLabel={t('Loading transporters…')}/>;
+ if(state==='error')return <><ErrorText message={t('Could not load transporters.')}/><Button secondary message="Try again" onPress={()=>retry(n=>n+1)}/></>;
  return <View style={{gap:8}}>
   {options.length?<>
    {options.length>6?<Field message="Search transporters" value={search} onChangeText={setSearch}/>:null}
-   <Pressable accessibilityRole="button" accessibilityState={{selected:!selected.length}} onPress={()=>onChange('')} style={{minHeight:44,padding:10,borderRadius:8,borderWidth:1,borderColor:selected.length?palette.border:palette.blue,backgroundColor:selected.length?'#fff':palette.blueSoft,justifyContent:'center'}}><Text style={{color:palette.ink,fontWeight:'700'}}>{t('All transport providers')}</Text></Pressable>
+   <Pressable accessibilityRole="button" accessibilityState={{selected:!selected.length}} onPress={()=>onChange('')} style={{minHeight:44,padding:10,borderRadius:8,borderWidth:1,borderColor:selected.length?palette.border:palette.blue,backgroundColor:selected.length?'#fff':palette.blueSoft,justifyContent:'center'}}><Text style={{color:palette.ink,fontWeight:'700'}}>{t('All transporters')}</Text></Pressable>
    {shown.map(option=>{
     const checked=selected.includes(option.handle),disabled=!checked&&selected.length===MAX_CAPACITY_PROVIDERS;
     return <Pressable key={option.handle} accessibilityRole="checkbox" accessibilityLabel={`${option.name}, @${option.handle}`} accessibilityState={{checked,disabled}} disabled={disabled}
@@ -38,8 +38,8 @@ export function DispatchProviderFilter({workspaceId,request,value,onChange}:{wor
      <View style={{flex:1}}><Text style={{color:palette.ink,fontWeight:'700'}}>{option.name}</Text><Text style={{color:palette.muted}}>@{option.handle}</Text></View>
     </Pressable>;
    })}
-   {!shown.length?<Copy message="No matching transport providers."/>:null}
-  </>:<Copy message="No transport providers share vehicles with this workspace yet."/>}
-  {selected.some(handle=>!options.some(option=>option.handle===handle))?<><Copy message="Some selected transport providers are no longer available."/><Button secondary message="Clear unavailable selections" onPress={()=>onChange(selected.filter(handle=>options.some(option=>option.handle===handle)).join(','))}/></>:null}
+   {!shown.length?<Copy message="No matching transporters."/>:null}
+  </>:<Copy message="No transporters share vehicles with this workspace yet."/>}
+  {selected.some(handle=>!options.some(option=>option.handle===handle))?<><Copy message="Some selected transporters are unavailable."/><Button secondary message="Clear unavailable selections" onPress={()=>onChange(selected.filter(handle=>options.some(option=>option.handle===handle)).join(','))}/></>:null}
  </View>;
 }

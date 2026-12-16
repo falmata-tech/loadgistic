@@ -34,7 +34,7 @@ export function TrackingAgreementFields({ alwaysOpen = false, initialWindow = mi
       <Text message="Propose a GPS reporting window" />
     </label>}
     {(alwaysOpen || include) && <>
-      <p className="meta"><Text message="The transporter must agree and use GPS on the assigned vehicle. If reporting stops, this window determines when Loadgistic opens a review." /></p>
+      <p className="meta"><Text message="The transporter must agree and use the assigned vehicle’s GPS. A review opens if GPS is offline for this long." /></p>
       <div className="form-group">
         <label htmlFor={windowId}><Text message="Minutes without a GPS update" /></label>
         <input id={windowId} type="number" name="reportingWindowMinutes" inputMode="numeric"

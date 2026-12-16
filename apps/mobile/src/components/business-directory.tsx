@@ -13,8 +13,8 @@ export function BusinessDocumentBadges({documents}:{documents:BusinessDocumentBa
  const {t}=useLanguage();
  return <View style={styles.badges}>{documents.map(badge=><View key={badge.type} style={styles.badge}><Text style={styles.label}>{t(businessDocumentLabel(badge.type))}</Text><Text style={[styles.state,badge.verified&&styles.reviewed]}>{t(businessDocumentState(badge))}</Text></View>)}</View>;
 }
-export function BusinessDirectory({active=true}:{active?:boolean}){
- const account=useAccount(),{t}=useLanguage(),[query,setQuery]=useState(''),[page,setPage]=useState(1),[data,setData]=useState<BusinessDirectoryPage|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[retry,setRetry]=useState(0);
+export function BusinessDirectory({active=true,initialQuery=''}:{active?:boolean;initialQuery?:string}){
+ const account=useAccount(),{t}=useLanguage(),[query,setQuery]=useState(initialQuery),[page,setPage]=useState(1),[data,setData]=useState<BusinessDirectoryPage|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(true),[retry,setRetry]=useState(0);
  const generation=useRef(0),lock=useRef(false),pending=useRef<{q:string;page:number;generation:number;retry:number}|null>(null),request=account.request;
  const retryRevision=useRef(0);
  useFocusEffect(useCallback(()=>{

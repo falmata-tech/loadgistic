@@ -43,7 +43,7 @@ test('route blur and background close Tracking overlays before another screen is
 test('Problem does not claim that one of several allowed resume states is mandatory next',()=>{
  const tree=workspace('ISSUE').render();
  const next=find(tree,item=>item.type==='Text'&&Array.isArray(item.props.children)&&item.props.children[0]==='Next');
- assert.ok(next);assert.equal(next.props.children.join(''),'Next · Waiting for a provider update.');
+ assert.ok(next);assert.equal(next.props.children.join(''),'Next · Waiting for a transporter update.');
  const provider=workspace('ISSUE','provider').render();
  assert.ok(find(provider,item=>item.type==='Text'&&Array.isArray(item.props.children)&&item.props.children.join('')==='Next · Choose an available step.'));
 });

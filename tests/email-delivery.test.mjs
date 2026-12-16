@@ -219,10 +219,10 @@ test('retired Capacity email template is rejected while Tracking remains availab
     shipment:{code:'LGX-TEST',providerName:'Example Transporter',origin:'Addis Ababa',destination:'Adama',cargoSummary:'Workshop inputs'}
   });
   assert.equal(tracking.subject,'Your Loadgistic tracking access');
-  assert.match(tracking.text,/verify this email/);
+  assert.match(tracking.text,/verify this email/i);
   assert.doesNotMatch(tracking.text,/LG-0000-1111-2222-3333/);
-  assert.match(tracking.text,/you can share route and status updates with others/i);
-  assert.match(tracking.text,/will not see the vehicle’s current location/i);
+  assert.match(tracking.text,/to see updates/i);
+  assert.doesNotMatch(tracking.text,/vehicle’s current location|share route and status updates/i);
   assert.doesNotMatch(tracking.text,/Ask the transporter to add anyone else/i);
   assert.match(tracking.text,/six-digit code/i);
 });
@@ -246,7 +246,7 @@ test('completion email escapes customer-visible data and excludes private event 
   assert.doesNotMatch(message.text,/review-code/);
   assert.match(message.text,/Sign in to your Loadgistic account/);
   assert.match(message.html,/href="https:\/\/loadgistic.com\/login\?from=tracking"/);
-  assert.match(message.html,/>Open your shipments<\/a>/);
+  assert.match(message.html,/<span lang="en">Open your shipments<\/span>/);
   assert.doesNotMatch(message.text,/verify this email|no new code|six-digit/i);
   assert.match(message.text,/In Transit/);
   assert.doesNotMatch(message.html,/<script>|<strong>safely<\/strong>/);

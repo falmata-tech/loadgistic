@@ -1,5 +1,5 @@
 export const partialLoadOwnerStates=['VERIFIED','UNVERIFIED','UNCONFIRMED'];
-export const partialLoadTrustMessage='Use shared space only with a driver or transport provider you trust.';
+export const partialLoadTrustMessage='Use shared space only with a transporter you trust.';
 
 function partialLoadEvidenceState(value,example){
  // Verification describes saved Tracking evidence, including in the preview.

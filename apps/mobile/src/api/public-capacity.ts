@@ -12,7 +12,7 @@ export type RegularSignal = {geometry:'ROUTE'|'RADIUS';points:SignalPoint[]};
 export type CapacitySignal = {
   authority?:TruckAuthority; id: string; vehicleId:string; provider: string; handle: string; driver: string;portrait:string;
   truck: string; platformNumber?:string; status: 'EMPTY' | 'PARTIAL' | 'FULL'; accountIsDemo?:boolean; exclusiveToWorkspace?:boolean;
-  driverPhone:string;providerPhone:string;driverKind:string;ownerDocumentsLabel:'Owner documents'|'Transport Provider documents';
+  driverPhone:string;providerPhone:string;driverKind:string;ownerDocumentsLabel:'Owner documents'|'Transporter documents';
   ownerBadges:PublicBadge[];driverBadges:PublicBadge[];truckBadges:PublicBadge[];
   acceptedLoads: CapacityLoadPreference | null; sharingMode: string;
   availablePercent:number|null;availablePercentReportedAt:string;journeyStartAt?:string;journeyEndAt?:string;
@@ -80,7 +80,7 @@ export function parseCapacityPage(value: unknown, privateNetwork=false): Capacit
     items.push({ ...(row.authority?{authority:publicTruckAuthority(row.authority)}:{}),id,vehicleId:/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(text(row.vehicle_id))?text(row.vehicle_id):'', driver,portrait:publicAsset(row.assigned_driver_portrait_url), provider: text(row.provider_name), handle: text(row.provider_handle),
       driverPhone:row.account_is_demo===true?'':publicPhone(row.assigned_driver_phone),
       providerPhone:row.account_is_demo===true?'':publicPhone(row.contact_phone),driverKind:text(row.driver_kind_label)||'Driver',
-      ownerDocumentsLabel:row.provider_organization_id?'Transport Provider documents':'Owner documents',
+      ownerDocumentsLabel:row.provider_organization_id?'Transporter documents':'Owner documents',
       ownerBadges:documentBadges(row.owner_verification_badges),driverBadges:documentBadges(row.driver_verification_badges),truckBadges:documentBadges(row.truck_verification_badges),
       platformNumber:/^LG-(TRK|VEH)-[A-Z0-9]+(-[A-Z0-9]+)*$/i.test(text(row.platform_number))?canonicalVehicleNumber(row.platform_number):'',
       truck: [text(row.vehicle_make), text(row.vehicle_model)].filter(Boolean).join(' '),

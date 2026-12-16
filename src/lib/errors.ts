@@ -47,7 +47,7 @@ const messages: Record<string,string> = {
   TRANSPORT_REQUEST_CHANGED:'Another team member updated this record. Reload before saving your changes.',
   TRANSPORT_REQUEST_UNAVAILABLE:'We could not confirm your request. Please try again.',
   INVALID_TRANSPORT_VIEW:'Choose a valid request list.',
-  VEHICLE_OWNER_INACTIVE:'The provider account must be active before this vehicle can return to service.',
+  VEHICLE_OWNER_INACTIVE:'The transporter account must be active before this vehicle can return to service.',
   INVALID_WORKSPACE_CORRECTION:'Enter a business name of 2–120 characters and a reason of 5–500 characters.',
   WORKSPACE_CHANGED:'The business name changed while you were editing. Reload and review it before trying again.',
   INVALID_LIFECYCLE_COMMAND:'Check the fields and enter a reason of 5–500 characters.',
@@ -63,18 +63,18 @@ const messages: Record<string,string> = {
   DRIVER_ASSIGNED:'Unassign your current vehicle before switching to fleet-only work.',
   DRIVING_MODE_UPDATE_FAILED:'We could not confirm your driving preference. Refresh and try again.',
   PROVIDER_VERIFICATION_REQUIRED:'Verify ownership or permission to use this vehicle before sharing it.',
-  TRUCK_NOT_LIVE:'This vehicle is still a draft. Its provider needs to choose Go live before sharing capacity.',
+  TRUCK_NOT_LIVE:'The transporter must choose Go live before sharing capacity.',
   LOCATION_SOURCE_PENDING:'The selected GPS device needs a new location before capacity can be shared. Check its connection or choose another location source in Fleet.',
   PROVIDER_AUTHORITY_UNAVAILABLE:'We could not check the vehicle verification right now. Refresh and try again.',
   AUTHORITY_SOURCE_NOT_APPROVED:'Approve a current document before confirming this vehicle relationship.',
-  AUTHORITY_SOURCE_MISMATCH:'This document does not match the vehicle, provider or relationship being reviewed.',
+  AUTHORITY_SOURCE_MISMATCH:'This document does not match the vehicle, transporter or relationship being reviewed.',
   AUTHORITY_ALREADY_CONFIRMED:'This relationship is already confirmed. Refresh its review history.',
   AUTHORITY_ALREADY_REVOKED:'This relationship review has already been revoked.',
   AUTHORITY_CONTEXT_CHANGED:'The vehicle or document changed. Reload and check the current details before confirming.',
   AUTHORITY_REVIEW_NOTE_REQUIRED:'Record what you checked before confirming the relationship.',
   AUTHORITY_EXPIRY_REQUIRED:'Enter the permission or licence expiry date.',
   AUTHORITY_EXPIRY_INVALID:'Choose a current expiry date within the document’s validity.',
-  AUTHORITY_HOLDER_BASIS_REQUIRED:'Confirm whether the provider owns the vehicle or is buying it through financing.',
+  AUTHORITY_HOLDER_BASIS_REQUIRED:'Confirm whether the transporter owns or is financing this vehicle.',
   INVALID_AUTHORITY_FACT:'Choose the relationship supported by this document and confirm your checks.',
   INVALID_PUBLICATION_STATE:'Choose Go live or Move to draft.',
   INDEPENDENT_MULTIPLE_CURRENT_TRUCKS:'Your vehicle records need a correction. Contact Support.',
@@ -97,7 +97,7 @@ const messages: Record<string,string> = {
   DRIVER_ALREADY_IN_FLEET:'This driver already belongs to your fleet. Use Driver access to manage them.',
   INVITATION_LIMIT_REACHED:'Your fleet has 100 pending invitations. Cancel unused invitations before adding more.',
   INVITATION_NOT_AVAILABLE:'This invitation has expired, was cancelled, or belongs to another email. Ask the fleet owner for a new invitation.',
-  DRIVER_ACCOUNT_CONFLICT:'This account already belongs to a provider or another workspace. Contact support before changing fleets.',
+  DRIVER_ACCOUNT_CONFLICT:'This account already belongs to another workspace. Contact Support before changing fleets.',
   FLEET_DRIVER_OPERATION_FAILED:'We could not save the driver change. Please try again.',
   INVALID_CREDENTIALS: 'The email or password is incorrect.',
   FORBIDDEN: 'You do not have permission to perform that action.',
@@ -133,8 +133,8 @@ const messages: Record<string,string> = {
   FIXED_PRICE_REQUIRED: 'Enter the fixed amount in Ethiopian birr.',
   TARGET_PRICE_REQUIRED: 'Enter the target amount in Ethiopian birr.',
   MISSING_REQUIRED_FIELDS: 'Complete the required fields.',
-  PROVIDER_REQUIRED: 'Choose a provider for a direct request.',
-  INVALID_PROVIDER: 'The selected provider is invalid.',
+  PROVIDER_REQUIRED: 'Choose a transporter for this request.',
+  INVALID_PROVIDER: 'Choose a valid transporter.',
   BUSINESS_PARTY_REQUIRED: 'Choose the other Business from the search results.',
   EXTERNAL_PARTY_REQUIRED: 'Enter the external shipper or receiver name.',
   INVALID_BUSINESS_PARTY: 'The selected Business is invalid.',
@@ -210,7 +210,7 @@ const messages: Record<string,string> = {
   VERIFICATION_DOCUMENT_REQUIRED: 'Enter a document name and attach the file.',
   VERIFICATION_ALREADY_SUBMITTED: 'This verification already has a pending or approved request.',
   VERIFICATION_ALREADY_REVIEWED: 'This verification request already has a final decision.',
-  REVIEW_NOT_ALLOWED: 'Only the verified customer owner can review a provider within 30 days of completion.',
+  REVIEW_NOT_ALLOWED: 'Only the verified shipment owner can review the transporter, within 30 days of completion.',
   REVIEW_DISPUTE_NOT_ALLOWED: 'Only one-, two-, or three-star reviews can be disputed.',
   REVIEW_ALREADY_DISPUTED: 'This review already has a dispute on record.',
   REVIEW_DISPUTE_REASON_REQUIRED: 'Explain the dispute in at least five characters.',
@@ -224,19 +224,19 @@ const messages: Record<string,string> = {
   RATING_ALREADY_REVIEWED: 'This rating already has a final review outcome.',
   PASSWORD_TOO_SHORT: 'Use a password with at least 10 characters.',
   EMAIL_ALREADY_EXISTS: 'An account already exists for that email.',
-  INVALID_APPLICATION_TYPE: 'Choose a valid business or provider type.',
+  INVALID_APPLICATION_TYPE: 'Choose a valid logistics provider or transporter account type.',
   SUBSCRIPTION_NOT_FOUND: 'No subscription is assigned to this workspace yet.',
   SUBSCRIPTION_ACCESS_REQUIRED: 'This account is not linked to a transport workspace.',
   BILLING_RETIRED: 'This feature is no longer available.',
   SPONSORED_ACCESS_BUSINESS_ONLY: 'Sponsored free access is available only to approved Businesses.',
   PAYMENT_NOT_REQUIRED: 'This feature is no longer available.',
-  PUBLIC_SUPPORT_CLOSED: 'Live support is available to transport providers in their dashboard.',
+  PUBLIC_SUPPORT_CLOSED: 'Transporters can contact Support from their workspace.',
   INVALID_PLATFORM_CONTROLS: 'Choose a valid mode and a daily count between 1 and 8.',
   ACCESS_ACTIVATION_CONFIRMATION_REQUIRED: 'This feature is no longer available.',
   PLATFORM_CONTROLS_FAILED: 'Settings could not be saved. Please try again.',
   FEATURED_AUTOMATION_FAILED: 'The daily selection could not be prepared. Please try again.',
   FEATURED_DRIVER_DUPLICATE: 'Choose each driver only once for this day.',
-  INVALID_NETWORK_TARGET: 'Choose an eligible Business or transport provider.',
+  INVALID_NETWORK_TARGET: 'Choose an eligible logistics provider or transporter.',
   INVALID_NETWORK_ACTION: 'Choose a valid network action.',
   NETWORK_RELATIONSHIP_NOT_FOUND: 'That network relationship was not found.',
   NETWORK_REQUEST_NOT_ACTIONABLE: 'That network request is no longer available.',
@@ -284,8 +284,8 @@ const messages: Record<string,string> = {
   ,FEATURED_SCHEDULE_TIME_INVALID: 'Choose valid daily schedule times.'
   ,FEATURED_SCHEDULE_WINDOW_INVALID: 'Keep the programme between 10:30 PM and 11:59 PM EAT.'
   ,FEATURED_SPONSOR_BREAK_COUNT_INVALID: 'Choose between zero and four sponsor mentions.'
-  ,FEATURED_TARGET_COUNT_INVALID: 'Choose between 1 and 8 Transport Providers.'
-  ,FEATURED_TARGET_COUNT_MISMATCH: 'Select the exact number of Transport Providers set for this programme.'
+  ,FEATURED_TARGET_COUNT_INVALID: 'Choose between 1 and 8 transporters.'
+  ,FEATURED_TARGET_COUNT_MISMATCH: 'Select the required number of transporters.'
   ,FEATURED_TRUCK_THEME_INVALID: 'Choose the vehicle type assigned to this date.'
   ,FEATURED_TRUCK_INVALID: 'One selected vehicle is no longer available.'
   ,FEATURED_TRUCK_DUPLICATE: 'Each vehicle can appear only once in a programme.'
@@ -293,12 +293,12 @@ const messages: Record<string,string> = {
   ,FEATURED_DRIVER_REQUIRED: 'Assign an active Driver to every featured vehicle.'
   ,FEATURED_SPONSOR_BREAK_FREQUENCY_INVALID: 'Place an interlude after every 2, 3, or 4 vehicles.'
   ,FEATURED_SPONSOR_BREAK_DURATION_INVALID: 'Choose a one- or two-minute sponsor mention.'
-  ,FEATURED_SCHEDULE_CAPACITY_EXCEEDED: 'These Transport Providers and sponsor mentions do not fit inside 10:30 PM–11:59 PM EAT.'
-  ,FEATURED_MANUAL_SCHEDULE_INVALID: 'Give every selected Transport Provider a valid start and end time.'
-  ,FEATURED_MANUAL_SCHEDULE_INCOMPLETE: 'Give every selected Transport Provider one programme interval.'
+  ,FEATURED_SCHEDULE_CAPACITY_EXCEEDED: 'Transporter slots and sponsor mentions exceed 10:30 PM–11:59 PM EAT.'
+  ,FEATURED_MANUAL_SCHEDULE_INVALID: 'Set valid start and end times for each transporter.'
+  ,FEATURED_MANUAL_SCHEDULE_INCOMPLETE: 'Give each transporter one slot.'
   ,FEATURED_MANUAL_SCHEDULE_OUTSIDE_SESSION: 'Keep manual times between 10:30 PM and 11:59 PM EAT.'
-  ,FEATURED_MANUAL_SCHEDULE_TOO_SHORT: 'Give every Transport Provider at least 10 minutes.'
-  ,FEATURED_MANUAL_SCHEDULE_OVERLAP: 'Provider times cannot overlap or change programme order.'
+  ,FEATURED_MANUAL_SCHEDULE_TOO_SHORT: 'Give each transporter at least 10 minutes.'
+  ,FEATURED_MANUAL_SCHEDULE_OVERLAP: 'Transporter slots must stay in order without overlapping.'
   ,FEATURED_MANUAL_BREAK_INVALID: 'Use at most four sponsor mentions, each no longer than two minutes.'
   ,SPONSORSHIP_DATE_RANGE_INVALID: 'Choose an inclusive sponsored-placement period of no more than one year.'
   ,SPONSORSHIP_POSITION_INVALID: 'Choose sponsored position 1 through 5.'

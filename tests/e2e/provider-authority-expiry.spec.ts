@@ -104,7 +104,7 @@ test('operating-licence expiry and financed-holder review persist, and Expo perm
   await checkpoint('TRUST_RELATIONSHIP_FORM');row=await reviewRow(`Financed licence ${nonce}`);await row.getByRole('button',{name:'Vehicle relationship',exact:true}).click();await row.getByLabel('What this document confirms',{exact:true}).selectOption('OPERATING_LICENCE');await row.getByLabel('Vehicle purchase',{exact:true}).selectOption('FINANCED');
   await checkpoint('TRUST_RELATIONSHIP_EXPIRY');await chooseDate(staff,'Valid until',expiry);
   await checkpoint('TRUST_RELATIONSHIP_CONFIRM');await row.getByLabel('What you checked',{exact:true}).fill('Synthetic financed purchase and operating licence match this provider and truck.');
-  const confirmation=row.getByRole('checkbox',{name:'I checked this document against the named provider and this vehicle.',exact:true}),confirmationLabel=confirmation.locator('..');await expect(confirmation).not.toBeChecked();
+  const confirmation=row.getByRole('checkbox',{name:'I checked that this document matches the transporter and vehicle.',exact:true}),confirmationLabel=confirmation.locator('..');await expect(confirmation).not.toBeChecked();
   if(info.project.name==='mobile-chromium'){
    const controlBounds=await confirmation.boundingBox(),labelBounds=await confirmationLabel.boundingBox();expect(controlBounds).not.toBeNull();expect(labelBounds).not.toBeNull();expect(controlBounds!.width).toBeGreaterThan(0);expect(controlBounds!.height).toBeGreaterThan(0);expect(controlBounds!.width).toBeLessThanOrEqual(24);expect(controlBounds!.height).toBeLessThanOrEqual(24);expect(labelBounds!.height).toBeGreaterThanOrEqual(44);
   }

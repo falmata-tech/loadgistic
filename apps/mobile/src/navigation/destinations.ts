@@ -11,14 +11,16 @@ export const publicDestinations:Destination[]=[
  {href:'/featured',label:'Featured',icon:'featured'},
 ];
 export const aboutDestination:Destination={href:'/about',label:'About',icon:'info'};
-export const visitorDestinations:Destination[]=[publicDestinations[0],{href:'/visitor-tracking',label:'Track',icon:'route'},publicDestinations[1],aboutDestination];
+export const visitorDestinations:Destination[]=[{...publicDestinations[0],label:'For Logistics Providers'},{href:'/for-transporters',label:'For Transporters',icon:'truck'}];
+export const visitorUtilities:Destination[]=[publicDestinations[1],aboutDestination,{href:'/visitor-tracking',label:'Track a shipment',icon:'route'}];
+const more:Destination={href:'#menu',label:'More',icon:'more'};
 const home:Destination={href:'/account',label:'Home',icon:'home'};
 const settings:Destination={href:'/account-settings',label:'Account',icon:'user'};
 const tracking:Destination={href:'/shipments',label:'Tracking',icon:'tracking'};
 const network:Destination={href:'/network',label:'Manage partners',icon:'network'};
 const support:Destination={href:'/support',label:'Support',icon:'help'};
 const businessTrackingPaths=new Set(['/business-tracking','/business-tracking-task','/business-shipment','/tracking-update']);
-const workspacePaths=new Set(['/account','/account-settings','/account-details','/account-security','/driver-photo','/fleet','/manage-capacity','/regular-service','/shipments','/shipment-detail','/shipment-manage','/network','/directory','/shared-capacity','/support','/support-chat','/billing','/documents','/profile','/workspaces','/practice','/business-capacity','/business-account',...businessTrackingPaths]);
+const workspacePaths=new Set(['/account','/account-settings','/account-details','/account-security','/driver-photo','/fleet','/manage-capacity','/regular-service','/shipments','/shipment-detail','/shipment-manage','/network','/directory','/logistics-partner','/shared-capacity','/support','/support-chat','/billing','/documents','/profile','/workspaces','/practice','/business-capacity','/business-account',...businessTrackingPaths]);
 export function hasPersonalTrackingAccount(session:AccountSession|null|undefined){const user=session?.user;return session?.state==='ACTIVE'&&Boolean(user&&['SHIPPER','RECEIVER'].includes(user.role)&&user.platformRole===user.role&&user.selectedBusinessWorkspace===null&&user.providerWorkspaceAvailable===false&&!user.ownsProviderAccount&&!user.canManageFleet&&!user.drivesTruck&&!user.currentDriverId&&!user.currentDrivenVehicleId);}
 export function hasWorkspace(session:AccountSession|null){return hasPersonalTrackingAccount(session)||session?.state==='ACTIVE'&&(['TRANSPORTER','DRIVER'].includes(session.user.role)||session.user.role==='CUSTOMER'&&Boolean(session.user.selectedBusinessWorkspace));}
 export function hasProviderHome(session:AccountSession|null){return session?.state==='ACTIVE'&&session.access?.granted===true&&['TRANSPORTER','DRIVER'].includes(session.user.role);}
@@ -70,7 +72,7 @@ export function workspaceDestinations(session:AccountSession|null):Destination[]
   {href:'/featured',label:'Featured',icon:'featured'},support,settings];
 }
 export function phoneDestinations(session:AccountSession|null):Destination[]{
- if(!hasWorkspace(session))return visitorDestinations;
+ if(!hasWorkspace(session))return [...visitorDestinations,more];
  const workspace=workspaceDestinations(session);
  if(hasPersonalTrackingAccount(session))return [publicDestinations[0],workspace[0],{href:'#menu',label:'More',icon:'more'}];
  if(hasWorkspace(session)&&['TRANSPORTER','DRIVER'].includes(session!.user.role))return [workspace.find(item=>item.href==='/account'),workspace.find(item=>item.href==='/network'),workspace.find(item=>item.href==='/shipments'),{href:'#menu',label:'More',icon:'more'}].filter(Boolean) as Destination[];
@@ -85,7 +87,7 @@ export function accountSections(session:AccountSession|null):AccountSection[]{
  return ['DETAILS','SECURITY',...(ownsProfile?['PROFILE'] as AccountSection[]:[])];
 }
 export function activeDestination(path:string,workspace:boolean,session?:AccountSession|null):string{
- if(!workspace){if(['/visitor-tracking','/visitor-shipment'].includes(path))return '/visitor-tracking';if(path==='/featured')return '/featured';if(path==='/about')return '/about';return path==='/'||path==='/transporter'?'/':'';}
+ if(!workspace){if(['/visitor-tracking','/visitor-shipment'].includes(path))return '/visitor-tracking';if(path==='/featured')return '/featured';if(path==='/about')return '/about';if(['/for-transporters','/logistics-provider'].includes(path))return '/for-transporters';return path==='/'||path==='/transporter'?'/':'';}
  if(hasPersonalTrackingAccount(session)&&['/support','/support-chat'].includes(path))return '/support';
  if(hasPersonalTrackingAccount(session))return businessTrackingPaths.has(path)?'/business-tracking':'/account-settings';
  if(session?.user.role==='CUSTOMER')return ['/network','/directory'].includes(path)?'/network':['/','/shared-capacity','/business-capacity'].includes(path)?'/':businessTrackingPaths.has(path)?'/business-tracking':'/business-account';
@@ -96,6 +98,7 @@ export function activeDestination(path:string,workspace:boolean,session?:Account
  if(['/manage-capacity','/regular-service'].includes(path)){
   return '/account';
  }
+ if(path==='/logistics-partner')return '/network';
  if(['/account','/network'].includes(path))return path;
  return '/account-settings';
 }

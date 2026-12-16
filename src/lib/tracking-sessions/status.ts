@@ -8,9 +8,9 @@ const shipmentStatus:Record<string,string>={
 
 export function trackingSessionStatusMessage(session:TrackingSessionView){
  if(session.state==='CANCELLED')return shipmentStatus.CANCELLED;
- if(session.state==='PENDING_PROVIDER')return session.requestExpired?'This tracking request has expired.':'Waiting for provider';
+ if(session.state==='PENDING_PROVIDER')return session.requestExpired?'This tracking request has expired.':'Waiting for the transporter to connect.';
  return session.tracking&&Object.hasOwn(shipmentStatus,session.tracking.status)
-  ?shipmentStatus[session.tracking.status]:'Provider connected';
+  ?shipmentStatus[session.tracking.status]:'Transporter connected';
 }
 
 export function newestTrackingSession(current:TrackingSessionView,row:TrackingSessionView){

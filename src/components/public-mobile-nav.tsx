@@ -3,8 +3,9 @@ import React from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import {FileText,LockKeyhole,MoreHorizontal,X} from 'lucide-react';
+import {marketingLanguagePath,marketingLocalePage} from '../lib/i18n/marketing-routing.js';
 import {Localized,Text} from './localization';
-import {aboutDestination,activeSiteDestination,memberDestinations,phonePrimaryDestinations,publicDestinations,visitorDestinations,type SiteDestination,type SiteNavigationUser} from './site-navigation';
+import {aboutDestination,activeSiteDestination,memberDestinations,phonePrimaryDestinations,publicDestinations,visitorDestinations,visitorUtilities,type SiteDestination,type SiteNavigationUser} from './site-navigation';
 import {AppInstallLink,GooglePlayLink} from './app-install';
 import styles from './public-navigation.module.css';
 
@@ -33,9 +34,10 @@ export function PublicMobileNav({user,documentNavigation=false,androidTesting=fa
  const customer=user?.role==='CUSTOMER';
  const menu=React.useRef(null as HTMLDialogElement|null),menuTrigger=React.useRef(null as HTMLButtonElement|null),currentPath=React.useRef(pathname);
  currentPath.current=pathname;
- const morePublic=publicDestinations.filter(item=>!(provider&&item.key==='capacity')&&!primaryKeys.has(item.key));
+ const morePublic=user?publicDestinations.filter(item=>!(provider&&item.key==='capacity')&&!primaryKeys.has(item.key)):visitorUtilities;
  const moreUtility=utilityItems.filter(item=>!primaryKeys.has(item.key));
  const moreActive=!primaryKeys.has(active)&&[...moreWork,...morePublic,...moreUtility,aboutDestination].some(item=>item.key===active);
+ const marketingLocale=!user?marketingLocalePage(pathname)?.locale:undefined;
  React.useEffect(()=>{if(pathname==='/'&&window.location.hash==='#featured-providers')router.replace('/featured');},[pathname,router]);
  React.useEffect(()=>{setMenuOpen(false);},[pathname]);
  React.useEffect(()=>{setReady(true);},[]);
@@ -49,14 +51,14 @@ export function PublicMobileNav({user,documentNavigation=false,androidTesting=fa
    if(currentPath.current===openedPath&&menuTrigger.current?.isConnected)menuTrigger.current.focus({preventScroll:true});
   };
  },[menuOpen]);
- const link=(item:SiteDestination,className?:string)=><NavigationLink key={item.key} href={item.href} className={[className,active===item.key?'active':''].filter(Boolean).join(' ')||undefined} aria-current={active===item.key?'page':undefined} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
+ const link=(item:SiteDestination)=><NavigationLink key={item.key} href={marketingLocale?marketingLanguagePath(item.href,marketingLocale):item.href} className={active===item.key?'active':undefined} aria-current={active===item.key?'page':undefined} onClick={(event:React.MouseEvent<HTMLAnchorElement>)=>{
   if(item.key==='my-work'&&(pathname==='/app/home'||pathname==='/app/home/vehicles'&&!user?.drivesTruck)&&!event.defaultPrevented&&event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&(!event.currentTarget.target||event.currentTarget.target==='_self'))event.preventDefault();
   setMenuOpen(false);
  }}><item.icon aria-hidden="true"/><span><Text message={item.label}/></span></NavigationLink>;
  const installLink=<AppInstallLink documentNavigation={documentNavigation} androidTesting={androidTesting} onOpen={()=>setMenuOpen(false)}/>;
  return <>
   <Localized as="nav" copy={["aria-label"]} className={`public-workspace-nav ${styles.rail}`} aria-label="Site navigation">
-   {!user?visitorDestinations.map(item=>link(item)):<>
+   {!user?<>{visitorDestinations.map(item=>link(item))}<div className={styles.visitorUtilities}>{visitorUtilities.map(item=>link(item))}</div></>:<>
    {customer?link(publicDestinations[0]):null}
    {workItems.map(item=>link(item))}
    {workItems.length?<div className={styles.group} aria-hidden="true"/>:null}
@@ -81,7 +83,7 @@ export function PublicMobileNav({user,documentNavigation=false,androidTesting=fa
     {morePublic.map(item=>link(item))}
     {moreUtility.length?<div className={styles.group} aria-hidden="true"/>:null}
     {moreUtility.map(item=>link(item))}
-    {link(aboutDestination)}
+    {user?link(aboutDestination):null}
     <GooglePlayLink current={androidTesting} onOpen={()=>setMenuOpen(false)}/>
     <div className={styles.legal}><NavigationLink href="/privacy" aria-current={pathname==='/privacy'?'page':undefined}><Text message="Privacy"/></NavigationLink><NavigationLink href="/terms" aria-current={pathname==='/terms'?'page':undefined}><Text message="Terms"/></NavigationLink></div></Localized>:null}
  </>;

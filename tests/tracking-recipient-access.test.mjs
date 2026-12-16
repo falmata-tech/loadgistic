@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import {buildEmailMessage} from '../src/lib/email-templates.js';
 
 const read=file=>fs.readFileSync(file,'utf8');
 const migration=read('supabase/migrations/062_tracking_recipient_email_otp.sql');
@@ -15,7 +16,6 @@ const providerForm=read('src/components/provider-shipment-form.tsx');
 const providerRoute=read('src/app/api/provider-shipments/route.ts');
 const providerRecipientRoute=read('src/app/api/provider-shipments/[id]/recipients/route.ts');
 const emailDelivery=read('src/lib/email-delivery.js');
-const emailTemplates=read('src/lib/email-templates.js');
 
 function migrationSection(start,end){
   const from=migration.indexOf(start);
@@ -129,7 +129,9 @@ test('historical managed email template retains its challenge-fenced OTP deliver
   assert.match(migration,/delivery\.delivery_kind in \('SHARED_CAPACITY','TRACKING_OTP'\)/i);
   assert.match(emailDelivery,/template:tracking\?'tracking-access-code':'assisted-matching-access'/);
   assert.match(emailDelivery,/providerTrackingOtpCode\(delivery\.entity_id\)/);
-  assert.match(emailTemplates,/tracking-access-code/);
-  assert.match(emailTemplates,/within 10 minutes to open the shipment updates/i);
+  const email=buildEmailMessage({template:'tracking-access-code',to:'recipient@example.test',
+    access:{url:'https://loadgistic.com/track',code:'471923'}});
+  assert.match(email.text,/within 10 minutes to open the shipment updates/i);
+  assert.deepEqual(email.text.match(/471923/g),['471923']);
   assert.match(migration,/create or replace function public\.tracking_email_otp_cleanup/i);
 });

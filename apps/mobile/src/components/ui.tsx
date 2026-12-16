@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { useState, type PropsWithChildren } from 'react';
 import { useLanguage } from '../localization/provider';
 type AppCopy=PropsWithChildren<{message?:string}>;
-type Label=({label:string;message?:never}|{message:string;label?:never});
+export type Label=({label:string;message?:never}|{message:string;label?:never});
 export const palette = {
   ink: '#0b1d3a',
   blue: '#155eef',

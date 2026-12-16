@@ -9,6 +9,11 @@ import {issueNativeTrackingLink,openNativeTrackingLink,registerNativeTrackingCle
 const preview='http://localhost:8084';
 // One-load credentials are never retained in automatic traces or failure images.
 test.use({trace:'off',screenshot:'off'});
+const openPublicUtility=async(page:Page,name:string)=>{
+ const more=page.getByRole('tab',{name:'More',exact:true});
+ await more.click();await page.getByRole('button',{name,exact:true}).click();
+ await expect(more).toHaveAttribute('aria-selected','true');
+};
 
 test('mobile Featured recovers from unavailable and malformed responses without losing navigation',async({page}:{page:Page},info:{outputPath:(name:string)=>string})=>{
  test.setTimeout(90000);let failure:'unavailable'|'empty'|'whitespace'|'malformed'|'healthy'='empty';const errors:string[]=[];
@@ -16,7 +21,7 @@ test('mobile Featured recovers from unavailable and malformed responses without 
  page.on('pageerror',error=>errors.push(error.name));
  page.on('console',message=>{if(message.type()==='error'&&/Unexpected text node|Text strings must be rendered/.test(message.text()))errors.push('INVALID_NATIVE_TEXT');});
  await page.route('**/api/mobile/public/featured',route=>route.fulfill({status:failure==='healthy'||failure==='malformed'?200:503,contentType:'application/json',body:failure==='healthy'?JSON.stringify(healthy):failure==='malformed'?'{}':failure==='unavailable'?JSON.stringify({message:'Please try again.'}):JSON.stringify({error:{code:'UNAVAILABLE',message:failure==='empty'?'':' \t\n '}})}));
- await page.goto(preview+'/about');await page.getByRole('tab',{name:'Featured',exact:true}).click();
+ await page.goto(preview+'/about');await openPublicUtility(page,'Featured');
  await expect(page.getByRole('heading',{name:'Daily Featured on TikTok LIVE',exact:true})).toBeVisible();
  await expect(page.getByRole('alert')).toHaveText('Please try again.');
  await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();
@@ -33,8 +38,8 @@ test('mobile Featured recovers from unavailable and malformed responses without 
  await page.getByRole('button',{name:'View schedule',exact:true}).click();
  await expect(page.getByRole('button',{name:'Hide schedule',exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('featured-restored.png')});
- await page.getByRole('tab',{name:'Track',exact:true}).click();await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
- await page.getByRole('tab',{name:'Transport Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Discover Transporters',exact:true})).toBeVisible();
+ await openPublicUtility(page,'Track a shipment');await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
+ await page.getByRole('tab',{name:'For Logistics Providers',exact:true}).click();await expect(page.getByRole('tab',{name:'Discover Transporters',exact:true})).toBeVisible();
  expect(errors).toEqual([]);
 });
 
@@ -61,8 +66,8 @@ for(const [name,message] of [['empty',''],['whitespace',' \t\n ']]){
   await page.screenshot({path:info.outputPath(`featured-${name}-refresh-restored.png`)});
   state='failed';await refresh();
   await expect(page.getByRole('alert')).toHaveText('Please try again.');
-  await page.getByRole('tab',{name:'Track',exact:true}).click();await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
-  await page.getByRole('tab',{name:'Transport Network',exact:true}).click();await expect(page.getByRole('tab',{name:'Discover Transporters',exact:true})).toBeVisible();
+  await openPublicUtility(page,'Track a shipment');await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toBeVisible();await expect(page.getByLabel('Your email',{exact:true})).toHaveCount(0);
+  await page.getByRole('tab',{name:'For Logistics Providers',exact:true}).click();await expect(page.getByRole('tab',{name:'Discover Transporters',exact:true})).toBeVisible();
   expect(errors).toEqual([]);
  });
 }
@@ -116,8 +121,7 @@ test('mobile link and code open one load, survive recoverable reads and clear on
   await page.getByRole('button',{name:'Close Tracking',exact:true}).click();
   await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();await expect(page.getByLabel('Tracking code',{exact:true})).toHaveValue('');
   await expect(page.getByText('Synthetic shipment runtime check',{exact:true})).toHaveCount(0);
-  const featured=page.getByRole('tab',{name:'Featured',exact:true});
-  await featured.click();await expect(featured).toHaveAttribute('aria-selected','true');
+  await openPublicUtility(page,'Featured');
   await expect(page.getByRole('button',{name:'View schedule',exact:true}).or(page.getByRole('heading',{name:'No Transport Providers are scheduled today.',exact:true}))).toBeVisible();
   await expect(page.getByText('Synthetic shipment runtime check',{exact:true})).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -133,7 +137,7 @@ test('mobile private preview shows examples, sign-in and account creation alongs
  await expect(page.getByTestId('capacity-map-workspace').locator('[data-marker-id]').first()).toBeVisible({timeout:30000});
  await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/account\?from=capacity/);await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
  await expect(page.getByRole('link',{name:'Sign up',exact:true})).toHaveAttribute('href','/signup?from=capacity&setup=business');
- await page.getByRole('tab',{name:'Transport Network',exact:true}).click();
+ await page.getByRole('tab',{name:'For Logistics Providers',exact:true}).click();
  await expect(page).toHaveURL(/localhost:8084\/$/);
  await expect(page.getByRole('tab',{name:'Discover Transporters',exact:true})).toHaveAttribute('aria-selected','true');
  await expect(page.getByRole('link',{name:'Build your own network',exact:true})).toHaveCount(0);

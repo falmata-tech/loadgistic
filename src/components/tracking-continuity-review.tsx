@@ -51,7 +51,7 @@ export function TrackingContinuityReview({ caseId, state }: {
   if (state !== 'NEEDS_REVIEW' && state !== 'ON_HOLD') return null;
   return <WorkspaceTaskDialog key={state} title="Review tracking interruption" triggerLabel="Review tracking interruption">
     <form className="stack" onSubmit={review}>
-      <p><Text message="Review the interruption and any evidence from Support before deciding. A missed update alone does not establish fraud." /></p>
+      <p><Text message="Review the interruption and Support’s evidence. A missed update alone does not establish fraud." /></p>
       <div className="form-group">
         <label htmlFor={decisionId}><Text message="Decision" /></label>
         <select id={decisionId} name="decision" defaultValue="" required disabled={busy}>

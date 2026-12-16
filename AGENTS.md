@@ -35,6 +35,18 @@ signup, public browsing, existing agreed Tracking/Support and authorized securit
 revocations available. Earlier optional-business and licence-only guidance is
 superseded; do not change ordinary personal shipment-recipient requirements.
 
+Verified Logistics provider owners may opt in to a separate public profile for
+transporter discovery. Use only the explicit business profile, city, published
+service coverage and optional business phone. Private workspace details,
+shipment data, saved lanes, member contact details and connection history stay
+outside the public directory. Public browsing never creates a connection.
+
+Use **transporter** for the general carrier account in UI, metadata and
+transactional copy. Use **Multi Fleet Operator**, **Single Owner Operator** or
+**Self-Managed Driver** when the task depends on the operating model. Use
+**logistics provider** for the freight-arranging account. Preserve technical
+identifiers, compatibility values and customer-authored text.
+
 Do not add consumer-delivery framing, package-delivery roles, Internal Fleet, auctions, forced scanning, fake metrics, or complex capacity analytics.
 
 ## Current location and simulation direction — November 13

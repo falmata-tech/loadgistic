@@ -1,5 +1,33 @@
 # Release scope and decisions
 
+## December 15 — public transporter workspace and launch language release
+
+Release the public transporter workspace, owner-published logistics directory and
+four-language copy and email update from the current follow-up to PR 64. Keep the
+three illustrative transporter roles in the public preview. Operational changes
+require sign-in. Search the directory by published business name, handle or
+optional public phone. Keep directory data owner-controlled and exclude private
+workspaces, review workspaces and unpublished details. Transporter connection
+requests use the existing approval flow. Preserve public shipment Tracking and
+prior Android app links. Use **transporter** for the carrier role and
+**logistics provider** for the business arranging freight.
+
+Migration 364 defaults existing profiles to private. Any initial publication
+must be individually scoped to operator-managed example logistics profiles.
+Keep Capacity and marketplace simulators disabled. Confirm the exact managed
+example refresh and local and hosted readback separately. Update only the three
+changed hosted Auth templates, with their existing required approval, rollback
+and delivery checks. Application mail and Auth use one code or link with brief
+instructions in English, Amharic, Afaan Oromo and Somali.
+
+The owner requested web and Android deployment. Qualify the protected web gate
+and Android 1.4.4/code 20 from the same source. Use local Android packaging and
+the existing Internal and Closed Alpha cohorts. Preserve Ethiopia and the United
+States on Closed Alpha. Compare the actual listing with the new navigation and
+screens before submission. Prior Android 19 and PR 64 approvals apply only to
+their recorded release. Bind the current publication and signing approvals to
+the exact candidate and reviewed artifacts.
+
 ## December 15 — Discovery layout, example controls and pilot release
 
 On desktop, keep the map around two thirds of the Discovery workspace and

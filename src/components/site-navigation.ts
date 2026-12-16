@@ -15,7 +15,15 @@ export const publicDestinations:SiteDestination[]=[
  {key:'featured',href:'/featured',label:'Featured',icon:Sparkles},
 ];
 export const aboutDestination:SiteDestination={key:'about',href:'/about',label:'About',icon:Info};
-export const visitorDestinations:SiteDestination[]=[publicDestinations[0],{key:'track',href:'/track',label:'Track',icon:Route},publicDestinations[1],aboutDestination];
+export const visitorDestinations:SiteDestination[]=[
+ {...publicDestinations[0],label:'For Logistics Providers'},
+ {key:'for-transporters',href:'/for-transporters',label:'For Transporters',icon:Truck}
+];
+export const visitorUtilities:SiteDestination[]=[
+ publicDestinations[1],
+ aboutDestination,
+ {key:'track',href:'/track',label:'Track a shipment',icon:Route}
+];
 function personalCustomer(user:SiteNavigationUser){return user.active===true&&['SHIPPER','RECEIVER'].includes(user.role)&&(user.platformRole||user.role)===user.role;}
 export function accountHref(user:SiteNavigationUser|null){
  if(!user)return '/login';
@@ -73,7 +81,7 @@ export function phonePrimaryDestinations(user:SiteNavigationUser|null):SiteDesti
 }
 export function activeSiteDestination(pathname:string,user:SiteNavigationUser|null){
  const path=marketingLocalePage(pathname)?.path??pathname;
- const destinations=[...visitorDestinations,...memberDestinations(user)];
+ const destinations=[...visitorDestinations,...visitorUtilities,...memberDestinations(user)];
  if((path==='/app/home/vehicles'||path.startsWith('/app/home/vehicles/')||path==='/app/fleet'||path.startsWith('/app/fleet/'))&&destinations.some(item=>item.key==='my-vehicles'))return 'my-vehicles';
  if(['DRIVER','TRANSPORTER'].includes(user?.role||'')&&(path==='/app/home'||path.startsWith('/app/home/')||path==='/app/fleet'||path.startsWith('/app/fleet/')))return 'my-work';
  if(path==='/')return 'capacity';

@@ -81,7 +81,7 @@ test('fixture importer uses a credential-free managed source and creates the cur
   assert.match(source,/buildFeaturedFixtureTables\(\)/);
   assert.match(source,/provider_shipments: 1/);
   assert.match(source,/timeZone:'Africa\/Addis_Ababa'/);
-  assert.match(source,/public_headline:'Daily Featured Transport Providers'/);
+  assert.match(source,/public_headline:'Daily Featured Transporters'/);
   assert.match(source,/vehicle_id:candidate\.vehicle\.id,driver_user_id:candidate\.assignment\.driver_user_id/);
   assert.doesNotMatch(source,/find their current trucks in the Truck Market/);
   assert.doesNotMatch(source,/node:sqlite|DATABASE_PATH|db\.js|repository\.js/);

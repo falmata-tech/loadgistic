@@ -31,7 +31,7 @@ test('registered-owner completion delivery builds the account URL without anonym
   assert.match(message.text,/Sign in to your Loadgistic account/);assert.doesNotMatch(message.text,/verify this email|six-digit|no new code|LG-RV-/i);
   assert.equal(new URL(message.text.trim().split('\n').at(-1)).href,'https://loadgistic.com/login?from=tracking');
   const hrefs=[...message.html.matchAll(/<a href="([^"]+)"/g)].map(match=>match[1]);assert.deepEqual(hrefs,['https://loadgistic.com/login?from=tracking']);
-  assert.match(message.html,/>Open your shipments<\/a>/);
+  assert.match(message.html,/<span lang="en">Open your shipments<\/span>/);
   assert.deepEqual(records,[['completed',{sent:true}]]);
  }finally{if(original===undefined)delete process.env.APP_URL;else process.env.APP_URL=original;}
 });

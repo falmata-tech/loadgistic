@@ -6,7 +6,7 @@ import {StatusBar} from 'expo-status-bar';
 import {useAccount} from '../session/provider';
 import {useLanguage} from '../localization/provider';
 import {languages} from '../localization/controller';
-import {aboutDestination,activeDestination,hasWorkspace,isWorkspace,navigationTarget,phoneDestinations,publicDestinations,workspaceDestinations,type Destination} from '../navigation/destinations';
+import {aboutDestination,activeDestination,hasWorkspace,isWorkspace,navigationTarget,phoneDestinations,publicDestinations,visitorUtilities,workspaceDestinations,type Destination} from '../navigation/destinations';
 import {AppIcon,type IconName} from './app-icon';
 import {Button,ErrorText,palette} from './ui';
 import {ExternalButton} from './public-details';
@@ -16,10 +16,11 @@ import {BackgroundNoticeLayout} from './background-notice-layout';
 import {ChooseUsername} from './choose-username';
 import {navigationHeaderEdges} from '../location/background-notice';
 import {readPartnerInvite} from '../navigation/partner-invite-storage';
+import {logisticsDirectoryFilters,logisticsDirectoryHref} from '../../../../src/lib/logistics-directory-links';
 
 export function NavigationShell({children}:PropsWithChildren){
  const account=useAccount(),language=useLanguage(),{t}=language,path=usePathname();
- const {view,origin,tab}=useGlobalSearchParams<{view?:string;origin?:string;tab?:string}>();
+ const {view,origin,tab,q,after,examples}=useGlobalSearchParams<{view?:string;origin?:string;tab?:string;q?:string;after?:string;examples?:string}>();
  const signInHref=path==='/'&&view==='private'?'/account?from=capacity':'/account';
  const updates=useChatUpdates();
  const noticeAbove=useContext(BackgroundNoticeLayout);
@@ -38,7 +39,7 @@ export function NavigationShell({children}:PropsWithChildren){
  const destinations=phoneDestinations(account.session);
  const bottomPaths=new Set(destinations.map(item=>item.href));
  const workItems=privateDestinations.filter(item=>!['Support','Account'].includes(item.label)&&!bottomPaths.has(item.href));
- const publicItems=publicDestinations.filter(item=>!providerMember&&(!bottomPaths.has(item.href)));
+ const publicItems=member?publicDestinations.filter(item=>!providerMember&&(!bottomPaths.has(item.href))):visitorUtilities;
  const utilityItems=privateDestinations.filter(item=>['Support','Account'].includes(item.label)&&!bottomPaths.has(item.href));
  const selectedDestination=path==='/account'&&tab==='vehicles'&&workItems.some(item=>item.href==='/account?tab=vehicles')?'/account?tab=vehicles':active;
  const moreSelected=!bottomPaths.has(selectedDestination)&&[...workItems,...publicItems,...utilityItems,aboutDestination].some(item=>item.href===selectedDestination);
@@ -55,13 +56,22 @@ export function NavigationShell({children}:PropsWithChildren){
   if(path==='/account'&&homeView)router.setParams({tab:homeView});
   else router.navigate(target as Href);
  }
+ function goBack(){
+  if(router.canGoBack()){router.back();return;}
+  if(path==='/logistics-provider'){
+   const filters=logisticsDirectoryHref('',logisticsDirectoryFilters({q,after,examples}));
+   navigate('/for-transporters?view=partners'+(filters?'&'+filters.slice(1):''));
+   return;
+  }
+  navigate(path==='/logistics-partner'?'/network':homeHref);
+ }
  async function signOut(){if(signingOut)return;setSigningOut(true);setError('');try{await account.signOut();setMenu(null);router.replace('/');}catch{setError(t('Sign-out could not finish. Please try again.'));}finally{setSigningOut(false);}}
  if(account.session?.user.usernameChosen===false&&account.session.state==='ACTIVE'&&['TRANSPORTER','DRIVER'].includes(account.session.user.role)&&!['/account','/signup','/workspaces','/about','/featured','/transporter','/privacy','/delete-account','/visitor-tracking','/visitor-shipment','/link-unavailable'].includes(path)){
   return <SafeAreaView style={styles.root}><StatusBar style="dark"/><ChooseUsername key={account.session.user.id} actorId={account.session.user.id}/></SafeAreaView>;
  }
  return <View style={styles.root}><StatusBar style="dark"/>
   <SafeAreaView edges={navigationHeaderEdges(noticeAbove)} style={styles.headerSafe}><View style={styles.header}>
-   {!primary&&!contextualBack&&<IconButton icon="back" label={t('Back')} onPress={()=>router.canGoBack()?router.back():navigate(homeHref)} />}
+   {!primary&&!contextualBack&&<IconButton icon="back" label={t('Back')} onPress={goBack} />}
    <Pressable accessibilityRole="button" accessibilityLabel={t('Loadgistic home')} onPress={()=>navigate(homeHref)} style={styles.brand}><Image source={require('../../assets/loadgistic-wordmark-on-white.png')} style={styles.wordmarkLogo as ImageStyle}/></Pressable>
    {member&&<ChatUpdatesButton/>}
    <IconButton icon="language" label={t('Language')} onPress={()=>open('language')}/>
@@ -87,10 +97,10 @@ export function NavigationShell({children}:PropsWithChildren){
       {publicItems.map(item=><MenuItem key={item.href} item={item} active={path===item.href} onPress={()=>navigate(item.href)}/>)}
       {utilityItems.length?<View style={styles.divider} accessible={false}/>:null}
       {utilityItems.map(item=><MenuItem key={item.href} item={item} active={path===item.href} onPress={()=>navigate(item.href)}/>)}
-      <Pressable accessibilityRole="button" onPress={()=>{setMenu(null);updates.open();}} style={styles.row}><AppIcon name="bell"/><Text style={styles.rowText}>{t('Chat updates')}{updates.unreadCount>0?` · ${updates.unreadCount}`:''}</Text></Pressable>
+      {member&&<Pressable accessibilityRole="button" onPress={()=>{setMenu(null);updates.open();}} style={styles.row}><AppIcon name="bell"/><Text style={styles.rowText}>{t('Chat updates')}{updates.unreadCount>0?` · ${updates.unreadCount}`:''}</Text></Pressable>}
       <Pressable accessibilityRole="button" onPress={()=>open('language')} style={styles.row}><AppIcon name="language"/><Text style={styles.rowText}>{t('Language')}</Text><AppIcon name="next" size={18}/></Pressable>
       <View style={styles.divider} accessible={false}/>
-      <MenuItem item={aboutDestination} active={path===aboutDestination.href} onPress={()=>navigate(aboutDestination.href)}/>
+      {member&&<MenuItem item={aboutDestination} active={path===aboutDestination.href} onPress={()=>navigate(aboutDestination.href)}/>}
       <View style={styles.legal}><Button secondary message="Privacy" onPress={()=>navigate('/privacy')}/><ExternalButton label={t('Terms')} url="https://loadgistic.com/terms" failureMessage="Could not open Terms. Please try again."/></View>
       {account.session&&<><ErrorText message={error}/><Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} accessibilityState={{disabled:signingOut,busy:signingOut}} disabled={signingOut} onPress={()=>{void signOut();}} style={styles.row}><AppIcon name="logout"/><Text style={styles.rowText}>{t('Sign out')}</Text></Pressable></>}
      </>:<><ErrorText message={language.error}/>{languages.map(item=><Pressable key={item.code} accessibilityRole="radio" aria-checked={item.code===language.locale} accessibilityState={{checked:item.code===language.locale,disabled:language.busy}} disabled={language.busy} onPress={()=>{void language.select(item.code);}} style={[styles.row,item.code===language.locale&&styles.active]}><AppIcon name="language" color={item.code===language.locale?'#fff':palette.muted}/><Text style={[styles.rowText,item.code===language.locale&&styles.activeText]}>{item.name}</Text>{item.code===language.locale&&<AppIcon name="check" color="#fff"/>}</Pressable>)}</>}

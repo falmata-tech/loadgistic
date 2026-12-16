@@ -21,6 +21,7 @@ function harness(file,name,props,{respond,respondCommand}={}){
  imports['./content-policy-consent.module.css']={__esModule:true,default:{dialog:'dialog'}};
  imports['./ethiopia-place-input']={EthiopiaPlaceInput:'EthiopiaPlaceInput'};
  imports['./loading-state']={SurfaceSkeleton:'SurfaceSkeleton'};
+ imports['./business-public-profile']={BusinessPublicProfile:'BusinessPublicProfile'};
  function load(path){const compiled=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText,exports={};new Function('require','exports',compiled)(name=>{assert.ok(name in imports,name);return imports[name]},exports);return exports;}
  const city=load('src/components/business-workspace-choice.tsx');
  Object.assign(imports['./business-workspace-choice'],{BusinessOfficeCityInput:city.BusinessOfficeCityInput,businessOfficeCity:city.businessOfficeCity});

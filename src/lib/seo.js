@@ -5,7 +5,7 @@ import {marketingLanguagePath,TRANSLATED_MARKETING_PATHS} from './i18n/marketing
 import {CAPACITY_FILTER_CHOICES} from './capacity-filter-values.js';
 
 export const PUBLIC_SITE_ORIGIN='https://loadgistic.com';
-export const PUBLIC_SITEMAP_PATHS=Object.freeze(['/','/about','/featured','/install','/privacy','/terms']);
+export const PUBLIC_SITEMAP_PATHS=Object.freeze(['/','/for-transporters','/for-transporters/logistics-providers','/about','/featured','/install','/privacy','/terms']);
 export const PLATFORM_DESCRIPTION='Freight coordination for logistics providers, drivers and fleets. Find transport partners, share available space privately and follow agreed shipments.';
 export const SOCIAL_IMAGE=Object.freeze({url:'/social-preview.png',width:1200,height:630,alt:'Loadgistic. Find transport partners and plan your next load.'});
 const privatePaths=['app','admin','support','track','shared-capacity','login','apply','signup','username','join-fleet','partner-invite','workspaces','delete-account','help','brokerage','api'];
@@ -39,7 +39,8 @@ export function privatePageMetadata(title,description='Your secure Loadgistic wo
 /** @returns {import('next').Metadata} */
 export function publicPageMetadata({path,title,description,query={},privateView=false,excluded=false,locale='en',environment=process.env}){
  const knownPath=PUBLIC_SITEMAP_PATHS.includes(path);
- const providerPath=/^\/@[a-z0-9][a-z0-9_-]{1,63}$/.test(path);
+ const providerPath=/^\/@[a-z0-9][a-z0-9_-]{1,63}$/.test(path)
+  || /^\/for-transporters\/logistics-providers\/[a-z0-9][a-z0-9_-]{2,59}$/.test(path);
  if(!knownPath&&!providerPath)throw new Error('INVALID_PUBLIC_CANONICAL');
  const filtered=Object.entries(query).some(([key,value])=>value!==undefined&&value!==null&&value!==''&&
   !(path==='/'&&key==='view'&&(value==='directory'||value==='open')));

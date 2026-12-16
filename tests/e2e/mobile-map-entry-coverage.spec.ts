@@ -24,7 +24,7 @@ test('Expo Capacity keeps full map and search controls without retired transport
   const map=await paintedMap(page),chat=page.getByRole('link',{name:'Need help with transport?',exact:true});
   const intro=page.getByText(capacityIntroduction.privatePreviewDescription,{exact:true});
   await expect(page.getByRole('heading',{name:capacityIntroduction.privatePreviewTitle,exact:true})).toBeInViewport();
-  const bottomTabs=page.getByRole('tablist').filter({has:page.getByRole('tab',{name:'Transport Network',exact:true})});
+  const bottomTabs=page.getByRole('tablist').filter({has:page.getByRole('tab',{name:'For Logistics Providers',exact:true})});
   const [frame,tabs,attribution,description]=await Promise.all([map.boundingBox(),bottomTabs.boundingBox(),map.locator('.maplibregl-ctrl-attrib').boundingBox(),intro.boundingBox()]);
   expect(frame&&tabs&&attribution&&description).toBeTruthy();
   expect(description!.y+description!.height).toBeLessThanOrEqual(frame!.y);
@@ -63,7 +63,8 @@ test('Expo Tracking entry has an empty map behind verification without private s
  page.on('request',request=>{if(/\/api\/(?:mobile\/visitor\/tracking\/shipments|tracking\/sessions)(?:\/|$)/.test(new URL(request.url()).pathname))privateRequests.push(request.url());});
  for(const width of [390,320]){
   await page.setViewportSize({width,height:width===320?640:844});await page.goto(preview+'/about');
-  await page.getByRole('tab',{name:'Track',exact:true}).click();
+  const more=page.getByRole('tab',{name:'More',exact:true});
+  await more.click();await page.getByRole('button',{name:'Track a shipment',exact:true}).click();
   await expect(page.getByText('Follow your shipment',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sign in to view your shipments'})).toBeVisible();
   await expect(page.getByLabel('Tracking link',{exact:true})).toHaveCount(0);
@@ -72,7 +73,8 @@ test('Expo Tracking entry has an empty map behind verification without private s
   await expect(page.getByLabel('Tracking ID',{exact:true})).toHaveCount(0);
   const map=await paintedMap(page);
   await expect(map.locator('[data-marker-id]')).toHaveCount(0);
-  const [frame,input,tabs]=await Promise.all([map.boundingBox(),page.getByLabel('Tracking code',{exact:true}).boundingBox(),page.getByRole('tab',{name:'Track',exact:true}).boundingBox()]);
+  await expect(more).toHaveAttribute('aria-selected','true');
+  const [frame,input,tabs]=await Promise.all([map.boundingBox(),page.getByLabel('Tracking code',{exact:true}).boundingBox(),more.boundingBox()]);
   expect(frame&&input&&tabs).toBeTruthy();expect(Math.abs(frame!.y+frame!.height-tabs!.y)).toBeLessThan(12);
   expect(input!.y).toBeGreaterThan(frame!.y);expect(input!.y+input!.height).toBeLessThan(frame!.y+frame!.height);
   await page.getByLabel('Tracking code',{exact:true}).fill('0000-0000');

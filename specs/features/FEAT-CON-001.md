@@ -15,6 +15,32 @@ The owner approved agent-led local visual review. This spec does not authorize a
 hosted database write or a release. Implementation and test evidence belong in
 `specs/TRACEABILITY.md` when they exist.
 
+## Opt-in public logistics provider directory
+
+Given an active Logistics provider workspace has current owner identity,
+business licence and location approvals, and a catalogue business city, its
+owner can explicitly publish a public profile. The preview and directory expose
+only the business name, @username, city label, short bio and coverage entered
+for publication, and an optional business phone entered separately by the owner.
+Profiles are private by default. Removing publication or losing eligibility
+removes the profile from directory pages, searches, and exact handle reads. No
+manager identity, private phone, documents, relationship details, job or vehicle
+location is assigned to the public profile.
+
+Visitors can find opted-in businesses by name, @username or public business
+phone. A bounded handle cursor keeps results stable in the same search. The
+example filter removes positively identified examples. Internal test review
+workspaces stay private. Public browse and signed-in profile control use
+separate service-only projections with responses that are never shared caches.
+
+Given a signed-in eligible transporter opens a published logistics profile, a
+connection request resolves that exact public handle in the database and enters
+the existing pending connection workflow. An incoming or existing connection
+keeps its state. Unpublishing removes the public entry point and preserves
+existing requests and authorized partner records. Viewing or requesting a
+connection grants no capacity, location, Tracking or account access. Older
+business-to-transporter connection commands keep their current authority.
+
 ## The two daily destinations
 
 Given a signed-out visitor opens public Capacity or a public provider profile

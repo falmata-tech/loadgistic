@@ -40,8 +40,8 @@ export default async function AdminDevices({searchParams}:{searchParams:Promise<
  const returnTo=selected?resultsHref:'/admin/operations?view=TRUCKS';
  return <div className="page">
   <PageHeader icon={Satellite} title={<Text message="Fleet GPS devices"/>}
-   action={<Link href={returnTo} className="button secondary small"><ArrowLeft size={16} aria-hidden="true"/><Text message={selected?'Transport providers':'Vehicles'}/></Link>}/>
-  {!selected?<form method="get" className="board-filter-bar"><label><Text message="Find transport provider"/><input name="q" maxLength={80} defaultValue={searchTerm}/></label><button className="button secondary"><Text message="Search"/></button></form>:null}
+   action={<Link href={returnTo} className="button secondary small"><ArrowLeft size={16} aria-hidden="true"/><Text message={selected?'Transporters':'Vehicles'}/></Link>}/>
+  {!selected?<form method="get" className="board-filter-bar"><label><Text message="Find a transporter"/><input name="q" maxLength={80} defaultValue={searchTerm}/></label><button className="button secondary"><Text message="Search"/></button></form>:null}
   {selected?<Localized as="section" copy={['aria-label']} className="stack" aria-label="GPS devices"><h2 style={{fontSize:'1.2rem',lineHeight:1.3,margin:0}}>{selected.owner.name}</h2>
    <WorkspaceTaskDialog title="Add GPS device" triggerLabel="Add GPS device" triggerClassName="button" icon={<Plus aria-hidden="true"/>}><AdminDeviceProvision owners={selectedOwner?[selectedOwner]:[]} selectedOwnerId={selected.owner.id} gatewayId={process.env.TELEMATICS_DEFAULT_GATEWAY_ID===process.env.TELEMATICS_DEMO_GATEWAY_ID?'':process.env.TELEMATICS_DEFAULT_GATEWAY_ID||''} demoGatewayId={process.env.TELEMATICS_DEMO_GATEWAY_ID||''} demoFixtures={demoFixtures} syntheticOnlyLocal={process.env.TELEMATICS_LOCAL_SYNTHETIC_ONLY==='true'} query={searchTerm} providerPage={providerPage}/></WorkspaceTaskDialog>
    {selected.items.length?<div className="form-grid">{selected.items.map(device=>{
@@ -55,11 +55,10 @@ export default async function AdminDevices({searchParams}:{searchParams:Promise<
      </DisclosureSummary>
      <p className="meta">{device.last_seen_at?<><Text message="Last report"/>: <time dateTime={device.last_seen_at}><DisplayDate value={device.last_seen_at} time/></time></>:<Text message="No GPS report yet."/>}</p>
     </details>;
-   })}</div>:<p><Text message="No GPS devices linked to this provider yet."/></p>}
-   <p className="meta"><Text message="The provider assigns devices to vehicles in Fleet."/></p>
+   })}</div>:<p><Text message="No GPS devices linked yet."/></p>}
    {selected.pageCount>1?<Localized as="nav" copy={['aria-label']} aria-label="Device pages"><span>{selected.page} / {selected.pageCount}</span>{selected.page>1?<Link className="button secondary small" href={ownerPath(selected.owner.id,selectedKind!,selected.page-1)}><Text message="Previous"/></Link>:null}{selected.page<selected.pageCount?<Link className="button secondary small" href={ownerPath(selected.owner.id,selectedKind!,selected.page+1)}><Text message="Next"/></Link>:null}</Localized>:null}</Localized>:null}
-  {!selected&&!data?<p className="meta"><Text message="Search by provider name to add or review GPS devices."/></p>:null}
-  {data?<>{data.items.length?<Localized as="nav" copy={['aria-label']} className="form-grid" aria-label="Transport providers">{data.items.map(owner=><Link key={owner.id} href={ownerPath(owner.id,owner.record_kind)} className="button secondary small">{owner.name}</Link>)}</Localized>:<p className="meta"><Text message="No transport providers found."/></p>}
+  {!selected&&!data?<p className="meta"><Text message="Search by name to manage GPS devices."/></p>:null}
+  {data?<>{data.items.length?<Localized as="nav" copy={['aria-label']} className="form-grid" aria-label="Transporters">{data.items.map(owner=><Link key={owner.id} href={ownerPath(owner.id,owner.record_kind)} className="button secondary small">{owner.name}</Link>)}</Localized>:<p className="meta"><Text message="No transporters found."/></p>}
    <Pagination path={path} query={{q:searchTerm}} page={data.pagination.page} pageCount={data.pagination.pageCount} total={data.pagination.total}/></>:null}
  </div>;
 }

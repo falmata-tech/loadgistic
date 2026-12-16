@@ -22,7 +22,7 @@ export function TrackingAgreementFields(props: Props) {
         onValueChange={props.changeInclude} disabled={props.disabled} />
     </View>}
     {(props.alwaysOpen || props.include) && <>
-      <Copy message="The transporter must agree and use GPS on the assigned vehicle. If reporting stops, this window determines when Loadgistic opens a review." />
+      <Copy message="The transporter must agree and use GPS. If GPS stops reporting, this window sets when we open a review." />
       <Field message="Minutes without a GPS update" value={props.windowValue} keyboardType="number-pad"
         maxLength={10} onChangeText={props.changeWindow} editable={!props.disabled} />
       <Field message="Handling or handover instructions (optional)" value={props.handlingNote} multiline

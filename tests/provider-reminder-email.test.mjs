@@ -33,7 +33,7 @@ test('email dispatch rechecks consent at delivery and records the exact lease',a
  assert.deepEqual(calls.filter(([name])=>name==='finish_provider_reminder_email').map(([,input])=>input),[
   {actor:'send',lease:'send',sent:true},{actor:'failed',lease:'failed',sent:false}]);
  assert.equal(sent[0][1],'loadgistic/capacity-reminder/send');
- assert.match(sent[0][0].text,/turn them off in Updates/);
+ assert.match(sent[0][0].text,/Turn off email reminders in Updates/);
  assert.doesNotMatch(sent[0][0].text,/plate|driver.?name|recipient@example/);
 });
 test('disabled email provider does not claim deliveries',async()=>{
@@ -52,4 +52,5 @@ test('managed reminder is captured in local Mailpit',{skip:process.env.TEST_LOCA
  assert.equal(match?.Subject,'Your private network needs a capacity update');
  const detail=await(await fetch(environment.LOADGISTIC_LOCAL_MAILPIT_URL+'/api/v1/message/'+match.ID)).json();
  assert.match(detail.Text,/Open Updates/);
+ for (const locale of ['en','am','om','so'])assert.match(detail.HTML,new RegExp('<p lang="'+locale+'"'));
 });

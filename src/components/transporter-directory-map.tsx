@@ -321,7 +321,7 @@ function DirectoryWorkspace({handle='',viewerHandle,business=false,signedIn=fals
       <span className={styles.rowMarker}><DirectoryRowArt marker={m}/>{hasSeparatePins&&<span className={styles.pinIndex} aria-hidden="true">{index+1}</span>}</span><span className={styles.vehicleText}><strong>{provider&&m.truck?m.truck.name:m.provider.name}</strong><small>{provider&&m.truck?m.truck.number:directoryResultDetail(m.provider,t(directoryProviderKind(m.provider)),m.truck)}</small></span><ChevronRight size={16} aria-hidden="true"/>
      </button>
     )}
-    {showingResults&&!visible.length&&(busy?<SurfaceSkeleton compact label="Loading transport providers…"/>:<div className={styles.emptyResults}><Text message={error&&!providers.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.'}/>
+    {showingResults&&!visible.length&&(busy?<SurfaceSkeleton compact label="Loading transporters…"/>:<div className={styles.emptyResults}><Text message={error&&!providers.length?'Could not load transporters.':!pool.length?'No transporters are listed here yet.':'No accounts match this search.'}/>
      {!busy&&pool.length>0&&(query?<button type="button" className="button secondary small" onClick={()=>{setQuery('');searchInput.current?.focus();}}><Text message="Clear search"/></button>:count>0?<button type="button" className="button secondary small" onClick={()=>setFilters(emptyDirectoryFilters)}><Text message="Clear filters"/></button>:null)}
     </div>)}
    </div>

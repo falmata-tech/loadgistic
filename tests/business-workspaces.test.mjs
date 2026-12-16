@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import ts from 'typescript';
 import * as domain from '../src/lib/business-workspaces/domain.js';
+import * as emailTemplates from '../src/lib/email-templates.js';
 const require=createRequire(import.meta.url);
 const actor='16000000-0000-4000-8000-000000000001',workspace='16000000-0000-4000-8000-000000000002',other='16000000-0000-4000-8000-000000000003';
 function load(path,ports){const exports={};new Function('require','exports',ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(name=>{if(name in ports)return ports[name];throw Error(`UNEXPECTED_IMPORT:${name}`);},exports);return exports;}
@@ -48,7 +49,7 @@ test('Supabase adapter repeats exact actor/workspace binding and rejects foreign
  error={message:'private infrastructure failure'};await assert.rejects(port.context(actor),error=>error.message==='BUSINESS_UNAVAILABLE');
 });
 test('invitation email delivery is leased after persistence, escapes user text and reports failure without losing invitation',async()=>{
- const {deliverBusinessInvitation}=load('src/lib/business-workspaces/invitation-email.ts',{'../email-provider.js':{sendManagedEmail:()=>{throw Error('NO_IMPLICIT_EMAIL');}},'./domain.js':domain});
+ const {deliverBusinessInvitation}=load('src/lib/business-workspaces/invitation-email.ts',{'../email-provider.js':{sendManagedEmail:()=>{throw Error('NO_IMPLICIT_EMAIL');}},'../email-templates.js':emailTemplates,'./domain.js':domain});
  let lease={id:other,workspaceId:workspace,email:'synthetic@example.test',businessName:'Synthetic <cargo> business',expiresAt:'2026-10-25',lease:actor},records=[],messages=[],fail=false;
  const port={claimInvitationEmail:async(...args)=>{assert.deepEqual(args,[actor,workspace,other]);return lease;},recordInvitationEmail:async(...args)=>{records.push(args);return true;}};
  const sender={send:async(message,key)=>{messages.push([message,key]);if(fail)throw Error('private SMTP details');}};

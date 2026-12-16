@@ -26,11 +26,13 @@ test('vehicle lifecycle preserves the associated roster and record but rejects a
   assert.equal(fleetLifecycleReturnPath('https://example.test/app/fleet',id,'RESTORE'),'/app/fleet');
 });
 
-test('Fleet invitation email explains consent and escapes provider content',()=>{
+test('Fleet invitation email explains voluntary acceptance and escapes fleet names',()=>{
   const result=buildEmailMessage({template:'fleet-driver-invitation',to:'driver@example.test',organizationName:'Fleet <script>',url:'https://example.test/join-fleet'});
-  assert.match(result.text,/as a fleet driver\./);assert.match(result.text,/Sign in using this email/);assert.match(result.text,/seven days/);
-  assert.match(result.html,/Fleet &lt;script&gt;/);assert.doesNotMatch(result.html,/<script>/);
-  assert.match(result.text,/assign your vehicle after you accept/);
+  assert.match(result.text,/as a fleet driver\./);
+  assert.match(result.text,/Sign in with this email and choose Join fleet within seven days\./);
+  assert.match(result.text,/Ignore an invitation you weren’t expecting\./);
+  assert.match(result.html,/Fleet &lt;script&gt;/);
+  assert.doesNotMatch(result.html,/<script>/);
 });
 
 test('OTP and OAuth complete identity verification before offering fleet acceptance',()=>{

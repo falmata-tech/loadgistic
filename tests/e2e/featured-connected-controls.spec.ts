@@ -28,7 +28,7 @@ test('Featured staff save and publish an isolated manual day and manage its spon
   expect(denied.status()).toBe(303);expect(new URL(denied.headers().location,baseURL).pathname).toBe('/login');
   phase('STAFF_LOGIN');logout=await localSupportLogin(page,id);phase('EDITOR');await page.goto(`/admin/featured?date=${date}&edit=day`);
   const editor=page.locator('.featured-roster-editor');await expect(editor).toBeVisible();
-  const select=editor.getByLabel('Add Transport Provider');await expect(select).toBeEnabled();
+  const select=editor.getByLabel('Add transporter');await expect(select).toBeEnabled();
   expect(await select.locator('option').count()).toBeGreaterThan(2);
   for(let index=0;index<2;index++){
    const key=await select.locator('option').nth(1).getAttribute('value');expect(key).toBeTruthy();

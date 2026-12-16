@@ -6,6 +6,7 @@ insert into example_assets select key,value from jsonb_each(current_setting('loa
 do $workspaces$
 declare k text; actor uuid; workspace uuid; reviewer uuid; fixture_handle text; verification uuid; document_type text; asset_key text;
   logistics_registration boolean:=to_regprocedure('public.logistics_workspace_create(uuid,jsonb)') is not null;
+  logistics_directory boolean:=to_regprocedure('public.save_logistics_public_profile(uuid,uuid,bigint,boolean,text,text,text)') is not null;
 begin
   if logistics_registration is distinct from (to_regclass('loadgistic_identity.logistics_provider_registrations') is not null)
     then raise exception 'LOCAL_EXAMPLE_LOGISTICS_SCHEMA_INCOMPLETE';end if;
@@ -50,6 +51,11 @@ begin
         where w.id=workspace and w.kind='BROKER' and w.handle='example-network-enterprise')
         then raise exception 'LOCAL_EXAMPLE_LOGISTICS_REGISTRATION_MISMATCH';end if;
     end if;
+    if logistics_directory then
+      perform public.business_workspace_command(actor,workspace,jsonb_build_object('action','UPDATE_DETAILS','expectedVersion',w.version,
+        'name',w.name,'cityPlaceRef',case k when 'broker' then 'builtin:addis ababa' else 'builtin:dire dawa' end))
+      from public.business_workspaces w where w.id=workspace and w.city_place_ref is null;
+    end if;
     foreach document_type in array array['IDENTITY','BUSINESS_LICENSE','BUSINESS_ADDRESS'] loop
       if not exists(select 1 from jsonb_array_elements(public.business_document_badges(workspace)) badge
           where badge->>'type'=document_type and(badge->>'verified')::boolean) then
@@ -64,6 +70,14 @@ begin
       end if;
     end loop;
     if not public.business_network_active(workspace) then raise exception 'LOCAL_EXAMPLE_BUSINESS_VERIFICATION_INCOMPLETE %',k;end if;
+    if logistics_directory and not exists(select 1 from public.business_workspace_audit a
+      where a.workspace_id=workspace and a.action='PUBLIC_LOGISTICS_PROFILE_CHANGED') then
+      perform public.save_logistics_public_profile(actor,workspace,w.version,true,
+        case k when 'broker' then 'Coordinates general freight and repeat deliveries for regional distributors.'
+         else 'Arranges consolidated freight and scheduled deliveries for businesses along the eastern corridor.' end,
+        case k when 'broker' then 'Addis Ababa, Adama and central routes' else 'Dire Dawa, Awash and eastern routes' end,null)
+       from public.business_workspaces w where w.id=workspace;
+    end if;
     if not exists(select 1 from public.business_workspace_selections s where s.actor_user_id=actor and s.workspace_id=workspace) then
       perform public.business_workspace_select(actor,workspace);
     end if;

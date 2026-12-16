@@ -54,7 +54,7 @@ test('Featured without sponsors keeps the provider board usable',async({page}:{p
     if(mobile)await expect(sponsors).toBeHidden();
     else await expect(sponsors.getByText('No sponsors are scheduled for this programme.',{exact:true})).toBeVisible();
     const navigation=page.getByRole('navigation',{name:mobile?'Mobile navigation':'Site navigation'});
-    await expect(navigation.getByRole('link',{name:'Transport Network',exact:true})).toBeVisible();
+    await expect(navigation.getByRole('link',{name:'For Logistics Providers',exact:true})).toBeVisible();
   }finally{await restore();}
 });
 
@@ -173,12 +173,16 @@ test('public entry makes capacity immediately usable without an account',async({
   await expect(drawer.getByRole('button',{name:'Use my location',exact:true})).toHaveCount(0);
   await closeCapacityFilters(page);await expect(page.getByRole('button',{name:'Use my location',exact:true})).toBeVisible();
   await expect(page.locator('.capacity-truck-map-marker[aria-label*="Demo location · Demo location"]')).toHaveCount(0);
-  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),page.locator('a[href="/featured"]:visible').first().click()]);
+  const phone=(page.viewportSize()?.width||0)<=760;
+  const phoneMore=page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'More',exact:true});
+  const currentPublicNav=phone?page.getByRole('dialog',{name:'More navigation'}):page.getByRole('navigation',{name:'Site navigation'});
+  if(phone)await phoneMore.click();
+  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:30_000}),currentPublicNav.getByRole('link',{name:'Featured',exact:true}).click()]);
   await expect(page.locator('.public-capacity-map')).toHaveCount(0);
-  const currentPublicNav=(page.viewportSize()?.width||0)>760?page.getByRole('navigation',{name:'Site navigation'}):page.getByRole('navigation',{name:'Mobile navigation'});
-  await expect(currentPublicNav.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');
+  if(phone)await expect(phoneMore).toHaveAttribute('aria-current','page');
+  else await expect(currentPublicNav.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');
   const featured=page.locator('.featured-provider-section');
-  await expect(featured.locator('.featured-programme-current')).toContainText(/Transport Providers/i);
+  await expect(featured.locator('.featured-programme-current')).toContainText(/Transporters/i);
   await expect(featured.locator('.regional-expo-week-panel')).toHaveCount(0);
   const featuredTrucks=featured.locator('.featured-truck-tile');
   await expect.poll(()=>featuredTrucks.count()).toBeGreaterThan(1);
@@ -327,7 +331,8 @@ test('legacy capacity URL opens an independent transporter search',async({page}:
   await expect(page.getByRole('dialog',{name:'Vehicle filters'}).getByRole('searchbox',{name:'Search transporters'})).toHaveCount(0);
 });
 
-test('public mobile shell keeps every visitor destination directly reachable',async({page}:{page:any})=>{
+test('public shell puts audience workspaces first and keeps shipment lookup reachable',async({page}:{page:any})=>{
+  test.setTimeout(60_000);
   await page.goto('/');
   const mobile=(page.viewportSize()?.width||0)<=760;
   const appNav=page.getByRole('navigation',{name:'Mobile navigation'});
@@ -335,9 +340,9 @@ test('public mobile shell keeps every visitor destination directly reachable',as
     await expect(appNav).toBeHidden();
     const workspaceNav=page.getByRole('navigation',{name:'Site navigation'});
     await expect(workspaceNav).toBeVisible();
-    await expect(workspaceNav.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
-    await expect(workspaceNav.getByRole('link')).toHaveCount(8);
-    for(const label of ['Featured','Track','About','Install to desktop','Get it on Google Play','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
+    await expect(workspaceNav.getByRole('link',{name:'For Logistics Providers',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(workspaceNav.getByRole('link')).toHaveCount(9);
+    for(const label of ['For Transporters','Featured','Track a shipment','About','Install to desktop','Get it on Google Play','Privacy','Terms'])await expect(workspaceNav.getByRole('link',{name:label,exact:true})).toBeVisible();
     await expect(workspaceNav.getByRole('link',{name:'Join',exact:true})).toHaveCount(0);
     await Promise.all([
       page.waitForURL(/\/privacy$/),
@@ -351,8 +356,8 @@ test('public mobile shell keeps every visitor destination directly reachable',as
   }
 
   await expect(appNav).toBeVisible();
-  await expect(appNav.getByRole('link')).toHaveCount(4);
-  for(const label of ['Transport Network','Featured','Track','About']){
+  await expect(appNav.getByRole('link')).toHaveCount(2);
+  for(const label of ['For Logistics Providers','For Transporters']){
     const destination=appNav.getByRole('link',{name:label,exact:true});
     await expect(destination).toBeVisible();
     const box=await destination.boundingBox();
@@ -363,15 +368,20 @@ test('public mobile shell keeps every visitor destination directly reachable',as
   const marketTop=await page.locator('#capacity-market').evaluate((section:any)=>section.getBoundingClientRect().top);
   expect(marketTop).toBeLessThan(page.viewportSize()!.height);
 
-  await appNav.getByRole('link',{name:'Featured',exact:true}).click();
-  await expect(page).toHaveURL(/\/featured$/);
-  await expect(page.locator('#featured-providers')).toBeInViewport();
+  const more=appNav.getByRole('button',{name:'More',exact:true});
+  const menu=page.getByRole('dialog',{name:'More navigation'});
+  await more.click();
+  await expect(menu.getByRole('link',{name:'About',exact:true})).toBeVisible();
+  await Promise.all([page.waitForURL(/\/featured$/,{waitUntil:'domcontentloaded',timeout:20_000}),menu.getByRole('link',{name:'Featured',exact:true}).click()]);
+  await expect(page.locator('main.featured-workspace-page')).toBeInViewport();
   await expect(page.locator('.public-capacity-map')).toHaveCount(0);
-  await expect(appNav.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');
-  await appNav.getByRole('link',{name:'Track',exact:true}).click();
-  await expect(page).toHaveURL(/\/track$/);
+  await expect(more).toHaveAttribute('aria-current','page');
+  await more.click();
+  await expect(menu.getByRole('link',{name:'Featured',exact:true})).toHaveAttribute('aria-current','page');
+  await Promise.all([page.waitForURL(/\/track$/,{waitUntil:'domcontentloaded',timeout:20_000}),menu.getByRole('link',{name:'Track a shipment',exact:true}).click()]);
   await expect(page.getByRole('navigation',{name:'Mobile navigation'})).toBeVisible();
-  await expect(page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('link',{name:'Track',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(more).toHaveAttribute('aria-current','page');
+  await expect(page.getByLabel('Tracking ID',{exact:true})).toBeVisible();
 });
 
 test('Truck Market profile results focus the provider trucks',async({page}:{page:any})=>{
@@ -473,7 +483,7 @@ test('administrator can review and publish an ordered daily provider-account ros
   await expect(page.getByRole('heading',{name:'Daily Featured on TikTok LIVE'})).toBeVisible();
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();
   await expect(page.locator('.featured-admin-status')).toContainText('Eligible accounts:');
-  await expect(page.getByRole('heading',{name:"Choose today's Transport Providers"})).toBeVisible();
+  await expect(page.getByRole('heading',{name:"Choose today’s transporters"})).toBeVisible();
   await expect(page.getByText('10:30 PM–11:59 PM EAT',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Automatic'})).toHaveClass(/active/);
   await page.getByRole('link',{name:'Cancel editing',exact:true}).click();await page.getByRole('link',{name:'Sponsors',exact:true}).click();await page.getByRole('button',{name:'Schedule sponsor',exact:true}).click();
@@ -493,15 +503,15 @@ test('administrator can review and publish an ordered daily provider-account ros
   await expect(page).toHaveURL(new RegExp(`date=${featureDate}`));
   await page.getByRole('link',{name:'Edit programme',exact:true}).click();
   await expect(page).toHaveURL(/edit=day/);
-  await expect(page.getByLabel('Add Transport Provider')).toBeEnabled();
-  await expect.poll(()=>page.getByLabel('Add Transport Provider').locator('option').count()).toBeGreaterThan(1);
+  await expect(page.getByLabel('Add transporter')).toBeEnabled();
+  await expect.poll(()=>page.getByLabel('Add transporter').locator('option').count()).toBeGreaterThan(1);
   // A streamed URL can arrive before the saved roster. Wait for the hydrated
   // editor, then prepare a known three-account roster without relying on today
   // already having a schedule or appending another account on every test run.
   const remove=page.locator('.featured-roster-actions button.danger');
   while(await remove.count())await remove.first().click();
   for(let count=1;count<=3;count++){
-    await page.getByLabel('Add Transport Provider').selectOption({index:1});
+    await page.getByLabel('Add transporter').selectOption({index:1});
     await page.getByRole('button',{name:'Add',exact:true}).click();
     await expect(page.locator('.featured-roster-list>li')).toHaveCount(count);
   }
@@ -834,7 +844,7 @@ test('provider directory search reaches a transporter’s profile and reviewed p
   await expandPhoneDirectoryDetails(details);
   await expect(returnTrail.getByRole('button',{name:'Find transporters',exact:true})).toBeInViewport();
   await expect(facts.getByText(/Based in /)).toBeInViewport();
-  await expect(facts.getByRole('heading',{name:'Reviewed provider documents'})).toBeInViewport();
+  await expect(facts.getByRole('heading',{name:'Reviewed transporter documents'})).toBeInViewport();
   await expect(facts.getByText('Connected logistics providers',{exact:true})).toBeInViewport();
   const [factsBox,fleetBox]=await Promise.all([facts.boundingBox(),publicFleet.boundingBox()]);
   expect(factsBox!.y+factsBox!.height).toBeLessThanOrEqual(fleetBox!.y);
@@ -941,9 +951,9 @@ test('provider edits business facts without designing the Loadgistic microsite',
   await imageEditor.getByLabel('Choose image').setInputFiles({name:'provider.png',mimeType:'image/png',buffer:readFileSync('public/icon-192.png')});
   const imageSaved=page.waitForResponse((response:any)=>new URL(response.url()).pathname==='/api/company-page/image'&&response.request().method()==='POST');
   await imageEditor.getByRole('button',{name:/^(Upload|Replace) image$/}).click();const imageResponse=await imageSaved;expect(imageResponse.status()).toBe(303);
-  const imageDestination=new URL(imageResponse.headers().location,page.url());expect(imageDestination.searchParams.get('success')).toBe('Provider image updated.');
+  const imageDestination=new URL(imageResponse.headers().location,page.url());expect(imageDestination.searchParams.get('success')).toBe('Transporter photo updated.');
   await page.waitForURL(imageDestination.href,{waitUntil:'domcontentloaded'});
-  await expect(page.getByText('Provider image updated.')).toBeVisible();
+  await expect(page.getByText('Transporter photo updated.')).toBeVisible();
   const publicImageLoaded=page.waitForResponse((response:any)=>new URL(response.url()).pathname===`/api/public/providers/smoke-profile-${actor.suffix}/image`&&response.request().method()==='GET');
   await Promise.all([page.waitForURL(new RegExp(`/@smoke-profile-${actor.suffix}$`),{waitUntil:'domcontentloaded'}),page.getByRole('link',{name:'Open public page'}).click()]);
   await expect(page.getByRole('heading',{name:accountName,exact:true,level:1})).toBeVisible();
@@ -1224,7 +1234,7 @@ test('Driver Home stays focused on capacity and keeps Tracking in navigation',as
     page.waitForURL(/\/app\/provider-shipments$/,{waitUntil:'domcontentloaded'}),
     primaryNavigation.getByRole('link',{name:'Tracking',exact:true}).click()
   ]);
-  await expect(page.getByText('Keep brokers and customers informed with private shipment updates.')).toBeVisible();
+  await expect(page.getByText('Share private shipment updates with logistics teams and customers.')).toBeVisible();
   }catch(error){primaryFailure=error;await page.screenshot({path:info.outputPath('driver-failed-before-cleanup.png'),fullPage:true}).catch(()=>{});throw error;}finally{
    try{await pair.cleanup(page);}catch(cleanupError){if(primaryFailure)throw new AggregateError([primaryFailure,cleanupError],'SMOKE_DRIVER_HOME_AND_CLEANUP_FAILED');throw cleanupError;}
   }

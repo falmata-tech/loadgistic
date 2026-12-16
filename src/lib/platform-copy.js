@@ -1,11 +1,11 @@
 // Shared app-owned copy. Do not translate transporter records or recipient names.
 export const capacityIntroduction = Object.freeze({
   title: 'Find transporters for the freight you move',
-  webDescription: 'Compare Multi Fleet Operators, Single Owner Operators and Self-Managed Drivers by where they work and what they drive. Connect to see the space, routes and locations they share with you.',
+  webDescription: 'Compare Multi Fleet Operators, Single Owner Operators and Self-Managed Drivers by vehicle and service area. Connect to see the updates they share.',
   searchDescription: 'Find fleet operators, owner operators and drivers. Compare their preferred routes and service areas, then build your transport network.',
   privateTitle: 'Dispatch Vehicles',
   privatePreviewTitle: 'Find space for your next load',
-  privatePreviewDescription: 'Explore this example map to see how partners share space, routes and reported locations. Sign in to build your own dispatch network.',
+  privatePreviewDescription: 'Explore the sample map. Sign in to see the space, routes and locations your partners share.',
 });
 
 export const signupBenefits = Object.freeze({
@@ -28,14 +28,14 @@ const independentDriver = {
   summary: 'List the truck or van you drive with permission. Share space and route updates with the businesses you choose.',
   factIcons: ['search', 'shield', 'route', 'tracking'],
   facts: [
-    ['Show where you want to work', 'Give your vehicle a clear profile and a preferred route or area. Help businesses understand the work you can support before they contact you.'],
+    ['Show where you want to work', 'Add a preferred route or area so logistics providers know where you work.'],
     ['Choose who sees your vehicle updates', 'Share vehicle updates with selected partners. Work with one customer exclusively or several partners, and withdraw access when you need to.'],
     ['Report space on your route', 'Report estimated space on your current route and add a fresh cargo-space photo. Keep one future planned route ready with its own space estimate.'],
     ['Send progress updates for agreed loads', 'Agree on Tracking, report progress and capture fresh loading and unloading evidence. Open Support from the shipment when you need help.'],
   ],
   details: 'Discovery shows your preferred coverage, not your private capacity or current location. Use phone location or get help connecting compatible GPS, and choose the precision shared with partners. Estimated space for a future trip does not mean cargo has been loaded.',
   requirements: 'Use one vehicle you own or have permission to operate. Retire it before adding or restoring another one. National ID, business licence and location reviews are optional.',
-  action: 'Create a provider account',
+  action: 'Create a transporter account',
   href: '/signup?audience=PROVIDER',
 };
 
@@ -76,7 +76,7 @@ export const platformAbout = Object.freeze({
         ],
         [
           "Compare available space and routes",
-          "Compare shared available space, current routes, space estimates for one upcoming trip and reported locations. Check when each update was made before agreeing on a load."
+          "Compare space, routes and locations from your partners. Check when they last updated before agreeing on a load."
         ],
         [
           "Plan dispatch with your team",
@@ -84,7 +84,7 @@ export const platformAbout = Object.freeze({
         ],
         [
           "Keep customers informed through delivery",
-          "Follow progress and fresh loading and unloading evidence. Share an expiring Tracking link and code without opening up your private transport network."
+          "Follow the shipment and share an expiring Tracking link with your customer."
         ]
       ],
       "details": "Vehicle space is an estimate; confirm availability and the load directly with your transporter. Tracking can use status updates alone or agreed location sharing. The shipment owner confirms unloading, and Support is available from the shipment.",
@@ -115,11 +115,11 @@ export const platformAbout = Object.freeze({
       "facts": [
         [
           "Find the vehicle you need",
-          "Move between list and map views, filter vehicles and open the capacity, assigned driver and location source for the vehicle you need."
+          "Filter your list or map, then open a vehicle’s space, driver and location source."
         ],
         [
           "Assign drivers and set their access",
-          "Assign drivers to vehicles and give them the capacity and Tracking permissions they need. Keep day-to-day reporting close to the people doing the work."
+          "Assign drivers and choose who can report capacity or update Tracking."
         ],
         [
           "Share the right vehicles with each partner",
@@ -132,7 +132,7 @@ export const platformAbout = Object.freeze({
       ],
       "details": "Set preferred routes for the fleet; individual vehicles can have their own preferred route or area. Keep current space separate from the space estimate for one future trip. Use phone location or assisted compatible GPS setup, choose location precision and contact Support from the shipment.",
       "requirements": "Each vehicle needs verified proof of ownership or permission before it can appear in Discovery or be shared with a partner. National ID, business licence and location reviews are optional.",
-      "action": "Create a provider account",
+      "action": "Create a transporter account",
       "href": "/signup?audience=PROVIDER"
     }
   ]

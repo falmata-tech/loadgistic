@@ -16,7 +16,7 @@ const contextSchema=z.object({
     expiresOn:z.string().nullable(),reviewedAt:z.string(),revokedAt:z.string().nullable(),
     reviewNote:z.string(),revocationReason:z.string().nullable(),current:z.boolean()})).max(20)
 });
-const labels={OWNERSHIP:'Ownership verified',PERMISSION:'Permission to drive and manage',OPERATING_LICENCE:'Operating licence in provider’s name'};
+const labels={OWNERSHIP:'Ownership verified',PERMISSION:'Permission to drive and manage',OPERATING_LICENCE:'Operating licence in the transporter’s name'};
 export function ProviderAuthorityReview({requestId,context,returnTo,sourceExpiresOn}:{requestId:string;context:unknown;returnTo:string;sourceExpiresOn?:string|null}){
   const parsed=contextSchema.safeParse(context);
   const [selected,setSelected]=React.useState('OWNERSHIP' as z.infer<typeof fact>);
@@ -35,7 +35,7 @@ export function ProviderAuthorityReview({requestId,context,returnTo,sourceExpire
         {expiryRequired?<div className="form-group"><label htmlFor={`authority-expiry-${requestId}`}><Text message="Valid until"/></label><DatePicker id={`authority-expiry-${requestId}`} name="expiresOn" timeZone="Africa/Addis_Ababa" defaultValue={sourceExpiresOn||''} max={sourceExpiresOn||undefined} required/></div>:null}
         <div className="form-group full"><label htmlFor={`authority-note-${requestId}`}><Text message="What you checked"/></label><textarea id={`authority-note-${requestId}`} name="reviewNote" minLength={5} maxLength={500} required/></div>
       </div>
-      <label className={`checkbox-control ${styles.confirmation}`}><input type="checkbox" name="confirmed" value="1" required/><Text message="I checked this document against the named provider and this vehicle."/></label>
+      <label className={`checkbox-control ${styles.confirmation}`}><input type="checkbox" name="confirmed" value="1" required/><Text message="I checked that this document matches the transporter and vehicle."/></label>
       {existingReview?<p className="meta"><Text message="Revoke the previous review before confirming changes."/></p>:null}
       <button className="button icon-button-label" disabled={existingReview}><BadgeCheck aria-hidden="true"/><Text message="Confirm relationship"/></button>
     </form>:null}

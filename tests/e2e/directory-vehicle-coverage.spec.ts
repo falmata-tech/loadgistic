@@ -101,7 +101,7 @@ test('Expo Discover keeps the listed vehicle available without a marker and show
  await expandDetails();
  const providerFacts=card.getByTestId('directory-provider-facts');
  await expect(providerFacts.getByText(`Based in ${example.city}`,{exact:true})).toBeVisible();
- await expect(providerFacts.getByRole('heading',{name:'Reviewed provider documents',exact:true})).toBeVisible();
+ await expect(providerFacts.getByRole('heading',{name:'Reviewed transporter documents',exact:true})).toBeVisible();
  await expect(providerFacts.getByText('Connected logistics providers',{exact:true})).toBeVisible();
  await expect(providerFacts.getByText('Deliveries completed on Loadgistic',{exact:true})).toBeVisible();
  await page.screenshot({path:info.outputPath('expo-directory-provider-overview.png'),scale:'css'});

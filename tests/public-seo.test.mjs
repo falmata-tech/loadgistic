@@ -14,12 +14,12 @@ test('only the exact configured Production site permits search indexing',()=>{
 });
 test('public sitemap contains only fixed public canonicals without database, fixture or private entries',()=>{
  const sitemap=publicSitemap(production);assert.deepEqual(sitemap.map(row=>row.url).sort(),[...PUBLIC_SITEMAP_PATHS,...marketingLocaleRewrites().map(row=>row.source)].map(path=>PUBLIC_SITE_ORIGIN+path).sort());
- assert.deepEqual(PUBLIC_SITEMAP_PATHS,['/','/about','/featured','/install','/privacy','/terms']);
- const text=JSON.stringify(sitemap);for(const value of ['@','providers','tracking','track/','shared-capacity','email','token','app/','admin','support','api/','example.test','lastModified'])assert.equal(text.includes(value),false,value);
+ assert.deepEqual(PUBLIC_SITEMAP_PATHS,['/','/for-transporters','/for-transporters/logistics-providers','/about','/featured','/install','/privacy','/terms']);
+ const text=JSON.stringify(sitemap);for(const value of ['@',PUBLIC_SITE_ORIGIN+'/providers/','tracking','track/','shared-capacity','email','token','app/','admin','support','api/','example.test','lastModified'])assert.equal(text.includes(value),false,value);
  assert.deepEqual(publicRobots(production),{rules:{userAgent:'*',allow:'/',disallow:'/api/'},sitemap:PUBLIC_SITE_ORIGIN+'/sitemap.xml'});
 });
 test('translated marketing pages have reciprocal self-canonicals outside installed app paths',()=>{
- for(const path of ['/','/about','/install'])for(const locale of ['en','am','om','so']){
+ for(const path of ['/','/for-transporters','/for-transporters/logistics-providers','/about','/install'])for(const locale of ['en','am','om','so']){
   const metadata=publicPageMetadata({path,locale,title:'Transport Network',description:'Discover transport providers',environment:production});
   assert.equal(metadata.robots.index,true);
   assert.equal(metadata.alternates.canonical,PUBLIC_SITE_ORIGIN+marketingLanguagePath(path,locale));
@@ -46,9 +46,13 @@ test('private and filtered Capacity metadata never reflects submitted values or 
  assert.deepEqual(privateView.robots,{index:false,follow:false,nosnippet:true,noimageindex:true});assert.equal(privateView.alternates.canonical,null);assert.equal(privateView.openGraph,null);assert.equal(privateView.twitter,null);
  for(const value of [filtered,privateView])for(const marker of ['PRIVATE_SURNAME','12.345678','PRIVATE_TOKEN','PRIVATE_EMAIL'])assert.equal(JSON.stringify(value).includes(marker),false);
 });
-test('public handle metadata uses only the public route and never creates arbitrary canonicals',()=>{
+test('transporter and logistics profile metadata use only their canonical public routes',()=>{
  const data=publicPageMetadata({path:'/@public-provider',title:'Transport Provider',description:'Public profile',environment:production});assert.equal(data.alternates.canonical,PUBLIC_SITE_ORIGIN+'/@public-provider');
- for(const path of ['/track/private-id','/app/home','https://other.test','//other.test','/?email=private','/@handle?token=secret','/@<script>','/@x','/@'+'x'.repeat(65)])assert.throws(()=>publicPageMetadata({path,title:'Profile',description:'Public',environment:production}),/INVALID_PUBLIC_CANONICAL/);
+ const logisticsPath='/for-transporters/logistics-providers/published-logistics';
+ const logistics=publicPageMetadata({path:logisticsPath,title:'Logistics Provider',description:'Public profile',environment:production});
+ assert.equal(logistics.alternates.canonical,PUBLIC_SITE_ORIGIN+logisticsPath);
+ assert.equal(logistics.robots.index,true);
+ for(const path of ['/track/private-id','/app/home','https://other.test','//other.test','/?email=private','/@handle?token=secret','/@<script>','/@x',logisticsPath+'?phone=secret',logisticsPath+'/team','/@'+'x'.repeat(65)])assert.throws(()=>publicPageMetadata({path,title:'Profile',description:'Public',environment:production}),/INVALID_PUBLIC_CANONICAL/);
 });
 test('social previews use the shared branded landscape asset and private profiles have no public preview',()=>{
  const publicPage=publicPageMetadata({path:'/',title:'Transport Network',description:'Plan with your partners',environment:production});

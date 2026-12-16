@@ -12,9 +12,9 @@ test('public search metadata and the unified shell preserve useful server HTML',
  await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content',capacityIntroduction.searchDescription);
  expect(html).toMatch(/property="og:image" content="https:\/\/loadgistic\.com\/social-preview\.png"/);
  expect(html).toContain('application/ld+json');expect(html).toContain('https://schema.org');
- await expect(areas.getByRole('link',{name:'Transport Network',exact:true})).toHaveAttribute('aria-current','page');
+ await expect(areas.getByRole('link',{name:'For Logistics Providers',exact:true})).toHaveAttribute('aria-current','page');
  await page.getByTestId('public-session-action').getByRole('link',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/login$/);
- await areas.getByRole('link',{name:'Transport Network',exact:true}).click();await expect(page).toHaveURL(/\/$/);
+ await areas.getByRole('link',{name:'For Logistics Providers',exact:true}).click();await expect(page).toHaveURL(/\/$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goto('/?view=private&email=PRIVATE_EMAIL_SENTINEL');
  await expect(page).toHaveTitle(capacityIntroduction.privatePreviewTitle+' | Loadgistic');

@@ -11,6 +11,12 @@ rollout: Qualify228 and229 locally with permission, state-transition, file, web 
 
 # Guest tracking
 
+Given a recipient opens an incomplete customer link, show a Tracking-specific
+recovery page with the manual Tracking ID and code entry as its next action.
+When validly formatted credentials fail to open a shipment, keep the generic
+denial and suggest asking the sender for a fresh link and code. The denial never
+reveals whether a link exists, has expired, or was revoked.
+
 ## Provider shipment history
 
 Web and mobile provider workspaces show Tracking history in 20-record pages,
