@@ -52,9 +52,9 @@ export function LogisticsDirectory({active=true,partner=false,initialQuery='',in
   {(changing||query.loading&&!current)&&<LoadingSkeleton layout="list" accessibilityLabel="Loading logistics providers"/>}
   {!query.error&&!query.loading&&current?.items.length===0&&<Copy message="No logistics providers found"/>}
   {current?.items.map(profile=><LogisticsResult key={profile.handle} profile={profile} partner={partner}/>)}
-  {(search.cursors.length>0||next)&&<View style={styles.pagination}>
+  {(search.cursors.length>0||Boolean(next))&&<View style={styles.pagination}>
    {search.cursors.length>0&&<Button secondary compact message="Previous" onPress={()=>setSearch(old=>({...old,cursors:old.cursors.slice(0,-1)}))}/>}
-   {next&&<Button secondary compact message="Next" onPress={()=>setSearch(old=>({...old,cursors:[...old.cursors,next]}))}/>}
+   {next?<Button secondary compact message="Next" onPress={()=>setSearch(old=>({...old,cursors:[...old.cursors,next]}))}/>:null}
   </View>}
  </View>;
 }
