@@ -19,6 +19,7 @@ export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt,re
  const [ready,setReady]=React.useState(false);
  React.useEffect(()=>setReady(true),[]);
  const [id,setId]=React.useState(''),[code,setCode]=React.useState(''),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('');
+ const unavailable=linkToken?'This Tracking link or code is unavailable. Check both and try again.':'This tracking ID or code is unavailable. Check both and try again.';
  async function open(event:React.FormEvent){
   event.preventDefault();if(!ready||lock.current)return;
   const token=trackingLinkToken(linkToken||id,process.env.NODE_ENV==='development'||process.env.NODE_ENV==='test'),secret=trackingAccessCode(code);
@@ -30,12 +31,12 @@ export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt,re
   try{
    const {response,data}=await browserRequest<{ok?:boolean;data?:unknown}>('/api/tracking/access',{method:'POST',headers:{'Content-Type':'application/json',accept:'application/json'},body:JSON.stringify({linkToken:token,code:secret,openId:opening.current.openId})});
    const browserGrant=response.headers.get(trackingBrowserGrantHeader);
-   if(!response.ok||data.ok!==true||!browserGrant)throw Error('This Tracking link or code is unavailable. Check both and try again.');
+   if(!response.ok||data.ok!==true||!browserGrant)throw Error(unavailable);
    const {session,expiresAt}=trackingSessionAccessSchema.parse(data.data);
    guestTrackingSession(session);
    if(!linkToken)window.history.replaceState(null,'',`/track/${token}`);
    opening.current=null;setId('');setCode('');setAccess({session,expiresAt,browserGrant});setBusy(false);
-  }catch{setError(linkToken?'This Tracking link or code is unavailable. Check both and try again.':'This tracking ID or code is unavailable. Check both and try again.');setBusy(false);}
+  }catch{setError(unavailable);setBusy(false);}
   finally{lock.current=false;}
  }
  const browserGrant=access?.browserGrant||resumeBrowserGrant;
@@ -48,7 +49,10 @@ export function TrackingUnlockForm({linkToken,resumeSessionId,resumeExpiresAt,re
   <label className="form-group"><Text message="Tracking code"/><input name="trackingCode" type="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} onChange={event=>setCode(event.target.value.toUpperCase())} maxLength={9} placeholder="XXXX-XXXX" required disabled={!ready} readOnly={busy} aria-describedby="tracking-code-help"/></label>
   <p id="tracking-code-help" className="meta"><Text message={linkToken?'The link and code open this shipment only.':'Tracking access is for one shipment.'}/></p>
   <button className="button auth-primary-action icon-button-label" disabled={!ready||busy}>{busy?<LoaderCircle className="tracking-submit-spinner" aria-hidden="true"/>:<KeyRound aria-hidden="true"/>}<Text message={busy?'Opening tracking…':'Open tracking'}/></button>
-  {error?<p className="form-error" role="alert">{t(error)}</p>:null}
+  {error?<div className={styles.feedback}>
+   <p className="form-error" role="alert">{t(error)}</p>
+   {error===unavailable?<p className="meta"><Text message="If you still can’t open the shipment, ask the sender for a new link and code."/></p>:null}
+  </div>:null}
   </form>
   {!linkToken?<Link href="/login?from=tracking" className="tracking-account-link"><Text message="Sign in to view your shipments"/></Link>:null}
  </section></div></div></main>;

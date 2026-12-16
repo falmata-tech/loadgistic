@@ -84,7 +84,7 @@ export function DriverCapacityLocationEditor({vehicleId,location,publishedSource
      {mode==='MOBILE'?<p className="meta"><Text message={onDuty?'Phone location updates while Home is open.':'Phone location can be shared when this vehicle is On Duty.'}/></p>:null}
      <label htmlFor="driver-capacity-location-radius"><Text message="Location privacy radius"/><select id="driver-capacity-location-radius" value={radius} onChange={event=>setRadius(Number(event.target.value))}>{capacityPrivacyRadii('BOTH').map(value=><option value={value} key={value}>{value} km</option>)}</select></label>
     </fieldset>
-    <p className="meta"><Text message="Capacity shows an approximate area. Active shipment Tracking and the provider’s GPS can continue separately."/></p>
+    <p className="meta"><Text message="Dispatch shows an approximate area. Shipment Tracking and fleet GPS can continue separately."/></p>
    </>:null}
    {error?<><p className="alert error" role="alert">{t(error)}</p>{!snapshot?<button type="button" className="button secondary" disabled={loading} onClick={()=>setLoadAttempt((value:number)=>value+1)}><Text message="Try again"/></button>:null}</>:null}
   </div>

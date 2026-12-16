@@ -46,15 +46,15 @@ test('shared business owner preserves uncertain approval and review until exact 
   await page.getByRole('button',{name:'Resume draft',exact:true}).click();await page.unroute('**'+endpoint,reject);
   const approve=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
   await page.getByRole('button',{name:'Approve unloading',exact:true}).click();expect((await approve).status()).toBe(200);
-  await expect(page.locator('.status.completed')).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Review the provider',exact:true})).toBeVisible({timeout:30000});
-  await page.getByRole('button',{name:'Review the provider',exact:true}).click();const task=page.getByRole('dialog',{name:'Review the provider',exact:true});
+  await expect(page.locator('.status.completed')).toBeVisible({timeout:30000});await expect(page.getByRole('button',{name:'Review transporter',exact:true})).toBeVisible({timeout:30000});
+  await page.getByRole('button',{name:'Review transporter',exact:true}).click();const task=page.getByRole('dialog',{name:'Review transporter',exact:true});
   await task.getByRole('combobox',{name:'Rating',exact:true}).selectOption('5');await task.getByRole('textbox').fill('Recoverable review '+nonce);await task.getByRole('checkbox').check();expect((await task.getByRole('checkbox').boundingBox())!.width).toBeLessThanOrEqual(24);
   let held:any;const hold=async(route:any)=>{if(route.request().method()==='POST'){posts++;held=route;}else await route.continue();};await page.route('**'+endpoint,hold);
   await task.getByRole('button',{name:'Publish review',exact:true}).click();await expect.poll(()=>Boolean(held)).toBe(true);
   await expect(task.getByRole('button',{name:'Close editor',exact:true})).toBeDisabled();
   await held.fulfill({status:200,contentType:'application/json',body:'{"ok":"true"}'});
   await expect(task.getByRole('button',{name:'Publish review',exact:true})).toBeDisabled();await expect(task.getByRole('textbox')).toHaveValue('Recoverable review '+nonce);
-  await task.getByRole('button',{name:'Close editor',exact:true}).click();await page.getByRole('button',{name:'Review the provider',exact:true}).click();await expect(task.getByRole('textbox')).toHaveValue('Recoverable review '+nonce);
+  await task.getByRole('button',{name:'Close editor',exact:true}).click();await page.getByRole('button',{name:'Review transporter',exact:true}).click();await expect(task.getByRole('textbox')).toHaveValue('Recoverable review '+nonce);
   const failRead=async(route:any)=>route.fulfill({status:503,contentType:'application/json',body:'{"error":{"message":"Synthetic read unavailable"}}'});await page.route('**'+read,failRead);
   await task.getByRole('button',{name:'Check saved Tracking',exact:true}).click();await expect(task.getByRole('button',{name:'Resume draft',exact:true})).toHaveCount(0);await expect(task.getByRole('button',{name:'Publish review',exact:true})).toBeDisabled();expect(posts).toBe(2);
   await page.screenshot({path:info.outputPath('owner-review-unknown-'+page.viewportSize()!.width+'.png'),scale:'css',animations:'disabled'});

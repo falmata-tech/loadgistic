@@ -1,5 +1,5 @@
 import {DisclosureSummary} from '@/components/disclosure-summary';
-import {networkBusinessSignupHref,networkPostLoginTarget,networkReturnIntent,networkLoginHref,networkProviderIntent} from '@/lib/network-return-intent.js';
+import {networkBusinessSignupHref,networkPostLoginTarget,networkAuthContinuation,networkLoginHref,networkProviderIntent} from '@/lib/network-return-intent.js';
 export const metadata={"title":"Sign in","description":"Sign in to manage your transport network, see privately shared vehicle capacity and follow agreed shipments.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 
@@ -25,7 +25,7 @@ export default async function LoginPage({
 }){
   const query=await searchParams;
   const from=signupEntry(query.from);
-  const continuation=from==='shared-capacity'?networkReturnIntent(query.continue):'';
+  const continuation=networkAuthContinuation('EXISTING',from,query.continue);
   const user=await getCurrentUser({allowLimited:true});
   if(user?.active)redirect(networkPostLoginTarget(user,from,continuation)||managedAccountLoginDestination(user.role,user.selected_business_workspace,from));
   const store=await cookies();
@@ -39,7 +39,7 @@ export default async function LoginPage({
   const signupIntent=continuation.startsWith('/@')?networkProviderIntent(continuation.slice(2).split('?')[0]):continuation;
 
   return <>
-    <PublicHeader/>
+    <PublicHeader hideSignInAction/>
     <PublicAuthShell
       variant="login"
       signInStep={codeStep?'code':'email'}
@@ -54,8 +54,8 @@ export default async function LoginPage({
         {codeStep?<EmailCodeForm localInbox={localInbox} from={from} continuation={continuation}/>:<EmailRequestForm localInbox={localInbox} from={from} continuation={continuation}/>}
       </div>
       <div className="auth-sign-in-guidance">
-        <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={sharedEntry?networkBusinessSignupHref(signupIntent):'/signup'}><Text message="Sign up"/></Link></p>
-        {!codeStep?<p className="auth-driver-hint"><Text message="Added as a driver by a transporter on Loadgistic? Use the email they registered for you."/></p>:null}
+        <p className="auth-switch-link"><Text message="Don't have an account? "/><Link href={sharedEntry?networkBusinessSignupHref(signupIntent):from==='partner-discovery'?'/signup?audience=PROVIDER':'/signup'}><Text message="Sign up"/></Link></p>
+        {!codeStep?<p className="auth-driver-hint"><Text message="Added as a driver? Use the email your transporter registered."/></p>:null}
       </div>
       <p className="auth-privacy-note"><LockKeyhole aria-hidden="true"/><Text message="Your login email stays private."/></p>
       {fixturePassword?<LocalFixtureLogin from={from} continuation={continuation}/>:null}
@@ -64,14 +64,12 @@ export default async function LoginPage({
 }
 
 function EmailRequestForm({localInbox,from,continuation}:{localInbox:string|null;from:string;continuation:string}){
-  const helpId='account-email-help';
   return <form action="/api/applications/email-otp/request" method="post" className="stack auth-primary-form" data-testid="email-code-request-form">
     {from?<input type="hidden" name="from" value={from}/>:null}{continuation&&<input type="hidden" name="continue" value={continuation}/>}
     <input type="hidden" name="audience" value="EXISTING"/>
     <div className="form-group">
       <label htmlFor="account-email"><Text message="Email"/></label>
-      <input id="account-email" name="email" type="email" autoComplete="email" aria-describedby={helpId} required/>
-      <small id={helpId}><Text message="No password needed."/></small>
+      <input id="account-email" name="email" type="email" autoComplete="email" required/>
     </div>
     <button className="button auth-primary-action" type="submit"><Send aria-hidden="true"/><Text message="Email me a code"/></button>
     {localInbox?<LocalInboxLink url={localInbox}/>:null}
@@ -88,7 +86,7 @@ function EmailCodeForm({localInbox,from,continuation}:{localInbox:string|null;fr
       <small id={helpId}><Text message="Codes expire after ten minutes and can be used once."/></small>
     </div>
     <button className="button auth-primary-action" type="submit"><LogIn aria-hidden="true"/><Text message="Continue"/></button>
-    <Link className="auth-inline-link auth-sign-in-reset" href={continuation?networkLoginHref(continuation):from?`/login?from=${from}`:'/login'}><RotateCcw aria-hidden="true"/><Text message="Use another email or resend"/></Link>
+    <Link className="auth-inline-link auth-sign-in-reset" href={continuation?networkLoginHref(continuation,from):from?`/login?from=${from}`:'/login'}><RotateCcw aria-hidden="true"/><Text message="Use another email or resend"/></Link>
     {localInbox?<LocalInboxLink url={localInbox}/>:null}
   </form>;
 }

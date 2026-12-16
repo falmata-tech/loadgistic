@@ -15,7 +15,7 @@ import {providerWorkspaceCapabilities} from '@/lib/provider-workspace.js';
 
 export default async function NewProviderShipmentPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
   const user=await requireUser();
-  if(!['TRANSPORTER','DRIVER'].includes(user.role))redirect('/app/home?error=Only+transport+providers+can+start+Tracking.');
+  if(!['TRANSPORTER','DRIVER'].includes(user.role))redirect('/app/home?error=Only+transporters+can+start+Tracking.');
   const workspace=await getProviderTrackingWorkspace(user,{limit:1});
   if(workspace.access?.can_manage_tracking===false)redirect('/app/provider-shipments?error=Tracking+access+is+off.');
   const vehicles=workspace.vehicles||[];
@@ -24,5 +24,5 @@ export default async function NewProviderShipmentPage({searchParams}:{searchPara
   const invalidSelection=Boolean(query.vehicleId&&!initialVehicleId);
   const returnTo=fleetReturnPath(query.returnTo,'');
   const capabilities=providerWorkspaceCapabilities(user);
-  return <div className="page"><PageHeader icon={ClipboardPlus} title={<Text message="Start Tracking"/>} subtitle={<Text message="Give your shipment partners a private view of progress on the work you’ve agreed."/>} action={<Link className="button secondary" href={returnTo||"/app/provider-shipments"}><ArrowLeft aria-hidden="true"/><Text message={returnTo?"Manage vehicles":"Tracking"}/></Link>}/>{invalidSelection?<p role="alert" className="alert error"><Text message="This vehicle is no longer available for Tracking."/></p>:vehicles.length?<ProviderShipmentForm vehicles={vehicles} initialVehicleId={initialVehicleId} returnTo={returnTo} lockVehicleSelection={!capabilities.canManageFleet}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}</div>;
+  return <div className="page"><PageHeader icon={ClipboardPlus} title={<Text message="Start Tracking"/>} subtitle={<Text message="Share tracking for an agreed shipment."/>} action={<Link className="button secondary" href={returnTo||"/app/provider-shipments"}><ArrowLeft aria-hidden="true"/><Text message={returnTo?"Manage vehicles":"Tracking"}/></Link>}/>{invalidSelection?<p role="alert" className="alert error"><Text message="This vehicle is no longer available for Tracking."/></p>:vehicles.length?<ProviderShipmentForm vehicles={vehicles} initialVehicleId={initialVehicleId} returnTo={returnTo} lockVehicleSelection={!capabilities.canManageFleet}/>:<FleetSetupEmpty companyDriver={user.driver_kind==='COMPANY'} fleetOwner={capabilities.canManageFleet}/>}</div>;
 }

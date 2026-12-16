@@ -1,16 +1,28 @@
 import {formatWeekdayDate} from './date-calendar.js';
+import {transactionalMailCopy as mailCopy} from './i18n/transactional-mail-copy.js';
 
 function text(value){return String(value??'').trim();}
 function escapeHtml(value){return text(value).replace(/[&<>"']/g,character=>({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 })[character]);}
-function line(label,value){return value?`${label}: ${value}`:null;}
-function htmlLine(label,value){return value?`<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}</p>`:'';}
-function emailHtml(title,paragraphs){
-  return `<!doctype html><html><body style="margin:0;background:#f3f5f7;font-family:Arial,sans-serif;color:#0b1d3a;line-height:1.5"><div style="max-width:620px;margin:24px auto;padding:24px;border:1px solid #d7dfeb;border-radius:14px;background:#fff"><img src="https://loadgistic.com/brand/loadgistic-wordmark-on-white.png" alt="Loadgistic" width="174" height="45" style="display:block;max-width:100%;height:auto;margin:0 0 20px"/><h1 style="margin:0 0 16px;font-size:24px">${escapeHtml(title)}</h1>${paragraphs.join('')}</div></body></html>`;
+function joinedCopy(key){return mailCopy(key).map(({value})=>value).join(' / ');}
+function labelledCopy(key){return mailCopy(key).map(({locale,value})=>'<span lang="'+locale+'">'+escapeHtml(value)+'</span>').join(' / ');}
+function line(label,value){return value?label+': '+value:null;}
+function fact(label,value){return '<p><strong>'+label+':</strong> '+escapeHtml(value)+'</p>';}
+function blocks(copy){
+  return copy.map(({locale,value})=>'<p lang="'+locale+'" style="margin:0 0 12px">'+escapeHtml(value)+'</p>');
 }
-function statusLabel(value){
-  return text(value).toLowerCase().replaceAll('_',' ').replace(/\b\w/g,character=>character.toUpperCase());
+function emailHtml(title,paragraphs){
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/></head><body style="margin:0;background:#f3f5f7;font-family:Arial,sans-serif;color:#0b1d3a;line-height:1.5"><div style="max-width:620px;margin:24px auto;padding:24px;border:1px solid #d7dfeb;border-radius:14px;background:#fff"><img src="https://loadgistic.com/brand/loadgistic-wordmark-on-white.png" alt="Loadgistic" width="174" height="45" style="display:block;max-width:100%;height:auto;margin:0 0 20px"/><h1 style="margin:0 0 16px;font-size:24px">'+escapeHtml(title)+'</h1>'+paragraphs.join('')+'</div></body></html>';
+}
+function actionLink(key,value){
+  return '<p><a href="'+escapeHtml(value)+'" style="color:#155eef;font-weight:700">'+labelledCopy(key)+'</a></p>';
+}
+const journeyStatuses=new Set(['CREATED','TO_PICKUP','LOADING','IN_TRANSIT','UNLOADING','COMPLETED','CANCELLED','ISSUE']);
+function timelineLabel(event){
+  const status=journeyStatuses.has(event.status)?joinedCopy(event.status):text(event.status);
+  const stamp=formatWeekdayDate(event.created_at,'en',{time:true,timeZone:'UTC'});
+  return [status,stamp&&stamp+' UTC',text(event.note)].filter(Boolean).join(' · ');
 }
 
 function trackingMessage(payload){
@@ -18,39 +30,41 @@ function trackingMessage(payload){
   const shipment=payload.shipment||{};
   const access=started?payload.tracking:payload.account;
   const title=started?'Your Loadgistic tracking access':'Your Loadgistic delivery record';
-  const intro=started
-    ?`${text(shipment.providerName)||'Your transporter'} started a private Tracking session for your shipment.`
-    :'Your shipment is marked complete on Loadgistic.';
-  const accessGuidance=started
-    ?'Open the link and verify this email with one six-digit code. From Tracking, you can share route and status updates with others. They will not see the vehicle’s current location.'
-    :'Sign in to your Loadgistic account to view your delivery record and leave a review.';
-  const timeline=!started&&Array.isArray(shipment.events)
-    ?shipment.events.map(event=>{
-      const stamp=formatWeekdayDate(event.created_at,'en',{time:true,timeZone:'UTC'});
-      return [statusLabel(event.status),stamp&&stamp+' UTC',text(event.note)].filter(Boolean).join(' · ');
-    })
-    :[];
-  const lines=[intro,line('Tracking ID',shipment.code),line('From',shipment.origin),line('To',shipment.destination),line('Cargo',shipment.cargoSummary)];
-  if(timeline.length)lines.push('Status timeline:',...timeline.map(item=>`- ${item}`));
-  lines.push('',accessGuidance,started?'Open Tracking':'Open your shipments',text(access?.url));
-  const html=[`<p>${escapeHtml(intro)}</p>`,htmlLine('Tracking ID',shipment.code),htmlLine('From',shipment.origin),htmlLine('To',shipment.destination),htmlLine('Cargo',shipment.cargoSummary)];
-  if(timeline.length)html.push(`<h2 style="font-size:18px">Status timeline</h2><ul>${timeline.map(item=>`<li>${escapeHtml(item)}</li>`).join('')}</ul>`);
-  html.push(`<p>${escapeHtml(accessGuidance)}</p>`,`<p><a href="${escapeHtml(access?.url)}" style="color:#155eef;font-weight:700">${started?'Open Tracking':'Open your shipments'}</a></p>`);
-  return {...payload,subject:title,text:lines.filter(value=>value!==null).join('\n'),html:emailHtml(title,html)};
+  const transporters=mailCopy('transporter');
+  const copy=started
+    ?mailCopy('trackingStarted',index=>({name:text(shipment.providerName)||transporters[index].value}))
+    :mailCopy('trackingComplete');
+  const facts=[['trackingId',shipment.code],['from',shipment.origin],['to',shipment.destination],['cargo',shipment.cargoSummary]]
+    .filter(([,value])=>Boolean(value));
+  const timeline=!started&&Array.isArray(shipment.events)?shipment.events.map(timelineLabel):[];
+  const action=started?'tracking':'shipments';
+  const lines=copy.map(({value})=>value);
+  lines.push('',...facts.map(([label,value])=>line(joinedCopy(label),value)));
+  if(timeline.length)lines.push(joinedCopy('timeline')+':',...timeline.map(item=>'- '+item));
+  lines.push('',joinedCopy(action),text(access?.url));
+  const html=[...blocks(copy),...facts.map(([label,value])=>fact(labelledCopy(label),value))];
+  if(timeline.length)html.push('<h2 style="font-size:18px">'+labelledCopy('timeline')+'</h2><ul>'+timeline.map(item=>'<li>'+escapeHtml(item)+'</li>').join('')+'</ul>');
+  html.push(actionLink(action,access?.url));
+  return {...payload,subject:title,text:lines.join('\n'),html:emailHtml(title,html)};
 }
 
 function accessMessage(payload){
   const tracking=payload.template==='tracking-access-code';
   const title=tracking?'Your Loadgistic tracking sign-in code':'Your Loadgistic support recovery code';
-  const intro=tracking
-      ?'Use this six-digit code within 10 minutes to open the shipment updates shared with this email. This does not create a Loadgistic account.'
-    :'Use this code to return to your private support conversation.';
-  const label=tracking?'Six-digit code':'Recovery code';
+  const copy=mailCopy(tracking?'trackingCode':'supportCode');
+  const action=tracking?'tracking':'help';
+  const lines=[...copy.map(({value})=>value),'',joinedCopy('code'),text(payload.access?.code),joinedCopy(action),text(payload.access?.url)];
   return {
-    ...payload,subject:title,
-    text:[intro,'',payload.access?.url,label,payload.access?.code].map(text).join('\n'),
-    html:emailHtml(title,[`<p>${escapeHtml(intro)}</p>`,`<p><a href="${escapeHtml(payload.access?.url)}" style="color:#155eef;font-weight:700">Open Loadgistic</a></p>`,htmlLine(label,payload.access?.code)])
+    ...payload,subject:title,text:lines.join('\n'),
+    html:emailHtml(title,[fact(labelledCopy('code'),payload.access?.code),...blocks(copy),actionLink(action,payload.access?.url)])
   };
+}
+
+function noteMessage(payload,title,key,action,values){
+  const copy=mailCopy(key,values);
+  return {...payload,subject:title,
+    text:[...copy.map(({value})=>value),joinedCopy(action),text(payload.url)].join('\n\n'),
+    html:emailHtml(title,[...blocks(copy),actionLink(action,payload.url)])};
 }
 
 export function buildEmailMessage(payload){
@@ -58,22 +72,11 @@ export function buildEmailMessage(payload){
     const subject='Loadgistic Android closed-testing request';
     const instruction='If approved, add this Gmail address to the closed testing list in Play Console, then email the tester the opt-in link.';
     return {...payload,subject,text:[line('Tester Gmail',payload.applicant),instruction].join('\n\n'),
-      html:emailHtml(subject,[htmlLine('Tester Gmail',payload.applicant),`<p>${escapeHtml(instruction)}</p>`])};
+      html:emailHtml(subject,[fact('Tester Gmail',payload.applicant),'<p>'+escapeHtml(instruction)+'</p>'])};
   }
-  if(payload?.template==='capacity-reminder'){
-    const title='Your private network needs a capacity update';
-    const intro='Open Updates in Loadgistic to see which shared vehicle needs a current route or space estimate. Your transport partners use these updates to plan freight.';
-    const preference='You enabled email reminders while away. You can turn them off in Updates.';
-    return {...payload,subject:title,text:[intro,text(payload.url),preference].join('\n\n'),
-      html:emailHtml(title,[`<p>${escapeHtml(intro)}</p>`,`<p><a href="${escapeHtml(payload.url)}">Open Loadgistic</a></p>`,`<p>${escapeHtml(preference)}</p>`])};
-  }
-  if(payload?.template==='fleet-driver-invitation'){
-    const title='You’re invited to join a fleet on Loadgistic';
-    const intro=`${text(payload.organizationName)} invited you to join as a fleet driver.`;
-    const guidance='Sign in using this email, then choose Join fleet. This invitation expires in seven days. Your fleet owner can assign your vehicle after you accept. If you were not expecting this invitation, ignore it.';
-    return {...payload,subject:title,text:[intro,guidance,text(payload.url)].join('\n\n'),
-      html:emailHtml(title,[`<p>${escapeHtml(intro)}</p>`,`<p>${escapeHtml(guidance)}</p>`,`<p><a href="${escapeHtml(payload.url)}" style="color:#155eef;font-weight:700">View invitation</a></p>`])};
-  }
+  if(payload?.template==='capacity-reminder')return noteMessage(payload,'Your private network needs a capacity update','capacityReminder','openApp');
+  if(payload?.template==='fleet-driver-invitation')return noteMessage(payload,'You’re invited to join a fleet on Loadgistic','fleetInvite','invitation',()=>({name:text(payload.organizationName)}));
+  if(payload?.template==='business-team-invitation')return noteMessage(payload,'You’re invited to a business on Loadgistic','businessInvite','invitation',()=>({name:text(payload.organizationName)}));
   if(['tracking-started','tracking-completed'].includes(payload?.template))return trackingMessage(payload);
   if(['tracking-access-code','assisted-matching-access'].includes(payload?.template))return accessMessage(payload);
   throw new Error('UNKNOWN_EMAIL_TEMPLATE');

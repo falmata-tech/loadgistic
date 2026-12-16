@@ -108,7 +108,7 @@
     },
     {
       "file": "cargo-photo-business-reads.spec.ts",
-      "title": "private cargo photo request goes from a broker’s map to the assigned driver and back to permitted staff",
+      "title": "private cargo photo request goes from a broker\u2019s map to the assigned driver and back to permitted staff",
       "project": "mobile-chromium"
     },
     {
@@ -192,6 +192,11 @@
       "project": "mobile-chromium"
     },
     {
+      "file": "logistics-public-profile-owner.spec.ts",
+      "title": "a logistics workspace owner can draft, publish and withdraw public details",
+      "project": "mobile-chromium"
+    },
+    {
       "file": "mobile-confirmation-actions.spec.ts",
       "title": "Expo confirmations cancel safely and persist fleet, sharing and Tracking changes",
       "project": "desktop-chromium"
@@ -249,6 +254,16 @@
     {
       "file": "mobile-tracking-map.spec.ts",
       "title": "Expo phone Tracking fits the first reported area and preserves the camera on later refreshes",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
+      "title": "Expo visitors explore transporter roles and search public logistics profiles",
+      "project": "desktop-chromium"
+    },
+    {
+      "file": "mobile-transporter-preview.spec.ts",
+      "title": "the public profile resumes after sign-in and requests only the chosen connection",
       "project": "desktop-chromium"
     },
     {
@@ -339,6 +354,11 @@
     {
       "file": "public-fleet-null-number.spec.ts",
       "title": "existing local numbered and legacy null-number trucks keep a usable profile map",
+      "project": "mobile-chromium"
+    },
+    {
+      "file": "public-logistics-directory.spec.ts",
+      "title": "a transporter resumes the public profile after sign-in and sends one connection request",
       "project": "mobile-chromium"
     },
     {

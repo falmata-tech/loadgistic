@@ -29,7 +29,7 @@ export default async function ProviderShipmentsPage({searchParams}:{searchParams
   const historyPath='/app/provider-shipments';
   const currentParams=providerShipmentHistoryParams({page:workspace.page,reference:history.reference});
   const historyPage=(page:number)=>`${historyPath}?${providerShipmentHistoryParams({page,reference:history.reference})}`;
-  return <div className="page"><PageHeader icon={ClipboardList} title={<Text message="Tracking"/>} subtitle={<Text message="Keep brokers and customers informed with private shipment updates."/>} action={mayCreate?<Link className="button" href="/app/provider-shipments/new"><CirclePlus aria-hidden="true"/><Text message="Start Tracking"/></Link>:undefined}/><Flash error={query.error} success={query.success}/>
+  return <div className="page"><PageHeader icon={ClipboardList} title={<Text message="Tracking"/>} subtitle={<Text message="Share private shipment updates with logistics teams and customers."/>} action={mayCreate?<Link className="button" href="/app/provider-shipments/new"><CirclePlus aria-hidden="true"/><Text message="Start Tracking"/></Link>:undefined}/><Flash error={query.error} success={query.success}/>
     {mayCreate&&workspace.vehicles?.length&&!history.reference?<TrackingRequests/>:null}
     <form className="card stack" action={historyPath} key={history.reference}>
       <label htmlFor="shipment-reference"><Text message="Search by your shipment reference"/></label>

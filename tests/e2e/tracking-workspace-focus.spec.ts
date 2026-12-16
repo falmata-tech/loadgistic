@@ -77,8 +77,8 @@ test('broker Tracking keeps the list, record, and create task separate on a narr
  await page.keyboard.press('Escape');
  await expect(links).toHaveCount(0);
 
- await record.getByRole('button',{name:'Review the provider',exact:true}).click();
- const review=page.getByRole('dialog',{name:'Review the provider',exact:true});
+ await record.getByRole('button',{name:'Review transporter',exact:true}).click();
+ const review=page.getByRole('dialog',{name:'Review transporter',exact:true});
  await expect(review.getByLabel('Rating',{exact:true})).toBeVisible();
  await expect(review.getByRole('button',{name:'Publish review',exact:true})).toBeDisabled();
  await page.keyboard.press('Escape');

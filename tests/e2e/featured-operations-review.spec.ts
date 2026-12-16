@@ -26,9 +26,9 @@ test('Featured explains automatic operation and persists a manual draft and publ
    const state=checked(await service.from('featured_automation_status').select('outcome,checked_at').eq('singleton',true).single());expect(state.outcome).toBe('READY');expect(state.checked_at).toBeTruthy();
   }
   await page.screenshot({path:info.outputPath('featured-overview.png'),fullPage:true});
-  await page.getByText('How automatic selection works',{exact:true}).click();await expect(page.getByText(/Transport Providers who have not appeared in this round go first/)).toBeVisible();
+  await page.getByText('How automatic selection works',{exact:true}).click();await expect(page.getByText(/Transporters who have yet to appear this round go first/)).toBeVisible();
   await page.goto(`/admin/featured?date=${date}`);await expect(page.locator('.featured-roster-editor')).toHaveCount(0);await page.getByRole('link',{name:'Edit programme',exact:true}).click();
-  const editor=page.locator('.featured-roster-editor'),select=editor.getByLabel('Add Transport Provider');
+  const editor=page.locator('.featured-roster-editor'),select=editor.getByLabel('Add transporter');
   const value=await select.locator('option').nth(1).getAttribute('value');expect(value).toBeTruthy();await select.selectOption(value!);await editor.getByRole('button',{name:'Add',exact:true}).click();
   await editor.getByRole('combobox',{name:'Featured accounts',exact:true}).selectOption('1');await page.getByLabel('Headline',{exact:true}).fill(`Featured review ${suffix}`);await page.getByLabel('Short introduction',{exact:true}).fill('Meet this Transport Provider and explore their vehicles.');
   const draft=page.waitForResponse(r=>r.url().includes('/api/admin/featured')&&r.request().method()==='POST');await page.getByRole('button',{name:'Save draft',exact:true}).click();expect((await draft).status()).toBe(303);

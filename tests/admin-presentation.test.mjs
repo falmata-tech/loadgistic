@@ -240,7 +240,8 @@ test('account erasure retains exact account reference and all irreversible confi
  const tree=await page({searchParams:Promise.resolve({})});assert.ok(all(tree,'details').some(n=>all(n,'DisclosureSummary').length===1&&all(n,'code').some(code=>text(code)===vehicle)));
  const form=all(tree,'form').find(n=>n.props.action===`/api/admin/privacy/${id}`);assert.ok(form);assert.equal(form.props.method,'post');
  assert.ok(all(form,'input').some(n=>n.props.name==='reviewed'&&n.props.required&&n.props.value==='yes'));assert.ok(all(form,'input').some(n=>n.props.name==='confirmation'&&n.props.pattern==='DELETE'&&n.props.required));
- assert.ok(text(tree).includes('Cleanup is permanent.'));
+ assert.ok(text(tree).includes('Deletion is permanent.'));
+ assert.ok(text(tree).includes('Active shipments or transfers pause deletion.'));
 });
 test('delegated staff still cannot open unassigned record or review responsibilities',async()=>{
  const permissions={hasPlatformPermission:()=>false,PLATFORM_PERMISSIONS:{CUSTOMERS:'CUSTOMERS',OPERATIONS:'OPERATIONS',TRUST:'TRUST'}};
@@ -270,9 +271,9 @@ test('Featured overview retains seven day links, account rotation and manual dis
  const days=Array.from({length:7},(_,index)=>({date:`2026-10-${13+index}`,theme:'Cargo vans',status:'PUBLISHED',source:'AUTO',selected:8,invalid:0,eligible:15,remaining:7}));
  const tree=component({mode:'AUTO',overview:{eligible:131,remaining:15,days,run:{outcome:'FAILED',checked_at:'2026-10-13T12:00:00Z',succeeded_at:null,created_count:5,skipped_count:2,empty_count:0}}});
  assert.equal(all(tree,'Link').length,7);for(const day of days)assert.ok(all(tree,'Link').some(link=>link.props.href===`/admin/featured?date=${day.date}#featured-day-editor`));
- assert.ok(text(tree).includes('Every 15 minutes'));assert.ok(text(tree).includes('Saved days stay unchanged.'));assert.ok(text(tree).includes('Manual drafts stay private until published.'));
- assert.ok(text(tree).includes('Transport Providers who have not appeared in this round go first.'));assert.ok(text(tree).includes('A new round starts after every eligible account has had a turn.'));
- const window=all(tree,'Text').find(node=>node.props.message?.startsWith('Up to eight different Transport Providers appear during {time}.'));
+ assert.ok(text(tree).includes('Every 15 minutes'));assert.ok(text(tree).includes('Saved days stay unchanged.'));assert.ok(text(tree).includes('Drafts stay private until published.'));
+ assert.ok(text(tree).includes('Transporters who have yet to appear this round go first.'));
+ const window=all(tree,'Text').find(node=>node.props.message?.startsWith('Up to eight transporters share {time}.'));
  assert.equal(window?.props.values.time,'10:30 PM–11:59 PM EAT');assert.ok(text(tree).includes('Prepare upcoming days to retry.'));assert.ok(all(tree,'details').length===1);
  const summary=all(tree,'summary')[0];
  assert.equal(summary.props.className,'app-disclosure-summary');

@@ -34,7 +34,7 @@ export default function AccountSettings(){
   catch{setError(t('Sign-out could not finish. Please try again.'));}
   finally{setBusy(false);}
  }
- const tasks=[...accountSections(account.session).map(section=>({id:section,...sections[section]})),...(capabilities.drivesTruck?[{id:'PHOTO',message:'Your driver photo',icon:'user' as const}]:[]),...(account.session!.access?.granted&&(capabilities.drivesTruck||capabilities.ownsProviderAccount)?[{id:'DOCUMENTS',message:capabilities.drivesTruck?'Your documents':'Provider documents',icon:'documents' as const}]:[])];
+ const tasks=[...accountSections(account.session).map(section=>({id:section,...sections[section]})),...(capabilities.drivesTruck?[{id:'PHOTO',message:'Your driver photo',icon:'user' as const}]:[]),...(account.session!.access?.granted&&(capabilities.drivesTruck||capabilities.ownsProviderAccount)?[{id:'DOCUMENTS',message:capabilities.drivesTruck?'Your documents':'Transporter documents',icon:'documents' as const}]:[])];
  const current=tasks.find(item=>item.id===task);
  return <Page>{current?<WorkspaceTaskHeader title={t(current.message)} backMessage="Back to account" hardwareBack onBack={()=>setTask('')}/>:<><Title message="Account"/><Copy>{account.session!.user.name} · {t(workspaceRoleLabel(account.session))}</Copy>{tasks.map(item=><WorkspaceAction key={item.id} message={item.message} icon={item.icon} onPress={()=>setTask(item.id)}/>)}</>}
   <WorkspaceTaskPane active={task==='DETAILS'}><AccountDetails embedded/><ExampleVisibilitySetting key={account.session!.user.id}/>{capabilities.canManageFleet&&<DrivingMode value={capabilities.drivesTruck}/>}</WorkspaceTaskPane>

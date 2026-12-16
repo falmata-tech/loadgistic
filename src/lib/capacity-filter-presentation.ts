@@ -3,7 +3,7 @@ const kmChoices=(values:readonly number[])=>values.map(value=>[String(value),`${
 /** Shared user-facing filter choices for the web and Expo clients. */
 export const CAPACITY_FILTER_PRESENTATION={
   groups:{
-    providers:{label:'Transport providers',icon:'users'},
+    providers:{label:'Transporters',icon:'users'},
     vehicle:{label:'Vehicle',icon:'truck'},
     availability:{label:'Routes and preferred areas',icon:'route'},
     location:{label:'Vehicle location',icon:'pin'},

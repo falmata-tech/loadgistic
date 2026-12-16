@@ -5,7 +5,7 @@ const command=z.object({vehicleId:z.string().uuid(),state:z.enum(['LIVE','DRAFT'
 export async function GET(request:Request){
   try{return mobileJson(await getProviderPublication(await mobileActor(request)));}
   catch(error){return mobileFailure(error instanceof Error&&error.message==='FORBIDDEN'
-    ?new MobileError(403,'FORBIDDEN','Only a transport provider owner can manage vehicle publication.'):error);}
+    ?new MobileError(403,'FORBIDDEN','Only the transporter account owner can publish vehicles.'):error);}
 }
 export async function POST(request:Request){
   try{const user=await mobileActor(request),parsed=command.safeParse(await mobileBody(request));

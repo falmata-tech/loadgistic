@@ -75,3 +75,17 @@ test('the public alias fallback retains the sample flag and a single canonical v
  for(const subject of ['%2540Carrier','%','@ab/other'])await assert.rejects(render(subject,{}),{message:'404'});
  await assert.rejects(render('@carrier',{truck:id,vehicle:'LG-VEH-A01'}),{message:'404'});
 });
+
+test('public logistics discovery resumes only an exact provider lookup for a signed-in transporter',()=>{
+ const continuation=intent.networkProviderIntent('Sample-Logistics');
+ const href=new URL(networkLoginHref(continuation,'partner-discovery'),'https://loadgistic.com');
+ assert.equal(href.searchParams.get('from'),'partner-discovery');
+ assert.equal(href.searchParams.get('continue'),continuation);
+ assert.equal(networkPostLoginTarget({active:true,role:'DRIVER'},'partner-discovery',continuation),'/for-transporters/logistics-providers/sample-logistics');
+ assert.equal(networkPostLoginTarget({active:true,role:'CUSTOMER'},'partner-discovery',continuation),'');
+ for(const target of ['https://unrelated.test',networkPartnersIntent('private','find','Some company'),
+  intent.networkProviderIntent('sample-logistics',id),networkVehicleIntent('sample-logistics','lg-veh-a101')]){
+  assert.equal(intent.networkAuthContinuation('EXISTING','partner-discovery',target),'');
+  assert.equal(networkPostLoginTarget({active:true,role:'TRANSPORTER'},'partner-discovery',target),'');
+ }
+});

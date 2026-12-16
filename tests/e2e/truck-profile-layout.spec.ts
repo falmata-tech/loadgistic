@@ -91,7 +91,7 @@ test('a five-stop current route groups its date, trust disclosure and photo acti
  await page.getByRole('button',{name:'Current route',exact:true}).click();
  const panel=capacityDetails(page,'Current route');
  const trust=panel.locator('summary').filter({hasText:'Other loads not verified in Tracking'});
- const advice=panel.getByText('Use shared space only with a driver or transport provider you trust.',{exact:false});
+ const advice=panel.getByText('Use shared space only with a transporter you trust.',{exact:false});
  await expect(panel.getByText('Available space: 35%',{exact:true})).toBeVisible();
  await expect(panel.getByText(/^Friday, December 4(?:, 2026)?$/)).toHaveCount(1);
  await expect(panel.getByText('Departs 9:51 AM EAT',{exact:true})).toBeVisible();

@@ -50,9 +50,9 @@ test('signup benefits match the actual two account jobs across web and native',(
 
 test('the public network tabs explain discovery and dispatch and About explains each audience’s work',()=>{
   assert.match(capacityIntroduction.title,/find transporters.*freight/i);
-  assert.match(capacityIntroduction.webDescription,/compare multi fleet operators, single owner operators and self-managed drivers.*connect to see.*they share with you/i);
+  assert.match(capacityIntroduction.webDescription,/compare multi fleet operators, single owner operators and self-managed drivers.*connect to see.*they share/i);
   assert.match(capacityIntroduction.privatePreviewTitle,/space.*next load/i);
-  assert.match(capacityIntroduction.privatePreviewDescription,/example map.*reported locations.*sign in.*your own dispatch network/i);
+  assert.match(capacityIntroduction.privatePreviewDescription,/sample map.*sign in.*space, routes and locations your partners share/i);
   assert.match(platformAbout.body,/transport partners.*available space privately.*agreed shipments.*delivery/i);
   assert.deepEqual(platformAbout.sections.map(section=>section.label),['Logistics providers','Transporters']);
   assert.deepEqual(platformAbout.audiences.slice(1).map(audience=>audience.label),['Self-Managed Driver','Single Owner Operator','Multi Fleet Operator']);
@@ -72,9 +72,9 @@ test('the public network tabs explain discovery and dispatch and About explains 
   assert.match(fleet.heading,/trucks and vans/i);
   assert.match(fleet.summary,/assign drivers.*which vehicles each partner can see/i);
   assert.match(benefits(shipping),/preferred routes or areas.*reviewed documents.*shipment ratings.*invite.*already know/i);
-  assert.match(benefits(shipping),/available space.*current routes.*space estimates.*one upcoming trip.*reported locations.*when each update/i);
+  assert.match(benefits(shipping),/compare space, routes and locations.*when they last updated.*agreeing on a load/i);
   assert.match(benefits(shipping),/connected transporters.*authorized teammates.*start Tracking.*shipment you agree/i);
-  assert.match(benefits(shipping),/fresh loading and unloading evidence.*expiring Tracking link and code.*private transport network/i);
+  assert.match(benefits(shipping),/follow the shipment.*expiring Tracking link.*your customer/i);
   assert.match(shipping.details,/estimate.*confirm availability.*directly.*status updates alone or agreed location sharing.*owner confirms unloading.*Support/i);
   assert.match(shipping.requirements,/current owner.*National ID.*business licence.*business location proof.*approved/i);
   assert.match(benefits(individual),/preferred route or area.*selected partners.*customer exclusively or several partners.*withdraw access/i);
@@ -82,15 +82,15 @@ test('the public network tabs explain discovery and dispatch and About explains 
   assert.match(benefits(individual),/Tracking.*fresh loading and unloading evidence.*Support/i);
   assert.match(individual.details,/Discovery.*preferred coverage.*not your private capacity or current location.*phone location.*help connecting compatible GPS.*precision.*Estimated space for a future trip does not mean cargo has been loaded/i);
   assert.match(individual.requirements,/one vehicle.*own or have permission.*Retire it before adding or restoring another one.*National ID, business licence and location reviews are optional/i);
-  assert.match(benefits(fleet),/list and map views.*filter vehicles.*assigned driver and location source/i);
-  assert.match(benefits(fleet),/Assign drivers.*capacity and Tracking permissions/i);
+  assert.match(benefits(fleet),/filter your list or map.*vehicle’s space, driver and location source/i);
+  assert.match(benefits(fleet),/Assign drivers.*report capacity or update Tracking/i);
   assert.match(benefits(fleet),/each vehicle.*exclusive access.*withdraw sharing/i);
   assert.match(benefits(fleet),/drivers and shipment owners.*fresh handover evidence.*owner.*unloading confirmation/i);
   assert.match(fleet.details,/preferred routes for the fleet.*individual vehicles.*preferred route or area.*current space separate from the space estimate for one future trip.*phone location or assisted compatible GPS.*precision.*Support/i);
   assert.match(fleet.requirements,/Each vehicle needs verified proof.*before it can appear.*or be shared.*National ID, business licence and location reviews are optional/i);
   for(const entry of platformAbout.audiences.slice(1))assert.equal(entry.href,'/signup?audience=PROVIDER');
   const copy=JSON.stringify([capacityIntroduction,platformAbout]);
-  assert.doesNotMatch(copy,/paid subscription|guaranteed availability|automatic alerts|\bour fleet\b/i);
+  assert.doesNotMatch(copy,/paid subscription|guaranteed availability|automatic alerts|\bour fleet\b|\btransport providers?\b/i);
 });
 
 test('customer-facing app and campaign copy excludes implementation and priority notes',()=>{

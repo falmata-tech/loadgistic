@@ -207,7 +207,7 @@ test('sign-in is separate from account-type selection and explains the local inb
   assert.doesNotMatch(login,/type="radio" name="audience"/);
   assert.match(login,/name="audience" value="EXISTING"/);
   assert.match(login,/signupIntent=continuation\.startsWith\('\/@'\)\?networkProviderIntent\(/);
-  assert.match(login,/sharedEntry\?networkBusinessSignupHref\(signupIntent\):'\/signup'/);
+  assert.match(login,/sharedEntry\?networkBusinessSignupHref\(signupIntent\):from==='partner-discovery'\?'\/signup\?audience=PROVIDER':'\/signup'/);
   assert.match(signup,/audienceOptions\.map\([\s\S]*?type="radio" name="audience" value=\{value\}/);
   assert.match(signup,/\{value:'BUSINESS',title:'Plan freight with your transporters'/);
   assert.match(signup,/\{value:'PROVIDER',title:'Manage vehicles and share capacity'/);

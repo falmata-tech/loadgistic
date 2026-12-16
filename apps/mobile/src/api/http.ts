@@ -19,8 +19,10 @@ export async function apiRequest(path: string, options: { token?: string; tracki
    if(!/^[A-Za-z0-9._-]{1,4096}$/.test(options.trackingGrant)||options.token||!(guestActivity||method==='DELETE'&&path==='/api/tracking/access'||method==='GET'&&/^\/api\/tracking\/sessions\/[0-9a-f-]{36}$/i.test(path)))throw new Error('Invalid API path');
   }
   const trackingPath=trackingSessionApiPathAllowed(path,method),cargoPhotoPath=cargoPhotoApiPathAllowed(path,method);
+  const pathname=path.split('?')[0];
+  const logisticsPath=method==='GET'&&!options.token&&pathname==='/api/public/logistics-directory'||Boolean(options.token)&&(method==='GET'||method==='POST')&&pathname==='/api/public/logistics-directory/connection';
   if(options.method&&!trackingPath&&!cargoPhotoPath)throw new Error('Invalid API path');
-  if ((!trackingPath&&!path.startsWith('/api/mobile/')&&!businessApiPathAllowed(path)&&!cargoPhotoPath) || path.includes('..')||/[\u0000-\u001f\u007f\\#]/.test(path)) throw new Error('Invalid API path');
+  if ((!trackingPath&&!path.startsWith('/api/mobile/')&&!businessApiPathAllowed(path)&&!cargoPhotoPath&&!logisticsPath) || path.includes('..')||/[\u0000-\u001f\u007f\\#]/.test(path)) throw new Error('Invalid API path');
   const multipart = options.body instanceof FormData;
   const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), multipart ? 60000 : 20000);
   const abort = () => controller.abort(); options.signal?.addEventListener('abort', abort, { once: true });

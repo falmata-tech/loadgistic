@@ -2,7 +2,7 @@
   "expo": {
     "name": "Loadgistic",
     "slug": "loadgistic",
-    "version": "1.4.3",
+    "version": "1.4.4",
     "orientation": "portrait",
     "icon": "./assets/loadgistic-icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.loadgistic.app",
-      "versionCode": 19,
+      "versionCode": 20,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1d3a"
@@ -48,6 +48,51 @@
               "scheme": "https",
               "host": "loadgistic.com",
               "path": "/track"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/for-transporters"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/for-transporters/logistics-providers"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "pathPrefix": "/for-transporters/logistics-providers/"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/am/for-transporters"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/om/for-transporters"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/so/for-transporters"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/am/for-transporters/logistics-providers"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/om/for-transporters/logistics-providers"
+            },
+            {
+              "scheme": "https",
+              "host": "loadgistic.com",
+              "path": "/browse/so/for-transporters/logistics-providers"
             },
             {
               "scheme": "https",

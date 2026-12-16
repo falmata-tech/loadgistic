@@ -11,7 +11,7 @@ import {FEATURED_PUBLIC_HEADING} from '@/lib/featured-heading-presentation.js';
 import {getCurrentUser} from '@/lib/auth';
 
 export const dynamic='force-dynamic';
-export const metadata:Metadata=publicPageMetadata({path:'/featured',title:FEATURED_PUBLIC_HEADING,description:'Meet featured transport providers on Loadgistic. Explore their public profiles and service coverage, then connect to grow your transport network.'});
+export const metadata:Metadata=publicPageMetadata({path:'/featured',title:FEATURED_PUBLIC_HEADING,description:'Meet featured transporters, see where they work and find partners for your network.'});
 
 export default async function FeaturedTransportersPage(){
   const user=await getCurrentUser();

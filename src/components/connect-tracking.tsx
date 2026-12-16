@@ -40,7 +40,7 @@ export function TrackingRequests({sessionId,initialQuery='',initialVehicleId}:{s
    {w.target?.status!=='EXPIRED'?<>
    {initialVehicleId?choices:null}
    <form className="stack" onSubmit={e=>{e.preventDefault();void w.search();}}>
-    <label><Text message="Vehicle number, driver or provider"/><input value={w.query} disabled={w.busy} onChange={e=>w.setQuery(e.target.value)} minLength={2} maxLength={100} required/></label>
+    <label><Text message="Vehicle number, driver or transporter"/><input value={w.query} disabled={w.busy} onChange={e=>w.setQuery(e.target.value)} minLength={2} maxLength={100} required/></label>
     <button className="button secondary" disabled={w.busy||w.query.trim().length<2}><Text message="Search"/></button>
    </form>
    {!initialVehicleId?choices:null}

@@ -77,8 +77,8 @@ export function DirectoryCard({provider,truck,handle,viewerHandle,business,signe
  }
  const providerFacts=!handle&&!truck&&(baseCity||documents.length>0||publicProfile)&&<div className={s.providerFacts} data-testid="directory-provider-facts">
     {baseCity}
-    {documents.length>0&&<section aria-label={t('Reviewed provider documents')}>
-     <h3 className={s.routeTitle}>{t('Reviewed provider documents')}</h3>
+    {documents.length>0&&<section aria-label={t('Reviewed transporter documents')}>
+     <h3 className={s.routeTitle}>{t('Reviewed transporter documents')}</h3>
      <ul className={s.proofs}>{documents.map(label=><li key={label}><ShieldCheck size={14} aria-hidden="true"/>{t(label)}</li>)}</ul>
     </section>}
     {publicProfile&&<dl className={s.metrics}>

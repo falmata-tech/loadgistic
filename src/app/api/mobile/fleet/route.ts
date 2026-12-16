@@ -130,7 +130,7 @@ export async function POST(request: Request) {
       if (input.action === 'EDIT_TRUCK') { await updateProviderVehicleDetails(user, input.vehicleId, input); return mobileJson({ ok: true }); }
       if (input.action === 'TRAILER') { await setProviderVehicleAttachedTrailer(user, input.vehicleId, input.cargoConfiguration); return mobileJson({ ok: true }); }
       if (input.action === 'LIFECYCLE') { await setVehicleLifecycle(user, input.vehicleId, { active: input.active, reason: input.reason }); return mobileJson({ ok: true }); }
-      if (!canManageProviderFleet(user)) throw new MobileError(403, 'FORBIDDEN', 'Only the provider owner can manage drivers.');
+      if (!canManageProviderFleet(user)) throw new MobileError(403, 'FORBIDDEN', 'Only the transporter account owner can manage drivers.');
       if (input.action === 'ADD_DRIVER') { const rate = await checkRateLimit(`fleet-driver-add:${user.id}`, 20, 10 * 60000); if (!rate.allowed) throw new MobileError(429, 'PLEASE_WAIT', 'Please wait before adding more drivers.'); const id = await addFleetDriver(user.id, input); return mobileJson({ ok: true, id }); }
       if (input.action === 'DRIVER_CONTACT') await updateFleetDriverContact(user.id, input.driverId, input);
       else if (input.action === 'REMOVE_DRIVER') await removeFleetDriver(user.id, input.driverId);

@@ -267,6 +267,12 @@ an unknown future estimate and fully reserved future space. Planned routes do
 not carry cargo-space photos. A new customer workspace
 starts empty. See the [example refresh runbook](operations/EXAMPLE_NETWORK_REFRESH.md).
 
+The same local refresh supplies two opted-in profiles for Logistics Provider
+Discovery. The examples use public city labels in Addis Ababa and Dire Dawa,
+short public coverage descriptions and no callable phone numbers. The exact
+fixture owners can change or hide their listings in the Public directory profile
+settings. A later fixture refresh preserves their selection.
+
 The explicit PostGIS owner-security step matches clean CI and is fixed to
 `supabase_db_loadgistic-local`; it does not connect to a hosted project. Keep the
 catalog/role guard independent of the PostgREST request guard.

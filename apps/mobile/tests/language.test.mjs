@@ -138,3 +138,19 @@ test('current provider and Tracking app copy has every local-language message',(
   for(const key of keys)assert.ok(messages[key]?.trim()&&messages[key]!==key,`${locale}: ${key}`);
  }
 });
+
+
+test('workspace actions preserve record labels and translate only explicit UI messages',()=>{
+ const source=readFileSync(new URL('../src/components/workspace-task.tsx',import.meta.url),'utf8');
+ const {outputText}=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}});
+ const jsx=(type,props)=>({type,props});
+ const dependencies={react:{},'react/jsx-runtime':{jsx,jsxs:jsx},'react-native':{Pressable:'Pressable',Text:'Text',View:'View',StyleSheet:{create:value=>value}},
+  'expo-router':{},'../localization/provider':{useLanguage:()=>({t:message=>message==='Transporter'?'አጓጓዥ':message})},'./app-icon':{AppIcon:'AppIcon'},'./ui':{palette:{}}};
+ const exports={};new Function('require','exports',outputText)(name=>dependencies[name],exports);
+ const props={detail:'Transporter',icon:'truck',onPress:()=>{}};
+ const record=exports.WorkspaceAction({...props,label:'Transporter'});
+ const action=exports.WorkspaceAction({...props,message:'Transporter'});
+ assert.equal(record.props.accessibilityLabel,'Transporter');
+ assert.equal(action.props.accessibilityLabel,'አጓጓዥ');
+ assert.equal(record.props.children[1].props.children[1].props.children,'Transporter');
+});

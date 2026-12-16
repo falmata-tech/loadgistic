@@ -205,7 +205,7 @@ test('web Featured account facts keep existing actions with readable phone typog
   const broadcast=page.locator('.featured-tiktok-status');if(showsBroadcast){await expect(broadcast).toContainText('TikTok LIVE');await bounded(page,broadcast);expect(await broadcast.evaluate(element=>{const text=element.querySelector('strong');if(!text)return false;const box=element.getBoundingClientRect(),label=text.getBoundingClientRect();return label.right<=box.right+1&&label.bottom<=box.bottom+1;})).toBe(true);}else await expect(broadcast).toHaveCount(0);
   expect(await card.locator('.featured-card-details small').last().evaluate(element=>parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(12);
   await page.screenshot({path:info.outputPath(`web-featured-${width}.png`),scale:'css'});await card.click();await expect(page.locator('.featured-truck-dialog')).toBeVisible();await expect(page.locator('.featured-truck-dialog').getByRole('link',{name:'Transporter profile',exact:true})).toBeVisible();await page.getByRole('button',{name:'Close featured account details',exact:true}).click();await expect(page.locator('.featured-truck-dialog')).toHaveCount(0);
-  }else await expect(page.getByText('No Transport Providers are scheduled today.',{exact:true})).toBeVisible();
+  }else await expect(page.getByText('No transporters are scheduled today.',{exact:true})).toBeVisible();
   const response=await page.request.get('/api/public/capacity?routeScope=CURRENT&exampleLocations=1');
   expect(response.ok()).toBe(true);
   const payload=await response.json();

@@ -1,4 +1,4 @@
-export const metadata={"title":"Set up your transport account","description":"Set up your transport provider account to manage vehicles and share availability with the partners you choose.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
+export const metadata={"title":"Set up your transport account","description":"Set up your transporter account to manage vehicles and share availability with selected partners.","robots":{"index":false,"follow":false,"nosnippet":true,"noimageindex":true},"alternates":{"canonical":null},"openGraph":null,"twitter":null};
 
 import {usernameOnboardingUrl} from '@/lib/account-username.js';
 

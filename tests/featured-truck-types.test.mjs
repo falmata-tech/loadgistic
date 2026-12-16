@@ -35,7 +35,7 @@ test('new fixture days feature distinct accounts across vehicle configurations',
     {vehicle:{id:'retired',cargo_configuration:'Courier motorcycle'},owner:{profile_id:'legacy-provider'}},
     {vehicle:{id:'four',cargo_configuration:'Pickup truck'},owner:{organization_id:'fleet-c'}}
   ];
-  assert.equal(FEATURED_PROVIDER_DAY.label,'Transport Providers');
+  assert.equal(FEATURED_PROVIDER_DAY.label,'Transporters');
   assert.deepEqual(selectFeaturedProviderAccountRows(rows,8).map(row=>row.vehicle.id),['one','four','three']);
   assert.equal(selectFeaturedProviderAccountRows(rows,2).length,2);
 });

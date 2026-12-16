@@ -593,6 +593,23 @@ Then the code is delivered only to the local Auth inbox rather than an external 
 And the local account-access request and code steps link to that inbox before a developer expects external delivery\
 And Preview and Production never render the local-inbox link.
 
+### Scenario: account and transactional email work in the four supported languages
+
+The web language cookie and app language setting belong to the device. Email
+also reaches recipients who have never signed in. Auth confirmation, sign-in
+and email-change templates show short instructions in English, Amharic, Afaan
+Oromo and Somali with one code or one confirmation link per email. The two
+email-change inboxes each receive their own confirmation. The app uses the same
+four-language format for Tracking, Support, invitations and capacity reminders,
+including retries. Local and hosted account-access authorization and code expiry
+are separate from email wording.
+
+Inbox subjects retain their existing short titles. The local Supabase config
+loads the three Auth templates from the repository on startup. Publishing Auth
+templates to a hosted project requires a separate reviewed configuration change.
+Application mail templates load with the application. A Mailpit test proves local
+delivery only.
+
 ### Scenario: local fixture password login is isolated
 
 Given deterministic fixture credentials are needed for local development or automated browser tests\

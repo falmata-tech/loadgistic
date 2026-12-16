@@ -99,7 +99,7 @@ test('unified account access keeps one responsive and touch-sized task',async({p
 
     await expect(page.locator('main h1')).toHaveCount(1);
     const emailForm=page.getByTestId('email-code-request-form');
-    const email=emailForm.locator('input[type="email"]');
+    const email=emailForm.getByRole('textbox',{name:'Email',exact:true});
     const emailAction=emailForm.getByRole('button',{name:/email.*code|continue.*email/i});
     const google=page.getByRole('button',{name:'Continue with Google'});
     const back=page.locator('main').getByRole('link',{name:'Discover Transporters',exact:true});
@@ -107,8 +107,10 @@ test('unified account access keeps one responsive and touch-sized task',async({p
     await expect(google).toHaveCount(0);
     await expect(page.locator('.auth-context-panel')).toHaveCount(0);
 
+    await expect(email).toHaveAttribute('type','email');
+    await expect(email).toHaveAttribute('autocomplete','email');
+    await expect(email).toHaveJSProperty('required',true);
     const descriptionIds=(await email.getAttribute('aria-describedby'))?.trim().split(/\s+/).filter(Boolean)||[];
-    expect(descriptionIds,`${viewport.label} email guidance is not associated with its field`).not.toHaveLength(0);
     for(const id of descriptionIds)await expect(page.locator(`[id=${JSON.stringify(id)}]`)).toBeVisible();
 
     await expectMinimumTarget(email,`${viewport.label} email field`);

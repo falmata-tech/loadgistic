@@ -184,7 +184,7 @@ export default async function AdminOperationRecordPage({params,searchParams}:{pa
     {view==='TRACKING'&&isDemoTrackingShipment(id)?<DemoTrackingLabel/>:null}
     <Flash error={query.error} success={query.success}/>
     {recordDetails}
-    {documents?<AdminRecordDocuments data={documents} title={view==='TRUCKS'?'Vehicle documents':'Provider documents'} path={`/admin/operations/${view.toLowerCase()}/${id}`} query={{kind:record.record_kind||undefined,returnTo:recordReturn||undefined}} returnTo={returnTo}/>:null}
+    {documents?<AdminRecordDocuments data={documents} title={view==='TRUCKS'?'Vehicle documents':'Workspace documents'} path={`/admin/operations/${view.toLowerCase()}/${id}`} query={{kind:record.record_kind||undefined,returnTo:recordReturn||undefined}} returnTo={returnTo}/>:null}
 
   </div>;
 }

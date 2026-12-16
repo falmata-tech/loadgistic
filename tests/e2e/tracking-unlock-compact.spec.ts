@@ -1,6 +1,33 @@
 import {readFileSync} from 'node:fs';
 import {test,expect} from './browser-test';
 
+test('a guest can recover from an incomplete or unavailable tracking link',async({page},info)=>{
+ test.setTimeout(70_000);
+ if(info.project.use.isMobile)await page.setViewportSize({width:320,height:740});
+ await page.goto('/track/incomplete');
+ await expect(page.getByRole('heading',{name:'This tracking link is incomplete'})).toBeVisible();
+ await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+ const manualEntry=page.getByRole('main').getByRole('link',{name:'Track a shipment',exact:true});
+ await expect(manualEntry).toBeInViewport();
+ await page.screenshot({path:info.outputPath('track-link-recovery.png'),scale:'css'});
+ await manualEntry.click();
+ await expect(page).toHaveURL(/\/track$/);
+ await expect(page.getByLabel('Tracking ID',{exact:true})).toBeEditable();
+ await expect(page.getByLabel('Tracking code',{exact:true})).toBeEditable();
+
+ await page.goto('/track/'+'B'.repeat(43));
+ const codeEntry=page.getByLabel('Tracking code',{exact:true});
+ await codeEntry.fill('0000-0000');
+ const denied=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/tracking/access'&&response.request().method()==='POST');
+ await page.getByRole('button',{name:'Open tracking',exact:true}).click();
+ expect((await denied).status()).toBe(401);
+ await expect(page.locator('.tracking-unlock-panel').getByRole('alert')).toHaveText('This Tracking link or code is unavailable. Check both and try again.');
+ await expect(page.getByText('If you still can’t open the shipment, ask the sender for a new link and code.',{exact:true})).toBeVisible();
+ await expect(page.getByTestId('tracking-map-workspace')).toHaveCount(0);
+ await expect(codeEntry).toHaveValue('0000-0000');
+ await page.screenshot({path:info.outputPath('track-link-denied.png'),scale:'css'});
+});
+
 test('phone Tracking entry keeps both next actions entirely visible in every language',async({page},info)=>{
  test.setTimeout(65_000);
  await page.setViewportSize({width:1280,height:900});

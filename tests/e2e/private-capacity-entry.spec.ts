@@ -640,7 +640,7 @@ test('provider facts and service coverage narrow the public map to matching acco
  await expect(panel.getByRole('button',{name:'Show results ('+connected.filter(p=>p.history.deliveries>=1).length+')',exact:true})).toBeVisible();
  await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
  await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');
- await panel.locator('summary').filter({hasText:'Reviewed provider documents'}).click();
+ await panel.locator('summary').filter({hasText:'Reviewed transporter documents'}).click();
  await panel.getByRole('checkbox',{name:'Business license',exact:true}).check();
  await panel.getByRole('combobox',{name:'From',exact:true}).selectOption(from);
  await panel.getByRole('combobox',{name:'To',exact:true}).selectOption(to);
@@ -679,7 +679,7 @@ test('Discover equipment choices match either type and reviewed documents requir
  const show=(count:number)=>panel.getByRole('button',{name:`Show results (${count})`,exact:true});
  const toggleFacet=(name:string)=>panel.locator('summary').filter({hasText:name}).click();
  const checkbox=(name:string)=>panel.getByRole('checkbox',{name,exact:true});
- const equipmentFacet='Vehicle types offered',documentsFacet='Reviewed provider documents';
+ const equipmentFacet='Vehicle types offered',documentsFacet='Reviewed transporter documents';
  await open();
  await toggleFacet(equipmentFacet);
  expect((await checkbox(firstType).locator('..').boundingBox())?.height).toBeGreaterThanOrEqual(44);

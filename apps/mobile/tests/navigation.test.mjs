@@ -1,19 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publicDestinations,visitorDestinations,phoneDestinations,workspaceDestinations,hasWorkspace,workspaceRoleLabel,workspaceCapabilities,accountSections,activeDestination,isWorkspace} from '../src/navigation/destinations.ts';
+import {publicDestinations,visitorDestinations,visitorUtilities,phoneDestinations,workspaceDestinations,hasWorkspace,workspaceRoleLabel,workspaceCapabilities,accountSections,activeDestination,isWorkspace} from '../src/navigation/destinations.ts';
 import {parseSession} from '../src/session/contract.ts';
 const session=(role='TRANSPORTER',operatingModel='FLEET_TRANSPORTER',granted=true)=>({state:'ACTIVE',user:{id:'local',role,operatingModel},access:{granted}});
 const links=items=>items.map(item=>item.href);
 test('public phone tabs mirror web and retain visitor Tracking outside provider workspace',()=>{
- assert.deepEqual(links(visitorDestinations),['/','/visitor-tracking','/featured','/about']);
+ assert.deepEqual(links(visitorDestinations),['/','/for-transporters']);
+ assert.deepEqual(links(visitorUtilities),['/featured','/about','/visitor-tracking']);
  assert.deepEqual(links(publicDestinations),['/','/featured']);
- assert.deepEqual(links(phoneDestinations(null)),['/','/visitor-tracking','/featured','/about']);
+ assert.deepEqual(links(phoneDestinations(null)),['/','/for-transporters','#menu']);
  for(const member of [null,session(),session('DRIVER','COMPANY_DRIVER')]){
   assert.equal(isWorkspace('/visitor-shipment',member),false);assert.equal(isWorkspace('/',member),false);
  }
  assert.equal(activeDestination('/visitor-shipment',false),'/visitor-tracking');
  assert.equal(activeDestination('/shipment-detail',true),'/shipments');
  assert.equal(activeDestination('/transporter',false),'/');
+ assert.equal(activeDestination('/logistics-provider',false),'/for-transporters');
+ assert.equal(activeDestination('/logistics-partner',true,session()),'/network');
 });
 test('guest, setup and web-only roles never receive operating menus',()=>{
  for(const member of [null,{...session(),state:'ONBOARDING'},{...session(),state:'JOIN_FLEET'},session('ADMIN'),session('SUPPORT')]){
@@ -37,7 +40,7 @@ test('shipper and broker phone navigation has a dedicated partner workspace',()=
  assert.equal(activeDestination('/network',true,customer),'/network');
  assert.deepEqual(links(publicDestinations),['/','/featured']);
  assert.equal(workspaceDestinations(customer).some(item=>item.href==='/featured'),false);
- assert.deepEqual(links(visitorDestinations),['/','/visitor-tracking','/featured','/about']);
+ assert.deepEqual(links(visitorDestinations),['/','/for-transporters']);
 });
 test('same-page account sections preserve role and limited access boundaries',()=>{
  assert.deepEqual(accountSections(session()),['DETAILS','SECURITY','PROFILE']);

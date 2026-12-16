@@ -88,7 +88,7 @@ function MemberSupport({initialPage=1,requestedCategory,trackingSession,tracking
    <ErrorText message={query.error||error}/>
    {caseReference}
    {query.data?<Card>
-    {shipment?<><Title message="Linked shipment"/><Copy>{shipment.reference}</Copy></>:busy||needsRead?<Copy>{t(supportTopic(category))}</Copy>:<WorkspaceAction message="How can we help?" detail={supportTopic(category)} icon="help" onPress={()=>setChoosingTopic(value=>!value)}/>}
+    {shipment?<><Title message="Linked shipment"/><Copy>{shipment.reference}</Copy></>:busy||needsRead?<Copy>{t(supportTopic(category))}</Copy>:<WorkspaceAction message="How can we help?" detail={t(supportTopic(category))} icon="help" onPress={()=>setChoosingTopic(value=>!value)}/>}
     {choosingTopic&&!shipment&&<Choices value={category} options={supportTopics.map(item=>({...item,label:t(item.label)}))} onChange={value=>{setCategory(value);setChoosingTopic(false);}} disabled={busy||needsRead}/>}
     <Field message="What do you need help with?" value={body} onChangeText={setBody} multiline maxLength={2000} editable={!busy&&!needsRead}/>
     <Button message="Send to support" busy={busy} disabled={!body.trim()||needsRead} onPress={()=>{void start();}}/>

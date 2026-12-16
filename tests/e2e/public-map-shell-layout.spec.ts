@@ -62,7 +62,9 @@ async function verifyShell(page:any,testInfo:any,surface:string){
     }
   }
   const nav=page.getByRole('navigation',{name:phone?'Mobile navigation':'Site navigation',exact:true});
-  await Promise.all([page.waitForURL(/\/about$/,{waitUntil:'domcontentloaded'}),nav.getByRole('link',{name:'About',exact:true}).click()]);
+  const destination=phone?page.getByRole('dialog',{name:'More navigation',exact:true}):nav;
+  if(phone)await nav.getByRole('button',{name:'More',exact:true}).click();
+  await Promise.all([page.waitForURL(/\/about$/,{waitUntil:'domcontentloaded'}),destination.getByRole('link',{name:'About',exact:true}).click()]);
   await expect(page).toHaveURL(/\/about$/);
   await expect(page.locator('main.public-market-workspace')).toHaveCount(0);
 }

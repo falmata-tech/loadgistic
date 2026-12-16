@@ -3,11 +3,25 @@ import assert from 'node:assert/strict';
 import queryString from 'query-string';
 import { normalizeNativeLink as normalize } from '../src/navigation/native-link.ts';
 import { customerAppLinkDestination,customerAppLinkHref,customerFleetSelection } from '../src/navigation/customer-app-link.ts';
-import {networkPartnerSignupHref,networkPartnersIntent} from '../../../src/lib/network-return-intent.js';
+import {networkLoginHref,networkPartnerSignupHref,networkPartnersIntent,networkProviderIntent} from '../../../src/lib/network-return-intent.js';
 
 const linkId='e5df8dc7-76cc-4c33-a5b4-bb09b221ddbd';
 const otherId='cf9cb5e1-1ddd-4df1-a5d3-98a8abbc6e44';
 const taskOf=path=>new URL(path,'https://loadgistic.com').searchParams.get('continue');
+
+test('public logistics App Links open only the known workspace, list or profile',()=>{
+ const origin='https://loadgistic.com',landing='/for-transporters',list=landing+'/logistics-providers';
+ assert.equal(normalize(origin+landing),landing);
+ assert.equal(normalize(origin+list+'?q=Adama'),`${landing}?view=partners&q=Adama`);
+ assert.equal(normalize(origin+list+'/example-network-broker'),'/logistics-provider?handle=example-network-broker');
+ assert.equal(normalize(origin+'/browse/om'+list+'?q=Adama&examples=0'),`${landing}?view=partners&q=Adama&examples=0`);
+ assert.equal(normalize(origin+list+'/example-network-broker?q=Adama&after=other-logistics&examples=0'),'/logistics-provider?handle=example-network-broker&q=Adama&after=other-logistics&examples=0');
+ for(const input of [origin+list+'/ab',origin+list+'/test%2Fother',origin+list+'/example-network-broker?workspaceId='+linkId,origin+list+'/example-network-broker/extra',origin+list+'?q=x&q=y'])assert.equal(normalize(input),'/link-unavailable');
+ const intent=networkProviderIntent('example-network-broker');
+ const login=normalize(origin+networkLoginHref(intent,'partner-discovery'));
+ assert.match(login,/^\/account\?from=partner-discovery&/);
+ assert.equal(taskOf(login),intent);
+});
 
 test('a public transporter signup link preserves the business task when Android opens it',()=>{
  const url='https://loadgistic.com'+networkPartnerSignupHref('fleet-name');

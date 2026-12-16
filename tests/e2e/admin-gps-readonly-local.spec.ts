@@ -23,20 +23,20 @@ test('read-only admin GPS desktop and phone review',async({page},info)=>{
    await page.setViewportSize({width,height:900});
    await page.goto('/admin/devices');
    await expect(page.getByRole('heading',{name:'Fleet GPS devices'})).toBeVisible();
-   await expect(page.getByText('Search by provider name to add or review GPS devices.')).toBeVisible();
-   await expect(page.getByRole('navigation',{name:'Transport providers'})).toHaveCount(0);
+   await expect(page.getByText('Search by name to manage GPS devices.')).toBeVisible();
+   await expect(page.getByRole('navigation',{name:'Transporters'})).toHaveCount(0);
    await capture(`gps-admin-list-${width}.png`);
-   await page.getByRole('textbox',{name:'Find transport provider'}).fill('BlueLine');
+   await page.getByRole('textbox',{name:'Find a transporter'}).fill('BlueLine');
    await page.getByRole('button',{name:'Search'}).click();
    await expect(page).toHaveURL(/q=BlueLine/);
-   await expect(page.getByRole('navigation',{name:'Transport providers'}).getByRole('link').first()).toBeVisible({timeout:20000});
-   const provider=page.getByRole('navigation',{name:'Transport providers'}).getByRole('link').first();
+   await expect(page.getByRole('navigation',{name:'Transporters'}).getByRole('link').first()).toBeVisible({timeout:20000});
+   const provider=page.getByRole('navigation',{name:'Transporters'}).getByRole('link').first();
    if(await provider.count()){
     await provider.click();
     await expect(page).toHaveURL(/owner=6727b198-d771-436a-9f1f-7bf27b8cea2f/,{timeout:30000});
     await expect(page.getByRole('heading',{name:'BlueLine Transport PLC'})).toBeVisible({timeout:30000});
-    await expect(page.getByRole('textbox',{name:'Find transport provider'})).toHaveCount(0);
-    await expect(page.getByRole('navigation',{name:'Transport providers'})).toHaveCount(0);
+    await expect(page.getByRole('textbox',{name:'Find a transporter'})).toHaveCount(0);
+    await expect(page.getByRole('navigation',{name:'Transporters'})).toHaveCount(0);
     await capture(`gps-admin-readback-${width}.png`);
     evidence.providerReadback=true;
    }
@@ -62,10 +62,10 @@ test('read-only admin GPS desktop and phone review',async({page},info)=>{
    evidence.spareFixture=available;
    await capture(`gps-admin-form-${width}.png`);
    await dialog.getByRole('button',{name:'Cancel'}).click();
-   await page.getByRole('link',{name:'Transport providers',exact:true}).click();
+   await page.getByRole('link',{name:'Transporters',exact:true}).click();
    await expect(page).toHaveURL(/\/admin\/devices\?q=BlueLine$/,{timeout:30000});
-   await expect(page.getByRole('textbox',{name:'Find transport provider'})).toHaveValue('BlueLine',{timeout:30000});
-   await expect(page.getByRole('navigation',{name:'Transport providers'}).getByRole('link',{name:'BlueLine Transport PLC'})).toBeVisible();
+   await expect(page.getByRole('textbox',{name:'Find a transporter'})).toHaveValue('BlueLine',{timeout:30000});
+   await expect(page.getByRole('navigation',{name:'Transporters'}).getByRole('link',{name:'BlueLine Transport PLC'})).toBeVisible();
    evidence.widths.push(width);
   }
   expect(evidence.domainWrites).toBe(0);
@@ -92,10 +92,10 @@ test('guarded local Admin Demo intake and provider web assignment',async({page},
  mkdirSync(evidenceDirectory,{recursive:true,mode:0o700});
  try{
   await page.goto('/admin/devices');
-  await page.getByRole('textbox',{name:'Find transport provider'}).fill('BlueLine');
+  await page.getByRole('textbox',{name:'Find a transporter'}).fill('BlueLine');
   await page.getByRole('button',{name:'Search'}).click();
-  await expect(page.getByRole('navigation',{name:'Transport providers'}).getByRole('link').first()).toBeVisible({timeout:20000});
-  await page.getByRole('navigation',{name:'Transport providers'}).getByRole('link').first().click();
+  await expect(page.getByRole('navigation',{name:'Transporters'}).getByRole('link').first()).toBeVisible({timeout:20000});
+  await page.getByRole('navigation',{name:'Transporters'}).getByRole('link').first().click();
   await expect(page.getByRole('heading',{name:'BlueLine Transport PLC'})).toBeVisible();
   if(!existing.data){
    await page.getByRole('button',{name:'Add GPS device'}).click();

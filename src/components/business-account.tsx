@@ -7,6 +7,7 @@ import type {BusinessCommand,BusinessMember,BusinessPendingInvitation,BusinessWo
 import {ExampleVisibilitySetting} from './example-visibility-setting';
 import {AccountDetailsForm} from './account-details-form';
 import {BusinessDocuments} from './business-documents';
+import {BusinessPublicProfile} from './business-public-profile';
 import {RecordTaskDialog} from './record-task-dialog';
 import {businessOfficeCity,BusinessOfficeCityInput,businessRequest} from './business-workspace-choice';
 import {Text,FeedbackText,Localized,useTranslation} from './localization';
@@ -83,6 +84,10 @@ export function BusinessAccount({initial,name,email,firstName,lastName,phone,exa
    }
    setNeedsReadback(false);setError('');router.refresh();
   }finally{setRefreshing(false);}
+ }
+ function syncPublicProfileRevision(expectedVersion:number,savedVersion:number){
+  if(workspace.version!==expectedVersion){void refresh();return;}
+  setDirectory(current=>current.workspace.version===expectedVersion?{...current,workspace:{...current.workspace,version:savedVersion}}:current);
  }
  React.useEffect(()=>{
   if(task||busy||refreshing||loadError||needsReadback)return;
@@ -170,6 +175,7 @@ export function BusinessAccount({initial,name,email,firstName,lastName,phone,exa
    <section className={styles.accountCard}>
     <div className={styles.sectionHeading}><h2><Building2 aria-hidden="true"/> <Text message="Workspace details"/></h2></div>
     {workspace.permissions.owner?<NetworkVisibility key={workspace.id} workspaceId={workspace.id}/>:null}
+    {workspace.permissions.owner&&workspace.kind==='BROKER'?<BusinessPublicProfile workspaceId={workspace.id} workspaceVersion={workspace.version} name={workspace.name} handle={workspace.handle} city={workspace.city} onSaved={syncPublicProfileRevision}/>:null}
     <div id="business-documents">{workspace.kind==='BROKER'?<p className="meta"><Text message="Submit a business licence that covers the freight services you provide."/></p>:null}<BusinessDocuments key={workspace.id+workspace.membershipRole+':'+documentRevision} workspaceId={workspace.id} canManage={workspace.permissions.owner} verificationRequired={['BROKER','SHIPPER'].includes(workspace.kind)}/></div>
     <div className={styles.accountLinks}>{workspace.permissions.owner?<button type="button" className="button secondary small" disabled={workspaceActionsDisabled} onClick={()=>openTask({kind:'ARCHIVE'})}><Text message="Archive workspace"/></button>:<button type="button" className="button secondary small" disabled={workspaceActionsDisabled} onClick={()=>openTask({kind:'LEAVE'})}><Text message="Leave workspace"/></button>}</div>
    </section>

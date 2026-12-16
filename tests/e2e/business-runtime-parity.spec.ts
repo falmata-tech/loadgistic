@@ -964,7 +964,7 @@ test('a private broker sees current space and the reserved estimate on the match
    await expect(page.getByRole('button',{name:/Isuzu Route tester/})).toBeVisible({timeout:60_000});
    await page.getByRole('button',{name:'Vehicle filters',exact:true}).click();
    const providerOptions=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint+'/providers'&&response.request().method()==='GET');
-   await page.getByRole('button',{name:'Transport providers',exact:true}).click();
+   await page.getByRole('button',{name:'Transporters',exact:true}).click();
    const providerResponse=await providerOptions;expect(providerResponse.ok()).toBe(true);
    expect((await providerResponse.json()).items).toEqual([{handle:item.provider_handle,name:item.provider_name}]);
    await page.getByRole('checkbox',{name:new RegExp('@'+item.provider_handle)}).click();

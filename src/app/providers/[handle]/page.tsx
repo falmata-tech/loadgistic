@@ -35,7 +35,7 @@ export async function generateMetadata({params,searchParams}:{params:Promise<{ha
   if(!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(normalized))return privatePageMetadata('Page not found');
   const provider=await publicProfile(normalized);
   if(!provider)return privatePageMetadata('Page not found');
-  if(provider.account_is_demo)return privatePageMetadata('Transporter profile','Explore transport providers and their published service coverage on Loadgistic.');
+  if(provider.account_is_demo)return privatePageMetadata('Transporter profile','Explore transporters and their published service areas on Loadgistic.');
   const area=provider.city?` based in ${provider.city}`:'';
   return publicPageMetadata({path:`/@${provider.handle}`,title:`${provider.account_name} · ${provider.provider_kind_label}`,
     description:`Explore ${provider.account_name}${area} on Loadgistic. See published service coverage, vehicle types and reviewed documents before you connect.`,query});

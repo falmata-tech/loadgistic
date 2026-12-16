@@ -21,7 +21,7 @@ test('Featured automatic selection can be switched off and prepared without losi
   await page.getByRole('button',{name:'Selection settings',exact:true}).click();
   const controls=page.getByRole('region',{name:'Featured selection settings'});
   const originalMode=await controls.getByLabel('Selection',{exact:true}).inputValue();
-  const originalCount=await controls.getByLabel('Maximum Transport Providers per day').inputValue();
+  const originalCount=await controls.getByLabel('Maximum transporters per day').inputValue();
   try{
     await controls.getByLabel('Selection',{exact:true}).selectOption('MANUAL');
     await controls.getByRole('button',{name:'Save selection settings'}).click();
@@ -29,7 +29,7 @@ test('Featured automatic selection can be switched off and prepared without losi
     await expect(page.getByRole('button',{name:'Prepare upcoming days'})).toHaveCount(0);
     if(!await page.getByRole('dialog',{name:'Selection settings',exact:true}).count())await page.getByRole('button',{name:'Selection settings',exact:true}).click();
     await controls.getByLabel('Selection',{exact:true}).selectOption('AUTO');
-    await controls.getByLabel('Maximum Transport Providers per day').fill(originalCount);
+    await controls.getByLabel('Maximum transporters per day').fill(originalCount);
     await controls.getByRole('button',{name:'Save selection settings'}).click();
     await expect(page.getByRole('button',{name:'Prepare upcoming days'})).toBeVisible();
     await page.getByRole('button',{name:'Prepare upcoming days'}).click();
@@ -58,7 +58,7 @@ test('Featured automatic selection can be switched off and prepared without losi
     await page.getByRole('button',{name:'Selection settings',exact:true}).click();
     const restore=page.getByRole('region',{name:'Featured selection settings'});
     await restore.getByLabel('Selection',{exact:true}).selectOption(originalMode);
-    await restore.getByLabel('Maximum Transport Providers per day').fill(originalCount);
+    await restore.getByLabel('Maximum transporters per day').fill(originalCount);
     await restore.getByRole('button',{name:'Save selection settings'}).click();
     await expect(page.getByText('Daily selection settings saved.',{exact:true})).toBeVisible({timeout:30000});
   }

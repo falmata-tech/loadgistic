@@ -39,8 +39,9 @@ export function networkReturnIntent(value){
  return '';
 }
 
-export function networkLoginHref(value){
- const target=networkReturnIntent(value),params=new URLSearchParams({from:'shared-capacity'});
+export function networkLoginHref(value,entry='shared-capacity'){
+ const from=entry==='partner-discovery'?'partner-discovery':'shared-capacity';
+ const target=networkAuthContinuation('EXISTING',from,value),params=new URLSearchParams({from});
  if(target)params.set('continue',target);
  return '/login?'+params.toString();
 }
@@ -61,8 +62,9 @@ export function networkBusinessSignupHref(value){
 }
 
 export function networkAuthContinuation(audience,from,value){
- if(from!=='shared-capacity')return '';
  const target=networkReturnIntent(value);
+ if(from==='partner-discovery')return audience==='EXISTING'&&logisticsPartnerQuery(target)?target:'';
+ if(from!=='shared-capacity')return '';
  if(audience==='EXISTING')return target;
  return audience==='BUSINESS'&&target.startsWith('/?')?target:'';
 }
@@ -76,9 +78,21 @@ export function networkWorkspaceHref(value,startBusiness=false){
  return '/workspaces'+(search?'?'+search:'');
 }
 
+function logisticsPartnerQuery(target){
+ if(!target.startsWith('/?'))return '';
+ const params=new URLSearchParams(target.slice(2));
+ const query=params.get('partnerQuery');
+ return !params.has('workspace')&&params.get('partners')==='find'&&query?.startsWith('@')&&handle.test(query.slice(1))?query:'';
+}
+
 export function networkPostLoginTarget(user,from,requested){
- if(!user?.active||from!=='shared-capacity'||['ADMIN','SUPPORT'].includes(user.platform_role||user.role))return '';
- const target=networkReturnIntent(requested);
+ if(!user?.active||['ADMIN','SUPPORT'].includes(user.platform_role||user.role))return '';
+ const target=networkAuthContinuation('EXISTING',from,requested);
+ if(from==='partner-discovery'){
+  const query=logisticsPartnerQuery(target);
+  return query&&['TRANSPORTER','DRIVER'].includes(user.role)?'/for-transporters/logistics-providers/'+query.slice(1).toLowerCase():'';
+ }
+ if(from!=='shared-capacity')return '';
  if(!target)return '';
  if(target.startsWith('/?')&&['TRANSPORTER','DRIVER'].includes(user.role)){
   const query=new URLSearchParams(target.slice(2)).get('partnerQuery');

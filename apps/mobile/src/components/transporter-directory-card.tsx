@@ -95,7 +95,7 @@ export function DirectoryCard({provider,truck,handle,backTrail,close,returnToSea
  const documents=directoryProviderDocuments(provider);
  const providerFacts=!handle&&!truck&&(Boolean(provider.city)||documents.length>0||publicProfile)&&<View style={s.providerFacts} testID="directory-provider-facts">
     {!!provider.city&&<View style={s.city}>{icon('pin',15)}<Text style={s.cityText}>{t('Based in {city}',{city:provider.city})}</Text></View>}
-    {documents.length>0&&<View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Reviewed provider documents')}</Text><View style={s.proofList}>{documents.map(label=><View key={label} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(label)}</Text></View>)}</View></View>}
+    {documents.length>0&&<View style={s.section}><Text accessibilityRole="header" style={s.sectionTitle}>{t('Reviewed transporter documents')}</Text><View style={s.proofList}>{documents.map(label=><View key={label} style={s.proof}>{icon('shield',14,palette.bluePressed)}<Text style={s.proofText}>{t(label)}</Text></View>)}</View></View>}
     {publicProfile&&<View style={s.metrics}>{stat(provider.history.brokers,'Connected logistics providers','users',true)}{stat(provider.history.deliveries,'Deliveries completed on Loadgistic','tracking')}</View>}
    </View>;
  const fleetList=!truck&&publicProfile&&Boolean(fleet||provider.trucks.length)&&<View style={s.section} testID="directory-fleet-list"><View style={s.fleetHeader}><Text accessibilityRole="header" style={s.sectionTitle}>{t(fleet?'Fleet vehicles':'Vehicle')}</Text>{fleet&&<Text style={s.meta}>{number(provider.trucks.length)}</Text>}</View>

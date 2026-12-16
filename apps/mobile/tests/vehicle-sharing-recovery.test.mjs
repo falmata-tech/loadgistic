@@ -76,6 +76,24 @@ test('a private vehicle cannot offer a new share and can revoke its paused grant
     assert.deepEqual(writes, [{ action: 'REVOKE', grantId: 'grant', revision: 2 }]);
     assert.ok(button(render('AccountVehicleSharing', { ...props, externallyShareable: true }), 'Share with connection'));
 });
+
+test('a paused vehicle can drop exclusivity without granting new access', async () => {
+    const writes = [];
+    const render = screen('../src/components/account-vehicle-sharing.tsx', {
+        useAccount: () => ({ request: async (_path, body) => { writes.push(body); } }),
+    });
+    const props = {
+        vehicleId: 'vehicle', legacyEmailSharing: false, externallyShareable: false,
+        grants: [{ id: 'grant', connectionId: 'connection', revision: 2, name: 'Scoped partner', exclusive: true, effective: false }],
+        reload: async () => true,
+    };
+    const view = () => render('AccountVehicleSharing', props);
+    button(view(), 'Manage vehicle sharing').props.onPress();
+    assert.equal(button(view(), 'Share vehicle'), undefined);
+    find(view(), 'ConfirmationButton', node => node.props.message === 'Allow other shares').props.onConfirm();
+    await settle();
+    assert.deepEqual(writes, [{ action: 'GRANT', connectionId: 'connection', vehicleId: 'vehicle', revision: 2, exclusive: false }]);
+});
 for (const kind of ['ACCOUNT', 'BUSINESS'])
     test(kind + ' acknowledged vehicle share retries only its read', async () => {
         let writes = 0, reads = 0;

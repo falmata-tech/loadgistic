@@ -119,7 +119,7 @@ async function checkDirectoryReadRecovery(page:Page,info:TestInfo,runtime:'web'|
     await expect(bar).toHaveCSS('pointer-events','none');
     const phone=(page.viewportSize()?.width??1440)<=760;
     if(phone)await openPhoneResults(directory);
-    const pendingResults=directory.getByRole('region',{name:'Loading transport providers…'});
+    const pendingResults=directory.getByRole('region',{name:'Loading transporters…'});
     await expect(pendingResults).toBeVisible();
     await expect(pendingResults).toHaveAttribute('aria-busy','true');
     await expect(pendingResults.locator('.skeleton-item')).toHaveCount(3);

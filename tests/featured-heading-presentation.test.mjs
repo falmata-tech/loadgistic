@@ -5,7 +5,7 @@ import {FEATURED_PUBLIC_HEADING,curatedFeaturedHeadline,curatedFeaturedIntroduct
 
 test('Featured identifies the TikTok LIVE programme without repeating a generic saved headline',()=>{
  assert.equal(FEATURED_PUBLIC_HEADING,'Daily Featured on TikTok LIVE');
- for(const value of ['',null,'Daily Featured Transport Providers',' daily featured on tiktok live '])assert.equal(curatedFeaturedHeadline(value),'');
+ for(const value of ['',null,'Daily Featured Transport Providers','Daily Featured Transporters',' daily featured on tiktok live '])assert.equal(curatedFeaturedHeadline(value),'');
  assert.equal(curatedFeaturedHeadline('Highland freight tonight'),'Highland freight tonight');
 });
 

@@ -151,7 +151,7 @@ export async function trackingSessionHttp(request:Request,operation:Operation,pa
    return trackingSessionJson({link:{id:link.id,url:origin+'/track/'+credentials.linkToken,code:credentials.code,expiresAt:link.expiresAt,allowLocation:link.allowLocation}},201);
   }
   if(operation==='REVOKE')return trackingSessionJson(await service.revoke(actor.id,sessionId!,input(trackingSessionId,url.searchParams.get('linkId'))));
-  if(operation==='CONNECT')return failure(410,'TRACKING_REQUEST_REQUIRED','Open Tracking requests in your provider account.');
+  if(operation==='CONNECT')return failure(410,'TRACKING_REQUEST_REQUIRED','Open Tracking requests in your transporter account.');
   if(operation==='APPROVE')return trackingSessionJson(await service.approve(actor.id,sessionId!));
   if(operation==='REVIEW')return trackingSessionJson(await service.review(actor.id,sessionId!,await businessBody(request)));
   throw new BusinessHttpError(404,'NOT_FOUND');

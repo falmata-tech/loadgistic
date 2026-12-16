@@ -685,7 +685,7 @@ export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideEx
   }
   const visibleSponsors=sponsoredProviders.filter(sponsor=>!hiddenSponsorPositions.has(sponsor.sponsor_position));
   const empty=()=>({feature_date:featureDate,base_place:theme.label,expo_group:theme,week:[],theme,
-    headline:'Daily Featured Transport Providers',introduction:'Meet the transport accounts in today’s showcase.',tiktok_url:null,
+    headline:'Daily Featured Transporters',introduction:'Meet the transport accounts in today’s showcase.',tiktok_url:null,
     broadcast_start_time:DEFAULT_FEATURED_SCHEDULE_CONFIG.dayStart,broadcast_end_time:DEFAULT_FEATURED_SCHEDULE_CONFIG.dayEnd,tiktok_broadcast_status:'NOT_SCHEDULED',schedule:buildFeaturedDaySchedule(featureDate,0),walkthroughs:[],sponsored_providers:visibleSponsors,providers:[],published:false});
   if(!day)return empty();
   const featured=[];const providerKeys=[];const aliases=new Map();const seen=new Set();
@@ -707,7 +707,7 @@ export async function getSupabaseDailyFeaturedTrucks(date=ethiopiaDate(),{hideEx
   const visibleProviders=featured.filter(provider=>!hiddenKeys.has(provider.provider_key));
   const schedule=hiddenKeys.size?visibleFeaturedProgramme(publishedSchedule,visibleProviders.map(provider=>provider.provider_key),visibleSponsors,featureDate):publishedSchedule;
   return {feature_date:featureDate,base_place:theme.label,expo_group:theme,week:[],theme,
-    headline:day.public_headline||'Daily Featured Transport Providers',
+    headline:day.public_headline||'Daily Featured Transporters',
     introduction:day.public_introduction||'Meet the transport accounts in today’s showcase.',
     tiktok_url:day.tiktok_url,tiktok_broadcast_status:day.tiktok_broadcast_status||'NOT_SCHEDULED',broadcast_start_time:schedule.config.dayStart,broadcast_end_time:schedule.config.dayEnd,schedule,walkthroughs:schedule.walkthroughs,sponsored_providers:visibleSponsors,providers:visibleProviders,published:true};
 }

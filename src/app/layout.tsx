@@ -1,6 +1,7 @@
-import {cookies} from 'next/headers';
+import {cookies,headers} from 'next/headers';
 import {LanguageProvider} from '@/components/localization';
 import {LOCALE_COOKIE,supportedLocale} from '@/lib/i18n/core.js';
+import {MARKETING_LOCALE_HEADER} from '@/lib/i18n/marketing-routing.js';
 import {loadMessages,type Locale} from '@/lib/i18n/catalogs';
 import type { Metadata } from 'next';
 import './globals.css';
@@ -38,7 +39,8 @@ export const viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const locale=supportedLocale((await cookies()).get(LOCALE_COOKIE)?.value) as Locale;
+  const [requestHeaders,store]=await Promise.all([headers(),cookies()]);
+  const locale=supportedLocale(requestHeaders.get(MARKETING_LOCALE_HEADER)??store.get(LOCALE_COOKIE)?.value) as Locale;
   const messages=await loadMessages(locale);
   return (
     <html lang={locale}>

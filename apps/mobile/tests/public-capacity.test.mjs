@@ -16,7 +16,7 @@ test('vehicle details keep only explicit public callback phones and safe documen
  const privateFields={assigned_driver_last_name:'Private surname',assigned_driver_user_id:'private-driver-id',provider_organization_id:'private-owner-id',owner_surname:'Private owner',contact_email:'private@example.test',email:'private-account@example.test',device_id:'private-device',installation_id:'private-installation',proof_storage_path:'supabase://verification/private-proof',document_number:'private-document',storage_path:'private-storage'};
  const badge={type:'DRIVER_IDENTITY',verified:true,expired:false,reviewedAt:'2026-10-22T12:30:00.000Z',expiresOn:'2027-10-22',...privateFields};
  const item=parseCapacityPage({items:[row('safe',{...privateFields,assigned_driver_first_name:'Public first name',assigned_driver_phone:'+251 922 809 000',contact_phone:'+251911111111',driver_verification_badges:[badge],owner_verification_badges:[{...badge,type:'IDENTITY'}],truck_verification_badges:[{...badge,type:'VEHICLE_OWNERSHIP'}]})],hasMore:false}).items[0];
- assert.equal(item.driver,'Public first name');assert.equal(item.driverPhone,'+251922809000');assert.equal(item.providerPhone,'+251911111111');assert.equal(item.ownerDocumentsLabel,'Transport Provider documents');
+ assert.equal(item.driver,'Public first name');assert.equal(item.driverPhone,'+251922809000');assert.equal(item.providerPhone,'+251911111111');assert.equal(item.ownerDocumentsLabel,'Transporter documents');
  assert.deepEqual(item.driverBadges,[{type:'DRIVER_IDENTITY',reviewed:true,expired:false,reviewedAt:'2026-10-22T12:30:00.000Z',expiresOn:'2027-10-22'}]);
  for(const value of Object.values(privateFields))assert.equal(JSON.stringify(item).includes(value),false,value);
 });

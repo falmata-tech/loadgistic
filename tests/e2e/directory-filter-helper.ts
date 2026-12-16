@@ -1,7 +1,7 @@
 import type {Locator,Page} from 'playwright-core';
 import {expect} from './browser-test';
 
-const publicFacets=['Transporter type','Base city or town','Reviewed provider documents','Listed fleet size','From','To','Connected logistics providers','Deliveries completed on Loadgistic','Vehicle types offered'];
+const publicFacets=['Transporter type','Base city or town','Reviewed transporter documents','Listed fleet size','From','To','Connected logistics providers','Deliveries completed on Loadgistic','Vehicle types offered'];
 
 export function directoryResultsButton(directory:Locator){
  return directory.locator('[data-directory-tools],[data-testid="directory-map-toolbar"]').getByRole('button',{name:/^(Results|Find transporters)$/});
@@ -40,24 +40,24 @@ export async function exercisePublicDirectoryFilters(page:Page,native=false){
   await expect(panel.getByRole('checkbox',{checked:true})).toHaveCount(0);
   await expect(panel.getByRole('button',{name:'Vehicle types offered · Any',exact:true})).toBeVisible();
 
-  await panel.getByRole('button',{name:'Reviewed provider documents · Any',exact:true}).click();
+  await panel.getByRole('button',{name:'Reviewed transporter documents · Any',exact:true}).click();
   await expect(panel.getByText('Only current, approved documents. Every selected document must match.',{exact:true})).toBeVisible();
   await panel.getByRole('checkbox',{name:'National ID',exact:true}).click();
   await panel.getByRole('checkbox',{name:'Driving licence',exact:true}).click();
   await expect(panel.getByRole('checkbox',{checked:true})).toHaveCount(2);
-  await expect(panel.getByRole('button',{name:'Reviewed provider documents · National ID · Driving licence',exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Reviewed transporter documents · National ID · Driving licence',exact:true})).toBeVisible();
   await panel.getByRole('button',{name:'Clear filters',exact:true}).click();
-  await expect(panel.getByRole('button',{name:'Reviewed provider documents · Any',exact:true})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Reviewed transporter documents · Any',exact:true})).toBeVisible();
 
   await panel.getByRole('button',{name:'Transporter type · Any',exact:true}).click();
   await panel.getByRole('button',{name:'Multi Fleet Operator',exact:true}).click();
  }else{
-  for(const facet of ['Reviewed provider documents','Vehicle types offered']){
+  for(const facet of ['Reviewed transporter documents','Vehicle types offered']){
    await panel.locator('summary').filter({hasText:facet}).click();
    await expect(panel.getByRole('group',{name:facet,exact:true}).getByRole('checkbox').first()).toBeVisible({timeout:30000});
   }
   const selects=panel.getByRole('combobox');
-  const singleFacets=publicFacets.filter(label=>label!=='Reviewed provider documents'&&label!=='Vehicle types offered');
+  const singleFacets=publicFacets.filter(label=>label!=='Reviewed transporter documents'&&label!=='Vehicle types offered');
   await expect(selects).toHaveCount(singleFacets.length);
   for(const label of singleFacets)await expect(panel.getByRole('combobox',{name:label,exact:true})).toBeVisible();
   await panel.getByRole('combobox',{name:'Transporter type',exact:true}).selectOption('Multi Fleet Operator');

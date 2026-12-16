@@ -11,7 +11,7 @@ export function TrackingProgressPanel({status,recordedStatuses,children}:{status
   const {t}=useTranslation();const [open,setOpen]=React.useState(false),[ready,setReady]=React.useState(false),panelId=React.useId();
   React.useEffect(()=>setReady(true),[]);
   const next=trackingNextStatuses(status),nextJourney=next.filter((step:string)=>step!=='ISSUE');
-  const nextMessage=status==='UNLOADING'?'Waiting for shipment owner approval':status==='ISSUE'?'Waiting for a provider update.':['COMPLETED','CANCELLED'].includes(status)?'No further status update is needed.':nextJourney.map((step:string)=>t(trackingStatusLabels[step]||step)).join(' · ');
+  const nextMessage=status==='UNLOADING'?'Waiting for shipment owner approval':status==='ISSUE'?'Waiting for a transporter update.':['COMPLETED','CANCELLED'].includes(status)?'No further status update is needed.':nextJourney.map((step:string)=>t(trackingStatusLabels[step]||step)).join(' · ');
   return <div className={`tracking-progress-float ${open?'is-open':''}`}>
     <button type="button" className="tracking-progress-toggle" disabled={!ready} aria-label={t('Shipment progress')} aria-expanded={open} aria-controls={panelId} onClick={()=>setOpen((value:boolean)=>!value)}>
       <Route aria-hidden="true"/><span><small><Text message="Shipment progress"/></small><strong><Text message={trackingStatusLabels[status]||status}/></strong></span>{open?<ChevronDown aria-hidden="true"/>:<ChevronUp aria-hidden="true"/>}

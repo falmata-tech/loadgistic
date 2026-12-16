@@ -72,7 +72,7 @@ function LocationForm({truck,selection,onSaved,onBusy,reload}:{truck:CapacityTru
  }
  if(canReconnect)return <Card>
   <Text accessibilityRole="header" style={{fontSize:16,fontWeight:'700',color:palette.ink}}>{t('Connect this phone?')}</Text>
-  <Copy message="If another phone is connected, it will stop sending this vehicle’s location. Check active shipments in Tracking after connecting."/>
+  <Copy message="Connecting this phone replaces the previous phone. Check any active shipments in Tracking."/>
   <Button message="Connect this phone" busy={busy} onPress={()=>{void save(true);}}/>
   <Button secondary message="Cancel" disabled={busy} onPress={()=>setReconnectPrompt(null)}/>
  </Card>;
@@ -81,7 +81,7 @@ function LocationForm({truck,selection,onSaved,onBusy,reload}:{truck:CapacityTru
   <Text style={{fontSize:15,fontWeight:'700',color:palette.ink}}>{t('Location source')}</Text>
   {canPhone&&<SourceChoice label={t('Driver’s phone')} detail={t('Phone location updates while Home is open.')} icon="phone" selected={source==='MOBILE'} disabled={busy} onPress={()=>{if(sourceSaved)setError(t('Refresh location settings before changing the source.'));else setSource('MOBILE');}}/>}
   {canPhone&&<><Text style={{fontSize:14,fontWeight:'700',color:palette.ink}}>{t('Location privacy radius')}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:7}}>{privacyRadii.map(value=><Pressable key={value} accessibilityRole="radio" accessibilityLabel={`${value} km`} accessibilityState={{checked:radius===value,disabled:busy||sourceSaved}} aria-checked={radius===value} aria-disabled={busy||sourceSaved} disabled={busy||sourceSaved} onPress={()=>setRadius(value)} style={{minWidth:56,minHeight:44,borderRadius:10,borderWidth:1,borderColor:radius===value?palette.blue:palette.border,backgroundColor:radius===value?'#eaf1ff':'#fff',alignItems:'center',justifyContent:'center'}}><Text style={{color:palette.ink,fontWeight:radius===value?'700':'500'}}>{value} km</Text></Pressable>)}</View></>}
-  <Copy message="Capacity shows an approximate area. Active shipment Tracking and the provider’s GPS can continue separately."/>
+  <Copy message="Capacity shows an approximate area. Shipment tracking and the transporter’s GPS can continue separately."/>
   <ErrorText message={error}/>{!!error&&<Button secondary message="Refresh location settings" disabled={busy} onPress={()=>{void reload();}}/>}
   {canPhone&&<Button message="Use phone location" busy={busy} disabled={source!=='MOBILE'} onPress={()=>{void save();}}/>}
  </View>;
