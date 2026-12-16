@@ -98,7 +98,7 @@ test('a verified phone conflict requires explicit confirmation to reconnect the 
   const usePhone=()=>find(h.render(),'Button',node=>node.props.message==='Use phone location').props.onPress();
   usePhone();await settle();
   let view=h.render();assert.equal(enrollments.length,1);assert.deepEqual(h.calls,[]);
-  assert.ok(find(view,'Copy',node=>node.props.message.includes('Check active shipments in Tracking')));
+  assert.ok(find(view,'Copy',node=>node.props.message.includes('replaces the previous phone')&&node.props.message.includes('active shipments in Tracking')));
   assert.equal(nodes(view).some(node=>node.type?.name==='SourceChoice'||node.props.accessibilityLabel==='5 km'),false);
   find(view,'Button',node=>node.props.message==='Cancel').props.onPress();
   view=h.render();assert.equal(nodes(view).some(node=>node.props.message==='Connect this phone'),false);
