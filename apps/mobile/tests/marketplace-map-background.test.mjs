@@ -146,6 +146,20 @@ function capacityScreen(auth={session:null,busy:false}){
  return{render:()=>render.render(screen.default)};
 }
 
+test('guest Dispatch measures both toolbar labels before shrinking them on a narrow phone',()=>{
+ const tree=capacityScreen().render();
+ for(const label of ['Search transporters','Vehicle filters']){
+  const button=find(tree,node=>node.type==='Pressable'&&node.props.accessibilityLabel===label);
+  const layout=style(button);
+  // A positive flex shorthand in Yoga can start at a zero basis even with flexBasis auto.
+  assert.equal(layout.flex,undefined);
+  assert.ok(layout.flexBasis===undefined||layout.flexBasis==='auto');
+  assert.ok(layout.minWidth>=44&&layout.minHeight>=44);
+  assert.equal(layout.flexShrink,1);
+  assert.equal(find(button,node=>node.type==='Text').props.numberOfLines,1);
+ }
+});
+
 test('Capacity keeps the map full height with search and vehicle filters after transport chat retirement',()=>{
  const capacity=capacityScreen();let tree=capacity.render();
  const tabs=nodes(tree).filter(({node})=>node.props.accessibilityRole==='tab');

@@ -313,12 +313,12 @@ function Capacity({profileMap=false,initialQuery,initialMode,initialFilters,busi
 
       {canLoad&&!profileMap&&<View pointerEvents="box-none" testID="capacity-map-toolbar" onLayout={event=>setControlsHeight(event.nativeEvent.layout.height)} style={[styles.mapToolbar,focusedSearch&&styles.hiddenControls]}><View pointerEvents="box-none" style={styles.mapButtons}>
         <Pressable ref={searchTrigger} accessibilityRole="button" accessibilityLabel={t('Search transporters')} aria-expanded={drawer} accessibilityState={{expanded:drawer}} onPress={()=>{if(drawer)closeSearch();else setDrawer(true);}}
-          style={({pressed})=>[styles.mapButton,!brokerId&&styles.mapButtonFit,(drawer||pressed)&&styles.mapButtonActive]}>
+          style={({pressed})=>[styles.mapButton,brokerId?styles.mapButtonWithLanes:styles.mapButtonFit,(drawer||pressed)&&styles.mapButtonActive]}>
           <AppIcon name="search" size={19} color={palette.blue}/><Text numberOfLines={1} style={[styles.link,{flexShrink:1}]}>{filters.provider?'@'+filters.provider:t('Search')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Vehicle filters')} onPress={()=>setFiltersOpen(true)}
-          style={({pressed})=>[styles.mapButton,!brokerId&&styles.mapButtonFit,pressed&&styles.mapButtonActive]}>
-          <AppIcon name="filters" size={19} color={palette.blue}/><Text style={styles.link}>{t('Filter')}{filterCount(filters)?` (${filterCount(filters)})`:''}</Text>
+          style={({pressed})=>[styles.mapButton,brokerId?styles.mapButtonWithLanes:styles.mapButtonFit,pressed&&styles.mapButtonActive]}>
+          <AppIcon name="filters" size={19} color={palette.blue}/><Text numberOfLines={1} style={styles.link}>{t('Filter')}{filterCount(filters)?` (${filterCount(filters)})`:''}</Text>
         </Pressable>
         {mode==='private'&&!!brokerId&&<View style={styles.laneTrigger}><BrokerSavedLanes workspaceId={brokerId} filters={laneFilters} request={laneRequest} onOpenLane={openLane}/></View>}
         </View>
@@ -372,8 +372,10 @@ const styles = StyleSheet.create({
   mapToolbar:{position:'absolute',top:8,left:8,right:8,gap:6},
   mapButtons:{flexDirection:'row',gap:6},
   laneTrigger:{maxWidth:'38%',justifyContent:'center'},
-  mapButton:{flex:1,minWidth:0,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,minHeight:44,paddingHorizontal:8,paddingVertical:8,backgroundColor:palette.surface,borderRadius:8,borderWidth:1,borderColor:palette.controlBorder,boxShadow:'0 2px 6px rgba(11,29,58,0.12)'},
-  mapButtonFit:{flexGrow:0,flexShrink:1,flexBasis:'auto',paddingHorizontal:12},
+  mapButton:{flexShrink:1,minWidth:64,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,minHeight:44,paddingHorizontal:8,paddingVertical:8,backgroundColor:palette.surface,borderRadius:8,borderWidth:1,borderColor:palette.controlBorder,boxShadow:'0 2px 6px rgba(11,29,58,0.12)'},
+  // Keep intrinsic label widths unless the two controls share space with saved lanes.
+  mapButtonFit:{paddingHorizontal:12},
+  mapButtonWithLanes:{flexGrow:1,flexBasis:0},
   mapButtonActive:{backgroundColor:palette.blueSoft,borderColor:palette.blue},
   partnerBack:{minHeight:44,paddingHorizontal:10,borderRadius:8,borderWidth:1,borderColor:palette.borderSoft,flexDirection:'row',alignItems:'center',gap:6,backgroundColor:palette.surface},
   link:{flexShrink:1,color:palette.blue,fontSize:14,fontWeight:'800'},

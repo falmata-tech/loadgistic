@@ -1,5 +1,13 @@
 # Release scope and decisions
 
+## December 28 — Dispatch controls on Android
+
+The local Android check after 84eaf124 exposed a sizing regression in guest
+Dispatch. Search and Filter need their label widths on the guest map.
+The signed-in team map shares the same row with saved lanes. Keep the
+compact sidebar spacing, web runtime, example scope and migrations unchanged.
+Recheck both toolbar states on Android and package only the corrected source.
+
 ## December 28 — PR 66 browser corrections
 
 The December 27 menu order and spacing still apply. Keep the ordinary

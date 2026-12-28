@@ -1,5 +1,17 @@
 # Current work and release status
 
+## December 28 — Android Dispatch toolbar
+
+An API 35 development client showed two narrow strips instead of Search
+and Filter on guest Dispatch. The toolbar now measures those labels before
+shrinking controls. A team with saved lanes still shares the available width.
+The emulator showed both labels and a clear gap above the filter sheet after
+the change. All 35 focused map and search tests passed.
+
+One development-client restart during the Metro change crashed in native
+mounting code. The next launch opened Discovery. Repeat cold launches and
+warm resumes on the Play-installed build before promotion.
+
 ## December 28 — release verification
 
 [PR 66](https://github.com/falmata-tech/loadgistic/pull/66) remains open.
