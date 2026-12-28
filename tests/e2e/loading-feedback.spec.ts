@@ -31,9 +31,13 @@ test('map loading placeholder resembles the map before its client code arrives',
     await expect(skeleton.locator('.skeleton-map-canvas')).toBeVisible();
     await expect(skeleton.locator('.skeleton-map-zoom')).toBeVisible();
     await expect(skeleton.locator('.skeleton-map-road')).toHaveCount(0);
-    const frame=await mapFrame(skeleton);
-    expect(frame.mapHeight).toBeGreaterThan(250);
-    expect(frame).toMatchObject({mapClear:true,bottomClear:true,footerVisible:info.project.name==='desktop-chromium'});
+    // Streaming HTML can expose the placeholder before the shell's bottom edge.
+    // Keep client scripts blocked until the complete server-rendered layout is usable.
+    const desktop=info.project.name==='desktop-chromium';
+    await expect(page.locator(desktop?'body>.site-copyright':'.public-mobile-nav')).toBeVisible();
+    await page.evaluate(async()=>{await document.fonts.ready;});
+    await expect.poll(()=>mapFrame(skeleton)).toMatchObject({mapClear:true,bottomClear:true,footerVisible:desktop});
+    expect((await mapFrame(skeleton)).mapHeight).toBeGreaterThan(250);
     await page.screenshot({path:path.join(folder,`${info.project.name}-map-skeleton.png`),scale:'css'});
     release();
     await expect(page.locator('.leaflet-container')).toBeVisible({timeout:30000});

@@ -8,6 +8,7 @@ import {localDatabase} from './tracking-local-database';
 import {localSupportLogin} from './provider-support-helper';
 import {trackingFixtureLoopback} from './tracking-session-fixtures';
 import {directoryResultsButton,expandPhoneDirectoryDetails} from './directory-filter-helper';
+import {expectSettledSheet} from './capacity-drawer-helper';
 test.beforeEach(async({context})=>{await context.setExtraHTTPHeaders({'x-forwarded-for':trackingFixtureLoopback(randomUUID().slice(0,8))});});
 import {networkLoginHref,networkProviderIntent} from '../../src/lib/network-return-intent.js';
 
@@ -140,7 +141,21 @@ test('Discovery vehicle and provider entry reaches verified first business setup
   const context=await page.request.get('/api/business-workspaces');expect(context.ok()).toBe(true);const state=await context.json();receipt.savedContext={actorMatches:state.actorId===actor.id,workspaceCount:state.workspaces?.length};writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));expect(state.actorId).toBe(actor.id);expect(state.workspaces).toHaveLength(1);const workspace=state.workspaces[0];
   expect(workspace).toMatchObject({handle,kind:'BROKER',membershipRole:'OWNER',cityPlaceRef:selectedCityRef});owned.workspaceId=workspace.id;journal('WORKSPACE_CREATED');
   await page.goto('/?view=private',{waitUntil:'load'});await expect(page.getByRole('heading',{name:'Activate your dispatch network',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Submit document',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Submit document',exact:true}).click();const docs=page.getByRole('dialog',{name:'Business documents',exact:true});await expect(docs.getByLabel('Document name',{exact:true})).toHaveValue('Business owner National ID');await expect(docs.getByLabel('Choose file',{exact:true})).toBeVisible();await expect(docs.getByText('Pilot entry '+suffix,{exact:true})).toBeVisible();await expect(docs.getByText('@'+handle,{exact:true})).toBeVisible();const close=docs.getByRole('button',{name:'Close',exact:true});await expect(close).toBeInViewport();const closeBox=await close.boundingBox();expect(closeBox!.width).toBeGreaterThanOrEqual(44);expect(closeBox!.height).toBeGreaterThanOrEqual(44);expect(await docs.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);await view(page,info,'first-licence-'+width);await docs.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Submit document',exact:true}).click();
+  const docs=page.getByRole('dialog',{name:'Business documents',exact:true});
+  await expect(docs.getByLabel('Document name',{exact:true})).toHaveValue('Business owner National ID');
+  await expect(docs.getByLabel('Choose file',{exact:true})).toBeVisible();
+  await expect(docs.getByText('Pilot entry '+suffix,{exact:true})).toBeVisible();
+  await expect(docs.getByText('@'+handle,{exact:true})).toBeVisible();
+  const close=docs.getByRole('button',{name:'Close',exact:true});
+  // The phone sheet translates into view. Measure the actual stationary hit box.
+  await expectSettledSheet(close);
+  const closeBox=await close.boundingBox();
+  expect(closeBox!.width).toBeGreaterThanOrEqual(44);
+  expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+  expect(await docs.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await view(page,info,'first-licence-'+width);
+  await close.click();
   expect(checked(await db.from('verification_requests').select('id').eq('submitted_by',actor.id))).toHaveLength(0);stage('empty-network-activation-and-cancel-no-write');
  }catch(error){primaryFailure=error;receipt.failureType=error instanceof Error?error.name:'Unknown';writeFileSync(info.outputPath('entry-outcome.json'),JSON.stringify(receipt,null,2));await page.screenshot({path:info.outputPath('failure-before-cleanup.png')}).catch(()=>{});throw error;}
 
