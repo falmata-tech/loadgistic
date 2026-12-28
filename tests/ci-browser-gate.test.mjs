@@ -47,8 +47,7 @@ test('every intentional browser skip is reviewed before CI starts',()=>{
   }
   function visit(node){
    if(ts.isCallExpression(node)&&ts.isIdentifier(node.expression)&&node.expression.text==='test'
-     &&ts.isStringLiteral(node.arguments[0])&&node.arguments[1]){
-    const title=node.arguments[0].text;
+     &&node.arguments.length>=2){
     const skips=[...moduleSkips];
     function findSkip(child){
      if(ts.isCallExpression(child)&&ts.isPropertyAccessExpression(child.expression)
@@ -56,8 +55,12 @@ test('every intentional browser skip is reviewed before CI starts',()=>{
        &&child.expression.name.text==='skip')skips.push(child.arguments[0]?.getText(source)||'');
      ts.forEachChild(child,findSkip);
     }
-    findSkip(node.arguments[1]);
+    findSkip(node.arguments.at(-1));
     if(skips.length){
+     // A generated title cannot be matched to a specific reviewed project skip.
+     assert.ok(ts.isStringLiteralLike(node.arguments[0]),
+      `Use a literal title for a skipped test in ${file}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line+1}`);
+     const title=node.arguments[0].text;
      const conditions=skips.join(' ');
      const projects=conditions.includes('process.env')?['desktop-chromium','mobile-chromium']
       :conditions.includes('desktop-chromium')?['mobile-chromium']

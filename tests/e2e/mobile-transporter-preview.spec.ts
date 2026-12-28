@@ -429,8 +429,8 @@ test.describe('signed-in Expo logistics connections',()=>{
 
 for(const member of [false,true]){
  test('Oromo fleet tabs keep words together on narrow phones for '+(member?'members':'guests'),async({page},info)=>{
-  test.skip(info.project.name!=='mobile-chromium','Phone Expo browser workflow');
   test.setTimeout(90_000);
+  // Exercise narrow desktop windows as well as phones, with and without touch input.
   await page.setViewportSize({width:320,height:680});
   if(member){
     const {expoFixtureLogin}=await import('./expo-fixture-login');
