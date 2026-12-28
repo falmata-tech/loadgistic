@@ -99,7 +99,7 @@ const customer=checked(await service.auth.admin.createUser({
   email:fixtureKey+'@example.test',email_confirm:true,
   app_metadata:{fixture_source:'loadgistic',fixture_key:fixtureKey,is_demo:true},
 })).user;
-checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:'Synthetic registered shipper'}).eq('id',customer.id));
+checked(await service.from('profiles').update({role:'SHIPPER',active:true,full_name:'Synthetic logistics owner'}).eq('id',customer.id));
 await rpc('accept_content_policy',{actor_user_id:customer.id,policy_version:'2026-10-09'});
 const shipmentInput={
   vehicleId:driverWorkspace.vehicles[0].id,originPlaceRef:origin.id,destinationPlaceRef:destination.id,passingPlaceRef:passing.id,
@@ -110,17 +110,26 @@ await expectCode(tracking.createProviderShipment(driver,{
   ...shipmentInput,additionalRecipientEmails:['tracking-party@example.test']
 }),/TRACKING_OWNER_SHARES_ACCESS/);
 await expectCode(tracking.createProviderShipment(driver,{...shipmentInput,customerEmail:'unknown-owner@example.test'}),/TRACKING_REGISTERED_OWNER_REQUIRED/);
+// A verified email alone must never make a personal account a tracking partner.
+await expectCode(tracking.createProviderShipment(driver,shipmentInput),/^TRACKING_REGISTERED_OWNER_REQUIRED$/);
+const team=await rpc('logistics_workspace_create',{
+  actor_user_id:customer.id,
+  command:{kind:'LOGISTICS_PROVIDER',name:'Synthetic Tracking Logistics',handle:'tracking-'+customer.id.slice(0,12)}
+});
+assert.ok(team.id);
 const created=await tracking.createProviderShipment(driver,shipmentInput);
 assert.ok(created.id && created.code);
 assert.equal(created.trackingCode,undefined);
-const session=await rpc('link_tracking_shipment',{actor_user_id:customer.id,target_shipment_id:created.id,target_workspace_id:null});
+const session=await rpc('link_tracking_shipment',{actor_user_id:customer.id,target_shipment_id:created.id,target_workspace_id:team.id});
 assert.equal(session.shipmentId,created.id);
+assert.equal(session.workspaceId,team.id);
 const owned={actor_user_id:customer.id,target_session_id:session.id};
-async function issueLink(allowLocation){
+async function issueLink(allowLocation,workspaceId=team.id){
   const pair={link_digest:randomBytes(32).toString('hex'),code_digest:randomBytes(32).toString('hex')};
-  const link=await rpc('issue_tracking_session_link',{...owned,...pair,command:{expiresInDays:7,allowLocation}});
+  const link=await rpc('issue_tracking_session_link',{...owned,...pair,command:{expiresInDays:7,allowLocation,workspaceId}});
   return {id:link.id,pair};
 }
+await expectCode(issueLink(false,randomUUID()),/^TRACKING_SESSION_CHANGED$/);
 const shared=await issueLink(true);
 const statusOnly=await issueLink(false);
 const guest=async link=>rpc('read_tracking_session_link',link.pair);

@@ -8,10 +8,34 @@ import {
   selectSharedFixtureVehicleIds,managedFixtureSharingPolicies,HANDOVER_FIXTURE_VEHICLE_IDS,
 } from '../scripts/fixture-market-policy.mjs';
 import {assignFixtureDriverPortraits} from '../scripts/fixture-driver-portraits.mjs';
+import {offDutyFixture} from '../scripts/fixture-off-duty-capacity.mjs';
 
 const root=path.resolve(import.meta.dirname,'..');
 const importer=path.join(root,'scripts','import-supabase-fixtures.mjs');
 
+test('off-duty reports cannot inherit an attributed partial-space estimate or generated geography',()=>{
+  const time='2026-12-27T20:00:00.000Z';
+  const generated=['origin_geog','destination_geog','current_origin_geog','current_destination_geog','location_geog','map_envelope'];
+  for(const status of ['PARTIAL','EMPTY']){
+    const source=Object.freeze({
+      id:'original',vehicle_id:'vehicle',market_status:status,status,available_percent:status==='PARTIAL'?45:100,
+      available_percent_reported_at:status==='PARTIAL'?time:null,
+      available_percent_reported_by:status==='PARTIAL'?'actor':null,
+      available_percent_reported_driver_id:status==='PARTIAL'?'driver':null,
+      ...Object.fromEntries(generated.map(key=>[key,'generated']))
+    });
+    const row=offDutyFixture(source,'new',time);
+    assert.equal(row.id,'new');
+    assert.equal(row.vehicle_id,source.vehicle_id);
+    assert.equal(row.status,'OFF_DUTY');
+    assert.equal(row.market_status,'OFF_DUTY');
+    assert.equal(row.available_percent,0);
+    for(const field of ['available_percent_reported_at','available_percent_reported_by','available_percent_reported_driver_id']){
+      assert.equal(row[field],null);
+    }
+    for(const key of generated)assert.equal(Object.hasOwn(row,key),false);
+  }
+});
 
 test('fresh local fixtures preserve public, both and private sharing without opening absent policies',()=>{
   const capacities=[

@@ -2,7 +2,7 @@
 
 ## December 27 — navigation, shared links and release checks
 
-The owner requested production preparation and publication after the remaining checks. The candidate is local until the release gates pass. The [release scope](operations/RELEASE_SCOPE_REGISTER.md) tracks the remaining approval and installation checks.
+The owner requested production preparation and publication after the remaining checks. PR #66 is under review. The live web and Play releases have not changed. The [release scope](operations/RELEASE_SCOPE_REGISTER.md) tracks the remaining approval and installation checks.
 
 Work appears first for each role. More keeps the other tasks reachable on tablets and phones. About, Privacy and Terms stay together above the installation options on the web. The sidebar fits its contents with compact, evenly divided groups. Administration now shows the GPS assignment and last report up front. Web and Android hide invitation links when the matching invitation has expired, was used or was revoked.
 
@@ -10,7 +10,11 @@ The local production build returned all 22 sitemap pages with their intended tit
 
 The clean SQL rehearsal applied 391 files through migration 397. The local upgrade, access and missing-migration checks passed. CI now includes six previously omitted database cases. The installed app and store listing still require release-specific verification. See the [security review](SECURITY_REGRESSION_REGISTER.md) for the optional SVG dependency checks.
 
-The local Android 1.4.5 (21) development install covered sign-in for a logistics team, fleet operator and assigned driver. I opened the active shipment from Home, verified a background report in the database, and checked lease revocation on sign-out. Returning from Android permission settings now retries a due capacity report without prompting again. A specific push delivery status replaces the generic connection advice. Both changes passed an emulator retest and 938 mobile tests. Phone registration and the ongoing Android service notification worked. Remote message delivery and taps remain unverified. The development key does not establish Play domain verification.
+The local Android 1.4.5 (21) development install covered sign-in for a logistics team, fleet operator and assigned driver. I opened the active shipment from Home, verified a background report in the database, and checked lease revocation on sign-out. Returning from Android permission settings now retries a due capacity report without prompting again. A specific push delivery status replaces the generic connection advice. Both changes passed an emulator retest and 938 mobile tests. Phone registration and the ongoing Android service notification worked. A single consented developer test reached the Android notification shade while the app was in the background. Tapping the notification returned to Updates. The test called the delivery provider directly. Production events and Play-installed delivery still require verification. The development key does not establish Play domain verification.
+
+The initial validation and operations runs both stopped when an off-duty fixture inherited a driver's attributed partial-space estimate. PostgreSQL rejected the row under the expected constraint. The fixture now clears the three attribution fields and keeps the original report intact. A rollback-only check reproduced the rejection and accepted the corrected row. The Tracking verifier also needs a logistics workspace for the recipient. Preserve the negative tests for a personal account and a stale workspace when testing a newly registered team.
+
+On an isolated Supabase instance using separate loopback ports, the clean import created 154 synthetic accounts and 143 capacity rows. All twelve verification scripts passed, including the off-duty transition and both tracking denials. The temporary seed adapter was pinned to the isolated API. The default port and its preview data were untouched. All 2,428 web tests passed. The follow-up type check passed after aligning the sidebar test's type import with the existing browser tests.
 
 ## December 27 — from the driver map to an assigned shipment
 

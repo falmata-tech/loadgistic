@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {assignFixtureDriverPortraits} from './fixture-driver-portraits.mjs';
+import {offDutyFixture} from './fixture-off-duty-capacity.mjs';
 import {assertPublicFixtureVehicleDocumentBadges} from './fixture-provider-authority.mjs';
 
 const url=String(process.env.SUPABASE_SEED_URL||'').trim();
@@ -199,11 +200,7 @@ try{
   const expiredLatest=await listSupabasePublicCapacityCursor({capacityId:freshnessTarget.capacity.id},{pageSize:14});
   if(expiredLatest.items.length!==1)throw new Error('SUPABASE_FIXTURE_VERIFY_EXPIRED_LATEST_HIDDEN');
 
-  const offDuty={...freshnessTarget.capacity,id:offDutyId,status:'OFF_DUTY',market_status:'OFF_DUTY',
-    available_percent:0,accepts_full_load:false,accepts_partial_load:false,
-    accepts_multi_pick:false,accepts_multi_drop:false,accepts_multi_stop:false,
-    updated_at:new Date(Date.now()+60_000).toISOString(),expires_at:new Date(Date.now()+60_000).toISOString()};
-  for(const generated of ['origin_geog','destination_geog','current_origin_geog','current_destination_geog','location_geog','map_envelope'])delete offDuty[generated];
+  const offDuty=offDutyFixture(freshnessTarget.capacity,offDutyId,new Date(Date.now()+60_000).toISOString());
   const {error:offDutyError}=await service.from('capacities').insert(offDuty);
   if(offDutyError)throw new Error(`SUPABASE_FIXTURE_VERIFY_OFF_DUTY_INSERT_FAILED:${offDutyError.message}`);
   const hiddenAfterOffDuty=await listSupabasePublicCapacityCursor({capacityId:freshnessTarget.capacity.id},{pageSize:14});

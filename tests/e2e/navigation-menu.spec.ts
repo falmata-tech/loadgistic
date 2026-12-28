@@ -1,10 +1,10 @@
 import {readFileSync} from 'node:fs';
-import type {Locator} from '@playwright/test';
+import type {Locator} from 'playwright-core';
 import {test,expect} from './browser-test';
 import {auditLogin} from './audit-helpers';
 
 async function expectCompactSidebar(rail: Locator) {
- const gaps = await rail.evaluate(nav => {
+ const gaps = await rail.evaluate((nav: Element) => {
   const groups = Array.from(nav.querySelectorAll('[data-nav-group]'), group => group.getBoundingClientRect());
   return groups.map((group, index) =>
    (groups[index+1]?.top ?? nav.getBoundingClientRect().bottom) - group.bottom);

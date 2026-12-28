@@ -1,5 +1,20 @@
 # Release scope and decisions
 
+## December 27 — navigation, verification and release scope
+
+The owner clarified that downloads follow the resources group immediately.
+Use the normal divider spacing on tall screens. Keep the work, account and
+support items first for each role. The owner requested a production web
+release and Android distribution to the existing Internal and Closed Alpha
+tracks after verification. Keep Google Play public distribution unchanged.
+
+PR #66 includes migrations 365–397. Match the approved migration packet
+and fresh backup to the hosted ledger before writes. Keep the two private
+reviewers and active reporting vehicles out of the example refresh.
+The twelve directory additions remain local until separately reviewed for
+hosted provisioning. Recheck the final Play-installed build before
+replacing listing images or advancing the second track.
+
 ## December 26 — account entry, email codes and preview speed
 
 The owner removed the signup link from the shared introduction. This replaces
